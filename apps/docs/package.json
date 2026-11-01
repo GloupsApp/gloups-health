@@ -4,15 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --project tsconfig.json",
-    "build": "blume build",
-    "dev": "blume dev",
-    "preview": "blume preview"
+    "typecheck": "vp run check-types",
+    "build": "vp run compile",
+    "dev": "vp run serve",
+    "preview": "vp run serve-preview"
   },
   "dependencies": {
     "blume": "2.2.6"
   },
   "devDependencies": {
-    "@gloups/typescript-config": "workspace:*"
+    "@gloups/typescript-config": "workspace:*",
+    "vite-plus": "1.4.0"
   }
 }

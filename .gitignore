@@ -25,7 +25,6 @@ apps/mobile/.rnstorybook/storybook.requires.ts
 # Local workspaces, state and editor files
 .local/
 .nx/
-.turbo/
 .blume/
 .astro/
 .expo/

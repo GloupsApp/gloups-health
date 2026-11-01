@@ -11,10 +11,5 @@
       "@iam/*": ["./src/modules/iam/*"]
     }
   },
-  "include": [
-    "src/**/*.ts",
-    "drizzle.config.ts",
-    "eslint.config.ts",
-    "oxlint.config.ts"
-  ]
+  "include": ["src/**/*.ts", "drizzle.config.ts", "eslint.config.ts"]
 }

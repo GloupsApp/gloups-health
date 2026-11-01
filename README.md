@@ -5,12 +5,32 @@ The account slice runs one NestJS API and an Expo iOS/Android client. It support
 ## Workspace packages
 
 - [`@gloups/typescript-config`](packages/typescript-config/README.md) provides strict base, Node, NestJS, Expo, and library compiler presets. Each consumer declares a `workspace:*` development dependency and extends the appropriate preset by package name. Application aliases and output paths stay local; the presets contain no cross-application aliases.
-- [`@gloups/ultracite-config`](packages/ultracite-config/README.md) provides shared Oxlint/Oxfmt configuration and real ESLint framework checks for NestJS and React Native. React rules apply only to mobile and UI. `bun run check` runs shared checks, framework checks, and the strict full doctor gate. The API uses the supported no-Swagger lint profile because Zod owns its HTTP contract.
-- [`@gloups/ui`](packages/ui/README.md) provides native Expo UI buttons, the universal account heading, and colour tokens. React/React Native are peers; Expo UI and React Native Web are optional peers for their respective platforms. Turbo builds UI before mobile, and `bun run ui:test:web` verifies its compiled export through the real web adapter.
+- [`@gloups/ultracite-config`](packages/ultracite-config/README.md) provides Ultracite profiles for Vite+'s Oxlint/Oxfmt tools and real ESLint framework checks for NestJS and React Native. The root `vite.config.ts` composes these profiles, scopes React rules to mobile and UI, and configures staged checks. `bun run check` runs Vite+ checks, framework checks, and the strict full doctor gate. The API uses the supported no-Swagger lint profile because Zod owns its HTTP contract.
+- [`@gloups/ui`](packages/ui/README.md) provides native Expo UI buttons, the universal account heading, and colour tokens. React/React Native are peers; Expo UI and React Native Web are optional peers for their respective platforms. Vite Task builds UI before mobile, and `bun run ui:test:web` verifies its compiled export through the real web adapter.
 
-Compiler and lint configuration are ordinary workspace dependencies, so Turbo includes them in the package graph. Shared configuration follows the [Turborepo TypeScript example](https://github.com/vercel/turborepo/tree/main/examples/with-nestjs/packages/typescript-config) and [Ultracite's workspace configuration guidance](https://www.ultracite.ai/docs/monorepos.md). `turbo run check` and `turbo run fix` expose the root lint flow without creating redundant per-package lint tasks. Mutating fixes are never cached.
+Compiler and lint configuration are ordinary workspace dependencies. Workspace `vite.config.ts` files define Vite Task commands using the shared `tools/vite-tasks.ts` helper, which orders dependency builds and compiler checks. Shared configuration follows the [Vite+ monorepo guide](https://viteplus.dev/guide/monorepo) and [Ultracite's workspace configuration guidance](https://www.ultracite.ai/docs/monorepos.md). Build and typecheck tasks cache their declared outputs and environment inputs; development servers, previews, tests, and mutating fixes run uncached. Blume builds also run uncached because its preview requires a generated dependency symlink that the task cache does not restore.
 
 [Changesets](.changeset/README.md) records shared-package changes and updates private package versions and internal dependencies. All workspaces remain private, with no npm publishing workflow. The included Changeset covers the new configuration and UI packages.
+
+## Vite+ tooling
+
+The workspace pins Vite+ `1.4.0`. After `bun install --frozen-lockfile`, use the local CLI through `bunx vp` or the root scripts:
+
+```sh
+bun run check
+bun run fix
+bun run format:check
+bun run typecheck
+bunx vp run api:build
+bunx vp run mobile:dev
+bunx vp run test:mobile:unit
+```
+
+`check` combines Vite+ formatting/linting with the ESLint framework checks and Nest doctor. Compiler validation stays in `typecheck`; Vite+'s `typeAware` and `typeCheck` options are disabled so each workspace's existing TypeScript projects remain the source of compiler checks. Husky runs `bun run staged` for Vite+ fixes on staged files, followed by framework lint and the strict doctor gate.
+
+`tsconfig.vite.json` checks the root and workspace Vite+ configurations and the shared task helper with the strict Node preset and skips vendor declaration checking. Vite's optional Volar types pull in an older `vscode-jsonrpc` declaration whose map iterators conflict with TypeScript 6's standard library. Authored configuration remains checked; other root configuration retains its existing compiler project.
+
+Use [`vp run`](https://viteplus.dev/guide/run) with the repository's named scripts for Nest, Expo/Metro, Blume, and tests. Workspace scripts delegate to distinct task names such as `compile` and `check-types`, preserving the existing compiler and Node, Bun, and Army test runners. Root commands select workspace tasks through Vite Task; recursive commands exclude the root package to avoid invoking themselves. The task cache lives under ignored `node_modules/.vite/task-cache`. Keep the root Vite/Vitest overrides aligned with Vite+ `1.4.0` and its bundled Vitest `5.0.5` when upgrading. A global CLI is optional; see the [Vite+ installation guide](https://viteplus.dev/guide.md).
 
 ## Run locally
 
@@ -67,12 +87,12 @@ Prometheus target. The production VM has its own account, disk, and Docker
 daemon. API images use pinned Node/Bun base images and run Node as a non-root
 user, with a read-only filesystem and no Linux capabilities.
 
-The Dockerfile follows [Turbo's Docker guide](https://turborepo.dev/docs/guides/tools/docker)
-to prune API source and separate dependency installation from compilation.
-The pinned Turbo currently produces a Bun lockfile with changed hoisted
-resolutions, so frozen installation uses the original lockfile and workspace
-manifests. Production dependencies are filtered to API/contracts. Build tools,
-Bun, source, and environment files are excluded from the final runtime image.
+The Dockerfile separates dependency installation from compilation. It copies the
+reviewed root lockfile and every workspace manifest for frozen installation,
+then copies API, contracts, shared configuration, and the task helper into the
+builder. Vite Task builds the API and its workspace dependencies. Production
+dependencies are filtered to API/contracts. Build tools, Bun, source, and
+environment files are excluded from the final runtime image.
 
 Production sends verification and recovery emails through Resend as
 `noreply@gloups.app`. Set `EMAIL_DELIVERY_PROVIDER=resend`, `EMAIL_FROM`,

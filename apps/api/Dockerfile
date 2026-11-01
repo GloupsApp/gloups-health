@@ -6,26 +6,28 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 ENV DO_NOT_TRACK=1
 
-FROM build-base AS pruner
-COPY . .
-RUN bun x --package turbo@2.11.10 turbo prune @gloups/api --docker
-
 FROM build-base AS lock-input
-COPY --from=pruner /app/out/json/ .
-# Turbo's Bun prune can change hoisted resolutions. Keep the reviewed lockfile
-# and workspace manifests for frozen installation; only API source is built.
+# Keep every workspace manifest alongside the reviewed lockfile so frozen
+# installation resolves the same dependency graph as the development checkout.
 COPY package.json bun.lock ./
+COPY apps/api/package.json ./apps/api/package.json
 COPY apps/docs/package.json ./apps/docs/package.json
 COPY apps/mobile/package.json ./apps/mobile/package.json
+COPY packages/contracts/package.json ./packages/contracts/package.json
+COPY packages/typescript-config/package.json ./packages/typescript-config/package.json
 COPY packages/ui/package.json ./packages/ui/package.json
+COPY packages/ultracite-config/package.json ./packages/ultracite-config/package.json
 
 FROM lock-input AS dependencies
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --ignore-scripts
 
 FROM dependencies AS builder
-COPY --from=pruner /app/out/full/ .
-COPY package.json bun.lock ./
-COPY tsconfig.paths.json ./
+COPY tsconfig*.json vite.config.ts ./
+COPY tools/vite-tasks.ts ./tools/vite-tasks.ts
+COPY apps/api ./apps/api
+COPY packages/contracts ./packages/contracts
+COPY packages/typescript-config ./packages/typescript-config
+COPY packages/ultracite-config ./packages/ultracite-config
 RUN bun run api:build
 
 FROM lock-input AS production-dependencies

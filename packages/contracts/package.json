@@ -15,14 +15,15 @@
   },
   "scripts": {
     "generate": "node tools/generate.ts",
-    "build": "tsc --project tsconfig.generated.json && tsc --project tsconfig.json && tsc-alias -p tsconfig.json --resolve-full-paths",
-    "typecheck": "tsc --project tsconfig.generated.json && tsc --project tsconfig.json --noEmit"
+    "build": "vp run compile",
+    "typecheck": "vp run check-types"
   },
   "dependencies": {
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@gloups/typescript-config": "workspace:*",
-    "@hey-api/openapi-ts": "0.99.0"
+    "@hey-api/openapi-ts": "0.99.0",
+    "vite-plus": "1.4.0"
   }
 }
