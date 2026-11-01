@@ -32,6 +32,68 @@ The local inbox accepts only `@example.test` addresses. Its authenticated `GET /
 
 Production requires HTTPS for the API and email delivery endpoint, a strong `AUTH_SECRET`, and a configured `EMAIL_DELIVERY_TOKEN`. `EMAIL_DELIVERY_URL` is an authenticated server-side delivery boundary: it receives `{ recipient, kind, url }` and must return `{ accepted: true }` only after accepting delivery. Configure a transactional delivery service there. Better Auth deliberately returns a generic password-reset response even when delivery fails; the adapter emits `AUTH_EMAIL_DELIVERY_FAILED` without identifiers or secret URLs. Verification and reset sends are throttled and can be retried.
 
+## Production API
+
+`https://api.gloups.app` runs the API and PostgreSQL in Docker on a dedicated
+Ubuntu ARM64 VM on `srv1`. [Gloups infra](https://github.com/GloupsApp/infra)
+owns its Lima boot service, private port forwarding, Cloudflare ingress, and
+Prometheus target. The production VM has its own account, disk, and Docker
+daemon. API images use pinned Node/Bun base images and run Node as a non-root
+user, with a read-only filesystem and no Linux capabilities.
+
+The Dockerfile follows [Turbo's Docker guide](https://turborepo.dev/docs/guides/tools/docker)
+to prune API source and separate dependency installation from compilation.
+The pinned Turbo currently produces a Bun lockfile with changed hoisted
+resolutions, so frozen installation uses the original lockfile and workspace
+manifests. Production dependencies are filtered to API/contracts. Build tools,
+Bun, source, and environment files are excluded from the final runtime image.
+
+Production sends verification and recovery emails through Resend as
+`noreply@gloups.app`. Set `EMAIL_DELIVERY_PROVIDER=resend`, `EMAIL_FROM`,
+`EMAIL_DELIVERY_URL=https://api.resend.com/emails`, and a sending-only,
+domain-restricted key in `EMAIL_DELIVERY_TOKEN`. The default `http` provider
+preserves the local inbox's `{ recipient, kind, url }` delivery protocol.
+
+Cloudflared reaches only `127.0.0.1:4345` on the Mac. Lima forwards that port
+and `127.0.0.1:9464` to the production VM; PostgreSQL stays inside the VM.
+`TRUST_CLOUDFLARE_PROXY=true` accepts a valid `CF-Connecting-IP` only from a
+loopback peer, so rate limits remain per client through the tunnel. Keep this
+opt-in disabled for origins reached directly or through other proxies.
+
+Bootstrap the VM with infra's `playbooks/api.yml`. Install a root-only
+`/etc/gloups-api/secrets.env` **inside the VM**, using the keys in
+`apps/api/.env.production.example` except `API_IMAGE`, which the release
+script supplies. Generate the PostgreSQL password as random hex so it is safe
+inside a database URL. Keep a private backup of these secrets.
+
+From a clean, committed checkout with Docker and Cloudflare SSH access:
+
+```sh
+bun run api:image:check
+bun run api:deploy
+```
+
+The deploy script builds an ARM64 image tagged with the exact commit, transfers
+it over SSH, backs up PostgreSQL, runs migrations, and waits for live database
+readiness before recording the release. If startup fails, it restores the
+previous application image. Database rollback is manual; review migrations for
+compatibility before deployment. It never removes database volumes. Daily
+operation uses Docker restart policies and Lima's launch daemon.
+
+Inside the VM, inspect the release with:
+
+```sh
+cd /etc/gloups-api
+sudo docker compose --env-file secrets.env --env-file release.env -f compose.yaml ps
+```
+
+Use the same command prefix with `logs --tail 100 api`. To roll back the
+application, substitute `previous-release.env` for `release.env` and run
+`up -d --no-deps --wait api`. PostgreSQL backups under
+`/var/backups/gloups-api` remain on the VM disk; copy them to a private off-host
+backup before replacing the machine or its VM. The public `/healthz` checks the
+database, and `/metrics` is served only on its separate private listener.
+
 ## Metrics and Grafana
 
 The API starts a separate Prometheus listener at `http://127.0.0.1:9464/metrics`.
@@ -98,9 +160,10 @@ bun run test:mobile:unit
 bun run ui:test:web
 bun run mobile:build
 bun run test:api
+bun run api:image:check
 ```
 
-CI runs these gates with the pinned Node/Bun versions. Trusted branches use two Linux ARM64 self-hosted runners labeled `gloups-health`, provisioned by [Gloups infra](https://github.com/GloupsApp/infra) inside a dedicated Ubuntu VM on `srv1`. Fork pull requests use `ubuntu-latest`; every external contributor’s workflow also requires maintainer approval. Review workflow changes before approving a fork run, since a fork can change the runner selection. The existing root build also includes Blume, whose content directory is currently absent; this slice leaves that docs workspace unchanged. `test:api` runs Army's engine-free API target with `fetch`, value matchers, and the application's runtime schemas. A serial group starts its own disposable PostgreSQL 18.6 container, applies reviewed Drizzle migrations, and launches the compiled API using Node. Eleven API specs cover verification, two-account isolation, invalid requests, concurrent provisioning, persistence across API/database restarts, recovery, revocation, sign-out, expiry, delivery failure, throttling, database upgrades, malformed response/error contracts, private metrics, and database readiness during outages. Fixture process paths are independent of Army's working directory, and cleanup removes only its own container and volume. `test:integration` remains an alias for `test:api`.
+CI runs these gates with the pinned Node/Bun versions. Trusted branches use two Linux ARM64 self-hosted runners labeled `gloups-health`, provisioned by [Gloups infra](https://github.com/GloupsApp/infra) inside a dedicated Ubuntu VM on `srv1`. Fork pull requests use `ubuntu-latest`; every external contributor’s workflow also requires maintainer approval. Review workflow changes before approving a fork run, since a fork can change the runner selection. The existing root build also includes Blume, whose content directory is currently absent; this slice leaves that docs workspace unchanged. `test:api` runs Army's engine-free API target with `fetch`, value matchers, and the application's runtime schemas. A serial group starts its own disposable PostgreSQL 18.6 container, applies reviewed Drizzle migrations, and launches the compiled API using Node. Seventeen API specs cover verification, two-account isolation, invalid requests, concurrent provisioning, persistence across API/database restarts, recovery, revocation, sign-out, expiry, delivery failure, throttling, database upgrades, malformed response/error contracts, private metrics, database readiness during outages, Resend delivery, and trusted proxy client isolation. Fixture process paths are independent of Army's working directory, and cleanup removes only its own container and volume. `test:integration` remains an alias for `test:api`.
 
 CQRS validation includes 37 architecture fixtures, a compiled Nest application-context test, and the Army API specs. The bus test checks handler discovery, rejection of unauthenticated and unverified commands before writes, identity-scoped reads, and read-only queries even when a binding is missing. HTTP acceptance also checks that invalid input is rejected before provisioning. Alias fixtures verify that public contracts remain accessible and private feature imports remain forbidden. `test:cqrs` runs the compiled bus test in CI.
 

@@ -1,0 +1,74 @@
+# Run on a dedicated Linux Docker host. Host networking keeps the API's
+# loopback-only metrics listener reachable by the host's private scraper.
+name: gloups-api
+
+x-api: &api
+  image: ${API_IMAGE:?Set API_IMAGE to an immutable release tag}
+  network_mode: host
+  environment:
+    NODE_ENV: production
+    API_URL: https://api.gloups.app
+    API_HOST: 127.0.0.1
+    PORT: "4345"
+    METRICS_PORT: "9464"
+    TRUST_CLOUDFLARE_PROXY: "true"
+    DATABASE_URL: postgresql://gloups:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@127.0.0.1:25445/gloups
+    AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+    EMAIL_DELIVERY_PROVIDER: resend
+    EMAIL_DELIVERY_URL: https://api.resend.com/emails
+    EMAIL_DELIVERY_TOKEN: ${EMAIL_DELIVERY_TOKEN:?Set EMAIL_DELIVERY_TOKEN}
+    EMAIL_FROM: ${EMAIL_FROM:-noreply@gloups.app}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  postgres:
+    image: postgres:18.6-bookworm@sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gloups
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: gloups
+    ports: ["127.0.0.1:25445:5432"]
+    volumes: [postgres:/var/lib/postgresql]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U gloups -d gloups"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  migrate:
+    <<: *api
+    command: [node, apps/api/dist/migrate.js]
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    restart: unless-stopped
+    init: true
+    mem_limit: 768m
+    stop_grace_period: 30s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres:

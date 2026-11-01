@@ -52,7 +52,9 @@ const freePort = async () => {
   return address.port;
 };
 
-export const startHarness = async () => {
+export const startHarness = async (
+  options: { trustCloudflareProxy?: boolean } = {}
+) => {
   const name = `gloups-glo5-integration-${randomUUID()}`;
   const password = randomBytes(24).toString("hex");
   const databasePort = await freePort();
@@ -157,6 +159,7 @@ export const startHarness = async () => {
       METRICS_PORT: String(metricsPort),
       NODE_ENV: "test",
       PORT: String(port),
+      TRUST_CLOUDFLARE_PROXY: String(options.trustCloudflareProxy ?? false),
     };
 
     await execute(process.execPath, ["apps/api/dist/migrate.js"], {

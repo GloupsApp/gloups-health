@@ -446,6 +446,7 @@ describe(
       }
 
       const limited = await post("sign-in/email", alice, "", {
+        "cf-connecting-ip": "203.0.113.42",
         "x-forwarded-for": "203.0.113.42",
         "x-gloups-client-ip": "203.0.113.42",
       });

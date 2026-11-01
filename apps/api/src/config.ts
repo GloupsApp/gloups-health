@@ -5,13 +5,19 @@ const environmentSchema = z.object({
   API_URL: z.url(),
   AUTH_SECRET: z.string().min(32),
   DATABASE_URL: z.url().refine((value) => /^postgres(?:ql)?:/u.test(value)),
+  EMAIL_DELIVERY_PROVIDER: z.enum(["http", "resend"]).default("http"),
   EMAIL_DELIVERY_TOKEN: z.string().min(32),
   EMAIL_DELIVERY_URL: z.url(),
+  EMAIL_FROM: z.email().optional(),
   METRICS_PORT: z.coerce.number().int().min(1).max(65_535).default(9464),
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4345),
+  TRUST_CLOUDFLARE_PROXY: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 export const readConfig = (environment: NodeJS.ProcessEnv) => {
@@ -31,6 +37,10 @@ export const readConfig = (environment: NodeJS.ProcessEnv) => {
 
   const api = new URL(config.API_URL);
   const delivery = new URL(config.EMAIL_DELIVERY_URL);
+
+  if (config.EMAIL_DELIVERY_PROVIDER === "resend" && !config.EMAIL_FROM) {
+    throw new Error("EMAIL_FROM is required for Resend");
+  }
 
   if (
     api.pathname !== "/" ||
@@ -58,9 +68,12 @@ export abstract class ApiConfig implements z.infer<typeof environmentSchema> {
   abstract readonly API_URL: string;
   abstract readonly AUTH_SECRET: string;
   abstract readonly DATABASE_URL: string;
+  abstract readonly EMAIL_DELIVERY_PROVIDER: "http" | "resend";
   abstract readonly EMAIL_DELIVERY_TOKEN: string;
   abstract readonly EMAIL_DELIVERY_URL: string;
+  abstract readonly EMAIL_FROM?: string | undefined;
   abstract readonly METRICS_PORT: number;
   abstract readonly NODE_ENV: "development" | "test" | "production";
   abstract readonly PORT: number;
+  abstract readonly TRUST_CLOUDFLARE_PROXY: boolean;
 }

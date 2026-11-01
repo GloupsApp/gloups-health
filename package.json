@@ -28,6 +28,8 @@
     "changeset:status": "changeset status",
     "version-packages": "changeset version",
     "api:build": "turbo run build --filter=@gloups/api",
+    "api:deploy": "bash apps/api/deploy.sh",
+    "api:image:check": "bash apps/api/check-image.sh",
     "api:start": "node --env-file=apps/api/.env.local apps/api/dist/main.js",
     "api:db:generate": "bun run --filter @gloups/api db:generate",
     "api:db:migrate": "node --env-file=apps/api/.env.local apps/api/dist/migrate.js",
