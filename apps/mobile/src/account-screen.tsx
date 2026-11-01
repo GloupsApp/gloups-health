@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 
+import { AccountMethods } from "./account-methods";
 import { AuthScreen } from "./auth-screen";
 import { useAccount } from "./use-account";
 
@@ -30,6 +31,7 @@ const styles = StyleSheet.create({
 
 export const AccountScreen = () => {
   const { state, refresh, leave } = useAccount();
+  const [methodMessage, setMethodMessage] = useState("");
   const [authRevision, setAuthRevision] = useState(0);
 
   useEffect(() => {
@@ -82,9 +84,15 @@ export const AccountScreen = () => {
           colorScheme="light"
           label="Sign out"
           onPress={() => {
+            setMethodMessage("");
             void leave();
           }}
           variant="secondary"
+        />
+        <AccountMethods
+          message={methodMessage}
+          onChanged={refresh}
+          onMessage={setMethodMessage}
         />
       </View>
     );
@@ -126,6 +134,7 @@ export const AccountScreen = () => {
         <AuthScreen
           key={`${pathname}-${resetToken ?? "credentials"}-${error ?? ""}-${authRevision}`}
           onSignedIn={async () => {
+            setMethodMessage("");
             await refresh();
             router.replace("/");
           }}

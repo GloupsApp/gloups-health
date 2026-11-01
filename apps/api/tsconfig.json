@@ -3,11 +3,12 @@
   "compilerOptions": {
     "paths": {
       "@api/*": ["./src/*"],
-      "@accounts/*": ["./src/modules/identity-access/accounts/*"],
-      "@authentication/*": ["./src/modules/identity-access/authentication/*"],
-      "@identity-access/*": ["./src/modules/identity-access/*"],
+      "@accounts/*": ["./src/modules/iam/accounts/*"],
+      "@authentication/*": ["./src/modules/iam/authentication/*"],
       "@database/*": ["./src/database/*"],
-      "@observability/*": ["./src/modules/observability/*"]
+      "@observability/*": ["./src/modules/observability/*"],
+      "@api-test/*": ["./test/*"],
+      "@iam/*": ["./src/modules/iam/*"]
     }
   },
   "include": [

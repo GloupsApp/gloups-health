@@ -2,11 +2,10 @@
   "compilerOptions": {
     "paths": {
       "@api/*": ["./apps/api/src/*"],
-      "@accounts/*": ["./apps/api/src/modules/identity-access/accounts/*"],
-      "@authentication/*": [
-        "./apps/api/src/modules/identity-access/authentication/*"
-      ],
-      "@identity-access/*": ["./apps/api/src/modules/identity-access/*"],
+      "@api-test/*": ["./apps/api/test/*"],
+      "@accounts/*": ["./apps/api/src/modules/iam/accounts/*"],
+      "@authentication/*": ["./apps/api/src/modules/iam/authentication/*"],
+      "@iam/*": ["./apps/api/src/modules/iam/*"],
       "@database/*": ["./apps/api/src/database/*"],
       "@observability/*": ["./apps/api/src/modules/observability/*"],
       "@contracts/*": ["./packages/contracts/src/*"],
