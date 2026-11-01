@@ -1,0 +1,53 @@
+# Mobile
+
+Expo Router owns routes under `src/app`; keep account and authentication logic
+outside that directory. The application targets iOS and Android. Web is enabled
+for the Storybook catalog only.
+
+## Boundaries and session handling
+
+- Import shared schemas from `@gloups/contracts`, the account client from
+  `@gloups/contracts/client`, and presentation primitives from `@gloups/ui`.
+- Keep authentication in Better Auth's Expo client and credentials in
+  SecureStore. Send its cookies explicitly with `credentials: "omit"`; do not
+  switch to the platform cookie jar.
+- Preserve session retirement checks before and after response decoding so
+  delayed HTTP or browser responses cannot restore credentials after sign-out.
+  Clear local credentials even when remote revocation is unconfirmed, and
+  verify that clearing succeeded before reporting local sign-out.
+- Provider sign-in and explicit linking use the system browser and an
+  unpredictable callback path per attempt. Validate the returned callback and
+  current session before accepting it. Credentials stay on the API.
+- Preserve `gloups-health://verified`, `gloups-health://reset-password`, and
+  `gloups-health://auth-complete/<attempt>` routing on launch and while open.
+- `EXPO_PUBLIC_API_URL` is required for app builds; release builds require HTTPS.
+- Keep native application, Bun tests, and Storybook in their separate TypeScript
+  projects so browser/test declarations do not leak into native code.
+
+## Storybook
+
+Import components through `@gloups/ui`'s public export. Put component stories in
+`.rnstorybook/stories/components/<function>` using
+`Components/<Function>/<Component>` titles, with Overview and Playground first.
+Put compositions in Recipes. Keep the catalog behind `STORYBOOK_ENABLED=true`
+and out of normal app bundles. Regenerate `storybook.requires.ts` through the
+existing tasks; it is ignored output.
+
+## Commands and verification
+
+Run from the repository root:
+
+| Task                               | Command                    |
+| ---------------------------------- | -------------------------- |
+| App development, Metro on 8085     | `bun run mobile:dev`       |
+| App export                         | `bun run mobile:build`     |
+| Native auth/session regressions    | `bun run test:mobile:unit` |
+| Catalog development, Metro on 8086 | `bun run storybook:dev`    |
+| Catalog exports                    | `bun run storybook:build`  |
+
+Run `bun run typecheck` and `bun run check` for source/configuration changes.
+Authentication changes also need the relevant native acceptance journeys;
+native dependency changes need rebuilt apps. See the root
+[setup](../../README.md#run-locally) and [verification](../../README.md#verify)
+instructions. For UI/catalog work, follow the [mobile README](README.md),
+including native accessibility and appearance review.
