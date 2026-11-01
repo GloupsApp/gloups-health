@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "grafana": {
+      "command": "bash",
+      "args": [
+        "-c",
+        "exec bash \"$(git rev-parse --show-toplevel)/tools/grafana-mcp.sh\""
+      ]
+    }
+  }
+}
