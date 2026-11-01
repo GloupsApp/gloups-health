@@ -1,27 +1,24 @@
 // Disposable provider transport for Army. This entry point is never used by main.ts.
 import "reflect-metadata";
 import assert from "node:assert/strict";
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 
+import { SyntheticBetterAuthService } from "@api-test/synthetic-auth.service";
+import {
+  audience,
+  authorizations,
+  issuer,
+  jwks,
+  privateKey,
+} from "@api-test/synthetic-provider";
 import { AppModule } from "@api/app.module";
 import { ApiConfig } from "@api/config";
 import { HttpErrors } from "@api/http-errors.filter";
-import { AUTHENTICATION_HTTP } from "@authentication/authentication-http.port";
-import { IdentitySessions } from "@authentication/identity-sessions.port";
-import { createAuth } from "@authentication/integrations/better-auth/auth";
-import type { Auth } from "@authentication/integrations/better-auth/auth";
-import { authHttp } from "@authentication/integrations/better-auth/auth-http";
-import { DrizzleSecurityRepository } from "@authentication/integrations/better-auth/drizzle-security.repository";
-import {
-  PROVIDER_KEYS,
-  ProviderNotificationVerifier,
-} from "@authentication/integrations/better-auth/provider-notification-verifier";
+import { BetterAuthHttp } from "@authentication/integrations/better-auth/auth-http";
+import { BetterAuthService } from "@authentication/integrations/better-auth/better-auth.service";
+import { PROVIDER_KEYS } from "@authentication/integrations/better-auth/provider-notification-verifier";
 import type { ProviderKeys } from "@authentication/integrations/better-auth/provider-notification-verifier";
-import { BetterAuthSessions } from "@authentication/integrations/better-auth/sessions";
-import { HttpEmailDelivery } from "@authentication/integrations/email/http-email.delivery";
-import { IDENTITY_DATABASE } from "@database/public";
-import type { Database } from "@database/public";
-import { getDrizzleToken } from "@nestjs/drizzle";
+import { Injectable } from "@nestjs/common";
 import { NodeAdapter } from "@nestjs/platform-node";
 import type {
   NestNodeApplication,
@@ -29,204 +26,58 @@ import type {
   NodeResponse,
 } from "@nestjs/platform-node";
 import { Test } from "@nestjs/testing";
-import {
-  createLocalJWKSet,
-  exportJWK,
-  generateKeyPair,
-  jwtVerify,
-  SignJWT,
-} from "jose";
+import { SignJWT } from "jose";
 import { z } from "zod";
 
-const { privateKey, publicKey } = await generateKeyPair("RS256");
-
-const jwks = createLocalJWKSet({
-  keys: [{ ...(await exportJWK(publicKey)), kid: "army" }],
-});
-
-const authorizations = new Map<string, { challenge: string; token: string }>();
-
-const issuer = (provider: string) =>
-  provider === "apple"
-    ? "https://appleid.apple.com"
-    : "https://accounts.google.com";
-
-const audience = (provider: string) => `army-${provider}`;
 const mobileIdentity = randomUUID();
-let engine: Promise<Auth> | undefined;
 
-const getAuth = (
-  database: Database,
-  config: ApiConfig,
-  verifier: ProviderNotificationVerifier,
-  security: DrizzleSecurityRepository
-) => {
-  engine ??= (async () => {
-    const auth = createAuth(
-      database,
-      config,
-      new HttpEmailDelivery(config),
-      verifier,
-      security
-    );
+@Injectable()
+class SyntheticBetterAuthHttp extends BetterAuthHttp {
+  override async handle(
+    request: NodeRequest,
+    response: NodeResponse,
+    next: () => void
+  ) {
+    const { config } = this;
+    const url = new URL(request.url ?? "/", config.API_URL);
 
-    const context = await auth.$context;
-    context.socialProviders = context.socialProviders.map((provider) => ({
-      ...provider,
-      createAuthorizationURL: ({
-        state,
-        codeVerifier,
-        redirectURI,
-        idTokenNonce,
-      }) => {
-        const url = new URL("/__fixture/authorize", config.API_URL);
-        url.search = new URLSearchParams({
-          challenge: createHash("sha256")
-            .update(codeVerifier ?? "")
-            .digest("base64url"),
-          nonce: idTokenNonce ?? "",
-          provider: provider.id,
-          redirect_uri: redirectURI,
-          state,
-        }).toString();
+    // Only this disposable fixture supports a local HTTP authorization page.
+    // Production keeps the Expo proxy's HTTPS requirement.
+    if (url.pathname === "/api/auth/expo-authorization-proxy") {
+      const authorization = new URL(
+        url.searchParams.get("authorizationURL") ?? "invalid"
+      );
 
-        return Promise.resolve(url);
-      },
-      getUserInfo: async ({ idToken, expectedIdTokenNonce }) => {
-        assert.ok(idToken);
+      assert.equal(authorization.origin, config.API_URL);
+      assert.equal(authorization.pathname, "/__fixture/authorize");
+      const state = authorization.searchParams.get("state");
+      assert.ok(state);
 
-        const { payload } = await jwtVerify(idToken, jwks, {
-          algorithms: ["RS256"],
-          audience: audience(provider.id),
-          issuer: issuer(provider.id),
-        });
+      const signature = createHmac("sha256", config.AUTH_SECRET)
+        .update(state)
+        .digest("base64");
 
-        assert.equal(payload["nonce"], expectedIdTokenNonce);
+      response.setHeader(
+        "set-cookie",
+        `gloups.state=${encodeURIComponent(`${state}.${signature}`)}; Path=/; HttpOnly; SameSite=Lax`
+      );
+      response.status(302).setHeader("location", authorization.toString());
+      response.end();
 
-        const profile = z
-          .object({
-            email: z.email().optional(),
-            email_verified: z.boolean(),
-            name: z.string().default(""),
-            sub: z.string(),
-          })
-          .parse(payload);
+      return;
+    }
 
-        const mapped = await provider.options?.mapProfileToUser?.(payload);
-        const email = mapped?.email ?? profile.email;
-
-        if (!email) {
-          return null;
-        }
-
-        return {
-          data: payload,
-          user: {
-            email,
-            emailVerified: profile.email_verified,
-            name: profile.name,
-          },
-        };
-      },
-      requiresIdTokenNonce: true,
-      validateAuthorizationCode: ({ code, codeVerifier }) => {
-        const authorization = authorizations.get(code);
-        authorizations.delete(code);
-        assert.ok(authorization);
-        assert.equal(
-          createHash("sha256")
-            .update(codeVerifier ?? "")
-            .digest("base64url"),
-          authorization.challenge
-        );
-
-        return Promise.resolve({ idToken: authorization.token });
-      },
-    }));
-
-    return auth;
-  })();
-
-  return engine;
-};
+    await super.handle(request, response, next);
+  }
+}
 
 const fixture = await Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(PROVIDER_KEYS)
   .useValue({ apple: jwks, google: jwks } satisfies ProviderKeys)
-  .overrideProvider(AUTHENTICATION_HTTP)
-  .useFactory({
-    factory: async (
-      database: Database,
-      config: ApiConfig,
-      verifier: ProviderNotificationVerifier,
-      security: DrizzleSecurityRepository
-    ) => {
-      const handler = authHttp(
-        await getAuth(database, config, verifier, security),
-        config
-      );
-
-      return (
-        request: NodeRequest,
-        response: NodeResponse,
-        next: () => void
-      ) => {
-        const url = new URL(request.url ?? "/", config.API_URL);
-
-        // Only this disposable fixture supports a local HTTP authorization page.
-        // Production keeps the Expo proxy's HTTPS requirement.
-        if (url.pathname === "/api/auth/expo-authorization-proxy") {
-          const authorization = new URL(
-            url.searchParams.get("authorizationURL") ?? "invalid"
-          );
-
-          assert.equal(authorization.origin, config.API_URL);
-          assert.equal(authorization.pathname, "/__fixture/authorize");
-          const state = authorization.searchParams.get("state");
-          assert.ok(state);
-
-          const signature = createHmac("sha256", config.AUTH_SECRET)
-            .update(state)
-            .digest("base64");
-
-          response.setHeader(
-            "set-cookie",
-            `gloups.state=${encodeURIComponent(`${state}.${signature}`)}; Path=/; HttpOnly; SameSite=Lax`
-          );
-          response.status(302).setHeader("location", authorization.toString());
-          response.end();
-
-          return Promise.resolve();
-        }
-
-        return handler(request, response, next);
-      };
-    },
-    inject: [
-      getDrizzleToken(IDENTITY_DATABASE),
-      ApiConfig,
-      ProviderNotificationVerifier,
-      DrizzleSecurityRepository,
-    ],
-  })
-  .overrideProvider(IdentitySessions)
-  .useFactory({
-    factory: async (
-      database: Database,
-      config: ApiConfig,
-      verifier: ProviderNotificationVerifier,
-      security: DrizzleSecurityRepository
-    ) =>
-      new BetterAuthSessions(
-        await getAuth(database, config, verifier, security)
-      ),
-    inject: [
-      getDrizzleToken(IDENTITY_DATABASE),
-      ApiConfig,
-      ProviderNotificationVerifier,
-      DrizzleSecurityRepository,
-    ],
-  })
+  .overrideProvider(BetterAuthService)
+  .useClass(SyntheticBetterAuthService)
+  .overrideProvider(BetterAuthHttp)
+  .useClass(SyntheticBetterAuthHttp)
   .compile();
 
 const app = fixture.createNestApplication<NestNodeApplication>(

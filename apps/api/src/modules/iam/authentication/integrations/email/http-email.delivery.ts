@@ -1,15 +1,13 @@
-import type { ApiConfig } from "@api/config";
+import { ApiConfig } from "@api/config";
 import { emailMessageSchema } from "@authentication/email-message.contract";
 import type { EmailMessage } from "@authentication/email-message.contract";
+import { Inject, Injectable } from "@nestjs/common";
 import { z } from "zod";
 
-export interface EmailDelivery {
-  deliver: (message: EmailMessage) => Promise<void>;
-}
-
-export class HttpEmailDelivery implements EmailDelivery {
+@Injectable()
+export class HttpEmailDelivery {
   private readonly config: ApiConfig;
-  constructor(config: ApiConfig) {
+  constructor(@Inject(ApiConfig) config: ApiConfig) {
     this.config = config;
   }
   async deliver(message: EmailMessage) {

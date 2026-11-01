@@ -1,6 +1,8 @@
-import type { ApiConfig } from "@api/config";
-import type { Auth } from "@authentication/integrations/better-auth/auth";
+import { ApiConfig } from "@api/config";
+import type { AuthenticationHttp } from "@authentication/authentication-http.port";
+import { BetterAuthService } from "@authentication/integrations/better-auth/better-auth.service";
 import { authErrorSchema } from "@gloups/contracts";
+import { Inject, Injectable } from "@nestjs/common";
 import type { NodeRequest, NodeResponse } from "@nestjs/platform-node";
 import { fromNodeHeaders } from "better-auth/node";
 
@@ -41,9 +43,21 @@ const isAuthRoute = (method: string, pathname: string) => {
   );
 };
 
-export const authHttp =
-  (auth: Auth, config: ApiConfig) =>
-  async (request: NodeRequest, response: NodeResponse, next: () => void) => {
+@Injectable()
+export class BetterAuthHttp implements AuthenticationHttp {
+  private readonly auth: BetterAuthService;
+  protected readonly config: ApiConfig;
+
+  constructor(
+    @Inject(BetterAuthService) auth: BetterAuthService,
+    @Inject(ApiConfig) config: ApiConfig
+  ) {
+    this.auth = auth;
+    this.config = config;
+  }
+
+  async handle(request: NodeRequest, response: NodeResponse, next: () => void) {
+    const { auth, config } = this;
     const url = new URL(request.url ?? "/", config.API_URL);
 
     if (!url.pathname.startsWith("/api/auth/")) {
@@ -105,7 +119,7 @@ export const authHttp =
         }
       }
 
-      const result = await auth.handler(new Request(url, options));
+      const result = await auth.handle(new Request(url, options));
 
       response.statusCode = result.status;
 
@@ -145,4 +159,5 @@ export const authHttp =
         message: "Authentication is temporarily unavailable",
       });
     }
-  };
+  }
+}

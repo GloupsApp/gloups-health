@@ -88,7 +88,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "email-message.contract.ts": "transport",
       "identity-sessions.port.ts": "port",
       "integrations/better-auth/auth-http.ts": "integration",
-      "integrations/better-auth/auth.ts": "integration",
+      "integrations/better-auth/better-auth.service.ts": "integration",
       "integrations/better-auth/drizzle-security.repository.ts": "repository",
       "integrations/better-auth/provider-notification-verifier.ts":
         "integration",

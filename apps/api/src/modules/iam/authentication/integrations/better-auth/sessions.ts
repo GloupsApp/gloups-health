@@ -1,9 +1,11 @@
 import type { IdentitySessions } from "@authentication/identity-sessions.port";
-import type { Auth } from "@authentication/integrations/better-auth/auth";
+import { BetterAuthService } from "@authentication/integrations/better-auth/better-auth.service";
+import { Inject, Injectable } from "@nestjs/common";
 
+@Injectable()
 export class BetterAuthSessions implements IdentitySessions {
-  private readonly auth: Auth;
-  constructor(auth: Auth) {
+  private readonly auth: BetterAuthService;
+  constructor(@Inject(BetterAuthService) auth: BetterAuthService) {
     this.auth = auth;
   }
   async verify(proof: string) {
@@ -11,9 +13,7 @@ export class BetterAuthSessions implements IdentitySessions {
       return null;
     }
 
-    const session = await this.auth.api.getSession({
-      headers: new Headers({ cookie: proof }),
-    });
+    const session = await this.auth.getSession(new Headers({ cookie: proof }));
 
     if (!session) {
       return null;
