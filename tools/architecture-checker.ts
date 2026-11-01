@@ -283,6 +283,19 @@ const staticImport = (node: ts.Node): ImportReference | undefined => {
   return importEqualsReference(node);
 };
 
+const isNamedReflectorImport = (reference: ImportReference) =>
+  reference.specifier === "@nestjs/core" &&
+  !reference.namespace &&
+  reference.bindings.length > 0 &&
+  reference.bindings.every((binding) => {
+    const declaration = binding.parent;
+
+    return (
+      ts.isImportSpecifier(declaration) &&
+      (declaration.propertyName ?? declaration.name).text === "Reflector"
+    );
+  });
+
 /** Checks owned source and Nest metadata without loading or executing application code. */
 export const checkArchitecture = ({
   root,
@@ -467,6 +480,10 @@ export const checkArchitecture = ({
     }
 
     if (ADAPTER_ROLES.has(owner.role)) {
+      return;
+    }
+
+    if (owner.role === "transport" && isNamedReflectorImport(reference)) {
       return;
     }
 

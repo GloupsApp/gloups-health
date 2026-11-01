@@ -29,7 +29,9 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "api-config.module.ts": "wiring",
       "app.module.ts": "wiring",
       "config.ts": "configuration",
+      "development-graph.ts": "wiring",
       "health.controller.ts": "transport",
+      "http-application.ts": "wiring",
       "http-errors.filter.ts": "transport",
       "main.ts": "wiring",
       "migrate.ts": "wiring",
@@ -46,9 +48,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
   },
   {
     files: {
-      "api-metrics.middleware.ts": "transport",
       "api-metrics.ts": "integration",
-      "http-metrics.port.ts": "transport",
       "observability.module.ts": "wiring",
       "public.ts": "contract",
     },
@@ -95,8 +95,6 @@ export const apiFeatures: readonly FeaturePolicy[] = [
   },
   {
     files: {
-      "authentication-http.port.ts": "transport",
-      "authentication.middleware.ts": "transport",
       "authentication.module.ts": "wiring",
       "email-message.contract.ts": "transport",
       "identity-sessions.port.ts": "port",

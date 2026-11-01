@@ -171,6 +171,22 @@ test("Nest Drizzle injection stays out of controllers", () => {
   );
 });
 
+test("transport can import the named Reflector metadata helper with an alias", () => {
+  assert.deepEqual(
+    analyze({
+      "accounts/metadata.decorator.ts": {
+        code: "import { Reflector as Metadata } from '@nestjs/core'; export const Policy = Metadata.createDecorator();",
+        role: "transport",
+      },
+      "accounts/public.decorator.ts": {
+        code: "import { Reflector } from '@nestjs/core'; export const Public = Reflector.createDecorator();",
+        role: "transport",
+      },
+    }),
+    []
+  );
+});
+
 test("accepts a plain query depending only on a read port", () => {
   assert.deepEqual(
     analyze({
@@ -226,6 +242,76 @@ const forbidden: readonly {
   rule: string;
   files: Readonly<Record<string, FixtureFile>>;
 }[] = [
+  {
+    files: {
+      "accounts/public.decorator.ts": {
+        code: "import { Reflector, ModuleRef } from '@nestjs/core'; export const metadata = [Reflector, ModuleRef];",
+        role: "transport",
+      },
+    },
+    name: "core provider imports mixed with Reflector in transport",
+    rule: "adapter-access",
+  },
+  {
+    files: {
+      "accounts/public.decorator.ts": {
+        code: "import * as Core from '@nestjs/core'; export const metadata = Core.Reflector;",
+        role: "transport",
+      },
+    },
+    name: "namespace core imports in transport",
+    rule: "adapter-access",
+  },
+  {
+    files: {
+      "accounts/public.decorator.ts": {
+        code: "import Core, { Reflector } from '@nestjs/core'; export const metadata = [Core, Reflector];",
+        role: "transport",
+      },
+    },
+    name: "default core imports alongside Reflector in transport",
+    rule: "adapter-access",
+  },
+  {
+    files: {
+      "accounts/public.decorator.ts": {
+        code: "import { ModuleRef as Reflector } from '@nestjs/core'; export const metadata = Reflector;",
+        role: "transport",
+      },
+    },
+    name: "core provider imports disguised as Reflector in transport",
+    rule: "adapter-access",
+  },
+  {
+    files: {
+      "accounts/public.decorator.ts": {
+        code: "import { Reflector } from '@nestjs/core/services/reflector.service'; export const metadata = Reflector;",
+        role: "transport",
+      },
+    },
+    name: "internal core subpath imports in transport",
+    rule: "adapter-access",
+  },
+  {
+    files: {
+      "accounts/model.ts": {
+        code: "import { Reflector } from '@nestjs/core'; export const metadata = Reflector;",
+        role: "model",
+      },
+    },
+    name: "Reflector imports in plain models",
+    rule: "plain-dependency",
+  },
+  {
+    files: {
+      "accounts/handler.ts": {
+        code: "import { Reflector } from '@nestjs/core'; export const metadata = Reflector;",
+        role: "handler",
+      },
+    },
+    name: "Reflector imports in CQRS handlers",
+    rule: "adapter-access",
+  },
   {
     files: {
       "accounts/read.service.ts": {

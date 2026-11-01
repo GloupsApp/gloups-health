@@ -54,10 +54,15 @@ const freePort = async () => {
 
 export const startHarness = async ({
   providers = false,
+  schemas = false,
   apiPort = 0,
   mailPort = 0,
   trustCloudflareProxy = false,
 } = {}) => {
+  if (providers && schemas) {
+    throw new Error("Choose one compiled API fixture");
+  }
+
   const name = `gloups-glo5-integration-${randomUUID()}`;
   const password = randomBytes(24).toString("hex");
   const databasePort = await freePort();
@@ -178,19 +183,19 @@ export const startHarness = async ({
     });
 
     const startApi = async () => {
-      child = spawn(
-        process.execPath,
-        [
-          providers
-            ? "apps/api/dist/tests/test/provider-server.js"
-            : "apps/api/dist/main.js",
-        ],
-        {
-          cwd: repositoryRoot,
-          env: environment,
-          stdio: "pipe",
-        }
-      );
+      let entryPoint = "apps/api/dist/main.js";
+
+      if (providers) {
+        entryPoint = "apps/api/dist/tests/test/provider-server.js";
+      } else if (schemas) {
+        entryPoint = "apps/api/dist/tests/test/schema-server.js";
+      }
+
+      child = spawn(process.execPath, [entryPoint], {
+        cwd: repositoryRoot,
+        env: environment,
+        stdio: "pipe",
+      });
       child.stdout?.resume();
       child.stderr?.on("data", (chunk: Buffer) => {
         diagnostics += chunk.toString();

@@ -20,6 +20,10 @@ for the Storybook catalog only.
   current session before accepting it. Credentials stay on the API.
 - Preserve `gloups-health://verified`, `gloups-health://reset-password`, and
   `gloups-health://auth-complete/<attempt>` routing on launch and while open.
+  Let WebBrowser own warm provider callbacks through `+native-intent` so Router
+  does not remount the waiting screen and lose its result. Cold provider
+  callbacks retain their route; callback validation and session retirement stay
+  in the authentication client.
 - `EXPO_PUBLIC_API_URL` is required for app builds; release builds require HTTPS.
 - Keep native application, Bun tests, and Storybook in their separate TypeScript
   projects so browser/test declarations do not leak into native code.

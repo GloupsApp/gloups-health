@@ -13,7 +13,10 @@ import {
 } from "@api-test/synthetic-provider";
 import { AppModule } from "@api/app.module";
 import { ApiConfig } from "@api/config";
-import { HttpErrors } from "@api/http-errors.filter";
+import {
+  configureHttpApplication,
+  httpApplicationOptions,
+} from "@api/http-application";
 import { BetterAuthHttp } from "@authentication/integrations/better-auth/auth-http";
 import { BetterAuthService } from "@authentication/integrations/better-auth/better-auth.service";
 import { PROVIDER_KEYS } from "@authentication/integrations/better-auth/provider-notification-verifier";
@@ -82,14 +85,14 @@ const fixture = await Test.createTestingModule({ imports: [AppModule] })
 
 const app = fixture.createNestApplication<NestNodeApplication>(
   new NodeAdapter(),
-  { bodyParser: false, logger: false }
+  httpApplicationOptions
 );
 
 const config = app.get(ApiConfig);
 
-app.use((request: NodeRequest, response: NodeResponse, next: () => void) => {
-  response.setHeader("Cache-Control", "no-store");
+configureHttpApplication(app);
 
+app.use((request: NodeRequest, response: NodeResponse, next: () => void) => {
   if (request.url?.startsWith("/api/auth/callback/")) {
     response.once("finish", () => {
       const location = response.getHeader("location");
@@ -153,6 +156,12 @@ app.use((request: NodeRequest, response: NodeResponse, next: () => void) => {
 
       const label = provider === "apple" ? "Apple" : "Google";
       response.setHeader("content-type", "text/html; charset=utf-8");
+      // Form policies also apply to redirects. This synthetic provider's form
+      // returns through the registered native callback scheme.
+      response.setHeader(
+        "content-security-policy",
+        "default-src 'none'; base-uri 'none'; form-action 'self' gloups-health:; frame-ancestors 'none'"
+      );
       response.end(
         `<html><meta name="viewport" content="width=device-width,initial-scale=1"><body><h1>Synthetic ${label} provider</h1><form>${hidden}<p><button>Use synthetic ${label}</button></p><p><button name="error" value="access_denied">Cancel provider</button></p></form></body></html>`
       );
@@ -207,8 +216,6 @@ app.use((request: NodeRequest, response: NodeResponse, next: () => void) => {
     response.status(400).json({ error: "Invalid synthetic provider request" })
   );
 });
-
-app.useGlobalFilters(new HttpErrors());
 
 app.enableShutdownHooks();
 

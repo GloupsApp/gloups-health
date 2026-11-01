@@ -1,5 +1,4 @@
 import * as schema from "@database/schema";
-import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 export const IDENTITY_DATABASE = "iam";
@@ -17,9 +16,6 @@ export const createDatabase = (url: string) => {
   return {
     close: () => db.$client.end(),
     db,
-    ready: async () => {
-      await db.execute(sql`select 1`);
-    },
   };
 };
 

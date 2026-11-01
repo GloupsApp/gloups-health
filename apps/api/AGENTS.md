@@ -3,6 +3,12 @@
 Applies to `apps/api`. Follow the root guidance as well. Run commands below from
 the repository root.
 
+Use the pinned official Nest CLI through `bun run api:nest` for schematics.
+Preview generation with `--dry-run` and register generated source files in the
+architecture policy. `api:build` runs the CLI's TypeScript builder through Vite
+Task, then rewrites emitted aliases for Node ESM. Keep the shared Oxlint/Oxfmt
+checks; the API does not use a Nest-specific community ESLint plugin.
+
 ## Feature organization and imports
 
 - Organize business capabilities under `src/modules`, using familiar Nest
@@ -52,9 +58,11 @@ the repository root.
 Declare account admission with `@UseGuards(AccountAdmissionGuard)`. Preserve this
 sequence:
 
-1. The guard validates HTTP query input before dispatching `ResolveAccountCommand`
-   to verify the session and ensure its Gloups account exists. Nest runs guards
-   before parameter pipes, so validation must precede the provisioning command.
+1. The guard rejects reserved own query keys before Nest can remove them, then
+   invokes `StandardSchemaValidationPipe` with `accountQuerySchema` before
+   dispatching `ResolveAccountCommand` to verify the session and ensure its
+   Gloups account exists. Nest runs guards before parameter pipes, so a route's
+   `@Query({ schema })` validation alone cannot protect the provisioning command.
 2. The guard attaches the verified identity to the request using a private symbol.
 3. The controller dispatches `GetCurrentAccountQuery` with the admitted identity
    and fails closed without it. Preserve first-access provisioning explicitly;
@@ -62,6 +70,30 @@ sequence:
 
 Keep Better Auth's HTTP protocol within its integration. Declare intentionally
 anonymous readiness with `@Public()`; account admission remains guarded.
+
+## HTTP schemas
+
+- Register Nest's built-in `StandardSchemaValidationPipe` as `APP_PIPE` and
+  `StandardSchemaSerializerInterceptor` as `APP_INTERCEPTOR` in `AppModule` so
+  production and testing applications receive the same transport boundary.
+  Attach the existing shared Zod schemas with parameter `schema` metadata and
+  `@SerializeOptions({ schema })`; keep the contracts and generated client as
+  the source of the public HTTP shapes.
+- Account output keeps a broad container check before native serialization:
+  Nest's interceptor bypasses primitives, null and streamable files, and treats
+  arrays as collections. Strict account field validation belongs to the native
+  interceptor using `accountViewSchema`. Readiness uses its private response
+  schema without adding a shared SDK endpoint.
+- The error filter maps native bad-request failures to `400 INVALID_REQUEST`.
+  Invalid server responses remain sanitized `503 SERVICE_UNAVAILABLE`; do not
+  expose schema issues or response values. Direct error responses still use
+  `apiErrorSchema`. Better Auth middleware, configuration, provider payloads and
+  email delivery retain validation at their own boundaries.
+- Register `HttpErrors` once through `APP_FILTER` in `AppModule`. Use the shared
+  HTTP application options and setup in production and disposable test servers:
+  reject duplicate controller routes, apply native security headers before other
+  middleware, and keep `Cache-Control: no-store`. HSTS and CSP request upgrading
+  are enabled only in production so local HTTP browser flows remain usable.
 
 ## Nest modules and runtime ownership
 
@@ -71,13 +103,17 @@ anonymous readiness with `@Public()`; account admission remains guarded.
 - `ApiConfigModule` provides validated configuration once per application through
   the plain `ApiConfig` contract. Plain abstract classes can serve as typed
   provider tokens without introducing Nest into business ports.
-- Authentication owns its Nest middleware and keeps the HTTP handler private;
+- Authentication registers its existing HTTP provider's bound handler as Nest
+  middleware and keeps the handler private;
   only its session contract is exported to accounts.
 - Authentication runtime adapters are injectable providers. `BetterAuthService`
   owns one SDK instance per Nest application and awaits initialization in
   `onModuleInit`. HTTP and session adapters share it through constructor injection;
   bind their contracts with `useExisting`. Tests replace providers through Nest
   overrides and keep the shared SDK instance.
+- Observability registers the existing `ApiMetrics` provider's bound `observe`
+  method as middleware. Keep one registry and loopback listener per application;
+  recording raw response completion also covers Better Auth and unmatched routes.
 
 ## Database lifecycle and migrations
 
@@ -105,10 +141,15 @@ anonymous readiness with `@Public()`; account admission remains guarded.
 | Feature files, imports, exports, or wiring                                | `bun run check:boundaries` |
 | Commands, queries, or bus wiring                                          | `bun run test:cqrs`        |
 | HTTP, authentication, providers, persistence, or organizational refactors | `bun run test:api`         |
-| Any Nest changes                                                          | `bun run check:nest`       |
+| Any Nest changes                                                          | `bun run check`            |
+| Development graph export                                                  | `bun run test:graph`       |
+| Controller routes or admission metadata                                   | `bun run test:admission`   |
+| HTTP bootstrap options, headers, or route conflicts                       | `bun run test:http`        |
 
 `check:boundaries` checks the explicit policy and its regression fixtures in CI.
 `test:cqrs` exercises real compiled Nest buses with isolated business ports.
+`test:admission` discovers the actual application's HTTP handlers through Nest
+and requires admission guards or explicit public-route metadata.
 
 API acceptance uses Army `e2e`: engine-free targets, `fetch`, schema/value
 matchers, and a serial group with disposable PostgreSQL/API fixtures. Keep Node's
@@ -119,10 +160,3 @@ and mobile journeys.
 During organizational refactors, preserve HTTP contracts, authentication policy,
 SQL migrations, provider behavior, and readiness semantics. Keep unrelated fixes
 separate and rerun the existing acceptance journeys.
-
-The pinned Nest doctor scans the whole project without inspecting Git history.
-The commit hook and CI require 100/100, zero findings at every severity, and zero
-rule failures. Never add doctor suppression directives, disable rules/categories,
-or narrow coverage through configuration; the gate rejects these bypasses across
-current repository files, including documentation. Additive custom rules are
-allowed.

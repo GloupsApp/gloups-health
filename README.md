@@ -5,7 +5,7 @@ The account slice runs one NestJS API and an Expo iOS/Android client. It support
 ## Workspace packages
 
 - [`@gloups/typescript-config`](packages/typescript-config/README.md) provides strict base, Node, NestJS, Expo, and library compiler presets. Each consumer declares a `workspace:*` development dependency and extends the appropriate preset by package name. Application aliases and output paths stay local; the presets contain no cross-application aliases.
-- [`@gloups/ultracite-config`](packages/ultracite-config/README.md) provides Ultracite profiles for Vite+'s Oxlint/Oxfmt tools and real ESLint framework checks for NestJS and React Native. The root `vite.config.ts` composes these profiles, scopes React rules to mobile and UI, and configures staged checks. `bun run check` runs Vite+ checks, framework checks, and the strict full doctor gate. The API uses the supported no-Swagger lint profile because Zod owns its HTTP contract.
+- [`@gloups/ultracite-config`](packages/ultracite-config/README.md) provides Ultracite profiles for Vite+'s Oxlint/Oxfmt tools and React Native ESLint checks. The API uses Oxlint, which is also the official Nest CLI's linting default, without a community Nest-specific plugin. The root `vite.config.ts` composes these profiles, scopes React rules to mobile and UI, and configures staged checks. `bun run check` runs Vite+ checks and the React Native framework checks.
 - [`@gloups/ui`](packages/ui/README.md) provides native Expo UI buttons, the universal account heading, and colour tokens. React/React Native are peers; Expo UI and React Native Web are optional peers for their respective platforms. Vite Task builds UI before mobile, and `bun run ui:test:web` verifies its compiled export through the real web adapter.
 
 Compiler and lint configuration are ordinary workspace dependencies. Workspace `vite.config.ts` files define Vite Task commands using the shared `tools/vite-tasks.ts` helper, which orders dependency builds and compiler checks. Shared configuration follows the [Vite+ monorepo guide](https://viteplus.dev/guide/monorepo) and [Ultracite's workspace configuration guidance](https://www.ultracite.ai/docs/monorepos.md). Build and typecheck tasks cache their declared outputs and environment inputs; development servers, previews, tests, and mutating fixes run uncached. Blume builds also run uncached because its preview requires a generated dependency symlink that the task cache does not restore.
@@ -26,11 +26,29 @@ bunx vp run mobile:dev
 bunx vp run test:mobile:unit
 ```
 
-`check` combines Vite+ formatting/linting with the ESLint framework checks and Nest doctor. Compiler validation stays in `typecheck`; Vite+'s `typeAware` and `typeCheck` options are disabled so each workspace's existing TypeScript projects remain the source of compiler checks. Husky runs `bun run staged` for Vite+ fixes on staged files, followed by framework lint and the strict doctor gate.
+`check` combines Vite+ formatting/linting with React Native ESLint checks. Compiler validation stays in `typecheck`; Vite+'s `typeAware` and `typeCheck` options are disabled so each workspace's existing TypeScript projects remain the source of compiler checks. Husky runs `bun run staged` for Vite+ fixes on staged files, followed by React Native framework lint.
 
 `tsconfig.vite.json` checks the root and workspace Vite+ configurations and the shared task helper with the strict Node preset and skips vendor declaration checking. Vite's optional Volar types pull in an older `vscode-jsonrpc` declaration whose map iterators conflict with TypeScript 6's standard library. Authored configuration remains checked; other root configuration retains its existing compiler project.
 
 Use [`vp run`](https://viteplus.dev/guide/run) with the repository's named scripts for Nest, Expo/Metro, Blume, and tests. Workspace scripts delegate to distinct task names such as `compile` and `check-types`, preserving the existing compiler and Node, Bun, and Army test runners. Root commands select workspace tasks through Vite Task; recursive commands exclude the root package to avoid invoking themselves. The task cache lives under ignored `node_modules/.vite/task-cache`. Keep the root Vite/Vitest overrides aligned with Vite+ `1.4.0` and its bundled Vitest `5.0.5` when upgrading. A global CLI is optional; see the [Vite+ installation guide](https://viteplus.dev/guide.md).
+
+The API builds with the pinned official [Nest CLI](https://docs.nestjs.com/cli/overview),
+configured in `apps/api/nest-cli.json`. Vite Task still builds workspace dependencies
+first and caches the complete output. The CLI's TypeScript builder is followed by
+`tsc-alias` to emit Node-compatible ESM paths with extensions while preserving the
+repository's authored extensionless imports. Development continues to watch the
+compiled output. Run the local CLI through the root wrapper, for example:
+
+```sh
+bun run api:nest --version
+bun run api:nest generate service modules/iam/accounts/example --no-spec --dry-run
+```
+
+Generation uses official schematics, and `--dry-run` leaves source files untouched.
+Generated code still needs the repository's public contracts, architecture-policy
+registration and test-runner conventions. Nest's [default linting workflow](https://docs.nestjs.com/first-steps#linting-and-formatting)
+uses Oxlint; the monorepo runs it through Vite+ and keeps its shared Oxfmt formatter.
+There is no Nest-specific community lint plugin in the API checks.
 
 ## Dependency maintenance
 
@@ -74,6 +92,37 @@ The API uses port 4345, PostgreSQL 25445, and the synthetic inbox 4346. A physic
 
 The local inbox accepts only `@example.test` addresses. Its authenticated `GET /messages` returns verification/reset URLs; use the `EMAIL_DELIVERY_TOKEN` from the ignored API environment as a bearer credential. It keeps messages in memory and never sends mail to people. Open a verification URL to verify the email, then sign in. Reset links return to `gloups-health://reset-password`.
 
+### Native Nest graph export
+
+Nest's built-in [`SerializedGraph`](https://docs.nestjs.com/devtools/overview#preview-static-files)
+exports modules, providers, routes and provider construction timings. Prepare the
+local API database and environment as described above, then run:
+
+```sh
+bun run api:graph
+```
+
+`api:graph` builds and initializes the real API, writes `.local/nest/graph.json`,
+then closes the application. It does not listen on the API port. Database readiness
+and the application's lifecycle hooks still run, so the local database must be
+available. Export again after changing the API to keep the snapshot current.
+
+For an ordinary development API run, set `GLOUPS_NEST_GRAPH_EXPORT=1` to collect a
+snapshot after startup. Adding `GLOUPS_NEST_GRAPH_EXPORT_ONLY=1` selects the one-shot
+mode used by `api:graph`. These options are disabled by default and rejected outside
+development. The graph path is independent of the working directory; files use
+owner-only permissions. Dependency-resolution failures can write a separate
+`graph.partial.json` without replacing the last complete graph. Snapshots contain
+internal names, paths and architectural metadata; keep them private.
+
+`bun run test:graph` checks development-only activation and export safeguards.
+
+`bun run test:admission` uses official Nest testing and discovery APIs to compile
+the real application module graph and check every registered HTTP controller
+handler for an admission guard or explicit `@Public()` policy. It substitutes
+external runtimes and opens no listeners. Better Auth's middleware-owned protocol
+remains covered by `test:api`.
+
 Production requires HTTPS for the API and email delivery endpoint, a strong `AUTH_SECRET`, and a configured `EMAIL_DELIVERY_TOKEN`. `EMAIL_DELIVERY_URL` is an authenticated server-side delivery boundary: it receives `{ recipient, kind, url }` and must return `{ accepted: true }` only after accepting delivery. Configure a transactional delivery service there. Better Auth deliberately returns a generic password-reset response even when delivery fails; the adapter emits `AUTH_EMAIL_DELIVERY_FAILED` without identifiers or secret URLs. Verification and reset sends are throttled and can be retried.
 
 ## Apple, Google and linked methods (GLO-6)
@@ -93,6 +142,8 @@ Configure provider notifications before enabling these methods in production. Ap
 `bun run test:api` runs both the original account journeys and signed synthetic Apple/Google provider journeys against compiled Nest, Better Auth and disposable PostgreSQL. The provider fixture lives under `apps/api/test`, uses ephemeral signing keys, and is never registered by the production entry point. It exercises account isolation, explicit links, session freshness, cancellation, expired provider proofs, callback/state reuse, first-password protection, simultaneous unlink/reset requests, provider loss and forged revocation events. The native SDK regressions cover both provider completions, cancellation, callback isolation and browser completion after sign-out.
 
 For native provider evidence, boot the configured test device and install a fresh debug build, then run `bun run test:providers:ios` or `bun run test:providers:android`. Stop local services on 4345, 4346 and 8085 first. These commands own a disposable API/database/inbox and Metro, then clean them up. The runner configures the dedicated Android debug app's Metro address and reverse ports without clearing its credentials. The native browser shows a visibly synthetic provider page; its local HTTP proxy exists only in the test entry point. Production retains Better Auth's HTTPS proxy checks. These tests cover the real native browser/callback/SecureStore/API path with synthetic subjects; real Apple and Google consent and app configuration still need validation with registered provider clients.
+
+The synthetic authorization form's CSP permits `gloups-health:` so its redirects can return to the native app. Production responses use Nest's default CSP.
 
 ## Production API
 
@@ -211,11 +262,13 @@ Authored application imports use extensionless feature aliases, for example `imp
 
 `apps/api/AGENTS.md` records the convention. `tools/architecture-policy.ts` explicitly registers each source file’s feature, responsibility, public symbols, permitted Nest exports, and approved framework modules. `check:boundaries` validates these contracts, framework-independent models/messages/ports/operations, query access to read ports, ORM/SDK confinement, and acyclic source and Nest module dependencies. It resolves public re-exports and dynamic module factories without executing the application. Regression fixtures cover forbidden dependencies, query imports of writes, direct repository access from handlers, source/module cycles, broad exports, and unreviewable metadata. Folder names grant no permissions.
 
-`GET /api/me` accepts no owner selector. The server verifies the session and email before resolving the account. Unknown query parameters fail with `INVALID_REQUEST`. Successful responses and application errors are validated with Zod. Auth endpoints use Better Auth's own validated protocol; the HTTP bridge adds a stable throttle code and standard `Retry-After` header.
+`GET /api/me` accepts no owner selector. The server verifies the session and email before resolving the account. Unknown query parameters fail with `INVALID_REQUEST`. `AppModule` registers Nest's built-in `StandardSchemaValidationPipe` and `StandardSchemaSerializerInterceptor` globally, and the account route attaches the existing Zod contracts through `@Query({ schema })` and `@SerializeOptions({ schema })` metadata. The admission guard invokes the native pipe before provisioning, including an early rejection of reserved own query keys that Nest would otherwise remove. Parameter pipes run after guards, so the route decorator alone cannot preserve that ordering.
+
+The native serializer validates the account fields against the strict shared response schema. The controller keeps a broad output-container check because Nest skips primitives, null and streamable files and serializes arrays as collections. Invalid server output stays a sanitized `503 SERVICE_UNAVAILABLE`; native input failures map to the existing `400 INVALID_REQUEST` envelope. `/healthz` uses a private response schema. Direct application errors still validate against `apiErrorSchema`, while auth endpoints, provider payloads, configuration and email delivery keep validation in their owning integration. The HTTP bridge adds a stable throttle code and standard `Retry-After` header.
 
 `packages/contracts` owns the runtime schemas and shared password policy. `bun run contracts:generate` exports OpenAPI 3.1 and generates the TypeScript SDK with Hey API and Zod response/request validators. The owned client wrapper validates every success and error payload, including empty/204 results for which generated clients can skip validation. Expo sends cookies from Better Auth's dedicated Expo client using `credentials: "omit"`; SecureStore holds session credentials. Foreground checks revalidate with the server. A lifecycle check after body decoding rejects retired responses before the Expo SDK can persist cookies. Sign-out clears local credentials even if remote revocation cannot be confirmed and checks that clearing succeeded before reporting local sign-out.
 
-`BetterAuthService` owns one Better Auth instance per Nest application and awaits its context in `onModuleInit`. HTTP handling, session verification and email delivery are injectable providers. The HTTP and session contracts use `useExisting` bindings to their adapters. Army substitutes provider transport through Nest overrides and retains the shared service.
+`BetterAuthService` owns one Better Auth instance per Nest application and awaits its context in `onModuleInit`. HTTP handling, session verification and email delivery are injectable providers. The authentication module registers the existing HTTP provider's bound handler as middleware; the session contract uses `useExisting`. Army substitutes provider transport through Nest overrides and retains the shared service.
 
 `ProviderNotificationVerifier` is a private injectable integration backed by `jose`. It receives validated configuration and per-application Apple/Google JWKS resolvers through Nest. Army overrides only those key resolvers with ephemeral fixture keys, retaining the production signature and claims validation.
 
@@ -228,11 +281,13 @@ Authored code inherits the strict TypeScript baseline. The API skips vendor decl
 ```sh
 bun run check
 bun run check:boundaries
-bun run check:nest
 bun run contracts:check
 bun run typecheck
 bun run api:build
+bun run test:graph
 bun run test:cqrs
+bun run test:admission
+bun run test:http
 bun run test:mobile:unit
 bun run ui:test:web
 bun run mobile:build
@@ -246,12 +301,12 @@ CQRS validation includes 37 architecture fixtures, a compiled Nest application-c
 
 `test:mobile:unit` runs three typed SDK integration regressions with the pinned native fetch implementation and simulated native XHR/FileReader/storage I/O. They verify that delayed, canceled responses cannot restore credentials after confirmed or unconfirmed remote sign-out, and that swallowed native storage failures cannot be reported as successful local clearing. A subsequent current session must still work. The delayed-body regression fails when the post-decode lifecycle guard is removed. Native Army coverage also requests a real recovery link and checks reopening its form after cancelling; repeated links always start a fresh form.
 
-`bun run check:nest` uses pinned `nestjs-doctor` 0.9.10 with full scope and telemetry disabled, without inspecting Git history. The pre-commit hook and dedicated CI workflow require 100/100, zero diagnostics (including informational findings), and zero scanner/rule failures. The gate also rejects suppression directives in code or documentation and configuration that disables rules, categories, or coverage. Five regression tests cover those enforcement cases, empty scans, and malformed reports. All built-in checks remain enabled. The account endpoint declares its admission guard; `/healthz` declares its intentional anonymous policy through `@Public()`.
+The account endpoint declares its admission guard; `/healthz` declares its intentional anonymous policy through `@Public()`.
 
 The additive `0001_rate_limit_audit_timestamps.sql` migration gives rate-limit counters real `created_at` and `updated_at` audit columns while preserving Better Auth's `last_request` window timestamp. PostgreSQL backfills existing rows and supplies insert defaults; Drizzle advances the update timestamp on writes. Army verifies that applying the reviewed migration to an existing counter preserves its key, count, and window time, populates audit fields, and supplies defaults for new rows. The HTTP throttle journey checks that real Better Auth writes advance `updated_at`.
 
 The pinned combination is NestJS/common/core/platform-node `12.3.0`, Nest CQRS `12.1.2`, Nest Drizzle `0.0.2`, Better Auth/Expo/Drizzle adapter `1.7.14`, Drizzle ORM `0.45.4`, Drizzle Kit `0.31.11`, node-postgres (`pg`) `8.23.1` with `@types/pg` `8.23.1`, PostgreSQL `18.6` (image digest in Compose), Zod `4.6.7`, Hey API `0.99.0`, and Node `26.12.1`. Expo is pinned to `58.0.22` with React Native `0.88.1` and compatible native modules. Compiled aliases use `tsc-alias` `1.9.9`.
 
-Army's `e2e` runner is pinned at `0.21.3` and its mobile engine at `0.12.4`. `bun run test:mobile:ios` and `bun run test:mobile:android` run the registration/verification/account/relaunch/sign-out journey with generated synthetic credentials. Start the local API, inbox, and Metro on port 8085 first, and install the native debug build with the matching port (`expo run:ios --port 8085 --no-bundler` or `expo run:android --port 8085 --no-bundler`). These builds load Metro from their configured address and have no `expo-dev-client` dependency. Set `GLO5_IOS_DEVICE` or `GLO5_ANDROID_DEVICE` to select an available test device. The default devices are `Gloups GLO-5 iPhone` and `emulator-5560`; the tests never erase a device or reset its keychain. The iOS fixture expects the simulator's default password AutoFill prompts. For Android, reverse port 8081 to Metro 8085 as well as the API port. Army reports and traces are ignored under `e2e/mobile/.e2e`; API reports use `e2e/api/.e2e`.
+Army's `e2e` runner is pinned at `0.21.3` and its mobile engine at `0.12.4`. `bun run test:mobile:ios` and `bun run test:mobile:android` run the registration/verification/account/relaunch/sign-out journey with generated synthetic credentials. Start the local API, inbox, and Metro on port 8085 first, and install the native debug build with the matching port (`RCT_METRO_PORT=8085 expo run:ios --port 8085` or `expo run:android --port 8085`). These commands reuse the running Metro server; the pinned CLI rejects combining `--port` and `--no-bundler`. For an iOS build without Metro running, use `RCT_METRO_PORT=8085 expo run:ios --no-bundler`. These builds load Metro from their configured address and have no `expo-dev-client` dependency. Set `GLO5_IOS_DEVICE` or `GLO5_ANDROID_DEVICE` to select an available test device. The default devices are `Gloups GLO-5 iPhone` and `emulator-5560`; the tests never erase a device or reset its keychain. The iOS fixture expects the simulator's default password AutoFill prompts. For Android, reverse port 8081 to Metro 8085 as well as the API port. Army reports and traces are ignored under `e2e/mobile/.e2e`; API reports use `e2e/api/.e2e`.
 
 The Army mobile journey passed again with the shared UI package on 30 October 2026 on an iPhone 17e simulator (iOS 27.0) and a Pixel 8 emulator (Android API 37), including password-reset form re-entry. Native debug builds were installed during GLO-5 validation. Native acceptance exercised the dedicated Better Auth Expo client, SecureStore persistence across app restarts, and the generated feature client against the running API. Email acceptance used the synthetic inbox. The journey waits for registration form transitions and handles native permission prompts, iOS password suggestions and save-password dialogs, and the system confirmation when returning from a verification link. HTTP contracts, authentication policy, and readiness responses are preserved by the module refactor; the rate-limit audit columns are an additive schema change.

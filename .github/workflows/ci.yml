@@ -46,6 +46,9 @@ jobs:
       - run: bun run typecheck
       - run: bun run ui:test:web
       - run: bun run api:build
+      - run: bun run test:graph
+      - run: bun run test:admission
+      - run: bun run test:http
       - run: bun run test:cqrs
       - run: bun run test:mobile:unit
       - run: bun run mobile:build
