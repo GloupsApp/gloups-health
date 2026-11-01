@@ -1,0 +1,30 @@
+{
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "buildArtifactPaths": ["observability-artifacts/**"],
+      "bun": "1.4.4",
+      "credentialsSource": "remote",
+      "distribution": "store",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.gloups.app",
+        "EXPO_PUBLIC_TELEMETRY_ENABLED": "true",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "SENTRY_URL": "http://127.0.0.1:3180/crashes/"
+      },
+      "environment": "production",
+      "ios": {
+        "env": {
+          "COMPOSE_SOURCEMAP_PATH": "scripts/compose-observability-sourcemaps.cjs",
+          "SOURCEMAP_FILE": "observability-artifacts/ios/main.jsbundle.map"
+        }
+      },
+      "node": "26.12.1",
+      "resourceClass": "medium"
+    }
+  },
+  "cli": {
+    "appVersionSource": "remote",
+    "version": "25.3.0"
+  }
+}

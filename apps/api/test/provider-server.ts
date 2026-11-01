@@ -26,6 +26,8 @@ import type {
   NodeResponse,
 } from "@nestjs/platform-node";
 import { Test } from "@nestjs/testing";
+import { HTTP_METRICS, OperationalTelemetry } from "@observability/public";
+import type { ObserveHttpRequest } from "@observability/public";
 import { SignJWT } from "jose";
 import { z } from "zod";
 
@@ -86,6 +88,8 @@ const app = fixture.createNestApplication<NestNodeApplication>(
 );
 
 const config = app.get(ApiConfig);
+
+app.use(app.get<ObserveHttpRequest>(HTTP_METRICS));
 
 app.use((request: NodeRequest, response: NodeResponse, next: () => void) => {
   response.setHeader("Cache-Control", "no-store");
@@ -208,7 +212,7 @@ app.use((request: NodeRequest, response: NodeResponse, next: () => void) => {
   );
 });
 
-app.useGlobalFilters(new HttpErrors());
+app.useGlobalFilters(new HttpErrors(app.get(OperationalTelemetry)));
 
 app.enableShutdownHooks();
 

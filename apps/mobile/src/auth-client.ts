@@ -8,6 +8,9 @@ import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
+import { observedFetch, telemetry } from "./telemetry";
+import { telemetryNow } from "./telemetry-clock";
+
 const configuredUrl = process.env.EXPO_PUBLIC_API_URL;
 
 if (!configuredUrl) {
@@ -33,7 +36,12 @@ const sessionFetch = async (
   init?: RequestInit
 ) => {
   const epoch = sessionEpoch;
-  const response = await fetch(input instanceof URL ? input.href : input, init);
+
+  const response = await observedFetch(
+    input instanceof URL ? input.href : input,
+    init
+  );
+
   responseEpochs.set(response, epoch);
 
   if (
@@ -84,8 +92,10 @@ export const authClient = createAuthClient({
   ],
 });
 
-export const accountClient = createAccountClient(apiUrl, () =>
-  authClient.getCookie()
+export const accountClient = createAccountClient(
+  apiUrl,
+  () => authClient.getCookie(),
+  { fetch: observedFetch }
 );
 
 export type SocialProvider = "apple" | "google";
@@ -211,6 +221,7 @@ export const completeProviderAuth = async (
 };
 
 export const signOut = async () => {
+  const started = telemetryNow();
   retiringSession = true;
   sessionEpoch += 1;
   let confirmed: boolean;
@@ -230,8 +241,16 @@ export const signOut = async () => {
   // The SDK adapter logs native write failures instead of rejecting them.
   // Do not report local sign-out while usable credentials remain persisted.
   if (await authClient.getCookie()) {
+    telemetry("journey", "sign_out_local", "error", telemetryNow() - started);
     throw new Error("Local credentials could not be cleared");
   }
+
+  telemetry("journey", "sign_out_local", "success", telemetryNow() - started);
+  telemetry(
+    "journey",
+    "sign_out_remote",
+    confirmed ? "success" : "unavailable"
+  );
 
   return confirmed;
 };

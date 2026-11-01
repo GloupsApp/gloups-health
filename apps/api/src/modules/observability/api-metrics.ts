@@ -5,7 +5,14 @@ import { performance } from "node:perf_hooks";
 import { promisify } from "node:util";
 
 import type { ApiConfig } from "@api/config";
+import type { DatabasePoolStats } from "@database/database-readiness.port";
+import type { MobileTelemetryEvent } from "@gloups/contracts";
 import type { OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { httpMethod, httpRoute } from "@observability/http-route";
+import type {
+  DependencyObservation,
+  FailureObservation,
+} from "@observability/operational-telemetry.port";
 import {
   collectDefaultMetrics,
   Counter,
@@ -14,48 +21,15 @@ import {
   Registry,
 } from "prom-client";
 
-// Only fixed route names become labels. Unknown URLs share one series.
-const routes = new Set([
-  "/healthz",
-  "/api/me",
-  "/api/auth/ok",
-  "/api/auth/get-session",
-  "/api/auth/verify-email",
-  "/api/auth/sign-up/email",
-  "/api/auth/sign-in/email",
-  "/api/auth/sign-out",
-  "/api/auth/send-verification-email",
-  "/api/auth/request-password-reset",
-  "/api/auth/reset-password",
-]);
-
-const methods = new Set([
-  "GET",
-  "HEAD",
-  "POST",
-  "PUT",
-  "PATCH",
-  "DELETE",
-  "OPTIONS",
-]);
-
-const routeLabel = (url: string) => {
-  const path = url.split("?")[0] ?? "/";
-
-  if (routes.has(path)) {
-    return path;
-  }
-
-  if (/^\/api\/auth\/reset-password\/[^/]+$/u.test(path)) {
-    return "/api/auth/reset-password/:token";
-  }
-
-  return "unmatched";
-};
-
 export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly config: ApiConfig;
   private readonly registry = new Registry();
+  private readonly failures = new Counter({
+    help: "Unexpected API failures outside readiness probes.",
+    labelNames: ["component", "error_kind"] as const,
+    name: "gloups_api_failures_total",
+    registers: [this.registry],
+  });
   private readonly requests = new Counter({
     help: "Completed API HTTP requests.",
     labelNames: ["method", "route", "status_code"] as const,
@@ -69,6 +43,63 @@ export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
     name: "gloups_api_http_request_duration_seconds",
     registers: [this.registry],
   });
+  private readonly inFlight = new Gauge({
+    help: "API HTTP requests currently being handled.",
+    labelNames: ["method", "route"] as const,
+    name: "gloups_api_http_requests_in_flight",
+    registers: [this.registry],
+  });
+  private readonly aborted = new Counter({
+    help: "API HTTP responses closed before completion.",
+    labelNames: ["method", "route"] as const,
+    name: "gloups_api_http_requests_aborted_total",
+    registers: [this.registry],
+  });
+  private readonly dependencies = new Counter({
+    help: "Dependency operations by outcome; email success means provider acceptance.",
+    labelNames: ["dependency", "operation", "provider", "outcome"] as const,
+    name: "gloups_api_dependency_operations_total",
+    registers: [this.registry],
+  });
+  private readonly dependencyDuration = new Histogram({
+    buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+    help: "Dependency operation duration in seconds.",
+    labelNames: ["dependency", "operation", "provider", "outcome"] as const,
+    name: "gloups_api_dependency_duration_seconds",
+    registers: [this.registry],
+  });
+  private readonly mobileEvents = new Counter({
+    help: "Validated client-reported mobile events; delivery is best effort.",
+    labelNames: ["platform", "name", "operation", "outcome"] as const,
+    name: "gloups_mobile_events_total",
+    registers: [this.registry],
+  });
+  private readonly mobileDuration = new Histogram({
+    buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300],
+    help: "Client-reported mobile operation duration in seconds.",
+    labelNames: ["platform", "operation"] as const,
+    name: "gloups_mobile_duration_seconds",
+    registers: [this.registry],
+  });
+  private readonly mobileDropped = new Counter({
+    help: "Client-reported mobile telemetry events dropped before delivery.",
+    labelNames: ["platform"] as const,
+    name: "gloups_mobile_telemetry_dropped_total",
+    registers: [this.registry],
+  });
+  private readonly databaseChecks = new Counter({
+    help: "Live database readiness checks performed by metric collection.",
+    labelNames: ["outcome"] as const,
+    name: "gloups_api_database_readiness_checks_total",
+    registers: [this.registry],
+  });
+  private readonly databaseDuration = new Histogram({
+    buckets: [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.5, 1, 2, 5, 10],
+    help: "Live database readiness check duration in seconds.",
+    labelNames: ["outcome"] as const,
+    name: "gloups_api_database_readiness_duration_seconds",
+    registers: [this.registry],
+  });
   private readonly databaseReady: Gauge;
   private readonly server = createServer((request, response) => {
     this.scrape(request, response).catch(() => {
@@ -77,21 +108,87 @@ export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
     });
   });
 
-  constructor(config: ApiConfig, ready: () => Promise<void>) {
+  constructor(
+    config: ApiConfig,
+    ready: () => Promise<void>,
+    poolStats: () => DatabasePoolStats
+  ) {
     this.config = config;
+
+    for (const component of ["api", "authentication", "startup"] as const) {
+      for (const kind of [
+        "timeout",
+        "type_error",
+        "range_error",
+        "unexpected",
+      ] as const) {
+        this.failures.labels(component, kind).inc(0);
+      }
+    }
+
+    for (const operation of ["verification", "password-reset"] as const) {
+      for (const outcome of ["success", "error"] as const) {
+        const labels = {
+          dependency: "email",
+          operation,
+          outcome,
+          provider: config.EMAIL_DELIVERY_PROVIDER,
+        };
+
+        this.dependencies
+          .labels("email", operation, config.EMAIL_DELIVERY_PROVIDER, outcome)
+          .inc(0);
+        this.dependencyDuration.zero(labels);
+      }
+    }
+
     this.databaseReady = new Gauge({
       collect: async () => {
+        const started = performance.now();
+        let outcome: "success" | "error" = "error";
+
         try {
           await ready();
           this.databaseReady.set(1);
+          outcome = "success";
         } catch {
           this.databaseReady.set(0);
+        } finally {
+          this.databaseChecks.inc({ outcome });
+          this.databaseDuration.observe(
+            { outcome },
+            (performance.now() - started) / 1000
+          );
         }
       },
       help: "Whether the API database readiness query succeeds (1 ready, 0 unavailable).",
       name: "gloups_api_database_ready",
       registers: [this.registry],
     });
+
+    const pool = new Gauge({
+      collect: () => {
+        const stats = poolStats();
+
+        for (const [state, value] of Object.entries(stats)) {
+          pool.set({ state }, value);
+        }
+      },
+      help: "API PostgreSQL pool connections by state, including configured maximum.",
+      labelNames: ["state"] as const,
+      name: "gloups_api_database_pool_connections",
+      registers: [this.registry],
+    });
+
+    new Gauge({
+      help: "API build metadata. The value is always one.",
+      labelNames: ["revision", "environment"] as const,
+      name: "gloups_api_build_info",
+      registers: [this.registry],
+    }).set(
+      { environment: config.NODE_ENV, revision: config.RELEASE_REVISION },
+      1
+    );
     collectDefaultMetrics({ prefix: "gloups_api_", register: this.registry });
     this.server.requestTimeout = 5000;
     this.server.headersTimeout = 5000;
@@ -115,20 +212,67 @@ export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
     next: () => void
   ) {
     const started = performance.now();
-    const method = methods.has(request.method ?? "") ? request.method : "OTHER";
-    const route = routeLabel(request.url ?? "/");
 
-    response.once("finish", () => {
-      const labels = {
-        method: method ?? "OTHER",
-        route,
-        status_code: response.statusCode,
-      };
+    const labels = {
+      method: httpMethod(request.method),
+      route: httpRoute(request.url),
+    };
 
-      this.requests.inc(labels);
-      this.duration.observe(labels, (performance.now() - started) / 1000);
-    });
+    let settled = false;
+    this.inFlight.inc(labels);
+
+    const complete = (aborted: boolean) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      this.inFlight.dec(labels);
+
+      if (aborted) {
+        this.aborted.inc(labels);
+      } else {
+        const completed = { ...labels, status_code: response.statusCode };
+        this.requests.inc(completed);
+        this.duration.observe(completed, (performance.now() - started) / 1000);
+      }
+    };
+
+    response.once("finish", () => complete(false));
+    response.once("close", () => complete(!response.writableFinished));
     next();
+  }
+
+  recordFailure(observation: FailureObservation) {
+    this.failures.inc(observation);
+  }
+
+  observeDependency(
+    observation: DependencyObservation,
+    outcome: "success" | "error",
+    seconds: number
+  ) {
+    const labels = { ...observation, outcome };
+    this.dependencies.inc(labels);
+    this.dependencyDuration.observe(labels, seconds);
+  }
+
+  recordMobile(events: readonly MobileTelemetryEvent[]) {
+    for (const event of events) {
+      const { name, operation, outcome, platform } = event;
+      this.mobileEvents.inc({ name, operation, outcome, platform });
+
+      if (event.durationMs !== undefined) {
+        this.mobileDuration.observe(
+          { operation, platform },
+          event.durationMs / 1000
+        );
+      }
+
+      if (name === "queue_dropped") {
+        this.mobileDropped.inc({ platform }, event.count ?? 1);
+      }
+    }
   }
 
   private async scrape(request: IncomingMessage, response: ServerResponse) {

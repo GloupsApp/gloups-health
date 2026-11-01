@@ -52,7 +52,7 @@ test(
       await delay(1000);
 
       if (platform === "ios") {
-        await device.openApp("health.gloups.mobile", { relaunch: false });
+        await device.openApp("app.gloups.health", { relaunch: false });
       }
     };
 

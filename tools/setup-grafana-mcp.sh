@@ -150,7 +150,10 @@ export GRAFANA_URL=http://127.0.0.1:3000
 export GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE=/etc/gloups/monitoring/mcp/service-account-token
 exec /usr/local/gloups-monitoring/mcp-grafana/2.1.1/mcp-grafana \
   -t stdio --disable-write --usage-stats disabled \
-  --enabled-tools search,datasource,prometheus,dashboard,folder,alerting,navigation
+  --enabled-tools search,datasource,prometheus,loki,tempo,dashboard,folder,alerting,navigation \
+  --disable-api --loki-enforced-matchers 'service="gloups-api"' \
+  --loki-guardrail-mode enforce --loki-guardrail-max-range 6h \
+  --loki-guardrail-max-bytes 67108864 --max-loki-log-limit 100
 LAUNCHER
 install -d -o root -g wheel -m 0755 /usr/local/bin
 install -o root -g wheel -m 0755 "$mcp_temp/launcher" /usr/local/bin/gloups-grafana-mcp

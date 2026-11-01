@@ -27,7 +27,75 @@ export const zApiError = z.object({
     })
 });
 
+export const zMobileTelemetryAccepted = z.object({
+    accepted: z.literal(true)
+});
+
+export const zMobileTelemetryBatch = z.object({
+    events: z.array(z.object({
+        count: z.int().gte(1).lte(10000).optional(),
+        durationMs: z.number().gte(0).lte(300000).optional(),
+        name: z.enum([
+            'journey',
+            'http',
+            'startup',
+            'js_error',
+            'queue_dropped'
+        ]),
+        operation: z.enum([
+            'auth_sign_in',
+            'auth_sign_up',
+            'auth_verify_email',
+            'auth_recover',
+            'auth_reset_password',
+            'provider_sign_in',
+            'provider_link',
+            'account_refresh',
+            'sign_out_local',
+            'sign_out_remote',
+            'methods_load',
+            'methods_password',
+            'methods_unlink',
+            'sessions_revoke',
+            'providers_load',
+            'app_start',
+            'event_loop',
+            'unhandled_js',
+            'render_js',
+            'queue',
+            'unknown'
+        ]),
+        outcome: z.enum([
+            'success',
+            'error',
+            'cancelled',
+            'session_retired',
+            'invalid_input',
+            'unauthenticated',
+            'unavailable',
+            'dropped',
+            'http_2xx',
+            'http_3xx',
+            'http_4xx',
+            'http_5xx',
+            'network_error'
+        ]),
+        platform: z.enum(['ios', 'android']),
+        release: z.string().regex(/^[\w.+-]{1,64}$/),
+        requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).optional(),
+        timestamp: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+    })).min(1).max(20),
+    schemaVersion: z.literal(1)
+});
+
 /**
  * Current account
  */
 export const zGetCurrentAccountResponse = zAccountView;
+
+export const zRecordMobileTelemetryBody = zMobileTelemetryBatch;
+
+/**
+ * Mobile operational events accepted
+ */
+export const zRecordMobileTelemetryResponse = zMobileTelemetryAccepted;

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { errorMessage } from "./auth-actions";
 import { authClient } from "./auth-client";
+import { telemetry } from "./telemetry";
 
 export const providerSchema = z.enum(["apple", "google"]);
 
@@ -17,20 +18,28 @@ export const loadProviders = async () => {
   const response = await authClient.$fetch<unknown>("/providers");
 
   if (response.error) {
+    telemetry("journey", "providers_load", "error");
     throw new Error(errorMessage(response.error));
   }
 
-  return providerSchema.array().parse(response.data);
+  const providers = providerSchema.array().parse(response.data);
+  telemetry("journey", "providers_load", "success");
+
+  return providers;
 };
 
 export const loadMethods = async () => {
   const response = await authClient.$fetch<unknown>("/methods");
 
   if (response.error) {
+    telemetry("journey", "methods_load", "error");
     throw new Error(errorMessage(response.error));
   }
 
-  return methodSchema.array().parse(response.data);
+  const methods = methodSchema.array().parse(response.data);
+  telemetry("journey", "methods_load", "success");
+
+  return methods;
 };
 
 export const changeMethod = async (
@@ -40,6 +49,17 @@ export const changeMethod = async (
   const response = await authClient.$fetch(path, { body, method: "POST" });
 
   if (response.error) {
+    telemetry(
+      "journey",
+      path === "/methods/password" ? "methods_password" : "methods_unlink",
+      "error"
+    );
     throw new Error(errorMessage(response.error));
   }
+
+  telemetry(
+    "journey",
+    path === "/methods/password" ? "methods_password" : "methods_unlink",
+    "success"
+  );
 };

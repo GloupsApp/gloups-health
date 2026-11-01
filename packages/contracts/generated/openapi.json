@@ -84,6 +84,139 @@
           "error"
         ],
         "additionalProperties": false
+      },
+      "MobileTelemetryAccepted": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "additionalProperties": false
+      },
+      "MobileTelemetryBatch": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "events": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "durationMs": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 300000
+                },
+                "name": {
+                  "type": "string",
+                  "enum": [
+                    "journey",
+                    "http",
+                    "startup",
+                    "js_error",
+                    "queue_dropped"
+                  ]
+                },
+                "operation": {
+                  "type": "string",
+                  "enum": [
+                    "auth_sign_in",
+                    "auth_sign_up",
+                    "auth_verify_email",
+                    "auth_recover",
+                    "auth_reset_password",
+                    "provider_sign_in",
+                    "provider_link",
+                    "account_refresh",
+                    "sign_out_local",
+                    "sign_out_remote",
+                    "methods_load",
+                    "methods_password",
+                    "methods_unlink",
+                    "sessions_revoke",
+                    "providers_load",
+                    "app_start",
+                    "event_loop",
+                    "unhandled_js",
+                    "render_js",
+                    "queue",
+                    "unknown"
+                  ]
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "success",
+                    "error",
+                    "cancelled",
+                    "session_retired",
+                    "invalid_input",
+                    "unauthenticated",
+                    "unavailable",
+                    "dropped",
+                    "http_2xx",
+                    "http_3xx",
+                    "http_4xx",
+                    "http_5xx",
+                    "network_error"
+                  ]
+                },
+                "platform": {
+                  "type": "string",
+                  "enum": [
+                    "ios",
+                    "android"
+                  ]
+                },
+                "release": {
+                  "type": "string",
+                  "pattern": "^[\\w.+-]{1,64}$"
+                },
+                "requestId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "timestamp": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "name",
+                "operation",
+                "outcome",
+                "platform",
+                "release",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "schemaVersion": {
+            "type": "number",
+            "const": 1
+          }
+        },
+        "required": [
+          "events",
+          "schemaVersion"
+        ],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -161,6 +294,75 @@
           }
         ],
         "summary": "Retrieve the account owned by the verified session"
+      }
+    },
+    "/api/telemetry/mobile": {
+      "post": {
+        "operationId": "recordMobileTelemetry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileTelemetryBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileTelemetryAccepted"
+                }
+              }
+            },
+            "description": "Mobile operational events accepted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request failed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [],
+        "summary": "Record bounded anonymous mobile operational events"
       }
     }
   }

@@ -3,7 +3,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@hey-api/openapi-ts";
 import { z } from "zod";
 
-import { accountViewSchema, apiErrorSchema } from "../src/index.ts";
+import {
+  accountViewSchema,
+  apiErrorSchema,
+  mobileTelemetryAcceptedSchema,
+  mobileTelemetryBatchSchema,
+} from "../src/index.ts";
 
 const jsonResponse = (description: string, schema: { $ref: string }) => ({
   content: { "application/json": { schema } },
@@ -19,6 +24,8 @@ const document = {
     schemas: {
       AccountView: z.toJSONSchema(accountViewSchema),
       ApiError: z.toJSONSchema(apiErrorSchema),
+      MobileTelemetryAccepted: z.toJSONSchema(mobileTelemetryAcceptedSchema),
+      MobileTelemetryBatch: z.toJSONSchema(mobileTelemetryBatchSchema),
     },
     securitySchemes: {
       session: { in: "cookie", name: "gloups.session_token", type: "apiKey" },
@@ -41,6 +48,30 @@ const document = {
         },
         security: [{ session: [] }],
         summary: "Retrieve the account owned by the verified session",
+      },
+    },
+    "/api/telemetry/mobile": {
+      post: {
+        operationId: "recordMobileTelemetry",
+        requestBody: {
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/MobileTelemetryBatch" },
+            },
+          },
+          required: true,
+        },
+        responses: {
+          "202": jsonResponse("Mobile operational events accepted", {
+            $ref: "#/components/schemas/MobileTelemetryAccepted",
+          }),
+          "400": errorResponse,
+          "413": errorResponse,
+          "429": errorResponse,
+          "503": errorResponse,
+        },
+        security: [],
+        summary: "Record bounded anonymous mobile operational events",
       },
     },
   },

@@ -14,10 +14,11 @@ import { BetterAuthSessions } from "@authentication/integrations/better-auth/ses
 import { HttpEmailDelivery } from "@authentication/integrations/email/http-email.delivery";
 import { Module, RequestMethod } from "@nestjs/common";
 import type { MiddlewareConsumer, NestModule } from "@nestjs/common";
+import { ObservabilityModule } from "@observability/public";
 
 @Module({
   exports: [IdentitySessions],
-  imports: [ApiConfigModule],
+  imports: [ApiConfigModule, ObservabilityModule],
   providers: [
     { provide: AuthenticationHttp, useExisting: BetterAuthHttp },
     { provide: IdentitySessions, useExisting: BetterAuthSessions },

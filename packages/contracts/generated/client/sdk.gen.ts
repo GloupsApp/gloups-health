@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses } from './types.gen.js';
-import { zGetCurrentAccountResponse } from './zod.gen.js';
+import type { GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, RecordMobileTelemetryData, RecordMobileTelemetryErrors, RecordMobileTelemetryResponses } from './types.gen.js';
+import { zGetCurrentAccountResponse, zRecordMobileTelemetryBody, zRecordMobileTelemetryResponse } from './zod.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -38,4 +38,22 @@ export const getCurrentAccount = <ThrowOnError extends boolean = false>(options?
         }],
     url: '/api/me',
     ...options
+});
+
+/**
+ * Record bounded anonymous mobile operational events
+ */
+export const recordMobileTelemetry = <ThrowOnError extends boolean = false>(options: Options<RecordMobileTelemetryData, ThrowOnError>): RequestResult<RecordMobileTelemetryResponses, RecordMobileTelemetryErrors, ThrowOnError> => (options.client ?? client).post<RecordMobileTelemetryResponses, RecordMobileTelemetryErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zRecordMobileTelemetryBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zRecordMobileTelemetryResponse.parseAsync(data),
+    url: '/api/telemetry/mobile',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

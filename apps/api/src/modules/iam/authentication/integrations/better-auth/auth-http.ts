@@ -6,6 +6,7 @@ import { BetterAuthService } from "@authentication/integrations/better-auth/bett
 import { authErrorSchema } from "@gloups/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 import type { NodeRequest, NodeResponse } from "@nestjs/platform-node";
+import { OperationalTelemetry } from "@observability/public";
 import { fromNodeHeaders } from "better-auth/node";
 import { z } from "zod";
 
@@ -68,13 +69,16 @@ const isAuthRoute = (method: string, pathname: string) => {
 export class BetterAuthHttp implements AuthenticationHttp {
   private readonly auth: BetterAuthService;
   protected readonly config: ApiConfig;
+  private readonly telemetry: OperationalTelemetry;
 
   constructor(
     @Inject(BetterAuthService) auth: BetterAuthService,
-    @Inject(ApiConfig) config: ApiConfig
+    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(OperationalTelemetry) telemetry: OperationalTelemetry
   ) {
     this.auth = auth;
     this.config = config;
+    this.telemetry = telemetry;
   }
 
   async handle(request: NodeRequest, response: NodeResponse, next: () => void) {
@@ -171,7 +175,11 @@ export class BetterAuthHttp implements AuthenticationHttp {
       }
 
       response.end(Buffer.from(await result.arrayBuffer()));
-    } catch {
+    } catch (error) {
+      this.telemetry.failure(
+        "authentication",
+        error instanceof Error ? error : undefined
+      );
       response.status(503).json({
         code: "SERVICE_UNAVAILABLE",
         message: "Authentication is temporarily unavailable",

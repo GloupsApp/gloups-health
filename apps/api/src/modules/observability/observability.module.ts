@@ -2,39 +2,59 @@ import { ApiConfigModule } from "@api/api-config.module";
 import { ApiConfig } from "@api/config";
 import { DATABASE_READY } from "@database/database-readiness.port";
 import { DatabaseModule } from "@database/database.module";
-import { Module, RequestMethod } from "@nestjs/common";
-import type { MiddlewareConsumer, NestModule } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 import { ApiMetrics } from "@observability/api-metrics";
-import { ApiMetricsMiddleware } from "@observability/api-metrics.middleware";
+import { DatabasePoolStatsReader } from "@observability/database-pool-stats";
 import { HTTP_METRICS } from "@observability/http-metrics.port";
 import type { ObserveHttpRequest } from "@observability/http-metrics.port";
+import { MobileTelemetry } from "@observability/mobile-telemetry";
+import { MobileTelemetryHttp } from "@observability/mobile-telemetry-http";
+import { MobileTelemetryController } from "@observability/mobile-telemetry.controller";
+import { OperationalTelemetry } from "@observability/operational-telemetry.port";
+import { RuntimeTelemetry } from "@observability/runtime-telemetry";
 
 @Module({
+  controllers: [MobileTelemetryController],
+  exports: [OperationalTelemetry],
   imports: [ApiConfigModule, DatabaseModule],
   providers: [
     {
-      inject: [ApiConfig, DATABASE_READY],
-      provide: ApiMetrics,
-      useFactory: (config: ApiConfig, ready: () => Promise<void>) =>
-        new ApiMetrics(config, ready),
+      inject: [ApiConfig, ApiMetrics],
+      provide: RuntimeTelemetry,
+      useFactory: (config: ApiConfig, metrics: ApiMetrics) =>
+        new RuntimeTelemetry(config, metrics),
+    },
+    { provide: OperationalTelemetry, useExisting: RuntimeTelemetry },
+    {
+      inject: [OperationalTelemetry],
+      provide: MobileTelemetry,
+      useFactory: (telemetry: OperationalTelemetry) =>
+        new MobileTelemetry((events) => telemetry.recordMobile(events)),
     },
     {
-      inject: [ApiMetrics],
+      inject: [ApiConfig, MobileTelemetry],
+      provide: MobileTelemetryHttp,
+      useFactory: (config: ApiConfig, telemetry: MobileTelemetry) =>
+        new MobileTelemetryHttp(config, telemetry),
+    },
+    {
+      inject: [RuntimeTelemetry],
       provide: HTTP_METRICS,
       useFactory:
-        (metrics: ApiMetrics): ObserveHttpRequest =>
+        (telemetry: RuntimeTelemetry): ObserveHttpRequest =>
         (request, response, next) =>
-          metrics.observe(request, response, next),
+          telemetry.observe(request, response, next),
     },
-    ApiMetricsMiddleware,
+    {
+      inject: [ApiConfig, DATABASE_READY, DatabasePoolStatsReader],
+      provide: ApiMetrics,
+      useFactory: (
+        config: ApiConfig,
+        ready: () => Promise<void>,
+        pool: DatabasePoolStatsReader
+      ) => new ApiMetrics(config, ready, () => pool.read()),
+    },
+    DatabasePoolStatsReader,
   ],
 })
-export class ObservabilityModule implements NestModule {
-  // oxlint-disable-next-line class-methods-use-this -- NestModule requires an instance configure hook.
-  configure(consumer: MiddlewareConsumer) {
-    consumer.apply(ApiMetricsMiddleware).forRoutes({
-      method: RequestMethod.ALL,
-      path: "{*path}",
-    });
-  }
-}
+export class ObservabilityModule {}

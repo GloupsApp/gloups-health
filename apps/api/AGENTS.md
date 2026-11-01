@@ -98,14 +98,15 @@ anonymous readiness with `@Public()`; account admission remains guarded.
 
 ## Validation
 
-| Change                                                                    | Root command               |
-| ------------------------------------------------------------------------- | -------------------------- |
-| Compile API and rewrite emitted aliases                                   | `bun run api:build`        |
-| TypeScript changes                                                        | `bun run typecheck`        |
-| Feature files, imports, exports, or wiring                                | `bun run check:boundaries` |
-| Commands, queries, or bus wiring                                          | `bun run test:cqrs`        |
-| HTTP, authentication, providers, persistence, or organizational refactors | `bun run test:api`         |
-| Any Nest changes                                                          | `bun run check:nest`       |
+| Change                                                                    | Root command                 |
+| ------------------------------------------------------------------------- | ---------------------------- |
+| Compile API and rewrite emitted aliases                                   | `bun run api:build`          |
+| TypeScript changes                                                        | `bun run typecheck`          |
+| Feature files, imports, exports, or wiring                                | `bun run check:boundaries`   |
+| Commands, queries, or bus wiring                                          | `bun run test:cqrs`          |
+| Operational logging, failure classification, or telemetry sanitization    | `bun run test:observability` |
+| HTTP, authentication, providers, persistence, or organizational refactors | `bun run test:api`           |
+| Any Nest changes                                                          | `bun run check:nest`         |
 
 `check:boundaries` checks the explicit policy and its regression fixtures in CI.
 `test:cqrs` exercises real compiled Nest buses with isolated business ports.

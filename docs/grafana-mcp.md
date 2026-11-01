@@ -14,6 +14,13 @@ inspection, and resource links. Dashboard and alert changes are unavailable.
 The service account token stays on the server; developers do not need a local
 Grafana token or an environment file. Usage reporting is disabled.
 
+The [observability guide](observability.md) covers the provisioned logs and
+traces, interpretation of user outcomes, and the investigation procedure. The
+launcher enables read-only Loki and Tempo tools alongside Prometheus. Loki
+queries are restricted to the safe `service="gloups-api"` stream, six-hour
+windows, 64 MiB of estimated scan, and at most 100 log lines; raw API tools remain
+disabled so they cannot bypass those restrictions.
+
 ## Developer setup
 
 1. Install `cloudflared`, and make `bash`, `git`, `ssh`, and `cloudflared`

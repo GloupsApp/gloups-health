@@ -15,6 +15,9 @@ __pycache__/
 apps/mobile/ios/
 apps/mobile/android/
 apps/mobile/.rnstorybook/storybook.requires.ts
+apps/mobile/sentry.options.json
+apps/mobile/observability-artifacts/
+apps/mobile/observability-artifacts/
 
 # Runtime logs and tool caches
 *.log

@@ -57,10 +57,10 @@ try {
       "shell",
       "am",
       "force-stop",
-      "health.gloups.mobile",
+      "app.gloups.health",
     ]);
 
-    const preferencesPath = "shared_prefs/health.gloups.mobile_preferences.xml";
+    const preferencesPath = "shared_prefs/app.gloups.health_preferences.xml";
     let preferencesXml: string;
 
     try {
@@ -69,7 +69,7 @@ try {
         device,
         "shell",
         "run-as",
-        "health.gloups.mobile",
+        "app.gloups.health",
         "cat",
         preferencesPath,
       ]);
@@ -105,7 +105,7 @@ try {
         device,
         "shell",
         "run-as",
-        "health.gloups.mobile",
+        "app.gloups.health",
         "tee",
         preferencesPath,
       ],
@@ -134,7 +134,7 @@ try {
       "android.intent.action.VIEW",
       "-d",
       "gloups-health://?__expo_url=http%3A%2F%2F127.0.0.1%3A8085",
-      "health.gloups.mobile",
+      "app.gloups.health",
     ]);
   }
 

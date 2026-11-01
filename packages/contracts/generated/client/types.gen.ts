@@ -22,6 +22,25 @@ export type ApiError = {
     };
 };
 
+export type MobileTelemetryAccepted = {
+    accepted: true;
+};
+
+export type MobileTelemetryBatch = {
+    events: Array<{
+        count?: number;
+        durationMs?: number;
+        name: 'journey' | 'http' | 'startup' | 'js_error' | 'queue_dropped';
+        operation: 'auth_sign_in' | 'auth_sign_up' | 'auth_verify_email' | 'auth_recover' | 'auth_reset_password' | 'provider_sign_in' | 'provider_link' | 'account_refresh' | 'sign_out_local' | 'sign_out_remote' | 'methods_load' | 'methods_password' | 'methods_unlink' | 'sessions_revoke' | 'providers_load' | 'app_start' | 'event_loop' | 'unhandled_js' | 'render_js' | 'queue' | 'unknown';
+        outcome: 'success' | 'error' | 'cancelled' | 'session_retired' | 'invalid_input' | 'unauthenticated' | 'unavailable' | 'dropped' | 'http_2xx' | 'http_3xx' | 'http_4xx' | 'http_5xx' | 'network_error';
+        platform: 'ios' | 'android';
+        release: string;
+        requestId?: string;
+        timestamp: string;
+    }>;
+    schemaVersion: 1;
+};
+
 export type GetCurrentAccountData = {
     body?: never;
     path?: never;
@@ -58,3 +77,40 @@ export type GetCurrentAccountResponses = {
 };
 
 export type GetCurrentAccountResponse = GetCurrentAccountResponses[keyof GetCurrentAccountResponses];
+
+export type RecordMobileTelemetryData = {
+    body: MobileTelemetryBatch;
+    path?: never;
+    query?: never;
+    url: '/api/telemetry/mobile';
+};
+
+export type RecordMobileTelemetryErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    429: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type RecordMobileTelemetryError = RecordMobileTelemetryErrors[keyof RecordMobileTelemetryErrors];
+
+export type RecordMobileTelemetryResponses = {
+    /**
+     * Mobile operational events accepted
+     */
+    202: MobileTelemetryAccepted;
+};
+
+export type RecordMobileTelemetryResponse = RecordMobileTelemetryResponses[keyof RecordMobileTelemetryResponses];

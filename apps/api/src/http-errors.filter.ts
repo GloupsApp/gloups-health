@@ -6,21 +6,33 @@ import type { ApiErrorCode } from "@gloups/contracts";
 import { Catch, HttpException } from "@nestjs/common";
 import type { ArgumentsHost, ExceptionFilter } from "@nestjs/common";
 import type { NodeResponse } from "@nestjs/platform-node";
-import { ZodError } from "zod";
+import type { OperationalTelemetry } from "@observability/operational-telemetry.port";
+import { ZodError, z } from "zod";
 
 export const sendError = (
   response: NodeResponse,
   status: number,
   code: ApiErrorCode
 ) => {
-  response
-    .status(status)
-    .json(apiErrorSchema.parse({ error: { code, requestId: randomUUID() } }));
+  const requestId = z.uuid().safeParse(response.getHeader("x-request-id"));
+  response.status(status).json(
+    apiErrorSchema.parse({
+      error: {
+        code,
+        requestId: requestId.success ? requestId.data : randomUUID(),
+      },
+    })
+  );
 };
 
 @Catch()
 export class HttpErrors implements ExceptionFilter {
-  // oxlint-disable-next-line class-methods-use-this, anti-slop/no-unknown-parameters -- Nest requires this exception-filter boundary to accept any thrown value.
+  private readonly telemetry: OperationalTelemetry;
+
+  constructor(telemetry: OperationalTelemetry) {
+    this.telemetry = telemetry;
+  }
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Nest requires this exception-filter boundary to accept any thrown value.
   catch(error: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<NodeResponse>();
 
@@ -35,6 +47,7 @@ export class HttpErrors implements ExceptionFilter {
     } else if (error instanceof HttpException && error.getStatus() === 404) {
       sendError(response, 404, "NOT_FOUND");
     } else {
+      this.telemetry.failure("api", error instanceof Error ? error : undefined);
       sendError(response, 503, "SERVICE_UNAVAILABLE");
     }
   }
