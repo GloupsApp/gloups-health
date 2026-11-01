@@ -92,31 +92,6 @@ The API uses port 4345, PostgreSQL 25445, and the synthetic inbox 4346. A physic
 
 The local inbox accepts only `@example.test` addresses. Its authenticated `GET /messages` returns verification/reset URLs; use the `EMAIL_DELIVERY_TOKEN` from the ignored API environment as a bearer credential. It keeps messages in memory and never sends mail to people. Open a verification URL to verify the email, then sign in. Reset links return to `gloups-health://reset-password`.
 
-### Native Nest graph export
-
-Nest's built-in [`SerializedGraph`](https://docs.nestjs.com/devtools/overview#preview-static-files)
-exports modules, providers, routes and provider construction timings. Prepare the
-local API database and environment as described above, then run:
-
-```sh
-bun run api:graph
-```
-
-`api:graph` builds and initializes the real API, writes `.local/nest/graph.json`,
-then closes the application. It does not listen on the API port. Database readiness
-and the application's lifecycle hooks still run, so the local database must be
-available. Export again after changing the API to keep the snapshot current.
-
-For an ordinary development API run, set `GLOUPS_NEST_GRAPH_EXPORT=1` to collect a
-snapshot after startup. Adding `GLOUPS_NEST_GRAPH_EXPORT_ONLY=1` selects the one-shot
-mode used by `api:graph`. These options are disabled by default and rejected outside
-development. The graph path is independent of the working directory; files use
-owner-only permissions. Dependency-resolution failures can write a separate
-`graph.partial.json` without replacing the last complete graph. Snapshots contain
-internal names, paths and architectural metadata; keep them private.
-
-`bun run test:graph` checks development-only activation and export safeguards.
-
 `bun run test:admission` uses official Nest testing and discovery APIs to compile
 the real application module graph and check every registered HTTP controller
 handler for an admission guard or explicit `@Public()` policy. It substitutes
@@ -284,7 +259,6 @@ bun run check:boundaries
 bun run contracts:check
 bun run typecheck
 bun run api:build
-bun run test:graph
 bun run test:cqrs
 bun run test:admission
 bun run test:http

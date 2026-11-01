@@ -42,8 +42,6 @@
     "api:db:migrate": "node --env-file=apps/api/.env.local apps/api/dist/migrate.js",
     "api:mail-sink": "node tools/start-mail-sink.ts",
     "local:setup": "node tools/setup-local.ts",
-    "api:graph": "bun run api:build && GLOUPS_NEST_GRAPH_EXPORT=1 GLOUPS_NEST_GRAPH_EXPORT_ONLY=1 node --env-file=apps/api/.env.local apps/api/dist/main.js",
-    "test:graph": "bun run --filter @gloups/api test:graph",
     "test:admission": "bun run --filter @gloups/api test:admission",
     "test:http": "bun run --filter @gloups/api test:http",
     "contracts:build": "vp run @gloups/contracts#compile",

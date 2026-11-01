@@ -29,7 +29,6 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "api-config.module.ts": "wiring",
       "app.module.ts": "wiring",
       "config.ts": "configuration",
-      "development-graph.ts": "wiring",
       "health.controller.ts": "transport",
       "http-application.ts": "wiring",
       "http-errors.filter.ts": "transport",

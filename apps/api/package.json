@@ -8,7 +8,6 @@
     "nest": "nest",
     "build:tests": "tsc --project tsconfig.test.json && tsc-alias -p tsconfig.test.json --resolve-full-paths",
     "test:cqrs": "bun run build:tests && node --test dist/tests/test/account-cqrs.test.js dist/tests/test/sign-in-methods.test.js",
-    "test:graph": "bun run build:tests && node --test dist/tests/test/development-graph.test.js",
     "test:admission": "bun run build:tests && node --test dist/tests/test/route-admission.test.js",
     "test:http": "bun run build:tests && node --test dist/tests/test/http-application.test.js",
     "typecheck": "vp run check-types",

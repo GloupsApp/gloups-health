@@ -142,7 +142,6 @@ anonymous readiness with `@Public()`; account admission remains guarded.
 | Commands, queries, or bus wiring                                          | `bun run test:cqrs`        |
 | HTTP, authentication, providers, persistence, or organizational refactors | `bun run test:api`         |
 | Any Nest changes                                                          | `bun run check`            |
-| Development graph export                                                  | `bun run test:graph`       |
 | Controller routes or admission metadata                                   | `bun run test:admission`   |
 | HTTP bootstrap options, headers, or route conflicts                       | `bun run test:http`        |
 
