@@ -155,9 +155,7 @@
     "API event charts inherit retained logging evidence and successful-request sampling; Prometheus remains authoritative for complete traffic and reliability rates.",
     "Mobile events are delayed, untrusted, and potentially duplicated or dropped. Empty charts do not establish health.",
     "No account identifiers, email, health content, headers, bodies, raw URLs, exception text, replay IDs, screenshots, or recordings are part of this integration.",
-    "PostHog stores request/event UUID distinct IDs with person profile processing disabled; unique counts are not people.",
-    "Dashboard source links track main and become available when the integration is merged.",
-    "This snapshot precedes the controlled test canary and production rollout; those results must be recorded separately."
+    "PostHog stores request/event UUID distinct IDs with person profile processing disabled; unique counts are not people."
   ],
   "references": [
     "https://github.com/GloupsApp/gloups-health/blob/main/docs/posthog.md",
@@ -204,7 +202,8 @@
       "files": 7
     },
     "observability": {
-      "passed": 22
+      "passed": 22,
+      "finalRerunPassed": true
     },
     "http": {
       "passed": 5
@@ -213,16 +212,71 @@
       "passed": 48,
       "finalRerunPending": false
     },
-    "dockerImageSmoke": "passed: migrations, readiness, account admission, native security headers, private metrics, non-root runtime",
+    "dockerImageSmoke": "passed on final source: migrations, readiness, account admission, native security headers, private metrics, non-root runtime",
     "finalCheck": "passed: formatting, lint, framework checks and lint-comment enforcement",
     "apiBuild": "passed",
     "documentationLinks": "passed: local link targets and git diff --check",
     "independentReview": "No remaining blocking findings after SDK automatic flush/shutdown privacy fixes and real SDK regression tests."
   },
   "rollout": {
-    "productionBridgeDeployed": false,
-    "reason": "Changes prepared and locally verified; production requires a clean committed release through apps/api/deploy.sh.",
-    "productionEnvironmentVariables": ["POSTHOG_PROJECT_TOKEN", "POSTHOG_HOST"],
-    "grafanaInfrastructureMutation": false
+    "productionBridgeDeployed": true,
+    "revision": "f8f8d3f88b19806e72a26034abec2ac2bcb944f5",
+    "previousRevision": "80741c3e48a751b983033c2412ae713e3fd96d0d",
+    "image": "gloups-api:f8f8d3f88b19806e72a26034abec2ac2bcb944f5",
+    "imageId": "sha256:b52b163f603d955d23784e6333916c16c39e326081113a5caaf2cf3fcff87891",
+    "deploymentCommand": "bun run api:deploy",
+    "readiness": "healthy",
+    "databaseMigrationsAdded": false,
+    "privateEnvironmentPairConfigured": true,
+    "restrictedEnvironmentBackupRetained": true,
+    "logicalDatabaseBackupBeforeDeployment": true,
+    "grafanaInfrastructureMutation": false,
+    "probe": {
+      "timestamp": "2026-11-01T21:28:30.927Z",
+      "requestId": "aecea604-1977-48e3-9b11-a163e708f7f2",
+      "apiStatus": 401,
+      "mobileAdmissionStatus": 202,
+      "mobileReport": {
+        "name": "http",
+        "operation": "account_refresh",
+        "outcome": "http_4xx",
+        "platform": "ios",
+        "release": "posthog-canary.production.1",
+        "requestId": "aecea604-1977-48e3-9b11-a163e708f7f2",
+        "timestamp": "2026-11-01T21:28:30.927Z",
+        "durationMs": 202
+      },
+      "revision": "f8f8d3f88b19806e72a26034abec2ac2bcb944f5"
+    },
+    "posthogVerification": {
+      "observedEventNames": ["HTTP_COMPLETED", "MOBILE_EVENT"],
+      "environment": "production",
+      "requestIdMatches": true,
+      "mobileOriginalRequestMatches": true,
+      "mobileUploadContextExcluded": true,
+      "processPersonProfile": false,
+      "geoipDisabled": true
+    },
+    "grafanaVerification": {
+      "capturedAt": "2026-11-01T21:28:43Z",
+      "databaseReady": 1,
+      "healthyTargets": 16,
+      "firingAlerts": 0,
+      "alertmanagersDiscovered": 1,
+      "buildRevisionMatches": true,
+      "lokiRequestAndMobileCorrelation": true,
+      "tempoTraceId": "343e48c25b43af3251605e38527fb2bc",
+      "tempoSpanId": "9b097ea1724e4bce",
+      "tempoDurationMs": 4.543852,
+      "tempoRoute": "GET /api/me",
+      "tempoStatusCode": 401,
+      "tempoServiceVersionMatches": true
+    },
+    "limits": [
+      "Production probe is anonymous and controlled; synthetic mobile report only describes the HTTP 401 that was actually observed.",
+      "Production request evidence includes controlled API probes. The mobile canary is labeled with release posthog-canary.production.1.",
+      "An initial canary batch missing schemaVersion was correctly rejected with HTTP400 before the validated version1 batch returned202. No application contract change was needed.",
+      "Release deployed from the integration branch; main is unchanged."
+    ]
   }
 }

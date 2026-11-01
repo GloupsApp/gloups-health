@@ -73,8 +73,10 @@ of the Nest log severity threshold. Use Prometheus for complete request rates.
 For mobile events, `service` is `gloups-mobile`, `release` is the client release,
 and the event timestamp is the accepted client timestamp. For API events,
 `service` is `gloups-api` and `release` is the immutable API image revision.
-`environment` describes the API accepting the report. Keep synthetic verification
+`environment` describes the API accepting the report. Keep local synthetic verification
 under `environment=test`; production dashboards filter `environment=production`.
+Controlled production HTTP probes use the explicit mobile release
+`posthog-canary.production.1` and report only the response actually observed.
 Mobile reports remain untrusted operational evidence.
 
 An anonymous distinct ID is reused only for correlated request evidence, or
@@ -119,8 +121,13 @@ of governed business metrics. No PostHog context-wiki access is required.
 ## Verification and rollout
 
 The [setup evidence](research/2026-11-01-posthog-integration.json) records the
-connected project/dashboard, Grafana baseline and three live synthetic test
-events. Production event export requires deploying the API bridge.
+connected project/dashboard, Grafana baseline, three live synthetic test events
+and the production release. API revision
+`f8f8d3f88b19806e72a26034abec2ac2bcb944f5` is deployed. A controlled anonymous
+HTTP probe and its accepted mobile report appeared in PostHog and Loki with the
+same request ID; the API trace resolved in Tempo with the matching release.
+Post-release checks found 16 healthy targets, database readiness and zero firing
+alerts. This controlled check does not establish production reliability.
 
 Run `bun run check`, `bun run typecheck`, `bun run check:boundaries`,
 `bun run test:observability`, `bun run test:http` and `bun run api:build`.
