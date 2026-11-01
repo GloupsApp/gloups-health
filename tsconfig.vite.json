@@ -1,0 +1,12 @@
+{
+  "extends": "@gloups/typescript-config/node.json",
+  "compilerOptions": {
+    "skipLibCheck": true
+  },
+  "include": [
+    "vite.config.ts",
+    "apps/*/vite.config.ts",
+    "packages/*/vite.config.ts",
+    "tools/vite-tasks.ts"
+  ]
+}

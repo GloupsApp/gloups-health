@@ -1,7 +1,7 @@
-import { defineConfig } from "oxfmt";
 import ultracite from "ultracite/oxfmt";
+import type { OxfmtConfig } from "vite-plus/fmt";
 
-export default defineConfig({
+const config = {
   ...ultracite,
   ignorePatterns: [
     ...(ultracite.ignorePatterns ?? []),
@@ -9,4 +9,6 @@ export default defineConfig({
     "**/.husky/_",
   ],
   proseWrap: "preserve",
-});
+} satisfies OxfmtConfig;
+
+export default config;

@@ -4,13 +4,13 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "build": "expo export --platform all",
-    "dev": "expo start --port 8085",
-    "storybook": "STORYBOOK_ENABLED=true STORYBOOK_DISABLE_TELEMETRY=1 expo start --port 8086",
+    "build": "vp run compile",
+    "dev": "vp run serve",
+    "storybook": "vp run serve-storybook",
     "storybook:generate": "sb-rn-get-stories",
-    "storybook:build": "STORYBOOK_ENABLED=true STORYBOOK_SERVER=false STORYBOOK_DISABLE_TELEMETRY=1 expo export --platform all --output-dir dist-storybook",
-    "typecheck": "bun run storybook:generate && tsc --project tsconfig.json && tsc --project tsconfig.test.json && tsc --project tsconfig.storybook.json",
-    "test:unit": "EXPO_PUBLIC_API_URL=https://api.example.test bun test test/*.test.ts"
+    "storybook:build": "vp run export-storybook",
+    "typecheck": "vp run check-types",
+    "test:unit": "vp run check-unit"
   },
   "dependencies": {
     "@better-auth/expo": "1.7.14",
@@ -53,6 +53,7 @@
     "react-native-web": "0.21.4",
     "storybook": "10.6.5",
     "typescript": "6.0.3",
+    "vite-plus": "1.4.0",
     "whatwg-fetch": "3.6.20"
   }
 }

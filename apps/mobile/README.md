@@ -113,14 +113,16 @@ bun run storybook:build
 The app build requires `EXPO_PUBLIC_API_URL` as usual. Storybook's build does
 not. Its export contains iOS, Android, and web bundles under
 `apps/mobile/dist-storybook`; the directory and generated `storybook.requires.ts`
-are ignored. CI validates both app and catalog exports. Turbo orders shared
-package builds before Storybook and caches the export while leaving the dev
-server uncached. `storybook:generate` runs before typechecking a fresh checkout.
+are ignored. CI validates both app and catalog exports. Vite Task orders shared
+package builds and typechecks before the Storybook export and caches its output.
+The Metro server and Bun tests run uncached. `storybook:generate` runs before
+typechecking a fresh checkout, and the generated story index is retained in the
+typecheck task's cached outputs.
 
 The native app, Bun auth tests, and Storybook have separate TypeScript projects
 so browser/test declarations do not leak into the native fetch environment.
 
 Setup references: [React Native Storybook](https://storybookjs.github.io/react-native/docs/intro/getting-started/),
-[Turborepo's Storybook guide](https://turborepo.dev/docs/guides/tools/storybook),
+[Vite+ workspace tasks](https://viteplus.dev/guide/run),
 [Expo UI](https://docs.expo.dev/versions/v58.0.0/sdk/ui/), and
 [Expo Router installation](https://docs.expo.dev/router/installation/).

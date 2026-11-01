@@ -5,7 +5,6 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "eslint.config.mts",
-    "oxlint.config.mts",
     "plugins/**/*.ts"
   ],
   "compilerOptions": {
