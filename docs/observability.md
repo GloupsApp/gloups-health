@@ -38,6 +38,26 @@ The audit found four immediate blind spots:
 - Monitoring shared the application's physical host and lacked guest, container,
   PostgreSQL, log, trace, and notification coverage.
 
+## Verified rollout
+
+The [rollout evidence](research/2026-11-01-observability-rollout.json) records
+16 healthy scrape targets, API/database readiness, a correlated HTTP/PostgreSQL
+trace and safe log, successful Telegram delivery, and empty crash-worker queues.
+Real JavaScript crashes on both platforms, Swift native frames, Kotlin/R8 frames,
+and a genuine NDK fault resolve to their expected source. Native frames bind to
+their exact binary; foreign and ambiguous frames receive no borrowed symbols.
+
+iOS build 9 is available in the existing internal TestFlight group. Google Play
+accepted Android build 6 on the internal testing track. Its EAS record retains
+the artifact-hook failure: the unchanged signed AAB was recovered with a
+byte-identical Hermes bundle, 68 matching native ELF companions, and its exact
+embedded R8 mapping UUID. The corrected hook passes an actual `bundleRelease`.
+Both production artifact sets completed processing and exact-identifier checks.
+
+These are controlled acceptance results and low-traffic snapshots. They do not
+establish the proposed service objectives below. Synthetic crash notifications
+remain visible for their current UTC hour.
+
 ## Signal paths and ownership
 
 ```mermaid
@@ -129,6 +149,14 @@ replay, screenshots, automatic identity capture, and sensitive attachments remai
 disabled. [GlitchTip documents its React Native integration](https://glitchtip.com/sdkdocs/react-native/);
 the [Expo integration guide](https://docs.expo.dev/guides/using-sentry/) describes
 release builds and artifact upload.
+
+The self-hosted crash service includes pinned compatibility fixes described in
+the [infrastructure runbook](https://github.com/GloupsApp/infra/blob/828dd1515fb7f5a152c4a246e0d71f53a5f03bc4/README.md#full-stack-observability).
+These preserve empty diagnostic fields, select the exact R8 mapping, serialize
+heavy symbol processing, match native images including APK aliases, and report
+completed artifact assembly. Source-hash
+checks stop the service on unexpected upstream changes. Re-run real JavaScript
+and native crash canaries when upgrading GlitchTip, SDKs, or native build tooling.
 
 ## Service objectives and user outcomes
 

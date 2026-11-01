@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-11-01T16:59:15.238000+00:00",
+  "applicationRevision": "04cfc6aa0c8e3321636848f26dbf0f9695c90b72",
+  "infrastructureRevision": "828dd1515fb7f5a152c4a246e0d71f53a5f03bc4",
+  "scope": "Post-rollout production verification through the shared read-only Grafana MCP. Synthetic unauthenticated traffic only. Mobile canary and EAS acceptance are recorded separately; these samples do not establish an SLO.",
+  "dashboard": {
+    "uid": "gloups-full-stack",
+    "title": "Gloups full stack",
+    "path": "/d/gloups-full-stack/gloups-full-stack"
+  },
+  "targetQuery": "up{host=\"srv1\"}",
+  "targets": [
+    {
+      "job": "grafana",
+      "value": 1.0
+    },
+    {
+      "job": "tempo",
+      "value": 1.0
+    },
+    {
+      "job": "postgres",
+      "value": 1.0
+    },
+    {
+      "job": "loki",
+      "value": 1.0
+    },
+    {
+      "job": "telemetry-vm",
+      "value": 1.0
+    },
+    {
+      "job": "blackbox",
+      "value": 1.0
+    },
+    {
+      "job": "api-guest",
+      "value": 1.0
+    },
+    {
+      "job": "cloudflared",
+      "value": 1.0
+    },
+    {
+      "job": "node",
+      "value": 1.0
+    },
+    {
+      "job": "public-api",
+      "value": 1.0
+    },
+    {
+      "job": "prometheus",
+      "value": 1.0
+    },
+    {
+      "job": "gloups-api",
+      "value": 1.0
+    },
+    {
+      "job": "containers",
+      "value": 1.0
+    },
+    {
+      "job": "glitchtip",
+      "value": 1.0
+    },
+    {
+      "job": "alertmanager",
+      "value": 1.0
+    },
+    {
+      "job": "alloy",
+      "value": 1.0
+    }
+  ],
+  "alertmanager": {
+    "discovered": 1.0,
+    "telegramNotifications": 9.0,
+    "telegramFailures": 0.0,
+    "smokeTest": "Firing and resolved notifications delivered. Later native canary reports also exercised MobileErrorsReceived."
+  },
+  "api": {
+    "revisionQuery": "gloups_api_build_info",
+    "databaseReady": 1.0,
+    "postgresExporterUp": 1.0,
+    "requestId": "cad0af55-4591-42e5-bb77-397e1c9998df",
+    "traceId": "e79cfb73592c722586d5bb32e5a09d70",
+    "route": "/api/auth/providers",
+    "httpStatus": 200,
+    "spanCount": 12,
+    "databaseOperations": ["CONNECT", "DELETE", "SELECT", "UPDATE"],
+    "privacy": "Log and trace retain bounded route/operation, timings, release and correlation identifiers; SQL, headers, bodies and arbitrary error messages are absent.",
+    "observedAt": "2026-11-01T15:51:08.898Z"
+  },
+  "mobileAcceptance": {
+    "state": "passed",
+    "privacy": "All observed real canaries exclude unredacted user, request, extra, breadcrumbs, contexts, locals and exception messages. The backend may retain a filtered IP marker.",
+    "verifiedCanaries": [
+      {
+        "platform": "ios",
+        "kind": "native",
+        "release": "gloups-canary.20261101.native.1",
+        "eventId": "4d027d78b2284c3db42006044ef44d27",
+        "frames": 12,
+        "filename": "AppDelegate.swift",
+        "line": 0,
+        "foreignFramesWithoutBorrowedSymbols": 11,
+        "functionSummary": "UIApplicationDelegate.main specialization"
+      },
+      {
+        "platform": "ios",
+        "kind": "javascript",
+        "release": "gloups-canary.20261101.ios-js.2",
+        "eventId": "42cd4e5a442f43458fa647893b1b41fd",
+        "observedAt": "2026-11-01T16:25:16.094Z",
+        "function": "captureJavaScriptCanary",
+        "filename": "observability-canary-entry.ts",
+        "line": 5,
+        "column": 26
+      },
+      {
+        "platform": "android",
+        "kind": "javascript",
+        "release": "gloups-canary.20261101.android-fullnative.4",
+        "eventId": "68f8017198124cc194f9b06d1af1ae8f",
+        "frames": 7,
+        "function": "captureJavaScriptCanary",
+        "filename": "observability-canary-entry.ts",
+        "line": 8,
+        "column": 26
+      },
+      {
+        "platform": "android",
+        "kind": "jvm",
+        "release": "gloups-canary.20261101.android-fullnative.4",
+        "eventId": "a835ef603bb84ccf84852860a17db7eb",
+        "observedAt": "2026-11-01T16:24:02.224Z",
+        "frames": 10,
+        "function": "throwSyntheticObservabilityCanary",
+        "filename": "MainActivity.kt",
+        "line": 29
+      },
+      {
+        "platform": "android",
+        "kind": "ndk",
+        "release": "gloups-canary.20261101.android-ndk.6",
+        "eventId": "1cc0a33cabda4737cdbd4da3a62c92b4",
+        "observedAt": "2026-11-01T16:57:47.384Z",
+        "function": "gloups_observability_ndk_canary",
+        "filename": "canary.c",
+        "line": 5,
+        "additionalOwnedFrameLine": 11,
+        "liveColumn": null,
+        "foreignFramesWithoutBorrowedSymbols": 4,
+        "fixture": "Restored unmodified release fixture; no diagnostic logging or preload workaround."
+      }
+    ],
+    "nativeAssociation": "Frames bind to one exact binary UUID/code ID, base and memory bounds; APK-backed ELF additionally matches the persisted DIF library basename. Foreign or ambiguous frames remain unresolved."
+  },
+  "eas": {
+    "project": "@gloups/gloups",
+    "projectId": "3cbdf5b7-46f6-4c69-986f-954881b80635",
+    "applicationIdentity": "app.gloups.health",
+    "release": "gloups-mobile.04cfc6aa0c8e3321636848f26dbf0f9695c90b72",
+    "builds": [
+      {
+        "id": "737189b6-93a3-4c2d-aa8d-44408614dc98",
+        "platform": "android",
+        "versionCode": "6",
+        "state": "errored_on_artifact_staging_hook_after_native_build",
+        "recovery": {
+          "binaryUnchanged": true,
+          "signature": "jarsigner verified",
+          "aabSha256": "08d9ef1695946eef95127405fb4dc7ef78449b1a5b26826240990029bfb23930",
+          "bundleIdenticalToPackagedAsset": true,
+          "nativeBuildIdsMatchPackagedLibraries": 68,
+          "nativeExpandedBytes": 1020827016,
+          "hookFix": "Validated against actual local bundleRelease and exact native payload comparison."
+        },
+        "jsDebugId": "7d85e1fc-80f3-4473-80c8-74d5034c543c",
+        "nativeSymbolCount": 68,
+        "proguardUuid": "53d8614c-25d3-3d87-99b9-2d98f2a5ba11",
+        "symbols": "processed and every exact identifier persisted",
+        "submissionId": "4c1ce9b5-2da1-4b99-b15c-6ee085cb7131",
+        "submissionState": "finished",
+        "destination": "Google Play internal testing; completed release accepted",
+        "submissionCompletedAt": "2026-11-01T16:33:32.072Z"
+      },
+      {
+        "id": "a42437c9-9ded-4122-9ba8-3865db63adad",
+        "platform": "ios",
+        "buildNumber": "9",
+        "state": "finished",
+        "jsDebugId": "678171e7-9cda-454a-9ff7-c931145723c0",
+        "nativeDebugId": "6f41fee2-72d6-3b3e-a831-6811c34d58cc",
+        "symbols": "processed and exact identifiers persisted",
+        "submissionId": "9f8bc20c-0b4f-47ab-8c11-844243c12d4a",
+        "submissionState": "finished",
+        "testFlightAvailability": "VALID and IN_BETA_TESTING in the one existing internal group",
+        "submissionCompletedAt": "2026-11-01T16:27:14.602Z",
+        "appStoreBuildId": "1036ca3c-d9c8-464b-a90d-a375fff5f426",
+        "usesNonExemptEncryption": false
+      }
+    ]
+  },
+  "validation": {
+    "repositoryCheck": "passed; Nest doctor 100/100, zero findings",
+    "typecheck": "passed",
+    "apiAcceptance": "32/32 passed",
+    "observabilityUnit": "3/3 passed",
+    "mobileUnit": "19/19 passed",
+    "dependencyAudit": "0 vulnerabilities across 1761 packages"
+  },
+  "acceptedLimits": [
+    "All services share srv1; total host/network outage can prevent Telegram delivery.",
+    "Prometheus retains 15 days, so proposed 30-day objectives are not yet measurable over a complete window.",
+    "Backup checks establish file age only, not off-host survival or restore validity.",
+    "Mobile telemetry is anonymous client-reported supporting evidence, with bounded queues and possible drops."
+  ],
+  "releaseArtifactPolicy": "Cloud builds receive no private observability upload token. Matching artifacts are validated and processed by a serialized server-only job. Success requires durable native/R8 identifier inventory, not transport acceptance.",
+  "rules": {
+    "total": 24,
+    "recording": 3,
+    "alerts": 21
+  },
+  "workerHealth": {
+    "textfileScrapeError": 0.0,
+    "queues": [
+      {
+        "queue": "default",
+        "failed": 0.0,
+        "pending": 0.0,
+        "oldestPendingAgeSeconds": 0.0
+      },
+      {
+        "queue": "ingest",
+        "failed": 0.0,
+        "pending": 0.0,
+        "oldestPendingAgeSeconds": 0.0
+      }
+    ]
+  },
+  "activeAlerts": [
+    {
+      "name": "MobileErrorsReceived",
+      "expected": "Controlled mobile crash canaries in current UTC hour"
+    }
+  ]
+}
