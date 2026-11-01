@@ -1,11 +1,11 @@
 import type { ApiConfig } from "@api/config";
+import type { DrizzleSecurityRepository } from "@authentication/integrations/better-auth/drizzle-security.repository";
 import type { ProviderNotificationVerifier } from "@authentication/integrations/better-auth/provider-notification-verifier";
 import { providerNotifications } from "@authentication/integrations/better-auth/provider-notifications";
 import {
   securityPolicy,
   validateProviderUser,
 } from "@authentication/integrations/better-auth/security-policy";
-import { createSecurityStore } from "@authentication/integrations/better-auth/security-store";
 import type { EmailDelivery } from "@authentication/integrations/email/http-email.delivery";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { expo } from "@better-auth/expo";
@@ -20,10 +20,9 @@ export const createAuth = (
   database: Database,
   config: ApiConfig,
   email: EmailDelivery,
-  providerVerifier: ProviderNotificationVerifier
+  providerVerifier: ProviderNotificationVerifier,
+  security: DrizzleSecurityRepository
 ) => {
-  const security = createSecurityStore(database);
-
   const providers = [
     ...(config.APPLE_CLIENT_ID ? ["apple"] : []),
     ...(config.GOOGLE_CLIENT_ID ? ["google"] : []),

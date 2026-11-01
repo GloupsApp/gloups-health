@@ -11,6 +11,7 @@ import { IdentitySessions } from "@authentication/identity-sessions.port";
 import { createAuth } from "@authentication/integrations/better-auth/auth";
 import type { Auth } from "@authentication/integrations/better-auth/auth";
 import { authHttp } from "@authentication/integrations/better-auth/auth-http";
+import { DrizzleSecurityRepository } from "@authentication/integrations/better-auth/drizzle-security.repository";
 import {
   PROVIDER_KEYS,
   ProviderNotificationVerifier,
@@ -57,14 +58,16 @@ let engine: Promise<Auth> | undefined;
 const getAuth = (
   database: Database,
   config: ApiConfig,
-  verifier: ProviderNotificationVerifier
+  verifier: ProviderNotificationVerifier,
+  security: DrizzleSecurityRepository
 ) => {
   engine ??= (async () => {
     const auth = createAuth(
       database,
       config,
       new HttpEmailDelivery(config),
-      verifier
+      verifier,
+      security
     );
 
     const context = await auth.$context;
@@ -155,10 +158,11 @@ const fixture = await Test.createTestingModule({ imports: [AppModule] })
     factory: async (
       database: Database,
       config: ApiConfig,
-      verifier: ProviderNotificationVerifier
+      verifier: ProviderNotificationVerifier,
+      security: DrizzleSecurityRepository
     ) => {
       const handler = authHttp(
-        await getAuth(database, config, verifier),
+        await getAuth(database, config, verifier, security),
         config
       );
 
@@ -202,6 +206,7 @@ const fixture = await Test.createTestingModule({ imports: [AppModule] })
       getDrizzleToken(IDENTITY_DATABASE),
       ApiConfig,
       ProviderNotificationVerifier,
+      DrizzleSecurityRepository,
     ],
   })
   .overrideProvider(IdentitySessions)
@@ -209,12 +214,17 @@ const fixture = await Test.createTestingModule({ imports: [AppModule] })
     factory: async (
       database: Database,
       config: ApiConfig,
-      verifier: ProviderNotificationVerifier
-    ) => new BetterAuthSessions(await getAuth(database, config, verifier)),
+      verifier: ProviderNotificationVerifier,
+      security: DrizzleSecurityRepository
+    ) =>
+      new BetterAuthSessions(
+        await getAuth(database, config, verifier, security)
+      ),
     inject: [
       getDrizzleToken(IDENTITY_DATABASE),
       ApiConfig,
       ProviderNotificationVerifier,
+      DrizzleSecurityRepository,
     ],
   })
   .compile();

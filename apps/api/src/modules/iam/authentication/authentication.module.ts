@@ -6,6 +6,7 @@ import { IdentitySessions } from "@authentication/identity-sessions.port";
 import { createAuth } from "@authentication/integrations/better-auth/auth";
 import type { Auth } from "@authentication/integrations/better-auth/auth";
 import { authHttp } from "@authentication/integrations/better-auth/auth-http";
+import { DrizzleSecurityRepository } from "@authentication/integrations/better-auth/drizzle-security.repository";
 import {
   createProviderKeys,
   PROVIDER_KEYS,
@@ -30,14 +31,22 @@ const AUTH_ENGINE = Symbol("AUTH_ENGINE");
         getDrizzleToken(IDENTITY_DATABASE),
         ApiConfig,
         ProviderNotificationVerifier,
+        DrizzleSecurityRepository,
       ],
       provide: AUTH_ENGINE,
       useFactory: (
         database: Database,
         config: ApiConfig,
-        verifier: ProviderNotificationVerifier
+        verifier: ProviderNotificationVerifier,
+        security: DrizzleSecurityRepository
       ) =>
-        createAuth(database, config, new HttpEmailDelivery(config), verifier),
+        createAuth(
+          database,
+          config,
+          new HttpEmailDelivery(config),
+          verifier,
+          security
+        ),
     },
     {
       inject: [AUTH_ENGINE],
@@ -51,6 +60,7 @@ const AUTH_ENGINE = Symbol("AUTH_ENGINE");
     },
     { provide: PROVIDER_KEYS, useFactory: createProviderKeys },
     AuthenticationMiddleware,
+    DrizzleSecurityRepository,
     ProviderNotificationVerifier,
   ],
 })

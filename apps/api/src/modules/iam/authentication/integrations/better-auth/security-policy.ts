@@ -1,4 +1,4 @@
-import type { SecurityStore } from "@authentication/integrations/better-auth/security-store";
+import type { DrizzleSecurityRepository } from "@authentication/integrations/better-auth/drizzle-security.repository";
 import { passwordSchema } from "@gloups/contracts";
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import {
@@ -21,7 +21,10 @@ const verificationQuery = z.object({
   token: z.string(),
 });
 
-export const securityPolicy = (store: SecurityStore, providers: string[]) =>
+export const securityPolicy = (
+  store: DrizzleSecurityRepository,
+  providers: string[]
+) =>
   ({
     endpoints: {
       addPassword: createAuthEndpoint(
@@ -229,7 +232,7 @@ export const securityPolicy = (store: SecurityStore, providers: string[]) =>
 
 export const validateProviderUser =
   (
-    store: SecurityStore
+    store: DrizzleSecurityRepository
   ): NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]> =>
   async ({ source }) => {
     if (source.method !== "oauth") {

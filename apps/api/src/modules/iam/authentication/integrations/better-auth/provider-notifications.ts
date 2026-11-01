@@ -1,5 +1,5 @@
+import type { DrizzleSecurityRepository } from "@authentication/integrations/better-auth/drizzle-security.repository";
 import type { ProviderNotificationVerifier } from "@authentication/integrations/better-auth/provider-notification-verifier";
-import type { SecurityStore } from "@authentication/integrations/better-auth/security-store";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { z } from "zod";
 
@@ -31,7 +31,7 @@ const revokingEvents = new Set([
 ]);
 
 export const providerNotifications = (
-  store: SecurityStore,
+  store: DrizzleSecurityRepository,
   verifier: ProviderNotificationVerifier
 ) => ({
   endpoints: {
