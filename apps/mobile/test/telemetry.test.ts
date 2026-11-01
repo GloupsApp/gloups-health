@@ -5,6 +5,7 @@ import { mobileTelemetryEventSchema } from "@gloups/contracts";
 import type { MobileTelemetryEvent } from "@gloups/contracts";
 import { AccountApiError, createAccountClient } from "@gloups/contracts/client";
 import { createObservedFetch } from "@mobile/telemetry-fetch";
+import { telemetryOutcome } from "@mobile/telemetry-outcome";
 import { createTelemetryQueue } from "@mobile/telemetry-queue";
 
 const event: MobileTelemetryEvent = {
@@ -15,6 +16,20 @@ const event: MobileTelemetryEvent = {
   release: "test.1",
   timestamp: "2026-11-01T12:00:00Z",
 };
+
+test("expected authentication outcomes stay separate from unexpected failures", () => {
+  assert.equal(
+    telemetryOutcome("INVALID_EMAIL_OR_PASSWORD"),
+    "unauthenticated"
+  );
+  assert.equal(telemetryOutcome("EMAIL_NOT_VERIFIED"), "unauthenticated");
+  assert.equal(telemetryOutcome("PROVIDER_CANCELLED"), "cancelled");
+  assert.equal(telemetryOutcome("ACCESS_DENIED"), "cancelled");
+  assert.equal(telemetryOutcome("SESSION_RETIRED"), "session_retired");
+  assert.equal(telemetryOutcome("SERVICE_UNAVAILABLE"), "error");
+  assert.equal(telemetryOutcome("UNEXPECTED_FAILURE"), "error");
+  assert.equal(telemetryOutcome(), "error");
+});
 
 const scheduled = () => {
   const callbacks = new Map<ReturnType<typeof setTimeout>, () => void>();

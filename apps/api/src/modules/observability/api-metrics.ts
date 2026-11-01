@@ -83,7 +83,7 @@ export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly mobileDuration = new Histogram({
     buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300],
     help: "Client-reported mobile operation duration in seconds.",
-    labelNames: ["platform", "operation"] as const,
+    labelNames: ["platform", "name", "operation"] as const,
     name: "gloups_mobile_duration_seconds",
     registers: [this.registry],
   });
@@ -270,7 +270,7 @@ export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
 
       if (event.durationMs !== undefined) {
         this.mobileDuration.observe(
-          { operation, platform },
+          { name, operation, platform },
           event.durationMs / 1000
         );
       }

@@ -8,6 +8,8 @@ import { telemetryNow } from "./telemetry-clock";
 import { createObservedFetch } from "./telemetry-fetch";
 import { createTelemetryQueue } from "./telemetry-queue";
 
+export { telemetryOutcome } from "./telemetry-outcome";
+
 type Operation = MobileTelemetryEvent["operation"];
 
 type Outcome = MobileTelemetryEvent["outcome"];
@@ -59,23 +61,6 @@ export const telemetry = (
     }
   } catch {
     // No telemetry failure may change application behavior.
-  }
-};
-
-export const telemetryOutcome = (code?: string): Outcome => {
-  switch (code) {
-    case "PROVIDER_CANCELLED":
-    case "ACCESS_DENIED": {
-      return "cancelled";
-    }
-
-    case "SESSION_RETIRED": {
-      return "session_retired";
-    }
-
-    default: {
-      return "error";
-    }
   }
 };
 

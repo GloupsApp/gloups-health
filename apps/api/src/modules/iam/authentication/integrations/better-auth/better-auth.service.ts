@@ -132,6 +132,8 @@ export class BetterAuthService implements OnModuleInit {
         },
       },
       logger: { disabled: true },
+      // Better Call otherwise prints unexpected errors despite the SDK logger setting.
+      onAPIError: { throw: true },
       plugins: [
         expo(),
         securityPolicy(security, providers),

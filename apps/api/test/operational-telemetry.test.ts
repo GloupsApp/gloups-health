@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import type { SpawnSyncReturns } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
@@ -10,6 +12,109 @@ import { ApiMetrics } from "@observability/api-metrics";
 import { failureLocation } from "@observability/failure-location";
 import { RuntimeTelemetry } from "@observability/runtime-telemetry";
 import { z } from "zod";
+
+const instrumentationUrl = new URL(
+  "../src/instrumentation.js",
+  import.meta.url
+);
+
+const assertSafeStartupExit = (result: SpawnSyncReturns<string>) => {
+  assert.equal(result.error, undefined);
+  assert.equal(result.signal, null);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.doesNotMatch(
+    result.stderr,
+    /synthetic|Error:|Invalid configuration|\bat /u
+  );
+
+  const lines = result.stderr.trim().split("\n");
+  assert.equal(lines.length, 1);
+
+  z.strictObject({
+    component: z.literal("startup"),
+    environment: z.literal("unknown"),
+    error_kind: z.literal("initialization"),
+    event: z.literal("API_STARTUP_FAILED"),
+    level: z.literal("error"),
+    observability: z.literal(true),
+    release: z.literal("unknown"),
+    service: z.literal("gloups-api"),
+    timestamp: z.iso.datetime(),
+  }).parse(JSON.parse(lines[0] ?? ""));
+};
+
+test("invalid preload configuration emits one safe failure and never runs the application", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      instrumentationUrl.href,
+      "--eval",
+      'process.stdout.write("synthetic-application-ran")',
+    ],
+    {
+      encoding: "utf-8",
+      env: { AUTH_SECRET: "synthetic-private-configuration-value" },
+      timeout: 5000,
+    }
+  );
+
+  assertSafeStartupExit(result);
+});
+
+test("tracing initialization failure flushes its safe record before terminating the preload", () => {
+  const tracingUrl = new URL(
+    "../src/modules/observability/tracing.js",
+    import.meta.url
+  );
+
+  const preload = `
+    import { registerHooks } from "node:module";
+    registerHooks({
+      load(url, context, nextLoad) {
+        if (url === ${JSON.stringify(tracingUrl.href)}) {
+          return {
+            format: "module",
+            shortCircuit: true,
+            source: 'export const startTracing = () => { throw new Error("synthetic-private-tracing-failure"); };',
+          };
+        }
+        return nextLoad(url, context);
+      },
+    });
+    const write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = (record, callback) => {
+      setTimeout(() => write(record, callback), 50);
+      return true;
+    };
+    await import(${JSON.stringify(instrumentationUrl.href)});
+  `;
+
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      `data:text/javascript,${encodeURIComponent(preload)}`,
+      "--eval",
+      'process.stdout.write("synthetic-application-ran")',
+    ],
+    {
+      encoding: "utf-8",
+      env: {
+        API_URL: "https://api.example.test",
+        AUTH_SECRET: "synthetic-authentication-secret-for-testing",
+        DATABASE_URL: "postgresql://synthetic:synthetic@localhost/synthetic",
+        EMAIL_DELIVERY_TOKEN: "synthetic-delivery-token-for-testing",
+        EMAIL_DELIVERY_URL: "https://delivery.example.test/messages",
+        NODE_ENV: "production",
+      },
+      timeout: 5000,
+    }
+  );
+
+  assertSafeStartupExit(result);
+});
 
 const source = {
   source_column: 7,
@@ -173,6 +278,71 @@ test("safe failure events correlate with initialized low-volume counters and exc
   } finally {
     stderr.mock.restore();
     await promisify(server.close.bind(server))();
+    await metrics.onModuleDestroy();
+  }
+});
+
+test("mobile HTTP timings cannot change the account journey timing population", async () => {
+  const metricsPort = await unusedPort();
+
+  const config = readConfig({
+    API_URL: "http://127.0.0.1:4345",
+    AUTH_SECRET: "synthetic-authentication-secret-for-testing",
+    DATABASE_URL: "postgresql://synthetic:synthetic@localhost/synthetic",
+    EMAIL_DELIVERY_TOKEN: "synthetic-delivery-token-for-testing",
+    EMAIL_DELIVERY_URL: "http://127.0.0.1/messages",
+    METRICS_PORT: String(metricsPort),
+    NODE_ENV: "test",
+  });
+
+  const metrics = new ApiMetrics(
+    config,
+    () => Promise.resolve(),
+    () => ({ idle: 0, maximum: 10, total: 0, waiting: 0 })
+  );
+
+  const common = {
+    operation: "account_refresh",
+    outcome: "success",
+    platform: "ios",
+    release: "synthetic.1",
+    timestamp: "2026-11-01T12:00:00Z",
+  } as const;
+
+  try {
+    await metrics.onApplicationBootstrap();
+    metrics.recordMobile([
+      { ...common, durationMs: 250, name: "http", outcome: "http_2xx" },
+      { ...common, durationMs: 250, name: "http", outcome: "http_2xx" },
+      { ...common, durationMs: 1000, name: "journey" },
+    ]);
+
+    const response = await fetch(`http://127.0.0.1:${metricsPort}/metrics`);
+    const output = await response.text();
+
+    const sample = (kind: "count" | "sum", name: "http" | "journey") => {
+      const line = output
+        .split("\n")
+        .find(
+          (entry) =>
+            entry.startsWith(`gloups_mobile_duration_seconds_${kind}{`) &&
+            [
+              `name="${name}"`,
+              'platform="ios"',
+              'operation="account_refresh"',
+            ].every((label) => entry.includes(label))
+        );
+
+      assert.ok(line);
+
+      return Number(line.split(" ").at(-1));
+    };
+
+    assert.equal(sample("count", "http"), 2);
+    assert.equal(sample("sum", "http"), 0.5);
+    assert.equal(sample("count", "journey"), 1);
+    assert.equal(sample("sum", "journey"), 1);
+  } finally {
     await metrics.onModuleDestroy();
   }
 });

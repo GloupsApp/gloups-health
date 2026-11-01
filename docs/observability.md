@@ -127,6 +127,12 @@ traces carry the same release identity. Mobile builds need a configured release,
 matching source maps, and native debug symbols. A crash stack without artifacts
 from its exact release is not adequate diagnostic evidence.
 
+Mobile duration histograms retain the bounded signal `name`. Filter
+`name="journey"` for completed account-operation timing; `name="http"` measures
+individual network requests. The journey dashboard excludes older unlabeled
+samples that mixed these populations. Invalid credentials and unverified email
+use `unauthenticated`, separate from unexpected operation errors.
+
 ## Data boundaries
 
 API logs use an explicit `observability: true` marker and a fixed field set.
@@ -136,6 +142,10 @@ parameters, arbitrary attributes, exception messages, span events, links,
 baggage, and incoming trace state. Server span names use bounded route templates.
 Unexpected failures retain a bounded error category and the first owned source
 location. The raw exception message and stack do not leave the application.
+Configuration or tracing initialization failures emit a fixed startup record
+before exiting. Unexpected authentication errors and SDK server-error responses
+use the same safe failure signal and generic HTTP 503 response; expected SDK 4xx
+responses retain their protocol behavior.
 
 Mobile operational batches accept at most 20 events and 16 KiB. Names,
 operations, outcomes, and platforms use authored enums. Ingress bounds body read

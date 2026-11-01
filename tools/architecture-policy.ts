@@ -36,6 +36,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "main.ts": "wiring",
       "migrate.ts": "wiring",
       "public-route.decorator.ts": "transport",
+      "startup-failure.ts": "wiring",
     },
     frameworkModules: { "@nestjs/cqrs": ["CqrsModule"] },
     name: "api",

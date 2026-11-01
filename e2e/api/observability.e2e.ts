@@ -67,6 +67,18 @@ describe(
       return harness;
     };
 
+    const authenticationFailures = async () => {
+      const metrics = await (
+        await fetch(`${fixture().metricsUrl}/metrics`)
+      ).text();
+
+      const count = metrics.match(
+        /gloups_api_failures_total\{component="authentication",error_kind="unexpected"\} (?<count>\d+)/u
+      )?.groups?.["count"];
+
+      return z.coerce.number().int().parse(count);
+    };
+
     const spans = () =>
       batches.flatMap((batch) =>
         batch.resourceSpans.flatMap((resource) =>
@@ -280,6 +292,152 @@ describe(
         fixture().diagnostics().includes('"event":"AUTH_EMAIL_DELIVERY_FAILED"')
       );
       expect(fixture().diagnostics().includes(email)).toBe(false);
+    });
+    test("records an SDK-handled authentication failure while readiness stays healthy", async () => {
+      const email = `${randomUUID()}@example.test`;
+      const password = `Synthetic-${randomUUID()}`;
+
+      const signIn = () =>
+        fetch(`${fixture().url}/api/auth/sign-in/email`, {
+          body: JSON.stringify({ email, password }),
+          headers: {
+            "content-type": "application/json",
+            origin: fixture().url,
+          },
+          method: "POST",
+        });
+
+      const initial = await authenticationFailures();
+      const rejected = await signIn();
+      expect(rejected.status).toBe(401);
+      expect(await authenticationFailures()).toBe(initial);
+
+      await fixture().sql(
+        "ALTER TABLE auth_user RENAME TO auth_user_unavailable"
+      );
+
+      try {
+        const failed = await signIn();
+        expect(failed.status).toBe(503);
+        expect(await failed.json()).toEqual({
+          code: "SERVICE_UNAVAILABLE",
+          message: "Authentication is temporarily unavailable",
+        });
+        const requestId = z.uuid().parse(failed.headers.get("x-request-id"));
+        const readiness = await fetch(`${fixture().url}/healthz`);
+        expect(readiness.status).toBe(200);
+        expect(await authenticationFailures()).toBe(initial + 1);
+        await waitFor(() =>
+          fixture()
+            .diagnostics()
+            .split("\n")
+            .some(
+              (line) =>
+                line.includes('"event":"AUTHENTICATION_FAILURE"') &&
+                line.includes(requestId)
+            )
+        );
+
+        const logs = fixture().diagnostics();
+
+        for (const [label, sensitive] of [
+          ["email", email],
+          ["password", password],
+          ["table", "auth_user_unavailable"],
+          ["query", "Failed query:"],
+        ] as const) {
+          assert.equal(logs.includes(sensitive), false, `Exported ${label}`);
+        }
+      } finally {
+        await fixture().sql(
+          "ALTER TABLE auth_user_unavailable RENAME TO auth_user"
+        );
+      }
+    });
+    test("sanitizes SDK APIError server responses without changing successful sessions", async () => {
+      const email = `${randomUUID()}@example.test`;
+      const password = `Synthetic-${randomUUID()}`;
+
+      const headers = {
+        "content-type": "application/json",
+        origin: fixture().url,
+      };
+
+      fixture().sink.setAccepting(true);
+
+      const registered = await fetch(
+        `${fixture().url}/api/auth/sign-up/email`,
+        {
+          body: JSON.stringify({
+            callbackURL: "gloups-health://verified",
+            email,
+            name: "Synthetic failure",
+            password,
+          }),
+          headers,
+          method: "POST",
+        }
+      );
+
+      expect(registered.status).toBe(200);
+
+      const verification = fixture().sink.messages.find(
+        (message) => message.recipient === email
+      )?.url;
+
+      assert.ok(verification);
+      await fetch(verification, { redirect: "manual" });
+
+      const signedIn = await fetch(`${fixture().url}/api/auth/sign-in/email`, {
+        body: JSON.stringify({ email, password }),
+        headers,
+        method: "POST",
+      });
+
+      expect(signedIn.status).toBe(200);
+
+      const cookie = signedIn.headers
+        .getSetCookie()
+        .map((value) => value.split(";")[0])
+        .join("; ");
+
+      assert.ok(cookie);
+
+      const session = () =>
+        fetch(`${fixture().url}/api/auth/get-session`, {
+          headers: { cookie },
+        });
+
+      expect((await session()).status).toBe(200);
+      const initial = await authenticationFailures();
+      await fixture().sql(
+        "ALTER TABLE auth_session RENAME TO auth_session_unavailable"
+      );
+
+      try {
+        const failed = await session();
+        expect(failed.status).toBe(503);
+        expect(await failed.json()).toEqual({
+          code: "SERVICE_UNAVAILABLE",
+          message: "Authentication is temporarily unavailable",
+        });
+        expect(await authenticationFailures()).toBe(initial + 1);
+
+        for (const sensitive of [
+          email,
+          password,
+          cookie,
+          "auth_session_unavailable",
+        ]) {
+          expect(fixture().diagnostics().includes(sensitive)).toBe(false);
+        }
+      } finally {
+        await fixture().sql(
+          "ALTER TABLE auth_session_unavailable RENAME TO auth_session"
+        );
+      }
+
+      expect((await session()).status).toBe(200);
     });
   }
 );

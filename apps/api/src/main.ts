@@ -5,6 +5,7 @@ import {
   configureHttpApplication,
   httpApplicationOptions,
 } from "@api/http-application";
+import { exitStartupFailure } from "@api/startup-failure";
 import { NestFactory } from "@nestjs/core";
 import { NodeAdapter } from "@nestjs/platform-node";
 import type { NestNodeApplication } from "@nestjs/platform-node";
@@ -36,9 +37,7 @@ try {
       .get(OperationalTelemetry)
       .failure("startup", error instanceof Error ? error : undefined);
   } else {
-    process.stderr.write(
-      `${JSON.stringify({ component: "startup", environment: "unknown", error_kind: "initialization", event: "API_STARTUP_FAILED", level: "error", observability: true, release: "unknown", service: "gloups-api", timestamp: new Date().toISOString() })}\n`
-    );
+    await exitStartupFailure();
   }
 
   await app?.close();
