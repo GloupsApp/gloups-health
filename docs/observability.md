@@ -54,6 +54,15 @@ byte-identical Hermes bundle, 68 matching native ELF companions, and its exact
 embedded R8 mapping UUID. The corrected hook passes an actual `bundleRelease`.
 Both production artifact sets completed processing and exact-identifier checks.
 
+The API was subsequently redeployed from `a5d52db`, which integrates the native
+NestJS and session/provider updates from `main` at `8030af9`. Its fresh
+request/log/trace correlation, 16 healthy targets, empty worker queues and zero
+firing alerts are recorded separately in the evidence. The internal mobile
+builds retain source revision `04cfc6a`; the telemetry SDK, transport, queue and
+native sanitization are unchanged by that integration.
+Fresh Android and iOS native acceptance also passed provider cancellation,
+linking, persistence, removal, sign-out and recovery routing on the merged code.
+
 These are controlled acceptance results and low-traffic snapshots. They do not
 establish the proposed service objectives below. Synthetic crash notifications
 remain visible for their current UTC hour.
@@ -181,11 +190,11 @@ means insufficient evidence. An absent series means missing telemetry until
 proven otherwise. Do not turn either into 100% availability. Aggregate histogram
 buckets before computing percentiles; do not average per-instance percentiles.
 
-Current retention must cover the promised evaluation window before a 30-day SLO
-can be evaluated. Initial local Prometheus retention is 15 days with a 5 GB block
-cap, so 30-day compliance cannot be claimed from that store. Increase retention
-only after measuring ingestion, disk use and query cost. Loki's initial incident
-window is seven days, Tempo's three days, and crash retention fourteen days.
+Prometheus is configured for 30 days with a 10 GB block cap; either limit can
+expire older data. A complete representative 30-day window has not yet accrued.
+Check actual coverage, ingestion, disk use and query cost before evaluating the
+proposed objectives. Loki's initial incident window is seven days, Tempo's three
+days, and crash retention fourteen days.
 
 ## Investigation queries for agents and people
 

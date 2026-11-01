@@ -212,11 +212,12 @@
     "apiAcceptance": "32/32 passed",
     "observabilityUnit": "3/3 passed",
     "mobileUnit": "19/19 passed",
-    "dependencyAudit": "0 vulnerabilities across 1761 packages"
+    "dependencyAudit": "0 vulnerabilities across 1761 packages",
+    "applicationRevision": "04cfc6aa0c8e3321636848f26dbf0f9695c90b72"
   },
   "acceptedLimits": [
     "All services share srv1; total host/network outage can prevent Telegram delivery.",
-    "Prometheus retains 15 days, so proposed 30-day objectives are not yet measurable over a complete window.",
+    "Prometheus is configured for 30 days with a 10 GB block cap; a complete representative 30-day window has not yet accrued, and the size cap may shorten retention.",
     "Backup checks establish file age only, not off-host survival or restore validity.",
     "Mobile telemetry is anonymous client-reported supporting evidence, with bounded queues and possible drops."
   ],
@@ -248,5 +249,75 @@
       "name": "MobileErrorsReceived",
       "expected": "Controlled mobile crash canaries in current UTC hour"
     }
-  ]
+  ],
+  "integrationAcceptance": {
+    "capturedAt": "2026-11-01T17:24:38.432000+00:00",
+    "applicationRevision": "a5d52db1b4586888c0c97e096dfc909a0fcee86c",
+    "upstreamRevision": "8030af90ca4d7166f8df1113c6a50739293d0e5b",
+    "scope": "Production API after integrating the native NestJS and mobile session/provider updates from main. The signed internal mobile builds above retain source revision 04cfc6aa0c8e3321636848f26dbf0f9695c90b72; telemetry SDK, transport, queue and native sanitization are unchanged by this integration.",
+    "healthyTargets": 16,
+    "databaseReady": 1.0,
+    "postgresExporterUp": 1.0,
+    "publicProbeSuccess": 1.0,
+    "workerTextfileScrapeError": 0.0,
+    "workerFailedTasks": 0.0,
+    "workerPendingTasks": 0.0,
+    "workerOldestPendingAgeSeconds": 0.0,
+    "telegramNotifications": 13.0,
+    "telegramFailures": 0.0,
+    "firingAlerts": [],
+    "correlation": {
+      "requestId": "0596f1c8-bbcd-4bba-a65a-9dee2f4179e5",
+      "traceId": "1942ab0b0faf58b8c56384a1f7a24c8c",
+      "route": "/api/auth/providers",
+      "httpStatus": 200,
+      "spanCount": 12,
+      "databaseOperations": ["CONNECT", "DELETE", "SELECT", "UPDATE"],
+      "observedAt": "2026-11-01T17:24:36.787Z",
+      "privacy": "Only allowlisted operational fields and database operation names are exported; no SQL text, request bodies, credentials or arbitrary exception messages."
+    },
+    "validation": {
+      "repositoryCheck": "passed; no-inline-suppression gate, Vite+ and React Native ESLint",
+      "typecheck": "passed across workspaces and tooling",
+      "apiAcceptance": "38/38 passed across seven files",
+      "apiUnit": "19/19 passed",
+      "architecture": "48/48 passed",
+      "mobileUnit": "30/30 passed",
+      "dependencySecurity": "8/8 passed; contracts regenerated without changes",
+      "productionImage": "passed migrations, admission, readiness, security headers, private metrics and non-root runtime",
+      "dependencyAudit": "0 vulnerabilities across 1775 packages; production audit 0 across 1469 packages",
+      "ci": "verify, Bun audit and Dependency review passed for a5d52db1b4586888c0c97e096dfc909a0fcee86c",
+      "nativeProviderJourneys": "Passed on fresh Android emulator and iOS simulator using the merged source; unchanged assertions."
+    },
+    "retentionCorrection": "The applied Prometheus budget is 30 days / 10 GB of blocks, matching infrastructure defaults and its rollout report. The previous application-side 15-day claim was stale.",
+    "prometheusRetention": {
+      "time": "30d",
+      "blockSizeLimit": "10GB",
+      "verification": "Running process arguments and launchd plist on srv1; either cap can shorten coverage."
+    },
+    "crashContainer": {
+      "startedAt": "2026-11-01T16:56:44.537119658Z",
+      "restartCount": 0,
+      "oomKilled": false,
+      "oomEventsSinceStart": 0
+    },
+    "nativeProviderJourneys": {
+      "android": {
+        "state": "passed",
+        "runId": "01a19823-8987-7fb8-8e33-2ebc1f8ee721",
+        "startedAt": "2026-11-01T17:23:53.566Z",
+        "finishedAt": "2026-11-01T17:24:59.311Z",
+        "sourceRevision": "a5d52db1b4586888c0c97e096dfc909a0fcee86c"
+      },
+      "ios": {
+        "state": "passed",
+        "runId": "01a1982b-4a54-7879-867c-4d94d62f59b1",
+        "startedAt": "2026-11-01T17:32:25.261Z",
+        "finishedAt": "2026-11-01T17:34:07.265Z",
+        "sourceRevision": "a5d52db1b4586888c0c97e096dfc909a0fcee86c"
+      },
+      "coverage": "Provider cancellation, explicit Apple/Google linking, last-method protection, persistence/restart, provider removal, sign-out and recovery routing.",
+      "localPrerequisites": "Android launcher ANR recovered before authentication assertions. Initial unsigned iOS Debug fixture lacked the simulator keychain entitlement (-34018); standard ad-hoc simulator signing restored it and the unchanged full journey passed. No production auth/privacy change."
+    }
+  }
 }
