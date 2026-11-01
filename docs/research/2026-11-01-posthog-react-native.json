@@ -61,8 +61,88 @@
     "dependencySecurityTestsPassed": 8,
     "bunAudit": "no advisories",
     "nativePrebuild": "passed on isolated canary apps; new Expo peers resolve, no optional PostHog native plugin",
-    "nativeReleaseBuilds": "in progress",
-    "independentPrivacyReview": "passed; app exposes safe flush only and preserves existing global fetch/Sentry handlers"
+    "nativeReleaseBuilds": "passed for iOS arm64 simulator and Android arm64 canaries",
+    "independentPrivacyReview": "passed; app exposes safe flush only and preserves existing global fetch/Sentry handlers",
+    "ci": {
+      "commit": "5bd52e1ac353e9646765220c89c25637a14aef95",
+      "url": "https://github.com/GloupsApp/gloups-health/actions/runs/41354877818",
+      "result": "passed"
+    },
+    "liveNativeCanaries": {
+      "release": "posthog-native-canary.1",
+      "appId": "app.gloups.health.posthogcanary",
+      "separateCallbackScheme": "gloups-posthog-canary",
+      "authenticatedAccountsUsed": false,
+      "ios": {
+        "releaseBuild": "passed",
+        "embeddedSourcesMatchCommit": "5bd52e1ac353e9646765220c89c25637a14aef95",
+        "bundleSha256": "b216bb4139d64f2f2ffbbfd156188f338e7858d9b561d28bbb978c8fb827a6e7",
+        "launchUtc": "2026-11-01T22:06:48.282Z",
+        "acceptedEventUtc": "2026-11-01T22:06:51.364Z",
+        "screen": "account",
+        "eventUuidMatchesDistinctId": true,
+        "profilesDisabled": true,
+        "geoipDisabled": true,
+        "observedPropertyKeys": [
+          "$screen_name",
+          "analytics_source",
+          "environment",
+          "platform",
+          "release",
+          "service",
+          "$process_person_profile",
+          "$geoip_disable",
+          "$lib",
+          "$lib_version",
+          "$sent_at"
+        ],
+        "privateMetadataAbsent": true,
+        "cleanup": "Only isolated canary uninstalled; previously stopped simulator returned to shutdown, keychain untouched.",
+        "appBinarySha256": "b36e522dd030954912eb5ecebaf03ee8fd849bc801c7fe530dcc62a8b850a71f",
+        "nativePeerLinkage": "All four pinned Expo modules verified in compiled provider."
+      },
+      "android": {
+        "releaseBuild": "passed",
+        "embeddedSourcesMatchCommit": "5bd52e1ac353e9646765220c89c25637a14aef95",
+        "debugBuild": false,
+        "runtimeAcceptance": "passed",
+        "launchUtc": "2026-11-01T22:10:43.472Z",
+        "apkSha256": "9652118e0d445ef31f36bb4a003a456d03bd8208a78dd46c17164eb4c8c3daf7",
+        "bundleSha256": "9c2ffe946687376c3e46600d0e848cef8a99800918b5cdd8c97cd3b0a121b193",
+        "acceptedEventUtc": "2026-11-01T22:10:44.838Z",
+        "screen": "account",
+        "eventUuidMatchesDistinctId": true,
+        "profilesDisabled": true,
+        "geoipDisabled": true,
+        "observedPropertyKeys": [
+          "$screen_name",
+          "analytics_source",
+          "environment",
+          "platform",
+          "release",
+          "service",
+          "$process_person_profile",
+          "$geoip_disable",
+          "$lib",
+          "$lib_version",
+          "$sent_at"
+        ],
+        "privateMetadataAbsent": true,
+        "nativePeersInApk": "All four Expo peer classes verified through Release R8 mapping.",
+        "installedApkHashMatchesBuild": true,
+        "verifiedDeepLink": {
+          "acceptedEventUtc": "2026-11-01T22:11:07.421Z",
+          "screen": "verified",
+          "eventUuidMatchesDistinctId": true,
+          "syntheticQueryValueAbsent": true,
+          "unapprovedPropertiesAbsent": true
+        },
+        "cleanup": "Only isolated canary uninstalled; started emulator stopped without data erase or snapshot save."
+      },
+      "crashDiagnosticsScope": "PostHog canaries only. Symbol uploads disabled; synthetic fixture DSN warnings do not validate crash delivery. Production crash source/configuration unchanged.",
+      "acceptedEventCount": 3,
+      "eventDistinctIdsAllUnique": true
+    }
   },
   "compatibility": {
     "expoInstallCheck": "All newly added peers match Expo58; existing @sentry/react-native8.33.0 differs from Expo expected~8.28.0. This pin and its previously verified crash callbacks are unchanged."
@@ -76,5 +156,28 @@
   "references": [
     "https://posthog.com/docs/libraries/react-native",
     "https://github.com/GloupsApp/gloups-health/blob/codex/posthog-fullstack-context/docs/posthog.md"
-  ]
+  ],
+  "posthog": {
+    "projectId": 313011,
+    "dashboard": "https://eu.posthog.com/project/313011/dashboard/1075236",
+    "nativeScreenInsight": {
+      "id": 7024241,
+      "shortId": "AjH0PZMy",
+      "tileId": 8124556,
+      "url": "https://eu.posthog.com/project/313011/insights/AjH0PZMy",
+      "aggregation": "Total event count, broken down by fixed $screen_name; not unique people.",
+      "filters": {
+        "event": "$screen",
+        "analytics_source": "react-native",
+        "environment": "production",
+        "excludedRelease": "posthog-native-canary.1"
+      },
+      "canaryValidation": "Three accepted native events: iOS account=1; Android account=1 and verified=1. All use per-event UUID identity and approved properties only.",
+      "productionValidation": "Forced production query excluding the canary succeeded with no data or warnings before app distribution."
+    },
+    "contextUpdatedAndReadBack": true,
+    "dashboardTiles": 7,
+    "contextScope": "Dual capture streams, privacy limits, source links and both native Release canaries verified; distributed native release pending."
+  },
+  "capturedAt": "2026-11-01T22:12:21Z"
 }

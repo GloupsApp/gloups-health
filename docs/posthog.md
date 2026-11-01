@@ -131,6 +131,7 @@ deadline or print SDK timeout/response text.
 | `API_FAILURE`, `AUTHENTICATION_FAILURE`, `API_STARTUP_FAILED` | Standalone failure outside an unsettled request                               | `component`, `error_kind`, safe source coordinates                                                                                  |
 | `DEPENDENCY_COMPLETED`, `AUTH_EMAIL_DELIVERY_FAILED`          | Standalone email dependency result                                            | `dependency`, `operation`, `provider`, `outcome`, `duration_seconds`                                                                |
 | `MOBILE_EVENT`                                                | Accepted anonymous client report                                              | `mobile_name`, `operation`, `outcome`, `platform`, `release`, `mobile_timestamp`, `duration_seconds`, `count`, `related_request_id` |
+| `$screen`                                                     | Direct anonymous mobile screen view                                           | `$screen_name`, `analytics_source`, `environment`, `platform`, `release`, `service`                                                 |
 
 API failures and email failures inside a request accumulate on its final HTTP
 event. Do not count only standalone failure events when investigating failures.
@@ -182,6 +183,8 @@ their correlation points to the original observed operation. A journey summary
 may not have a request ID. Look at its adjacent HTTP evidence using the same
 operation, platform, release and narrow time window; this is approximate, not
 an identity join. Trace sampling and retention can make a trace unavailable.
+Direct `$screen` events carry no request, trace or session identifiers and cannot
+be joined to a specific API request.
 
 Use the repository as the durable architecture and privacy context. The
 PostHog dashboard's agent context links here and to the canonical
@@ -202,6 +205,15 @@ alerts. This controlled check does not establish production reliability.
 Verification against the NestJS guide also used synthetic client identity
 headers and a private query marker: those values were absent from PostHog,
 while the server-generated request ID still linked the API and mobile reports.
+
+The [React Native evidence](research/2026-11-01-posthog-react-native.json) records
+the pinned Expo peers, SDK wire privacy checks, isolated native canaries and EAS
+production configuration. Native canaries use release `posthog-native-canary.1`;
+the screen-count insight excludes that release. Existing distributed apps need
+a new native release before they emit direct screen events.
+Both isolated iOS and Android Release builds delivered real `account` screen
+events. Their embedded runtime sources matched SDK commit `5bd52e1`, and stored
+events retained only approved properties with event UUIDs as distinct IDs.
 
 Run `bun run check`, `bun run typecheck`, `bun run check:boundaries`,
 `bun run test:observability`, `bun run test:http`, `bun run test:api` and
