@@ -7,9 +7,15 @@ import { ApiConfig } from "@api/config";
 import type { MobileTelemetryEvent } from "@gloups/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
+import { ApiLogger } from "@observability/api-logger";
 import { ApiMetrics } from "@observability/api-metrics";
 import { failureLocation } from "@observability/failure-location";
 import { httpMethod, httpRoute } from "@observability/http-route";
+import { databaseCode } from "@observability/operational-log";
+import type {
+  OperationalEvent,
+  OperationalLogFields,
+} from "@observability/operational-log";
 import { OperationalTelemetry } from "@observability/operational-telemetry.port";
 import type {
   DependencyObservation,
@@ -18,7 +24,6 @@ import type {
 import { shutdownTracing } from "@observability/tracing";
 import {
   context,
-  isSpanContextValid,
   propagation,
   ROOT_CONTEXT,
   SpanKind,
@@ -30,70 +35,12 @@ import { z } from "zod";
 interface RequestContext {
   requestId: string;
   route: string;
+  details: OperationalLogFields;
+  failed: boolean;
+  settled: boolean;
 }
 
-interface OperationalEvent {
-  event:
-    | "API_STARTED"
-    | "API_FAILURE"
-    | "AUTHENTICATION_FAILURE"
-    | "API_STARTUP_FAILED"
-    | "HTTP_COMPLETED"
-    | "HTTP_ABORTED"
-    | "DEPENDENCY_COMPLETED"
-    | "AUTH_EMAIL_DELIVERY_FAILED"
-    | "MOBILE_EVENT"
-    | "TRACE_EXPORT_SHUTDOWN_FAILED";
-  level: "info" | "warn" | "error";
-  method?: string;
-  route?: string;
-  status_code?: number;
-  duration_seconds?: number | undefined;
-  outcome?: string;
-  component?: string;
-  error_kind?: string;
-  database_code?: string | undefined;
-  dependency?: string;
-  operation?: string;
-  provider?: string;
-  platform?: string;
-  mobile_name?: string;
-  mobile_release?: string;
-  mobile_timestamp?: string;
-  related_request_id?: string | undefined;
-  count?: number | undefined;
-  source_file?: string;
-  source_line?: number;
-  source_column?: number;
-}
-
-const databaseFailure = z.object({
-  code: z.enum([
-    "08000",
-    "08001",
-    "08003",
-    "08004",
-    "08006",
-    "08007",
-    "08P01",
-    "23502",
-    "23503",
-    "23505",
-    "23514",
-    "40001",
-    "40P01",
-    "53300",
-    "53400",
-    "57014",
-    "57P01",
-    "57P02",
-    "57P03",
-    "ECONNREFUSED",
-    "ECONNRESET",
-    "ETIMEDOUT",
-    "ENOTFOUND",
-  ]),
-});
+const databaseFailure = z.object({ code: databaseCode });
 
 const failureKind = (
   error: Error | undefined
@@ -120,16 +67,23 @@ export class RuntimeTelemetry
 {
   private readonly config: ApiConfig;
   private readonly metrics: ApiMetrics;
+  private readonly logger: ApiLogger;
   private readonly storage = new AsyncLocalStorage<RequestContext>();
   private readonly tracer = trace.getTracer("gloups-api");
 
   constructor(
     @Inject(ApiConfig) config: ApiConfig,
-    @Inject(ApiMetrics) metrics: ApiMetrics
+    @Inject(ApiMetrics) metrics: ApiMetrics,
+    @Inject(ApiLogger) logger: ApiLogger
   ) {
     super();
     this.config = config;
     this.metrics = metrics;
+    this.logger = logger;
+    this.logger.bindRequestContext(() => ({
+      request_id: this.storage.getStore()?.requestId,
+      route: this.storage.getStore()?.route,
+    }));
   }
 
   async onApplicationShutdown() {
@@ -164,14 +118,22 @@ export class RuntimeTelemetry
 
     const event = events[component];
 
-    this.log({
+    const details = {
       component,
       database_code: parsed.success ? parsed.data.code : undefined,
       error_kind: errorKind,
-      event,
-      level: "error",
       ...failureLocation(error),
-    });
+    };
+
+    const request = this.storage.getStore();
+
+    if (request && !request.settled) {
+      request.failed = true;
+      Object.assign(request.details, details);
+    } else {
+      this.log({ ...details, event, level: "error" });
+    }
+
     trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR });
   }
 
@@ -182,7 +144,15 @@ export class RuntimeTelemetry
   ) {
     const method = httpMethod(request.method);
     const route = httpRoute(request.url);
-    const requestContext = { requestId: randomUUID(), route };
+
+    const requestContext: RequestContext = {
+      details: {},
+      failed: false,
+      requestId: randomUUID(),
+      route,
+      settled: false,
+    };
+
     const started = performance.now();
 
     const parent = propagation.extract(ROOT_CONTEXT, {
@@ -200,38 +170,56 @@ export class RuntimeTelemetry
 
     const active = trace.setSpan(parent, span);
     response.setHeader("x-request-id", requestContext.requestId);
-    let settled = false;
 
     const complete = (aborted: boolean) =>
       context.with(active, () =>
         this.storage.run(requestContext, () => {
-          if (settled) {
+          if (requestContext.settled) {
             return;
           }
 
-          settled = true;
+          requestContext.settled = true;
           const status = response.statusCode;
           span.setAttribute("http.response.status_code", status);
 
-          if (status >= 500 || aborted) {
+          if (status >= 500 || aborted || requestContext.failed) {
             span.setStatus({ code: SpanStatusCode.ERROR });
           }
 
-          if (route !== "/healthz" || status >= 500 || aborted) {
-            let level: "error" | "warn" | "info" = "info";
+          const duration = (performance.now() - started) / 1000;
+          const slow = duration * 1000 >= this.config.LOG_SLOW_REQUEST_MS;
 
-            if (status >= 500) {
+          const important =
+            status >= 400 || aborted || requestContext.failed || slow;
+
+          const healthyReadiness = route === "/healthz" && !important;
+
+          if (
+            !healthyReadiness &&
+            (important || Math.random() < this.config.LOG_SUCCESS_SAMPLE_RATE)
+          ) {
+            let level: "error" | "warn" | "info" = "info";
+            let outcome: OperationalEvent["outcome"] = "completed";
+
+            if (status >= 500 || requestContext.failed) {
               level = "error";
             } else if (aborted) {
               level = "warn";
             }
 
+            if (aborted) {
+              outcome = "aborted";
+            } else if (requestContext.failed) {
+              outcome = "error";
+            }
+
             this.log({
-              duration_seconds: (performance.now() - started) / 1000,
+              ...requestContext.details,
+              duration_seconds: duration,
               event: aborted ? "HTTP_ABORTED" : "HTTP_COMPLETED",
               level,
               method,
-              outcome: aborted ? "aborted" : "completed",
+              outcome,
               route,
               status_code: status,
             });
@@ -280,16 +268,28 @@ export class RuntimeTelemetry
           const seconds = (performance.now() - started) / 1000;
           span.setAttribute("dependency.outcome", outcome);
           this.metrics.observeDependency(observation, outcome, seconds);
-          this.log({
-            ...observation,
-            duration_seconds: seconds,
-            event:
-              outcome === "error"
-                ? "AUTH_EMAIL_DELIVERY_FAILED"
-                : "DEPENDENCY_COMPLETED",
-            level: outcome === "error" ? "error" : "info",
-            outcome,
-          });
+          const request = this.storage.getStore();
+
+          if (request && !request.settled) {
+            // Preserve the failing dependency if later operations succeed.
+            if (!request.details.dependency || outcome === "error") {
+              Object.assign(request.details, observation);
+            }
+
+            request.failed ||= outcome === "error";
+          } else {
+            this.log({
+              ...observation,
+              duration_seconds: seconds,
+              event:
+                outcome === "error"
+                  ? "AUTH_EMAIL_DELIVERY_FAILED"
+                  : "DEPENDENCY_COMPLETED",
+              level: outcome === "error" ? "error" : "info",
+              outcome,
+            });
+          }
+
           span.end();
         }
       }
@@ -321,25 +321,7 @@ export class RuntimeTelemetry
   }
 
   private log(event: OperationalEvent) {
-    const spanContext = trace.getActiveSpan()?.spanContext();
-
-    const tracing =
-      spanContext && isSpanContextValid(spanContext)
-        ? { span_id: spanContext.spanId, trace_id: spanContext.traceId }
-        : {};
-
-    const record = {
-      environment: this.config.NODE_ENV,
-      observability: true,
-      release: this.config.RELEASE_REVISION,
-      request_id: this.storage.getStore()?.requestId,
-      service: "gloups-api",
-      timestamp: new Date().toISOString(),
-      ...tracing,
-      ...event,
-    };
-
-    const stream = event.level === "error" ? process.stderr : process.stdout;
-    stream.write(`${JSON.stringify(record)}\n`);
+    const { event: name, level, ...fields } = event;
+    this.logger[level === "info" ? "log" : level](name, fields);
   }
 }

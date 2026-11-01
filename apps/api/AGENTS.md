@@ -118,6 +118,16 @@ anonymous readiness with `@Public()`; account admission remains guarded.
   unmatched routes.
   Keep server-generated request IDs and privacy-filtered logs and spans within
   this request context; never record raw URLs, headers, bodies, or exception text.
+- `ApiLogger` extends Nest's `ConsoleLogger` and accepts only the fixed scalar
+  operational schema. Preserve the collector's top-level JSON fields and safe
+  marker; framework free text must never be printed. Accumulate request failures
+  and dependency outcomes into one final wide event; keep explicit standalone
+  failure and dependency events outside requests. Suppress successful readiness
+  logs. Tail sampling keeps failures, aborts, and slow requests, then samples
+  successful requests. `LOG_LEVEL` controls Nest severity filtering and defaults
+  to `log`, with debug and verbose disabled. See
+  [logging policy](../../docs/observability.md#api-logging) for configuration and
+  privacy constraints.
 
 ## Database lifecycle and migrations
 

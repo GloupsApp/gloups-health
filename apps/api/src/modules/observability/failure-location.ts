@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
-const sourceLocation = z.strictObject({
+export const sourceLocation = z.strictObject({
   source_column: z.coerce.number().int().min(1).max(1_000_000),
   source_file: z
     .string()

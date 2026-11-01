@@ -8,6 +8,7 @@ import { mock, test } from "node:test";
 import { promisify } from "node:util";
 
 import { readConfig } from "@api/config";
+import { ApiLogger } from "@observability/api-logger";
 import { ApiMetrics } from "@observability/api-metrics";
 import { failureLocation } from "@observability/failure-location";
 import { RuntimeTelemetry } from "@observability/runtime-telemetry";
@@ -63,7 +64,7 @@ test("invalid preload configuration emits one safe failure and never runs the ap
   assertSafeStartupExit(result);
 });
 
-test("tracing initialization failure flushes its safe record before terminating the preload", () => {
+test("tracing initializes before PostgreSQL loads and flushes a safe failure before terminating the preload", () => {
   const tracingUrl = new URL(
     "../src/modules/observability/tracing.js",
     import.meta.url
@@ -71,13 +72,17 @@ test("tracing initialization failure flushes its safe record before terminating 
 
   const preload = `
     import { registerHooks } from "node:module";
+    globalThis.syntheticPostgresLoadedBeforeTracing = false;
     registerHooks({
       load(url, context, nextLoad) {
+        if (url.includes("/node_modules/pg/")) {
+          globalThis.syntheticPostgresLoadedBeforeTracing = true;
+        }
         if (url === ${JSON.stringify(tracingUrl.href)}) {
           return {
             format: "module",
             shortCircuit: true,
-            source: 'export const startTracing = () => { throw new Error("synthetic-private-tracing-failure"); };',
+            source: 'export const startTracing = () => { if (globalThis.syntheticPostgresLoadedBeforeTracing) { process.stdout.write("synthetic-postgres-before-tracing"); } throw new Error("synthetic-private-tracing-failure"); };',
           };
         }
         return nextLoad(url, context);
@@ -197,7 +202,12 @@ test("safe failure events correlate with initialized low-volume counters and exc
     () => ({ idle: 0, maximum: 10, total: 0, waiting: 0 })
   );
 
-  const telemetry = new RuntimeTelemetry(config, metrics);
+  const telemetry = new RuntimeTelemetry(
+    config,
+    metrics,
+    new ApiLogger(config)
+  );
+
   const output: string[] = [];
 
   const stderr = mock.method(
@@ -262,11 +272,16 @@ test("safe failure events correlate with initialized low-volume counters and exc
 
     const record = records.find(
       (value) =>
-        value.event === "API_FAILURE" &&
+        value.event === "HTTP_COMPLETED" &&
         value.request_id === failed.headers.get("x-request-id")
     );
 
     assert.ok(record);
+    assert.equal(
+      records.filter((value) => value.request_id === record.request_id).length,
+      1,
+      "A failed request must emit one accumulated completion record"
+    );
     assert.equal(record.error_kind, "type_error");
     assert.equal(record.source_file, source.source_file);
     assert.equal(record.source_line, source.source_line);

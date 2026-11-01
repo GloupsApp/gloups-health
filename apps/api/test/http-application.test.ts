@@ -29,6 +29,7 @@ import type {
   NodeResponse,
 } from "@nestjs/platform-node";
 import { Test } from "@nestjs/testing";
+import { ApiLogger } from "@observability/api-logger";
 import { ApiMetrics } from "@observability/api-metrics";
 import { OperationalTelemetry } from "@observability/public";
 import { RuntimeTelemetry } from "@observability/runtime-telemetry";
@@ -238,7 +239,12 @@ test("native router rejections retain correlation, bounded metrics and private l
     () => ({ idle: 0, maximum: 10, total: 0, waiting: 0 })
   );
 
-  const telemetry = new RuntimeTelemetry(config, metrics);
+  const telemetry = new RuntimeTelemetry(
+    config,
+    metrics,
+    new ApiLogger(config)
+  );
+
   const app = await createApplication("production", [HttpFixture], telemetry);
   const output: string[] = [];
   const originalWrite = process.stdout.write.bind(process.stdout);

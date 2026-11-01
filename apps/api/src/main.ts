@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { AppModule } from "@api/app.module";
-import { ApiConfig } from "@api/config";
+import { ApiConfig, readConfig } from "@api/config";
 import {
   configureHttpApplication,
   httpApplicationOptions,
@@ -9,7 +9,7 @@ import { exitStartupFailure } from "@api/startup-failure";
 import { NestFactory } from "@nestjs/core";
 import { NodeAdapter } from "@nestjs/platform-node";
 import type { NestNodeApplication } from "@nestjs/platform-node";
-import { OperationalTelemetry } from "@observability/public";
+import { ApiLogger, OperationalTelemetry } from "@observability/public";
 
 let app: NestNodeApplication | undefined;
 
@@ -20,11 +20,13 @@ try {
     {
       ...httpApplicationOptions,
       abortOnError: false,
+      logger: new ApiLogger(readConfig(process.env)),
     }
   );
 
   const config = app.get(ApiConfig);
   const telemetry = app.get(OperationalTelemetry);
+  app.useLogger(app.get(ApiLogger));
 
   configureHttpApplication(app);
   app.enableShutdownHooks();
