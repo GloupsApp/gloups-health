@@ -253,6 +253,21 @@ The [production build profile](../apps/mobile/eas.json) keeps signing and build
 numbering on EAS. This checkout remains the account slice described above;
 the app identity does not imply that older product features are present here.
 
+The submit profile reuses the existing TestFlight app and Android internal draft
+track. These destinations keep the release available for testing through the
+established store accounts. The iOS configuration declares the current app's use
+of operating-system encryption; reassess it before introducing custom encryption,
+following [Apple's guidance](https://developer.apple.com/documentation/Security/complying-with-encryption-export-regulations).
+
+Set the public release value from the exact committed source before each build.
+From `apps/mobile`, run:
+
+```sh
+mobile_revision=$(git rev-parse HEAD)
+eas env:set production --name EXPO_PUBLIC_RELEASE --value "gloups-mobile.$mobile_revision" --visibility plaintext --scope project --non-interactive
+eas build --platform all --profile production --freeze-credentials --non-interactive
+```
+
 EAS receives the public ingestion DSN and an immutable mobile release ID.
 Automatic symbol upload is disabled there. The success hook archives matching
 JavaScript/Hermes maps, debug IDs, native symbols and optional R8 metadata as
@@ -280,6 +295,11 @@ against the VM's private loopback gateway. Native extraction uses the job's
 private disk scratch, with a 4 GiB free-disk prerequisite, instead of filling
 guest RAM. Both phases have memory, process and CPU limits; core dumps are
 disabled and the temporary job is removed on success or failure.
+
+The helper serializes uploads on the telemetry VM. Completion requires source
+processing plus every native debug ID and the exact embedded ProGuard UUID to
+exist in the private project's persisted symbol inventory. ProGuard uses the
+backend's supported legacy ZIP route after checking its Gradle-derived UUID.
 
 The token remains on the server. Production SSH credentials and crash upload
 tokens stay off cloud build workers and the operator's workstation. The helper

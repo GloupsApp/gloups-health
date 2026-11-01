@@ -4,12 +4,14 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
 } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
 
 import { z } from "zod";
 
@@ -101,6 +103,70 @@ const sourceMap = z
 
 z.uuid().parse(sourceMap.debugId ?? sourceMap.debug_id);
 
+const nativeDirectory = z
+  .string()
+  .refine((value) => path.isAbsolute(value) && statSync(value).isDirectory())
+  .parse(
+    process.env["SENTRY_NATIVE_INPUT_DIR"] ??
+      (manifest.platform === "ios"
+        ? path.resolve(root, "native-symbols")
+        : undefined)
+  );
+
+const nativeFiles = (directory: string): string[] =>
+  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.resolve(directory, entry.name);
+
+    if (entry.isSymbolicLink()) {
+      throw new Error("Native symbol inputs cannot contain symlinks");
+    }
+
+    if (!entry.isDirectory() && !entry.isFile()) {
+      throw new Error("Native symbol inputs must be regular files");
+    }
+
+    return entry.isDirectory() ? nativeFiles(file) : [file];
+  });
+
+const debugId = z
+  .string()
+  .regex(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:-[\da-f]+)?$/iu);
+
+const nativeDebugIds = new Set<string>();
+
+for (const file of nativeFiles(nativeDirectory)) {
+  const inspected = spawnSync(
+    process.execPath,
+    [cli, "debug-files", "check", "--json", file],
+    { encoding: "utf-8", maxBuffer: 1_048_576 }
+  );
+
+  if (inspected.error) {
+    throw inspected.error;
+  }
+
+  if (inspected.status !== 0) {
+    continue;
+  }
+
+  const information = z
+    .object({
+      is_usable: z.boolean(),
+      variants: z.array(z.object({ debug_id: debugId })),
+    })
+    .parse(JSON.parse(inspected.stdout));
+
+  if (information.is_usable) {
+    for (const variant of information.variants) {
+      nativeDebugIds.add(variant.debug_id.toLowerCase());
+    }
+  }
+}
+
+if (nativeDebugIds.size === 0) {
+  throw new Error("No usable native debug identifiers were found");
+}
+
 let proguardUuid: string | undefined;
 
 if (existsSync(path.resolve(root, "mapping.txt"))) {
@@ -183,6 +249,8 @@ if (existsSync(path.resolve(root, "mapping.txt"))) {
 run([
   "sourcemaps",
   "upload",
+  "--wait-for",
+  "120",
   "--debug-id-reference",
   "--no-rewrite",
   "--strict",
@@ -197,17 +265,190 @@ run([
 run([
   "debug-files",
   "upload",
-  manifest.platform === "ios"
-    ? path.resolve(root, "native-symbols")
-    : path.resolve(root, "native-debug-symbols.zip"),
+  "--wait-for",
+  "120",
+  "--no-sources",
+  "--require-all",
+  ...[...nativeDebugIds].flatMap((identifier) => ["--id", identifier]),
+  nativeDirectory,
 ]);
 
+const expected = new Map(
+  [...nativeDebugIds].map((identifier) => [identifier, "native"])
+);
+
 if (proguardUuid) {
-  run([
-    "upload-proguard",
-    "--uuid",
-    proguardUuid,
-    "--require-one",
-    path.resolve(root, "mapping.txt"),
-  ]);
+  expected.set(proguardUuid.toLowerCase(), "proguard");
 }
+
+const normalizeDebugId = (value: string) =>
+  value.toLowerCase().replaceAll("-", "");
+
+const timeout = z.coerce
+  .number()
+  .int()
+  .min(1000)
+  .max(180_000)
+  .parse(process.env["SENTRY_SYMBOL_VERIFY_TIMEOUT_MS"] ?? 120_000);
+
+const deadline = Date.now() + timeout;
+
+const endpoint = new URL(
+  `api/0/projects/${encodeURIComponent(z.string().parse(process.env["SENTRY_ORG"]))}/${encodeURIComponent(z.string().parse(process.env["SENTRY_PROJECT"]))}/files/dsyms/`,
+  uploadUrl
+);
+
+const boundedBody = async (response: Response): Promise<string> => {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength;
+
+    if (size > 1_048_576) {
+      throw new Error("Private symbol response exceeded its size bound");
+    }
+
+    chunks.push(chunk);
+  }
+
+  return Buffer.concat(chunks).toString("utf-8");
+};
+
+if (proguardUuid) {
+  const archive = z
+    .string()
+    .refine((value) => path.isAbsolute(value) && statSync(value).isFile())
+    .parse(process.env["SENTRY_PROGUARD_ARCHIVE"]);
+
+  if (statSync(archive).size > 32 * 1024 ** 2) {
+    throw new Error("The legacy ProGuard archive exceeds its 32 MiB bound");
+  }
+
+  const form = new FormData();
+  form.append("file", new Blob([readFileSync(archive)]), "proguard.zip");
+
+  // GlitchTip supports its legacy ZIP endpoint; CLI 3.x always uses native-only chunk assembly.
+  const response = await fetch(endpoint, {
+    body: form,
+    headers: { Authorization: `Bearer ${process.env["SENTRY_AUTH_TOKEN"]}` },
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(120_000),
+  });
+
+  if (!response.ok) {
+    throw new Error(`ProGuard processing failed with HTTP ${response.status}`);
+  }
+
+  const processed = z
+    .array(z.object({ debugId, symbolType: z.literal("proguard") }))
+    .max(1)
+    .parse(JSON.parse(await boundedBody(response)));
+
+  if (processed[0]?.debugId.toLowerCase() !== proguardUuid.toLowerCase()) {
+    throw new Error(
+      "The server did not persist the exact embedded ProGuard UUID"
+    );
+  }
+}
+
+const persistedPage = async (
+  missing: Map<string, string>,
+  cursor?: string,
+  page = 0
+): Promise<Map<string, string>> => {
+  if (page >= 32 || Date.now() >= deadline) {
+    throw new Error("Persisted symbol verification exceeded its bounded scan");
+  }
+
+  const url = new URL(endpoint);
+  url.searchParams.set("limit", "100");
+
+  if (cursor) {
+    url.searchParams.set("cursor", cursor);
+  }
+
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${process.env["SENTRY_AUTH_TOKEN"]}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(Math.min(15_000, deadline - Date.now())),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `Persisted symbol verification failed with HTTP ${response.status}`
+    );
+  }
+
+  const rows = z
+    .array(
+      z.object({
+        debugId: debugId.nullish(),
+        symbolType: z.string().nullish(),
+        uuid: debugId.nullish(),
+      })
+    )
+    .max(100)
+    .parse(JSON.parse(await boundedBody(response)));
+
+  for (const row of rows) {
+    const identifier = row.debugId ?? row.uuid;
+
+    if (!identifier) {
+      continue;
+    }
+
+    for (const [wanted, kind] of missing) {
+      if (
+        normalizeDebugId(identifier) === normalizeDebugId(wanted) &&
+        row.symbolType === kind
+      ) {
+        missing.delete(wanted);
+      }
+    }
+  }
+
+  const next = response.headers
+    .get("link")
+    ?.split(",")
+    .find(
+      (link) => link.includes('rel="next"') && link.includes('results="true"')
+    );
+
+  const nextCursor = /cursor="(?<cursor>[^"]{1,2048})"/u.exec(next ?? "")
+    ?.groups?.["cursor"];
+
+  // Read only the opaque cursor; never follow a response URL with credentials.
+  return missing.size && nextCursor
+    ? persistedPage(missing, nextCursor, page + 1)
+    : missing;
+};
+
+const verifyPersisted = async (): Promise<void> => {
+  const missing = await persistedPage(new Map(expected));
+
+  if (missing.size === 0) {
+    return;
+  }
+
+  if (Date.now() + 2000 >= deadline) {
+    throw new Error(
+      `Uploaded symbols were not persisted: ${[...missing.keys()].slice(0, 10).join(", ")}`
+    );
+  }
+
+  await pause(2000);
+  await verifyPersisted();
+};
+
+await verifyPersisted();
+
+process.stdout.write(
+  `${JSON.stringify({
+    event: "MOBILE_SYMBOLS_PERSISTED",
+    nativeDebugIds: [...nativeDebugIds],
+    proguardUuid,
+    release: manifest.release,
+  })}\n`
+);

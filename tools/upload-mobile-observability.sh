@@ -202,11 +202,69 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Serialize processing on the 2 GiB telemetry guest; this file contains no data.
+exec 9>/etc/gloups-observability/mobile-symbol-upload.lock
+if ! flock -n 9; then
+  echo 'Another mobile symbol upload is running. Retry after it completes.' >&2
+  exit 1
+fi
+
 available=$(df -B1 --output=avail "$job" | awk 'NR == 2 { print $1 }')
 if [[ ! $available =~ ^[0-9]+$ ]] || (( available < 4294967296 )); then
   echo 'Artifact upload requires at least 4 GiB of free guest disk for private job scratch and service headroom.' >&2
   exit 1
 fi
+
+# Expand once onto private disk. Native inputs are read-only in the upload container.
+python3 - "$job" <<'PY'
+import json, pathlib, re, shutil, stat, sys, zipfile
+job = pathlib.Path(sys.argv[1])
+artifacts = job / 'artifacts'
+native = job / 'scratch/native-input'
+native.mkdir(mode=0o700)
+platform = json.loads((artifacts / 'manifest.json').read_text())['platform']
+sources = [artifacts / 'native-debug-symbols.zip'] if platform == 'android' else list((artifacts / 'native-symbols').rglob('*'))
+expanded = 0
+count = 0
+for index, source in enumerate(sources):
+    if source.is_dir():
+        continue
+    if source.is_symlink() or not source.is_file():
+        raise SystemExit('Invalid native artifact input.')
+    if source.suffix == '.zip':
+        with zipfile.ZipFile(source) as archive:
+            for entry in archive.infolist():
+                relative = pathlib.PurePosixPath(entry.filename)
+                if (relative.is_absolute() or '..' in relative.parts or '\\' in entry.filename or
+                        stat.S_ISLNK(entry.external_attr >> 16)):
+                    raise SystemExit('Invalid native archive path.')
+                if entry.is_dir():
+                    continue
+                expanded += entry.file_size
+                count += 1
+                if expanded > 2 * 1024**3 or count > 4096:
+                    raise SystemExit('Native archive expansion exceeds its limit.')
+                target = native / str(index) / relative
+                target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                with archive.open(entry) as original, target.open('xb') as output:
+                    shutil.copyfileobj(original, output, length=1024 * 1024)
+                target.chmod(0o600)
+    else:
+        target = native / 'files' / source.relative_to(artifacts / 'native-symbols')
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        target.chmod(0o600)
+mapping = artifacts / 'mapping.txt'
+if mapping.exists():
+    properties = (artifacts / 'sentry-debug-meta.properties').read_text()
+    match = re.search(r'^io\.sentry\.ProguardUuids\s*=\s*([\da-f-]{36})\s*$', properties, re.M | re.I)
+    if match is None:
+        raise SystemExit('The ProGuard archive requires one embedded UUID.')
+    with zipfile.ZipFile(job / 'scratch/proguard-upload.zip', 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.write(mapping, 'proguard/' + match.group(1).lower() + '.txt')
+    if (job / 'scratch/proguard-upload.zip').stat().st_size > 32 * 1024**2:
+        raise SystemExit('The private legacy ProGuard upload supports at most 32 MiB compressed.')
+PY
 
 # Install and verify the toolchain before any credential is available to it.
 docker run --rm --name "gloups-symbols-$suffix-install" \
@@ -226,7 +284,10 @@ docker run --rm --name "gloups-symbols-$suffix-install" \
     grep -q -- --debug-id-reference /tmp/maps-help
     grep -q -- --no-rewrite /tmp/maps-help
     grep -q -- --strict /tmp/maps-help
+    grep -q -- --wait-for /tmp/maps-help
     node node_modules/@sentry/cli/bin/sentry-cli debug-files upload --help > /tmp/native-help
+    grep -q -- --wait-for /tmp/native-help
+    grep -q -- --require-all /tmp/native-help
     node node_modules/@sentry/cli/bin/sentry-cli upload-proguard --help > /tmp/proguard-help
     grep -q -- --write-properties /tmp/proguard-help
     grep -q -- --require-one /tmp/proguard-help
@@ -247,9 +308,12 @@ docker run --rm --pull=never --name "gloups-symbols-$suffix-upload" \
   --mount "type=bind,src=$job,dst=/job,readonly" \
   --mount "type=bind,src=$job/toolchain/node_modules,dst=/job/node_modules,readonly" \
   --mount "type=bind,src=$job/scratch,dst=/scratch" \
+  --mount "type=bind,src=$job/scratch/native-input,dst=/scratch/native-input,readonly" \
   --mount "type=bind,src=$token,dst=/run/secrets/mobile-symbol-upload-token,readonly" \
   --workdir /job --env HOME=/tmp --env TMPDIR=/scratch \
   --env SENTRY_CLI_JS=/job/sentry-cli.cjs \
+  --env SENTRY_NATIVE_INPUT_DIR=/scratch/native-input \
+  --env SENTRY_PROGUARD_ARCHIVE=/scratch/proguard-upload.zip \
   --env SENTRY_URL=http://localhost:3180/ \
   --env SENTRY_ORG=gloups --env SENTRY_PROJECT=mobile \
   --env SENTRY_LOG_LEVEL=warn --env SENTRYCLI_NO_PROGRESS_BAR=1 \
