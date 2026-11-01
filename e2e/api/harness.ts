@@ -55,6 +55,8 @@ export const startHarness = async ({
   mailPort = 0,
   trustCloudflareProxy = false,
   traceEndpoint = "",
+  posthogHost = "",
+  posthogProjectToken = "",
 } = {}) => {
   if (providers && schemas) {
     throw new Error("Choose one compiled API fixture");
@@ -183,6 +185,8 @@ export const startHarness = async ({
       NODE_ENV: "test",
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: traceEndpoint || undefined,
       PORT: String(port),
+      POSTHOG_HOST: posthogHost || undefined,
+      POSTHOG_PROJECT_TOKEN: posthogProjectToken || undefined,
       TRUST_CLOUDFLARE_PROXY: String(trustCloudflareProxy ?? false),
     };
 

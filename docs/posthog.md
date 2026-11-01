@@ -33,6 +33,27 @@ Unknown fields are stripped before export, GeoIP is disabled, and every event
 sets `$process_person_profile: false` with an anonymous UUID distinct ID.
 No account identity is sent to PostHog.
 
+### Comparison with the NestJS guide
+
+The [PostHog NestJS guide](https://posthog.com/docs/libraries/nestjs) demonstrates
+`PostHogInterceptor`, which propagates client session/distinct-ID headers and
+captures raw URL, path, user agent and IP metadata. Gloups excludes those fields
+under its telemetry privacy policy, so it uses the existing native request hook
+and explicitly sanitized capture context instead. The singleton SDK, regional
+ingestion host and application shutdown lifecycle still follow the Node SDK
+requirements.
+
+Gloups uses Nest's native `NodeAdapter`; the guide's stated adapter verification
+covers Express and Fastify. The native adapter therefore has its own
+[acceptance coverage](../e2e/api/posthog.e2e.ts) for concurrent request/trace
+isolation and shutdown delivery.
+
+PostHog exception capture and session/person-to-span enrichment are optional
+features that this bridge leaves disabled. API failures use safe operational
+categories, mobile crash diagnostics stay in GlitchTip, and OpenTelemetry spans
+stay in Tempo. PostHog receives correlation IDs as event properties; its own
+Error Tracking and Tracing interfaces are not configured by this bridge.
+
 ## Configuration
 
 Set both API environment variables to enable export:

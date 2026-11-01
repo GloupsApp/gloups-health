@@ -198,11 +198,11 @@
     "frozenLockfile": "passed",
     "typecheck": "passed",
     "apiAcceptance": {
-      "passed": 40,
-      "files": 7
+      "passed": 41,
+      "files": 8
     },
     "observability": {
-      "passed": 22,
+      "passed": 24,
       "finalRerunPassed": true
     },
     "http": {
@@ -278,5 +278,63 @@
       "An initial canary batch missing schemaVersion was correctly rejected with HTTP400 before the validated version1 batch returned202. No application contract change was needed.",
       "Release deployed from the integration branch; main is unchanged."
     ]
+  },
+  "nestjsGuideVerification": {
+    "guide": "https://posthog.com/docs/libraries/nestjs",
+    "sdk": "posthog-node 5.61.1",
+    "mode": "Explicit sanitized server capture through the native Nest NodeAdapter hook; one client/application, EU ingestion and Nest shutdown lifecycle.",
+    "deliberateDifferences": [
+      "No stock PostHogInterceptor: automatic raw URL/path, user-agent/IP and client identity propagation conflict with the repository privacy policy.",
+      "No PostHog $exception autocapture, stable person/session analytics or PostHog-native span ingestion. Safe API failure categories remain in operational events, mobile crash diagnostics in GlitchTip, and OTel spans in Tempo.",
+      "Guide states Express/Fastify HTTP verification; Gloups native NodeAdapter has its own real application acceptance coverage."
+    ],
+    "freshProductionPrivacyProbe": {
+      "timestamp": "2026-11-01T21:36:23.929Z",
+      "requestId": "3cb06dd5-12fb-4a7f-957b-0d778eaadee7",
+      "apiStatus": 400,
+      "mobileAdmissionStatus": 202,
+      "observedEvents": ["HTTP_COMPLETED", "MOBILE_EVENT"],
+      "normalizedApiRoute": "/api/me",
+      "traceId": "59bd179562ac3c1cc9e9d67e16a2a3da",
+      "clientIdentityHeadersExcluded": true,
+      "excludedMetadata": [
+        "$session_id",
+        "$current_url",
+        "$request_path",
+        "$user_agent",
+        "$ip"
+      ],
+      "processPersonProfile": false,
+      "geoipDisabled": true,
+      "interpretation": "The deliberate unknown account query correctly returned400; the schema-validated mobile HTTP report returned202. Both events used the server request UUID, not synthetic client identity headers. Collector delivery and ingestion were eventually consistent."
+    },
+    "shutdownCorrection": {
+      "problem": "A slow preflush could finish after the deadline, start a second SDK drain with zero budget and print an unstructured timeout message.",
+      "fix": "Client-lifetime transport abort, no retry network after shutdown, rejected response body cancellation, memoized shutdown and suppressed SDK critical timeout output.",
+      "regressions": [
+        "real collector stalls before response headers",
+        "real collector stalls in an HTTP400 response body"
+      ],
+      "deploymentStatus": "Pending corrected release; current production event capture remains verified."
+    },
+    "nativeApplicationAcceptance": {
+      "test": "e2e/api/posthog.e2e.ts",
+      "passed": true,
+      "verified": [
+        "real compiled Nest NodeAdapter application and provider wiring",
+        "concurrent response request IDs paired with independent OTLP trace/span/parent IDs",
+        "SIGTERM drains queued PostHog events and OTel spans",
+        "synthetic URL query, identity headers, baggage and tracestate excluded from collector payloads and logs"
+      ]
+    },
+    "validation": {
+      "apiAcceptancePassed": 41,
+      "observabilityPassed": 24,
+      "httpPassed": 5,
+      "architecturePassed": 48,
+      "checks": "passed",
+      "typecheck": "passed",
+      "finalDockerImageSmoke": "passed"
+    }
   }
 }

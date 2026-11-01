@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { mock, test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 
@@ -10,6 +11,7 @@ import { ApiLogger } from "@observability/api-logger";
 import { ApiMetrics } from "@observability/api-metrics";
 import type { OperationalEvent } from "@observability/operational-log";
 import { PostHogTelemetry } from "@observability/posthog-telemetry";
+import { PrivatePostHog } from "@observability/private-posthog";
 import { RuntimeTelemetry } from "@observability/runtime-telemetry";
 import { PostHog } from "posthog-node";
 import { z } from "zod";
@@ -504,3 +506,82 @@ test(
     }
   }
 );
+
+for (const partialBody of [false, true]) {
+  test(
+    `shutdown closes a collector stalled ${partialBody ? "in an error body" : "before headers"} without late requests or logs`,
+    { timeout: 5000 },
+    async () => {
+      const activity = new EventTarget();
+      let requests = 0;
+
+      const server = createServer((request, response) => {
+        requests += 1;
+        request.resume();
+
+        if (partialBody) {
+          response.writeHead(400, { "content-type": "application/json" });
+          response.write('{"error":"synthetic-private-stalled-body');
+        }
+
+        request.socket.once("close", () =>
+          activity.dispatchEvent(new Event("disconnected"))
+        );
+        activity.dispatchEvent(new Event("received"));
+      });
+
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      const { port } = z.object({ port: z.number() }).parse(server.address());
+      const output: unknown[][] = [];
+
+      const errors = mock.method(console, "error", (...args: unknown[]) => {
+        output.push(args);
+      });
+
+      const warnings = mock.method(console, "warn", (...args: unknown[]) => {
+        output.push(args);
+      });
+
+      const client = new PrivatePostHog("synthetic-project-token", {
+        fetchRetryCount: 1,
+        fetchRetryDelay: 20,
+        flushAt: 1,
+        flushInterval: 0,
+        host: `http://127.0.0.1:${port}`,
+        requestTimeout: 1000,
+      });
+
+      const received = once(activity, "received");
+
+      const disconnected = once(activity, "disconnected", {
+        signal: AbortSignal.timeout(2000),
+      });
+
+      try {
+        client.capture({
+          distinctId: requestId,
+          event: "API_STARTED",
+          properties: { $process_person_profile: false },
+        });
+
+        await received;
+        const started = performance.now();
+        await client.shutdown(100);
+        assert.ok(performance.now() - started < 500);
+        const completedRequests = requests;
+        await disconnected;
+        await delay(150);
+        assert.equal(requests, completedRequests);
+        assert.equal(requests, 1);
+        assert.deepEqual(output, []);
+      } finally {
+        await client.shutdown(100);
+        server.closeAllConnections();
+        await promisify(server.close.bind(server))();
+        errors.mock.restore();
+        warnings.mock.restore();
+      }
+    }
+  );
+}
