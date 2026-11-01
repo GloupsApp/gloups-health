@@ -78,16 +78,23 @@ RNSentrySDK.start { options in
       image.debugID = original.debugID
       image.imageSize = original.imageSize
       image.imageAddress = original.imageAddress
+      image.imageAddressRaw = original.imageAddressRaw
+      if image.imageAddress == nil && original.imageAddressRaw > 0 {
+        image.imageAddress = String(format: "0x%016llx", original.imageAddressRaw)
+      }
       image.imageVmAddress = original.imageVmAddress
+      image.imageVmAddressRaw = original.imageVmAddressRaw
+      if image.imageVmAddress == nil && original.imageVmAddressRaw > 0 {
+        image.imageVmAddress = String(format: "0x%016llx", original.imageVmAddressRaw)
+      }
       image.codeFile = filename(original.codeFile)
       return image
     }
     return clean
   }
-  let sanitize = options.beforeSend
-  options.beforeSendWithHint = { event, hint in
+  options.beforeSendWithHint = { [weak options] event, hint in
     hint.attachments = []
-    return sanitize?(event)
+    return options?.beforeSend?(event)
   }
 }
 }
