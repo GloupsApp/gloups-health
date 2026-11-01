@@ -197,7 +197,11 @@ URL labels against the compiled API and a disposable database.
 
 ## Boundaries and contracts
 
+The [API architecture guide](docs/api-architecture.md) maps the current domain, explains its DDD and onion boundaries, and records the review. The [identity and access glossary](GLOSSARY.md) distinguishes authentication identities, Gloups accounts, and sign-in methods.
+
 `apps/api/src/modules/iam` groups the `authentication` and `accounts` modules behind `IamModule`. `authentication` owns Better Auth integrations and session/HTTP ports. `accounts` owns the Gloups model, separate read/write ports, `commands` and `queries`, controller, and Drizzle repository. Small features stay flat and use familiar Nest component names. Each module constructs its plain services with factory providers.
+
+Authentication's plain `SignInMethods` model owns method availability and the rule that unlinking must retain another available method. Its provider access policy is shared with provider sign-in validation. The Drizzle adapter maps persisted facts into the model and evaluates unlinking inside the existing identity lock and transaction; it retains session checks and atomic method/session/reset-token cleanup. Domain tests cover unsupported providers, empty credentials, revocation precision, disabled access and last-method protection.
 
 Nest CQRS dispatches Gloups-owned operations. The root registers `CqrsModule.forRoot()` once. `AccountAdmissionGuard` validates query input before dispatching `ResolveAccountCommand`, which verifies the session and provisions the Gloups binding through a thin command handler and plain `ResolveAccountService`. The guard attaches the admitted identity to that request using a private symbol. The controller fails closed without it, then dispatches `GetCurrentAccountQuery` through a thin query handler and plain `GetCurrentAccountService`, which receives only `AccountReader`. The same database supports both ports; queries never provision missing accounts. Messages and business services have no Nest dependency, so buses use explicit result types instead of Nest base classes. Better Auth continues to own its authentication HTTP protocol. This slice needs no domain events or sagas.
 

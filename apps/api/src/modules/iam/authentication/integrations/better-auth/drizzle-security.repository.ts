@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
+import { SignInMethods } from "@authentication/sign-in-methods";
 import type { Database } from "@database/public";
 import { IDENTITY_DATABASE, authSchema } from "@database/public";
 import { Injectable } from "@nestjs/common";
@@ -10,6 +11,22 @@ const { account, providerRevocation, session, user, verification } = authSchema;
 
 const verificationKey = (token: string) =>
   `email-verification:${createHash("sha256").update(token).digest("hex")}`;
+
+const signInMethods = (
+  accounts: readonly (typeof account.$inferSelect)[],
+  revocations: readonly (typeof providerRevocation.$inferSelect)[]
+) =>
+  new SignInMethods(
+    accounts.map((method) => ({
+      hasPassword: Boolean(method.password),
+      id: method.id,
+      providerId: method.providerId,
+      renewedAt: method.updatedAt,
+      revocation: revocations.find(
+        (item) => item.id === `${method.providerId}:${method.accountId}`
+      ),
+    }))
+  );
 
 @Injectable()
 export class DrizzleSecurityRepository {
@@ -40,24 +57,7 @@ export class DrizzleSecurityRepository {
               )
             );
 
-    return accounts.map((method) => {
-      const revoked = revocations.find(
-        (item) => item.id === `${method.providerId}:${method.accountId}`
-      );
-
-      return {
-        available:
-          method.providerId === "credential"
-            ? Boolean(method.password)
-            : ["apple", "google"].includes(method.providerId) &&
-              (!revoked ||
-                (!revoked.disabled &&
-                  Math.floor(method.updatedAt.getTime() / 1000) >
-                    Math.floor(revoked.revokedAt.getTime() / 1000))),
-        id: method.id,
-        providerId: method.providerId,
-      };
-    });
+    return signInMethods(accounts, revocations).list();
   }
 
   addPassword(userId: string, sessionId: string, password: string) {
@@ -275,46 +275,27 @@ export class DrizzleSecurityRepository {
         .from(account)
         .where(eq(account.userId, userId));
 
-      const target = accounts.find((method) => method.id === id);
+      const revocations =
+        accounts.length === 0
+          ? []
+          : await transaction
+              .select()
+              .from(providerRevocation)
+              .where(
+                inArray(
+                  providerRevocation.id,
+                  accounts.map(
+                    (method) => `${method.providerId}:${method.accountId}`
+                  )
+                )
+              );
 
-      if (!target) {
-        return "ACCOUNT_NOT_FOUND";
-      }
+      const failure = signInMethods(accounts, revocations).unlinkFailure(id);
 
-      const revocations = await transaction
-        .select()
-        .from(providerRevocation)
-        .where(
-          inArray(
-            providerRevocation.id,
-            accounts.map((method) => `${method.providerId}:${method.accountId}`)
-          )
-        );
-
-      const recoverable = accounts.some((method) => {
-        if (method.id === id) {
-          return false;
-        }
-
-        if (method.providerId === "credential") {
-          return Boolean(method.password);
-        }
-
-        const revoked = revocations.find(
-          (item) => item.id === `${method.providerId}:${method.accountId}`
-        );
-
-        return (
-          ["apple", "google"].includes(method.providerId) &&
-          (!revoked ||
-            (!revoked.disabled &&
-              Math.floor(method.updatedAt.getTime() / 1000) >
-                Math.floor(revoked.revokedAt.getTime() / 1000)))
-        );
-      });
-
-      if (!recoverable) {
-        return "FAILED_TO_UNLINK_LAST_ACCOUNT";
+      if (failure) {
+        return failure === "method-not-found"
+          ? "ACCOUNT_NOT_FOUND"
+          : "FAILED_TO_UNLINK_LAST_ACCOUNT";
       }
 
       await transaction.delete(account).where(eq(account.id, id));
