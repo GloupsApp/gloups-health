@@ -26,7 +26,7 @@ bunx vp run mobile:dev
 bunx vp run test:mobile:unit
 ```
 
-`check` combines Vite+ formatting/linting with React Native ESLint checks. Compiler validation stays in `typecheck`; Vite+'s `typeAware` and `typeCheck` options are disabled so each workspace's existing TypeScript projects remain the source of compiler checks. Husky runs `bun run staged` for Vite+ fixes on staged files, followed by React Native framework lint.
+`check` rejects inline lint suppressions in authored source, then runs Vite+ formatting/linting and React Native ESLint checks. Compiler validation stays in `typecheck`; Vite+'s `typeAware` and `typeCheck` options are disabled so each workspace's existing TypeScript projects remain the source of compiler checks. Husky runs `bun run staged` for the suppression gate and Vite+ fixes on staged files, followed by React Native framework lint.
 
 `tsconfig.vite.json` checks the root and workspace Vite+ configurations and the shared task helper with the strict Node preset and skips vendor declaration checking. Vite's optional Volar types pull in an older `vscode-jsonrpc` declaration whose map iterators conflict with TypeScript 6's standard library. Authored configuration remains checked; other root configuration retains its existing compiler project.
 

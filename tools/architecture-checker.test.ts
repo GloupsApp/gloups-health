@@ -237,6 +237,67 @@ test("accepts an explicitly approved CQRS framework module", () => {
   );
 });
 
+test("Nest metadata resolves namespace access to renamed decorator re-exports", () => {
+  assert.deepEqual(
+    analyze({
+      "accounts/decorators.ts": {
+        code: "export { Module as Register } from '@nestjs/common';",
+        role: "wiring",
+      },
+      "accounts/dependency.ts": {
+        code: "import { Module } from '@nestjs/common'; @Module({}) export class Dependency {}",
+        providers: { Dependency: [] },
+        role: "wiring",
+      },
+      "accounts/module.ts": {
+        code: "import * as Nest from './decorators.js'; import * as Modules from './dependency.js'; @Nest.Register({imports: [Modules.Dependency]}) export class AccountsModule {}",
+        providers: { AccountsModule: [] },
+        role: "wiring",
+      },
+    }),
+    []
+  );
+});
+
+test("Nest metadata resolves default export aliases reached through a namespace", () => {
+  const violations = analyze({
+    "accounts/a.ts": {
+      code: "import { Module } from '@nestjs/common'; import * as Dependencies from './b.js'; @Module({imports: [Dependencies.default]}) export class A {}",
+      providers: { A: [] },
+      role: "wiring",
+    },
+    "accounts/b.ts": {
+      code: "import { Module } from '@nestjs/common'; import { A } from './a.js'; @Module({imports: [A]}) class B {} export default B;",
+      providers: { B: [] },
+      role: "wiring",
+    },
+  });
+
+  assert.ok(
+    violations.some((violation) => violation.rule === "module-cycle"),
+    JSON.stringify(violations)
+  );
+});
+
+test("default export values remain concrete when they are not aliases", () => {
+  const violations = analyze({
+    "accounts/dependency.ts": {
+      code: "export default 42;",
+      role: "wiring",
+    },
+    "accounts/module.ts": {
+      code: "import { Module } from '@nestjs/common'; import * as Dependency from './dependency.js'; @Module({imports: [Dependency.default]}) export class AccountsModule {}",
+      providers: { AccountsModule: [] },
+      role: "wiring",
+    },
+  });
+
+  assert.deepEqual(
+    violations.map(({ rule }) => rule),
+    ["module-import"]
+  );
+});
+
 const forbidden: readonly {
   name: string;
   rule: string;

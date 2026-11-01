@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { createMailSink } from "@tools/mail-sink";
+import { createMailSink, serverPort } from "@tools/mail-sink";
 
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -40,16 +40,12 @@ const freePort = async () => {
   const server = createServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  const address = server.address();
 
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Narrow Node's TCP address union.
-  if (!address || typeof address === "string") {
-    throw new Error("Expected TCP address");
+  try {
+    return serverPort(server);
+  } finally {
+    await promisify(server.close.bind(server))();
   }
-
-  await promisify(server.close.bind(server))();
-
-  return address.port;
 };
 
 export const startHarness = async ({

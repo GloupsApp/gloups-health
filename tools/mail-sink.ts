@@ -1,21 +1,19 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
-import type { Server } from "node:http";
+import type { Server } from "node:net";
 import { promisify } from "node:util";
+
+import { z } from "zod";
 
 import { emailMessageSchema } from "../apps/api/src/modules/iam/authentication/email-message.contract.ts";
 import type { EmailMessage } from "../apps/api/src/modules/iam/authentication/email-message.contract.ts";
 
-export const serverPort = (server: Server) => {
-  const address = server.address();
+const tcpAddressSchema = z.object({
+  port: z.number().int().min(1).max(65_535),
+});
 
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Narrow Node's address union for a TCP listener.
-  if (!address || typeof address === "string") {
-    throw new Error("Expected a TCP server");
-  }
-
-  return address.port;
-};
+export const serverPort = (server: Server) =>
+  tcpAddressSchema.parse(server.address()).port;
 
 export const createMailSink = async (token: string, port = 0) => {
   const messages: EmailMessage[] = [];

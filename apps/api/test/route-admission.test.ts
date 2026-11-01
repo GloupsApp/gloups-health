@@ -1,9 +1,14 @@
-/* oxlint-disable max-classes-per-file -- Paired controller fixtures exercise class metadata and inherited route policies together. */
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { AccountAdmissionGuard } from "@accounts/account-admission.guard";
+import { AnonymousFixture } from "@api-test/admission/anonymous-fixture";
+import { GuardedFixture } from "@api-test/admission/guarded-fixture";
+import { MethodFixture } from "@api-test/admission/method-fixture";
+import type { RouteFixture } from "@api-test/admission/route-fixture";
+import { UnguardedFixture } from "@api-test/admission/unguarded-fixture";
+import { UnrelatedGuardFixture } from "@api-test/admission/unrelated-guard-fixture";
 import { AppModule } from "@api/app.module";
 import { ApiConfig, readConfig } from "@api/config";
 import { Public } from "@api/public-route.decorator";
@@ -11,7 +16,6 @@ import { BetterAuthService } from "@authentication/integrations/better-auth/bett
 import { DATABASE_READY } from "@database/database-readiness.port";
 import { DatabaseModule } from "@database/database.module";
 import { IDENTITY_DATABASE } from "@database/public";
-import { Controller, Get, Global, Module, UseGuards } from "@nestjs/common";
 import type { Type } from "@nestjs/common";
 import { GUARDS_METADATA, METHOD_METADATA } from "@nestjs/common/constants";
 import {
@@ -20,7 +24,7 @@ import {
   MetadataScanner,
   Reflector,
 } from "@nestjs/core";
-import { getDrizzleToken } from "@nestjs/drizzle";
+import { DrizzleModule } from "@nestjs/drizzle";
 import { Test } from "@nestjs/testing";
 import { ApiMetrics } from "@observability/api-metrics";
 
@@ -68,17 +72,6 @@ const inspectAdmission = (controllers: ControllerDefinition[]) => {
   return { missing, routes };
 };
 
-@Global()
-@Module({
-  exports: [DATABASE_READY, getDrizzleToken(IDENTITY_DATABASE)],
-  providers: [
-    { provide: DATABASE_READY, useValue: () => Promise.resolve() },
-    { provide: getDrizzleToken(IDENTITY_DATABASE), useValue: {} },
-  ],
-})
-// oxlint-disable-next-line typescript/no-extraneous-class -- Nest's test module is described entirely by decorator metadata.
-class SyntheticDatabaseModule {}
-
 test("every registered HTTP controller handler declares account admission or anonymous access", async () => {
   const config = readConfig({
     API_URL: "http://127.0.0.1:4345",
@@ -89,13 +82,24 @@ test("every registered HTTP controller handler declares account admission or ano
     NODE_ENV: "test",
   });
 
+  const syntheticDatabase = DrizzleModule.forRoot({
+    db: {},
+    name: IDENTITY_DATABASE,
+  });
+
   // Compile the real module/controller graph while substituting external
   // runtimes. No init/listen call means no lifecycle hooks or sockets run.
   const application = await Test.createTestingModule({
     imports: [AppModule, DiscoveryModule],
   })
     .overrideModule(DatabaseModule)
-    .useModule(SyntheticDatabaseModule)
+    .useModule({
+      ...syntheticDatabase,
+      exports: [...(syntheticDatabase.exports ?? []), DATABASE_READY],
+      providers: [
+        { provide: DATABASE_READY, useValue: () => Promise.resolve() },
+      ],
+    })
     .overrideProvider(ApiConfig)
     .useValue(config)
     .overrideProvider(BetterAuthService)
@@ -119,55 +123,6 @@ test("every registered HTTP controller handler declares account admission or ano
     await application.close();
   }
 });
-
-class RouteFixture {
-  readonly value = "synthetic";
-
-  @Get("inherited")
-  inherited() {
-    return this.value;
-  }
-}
-
-@Controller("guarded")
-@UseGuards(AccountAdmissionGuard)
-class GuardedFixture extends RouteFixture {}
-
-@Controller("anonymous")
-@Public()
-class AnonymousFixture extends RouteFixture {}
-
-@Controller("per-method")
-class MethodFixture {
-  readonly value = "synthetic";
-
-  @Get("guarded")
-  @UseGuards(AccountAdmissionGuard)
-  guarded() {
-    return this.value;
-  }
-
-  @Get("anonymous")
-  @Public()
-  anonymous() {
-    return this.value;
-  }
-}
-
-class UnrelatedGuard {
-  readonly allows = true;
-
-  canActivate() {
-    return this.allows;
-  }
-}
-
-@Controller("unguarded")
-class UnguardedFixture extends RouteFixture {}
-
-@Controller("unrelated-guard")
-@UseGuards(UnrelatedGuard)
-class UnrelatedGuardFixture extends RouteFixture {}
 
 const definitions = (controllers: Type<RouteFixture | MethodFixture>[]) =>
   controllers.map((metatype) => ({ instance: new metatype(), metatype }));

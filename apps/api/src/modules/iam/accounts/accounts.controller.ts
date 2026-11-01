@@ -17,6 +17,9 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { QueryBus } from "@nestjs/cqrs";
+import { z } from "zod";
+
+const accountResponseContainerSchema = z.looseObject({});
 
 @Controller("api/me")
 @UseGuards(AccountAdmissionGuard)
@@ -40,11 +43,8 @@ export class AccountController {
     // The native serializer skips primitives/null/files and treats arrays as
     // lists of responses. This endpoint's contract requires one account object.
     if (
-      result === null ||
-      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Nest's schema serializer bypasses non-objects, so check the query result container first.
-      typeof result !== "object" ||
-      Array.isArray(result) ||
-      result instanceof StreamableFile
+      result instanceof StreamableFile ||
+      !accountResponseContainerSchema.safeParse(result).success
     ) {
       throw new Error("Invalid account response");
     }

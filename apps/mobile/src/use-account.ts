@@ -1,6 +1,6 @@
 import type { AccountView } from "@gloups/contracts";
 import { AccountApiError } from "@gloups/contracts/client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { accountClient, authClient, signOut } from "./auth-client";
@@ -11,30 +11,34 @@ type AccountState =
   | { status: "unavailable" }
   | { status: "authenticated"; data: AccountView };
 
-export const useAccount = () => {
-  const [state, setState] = useState<AccountState>({ status: "loading" });
-  const latestStatus = useRef<AccountState["status"]>("loading");
-  const generation = useRef(0);
-  const activeRequest = useRef<AbortController | null>(null);
-  const signingOut = useRef(false);
+export const createAccountStore = () => {
+  let state: AccountState = { status: "loading" };
+  let generation = 0;
+  let activeRequest: AbortController | null = null;
+  let signingOut = false;
+  const listeners = new Set<() => void>();
+  let subscription: ReturnType<typeof AppState.addEventListener> | null = null;
 
-  const publish = useCallback((next: AccountState) => {
-    latestStatus.current = next.status;
-    setState(next);
-  }, []);
+  const publish = (next: AccountState) => {
+    state = next;
 
-  const refresh = useCallback(async () => {
-    if (signingOut.current) {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+
+  const refresh = async () => {
+    if (signingOut) {
       return;
     }
 
-    generation.current += 1;
-    const { current } = generation;
-    activeRequest.current?.abort();
+    generation += 1;
+    const current = generation;
+    activeRequest?.abort();
     const request = new AbortController();
-    activeRequest.current = request;
+    activeRequest = request;
 
-    if (latestStatus.current !== "signed-out") {
+    if (state.status !== "signed-out") {
       publish({ status: "loading" });
     }
 
@@ -44,7 +48,7 @@ export const useAccount = () => {
       });
 
       if (session.error) {
-        if (current === generation.current) {
+        if (current === generation) {
           publish({ status: "unavailable" });
         }
 
@@ -52,7 +56,7 @@ export const useAccount = () => {
       }
 
       if (!session.data) {
-        if (current === generation.current) {
+        if (current === generation) {
           publish({ status: "signed-out" });
         }
 
@@ -61,11 +65,11 @@ export const useAccount = () => {
 
       const data = await accountClient.current(request.signal);
 
-      if (current === generation.current) {
+      if (current === generation) {
         publish({ data, status: "authenticated" });
       }
     } catch (error) {
-      if (current === generation.current) {
+      if (current === generation) {
         publish(
           error instanceof AccountApiError && [401, 403].includes(error.status)
             ? { status: "signed-out" }
@@ -73,47 +77,62 @@ export const useAccount = () => {
         );
       }
     }
-  }, [publish]);
+  };
 
-  const leave = useCallback(async () => {
-    signingOut.current = true;
-    generation.current += 1;
-    activeRequest.current?.abort();
+  const leave = async () => {
+    signingOut = true;
+    generation += 1;
+    activeRequest?.abort();
     publish({ status: "loading" });
 
     try {
       const confirmed = await signOut();
-      signingOut.current = false;
+      signingOut = false;
       publish({ remoteSignOutUnconfirmed: !confirmed, status: "signed-out" });
     } catch {
-      signingOut.current = false;
+      signingOut = false;
       publish({ status: "unavailable" });
     }
-  }, [publish]);
+  };
 
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- Synchronize the session with the API on mount.
-    void refresh();
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
 
-    const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "active") {
-        void refresh();
-      } else if (status === "background") {
-        generation.current += 1;
-        activeRequest.current?.abort();
+    if (listeners.size === 1) {
+      subscription = AppState.addEventListener("change", (status) => {
+        if (status === "active") {
+          void refresh();
+        } else if (status === "background") {
+          generation += 1;
+          activeRequest?.abort();
 
-        if (latestStatus.current === "authenticated") {
-          publish({ status: "loading" });
+          if (state.status === "authenticated") {
+            publish({ status: "loading" });
+          }
         }
-      }
-    });
+      });
+
+      void refresh();
+    }
 
     return () => {
-      generation.current += 1;
-      activeRequest.current?.abort();
-      subscription.remove();
-    };
-  }, [publish, refresh]);
+      listeners.delete(listener);
 
-  return { leave, refresh, state };
+      if (listeners.size === 0) {
+        generation += 1;
+        activeRequest?.abort();
+        subscription?.remove();
+        subscription = null;
+      }
+    };
+  };
+
+  return { getSnapshot: () => state, leave, refresh, subscribe };
+};
+
+export const useAccount = () => {
+  const store = useMemo(() => createAccountStore(), []);
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+
+  return { leave: store.leave, refresh: store.refresh, state };
 };

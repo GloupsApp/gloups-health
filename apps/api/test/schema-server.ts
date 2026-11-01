@@ -12,7 +12,7 @@ import {
 } from "@api/http-application";
 import { Public } from "@api/public-route.decorator";
 import { accountQuerySchema } from "@gloups/contracts";
-import { Controller, Get, Query, StreamableFile } from "@nestjs/common";
+import { Controller, Get, Inject, Query, StreamableFile } from "@nestjs/common";
 import { NodeAdapter } from "@nestjs/platform-node";
 import type {
   NestNodeApplication,
@@ -74,42 +74,54 @@ const responses = {
   valid: () => account,
 };
 
-let mode = modeSchema.parse("valid");
-let admissions = 0;
+const SCHEMA_FIXTURE = Symbol("SCHEMA_FIXTURE");
+
+const state = {
+  acceptQuery: (query: Record<string, never>) => ({ accepted: true, query }),
+  admissions: 0,
+  currentAccount() {
+    return Promise.resolve(responses[this.mode]());
+  },
+  mode: modeSchema.parse("valid"),
+  resolveAccount() {
+    this.admissions += 1;
+
+    return Promise.resolve({
+      ...account.user,
+      id: "synthetic-schema-identity",
+    });
+  },
+};
 
 @Controller("__fixture/schema")
 @Public()
 class SchemaFixtureController {
+  private readonly fixture: typeof state;
+
+  constructor(@Inject(SCHEMA_FIXTURE) fixture: typeof state) {
+    this.fixture = fixture;
+  }
+
   @Get("query")
-  // oxlint-disable-next-line class-methods-use-this -- Nest invokes test route handlers as instance methods.
   query(@Query({ schema: accountQuerySchema }) query: Record<string, never>) {
-    return { accepted: true, query };
+    return this.fixture.acceptQuery(query);
   }
 
   @Get("admissions")
-  // oxlint-disable-next-line class-methods-use-this -- Nest invokes test route handlers as instance methods.
   admissions() {
-    return { count: admissions };
+    return { count: this.fixture.admissions };
   }
 }
 
 const fixture = await Test.createTestingModule({
   controllers: [SchemaFixtureController],
   imports: [AppModule],
+  providers: [{ provide: SCHEMA_FIXTURE, useValue: state }],
 })
   .overrideProvider(ResolveAccountService)
-  .useValue({
-    execute: () => {
-      admissions += 1;
-
-      return Promise.resolve({
-        ...account.user,
-        id: "synthetic-schema-identity",
-      });
-    },
-  })
+  .useValue({ execute: () => state.resolveAccount() })
   .overrideProvider(GetCurrentAccountService)
-  .useValue({ execute: () => Promise.resolve(responses[mode]()) })
+  .useValue({ execute: () => state.currentAccount() })
   .compile();
 
 const app = fixture.createNestApplication<NestNodeApplication>(
@@ -122,7 +134,9 @@ const config = app.get(ApiConfig);
 configureHttpApplication(app);
 
 app.use((request: NodeRequest, _response: NodeResponse, next: () => void) => {
-  mode = modeSchema.parse(request.headers["x-synthetic-response"] ?? "valid");
+  state.mode = modeSchema.parse(
+    request.headers["x-synthetic-response"] ?? "valid"
+  );
   next();
 });
 

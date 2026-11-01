@@ -44,6 +44,8 @@ prerequisites. The [CI workflow](.github/workflows/ci.yml) defines the full gate
 
 ## Shared conventions
 
+- Fix lint findings in authored code without inline suppression comments.
+  `bun run check:lint-comments` enforces this in checks and pre-commit validation.
 - Keep dependencies exactly pinned and internal dependencies on `workspace:*`.
   Commit `bun.lock` with dependency changes; preserve the existing security
   overrides and CI/image pins. See [dependency maintenance](README.md#dependency-maintenance).

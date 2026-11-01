@@ -28,6 +28,9 @@ live in [`tsconfig.paths.json`](../tsconfig.paths.json).
   API's extensionless authored imports and emitted alias rewriting.
 - Keep TypeScript validation in compiler projects; Vite+ formatting and lint
   checks do not replace `bun run typecheck`.
+- Authored source must pass without inline lint suppressions. Run
+  `bun run check:lint-comments` to check real source comments and its regression
+  cases; keep this gate in checks, fixes, lint, and staged validation.
 
 ## Fixtures and validation
 

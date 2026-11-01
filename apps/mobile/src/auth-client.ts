@@ -40,17 +40,7 @@ const sessionFetch = async (
     epoch !== sessionEpoch ||
     (retiringSession && !response.url.endsWith("/sign-out"))
   ) {
-    return new Response(
-      // oxlint-disable-next-line unicorn/prefer-response-static-json -- React Native's fetch polyfill does not implement Response.json().
-      JSON.stringify({
-        code: "SESSION_RETIRED",
-        message: "Please sign in again",
-      }),
-      {
-        headers: { "content-type": "application/json" },
-        status: 401,
-      }
-    );
+    throw new Error("Session response retired");
   }
 
   return response;

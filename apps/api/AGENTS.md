@@ -89,7 +89,7 @@ anonymous readiness with `@Public()`; account admission remains guarded.
   expose schema issues or response values. Direct error responses still use
   `apiErrorSchema`. Better Auth middleware, configuration, provider payloads and
   email delivery retain validation at their own boundaries.
-- Register `HttpErrors` once through `APP_FILTER` in `AppModule`. Use the shared
+- Register `httpErrors` once through `APP_FILTER` in `AppModule`. Use the shared
   HTTP application options and setup in production and disposable test servers:
   reject duplicate controller routes, apply native security headers before other
   middleware, and keep `Cache-Control: no-store`. HSTS and CSP request upgrading

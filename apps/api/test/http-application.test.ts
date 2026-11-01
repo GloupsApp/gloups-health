@@ -1,8 +1,9 @@
-/* oxlint-disable max-classes-per-file -- Controller fixtures exercise actual route conflicts and HTTP dispatch. */
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { DuplicateFixture } from "@api-test/http/duplicate-fixture";
+import { HttpFixture } from "@api-test/http/http-fixture";
 import { AppModule } from "@api/app.module";
 import { ApiConfig, readConfig } from "@api/config";
 import {
@@ -10,7 +11,6 @@ import {
   httpApplicationOptions,
 } from "@api/http-application";
 import { apiErrorSchema } from "@gloups/contracts";
-import { Controller, Get, Post } from "@nestjs/common";
 import type { Provider, Type } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import { APP_FILTER } from "@nestjs/core";
@@ -21,36 +21,6 @@ import type {
   NodeResponse,
 } from "@nestjs/platform-node";
 import { Test } from "@nestjs/testing";
-
-@Controller("synthetic")
-class HttpFixture {
-  readonly value = "synthetic private failure";
-
-  @Get("ok")
-  get() {
-    return this.value;
-  }
-
-  @Post("ok")
-  post() {
-    return this.value;
-  }
-
-  @Get("failure")
-  fail() {
-    throw new Error(this.value);
-  }
-}
-
-@Controller("synthetic")
-class DuplicateFixture {
-  readonly value = "duplicate";
-
-  @Get("ok")
-  get() {
-    return this.value;
-  }
-}
 
 const createApplication = async (
   environment: ApiConfig["NODE_ENV"],

@@ -1,6 +1,6 @@
 import { ApiConfigModule } from "@api/api-config.module";
 import { HealthController } from "@api/health.controller";
-import { HttpErrors } from "@api/http-errors.filter";
+import { httpErrors } from "@api/http-errors.filter";
 import { DatabaseModule } from "@database/database.module";
 import { IamModule } from "@iam/public";
 import {
@@ -22,7 +22,7 @@ import { ObservabilityModule } from "@observability/public";
     ObservabilityModule,
   ],
   providers: [
-    { provide: APP_FILTER, useClass: HttpErrors },
+    { provide: APP_FILTER, useValue: httpErrors },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
     {
       provide: APP_INTERCEPTOR,

@@ -13,6 +13,8 @@ Run `bun run check` at the root. It runs Vite+'s formatting/lint checks with the
 
 The root Vite+ config owns lint overrides, formatter configuration, and staged commands. The shared base retains environment, ignore patterns, and settings. React rules apply to mobile and UI. The API's decorated-module allowance is local to its Nest entry point and module files. Army's sequential-test allowances stay local to the API acceptance paths. Husky runs `bun run staged`, then the framework checks.
 
+Authored source must pass without inline lint suppressions. `bun run check:lint-comments` rejects Oxlint and ESLint disable directives in real JavaScript/TypeScript comments, including untracked source files. It runs before checks, fixes, lint, and staged checks, so a directive cannot suppress the gate itself. Generated contracts retain their generator's comments. The shared Oxlint profile also reports unused disable directives as errors.
+
 Vite+'s `typeAware` and `typeCheck` options are disabled; `bun run typecheck` retains the existing compiler projects for source, tests, generated code, and Storybook. Keep the root Vite/Vitest overrides aligned with the pinned Vite+ release and its bundled Vitest `5.0.5` when upgrading.
 
 The API uses the shared Oxlint base profile. Nest conventions follow the [official CLI guidance](https://docs.nestjs.com/cli/overview) and framework documentation, with compiler checks, the owned architecture gate and application tests enforcing Gloups' invariants.
