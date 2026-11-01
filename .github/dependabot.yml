@@ -1,0 +1,103 @@
+version: 2
+
+updates:
+  # One Bun lockfile owns all apps and packages in this workspace.
+  # Bun currently supports version updates, but not security update PRs.
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: daily
+      time: "09:00"
+      timezone: Europe/Helsinki
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      expo-and-react:
+        patterns:
+          - expo
+          - expo-*
+          - "@expo/*"
+          - react
+          - react-dom
+          - react-native
+          - react-native-*
+          - "@react-native/*"
+          - "@react-native-community/*"
+          - "@types/react*"
+          - "@gorhom/*"
+        update-types: [minor, patch]
+      better-auth:
+        patterns: [better-auth, "@better-auth/*"]
+        update-types: [minor, patch]
+      nestjs:
+        patterns: ["@nestjs/*"]
+        update-types: [minor, patch]
+      storybook:
+        patterns: [storybook, "@storybook/*"]
+        update-types: [minor, patch]
+      vite-toolchain:
+        patterns: [vite-plus, vite, "@voidzero-dev/*", vitest]
+        update-types: [minor, patch]
+      other-dependencies:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Europe/Helsinki
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: daily
+      time: "09:30"
+      timezone: Europe/Helsinki
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      runtime-images:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Dockerfile and Compose files use separate Dependabot ecosystems.
+  - package-ecosystem: docker-compose
+    directory: /apps/api
+    schedule:
+      interval: daily
+      time: "09:30"
+      timezone: Europe/Helsinki
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      database-images:
+        patterns: ["*"]
+        update-types: [minor, patch]
