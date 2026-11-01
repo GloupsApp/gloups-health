@@ -3,10 +3,11 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { performance } from "node:perf_hooks";
 
-import type { ApiConfig } from "@api/config";
+import { ApiConfig } from "@api/config";
 import type { MobileTelemetryEvent } from "@gloups/contracts";
+import { Inject, Injectable } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
-import type { ApiMetrics } from "@observability/api-metrics";
+import { ApiMetrics } from "@observability/api-metrics";
 import { failureLocation } from "@observability/failure-location";
 import { httpMethod, httpRoute } from "@observability/http-route";
 import { OperationalTelemetry } from "@observability/operational-telemetry.port";
@@ -112,6 +113,7 @@ const failureKind = (
   return "unexpected";
 };
 
+@Injectable()
 export class RuntimeTelemetry
   extends OperationalTelemetry
   implements OnApplicationShutdown
@@ -121,7 +123,10 @@ export class RuntimeTelemetry
   private readonly storage = new AsyncLocalStorage<RequestContext>();
   private readonly tracer = trace.getTracer("gloups-api");
 
-  constructor(config: ApiConfig, metrics: ApiMetrics) {
+  constructor(
+    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(ApiMetrics) metrics: ApiMetrics
+  ) {
     super();
     this.config = config;
     this.metrics = metrics;

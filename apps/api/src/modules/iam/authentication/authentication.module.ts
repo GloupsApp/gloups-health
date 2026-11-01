@@ -1,6 +1,4 @@
 import { ApiConfigModule } from "@api/api-config.module";
-import { AuthenticationHttp } from "@authentication/authentication-http.port";
-import { AuthenticationMiddleware } from "@authentication/authentication.middleware";
 import { IdentitySessions } from "@authentication/identity-sessions.port";
 import { BetterAuthHttp } from "@authentication/integrations/better-auth/auth-http";
 import { BetterAuthService } from "@authentication/integrations/better-auth/better-auth.service";
@@ -12,7 +10,7 @@ import {
 } from "@authentication/integrations/better-auth/provider-notification-verifier";
 import { BetterAuthSessions } from "@authentication/integrations/better-auth/sessions";
 import { HttpEmailDelivery } from "@authentication/integrations/email/http-email.delivery";
-import { Module, RequestMethod } from "@nestjs/common";
+import { Inject, Module, RequestMethod } from "@nestjs/common";
 import type { MiddlewareConsumer, NestModule } from "@nestjs/common";
 import { ObservabilityModule } from "@observability/public";
 
@@ -20,10 +18,8 @@ import { ObservabilityModule } from "@observability/public";
   exports: [IdentitySessions],
   imports: [ApiConfigModule, ObservabilityModule],
   providers: [
-    { provide: AuthenticationHttp, useExisting: BetterAuthHttp },
     { provide: IdentitySessions, useExisting: BetterAuthSessions },
     { provide: PROVIDER_KEYS, useFactory: createProviderKeys },
-    AuthenticationMiddleware,
     BetterAuthHttp,
     BetterAuthService,
     BetterAuthSessions,
@@ -33,9 +29,13 @@ import { ObservabilityModule } from "@observability/public";
   ],
 })
 export class AuthenticationModule implements NestModule {
-  // oxlint-disable-next-line class-methods-use-this -- NestModule requires an instance configure hook.
+  private readonly http: BetterAuthHttp;
+  constructor(@Inject(BetterAuthHttp) http: BetterAuthHttp) {
+    this.http = http;
+  }
+
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(AuthenticationMiddleware).forRoutes({
+    consumer.apply(this.http.handle.bind(this.http)).forRoutes({
       method: RequestMethod.ALL,
       path: "api/auth/{*path}",
     });

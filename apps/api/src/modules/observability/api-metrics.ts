@@ -4,9 +4,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { performance } from "node:perf_hooks";
 import { promisify } from "node:util";
 
-import type { ApiConfig } from "@api/config";
+import { ApiConfig } from "@api/config";
+import {
+  DATABASE_POOL_STATS,
+  DATABASE_READY,
+} from "@database/database-readiness.port";
 import type { DatabasePoolStats } from "@database/database-readiness.port";
 import type { MobileTelemetryEvent } from "@gloups/contracts";
+import { Inject, Injectable } from "@nestjs/common";
 import type { OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { httpMethod, httpRoute } from "@observability/http-route";
 import type {
@@ -21,6 +26,7 @@ import {
   Registry,
 } from "prom-client";
 
+@Injectable()
 export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly config: ApiConfig;
   private readonly registry = new Registry();
@@ -109,9 +115,9 @@ export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
   });
 
   constructor(
-    config: ApiConfig,
-    ready: () => Promise<void>,
-    poolStats: () => DatabasePoolStats
+    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(DATABASE_READY) ready: () => Promise<void>,
+    @Inject(DATABASE_POOL_STATS) poolStats: () => DatabasePoolStats
   ) {
     this.config = config;
 

@@ -3,52 +3,72 @@ import { randomUUID } from "node:crypto";
 import { AccountAccessError } from "@accounts/public";
 import { apiErrorSchema } from "@gloups/contracts";
 import type { ApiErrorCode } from "@gloups/contracts";
-import { Catch, HttpException } from "@nestjs/common";
-import type { ArgumentsHost, ExceptionFilter } from "@nestjs/common";
+import { BadRequestException, HttpException } from "@nestjs/common";
+import type { ExceptionFilter } from "@nestjs/common";
 import type { NodeResponse } from "@nestjs/platform-node";
 import type { OperationalTelemetry } from "@observability/operational-telemetry.port";
 import { ZodError, z } from "zod";
+
+const responseRequestId = (response: NodeResponse) => {
+  const existing = z.uuid().safeParse(response.getHeader("x-request-id"));
+  const requestId = existing.success ? existing.data : randomUUID();
+  response.setHeader("x-request-id", requestId);
+
+  return requestId;
+};
 
 export const sendError = (
   response: NodeResponse,
   status: number,
   code: ApiErrorCode
 ) => {
-  const requestId = z.uuid().safeParse(response.getHeader("x-request-id"));
   response.status(status).json(
     apiErrorSchema.parse({
-      error: {
-        code,
-        requestId: requestId.success ? requestId.data : randomUUID(),
-      },
+      error: { code, requestId: responseRequestId(response) },
     })
   );
 };
 
-@Catch()
-export class HttpErrors implements ExceptionFilter {
-  private readonly telemetry: OperationalTelemetry;
+const normalizeHttpError = (
+  cause: unknown,
+  response: NodeResponse
+): HttpException => {
+  let status = 503;
+  let code: ApiErrorCode = "SERVICE_UNAVAILABLE";
 
-  constructor(telemetry: OperationalTelemetry) {
-    this.telemetry = telemetry;
+  if (cause instanceof AccountAccessError) {
+    ({ code } = cause);
+    status = code === "AUTH_REQUIRED" ? 401 : 403;
+  } else if (
+    cause instanceof ZodError ||
+    cause instanceof BadRequestException
+  ) {
+    status = 400;
+    code = "INVALID_REQUEST";
+  } else if (cause instanceof HttpException && cause.getStatus() === 404) {
+    status = 404;
+    code = "NOT_FOUND";
   }
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Nest requires this exception-filter boundary to accept any thrown value.
-  catch(error: unknown, host: ArgumentsHost) {
+
+  return new HttpException(
+    apiErrorSchema.parse({
+      error: { code, requestId: responseRequestId(response) },
+    }),
+    status
+  );
+};
+
+export const httpErrors = (
+  telemetry: OperationalTelemetry
+): ExceptionFilter<unknown> => ({
+  catch(cause, host) {
     const response = host.switchToHttp().getResponse<NodeResponse>();
+    const error = normalizeHttpError(cause, response);
 
-    if (error instanceof AccountAccessError) {
-      sendError(
-        response,
-        error.code === "AUTH_REQUIRED" ? 401 : 403,
-        error.code
-      );
-    } else if (error instanceof ZodError) {
-      sendError(response, 400, "INVALID_REQUEST");
-    } else if (error instanceof HttpException && error.getStatus() === 404) {
-      sendError(response, 404, "NOT_FOUND");
-    } else {
-      this.telemetry.failure("api", error instanceof Error ? error : undefined);
-      sendError(response, 503, "SERVICE_UNAVAILABLE");
+    if (error.getStatus() === 503) {
+      telemetry.failure("api", cause instanceof Error ? cause : undefined);
     }
-  }
-}
+
+    response.status(error.getStatus()).json(error.getResponse());
+  },
+});

@@ -12,14 +12,20 @@ test(
   async ({ app, device, platform, screen }) => {
     await app.open();
 
-    const button = (label: string) =>
-      screen.getByRole(
-        "button",
-        new RegExp(
-          `^${label.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")}$`,
-          "iu"
-        )
+    const button = (label: string) => {
+      const name = new RegExp(
+        `^${label.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")}$`,
+        "iu"
       );
+
+      const control = screen.getByRole("button", name);
+
+      // Compose exposes separate virtual nodes for the label and button role.
+      // Its named semantics node shares the native control's touch bounds.
+      return platform === "android"
+        ? control.or(screen.getByRole("group", name))
+        : control;
+    };
 
     const openProvider = async (label: string, action: string) => {
       await screen.scrollUntilVisible(button(label), {
@@ -95,7 +101,7 @@ test(
     await expect(button("Continue with Google")).toBeVisible();
     await openProvider("Continue with Google", "Use synthetic Google");
     await expect(screen.getByTestId("account-email")).toHaveText(email ?? "");
-    await screen.getByRole("button", /^Sign out$/iu).tap();
+    await button("Sign out").tap();
     await button("Forgot password?").tap();
     await screen.getByRole("textbox", "Email").fill(email ?? "");
     await (platform === "ios"

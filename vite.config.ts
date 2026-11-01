@@ -11,7 +11,12 @@ export default defineConfig({
     ignorePatterns: base.ignorePatterns,
     // Keep compiler checks in `bun run typecheck`, including every workspace's
     // source, test, generated-code, and Storybook projects.
-    options: { denyWarnings: true, typeAware: false, typeCheck: false },
+    options: {
+      ...base.options,
+      denyWarnings: true,
+      typeAware: false,
+      typeCheck: false,
+    },
     overrides: [
       {
         ...react,

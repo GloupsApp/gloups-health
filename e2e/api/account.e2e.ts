@@ -161,6 +161,60 @@ describe(
 
       expect(oversized.status).toBe(413);
     });
+    test("native security headers cover controllers, auth middleware and unknown routes", async () => {
+      const authorization = new URL("https://accounts.example.test/authorize");
+      authorization.searchParams.set("state", "synthetic-header-check");
+      const proxy = new URL("/api/auth/expo-authorization-proxy", url);
+      proxy.searchParams.set("authorizationURL", authorization.toString());
+
+      for (const [path, status] of [
+        ["/healthz", 200],
+        ["/api/me", 401],
+        ["/api/me?accountId=forbidden", 400],
+        ["/api/auth/ok", 200],
+        ["/api/auth/unknown", 404],
+        ["/unknown", 404],
+        [proxy.toString(), 302],
+      ] as const) {
+        const response = await fetch(new URL(path, url), {
+          redirect: "manual",
+        });
+
+        expect(response.status, path).toBe(status);
+        expect(response.headers.get("cache-control"), path).toBe("no-store");
+        expect(response.headers.get("x-content-type-options"), path).toBe(
+          "nosniff"
+        );
+        expect(response.headers.get("x-frame-options"), path).toBe(
+          "SAMEORIGIN"
+        );
+        expect(response.headers.get("referrer-policy"), path).toBe(
+          "no-referrer"
+        );
+        const csp = response.headers.get("content-security-policy") ?? "";
+        expect(csp.includes("script-src 'self'"), path).toBe(true);
+        expect(csp.includes("upgrade-insecure-requests"), path).toBe(false);
+        expect(response.headers.has("strict-transport-security"), path).toBe(
+          false
+        );
+
+        if (status === 302) {
+          expect(response.headers.get("location")).toBe(
+            authorization.toString()
+          );
+          expect(response.headers.getSetCookie().length > 0).toBe(true);
+        }
+      }
+
+      const errorPage = await fetch(`${url}/api/auth/error?error=synthetic`);
+      expect(errorPage.headers.get("content-type")?.includes("text/html")).toBe(
+        true
+      );
+      expect(await errorPage.text()).toContain("<style>");
+      expect(errorPage.headers.get("content-security-policy") ?? "").toContain(
+        "style-src 'self' https: 'unsafe-inline'"
+      );
+    });
     test("exposes private request and runtime metrics without secret or unbounded labels", async () => {
       const secret = `private-${randomUUID()}@example.test`;
       const unknown = `/unknown-${randomUUID()}`;
@@ -229,7 +283,12 @@ describe(
         expect((await scrape()).includes("gloups_api_database_ready 0")).toBe(
           true
         );
-        expect((await fetch(`${url}/healthz`)).status).toBe(503);
+        const unavailable = await fetch(`${url}/healthz`);
+        expect(unavailable.status).toBe(503);
+        expect(
+          expect(await unavailable.json()).toMatchSchema(apiErrorSchema).error
+            .code
+        ).toBe("SERVICE_UNAVAILABLE");
       } finally {
         await fixture.setDatabaseAvailable(true);
       }
@@ -298,6 +357,10 @@ describe(
       );
 
       expect(invalidSelection.status).toBe(400);
+      expect(
+        expect(await invalidSelection.json()).toMatchSchema(apiErrorSchema)
+          .error.code
+      ).toBe("INVALID_REQUEST");
       expect(
         await sql("SELECT count(*) FROM gloups_account"),
         "Invalid transport input must be rejected before the provisioning command"

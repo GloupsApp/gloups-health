@@ -11,6 +11,15 @@ import { Platform } from "react-native";
 import { observedFetch, telemetry } from "./telemetry";
 import { telemetryNow } from "./telemetry-clock";
 
+export class SessionRetiredError extends Error {
+  readonly code = "SESSION_RETIRED";
+
+  constructor() {
+    super("Session response retired");
+    this.name = "SessionRetiredError";
+  }
+}
+
 const configuredUrl = process.env.EXPO_PUBLIC_API_URL;
 
 if (!configuredUrl) {
@@ -48,17 +57,7 @@ const sessionFetch = async (
     epoch !== sessionEpoch ||
     (retiringSession && !response.url.endsWith("/sign-out"))
   ) {
-    return new Response(
-      // oxlint-disable-next-line unicorn/prefer-response-static-json -- React Native's fetch polyfill does not implement Response.json().
-      JSON.stringify({
-        code: "SESSION_RETIRED",
-        message: "Please sign in again",
-      }),
-      {
-        headers: { "content-type": "application/json" },
-        status: 401,
-      }
-    );
+    throw new SessionRetiredError();
   }
 
   return response;
@@ -77,7 +76,7 @@ export const authClient = createAuthClient({
         request.signal?.aborted ||
         (retiringSession && !request.url.toString().endsWith("/sign-out"))
       ) {
-        throw new Error("Session response retired");
+        throw new SessionRetiredError();
       }
     },
   },

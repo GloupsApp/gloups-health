@@ -30,6 +30,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "app.module.ts": "wiring",
       "config.ts": "configuration",
       "health.controller.ts": "transport",
+      "http-application.ts": "wiring",
       "http-errors.filter.ts": "transport",
       "instrumentation.ts": "wiring",
       "main.ts": "wiring",
@@ -42,17 +43,15 @@ export const apiFeatures: readonly FeaturePolicy[] = [
     publicFiles: {
       "api-config.module.ts": ["ApiConfigModule"],
       "config.ts": ["ApiConfig", "readConfig"],
-      "http-errors.filter.ts": ["HttpErrors", "sendError"],
-      "public-route.decorator.ts": ["IS_PUBLIC_ROUTE", "Public"],
+      "http-errors.filter.ts": ["httpErrors", "sendError"],
+      "public-route.decorator.ts": ["Public"],
     },
     root: ".",
   },
   {
     files: {
       "api-metrics.ts": "integration",
-      "database-pool-stats.ts": "integration",
       "failure-location.ts": "integration",
-      "http-metrics.port.ts": "transport",
       "http-route.ts": "integration",
       "mobile-telemetry-http.ts": "transport",
       "mobile-telemetry.controller.ts": "transport",
@@ -74,12 +73,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
         "DependencyObservation",
         "FailureObservation",
       ],
-      "public.ts": [
-        "ObservabilityModule",
-        "HTTP_METRICS",
-        "ObserveHttpRequest",
-        "OperationalTelemetry",
-      ],
+      "public.ts": ["ObservabilityModule", "OperationalTelemetry"],
       "tracing.ts": ["startTracing", "shutdownTracing"],
     },
     root: "modules/observability",
@@ -128,8 +122,6 @@ export const apiFeatures: readonly FeaturePolicy[] = [
   },
   {
     files: {
-      "authentication-http.port.ts": "transport",
-      "authentication.middleware.ts": "transport",
       "authentication.module.ts": "wiring",
       "email-message.contract.ts": "transport",
       "identity-sessions.port.ts": "port",

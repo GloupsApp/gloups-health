@@ -1,3 +1,5 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+
 import type { MobileTelemetryEvent } from "@gloups/contracts";
 
 export interface DependencyObservation {
@@ -12,6 +14,11 @@ export interface FailureObservation {
 }
 
 export abstract class OperationalTelemetry {
+  abstract observe(
+    request: IncomingMessage,
+    response: ServerResponse,
+    next: () => void
+  ): void;
   abstract requestId(): string;
   abstract failure(
     component: "api" | "authentication" | "startup",

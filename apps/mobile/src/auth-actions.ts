@@ -5,7 +5,11 @@ import {
   registrationSchema,
 } from "@gloups/contracts";
 
-import { authClient, completeProviderAuth } from "./auth-client";
+import {
+  authClient,
+  completeProviderAuth,
+  SessionRetiredError,
+} from "./auth-client";
 import type { SocialProvider } from "./auth-client";
 import { telemetry, telemetryOutcome } from "./telemetry";
 import { telemetryNow } from "./telemetry-clock";
@@ -216,8 +220,15 @@ export const performAuthAction = async (input: AuthInput) => {
           "sign-in",
           "Your password was reset. Sign in with your new password."
         );
-  } catch {
-    telemetry("journey", operation[mode], "error", telemetryNow() - started);
+  } catch (error) {
+    telemetry(
+      "journey",
+      operation[mode],
+      telemetryOutcome(
+        error instanceof SessionRetiredError ? error.code : undefined
+      ),
+      telemetryNow() - started
+    );
 
     return result(
       mode,
@@ -247,11 +258,13 @@ export const performSocialAction = async (
       completed: outcome.completed,
       message: outcome.error ? errorMessage(outcome.error) : "",
     };
-  } catch {
+  } catch (error) {
     telemetry(
       "journey",
       linking ? "provider_link" : "provider_sign_in",
-      "error",
+      telemetryOutcome(
+        error instanceof SessionRetiredError ? error.code : undefined
+      ),
       telemetryNow() - started
     );
 

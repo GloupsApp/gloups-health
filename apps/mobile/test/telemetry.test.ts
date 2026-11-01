@@ -25,15 +25,26 @@ const scheduled = () => {
       clearTimeout(id);
       callbacks.delete(id);
     },
-    // oxlint-disable-next-line promise/prefer-await-to-callbacks -- Capture the timer port so deadline tests do not depend on wall-clock waits.
-    schedule: (callback: () => void) => {
-      const id = setTimeout(callback, 60_000);
+    schedule: (onDeadline: () => void) => {
+      const id = setTimeout(onDeadline, 60_000);
       id.unref();
-      callbacks.set(id, callback);
+      callbacks.set(id, onDeadline);
 
       return id;
     },
   };
+};
+
+const flushAttempts = async (
+  queue: ReturnType<typeof createTelemetryQueue>,
+  remaining: number
+): Promise<void> => {
+  if (remaining === 0) {
+    return;
+  }
+
+  await queue.flush();
+  await flushAttempts(queue, remaining - 1);
 };
 
 test("offline events are bounded, expire and retry without credentials", async () => {
@@ -99,10 +110,7 @@ test("telemetry stops retrying invalid batches and repeated transport failures",
 
   queue.enqueue(event);
 
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Every retry depends on the preceding attempt's updated queue state.
-    await queue.flush();
-  }
+  await flushAttempts(queue, 5);
 
   assert.equal(sends, 5);
   assert.deepEqual(queue.stats(), { dropped: 1, pending: 0, sending: false });
@@ -269,7 +277,6 @@ test("strict telemetry schema rejects raw payloads and account client preserves 
         const request = new Request(input);
         assert.equal(request.headers.get("Cookie"), "synthetic-cookie");
 
-        // oxlint-disable-next-line unicorn/prefer-response-static-json -- React Native's fetch polyfill has no Response.json static constructor.
         return Promise.resolve(
           Response.json(
             { error: { code: "AUTH_REQUIRED", requestId } },

@@ -7,7 +7,7 @@ export default defineConfig({
     tasks: {
       "check-types": typecheckTask("tsc --project tsconfig.json"),
       compile: buildTask(
-        "tsc --project tsconfig.build.json && tsc-alias -p tsconfig.build.json --resolve-full-paths"
+        "nest build && tsc-alias -p tsconfig.build.json --resolve-full-paths"
       ),
       serve: uncachedTask(
         "node --env-file=.env.local --import ./dist/instrumentation.js --watch dist/main.js"

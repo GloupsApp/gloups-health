@@ -34,6 +34,7 @@ let browserMode:
 let browserRelease = Promise.withResolvers<undefined>();
 let browserOpened = Promise.withResolvers<undefined>();
 let requireSessionCookie = false;
+const appStateListeners = new Set<(status: "active" | "background") => void>();
 
 mockNativeModule("expo-crypto", () => ({ randomUUID: () => "synthetic-flow" }));
 
@@ -71,7 +72,16 @@ mockNativeModule("expo-web-browser", () => ({
 }));
 
 mockNativeModule("react-native", () => ({
-  AppState: { addEventListener: () => ({ remove: () => {} }) },
+  AppState: {
+    addEventListener: (
+      _event: string,
+      listener: (status: "active" | "background") => void
+    ) => {
+      appStateListeners.add(listener);
+
+      return { remove: () => appStateListeners.delete(listener) };
+    },
+  },
   Platform: { OS: "ios" },
 }));
 
@@ -138,6 +148,9 @@ let holdNextRead = false;
 let remoteSignOutSucceeds = false;
 let sessionToken = "stale";
 let xhrAborts = 0;
+let nativeRequests = 0;
+let holdNextResponse = false;
+let delayedResponse = Promise.withResolvers<() => void>();
 let delayedRead = Promise.withResolvers<() => Promise<void>>();
 
 // Model the native I/O boundary only; the real installed fetch, Response,
@@ -166,6 +179,17 @@ const NativeFileReader = function NativeFileReader() {
 };
 
 const nativeResponse = (url: string, token: string, cookie: string) => {
+  if (url.endsWith("/api/me")) {
+    return {
+      account: { id: "00000000-0000-4000-8000-000000000001" },
+      user: {
+        email: "native@example.test",
+        emailVerified: true,
+        name: "Synthetic",
+      },
+    };
+  }
+
   if (/\/(?:sign-in\/social|link-social)$/u.test(url)) {
     return {
       redirect: false,
@@ -215,21 +239,34 @@ const NativeXMLHttpRequest = function NativeXMLHttpRequest() {
     responseType: "",
     responseURL: "",
     send: () => {
-      xhr.readyState = 4;
-      xhr.onreadystatechange?.();
-      const signingOut = xhr.responseURL.endsWith("/sign-out");
+      nativeRequests += 1;
 
-      if (signingOut && !remoteSignOutSucceeds) {
-        xhr.onerror?.();
-
-        return;
-      }
-
-      xhr.response = new Blob(
+      const response = new Blob(
         [JSON.stringify(nativeResponse(xhr.responseURL, token, requestCookie))],
         { type: "application/json" }
       );
-      xhr.onload?.();
+
+      const finish = () => {
+        xhr.readyState = 4;
+        xhr.onreadystatechange?.();
+        const signingOut = xhr.responseURL.endsWith("/sign-out");
+
+        if (signingOut && !remoteSignOutSucceeds) {
+          xhr.onerror?.();
+
+          return;
+        }
+
+        xhr.response = response;
+        xhr.onload?.();
+      };
+
+      if (holdNextResponse) {
+        holdNextResponse = false;
+        delayedResponse.resolve(finish);
+      } else {
+        finish();
+      }
     },
     setRequestHeader: (name, value) => {
       if (name.toLowerCase() === "cookie") {
@@ -262,8 +299,70 @@ Object.assign(globalThis, {
   fetch: nativeFetch.fetch,
 });
 
-const { authClient, completeProviderAuth, signOut } =
+const { authClient, completeProviderAuth, SessionRetiredError, signOut } =
   await import("@mobile/auth-client");
+
+const { createAccountStore } = await import("@mobile/use-account");
+
+const { performAuthAction, performSocialAction } =
+  await import("@mobile/auth-actions");
+
+const telemetryModule = await import("@mobile/telemetry");
+
+test("a response arriving after sign-out is rejected without native Response.json support", async () => {
+  assert.equal(Response.json, undefined);
+  remoteSignOutSucceeds = true;
+  holdNextResponse = true;
+  delayedResponse = Promise.withResolvers<() => void>();
+  const pending = authClient.getSession();
+
+  const rejected = assert.rejects(pending, SessionRetiredError);
+
+  const finish = await delayedResponse.promise;
+  await signOut();
+  finish();
+  await rejected;
+  assert.equal(await authClient.getCookie(), "");
+});
+
+test.each(["auth_sign_in", "provider_sign_in"] as const)(
+  "retired %s responses retain their journey outcome without restoring credentials",
+  async (operation) => {
+    remoteSignOutSucceeds = true;
+    holdNextResponse = true;
+    delayedResponse = Promise.withResolvers<() => void>();
+    const recorded = spyOn(telemetryModule, "telemetry");
+
+    try {
+      const pending =
+        operation === "auth_sign_in"
+          ? performAuthAction({
+              email: "native@example.test",
+              mode: "sign-in",
+              name: "",
+              password: "synthetic-password",
+              resetToken: null,
+            })
+          : performSocialAction("google");
+
+      const finish = await delayedResponse.promise;
+      await signOut();
+      finish();
+      await pending;
+
+      const journeys = recorded.mock.calls.filter(
+        ([name, nameOfOperation]) =>
+          name === "journey" && nameOfOperation === operation
+      );
+
+      assert.equal(journeys.length, 1);
+      assert.equal(journeys[0]?.[2], "session_retired");
+      assert.equal(await authClient.getCookie(), "");
+    } finally {
+      recorded.mockRestore();
+    }
+  }
+);
 
 test.each([true, false])(
   "late native response cannot restore cookies after sign-out (remote confirmed: %s)",
@@ -366,4 +465,141 @@ test("a browser completion after sign-out cannot restore a retired account", asy
   const result = await pending;
   assert.equal(result.completed, false);
   assert.equal(await authClient.getCookie(), "");
+});
+
+const waitForAccount = (
+  store: ReturnType<typeof createAccountStore>,
+  status: "authenticated" | "signed-out" | "unavailable"
+) => {
+  if (store.getSnapshot().status === status) {
+    return Promise.resolve();
+  }
+
+  const changed = Promise.withResolvers<undefined>();
+
+  const unsubscribe = store.subscribe(() => {
+    if (store.getSnapshot().status === status) {
+      changed.resolve(undefined);
+    }
+  });
+
+  return changed.promise.finally(unsubscribe);
+};
+
+const changeAppState = (status: "active" | "background") => {
+  for (const listener of appStateListeners) {
+    listener(status);
+  }
+};
+
+test("the account subscription owns refresh, background redaction and foreground recovery", async () => {
+  requireSessionCookie = false;
+  const requestsBefore = nativeRequests;
+  const listenersBefore = appStateListeners.size;
+  const store = createAccountStore();
+  assert.equal(nativeRequests, requestsBefore);
+  assert.equal(appStateListeners.size, listenersBefore);
+  const unsubscribe = store.subscribe(() => {});
+
+  try {
+    await waitForAccount(store, "authenticated");
+    assert.equal(appStateListeners.size, listenersBefore + 1);
+    changeAppState("background");
+    assert.deepEqual(store.getSnapshot(), { status: "loading" });
+
+    changeAppState("active");
+    await waitForAccount(store, "authenticated");
+
+    holdNextRead = true;
+    delayedRead = Promise.withResolvers<() => Promise<void>>();
+    const refresh = store.refresh();
+    const finish = await delayedRead.promise;
+    changeAppState("background");
+    await finish();
+    await refresh;
+    assert.deepEqual(store.getSnapshot(), { status: "loading" });
+
+    changeAppState("active");
+    await waitForAccount(store, "authenticated");
+  } finally {
+    unsubscribe();
+    await signOut();
+  }
+
+  assert.equal(appStateListeners.size, listenersBefore);
+  const requestsAfter = nativeRequests;
+  changeAppState("active");
+  assert.equal(nativeRequests, requestsAfter);
+});
+
+test("unsubscribing retires an in-flight refresh before a later subscription", async () => {
+  const listenersBefore = appStateListeners.size;
+  const store = createAccountStore();
+  const unsubscribe = store.subscribe(() => {});
+  await waitForAccount(store, "authenticated");
+  holdNextRead = true;
+  delayedRead = Promise.withResolvers<() => Promise<void>>();
+  const refresh = store.refresh();
+  const finish = await delayedRead.promise;
+  unsubscribe();
+  assert.equal(appStateListeners.size, listenersBefore);
+
+  const resubscribed = store.subscribe(() => {});
+
+  try {
+    await waitForAccount(store, "authenticated");
+    const current = store.getSnapshot();
+    await finish();
+    await refresh;
+    assert.equal(store.getSnapshot(), current);
+  } finally {
+    resubscribed();
+    await signOut();
+  }
+});
+
+test.each([true, false])(
+  "the account subscription reports remote sign-out accurately (confirmed: %s)",
+  async (confirmed) => {
+    remoteSignOutSucceeds = confirmed;
+    const store = createAccountStore();
+    const unsubscribe = store.subscribe(() => {});
+
+    try {
+      await waitForAccount(store, "authenticated");
+      holdNextRead = true;
+      delayedRead = Promise.withResolvers<() => Promise<void>>();
+      const refresh = store.refresh();
+      const finish = await delayedRead.promise;
+      await store.leave();
+      await finish();
+      await refresh;
+      assert.deepEqual(store.getSnapshot(), {
+        remoteSignOutUnconfirmed: !confirmed,
+        status: "signed-out",
+      });
+      assert.equal(await authClient.getCookie(), "");
+    } finally {
+      unsubscribe();
+    }
+  }
+);
+
+test("the account subscription reports a local credential clearing failure as unavailable", async () => {
+  const store = createAccountStore();
+  const unsubscribe = store.subscribe(() => {});
+  await waitForAccount(store, "authenticated");
+  const errors = spyOn(console, "error").mockImplementation(() => {});
+  failWrites = true;
+
+  try {
+    await store.leave();
+    assert.deepEqual(store.getSnapshot(), { status: "unavailable" });
+    assert.notEqual(await authClient.getCookie(), "");
+  } finally {
+    failWrites = false;
+    errors.mockRestore();
+    unsubscribe();
+    await signOut();
+  }
 });
