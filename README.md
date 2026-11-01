@@ -185,6 +185,10 @@ database, and `/metrics` is served only on its separate private listener.
 
 ## Metrics and Grafana
 
+The [PostHog integration](docs/posthog.md) connects anonymous mobile and API
+operation outcomes with Grafana request/log/trace evidence. It also defines the
+product context, environment settings and privacy limits for product agents.
+
 The [observability guide](docs/observability.md) describes the full-stack signal
 paths, privacy boundaries, service objectives, agent investigations, and rollout
 verification. Its [baseline](docs/research/2026-11-01-observability-baseline.json)

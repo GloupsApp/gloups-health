@@ -128,6 +128,12 @@ anonymous readiness with `@Public()`; account admission remains guarded.
   to `log`, with debug and verbose disabled. See
   [logging policy](../../docs/observability.md#api-logging) for configuration and
   privacy constraints.
+- `PostHogTelemetry` owns one optional, bounded client per Nest application and
+  mirrors sanitized operational events independently of Nest severity filtering.
+  Preserve anonymous request/event IDs, disabled GeoIP/person profiles, mobile
+  source timestamps and isolated SDK context. PostHog failures must not change
+  API outcomes or print SDK exception/response text. Configure the complete
+  environment pair described in [PostHog context](../../docs/posthog.md).
 
 ## Database lifecycle and migrations
 

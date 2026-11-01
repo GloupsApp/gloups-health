@@ -8,6 +8,7 @@ import { MobileTelemetry } from "@observability/mobile-telemetry";
 import { MobileTelemetryHttp } from "@observability/mobile-telemetry-http";
 import { MobileTelemetryController } from "@observability/mobile-telemetry.controller";
 import { OperationalTelemetry } from "@observability/operational-telemetry.port";
+import { PostHogTelemetry } from "@observability/posthog-telemetry";
 import { RuntimeTelemetry } from "@observability/runtime-telemetry";
 
 @Module({
@@ -17,6 +18,7 @@ import { RuntimeTelemetry } from "@observability/runtime-telemetry";
   providers: [
     ApiLogger,
     ApiMetrics,
+    PostHogTelemetry,
     RuntimeTelemetry,
     { provide: OperationalTelemetry, useExisting: RuntimeTelemetry },
     {

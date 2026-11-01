@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+const optionalSetting = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.string().min(1).optional()
+);
+
 const environmentSchema = z.object({
   API_HOST: z.string().default("127.0.0.1"),
   API_URL: z.url(),
@@ -25,6 +30,8 @@ const environmentSchema = z.object({
   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: z.url().optional(),
   OTEL_TRACES_SAMPLER_ARG: z.coerce.number().min(0).max(1).default(1),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4345),
+  POSTHOG_HOST: optionalSetting,
+  POSTHOG_PROJECT_TOKEN: optionalSetting,
   RELEASE_REVISION: z
     .string()
     .regex(/^(?:[a-f\d]{40}|unknown)$/u)
@@ -51,6 +58,39 @@ const validateCollectorEndpoint = (endpoint: string) => {
   }
 };
 
+const validatePostHog = (
+  config: Pick<ApiConfig, "POSTHOG_HOST" | "POSTHOG_PROJECT_TOKEN" | "NODE_ENV">
+) => {
+  if (Boolean(config.POSTHOG_HOST) !== Boolean(config.POSTHOG_PROJECT_TOKEN)) {
+    throw new Error(
+      "PostHog requires both POSTHOG_HOST and POSTHOG_PROJECT_TOKEN"
+    );
+  }
+
+  if (config.POSTHOG_HOST) {
+    const host = new URL(config.POSTHOG_HOST);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(host.hostname);
+
+    if (
+      (host.protocol !== "https:" &&
+        !(
+          config.NODE_ENV !== "production" &&
+          local &&
+          host.protocol === "http:"
+        )) ||
+      host.username ||
+      host.password ||
+      host.search ||
+      host.hash ||
+      host.pathname !== "/"
+    ) {
+      throw new Error(
+        "POSTHOG_HOST must be an HTTPS origin (loopback HTTP is allowed outside production)"
+      );
+    }
+  }
+};
+
 export const readConfig = (environment: NodeJS.ProcessEnv): ApiConfig => {
   const result = environmentSchema.safeParse(environment);
 
@@ -61,6 +101,7 @@ export const readConfig = (environment: NodeJS.ProcessEnv): ApiConfig => {
   }
 
   const config = result.data;
+  validatePostHog(config);
 
   if (config.METRICS_PORT === config.PORT) {
     throw new Error("METRICS_PORT must differ from PORT");
@@ -137,5 +178,7 @@ export abstract class ApiConfig implements z.infer<typeof environmentSchema> {
   abstract readonly RELEASE_REVISION: string;
   abstract readonly NODE_ENV: "development" | "test" | "production";
   abstract readonly PORT: number;
+  abstract readonly POSTHOG_HOST?: string | undefined;
+  abstract readonly POSTHOG_PROJECT_TOKEN?: string | undefined;
   abstract readonly TRUST_CLOUDFLARE_PROXY: boolean;
 }

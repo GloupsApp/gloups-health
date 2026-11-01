@@ -61,6 +61,8 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "observability.module.ts": "wiring",
       "operational-log.ts": "integration",
       "operational-telemetry.port.ts": "transport",
+      "posthog-telemetry.ts": "integration",
+      "private-posthog.ts": "integration",
       "private-span-exporter.ts": "integration",
       "public.ts": "contract",
       "runtime-telemetry.ts": "integration",

@@ -9,6 +9,9 @@ fix, and a measurable result.
 The active application is the Expo account slice and its NestJS/PostgreSQL API.
 The web scaffold has no customer runtime. Food, health synchronization, coaching,
 and subscription journeys need their own outcome measurements when implemented.
+The optional [PostHog integration](posthog.md) mirrors allowlisted API and mobile
+outcomes into the Gloups product context, with request and trace IDs linking back
+to Grafana evidence.
 
 ## Baseline from November 1 2026
 
@@ -250,7 +253,8 @@ allowlist and safe schema. Framework free text, raw exceptions, and arbitrary
 objects are never printed. The logger follows
 [PostHog's logging guidance](https://posthog.com/docs/logs/best-practices.md);
 storage and investigation continue through the self-hosted Loki and Tempo stack.
-There is no PostHog ingestion configured.
+Optional PostHog ingestion reuses the operational event allowlist; see the
+[integration configuration and privacy contract](posthog.md).
 
 Each request accumulates safe failure and dependency context and emits one final
 wide event at response completion or disconnect. Failure and dependency records
