@@ -48,6 +48,7 @@
     "check:nest": "node --test tools/nest-doctor-policy.test.ts && node tools/check-nest-doctor.ts",
     "test:api": "bun run api:build && bun run --filter @gloups/api build:tests && e2e run --config e2e/api/config.ts",
     "test:integration": "bun run test:api",
+    "test:dependencies": "node --test tools/dependency-security.test.ts",
     "test:cqrs": "bun run --filter @gloups/api test:cqrs",
     "test:mobile:ios": "node tools/run-mobile.ts ios",
     "test:mobile:android": "node tools/run-mobile.ts android",
@@ -78,8 +79,17 @@
     "zod": "4.6.7"
   },
   "overrides": {
+    "@esbuild-kit/core-utils>esbuild": "0.25.12",
+    "@hey-api/json-schema-ref-parser>js-yaml": "4.3.2",
+    "@nestjs/platform-node>qs": "6.16.1",
+    "@tailwindcss/typography>postcss-selector-parser": "6.1.5",
+    "@vercel/routing-utils>path-to-regexp": "6.3.0",
+    "deepmerge": "npm:@stackline/deepmerge@1.1.0",
+    "glob": "14.0.3",
+    "minimatch": "11.0.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
-    "vitest": "5.0.5"
+    "vitest": "5.0.5",
+    "zod": "4.6.7"
   },
   "engines": {
     "bun": "1.4.4",
