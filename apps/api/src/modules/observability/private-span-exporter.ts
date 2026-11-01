@@ -81,8 +81,24 @@ export class PrivateSpanExporter implements SpanExporter {
     if (
       span.instrumentationScope.name === "@opentelemetry/instrumentation-pg"
     ) {
+      // The pinned PG instrumentation records query text, not an operation.
+      // Inspect only its first keyword in memory; export the fixed enum below.
+      const statement = z
+        .string()
+        .catch("")
+        .parse(
+          span.attributes["db.query.text"] ?? span.attributes["db.statement"]
+        )
+        .slice(0, 64);
+
+      const inferred = ["pg.connect", "pg-pool.connect"].includes(span.name)
+        ? "CONNECT"
+        : statement.match(/^\s*(?<operation>[a-z]+)/iu)?.groups?.["operation"];
+
       const raw =
-        span.attributes["db.operation.name"] ?? span.attributes["db.operation"];
+        span.attributes["db.operation.name"] ??
+        span.attributes["db.operation"] ??
+        inferred;
 
       const operation = sqlOperation.parse(raw);
 

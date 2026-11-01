@@ -65,6 +65,7 @@ io.sentry.react.RNSentrySDK.init(this) { options ->
             io.sentry.protocol.DebugImage().apply {
               type = original.type
               debugId = original.debugId
+              uuid = original.uuid
               codeId = original.codeId
               imageAddr = original.imageAddr
               imageSize = original.imageSize

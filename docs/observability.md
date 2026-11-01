@@ -257,9 +257,31 @@ EAS receives the public ingestion DSN and an immutable mobile release ID.
 Automatic symbol upload is disabled there. The success hook archives matching
 JavaScript/Hermes maps, debug IDs, native symbols and optional R8 metadata as
 additional build artifacts. Download those artifacts and use the
-[private upload helper](../apps/mobile/scripts/upload-observability-artifacts.ts)
-through an SSH forward. Production SSH credentials and crash upload tokens stay
-off the cloud build workers.
+[private upload helper](../tools/upload-mobile-observability.sh) with the extracted
+platform directory:
+
+```sh
+bash tools/upload-mobile-observability.sh --check /path/to/observability-artifacts/ios
+bash tools/upload-mobile-observability.sh /path/to/observability-artifacts/ios
+```
+
+Use the corresponding `android` directory for an Android build. Keep an immutable
+copy per release before starting another local build; the shared staging directory
+is overwritten by later builds. `--check` validates the files locally without
+connecting or uploading, including the map debug ID and release embedded in the
+bundle. The helper accepts at most
+512 MiB and 4096 regular artifact files, rejects symlinks and unrelated files,
+and copies only the approved bundle, map and symbol artifacts into an isolated
+temporary job in the observability VM. A pinned Node image installs the exact
+CLI and parser without credentials. A second read-only container reads the
+upload token from its server secret mount and invokes the validated uploader
+against the VM's private loopback gateway. Both phases have memory, process and
+CPU limits; the temporary job is removed on success or failure.
+
+The token remains on the server. Production SSH credentials and crash upload
+tokens stay off cloud build workers and the operator's workstation. The helper
+uses the same Cloudflare SSH connection as Grafana; set
+`GLOUPS_GRAFANA_SSH_HOST` only when selecting another authorized server.
 
 GlitchTip upload/read tokens are scoped by organization membership and allowed
 operations. Its current API does not enforce a separate per-project boundary.

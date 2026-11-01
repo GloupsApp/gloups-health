@@ -10,7 +10,7 @@
         "EXPO_PUBLIC_API_URL": "https://api.gloups.app",
         "EXPO_PUBLIC_TELEMETRY_ENABLED": "true",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
-        "SENTRY_URL": "http://127.0.0.1:3180/crashes/"
+        "SENTRY_URL": "http://localhost:3180/"
       },
       "environment": "production",
       "ios": {

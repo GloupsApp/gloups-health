@@ -99,9 +99,14 @@ if (platform === "android") {
   if (existsSync(mapping)) {
     copyFileSync(mapping, nodePath.resolve(archive, "mapping.txt"));
 
-    const properties = pathsWithin(nodePath.resolve(build, "generated"), [
-      "sentry-debug-meta.properties",
-    ]);
+    const properties = [
+      ...pathsWithin(nodePath.resolve(build, "intermediates/assets/release"), [
+        "sentry-debug-meta.properties",
+      ]),
+      ...pathsWithin(nodePath.resolve(build, "generated"), [
+        "sentry-debug-meta.properties",
+      ]),
+    ];
 
     const source = properties.find((path) =>
       readFileSync(path, "utf-8").includes("io.sentry.ProguardUuids")

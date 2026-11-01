@@ -172,6 +172,14 @@ describe(
 
       assert.ok(server);
 
+      for (const operation of ["postgresql.select", "postgresql.connect"]) {
+        expect(
+          spans().some(
+            (span) => span.traceId === server.traceId && span.name === operation
+          )
+        ).toBe(true);
+      }
+
       const emailSpan = spans().find(
         (span) =>
           span.traceId === server.traceId && span.name === "email.verification"

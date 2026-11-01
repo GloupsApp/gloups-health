@@ -36,12 +36,14 @@ Development builds do not send operational telemetry.
 Native crash reporting uses the pinned Sentry SDK with the self-hosted GlitchTip
 service. Set `EXPO_PUBLIC_CRASH_DSN` to the public-key HTTPS DSN for the mobile
 project before prebuilding and compiling the native app. The DSN is a public
-ingestion address. Cloud builds receive no private upload token. Keep
-`SENTRY_AUTH_TOKEN` in the operator's local upload environment; never give it an
-`EXPO_PUBLIC_` name or put it in Expo configuration. Set
+ingestion address. Cloud builds and developer machines receive no private upload
+token. The operator helper reads the protected token only inside the telemetry
+VM; never give it an `EXPO_PUBLIC_` name or put it in Expo configuration. Set
 `SENTRY_ORG` and `SENTRY_PROJECT` to the self-hosted project. `SENTRY_URL` is
 required when configuring the DSN and points to the private artifact service,
-for example `http://127.0.0.1:3180/crashes/` through an SSH forward. The public DSN
+for example the CLI-tested `http://localhost:3180/` through the private operator
+gateway. This is build configuration; the app sends events through the public DSN.
+The public DSN
 uses `https://<public-key>@api.gloups.app/api/telemetry/crashes/<project-id>`;
 the public ingress accepts crash events while artifact/admin APIs remain private.
 
@@ -57,15 +59,7 @@ this is independent of the in-memory operational event queue. Native crash
 reporting needs a rebuilt app and is unavailable in Expo Go.
 
 The Metro configuration adds debug IDs and `mobile:build` exports source maps.
-For a release export, upload them from the repository root with the private
-build credentials configured:
-
-```sh
-bun run --filter @gloups/mobile observability:upload-sourcemaps
-```
-
-Local native build phases can upload iOS dSYMs, Android native symbols and R8
-mappings to the private service. EAS builds use `SENTRY_DISABLE_AUTO_UPLOAD=true`;
+EAS builds use `SENTRY_DISABLE_AUTO_UPLOAD=true`;
 they receive no production upload token or SSH key. The iOS Hermes composition
 hook preserves Metro debug IDs in the composed map. The success hook stages the
 maps, bundle and native symbols in `observability-artifacts/<platform>/`, and
@@ -78,17 +72,25 @@ dependencies alone is insufficient. Expo runs this hook after prebuild and,
 on iOS, after pod installation. Contract sources are already committed; normal
 app builds do not need the ignored Storybook index.
 
-Download and extract that artifact archive, open the private SSH forward, and
-configure `SENTRY_URL`, `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` in
-the local upload environment. Then run:
+Download and extract that artifact archive. Validate it locally, then use the
+SSH/Lima operator helper from the repository root:
 
 ```sh
-bun run --filter @gloups/mobile observability:upload-artifacts /absolute/path/to/observability-artifacts/ios
-bun run --filter @gloups/mobile observability:upload-artifacts /absolute/path/to/observability-artifacts/android
+bash tools/upload-mobile-observability.sh --check /absolute/path/to/observability-artifacts/ios
+bash tools/upload-mobile-observability.sh /absolute/path/to/observability-artifacts/ios
+bash tools/upload-mobile-observability.sh /absolute/path/to/observability-artifacts/android
 ```
 
-The helper validates the release manifest and map debug IDs, uploads symbols
-and compares R8 UUID metadata when obfuscation is enabled. Native/source context
+For local canaries, wait for the build and staging hook to finish, then copy the
+complete platform directory into a release-specific immutable directory before
+starting another build. Give the uploader that snapshot path. The repository's
+`observability-artifacts/<platform>` directory is scratch space that the next
+build overwrites; never upload it while a build is running.
+
+The helper transfers approved artifacts to a private VM job and runs the
+validated uploader there with server-only credentials. It validates the release
+manifest and map debug IDs, uploads symbols and compares R8 UUID metadata when
+obfuscation is enabled. Native/source context
 uploads are disabled. Keep artifacts with the matching release archive; never
 publish the symbol directory with the app. A release is observable only
 after a synthetic JavaScript error and native crash are ingested and resolve to
