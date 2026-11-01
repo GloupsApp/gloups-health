@@ -30,8 +30,13 @@ for the Storybook catalog only.
 
 ## Operational telemetry
 
-- Emit allowlisted operations through `src/telemetry.ts`. Keep URLs, bodies,
-  credentials, account identifiers and health content out of events and labels.
+- Emit allowlisted operations through the `src/telemetry.ts` app adapter.
+  `@gloups/mobile-observability` owns the runtime, native privacy plugin and
+  artifact tools; keep Expo environment settings and journey call sites here.
+  Keep URLs, bodies, credentials, account identifiers and health content out of
+  events and labels. Follow the
+  [package guidance](../../packages/mobile-observability/AGENTS.md) for shared
+  implementation changes.
 - Keep crash callbacks on JavaScript and both native platforms. They preserve
   diagnostic frames and symbol IDs while discarding arbitrary event context.
   Android cached-outbox attachments bypass event callbacks: do not add crash

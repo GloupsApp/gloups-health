@@ -4,6 +4,7 @@ import {
   withAppBuildGradle,
   withAppDelegate,
   withMainApplication,
+  withPlugins,
   withXcodeProject,
 } from "expo/config-plugins";
 import type { ConfigPlugin } from "expo/config-plugins";
@@ -127,4 +128,118 @@ const withNativeCrashPrivacy: ConfigPlugin = (config) => {
   });
 };
 
-export default withNativeCrashPrivacy;
+export interface MobileObservabilityPluginOptions {
+  artifactServer?: string | undefined;
+  dsn: string;
+  organization?: string | undefined;
+  project?: string | undefined;
+  release: string;
+}
+
+const validateCrashDsn = (dsn: string) => {
+  const parsed = new URL(dsn);
+
+  if (
+    parsed.protocol !== "https:" ||
+    !parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash ||
+    !/^\/api\/telemetry\/crashes\/\d+$/u.test(parsed.pathname)
+  ) {
+    throw new Error(
+      "The crash DSN must be a public-key HTTPS DSN for the self-hosted crash project"
+    );
+  }
+};
+
+const validateArtifactServer = (artifactServer: string | undefined) => {
+  if (!artifactServer) {
+    throw new Error(
+      "The artifact server must identify the private self-hosted artifact upload service"
+    );
+  }
+
+  const parsed = new URL(artifactServer);
+
+  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(
+    parsed.hostname
+  );
+
+  if (
+    (parsed.protocol !== "https:" &&
+      !(loopback && parsed.protocol === "http:")) ||
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new Error(
+      "The artifact server must use HTTPS or a local SSH-forwarded HTTP service without credentials"
+    );
+  }
+
+  return artifactServer;
+};
+
+const withMobileObservability: ConfigPlugin<
+  MobileObservabilityPluginOptions
+> = (
+  config,
+  { artifactServer, dsn, organization = "gloups", project = "mobile", release }
+) => {
+  validateCrashDsn(dsn);
+  const url = validateArtifactServer(artifactServer);
+
+  return withPlugins(config, [
+    [
+      "@sentry/react-native/expo",
+      {
+        experimental_android: {
+          autoUploadNativeSymbols: true,
+          autoUploadProguardMapping: true,
+          enableAndroidGradlePlugin: true,
+          includeNativeSources: false,
+          includeProguardMapping: true,
+          includeSourceContext: false,
+          uploadNativeSymbols: true,
+        },
+        options: {
+          attachScreenshot: false,
+          attachViewHierarchy: false,
+          dsn,
+          enableActivityLifecycleBreadcrumbs: false,
+          enableAppComponentBreadcrumbs: false,
+          enableAppLifecycleBreadcrumbs: false,
+          enableAutoBreadcrumbTracking: false,
+          enableAutoPerformanceTracing: false,
+          enableAutoSessionTracking: false,
+          enableLogs: false,
+          enableMemoryIntrospection: false,
+          enableMetricKit: false,
+          enableMetricKitRawPayload: false,
+          enableNetworkBreadcrumbs: false,
+          enableNetworkEventBreadcrumbs: false,
+          enableSystemEventBreadcrumbs: false,
+          environment: "production",
+          maxBreadcrumbs: 0,
+          maxCacheItems: 20,
+          maxQueueSize: 10,
+          release,
+          replaysOnErrorSampleRate: 0,
+          replaysSessionSampleRate: 0,
+          sendClientReports: false,
+          sendDefaultPii: false,
+          spotlight: false,
+        },
+        organization,
+        project,
+        url,
+        useNativeInit: false,
+      },
+    ],
+    withNativeCrashPrivacy,
+  ]);
+};
+
+export default withMobileObservability;

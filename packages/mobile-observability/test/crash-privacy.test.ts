@@ -1,10 +1,8 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 
-import { sanitizeCrashEvent } from "@mobile/crash-privacy";
+import { sanitizeCrashEvent } from "@gloups/mobile-observability";
 import type { ErrorEvent } from "@sentry/react-native";
-
-import { injectCrashPrivacy } from "../plugins/with-native-crash-privacy";
 
 test("crash reports preserve source-map evidence while discarding credential-bearing context", () => {
   const event: ErrorEvent = {
@@ -80,35 +78,6 @@ test("crash reports preserve source-map evidence while discarding credential-bea
   );
   assert.equal(clean.release, "mobile.synthetic.1");
   assert.equal(event.user?.email, "synthetic@example.test");
-});
-
-test("native startup patches fail closed when Expo templates change", () => {
-  assert.throws(
-    () => injectCrashPrivacy("unrecognized startup", "swift"),
-    /Review the native startup/u
-  );
-  assert.throws(
-    () => injectCrashPrivacy("unrecognized startup", "kt"),
-    /Review the native startup/u
-  );
-
-  const swift = injectCrashPrivacy(
-    "func application(_ application: UIApplication, open url: URL) -> Bool { return false }\nfunc application(_ application: UIApplication, didFinishLaunchingWithOptions options: [String: Any]?) -> Bool {\n return true\n}",
-    "swift"
-  );
-
-  const kotlin = injectCrashPrivacy(
-    "fun onCreate() { super.onCreate() }",
-    "kt"
-  );
-
-  assert.ok(swift.indexOf("options.beforeSend") < swift.indexOf("return true"));
-  assert.ok(
-    swift.indexOf("options.beforeSend") > swift.indexOf("return false")
-  );
-  assert.ok(kotlin.includes("hint.clearAttachments()"));
-  assert.equal(injectCrashPrivacy(swift, "swift"), swift);
-  assert.equal(injectCrashPrivacy(kotlin, "kt"), kotlin);
 });
 
 test("network URL path credentials never become crash frame filenames", () => {

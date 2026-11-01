@@ -31,9 +31,10 @@ const cacheFor = (output: string[], env: string[] = []): TaskCache => ({
 
 export const buildTask = (
   command: string,
-  outputs: string[] = ["dist/**"]
+  outputs: string[] = ["dist/**"],
+  env: string[] = []
 ): Task => ({
-  cache: cacheFor(outputs, ["EXPO_PUBLIC_*", "NODE_ENV"]),
+  cache: cacheFor(outputs, ["EXPO_PUBLIC_*", "NODE_ENV", ...env]),
   command: `(${command})`,
   dependsOn: ["check-types", ...dependencyBuilds],
 });

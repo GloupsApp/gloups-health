@@ -1,0 +1,126 @@
+{
+  "date": "2026-11-01",
+  "question": "Can the Grafana Faro React Native SDK replace all custom mobile observability code?",
+  "conclusion": "Substantial partial replacement is possible; a complete replacement preserving current behavior requires integration work and unresolved delivery, privacy, backend and native-release validation.",
+  "runtimeChanged": false,
+  "productionChanged": false,
+  "packageSource": "Published npm tarballs, not only the repository main branch",
+  "packages": [
+    {
+      "name": "@grafana/faro-react-native",
+      "version": "1.5.0",
+      "gitHead": "93b82b80cfafab3e3465b77675761a399d267661",
+      "tarball": "https://registry.npmjs.org/@grafana/faro-react-native/-/faro-react-native-1.5.0.tgz",
+      "integrity": "sha512-t/v+RR0LIIh5nDwp3tzRVUiMC1tGgUaMhYZGrGe1aT8YUIBIJeoQh55jhOehA7skW5/nNqmNko5keZQHk9/U7Q=="
+    },
+    {
+      "name": "@grafana/faro-react-native-tracing",
+      "version": "2.0.4"
+    },
+    {
+      "name": "@grafana/faro-metro-plugin",
+      "version": "0.5.3"
+    },
+    {
+      "name": "@grafana/faro-cli",
+      "version": "0.13.3"
+    }
+  ],
+  "application": {
+    "expo": "58.0.22",
+    "reactNative": "0.88.1",
+    "react": "19.3.0",
+    "currentCrashSdk": "@sentry/react-native@8.33.0",
+    "eventEndpoint": "/api/telemetry/mobile",
+    "crashBackend": "Self-hosted GlitchTip through the Sentry ingestion protocol",
+    "existingRequirements": [
+      "Allowlisted operation and outcome values; no raw URLs, credentials, account identifiers or health content",
+      "Separate authentication acceptance, account readiness, session retirement, local credential clearing and remote sign-out outcomes",
+      "Explicit credentials: omit on operational telemetry delivery",
+      "100-event memory bound, 20-event batches, one-hour expiry, five attempts, five-second timeout, backoff and loss accounting",
+      "Sanitized JavaScript and native crashes with exact-build Hermes, Swift, Kotlin/R8 and NDK symbolication",
+      "Release artifacts remain private; production upload credentials stay on the server",
+      "Continued mobile metrics and safe logs, or deliberately migrated dashboards and alerts"
+    ]
+  },
+  "findings": [
+    {
+      "area": "Generic instrumentation",
+      "result": "SDK provides errors, startup, performance, HTTP/XHR, app state, navigation, user actions and optional native crashes, frame monitoring, Android ANRs and distributed tracing. Application outcomes still require explicit custom events."
+    },
+    {
+      "area": "Privacy and identity",
+      "result": "Defaults collect console messages, raw HTTP URLs/error text, installation identity and device/session metadata. beforeSend can rebuild payloads and metadata and also runs on recovered native crashes. The fetch request session header uses live metadata independently of filtered payload metadata."
+    },
+    {
+      "area": "Cookie exclusion",
+      "result": "makeRNConfig requires a URL and always constructs FetchTransport without requestOptions. Custom transports are appended. Default fetch requests have no explicit credentials option; actual cookie transmission was not tested."
+    },
+    {
+      "area": "Ordinary event delivery",
+      "result": "sendWithResult exposes collector rejection; send resolves without forwarding that result. Offline replay considers a resolved send successful. Rate-limit backoff skips events. These differ from the current retry queue and drop accounting."
+    },
+    {
+      "area": "Recovered native crash delivery",
+      "result": "Separate replay path applies beforeSend hooks, uses sendWithResult and acknowledges accepted or intentionally filtered reports. The ordinary offline replay loss finding does not establish native crash loss."
+    },
+    {
+      "area": "Android coverage",
+      "result": "Recovered crash retrieval explicitly returns null below Android 11/API 30."
+    },
+    {
+      "area": "Symbols and artifacts",
+      "result": "Metro/Hermes source-map upload is provided through companion tooling. CLI 0.13.3 includes Android R8 mapping and native-symbol upload. iOS native symbolication parity was not established; the published CLI exposes no iOS/dSYM upload command. Existing exact-binary canaries and private staging cannot be removed on source inspection alone."
+    },
+    {
+      "area": "Expo and native compatibility",
+      "result": "Peer ranges include the app versions. The iOS podspec uses a legacy bridge and disables New Architecture compilation for the pod; interoperability might work. No Expo config plugin is shipped. Clean generated native builds and runtime validation are still required. initializeFaro is asynchronous."
+    },
+    {
+      "area": "Backend",
+      "result": "Official mobile Cloud product is in private preview. Existing event and crash endpoints do not accept Faro payloads. Self-hosted Alloy Faro receiver forwards logs and traces, but does not supply the Cloud mobile application or automatically preserve existing Prometheus metrics and native symbol processing."
+    }
+  ],
+  "syntheticTransportProbe": {
+    "implementation": "Actual published 1.5.0 dist/cjs/transports/fetch/transport.js and dist/cjs/transports/offline/transport.js loaded into an isolated Node harness",
+    "mocked": [
+      "Faro core base class, logging, promise buffer and body construction",
+      "Storage",
+      "Connectivity",
+      "Network responses"
+    ],
+    "setup": "An event is cached while offline, the fetch transport is explicitly registered as its replay target, connectivity becomes online, then replay receives HTTP 503.",
+    "observed": {
+      "sendWithResultHttp503": "rejected",
+      "sendResolutionHttp503": "undefined, without rejection",
+      "cachedBeforeReplay": 1,
+      "cachedAfterReplay": 0,
+      "sendDuring429RetryAfterBackoff": "skipped",
+      "defaultFetchCredentials": "undefined",
+      "assertionsPassed": true
+    },
+    "scope": "Class-level behavior with explicit replay wiring; not a complete SDK integration, React Native build, device test or production test"
+  },
+  "notVerified": [
+    "Grafana Cloud private-preview access or collector provisioning",
+    "Faro ingestion and symbolication on Gloups self-hosted infrastructure",
+    "Expo prebuild, iOS/Android native compilation or release canaries with Faro",
+    "Actual cookie transmission by the native network stack",
+    "End-to-end delivery or privacy of a fully configured Faro integration"
+  ],
+  "sources": {
+    "mobileSetup": "https://grafana.com/docs/grafana-cloud/observe-and-act/monitor-applications/frontend-observability/mobile/react-native/",
+    "config": "https://unpkg.com/@grafana/faro-react-native@1.5.0/src/config/makeRNConfig.ts",
+    "fetchTransport": "https://unpkg.com/@grafana/faro-react-native@1.5.0/src/transports/fetch/transport.ts",
+    "offlineTransport": "https://unpkg.com/@grafana/faro-react-native@1.5.0/src/transports/offline/transport.ts",
+    "recoveredCrashes": "https://unpkg.com/@grafana/faro-react-native@1.5.0/src/instrumentations/crashReporting/RecoveredCrashReportingInstrumentation.ts",
+    "androidCrashes": "https://unpkg.com/@grafana/faro-react-native@1.5.0/android/src/main/java/com/grafana/faro/reactnative/FaroCrashReporter.kt",
+    "iosCrashes": "https://unpkg.com/@grafana/faro-react-native@1.5.0/ios/FaroCrashReporter.swift",
+    "sessionMetadata": "https://unpkg.com/@grafana/faro-react-native@1.5.0/src/instrumentations/session/sessionAttributes.ts",
+    "installationIdentity": "https://unpkg.com/@grafana/faro-react-native@1.5.0/src/instrumentations/session/installationId.ts",
+    "nativePod": "https://unpkg.com/@grafana/faro-react-native@1.5.0/FaroReactNative.podspec",
+    "cli": "https://unpkg.com/@grafana/faro-cli@0.13.3/dist/cjs/cli.cjs",
+    "alloyReceiver": "https://grafana.com/docs/alloy/latest/reference/components/faro/faro.receiver/",
+    "expoArchitecture": "https://docs.expo.dev/guides/new-architecture/"
+  }
+}

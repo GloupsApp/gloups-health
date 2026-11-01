@@ -1,11 +1,11 @@
 import type { AccountView } from "@gloups/contracts";
 import { AccountApiError } from "@gloups/contracts/client";
+import { telemetryNow } from "@gloups/mobile-observability";
 import { useMemo, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { accountClient, authClient, signOut } from "./auth-client";
 import { telemetry } from "./telemetry";
-import { telemetryNow } from "./telemetry-clock";
 
 type AccountState =
   | { status: "loading" }

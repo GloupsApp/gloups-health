@@ -4,12 +4,12 @@ import {
   storageAdapter,
 } from "@better-auth/expo/client";
 import { createAccountClient } from "@gloups/contracts/client";
+import { telemetryNow } from "@gloups/mobile-observability";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
 import { observedFetch, telemetry } from "./telemetry";
-import { telemetryNow } from "./telemetry-clock";
 
 export class SessionRetiredError extends Error {
   readonly code = "SESSION_RETIRED";

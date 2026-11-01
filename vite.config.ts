@@ -21,7 +21,11 @@ export default defineConfig({
       {
         ...react,
         env: { browser: true, node: false },
-        files: ["apps/mobile/**", "packages/ui/**"],
+        files: [
+          "apps/mobile/**",
+          "packages/mobile-observability/**",
+          "packages/ui/**",
+        ],
       },
       {
         files: ["apps/api/src/main.ts", "apps/api/src/**/*.module.ts"],

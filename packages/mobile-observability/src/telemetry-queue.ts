@@ -9,7 +9,7 @@ interface PendingEvent {
   attempts: number;
 }
 
-interface TelemetryQueueOptions {
+export interface TelemetryQueueOptions {
   endpoint: string;
   fetch: TelemetryFetch;
   now?: () => number;

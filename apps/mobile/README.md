@@ -11,6 +11,11 @@ reuse the existing `gloups/gloups` EAS project
 
 ## Operational telemetry and crash reporting
 
+The reusable implementation lives in
+[`@gloups/mobile-observability`](../../packages/mobile-observability/README.md).
+The app supplies Expo/build configuration through small runtime adapters and the
+package's Expo plugin. Account journey call sites remain next to app behavior.
+
 Release builds send first-party operational events to
 `EXPO_PUBLIC_API_URL/api/telemetry/mobile`. Events contain allowlisted operation,
 outcome, platform, release, timestamp, duration and optional API request ID. The
@@ -65,12 +70,14 @@ hook preserves Metro debug IDs in the composed map. The success hook stages the
 maps, bundle and native symbols in `observability-artifacts/<platform>/`, and
 the EAS profile retains that directory as a private build artifact.
 
-On a clean checkout, the EAS post-install hook compiles `@gloups/contracts`
-(including its generated SDK runtime) and `@gloups/ui` before Metro bundles the
-app. Their public exports point at ignored `dist` directories, so installing
-dependencies alone is insufficient. Expo runs this hook after prebuild and,
-on iOS, after pod installation. Contract sources are already committed; normal
-app builds do not need the ignored Storybook index.
+On a clean checkout, the EAS post-install hook compiles
+`@gloups/mobile-observability` (including its contracts dependency and generated
+SDK runtime) and `@gloups/ui` before Metro bundles the app. Their runtime exports
+point at ignored `dist` directories, so installing dependencies alone is
+insufficient. Expo runs this hook after prebuild and, on iOS, after pod
+installation. The observability plugin and release helper expose source so
+prebuild can load them before compilation. Contract sources are already
+committed; normal app builds do not need the ignored Storybook index.
 
 Download and extract that artifact archive. Validate it locally, then use the
 SSH/Lima operator helper from the repository root:
@@ -106,6 +113,10 @@ the native canary after SDK changes. Remove a crash DSN with a clean native
 prebuild so a previous generated configuration cannot survive into a release.
 See the [observability runbook](../../docs/observability.md) for investigation,
 production evidence and remaining limitations.
+
+The [Faro SDK evaluation](../../docs/observability.md#faro-react-native-evaluation-november-1-2026)
+compares replacing this implementation with the published Grafana React Native
+SDK, including the remaining privacy, delivery, backend and release-build work.
 
 ## Start Storybook
 
