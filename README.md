@@ -6,7 +6,7 @@ The GLO-5 account slice runs one NestJS API and an Expo iOS/Android client. It s
 
 - [`@gloups/typescript-config`](packages/typescript-config/README.md) provides strict base, Node, NestJS, Expo, and library compiler presets. Each consumer declares a `workspace:*` development dependency and extends the appropriate preset by package name. Application aliases and output paths stay local; the presets contain no cross-application aliases.
 - [`@gloups/ultracite-config`](packages/ultracite-config/README.md) provides shared Oxlint/Oxfmt configuration and real ESLint framework checks for NestJS and React Native. React rules apply only to mobile and UI. `bun run check` runs shared checks, framework checks, and the strict full doctor gate. The API uses the supported no-Swagger lint profile because Zod owns its HTTP contract.
-- [`@gloups/ui`](packages/ui/README.md) provides the universal account heading and colour tokens used by Expo. React/React Native are peers; React Native Web is an optional peer for web consumers. Turbo builds UI before mobile, and `bun run ui:test:web` verifies its compiled export through the real web adapter.
+- [`@gloups/ui`](packages/ui/README.md) provides native Expo UI buttons, the universal account heading, and colour tokens. React/React Native are peers; Expo UI and React Native Web are optional peers for their respective platforms. Turbo builds UI before mobile, and `bun run ui:test:web` verifies its compiled export through the real web adapter.
 
 Compiler and lint configuration are ordinary workspace dependencies, so Turbo includes them in the package graph. Shared configuration follows the [Turborepo TypeScript example](https://github.com/vercel/turborepo/tree/main/examples/with-nestjs/packages/typescript-config) and [Ultracite's workspace configuration guidance](https://www.ultracite.ai/docs/monorepos.md). `turbo run check` and `turbo run fix` expose the root lint flow without creating redundant per-package lint tasks. Mutating fixes are never cached.
 
@@ -25,6 +25,14 @@ bun run api:db:migrate
 ```
 
 Run `bun run api:start` and `bun run api:mail-sink` in separate terminals. Run `bun run mobile:dev` for Metro, then open a native development build. Configuration examples are in `apps/api/.env.example` and `apps/mobile/.env.example`. Setup creates secrets in ignored files and refuses to overwrite existing configuration.
+
+For component design, run `bun run storybook:ios`, `bun run storybook:android`,
+or `bun run storybook:web`. The [component catalog](apps/mobile/README.md) runs
+independently of the API on port 8086. Welcome introduces the library,
+Foundations documents the original Gloups colors, Components groups buttons by
+function, and Recipes demonstrates interactions. It uses SDK 58 native Expo UI
+controls and a separate development entry point. Normal app builds use Expo
+Router and exclude Storybook.
 
 The API uses port 4345, PostgreSQL 25445, and the synthetic inbox 4346. A physical phone needs a reachable API URL. An Android emulator can use `adb reverse tcp:4345 tcp:4345` with the default URL, or `http://10.0.2.2:4345`.
 
