@@ -6,7 +6,7 @@ The account slice runs one NestJS API and an Expo iOS/Android client. It support
 
 - [`@gloups/typescript-config`](packages/typescript-config/README.md) provides strict base, Node, NestJS, Expo, and library compiler presets. Each consumer declares a `workspace:*` development dependency and extends the appropriate preset by package name. Application aliases and output paths stay local; the presets contain no cross-application aliases.
 - [`@gloups/ultracite-config`](packages/ultracite-config/README.md) provides shared Oxlint/Oxfmt configuration and real ESLint framework checks for NestJS and React Native. React rules apply only to mobile and UI. `bun run check` runs shared checks, framework checks, and the strict full doctor gate. The API uses the supported no-Swagger lint profile because Zod owns its HTTP contract.
-- [`@gloups/ui`](packages/ui/README.md) provides the universal account heading and colour tokens used by Expo. React/React Native are peers; React Native Web is an optional peer for web consumers. Turbo builds UI before mobile, and `bun run ui:test:web` verifies its compiled export through the real web adapter.
+- [`@gloups/ui`](packages/ui/README.md) provides native Expo UI buttons, the universal account heading, and colour tokens. React/React Native are peers; Expo UI and React Native Web are optional peers for their respective platforms. Turbo builds UI before mobile, and `bun run ui:test:web` verifies its compiled export through the real web adapter.
 
 Compiler and lint configuration are ordinary workspace dependencies, so Turbo includes them in the package graph. Shared configuration follows the [Turborepo TypeScript example](https://github.com/vercel/turborepo/tree/main/examples/with-nestjs/packages/typescript-config) and [Ultracite's workspace configuration guidance](https://www.ultracite.ai/docs/monorepos.md). `turbo run check` and `turbo run fix` expose the root lint flow without creating redundant per-package lint tasks. Mutating fixes are never cached.
 
@@ -25,6 +25,14 @@ bun run api:db:migrate
 ```
 
 Run `bun run api:start` and `bun run api:mail-sink` in separate terminals. Run `bun run mobile:dev` for Metro, then open a native development build. Configuration examples are in `apps/api/.env.example` and `apps/mobile/.env.example`. Setup creates secrets in ignored files and refuses to overwrite existing configuration.
+
+For component design, run `bun run storybook:ios`, `bun run storybook:android`,
+or `bun run storybook:web`. The [component catalog](apps/mobile/README.md) runs
+independently of the API on port 8086. Welcome introduces the library,
+Foundations documents the original Gloups colors, Components groups buttons by
+function, and Recipes demonstrates interactions. It uses SDK 58 native Expo UI
+controls and a separate development entry point. Normal app builds use Expo
+Router and exclude Storybook.
 
 The API uses port 4345, PostgreSQL 25445, and the synthetic inbox 4346. A physical phone needs a reachable API URL. An Android emulator can use `adb reverse tcp:4345 tcp:4345` with the default URL, or `http://10.0.2.2:4345`.
 
@@ -49,6 +57,102 @@ Configure provider notifications before enabling these methods in production. Ap
 `bun run test:api` runs both the original account journeys and signed synthetic Apple/Google provider journeys against compiled Nest, Better Auth and disposable PostgreSQL. The provider fixture lives under `apps/api/test`, uses ephemeral signing keys, and is never registered by the production entry point. It exercises account isolation, explicit links, session freshness, cancellation, expired provider proofs, callback/state reuse, first-password protection, simultaneous unlink/reset requests, provider loss and forged revocation events. The native SDK regressions cover both provider completions, cancellation, callback isolation and browser completion after sign-out.
 
 For native provider evidence, boot the configured test device and install a fresh debug build, then run `bun run test:providers:ios` or `bun run test:providers:android`. Stop local services on 4345, 4346 and 8085 first. These commands own a disposable API/database/inbox and Metro, then clean them up. The runner configures the dedicated Android debug app's Metro address and reverse ports without clearing its credentials. The native browser shows a visibly synthetic provider page; its local HTTP proxy exists only in the test entry point. Production retains Better Auth's HTTPS proxy checks. These tests cover the real native browser/callback/SecureStore/API path with synthetic subjects; real Apple and Google consent and app configuration still need validation with registered provider clients.
+
+## Production API
+
+`https://api.gloups.app` runs the API and PostgreSQL in Docker on a dedicated
+Ubuntu ARM64 VM on `srv1`. [Gloups infra](https://github.com/GloupsApp/infra)
+owns its Lima boot service, private port forwarding, Cloudflare ingress, and
+Prometheus target. The production VM has its own account, disk, and Docker
+daemon. API images use pinned Node/Bun base images and run Node as a non-root
+user, with a read-only filesystem and no Linux capabilities.
+
+The Dockerfile follows [Turbo's Docker guide](https://turborepo.dev/docs/guides/tools/docker)
+to prune API source and separate dependency installation from compilation.
+The pinned Turbo currently produces a Bun lockfile with changed hoisted
+resolutions, so frozen installation uses the original lockfile and workspace
+manifests. Production dependencies are filtered to API/contracts. Build tools,
+Bun, source, and environment files are excluded from the final runtime image.
+
+Production sends verification and recovery emails through Resend as
+`noreply@gloups.app`. Set `EMAIL_DELIVERY_PROVIDER=resend`, `EMAIL_FROM`,
+`EMAIL_DELIVERY_URL=https://api.resend.com/emails`, and a sending-only,
+domain-restricted key in `EMAIL_DELIVERY_TOKEN`. The default `http` provider
+preserves the local inbox's `{ recipient, kind, url }` delivery protocol.
+
+Cloudflared reaches only `127.0.0.1:4345` on the Mac. Lima forwards that port
+and `127.0.0.1:9464` to the production VM; PostgreSQL stays inside the VM.
+`TRUST_CLOUDFLARE_PROXY=true` accepts a valid `CF-Connecting-IP` only from a
+loopback peer, so rate limits remain per client through the tunnel. Keep this
+opt-in disabled for origins reached directly or through other proxies.
+
+Bootstrap the VM with infra's `playbooks/api.yml`. Install a root-only
+`/etc/gloups-api/secrets.env` **inside the VM**, using the keys in
+`apps/api/.env.production.example` except `API_IMAGE`, which the release
+script supplies. Generate the PostgreSQL password as random hex so it is safe
+inside a database URL. Keep a private backup of these secrets.
+
+From a clean, committed checkout with Docker and Cloudflare SSH access:
+
+```sh
+bun run api:image:check
+bun run api:deploy
+```
+
+The deploy script builds an ARM64 image tagged with the exact commit, transfers
+it over SSH, backs up PostgreSQL, runs migrations, and waits for live database
+readiness before recording the release. If startup fails, it restores the
+previous application image. Database rollback is manual; review migrations for
+compatibility before deployment. It never removes database volumes. Daily
+operation uses Docker restart policies and Lima's launch daemon.
+
+Inside the VM, inspect the release with:
+
+```sh
+cd /etc/gloups-api
+sudo docker compose --env-file secrets.env --env-file release.env -f compose.yaml ps
+```
+
+Use the same command prefix with `logs --tail 100 api`. To roll back the
+application, substitute `previous-release.env` for `release.env` and run
+`up -d --no-deps --wait api`. PostgreSQL backups under
+`/var/backups/gloups-api` remain on the VM disk; copy them to a private off-host
+backup before replacing the machine or its VM. The public `/healthz` checks the
+database, and `/metrics` is served only on its separate private listener.
+
+## Metrics and Grafana
+
+The API starts a separate Prometheus listener at `http://127.0.0.1:9464/metrics`.
+Set `METRICS_PORT` to change its port; the listener always binds to loopback and
+closes with the Nest application. Startup fails if its port cannot be bound.
+The public API port does not serve `/metrics`.
+
+`gloups_api_http_requests_total` and
+`gloups_api_http_request_duration_seconds` record completed responses, including
+Better Auth middleware, with `method`, `route`, and `status_code` labels. Routes
+use a finite allowlist, password-reset tokens become `:token`, and unknown URLs
+share `unmatched`. Query strings, account identifiers, cookies, and request bodies
+never become metric labels. Node process, memory, garbage collection, and event
+loop metrics use the `gloups_api_` prefix. Each application owns its registry.
+`gloups_api_database_ready` runs the same live database query as `/healthz` on
+each scrape and reports `0` during a database outage while metrics remain available.
+
+The [infra repository](https://github.com/GloupsApp/infra) provisions Prometheus,
+Grafana, the host exporter, the Gloups overview dashboard, and alert rules with
+Ansible. Once this API runs on a monitored host, add its listener to that host's
+`monitoring_api_targets` and apply `playbooks/monitoring.yml` in infra:
+
+```yaml
+monitoring_api_targets:
+  - targets: ["127.0.0.1:9464"]
+    labels:
+      environment: production
+```
+
+For a local smoke check, start the API and run
+`curl --fail http://127.0.0.1:9464/metrics`. `bun run test:api` checks the private
+listener, authentication/error instrumentation, secret redaction, and bounded
+URL labels against the compiled API and a disposable database.
 
 ## Boundaries and contracts
 
@@ -88,9 +192,10 @@ bun run test:mobile:unit
 bun run ui:test:web
 bun run mobile:build
 bun run test:api
+bun run api:image:check
 ```
 
-CI runs these gates with the pinned Node/Bun versions. The existing root build also includes Blume, whose content directory is currently absent; this slice leaves that docs workspace unchanged. `test:api` runs Army's engine-free API target with `fetch`, value matchers, and the application's runtime schemas. A serial group starts its own disposable PostgreSQL 18.6 container, applies reviewed Drizzle migrations, and launches the compiled API using Node. Nine API specs cover verification, two-account isolation, invalid requests, concurrent provisioning, persistence across API/database restarts, recovery, revocation, sign-out, expiry, delivery failure, throttling, database upgrades, and malformed response/error contracts. Fixture process paths are independent of Army's working directory, and cleanup removes only its own container and volume. `test:integration` remains an alias for `test:api`.
+CI runs these gates with the pinned Node/Bun versions. Trusted branches use two Linux ARM64 self-hosted runners labeled `gloups-health`, provisioned by [Gloups infra](https://github.com/GloupsApp/infra) inside a dedicated Ubuntu VM on `srv1`. Fork pull requests use `ubuntu-latest`; every external contributor’s workflow also requires maintainer approval. Review workflow changes before approving a fork run, since a fork can change the runner selection. The existing root build also includes Blume, whose content directory is currently absent; this slice leaves that docs workspace unchanged. `test:api` runs Army's engine-free API target with `fetch`, value matchers, and the application's runtime schemas. A serial group starts its own disposable PostgreSQL 18.6 container, applies reviewed Drizzle migrations, and launches the compiled API using Node. Seventeen API specs cover verification, two-account isolation, invalid requests, concurrent provisioning, persistence across API/database restarts, recovery, revocation, sign-out, expiry, delivery failure, throttling, database upgrades, malformed response/error contracts, private metrics, database readiness during outages, Resend delivery, and trusted proxy client isolation. Fixture process paths are independent of Army's working directory, and cleanup removes only its own container and volume. `test:integration` remains an alias for `test:api`.
 
 CQRS validation includes 37 architecture fixtures, a compiled Nest application-context test, and the Army API specs. The bus test checks handler discovery, rejection of unauthenticated and unverified commands before writes, identity-scoped reads, and read-only queries even when a binding is missing. HTTP acceptance also checks that invalid input is rejected before provisioning. Alias fixtures verify that public contracts remain accessible and private feature imports remain forbidden. `test:cqrs` runs the compiled bus test in CI.
 

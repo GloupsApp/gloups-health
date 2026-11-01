@@ -1,9 +1,9 @@
-import { colors, Heading } from "@gloups/ui";
+import { Button, colors, Heading } from "@gloups/ui";
 import * as Linking from "expo-linking";
+import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Button,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -29,53 +29,46 @@ const styles = StyleSheet.create({
   root: { backgroundColor: colors.background, flex: 1 },
 });
 
-export const App = () => {
+export const AccountScreen = () => {
   const { state, refresh, leave } = useAccount();
-  const [resetToken, setResetToken] = useState<string | null>(null);
-  const [linkMessage, setLinkMessage] = useState("");
   const [methodMessage, setMethodMessage] = useState("");
   const [authRevision, setAuthRevision] = useState(0);
+
   useEffect(() => {
-    const handleLink = (url: string) => {
+    // Reopening the same callback must reset the form even if Router reuses it.
+    const subscription = Linking.addEventListener("url", ({ url }) => {
       const link = new URL(url);
 
-      if (link.protocol !== "gloups-health:") {
-        return;
-      }
-
-      if (link.hostname === "reset-password") {
-        setResetToken(link.searchParams.get("token"));
+      if (
+        link.protocol === "gloups-health:" &&
+        ["reset-password", "verified"].includes(link.hostname)
+      ) {
         setAuthRevision((value) => value + 1);
-        setLinkMessage(
-          link.searchParams.has("error")
-            ? "This reset link has expired. Request a new link."
-            : ""
-        );
-      } else if (link.hostname === "verified") {
-        setResetToken(null);
-        setAuthRevision((value) => value + 1);
-        setLinkMessage(
-          link.searchParams.has("error")
-            ? "This verification link is invalid or has expired. Request a new link."
-            : "Email verified. You can sign in now."
-        );
       }
-    };
-
-    void Linking.getInitialURL().then((url) => {
-      if (url) {
-        handleLink(url);
-      }
-
-      return null;
     });
-
-    const subscription = Linking.addEventListener("url", ({ url }) =>
-      handleLink(url)
-    );
 
     return () => subscription.remove();
   }, []);
+
+  const { error, token } = useLocalSearchParams<{
+    error?: string;
+    token?: string;
+  }>();
+
+  const pathname = usePathname();
+  const router = useRouter();
+  const resetToken = pathname === "/reset-password" ? (token ?? null) : null;
+  let linkMessage = "";
+
+  if (pathname === "/verified") {
+    linkMessage =
+      error === undefined
+        ? "Email verified. You can sign in now."
+        : "This verification link is invalid or has expired. Request a new link.";
+  } else if (pathname === "/reset-password" && error !== undefined) {
+    linkMessage = "This reset link has expired. Request a new link.";
+  }
+
   let content;
 
   if (state.status === "loading") {
@@ -88,11 +81,13 @@ export const App = () => {
         <Text testID="account-email">{state.data.user.email}</Text>
         <Text>Your email is verified.</Text>
         <Button
+          colorScheme="light"
+          label="Sign out"
           onPress={() => {
             setMethodMessage("");
             void leave();
           }}
-          title="Sign out"
+          variant="secondary"
         />
         <AccountMethods
           message={methodMessage}
@@ -108,16 +103,19 @@ export const App = () => {
           We could not check your account. Check your connection and try again.
         </Text>
         <Button
+          colorScheme="light"
+          label="Try again"
           onPress={() => {
             void refresh();
           }}
-          title="Try again"
         />
         <Button
+          colorScheme="light"
+          label="Sign out on this device"
           onPress={() => {
             void leave();
           }}
-          title="Sign out on this device"
+          variant="tertiary"
         />
       </View>
     );
@@ -134,12 +132,11 @@ export const App = () => {
           <Text accessibilityLiveRegion="polite">{linkMessage}</Text>
         )}
         <AuthScreen
-          key={`${resetToken ?? "credentials"}-${authRevision}`}
+          key={`${pathname}-${resetToken ?? "credentials"}-${error ?? ""}-${authRevision}`}
           onSignedIn={async () => {
             setMethodMessage("");
-            setResetToken(null);
-            setLinkMessage("");
             await refresh();
+            router.replace("/");
           }}
           resetToken={resetToken}
         />

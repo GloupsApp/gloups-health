@@ -1,12 +1,12 @@
 {
   "extends": "@gloups/typescript-config/expo.json",
   "include": [
-    "index.ts",
-    "plugins/**/*.ts",
+    "app.config.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     "eslint.config.mts",
-    "oxlint.config.mts"
+    "oxlint.config.mts",
+    "plugins/**/*.ts"
   ],
   "compilerOptions": {
     "paths": {

@@ -56,6 +56,7 @@ export const startHarness = async ({
   providers = false,
   apiPort = 0,
   mailPort = 0,
+  trustCloudflareProxy = false,
 } = {}) => {
   const name = `gloups-glo5-integration-${randomUUID()}`;
   const password = randomBytes(24).toString("hex");
@@ -147,6 +148,7 @@ export const startHarness = async ({
 
     const dbPort = published.split(":").at(-1);
     const port = apiPort || (await freePort());
+    const metricsPort = await freePort();
     const url = `http://127.0.0.1:${port}`;
 
     const environment: NodeJS.ProcessEnv = {
@@ -157,8 +159,10 @@ export const startHarness = async ({
       DATABASE_URL: `postgresql://gloups:${password}@127.0.0.1:${dbPort}/gloups_glo5`,
       EMAIL_DELIVERY_TOKEN: token,
       EMAIL_DELIVERY_URL: sink.url,
+      METRICS_PORT: String(metricsPort),
       NODE_ENV: "test",
       PORT: String(port),
+      TRUST_CLOUDFLARE_PROXY: String(trustCloudflareProxy ?? false),
     };
 
     if (providers) {
@@ -200,6 +204,7 @@ export const startHarness = async ({
       close,
       diagnostics: () => diagnostics,
       mailToken: token,
+      metricsUrl: `http://127.0.0.1:${metricsPort}`,
       restartApi: async () => {
         await stopApi();
         await startApi();
@@ -208,6 +213,14 @@ export const startHarness = async ({
         await execute("docker", ["restart", name]);
         await waitFor(async () => (await sql("SELECT 1")) === "1");
         await waitFor(async () => (await fetch(`${url}/healthz`)).ok);
+      },
+      setDatabaseAvailable: async (available: boolean) => {
+        await execute("docker", [available ? "start" : "stop", name]);
+
+        if (available) {
+          await waitFor(async () => (await sql("SELECT 1")) === "1");
+          await waitFor(async () => (await fetch(`${url}/healthz`)).ok);
+        }
       },
       sink,
       sql,

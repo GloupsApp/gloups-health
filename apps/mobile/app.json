@@ -3,11 +3,20 @@
     "name": "Gloups",
     "slug": "gloups-health",
     "scheme": "gloups-health",
-    "ios": { "bundleIdentifier": "health.gloups.mobile" },
-    "android": { "package": "health.gloups.mobile" },
-    "plugins": ["expo-secure-store", "./plugins/with-android-dev-support.ts"],
+    "ios": {
+      "bundleIdentifier": "health.gloups.mobile"
+    },
+    "android": {
+      "package": "health.gloups.mobile"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-router",
+      "expo-status-bar",
+      "@react-native-community/datetimepicker",
+      "./plugins/with-android-dev-support.ts"
+    ],
     "version": "0.0.0",
-    "platforms": ["ios", "android"],
     "userInterfaceStyle": "automatic"
   }
 }

@@ -1,6 +1,7 @@
 # Dependencies, builds and native output
 node_modules/
 dist/
+dist-storybook/
 build/
 target/
 coverage/
@@ -13,6 +14,7 @@ __pycache__/
 *.py[cod]
 apps/mobile/ios/
 apps/mobile/android/
+apps/mobile/.rnstorybook/storybook.requires.ts
 
 # Runtime logs and tool caches
 *.log
@@ -40,6 +42,7 @@ Thumbs.db
 # Secrets, health data and signing material
 .env*
 !.env.example
+!.env.*.example
 *.sqlite
 *.sqlite-*
 *.db

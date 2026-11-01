@@ -3,11 +3,12 @@
   "compilerOptions": {
     "paths": {
       "@api/*": ["./src/*"],
-      "@api-test/*": ["./test/*"],
       "@accounts/*": ["./src/modules/iam/accounts/*"],
       "@authentication/*": ["./src/modules/iam/authentication/*"],
-      "@iam/*": ["./src/modules/iam/*"],
-      "@database/*": ["./src/database/*"]
+      "@database/*": ["./src/database/*"],
+      "@observability/*": ["./src/modules/observability/*"],
+      "@api-test/*": ["./test/*"],
+      "@iam/*": ["./src/modules/iam/*"]
     }
   },
   "include": [
