@@ -17,6 +17,15 @@
       "persistent": true,
       "env": ["EXPO_PUBLIC_API_URL"]
     },
+    "storybook": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
+    "storybook:build": {
+      "dependsOn": ["^build", "typecheck"],
+      "outputs": ["dist-storybook/**"]
+    },
     "preview": {
       "cache": false,
       "persistent": true

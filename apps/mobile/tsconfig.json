@@ -1,7 +1,7 @@
 {
   "extends": "@gloups/typescript-config/expo.json",
   "include": [
-    "index.ts",
+    "app.config.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     "eslint.config.mts",

@@ -1,7 +1,7 @@
 import { passwordPolicy } from "@gloups/contracts";
-import { colors, Heading } from "@gloups/ui";
+import { Button, colors, Heading } from "@gloups/ui";
 import { useState } from "react";
-import { Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import { performAuthAction } from "./auth-actions";
 import type { AuthMode } from "./auth-actions";
@@ -150,30 +150,37 @@ export const AuthScreen = ({
         </Text>
       )}
       <Button
-        disabled={busy}
+        colorScheme="light"
+        label={actions[mode]}
+        loading={busy}
         onPress={() => {
           void submit();
         }}
-        title={busy ? "Please wait…" : actions[mode]}
       />
       {mode === "sign-in" ? (
         <>
           <Button
+            colorScheme="light"
             disabled={busy}
+            label="Create an account"
             onPress={() => changeMode("sign-up")}
-            title="Create an account"
+            variant="secondary"
           />
           <Button
+            colorScheme="light"
             disabled={busy}
+            label="Forgot password?"
             onPress={() => changeMode("recover")}
-            title="Forgot password?"
+            variant="tertiary"
           />
         </>
       ) : (
         <Button
+          colorScheme="light"
           disabled={busy}
+          label="Back to sign in"
           onPress={() => changeMode("sign-in")}
-          title="Back to sign in"
+          variant="tertiary"
         />
       )}
     </View>
