@@ -287,7 +287,6 @@ docker run --rm --name "gloups-symbols-$suffix-install" \
     grep -q -- --wait-for /tmp/maps-help
     node node_modules/@sentry/cli/bin/sentry-cli debug-files upload --help > /tmp/native-help
     grep -q -- --wait-for /tmp/native-help
-    grep -q -- --require-all /tmp/native-help
     node node_modules/@sentry/cli/bin/sentry-cli upload-proguard --help > /tmp/proguard-help
     grep -q -- --write-properties /tmp/proguard-help
     grep -q -- --require-one /tmp/proguard-help

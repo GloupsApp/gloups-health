@@ -90,7 +90,8 @@ build overwrites; never upload it while a build is running.
 The helper transfers approved artifacts to a private VM job and runs the
 validated uploader there with server-only credentials. It validates the release
 manifest and map debug IDs, uploads symbols and compares R8 UUID metadata when
-obfuscation is enabled. Native/source context
+obfuscation is enabled. It succeeds only after the expected native identifiers
+and exact R8 mapping appear in the private service's API. Native/source context
 uploads are disabled. Keep artifacts with the matching release archive; never
 publish the symbol directory with the app. A release is observable only
 after a synthetic JavaScript error and native crash are ingested and resolve to

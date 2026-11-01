@@ -30,7 +30,7 @@
   "submit": {
     "production": {
       "android": {
-        "releaseStatus": "draft",
+        "releaseStatus": "completed",
         "track": "internal"
       },
       "ios": {

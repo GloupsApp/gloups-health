@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
   cpSync,
@@ -81,14 +82,28 @@ if (platform === "android") {
     nodePath.resolve(archive, "index.android.bundle")
   );
 
-  const nativeSymbols = nodePath.resolve(
+  // bundleRelease embeds these files in the AAB without assembling the APK ZIP.
+  const nativeMetadata = nodePath.resolve(
     build,
-    "outputs/native-debug-symbols/release/native-debug-symbols.zip"
+    "intermediates/native_debug_metadata/release/extractReleaseNativeDebugMetadata/out"
   );
 
-  copyFileSync(
-    nativeSymbols,
-    nodePath.resolve(archive, "native-debug-symbols.zip")
+  if (pathsWithin(nativeMetadata, [".so.dbg"]).length === 0) {
+    throw new Error(
+      "The Android release produced no full native debug symbols"
+    );
+  }
+
+  execFileSync(
+    "jar",
+    [
+      "cMf",
+      nodePath.resolve(archive, "native-debug-symbols.zip"),
+      "-C",
+      nativeMetadata,
+      ".",
+    ],
+    { stdio: "inherit" }
   );
 
   const mapping = nodePath.resolve(

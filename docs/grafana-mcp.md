@@ -100,6 +100,11 @@ ssh -N -L 3000:127.0.0.1:3000 \
 
 ## Verify and troubleshoot
 
+Reconnect an existing MCP client after a tunnel or server reload if it reports
+`Transport closed` or retains the previous tool list. Each connection starts its
+own SSH process; a fresh connection loads the current read-only log and trace
+tools. This client-session failure is separate from datasource health.
+
 In an MCP-enabled chat, ask the assistant to list Grafana datasources, find the
 Gloups overview dashboard, and query `gloups_api_database_ready` through the
 Prometheus datasource. These checks exercise the tunnel, authentication,

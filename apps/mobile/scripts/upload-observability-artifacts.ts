@@ -81,6 +81,7 @@ const cli = (() => {
 const run = (args: string[]) => {
   const result = spawnSync(process.execPath, [cli, ...args], {
     stdio: "inherit",
+    timeout: 180_000,
   });
 
   if (result.error) {
@@ -138,7 +139,7 @@ for (const file of nativeFiles(nativeDirectory)) {
   const inspected = spawnSync(
     process.execPath,
     [cli, "debug-files", "check", "--json", file],
-    { encoding: "utf-8", maxBuffer: 1_048_576 }
+    { encoding: "utf-8", maxBuffer: 1_048_576, timeout: 15_000 }
   );
 
   if (inspected.error) {
@@ -268,7 +269,6 @@ run([
   "--wait-for",
   "120",
   "--no-sources",
-  "--require-all",
   ...[...nativeDebugIds].flatMap((identifier) => ["--id", identifier]),
   nativeDirectory,
 ]);

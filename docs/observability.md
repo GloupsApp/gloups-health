@@ -253,8 +253,8 @@ The [production build profile](../apps/mobile/eas.json) keeps signing and build
 numbering on EAS. This checkout remains the account slice described above;
 the app identity does not imply that older product features are present here.
 
-The submit profile reuses the existing TestFlight app and Android internal draft
-track. These destinations keep the release available for testing through the
+The submit profile reuses the existing TestFlight app and Android internal
+testing track. These destinations keep the release available for testing through the
 established store accounts. The iOS configuration declares the current app's use
 of operating-system encryption; reassess it before introducing custom encryption,
 following [Apple's guidance](https://developer.apple.com/documentation/Security/complying-with-encryption-export-regulations).
