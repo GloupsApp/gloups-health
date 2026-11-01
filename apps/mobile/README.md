@@ -38,6 +38,18 @@ Set `EXPO_PUBLIC_RELEASE` to the immutable release/build identifier when buildin
 an app. Set `EXPO_PUBLIC_TELEMETRY_ENABLED=false` to disable operational events.
 Development builds do not send operational telemetry.
 
+Direct screen analytics uses the pinned PostHog React Native SDK. Configure
+`EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN` and `EXPO_PUBLIC_POSTHOG_HOST` in the ignored
+local environment or EAS production environment before building. The SDK emits
+only fixed screen labels with a fresh event UUID identity; it captures no screen
+content, account identity, session/device identifiers, replay, flags, push or
+errors. Its bounded queue stays in memory, and development builds do not send
+screen events. Operational reports still use the API, so SDK screen counts and
+account-operation outcomes have separate capture sources. See the
+[PostHog runbook](../../docs/posthog.md#direct-react-native-screen-analytics).
+The SDK's Expo peer modules require rebuilt native apps; no optional PostHog
+native plugin is installed.
+
 Native crash reporting uses the pinned Sentry SDK with the self-hosted GlitchTip
 service. Set `EXPO_PUBLIC_CRASH_DSN` to the public-key HTTPS DSN for the mobile
 project before prebuilding and compiling the native app. The DSN is a public

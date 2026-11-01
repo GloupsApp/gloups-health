@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "scope": "Direct React Native SDK for explicit anonymous screen views; existing operation telemetry and Grafana paths remain independent.",
+  "dependencies": {
+    "posthog-react-native": "4.85.1",
+    "expo-application": "58.1.2",
+    "expo-device": "58.0.5",
+    "expo-file-system": "58.0.13",
+    "expo-localization": "58.0.5"
+  },
+  "configuration": {
+    "localIgnoredEnvMode": "0600",
+    "easProject": "3cbdf5b7-46f6-4c69-986f-954881b80635",
+    "easProductionVariables": [
+      "EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN",
+      "EXPO_PUBLIC_POSTHOG_HOST"
+    ],
+    "host": "https://eu.i.posthog.com",
+    "secretsInSource": false,
+    "expoLocalizationPluginConfigured": true
+  },
+  "capture": {
+    "event": "$screen",
+    "analyticsSource": "react-native",
+    "labels": ["account", "verified", "reset-password", "auth-complete"],
+    "distinctId": "Each event UUID, reconstructed after SDK enrichment. No stable device or account identity exported.",
+    "personProfiles": false,
+    "geoip": false,
+    "cookies": "omit",
+    "storage": "memory",
+    "queueCapacity": 100,
+    "batchSize": 20,
+    "flushIntervalMs": 10000,
+    "operationalMobileEventSource": "Existing API bridge only; direct SDK rejects MOBILE_EVENT.",
+    "excluded": [
+      "account identifiers",
+      "device/session identifiers",
+      "screen content",
+      "raw URLs/query/callback values",
+      "arbitrary properties",
+      "replay",
+      "automatic lifecycle events",
+      "error/crash hooks",
+      "logs",
+      "push",
+      "feature flags",
+      "surveys"
+    ]
+  },
+  "verification": {
+    "frozenLockfile": "passed",
+    "formatLintFrameworkChecks": "passed",
+    "typecheck": "passed",
+    "mobileUnitTests": {
+      "sharedPackagePassed": 13,
+      "appPassed": 24
+    },
+    "realSDKWirePrivacyTest": "passed in isolated native-shim process with synthetic local collector",
+    "routeBoundaryTests": "passed for static labels, unknown paths and private callback values",
+    "iosAndroidMetroExports": "passed",
+    "dependencySecurityTestsPassed": 8,
+    "bunAudit": "no advisories",
+    "nativePrebuild": "passed on isolated canary apps; new Expo peers resolve, no optional PostHog native plugin",
+    "nativeReleaseBuilds": "in progress",
+    "independentPrivacyReview": "passed; app exposes safe flush only and preserves existing global fetch/Sentry handlers"
+  },
+  "compatibility": {
+    "expoInstallCheck": "All newly added peers match Expo58; existing @sentry/react-native8.33.0 differs from Expo expected~8.28.0. This pin and its previously verified crash callbacks are unchanged."
+  },
+  "release": {
+    "distributedAppsUpdated": false,
+    "requirement": "A new native application release is required. Existing distributed builds continue API-forwarded operation telemetry.",
+    "appStoreSubmissionPerformed": false
+  },
+  "grafanaOperatorAnalyticsEnabled": false,
+  "references": [
+    "https://posthog.com/docs/libraries/react-native",
+    "https://github.com/GloupsApp/gloups-health/blob/codex/posthog-fullstack-context/docs/posthog.md"
+  ]
+}

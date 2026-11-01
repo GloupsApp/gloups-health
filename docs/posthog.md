@@ -1,7 +1,7 @@
 # PostHog and Grafana context
 
 Gloups uses PostHog for anonymous operation outcomes across the active Expo
-account slice and NestJS API. Grafana remains the operational evidence source:
+account slice and NestJS API, plus direct mobile screen counts. Grafana remains the operational evidence source:
 Prometheus for counters and latency, Loki for sanitized logs, Tempo for server
 and PostgreSQL traces, and GlitchTip for mobile crash diagnostics and symbols.
 
@@ -15,7 +15,8 @@ not implemented journeys; their absence is not an instrumentation regression.
 ```mermaid
 flowchart LR
   Expo[Expo account journeys] -->|bounded anonymous batches| API[NestJS observability]
-  API -->|explicit allowlisted events| PH[PostHog EU]
+  Expo -->|allowlisted screen events via React Native SDK| PH[PostHog EU]
+  API -->|explicit allowlisted events| PH
   API -->|safe wide events| Loki[Loki]
   API -->|HTTP and PostgreSQL spans| Tempo[Tempo]
   API -->|counters and histograms| Prometheus[Prometheus]
@@ -26,12 +27,55 @@ flowchart LR
 ```
 
 The API owns one `posthog-node` client per Nest application. Accepted mobile
-events reuse the existing first-party delivery, admission limits and schemas;
-no additional mobile SDK or native rebuild is needed. Automatic request context,
-exception capture, replay and client autocapture are not enabled by this adapter.
+operation events reuse the existing first-party delivery, admission limits and
+schemas. Direct screen events use a separate `posthog-react-native` client in
+the app; its Expo peers require rebuilt iOS and Android applications. Automatic
+request context, exception capture, replay and client autocapture remain disabled.
 Unknown fields are stripped before export, GeoIP is disabled, and every event
 sets `$process_person_profile: false` with an anonymous UUID distinct ID.
 No account identity is sent to PostHog.
+
+### Direct React Native screen analytics
+
+The Expo app uses `posthog-react-native` directly, without a provider or automatic
+navigation capture. Expo Router segments map to four authored labels: `account`,
+`verified`, `reset-password` and `auth-complete`. Dynamic callback attempts, query
+parameters, screen text, account state and unknown routes are never event data.
+
+The direct SDK emits only `$screen` events with `analytics_source=react-native`.
+Existing `MOBILE_EVENT` reports continue through the API for Grafana and PostHog
+operation evidence. Each stream has one capture source; screen views and operation
+outcomes are different populations and must not be added together.
+
+`before_send` cannot replace the React Native SDK's top-level identity. The
+private adapter therefore reconstructs the queued envelope after SDK enrichment:
+the event's UUID becomes its distinct ID, and only the fixed screen label,
+environment, platform, release and SDK metadata survive. Person profiles and
+GeoIP are disabled. SDK-generated device/session identities, app/device metadata,
+URL parameters, push tokens, arbitrary properties and credentials are excluded.
+The SDK transport omits cookies and cannot call flag, remote-config or survey
+endpoints. It does not patch global fetch or the existing Sentry error handlers.
+
+Screen analytics is disabled in development and when its configuration pair is
+absent or invalid. Its queue is bounded and stays in memory, so unsent screen
+events are lost on process termination. It flushes through the SDK's background
+lifecycle; failures cannot interrupt navigation. This stream does not establish
+people, sessions, retention or an account-level journey.
+
+Configure both public build variables in ignored `apps/mobile/.env.local` or
+the EAS production environment:
+
+| Variable                            | Value                                                          |
+| ----------------------------------- | -------------------------------------------------------------- |
+| `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN` | Gloups project ingestion token                                 |
+| `EXPO_PUBLIC_POSTHOG_HOST`          | Project ingestion origin, currently `https://eu.i.posthog.com` |
+
+These are ingestion configuration, not personal API keys. Keep real values out
+of source. Existing distributed mobile builds gain direct SDK capture only
+after a new native release. The optional PostHog native plugin, replay, native
+crash capture, flags, surveys, push, logs and automatic lifecycle events are not
+enabled. Existing GlitchTip diagnostics and first-party operation delivery remain
+independent.
 
 ### Comparison with the NestJS guide
 
@@ -118,6 +162,9 @@ Open [Gloups fullstack observability](https://eu.posthog.com/project/313011/dash
 Grafana requires the private SSH forward described in
 [Grafana MCP setup](grafana-mcp.md). Agents use the read-only `grafana` MCP server;
 Grafana does not need a public endpoint or a token copied into PostHog.
+Grafana's separate [UI usage forwarding](https://posthog.com/docs/libraries/grafana)
+is disabled. It measures operator activity; the configured scope remains product
+observability, with no additional operator identity collection.
 
 1. Find a PostHog operation failure by environment, operation, platform and release.
 2. Copy its `request_id` (or mobile `related_request_id`).
