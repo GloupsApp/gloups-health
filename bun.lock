@@ -83,6 +83,7 @@
         "@better-auth/expo": "1.7.14",
         "@expo/ui": "58.0.26",
         "@gloups/contracts": "workspace:*",
+        "@gloups/mobile-observability": "workspace:*",
         "@gloups/ui": "workspace:*",
         "@gorhom/bottom-sheet": "5.2.14",
         "@react-native-community/datetimepicker": "9.2.1",
@@ -137,6 +138,40 @@
         "@hey-api/openapi-ts": "0.99.0",
         "vite-plus": "1.4.0",
       },
+    },
+    "packages/mobile-observability": {
+      "name": "@gloups/mobile-observability",
+      "version": "0.0.0",
+      "bin": {
+        "gloups-observability-stage": "./scripts/stage-observability-artifacts.ts",
+        "gloups-observability-upload": "./scripts/upload-observability-artifacts.ts",
+      },
+      "dependencies": {
+        "@gloups/contracts": "workspace:*",
+        "zod": "4.6.7",
+      },
+      "devDependencies": {
+        "@gloups/typescript-config": "workspace:*",
+        "@gloups/ultracite-config": "workspace:*",
+        "@sentry/react-native": "8.33.0",
+        "@types/bun": "1.4.4",
+        "@types/react": "19.3.0",
+        "expo": "58.0.22",
+        "react": "19.3.0",
+        "react-native": "0.88.1",
+        "tsc-alias": "1.9.9",
+        "typescript": "6.0.3",
+        "vite-plus": "1.4.0",
+      },
+      "peerDependencies": {
+        "@sentry/react-native": "8.33.0",
+        "expo": "58.0.22",
+        "react": "19.3.0",
+        "react-native": "0.88.1",
+      },
+      "optionalPeers": [
+        "expo",
+      ],
     },
     "packages/typescript-config": {
       "name": "@gloups/typescript-config",
@@ -755,6 +790,8 @@
     "@gloups/docs": ["@gloups/docs@workspace:apps/docs"],
 
     "@gloups/mobile": ["@gloups/mobile@workspace:apps/mobile"],
+
+    "@gloups/mobile-observability": ["@gloups/mobile-observability@workspace:packages/mobile-observability"],
 
     "@gloups/typescript-config": ["@gloups/typescript-config@workspace:packages/typescript-config"],
 

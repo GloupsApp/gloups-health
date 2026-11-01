@@ -67,6 +67,111 @@ These are controlled acceptance results and low-traffic snapshots. They do not
 establish the proposed service objectives below. Synthetic crash notifications
 remain visible for their current UTC hour.
 
+## Package extraction verification
+
+The [package canary evidence](research/2026-11-01-mobile-observability-package-canaries.json)
+records five passing checks from local Release builds after extracting
+`@gloups/mobile-observability`: JavaScript and Swift on an iOS simulator, and
+JavaScript, Kotlin/R8 and a genuine NDK SIGSEGV on an Android emulator. Native
+process termination and app relaunch were observed. Each report resolved to its
+expected source, using the matching private source maps and native/R8 inventory.
+Both bundles contained all nine package source files with content matching the
+tested working tree snapshot; canary hooks lived in isolated fixtures.
+
+Stored runtime data excluded the synthetic private values, arbitrary contexts,
+exception messages, frame locals and thread names. Uploaded JavaScript source
+snippets contain the synthetic constants and were checked separately. The
+backend recorded five new reports with no pending or failed crash tasks. Exact
+event IDs, binary hashes, symbol identifiers and verification limits are in the
+evidence. The temporary canary apps were removed and the test devices stopped
+without erasing device data or resetting keychains.
+
+## Faro React Native evaluation, November 1 2026
+
+Faro can replace much of the generic mobile instrumentation, but it cannot
+replace the complete current implementation through package configuration alone.
+Keep the current runtime until a migration proves equivalent privacy, delivery,
+crash coverage and symbolication. The
+[evaluation evidence](research/2026-11-01-faro-evaluation.json) records the
+published packages inspected and the limits of the checks. This evaluation did
+not change the app or provision a collector.
+
+The published versions reviewed were `@grafana/faro-react-native@1.5.0` and
+`@grafana/faro-react-native-tracing@2.0.4`. Grafana's
+[mobile setup guide](https://grafana.com/docs/grafana-cloud/observe-and-act/monitor-applications/frontend-observability/mobile/react-native/)
+describes a Grafana Cloud mobile application with its own collector endpoint.
+The service is in private preview with best-effort support and possible breaking
+changes. The SDK's public availability does not establish access to that service.
+
+| Current responsibility                                      | Faro replacement                                                          | Work that remains                                                                                        |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| JavaScript error hooks and Router render errors             | Error instrumentation and error boundary/API                              | Preserve Router recovery and sanitize exceptions and metadata                                            |
+| JavaScript first-frame startup and foreground loop delay    | Native startup, optional frame monitoring and Android ANR instrumentation | Define new measurement semantics; native frames and ANRs do not equal JavaScript loop lag                |
+| Allowlisted HTTP operation, status, duration and request ID | Automatic fetch/XHR instrumentation; optional tracing package             | Remove raw URLs and error messages; preserve bounded operations, cancellation and request-ID correlation |
+| Completed account journeys                                  | Custom Faro events and measurements                                       | Keep explicit account-ready, retired-session, cancellation and local/remote sign-out outcomes            |
+| Bounded queue, retries and loss count                       | Fetch batching and optional persistent offline transport                  | Resolve the delivery differences below and preserve loss visibility                                      |
+| JavaScript and native crash reporting                       | Optional native crash instrumentation and source-map support              | Validate release crashes, native symbols, early startup and supported Android versions                   |
+| Private symbol staging and upload                           | Companion Metro/CLI/native symbol tooling                                 | Adapt the exact-build artifact workflow; keep upload credentials on the private server                   |
+| Anonymous mobile Prometheus metrics and safe Loki events    | Faro collector and downstream queries                                     | Migrate ingestion, dashboards and alerts before removing the API endpoint                                |
+
+Three implementation details prevent a direct replacement:
+
+- **Privacy and credentials:** the
+  [published configuration builder](https://unpkg.com/@grafana/faro-react-native@1.5.0/src/config/makeRNConfig.ts)
+  always adds a fetch transport; custom transports are appended. It supplies no
+  request options to that transport, whose default request omits an explicit
+  `credentials: "omit"`. This does not prove a cookie was sent, but it does not
+  preserve our explicit cookie exclusion. Defaults also capture console output,
+  HTTP URLs and error text, and collect a persistent installation ID and device
+  metadata. A replacement still needs an allowlist for payloads and metadata,
+  disabled console capture, and transport configuration or upstream changes.
+- **Ordinary event delivery:** the
+  [published fetch transport](https://unpkg.com/@grafana/faro-react-native@1.5.0/src/transports/fetch/transport.ts)
+  reports rejection through `sendWithResult`, while `send` resolves without
+  exposing that outcome. The
+  [offline replay implementation](https://unpkg.com/@grafana/faro-react-native@1.5.0/src/transports/offline/transport.ts)
+  treats a resolved `send` as success. An isolated probe of the published
+  compiled classes, with storage, connectivity, core dependencies and networking
+  mocked, removed one cached event after an HTTP 503 replay. Sending during 429
+  backoff also skipped the event. These paths do not preserve our bounded retry
+  and drop-accounting behavior. Recovered native crashes have a separate
+  acceptance/acknowledgement path and are not covered by this loss finding.
+- **Crash and backend parity:** the
+  [Android crash reporter](https://unpkg.com/@grafana/faro-react-native@1.5.0/android/src/main/java/com/grafana/faro/reactnative/FaroCrashReporter.kt)
+  returns no recovered reports below Android 11/API 30. Native symbolication is
+  supported in Faro's design, including iOS and Android frames; its backend,
+  build identity and symbol tools still need to replace our verified
+  GlitchTip/Sentry pipeline. Neither `/api/telemetry/mobile` nor the Sentry crash
+  DSN accepts the Faro protocol. The SDK alone does not provide that backend.
+
+Self-hosting remains an option:
+[Alloy's Faro receiver](https://grafana.com/docs/alloy/latest/reference/components/faro/faro.receiver/)
+accepts Faro data and forwards logs and traces. It is a separate ingestion path,
+not the Grafana Cloud Frontend Observability application. Using it would require
+public ingress, downstream processing and queries, plus proof that Hermes and
+native symbolication work with the selected backend. Existing
+`gloups_mobile_*` Prometheus series would need replacement queries or a deliberate
+conversion pipeline.
+
+The app uses Expo 58 and React Native 0.88.1. Faro's peer ranges include these
+versions, but its iOS podspec uses a legacy native module and disables New
+Architecture compilation for that pod. Expo 55 and later
+[require the New Architecture](https://docs.expo.dev/guides/new-architecture/).
+React Native retains an interoperability layer, so this is an unverified build
+and runtime requirement, not proof that Faro is incompatible. No native build
+or device canary was run for this evaluation.
+
+A useful next migration would keep a small typed facade for journey outcomes,
+HTTP operation mapping and privacy, while moving generic instrumentation to
+Faro. Before deleting existing code, select Cloud or self-hosted ingestion,
+resolve cookie exclusion and event delivery, build both platforms, verify
+synthetic JavaScript/Swift/Kotlin/NDK failures against exact release artifacts,
+check stored payloads for synthetic secrets, and replace the mobile dashboard
+queries. Run the new startup/frame measurements alongside the existing ones
+before changing their definitions in dashboards. A hybrid with Sentry retained
+for native crashes can reduce runtime code, but retains the current native
+privacy and artifact tooling.
+
 ## Signal paths and ownership
 
 ```mermaid
@@ -94,7 +199,10 @@ flowchart TD
 observability VM, collectors, exporters, private gateways, retention, provisioned
 dashboards, alert rules, and Cloudflare routing. This repository owns API and
 mobile instrumentation, public telemetry schemas, native crash sanitization,
-release artifacts, and the read-only Grafana MCP launcher.
+release artifacts, and the read-only Grafana MCP launcher. The reusable mobile
+runtime, Expo privacy plugin and artifact tools live in
+[`@gloups/mobile-observability`](../packages/mobile-observability/README.md);
+`apps/mobile` supplies build configuration and account journey call sites.
 
 Prometheus and Grafana remain native services on `srv1`. The application and its
 database remain in their dedicated Linux VM. Telemetry storage runs in a

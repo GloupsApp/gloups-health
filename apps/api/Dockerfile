@@ -14,6 +14,7 @@ COPY apps/api/package.json ./apps/api/package.json
 COPY apps/docs/package.json ./apps/docs/package.json
 COPY apps/mobile/package.json ./apps/mobile/package.json
 COPY packages/contracts/package.json ./packages/contracts/package.json
+COPY packages/mobile-observability/package.json ./packages/mobile-observability/package.json
 COPY packages/typescript-config/package.json ./packages/typescript-config/package.json
 COPY packages/ui/package.json ./packages/ui/package.json
 COPY packages/ultracite-config/package.json ./packages/ultracite-config/package.json

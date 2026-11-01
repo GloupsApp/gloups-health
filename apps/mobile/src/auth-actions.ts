@@ -4,6 +4,7 @@ import {
   passwordSchema,
   registrationSchema,
 } from "@gloups/contracts";
+import { telemetryNow } from "@gloups/mobile-observability";
 
 import {
   authClient,
@@ -12,7 +13,6 @@ import {
 } from "./auth-client";
 import type { SocialProvider } from "./auth-client";
 import { telemetry, telemetryOutcome } from "./telemetry";
-import { telemetryNow } from "./telemetry-clock";
 
 export type AuthMode = "sign-in" | "sign-up" | "verify" | "recover" | "reset";
 

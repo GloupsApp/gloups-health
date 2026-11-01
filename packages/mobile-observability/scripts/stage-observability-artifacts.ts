@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
@@ -14,7 +15,7 @@ import nodePath from "node:path";
 
 import { z } from "zod";
 
-const appRoot = nodePath.resolve(import.meta.dirname, "..");
+const appRoot = nodePath.resolve(z.string().min(1).parse(process.argv[2]));
 
 const platform = z
   .enum(["ios", "android"])

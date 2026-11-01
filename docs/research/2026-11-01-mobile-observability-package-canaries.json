@@ -1,0 +1,239 @@
+{
+  "date": "2026-11-01",
+  "status": "passed",
+  "verifiedAtUtc": "2026-11-01T19:31:08.746000+00:00",
+  "scope": "Five synthetic canary checks on rebuilt Release apps using the extracted mobile observability package; iOS simulator and Android emulator, not physical hardware.",
+  "source": {
+    "baseRevision": "80741c3e48a751b983033c2412ae713e3fd96d0d",
+    "workingTreeChangesIncluded": true,
+    "snapshotSha256": "1fbd0b3abbe030ae477625e0840721aeaa4b73e0db8584bd969236d8e2f368fd",
+    "snapshotFileCount": 109,
+    "manifestScope": [
+      "apps/mobile",
+      "packages/mobile-observability",
+      "packages/contracts",
+      "package.json",
+      "bun.lock",
+      "tools/vite-tasks.ts"
+    ],
+    "manifestAlgorithm": "SHA256 of canonical JSON sorted path/sha256 pairs for existing nonignored tracked and untracked files in scope; JSON keys sorted and separators comma/colon without spaces.",
+    "sourceFilesUnchangedDuringRun": true,
+    "bundledPackageSourceFilesPerPlatform": 9,
+    "bundledSourcesMatchSnapshotOnBothPlatforms": true,
+    "packageSourceSha256": {
+      "crash-privacy.ts": "c3c23b7a6c2f5a5b0226ff9dbb700de5c8a8beb637338563281fe8a7c53b3c45",
+      "crash-reporting.ts": "823cf0fc4f322a1693185a3122d85d50bec4b6c6d3b860128bcbae8dd07eb79b",
+      "index.ts": "e865674a95e34de11f27e59b9c12808f58951e45e3d82c3e1b76e9f05e01262d",
+      "mobile-release.ts": "13fd5faa2f7677201fff40b53a40b43f727abbe474276a16db13ce1d4c54be49",
+      "telemetry-clock.ts": "9f7d1d132523820a4583532c9c7533dbb753e1d3caebf18976592ab698c9681e",
+      "telemetry-fetch.ts": "e29d065ac7f10e6e93b086e59ce7fd7848bd08526e66e49c58e0af2511e05c78",
+      "telemetry-outcome.ts": "eb6207b12e9865c7d1591244787a1ea23cbef3a4b691c3571ade4ce89be033ff",
+      "telemetry-queue.ts": "363cc395df4cca2a127634774db8c099ea7b56ea82d32ed4f65ba79fc10b7461",
+      "telemetry.ts": "c421ca4c4f0b1dba3d5dd7b8a844f47e5db36e2e3ce604f8447c24e823ae421a"
+    },
+    "appAndPackageResolveSameSentryModule": true,
+    "canaryOnlyHooksInIsolatedFixtures": true
+  },
+  "builds": [
+    {
+      "platform": "ios",
+      "deviceType": "simulator",
+      "deviceOs": "iOS 27.0",
+      "architecture": "arm64",
+      "configuration": "Release",
+      "appId": "app.gloups.health.packagecanary",
+      "release": "gloups-pkg-canary.20261101.ios.1",
+      "appExecutableSha256": "cc4046d7e5137cec0cf976cd55432d9b02e60c2bf58b5309a469766876a8e6ec",
+      "hermesBundleSha256": "44be1d65c6a009dc352f982e82d1f4f46ced5e46a495c7ef1d38371cbb7fd3de",
+      "dwarfSha256": "e6c441703404fc30a36d48bb6321861e591ce659ce19be4e698a6ff2a135fbb2",
+      "sourceMapDebugId": "802f13e8-41e6-403e-8998-b628a15b0946",
+      "nativeDebugIds": ["09f10680-9717-33d1-a04b-4854e13ad6ff"],
+      "sourceMapProcessingComplete": true,
+      "persistedNativeInventoryVerified": true
+    },
+    {
+      "platform": "android",
+      "deviceType": "emulator",
+      "architecture": "arm64-v8a",
+      "configuration": "Release",
+      "r8Enabled": true,
+      "appId": "app.gloups.health.packagecanary",
+      "release": "gloups-pkg-canary.20261101.android.1",
+      "apkSha256": "e29ff05cf1ad5e2dd4676c98864d86e00df18d138f3844e42039400d14df43c8",
+      "aabSha256": "6c634f0d2d3bdc51bc6a632b3fa96db8afd2f17fee6d47f86f638a93b335ec40",
+      "sourceMapDebugId": "e8f658e6-0e4f-40aa-ab3b-ff39aaf2d64b",
+      "nativeDebugIds": [
+        "0e9ee7ab-ab2a-dc7a-a33d-d3b1b7c75b72",
+        "f3a78367-d9a0-7cc6-55a7-4cadc441ed55",
+        "a7f85f82-a913-d27a-2840-a15ceea88e09",
+        "3a9c180f-83f3-07bc-6bc4-5e878fb1ac10",
+        "55f638e4-f14a-6bd8-210a-05412e96c425",
+        "f43a7488-d134-a12b-b071-992a3fb0b7d1",
+        "acaa3e59-968e-42ef-aa7d-48b0ea9b7c79",
+        "bf5e157f-1419-e8e6-2ea3-4a6e770a8fc3",
+        "a4bee1a7-67d9-d722-8d2e-8d8d5afec1b5",
+        "7f7abe8a-4af2-1cf7-340e-0c60235c0aad",
+        "fdbf47b3-709d-826b-3a41-9dc5a8c894d9",
+        "d02f8284-c786-bfce-682b-f3b9655c2d4c",
+        "50420556-49bf-1471-6af2-081a0dac7141",
+        "f10d0da3-232b-a2f6-18df-77e40fb680a9",
+        "580b3fe6-9b82-bcba-af8e-f72890c82a50",
+        "8b575f73-d8fe-a9fd-8aaa-93712cc645d4",
+        "e2fcb614-9624-3155-af6d-eb4122bff134",
+        "a19d3240-9426-ac96-fc2a-111ac47bb2cd"
+      ],
+      "ndkCanaryCodeId": "593eaaac8e96ef42aa7d48b0ea9b7c79a39505e7",
+      "ndkCanaryDebugId": "acaa3e59-968e-42ef-aa7d-48b0ea9b7c79",
+      "proguardUuid": "b389af68-eeea-3db4-93b1-e9c78a6406b0",
+      "packagedAndStagedNativeCodeIdsMatch": true,
+      "sourceMapProcessingComplete": true,
+      "persistedNativeAndR8InventoryVerified": true
+    }
+  ],
+  "canaries": [
+    {
+      "platform": "android",
+      "kind": "ndk-sigsegv",
+      "release": "gloups-pkg-canary.20261101.android.1",
+      "eventId": "e138b70a959e4bc533129c6a5fc80063",
+      "receivedAtUtc": "2026-11-01T19:23:15.508000+00:00",
+      "sourceFrame": {
+        "function": "gloups_observability_ndk_canary",
+        "file": "canary.c",
+        "line": 5
+      },
+      "runtimePrivacyPassed": true,
+      "syntheticMarkerInUploadedSourceContext": false,
+      "nativeProcessTerminationObserved": true,
+      "appRelaunchObserved": true
+    },
+    {
+      "platform": "android",
+      "kind": "kotlin-r8-fatal",
+      "release": "gloups-pkg-canary.20261101.android.1",
+      "eventId": "3bddd3f97d644a4792e3542f151c963f",
+      "receivedAtUtc": "2026-11-01T19:23:02.404000+00:00",
+      "sourceFrame": {
+        "function": "throwSyntheticObservabilityCanary",
+        "file": "MainActivity.kt",
+        "line": 40
+      },
+      "runtimePrivacyPassed": true,
+      "syntheticMarkerInUploadedSourceContext": false,
+      "nativeProcessTerminationObserved": true,
+      "appRelaunchObserved": true
+    },
+    {
+      "platform": "android",
+      "kind": "javascript-error",
+      "release": "gloups-pkg-canary.20261101.android.1",
+      "eventId": "4a936c1d82bb465a869c3bcbe86e2565",
+      "receivedAtUtc": "2026-11-01T19:22:51.913000+00:00",
+      "sourceFrame": {
+        "function": "captureJavaScriptCanary",
+        "file": "observability-package-canary-entry.ts",
+        "line": 12,
+        "column": 31
+      },
+      "runtimePrivacyPassed": true,
+      "syntheticMarkerInUploadedSourceContext": true
+    },
+    {
+      "platform": "ios",
+      "kind": "swift-fatal",
+      "release": "gloups-pkg-canary.20261101.ios.1",
+      "eventId": "ac448b001ecd491a8c99a7f5d56a6f47",
+      "receivedAtUtc": "2026-11-01T19:30:13.334000+00:00",
+      "sourceFrame": {
+        "function": "$s6Gloups24gloupsPackageSwiftCanaryyyF",
+        "file": "AppDelegate.swift",
+        "line": 164
+      },
+      "runtimePrivacyPassed": true,
+      "syntheticMarkerInUploadedSourceContext": false,
+      "nativeProcessTerminationObserved": true,
+      "appRelaunchObserved": true
+    },
+    {
+      "platform": "ios",
+      "kind": "javascript-error",
+      "release": "gloups-pkg-canary.20261101.ios.1",
+      "eventId": "eb5aaffc463d439eb6e09aa4be711df3",
+      "receivedAtUtc": "2026-11-01T19:29:18.644000+00:00",
+      "sourceFrame": {
+        "function": "Sentry.withScope$argument_0",
+        "file": "observability-package-canary-entry.ts",
+        "line": 12,
+        "column": 33
+      },
+      "runtimePrivacyPassed": true,
+      "syntheticMarkerInUploadedSourceContext": true
+    }
+  ],
+  "privacy": {
+    "verificationMethod": "Bounded server-side Django ORM projection of exact Gloups/mobile release events in a read-only transaction; safe diagnostics and booleans only.",
+    "runtimeMarkerScope": "Entire stored event data plus title, transaction, tags and hashes; only context_line/pre_context/post_context removed from actual stacktrace frames.",
+    "allStoredRuntimeMarkerChecksPassed": true,
+    "unredactedUserRequestExtraBreadcrumbsContextsServerNameOrAttachmentFields": false,
+    "frameLocalsExceptionMessagesAndThreadNamesPresent": false,
+    "javascriptUploadedSourceContextContainsSyntheticConstants": true,
+    "sourceContextExplanation": "Synthetic constants appear only in private uploaded JavaScript source snippets, separately from runtime fields; no raw source snippets or event payloads are retained in this evidence.",
+    "privateUploadCredentials": "Stayed inside the server-only isolated helper job; no private token on build workers or workstation."
+  },
+  "backend": {
+    "metricsSource": "Shared read-only Grafana MCP",
+    "datasourceUid": "gloups-prometheus",
+    "query": "{__name__=~\"gloups_crash_worker_.*|gloups_mobile_error_events_current_hour\"}",
+    "baselineCurrentUtcHourErrorCount": 0,
+    "baselineCrashWorkerFailedAndPendingTasks": 0,
+    "verifiedAtUtc": "2026-11-01T19:31:08.746000+00:00",
+    "currentUtcHourErrorCount": 5,
+    "workerMetrics": [
+      {
+        "metric": "gloups_crash_worker_failed_tasks",
+        "queue": "default",
+        "value": 0.0
+      },
+      {
+        "metric": "gloups_crash_worker_failed_tasks",
+        "queue": "ingest",
+        "value": 0.0
+      },
+      {
+        "metric": "gloups_crash_worker_oldest_pending_age_seconds",
+        "queue": "default",
+        "value": 0.0
+      },
+      {
+        "metric": "gloups_crash_worker_oldest_pending_age_seconds",
+        "queue": "ingest",
+        "value": 0.0
+      },
+      {
+        "metric": "gloups_crash_worker_pending_tasks",
+        "queue": "default",
+        "value": 0.0
+      },
+      {
+        "metric": "gloups_crash_worker_pending_tasks",
+        "queue": "ingest",
+        "value": 0.0
+      }
+    ]
+  },
+  "cleanup": {
+    "canaryAppsUninstalled": true,
+    "taskStartedSimulatorAndEmulatorStopped": true,
+    "devicesErasedOrKeychainsReset": false,
+    "existingAppDataPreserved": true,
+    "immutableBinariesSymbolsAndSourceProofsRetainedLocally": true,
+    "storeDistributionOrApplicationDeploymentPerformed": false
+  },
+  "limitations": [
+    "This verifies local Release simulator/emulator builds, not signed store builds on physical phones.",
+    "Processed stored events discard debug_meta; exact native IDs come from the helper verified persisted inventory, paired with readable named canary frames. Per-event foreign-image ownership is not independently reconstructed.",
+    "The backend exposes no independent binary-attachment inventory. Stored attachment fields are empty; no binary attachment count or wire-level absence is claimed.",
+    "Swift Release dSYM attributes gloupsPackageSwiftCanary to its declaration at AppDelegate.swift:164; the adjacent fatalError call is at line165.",
+    "These controlled synthetic results do not establish a service objective or production reliability baseline."
+  ]
+}

@@ -35,7 +35,7 @@ const operations = new Map<string, Operation>(
   } satisfies Record<string, Operation>)
 );
 
-interface ObservedFetchOptions {
+export interface ObservedFetchOptions {
   fetch: TelemetryFetch;
   origin: string;
   record: (

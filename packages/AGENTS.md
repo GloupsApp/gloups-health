@@ -8,6 +8,8 @@ workspace's source or generated internals. Declare internal dependencies with
 
 - [Contracts](contracts/AGENTS.md): schemas, generated SDK, and runtime client.
 - [UI](ui/AGENTS.md): presentation primitives and theme tokens.
+- [Mobile observability](mobile-observability/AGENTS.md): telemetry, crash privacy
+  and release artifact tools.
 - [TypeScript configuration](typescript-config/README.md): compiler presets.
 - [Ultracite configuration](ultracite-config/README.md): lint/format profiles.
 

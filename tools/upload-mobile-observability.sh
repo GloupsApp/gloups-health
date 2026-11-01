@@ -155,14 +155,15 @@ if [[ $upload_check == true ]]; then
   echo 'Local validation passed. No SSH connection or upload was attempted.'
   exit 0
 fi
-for dependency in ssh cloudflared tar; do
+for dependency in node ssh cloudflared tar; do
   if ! command -v "$dependency" >/dev/null 2>&1; then
     echo "Artifact upload requires $dependency in PATH." >&2
     exit 1
   fi
 done
 
-cp "$upload_root/apps/mobile/scripts/upload-observability-artifacts.ts" "$upload_local/uploader.ts"
+upload_uploader=$(node -p 'require.resolve("@gloups/mobile-observability/upload-artifacts", { paths: [process.argv[1]] })' "$upload_root/apps/mobile")
+cp "$upload_uploader" "$upload_local/uploader.ts"
 mkdir "$upload_local/toolchain" "$upload_local/node_modules" "$upload_local/scratch"
 cat > "$upload_local/package.json" <<'JSON'
 {"private":true,"type":"module"}

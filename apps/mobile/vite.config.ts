@@ -7,6 +7,14 @@ import {
   uncachedTask,
 } from "../../tools/vite-tasks";
 
+const buildEnvironment = [
+  "EXPO_NO_DOTENV",
+  "SENTRY_DISABLE_AUTO_UPLOAD",
+  "SENTRY_ORG",
+  "SENTRY_PROJECT",
+  "SENTRY_URL",
+];
+
 export default defineConfig({
   run: {
     tasks: {
@@ -18,10 +26,15 @@ export default defineConfig({
         "EXPO_PUBLIC_API_URL=https://api.example.test bun test ./test",
         ["check-types", ...dependencyBuildTasks]
       ),
-      compile: buildTask("expo export --platform all --source-maps"),
+      compile: buildTask(
+        "expo export --platform all --source-maps",
+        ["dist/**"],
+        buildEnvironment
+      ),
       "export-storybook": buildTask(
         "STORYBOOK_ENABLED=true STORYBOOK_SERVER=false STORYBOOK_DISABLE_TELEMETRY=1 expo export --platform all --output-dir dist-storybook",
-        ["dist-storybook/**"]
+        ["dist-storybook/**"],
+        buildEnvironment
       ),
       serve: uncachedTask("expo start --port 8085"),
       "serve-storybook": uncachedTask(
