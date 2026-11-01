@@ -74,6 +74,9 @@ The SDK queue holds at most 1,000 events, flushes in batches of 20 or every
 10 seconds, and has bounded request retries and shutdown. Export is best effort;
 an unavailable PostHog collector cannot fail an API operation. Delivery is not an
 audit log and may drop events during outages, queue overflow or process death.
+At the shutdown deadline, active HTTP delivery is aborted and further retry
+requests are blocked. Slow or partial collector responses cannot extend that
+deadline or print SDK timeout/response text.
 
 ## Event contract and interpretation
 
@@ -144,14 +147,18 @@ of governed business metrics. No PostHog context-wiki access is required.
 The [setup evidence](research/2026-11-01-posthog-integration.json) records the
 connected project/dashboard, Grafana baseline, three live synthetic test events
 and the production release. API revision
-`f8f8d3f88b19806e72a26034abec2ac2bcb944f5` is deployed. A controlled anonymous
+`27bf4f36c56a528bb3b81a63ff99dbb2a3d41879` is deployed. A controlled anonymous
 HTTP probe and its accepted mobile report appeared in PostHog and Loki with the
 same request ID; the API trace resolved in Tempo with the matching release.
 Post-release checks found 16 healthy targets, database readiness and zero firing
 alerts. This controlled check does not establish production reliability.
+Verification against the NestJS guide also used synthetic client identity
+headers and a private query marker: those values were absent from PostHog,
+while the server-generated request ID still linked the API and mobile reports.
 
 Run `bun run check`, `bun run typecheck`, `bun run check:boundaries`,
-`bun run test:observability`, `bun run test:http` and `bun run api:build`.
+`bun run test:observability`, `bun run test:http`, `bun run test:api` and
+`bun run api:build`.
 The adapter tests use a synthetic local collector and check privacy filtering,
 anonymous correlation, timestamps, error isolation and shutdown delivery.
 

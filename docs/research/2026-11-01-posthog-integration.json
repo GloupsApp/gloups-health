@@ -220,6 +220,145 @@
   },
   "rollout": {
     "productionBridgeDeployed": true,
+    "revision": "27bf4f36c56a528bb3b81a63ff99dbb2a3d41879",
+    "previousRevision": "f8f8d3f88b19806e72a26034abec2ac2bcb944f5",
+    "image": "gloups-api:27bf4f36c56a528bb3b81a63ff99dbb2a3d41879",
+    "imageId": "sha256:0b8f15ce007f333e030cd8dd5aba4edbe38e369ea251b65ba649ec18553bda32",
+    "deploymentCommand": "bun run api:deploy",
+    "readiness": "healthy",
+    "databaseMigrationsAdded": false,
+    "privateEnvironmentPairConfigured": true,
+    "restrictedEnvironmentBackupRetained": true,
+    "logicalDatabaseBackupBeforeDeployment": true,
+    "grafanaInfrastructureMutation": false,
+    "probe": {
+      "timestamp": "2026-11-01T21:40:50.736Z",
+      "requestId": "89bd9f3b-8f34-4f96-9d82-540784adeb78",
+      "apiStatus": 400,
+      "mobileAdmissionStatus": 202,
+      "revision": "27bf4f36c56a528bb3b81a63ff99dbb2a3d41879",
+      "mobileReport": {
+        "name": "http",
+        "operation": "account_refresh",
+        "outcome": "http_4xx",
+        "platform": "ios",
+        "release": "posthog-canary.production.1",
+        "requestId": "89bd9f3b-8f34-4f96-9d82-540784adeb78",
+        "timestamp": "2026-11-01T21:40:50.932Z",
+        "durationMs": 194
+      }
+    },
+    "posthogVerification": {
+      "observedEventNames": ["HTTP_COMPLETED", "MOBILE_EVENT"],
+      "environment": "production",
+      "requestIdMatches": true,
+      "mobileOriginalRequestMatches": true,
+      "mobileUploadContextExcluded": true,
+      "processPersonProfile": false,
+      "geoipDisabled": true
+    },
+    "grafanaVerification": {
+      "capturedAt": "2026-11-01T21:40:58Z",
+      "databaseReady": 1,
+      "healthyTargets": 16,
+      "firingAlerts": 0,
+      "buildRevisionMatches": true,
+      "lokiRequestAndMobileCorrelation": true,
+      "tempoTraceId": "609dc3be95e3f154e7ff2e620790e535",
+      "tempoSpanId": "9dd8b60e9f533caa",
+      "tempoDurationMs": 2.556014,
+      "tempoRoute": "GET /api/me",
+      "tempoStatusCode": 400,
+      "tempoServiceVersionMatches": true
+    },
+    "limits": [
+      "Controlled anonymous HTTP probe: the deliberate unknown account query correctly returned400; accepted mobile evidence describes only that observed HTTP response.",
+      "Synthetic mobile release is posthog-canary.production.1. Request counts include controlled probes and do not establish reliability.",
+      "Release is on the integration branch; main is unchanged."
+    ]
+  },
+  "nestjsGuideVerification": {
+    "guide": "https://posthog.com/docs/libraries/nestjs",
+    "sdk": "posthog-node 5.61.1",
+    "mode": "Explicit sanitized server capture through the native Nest NodeAdapter hook; one client/application, EU ingestion and Nest shutdown lifecycle.",
+    "deliberateDifferences": [
+      "No stock PostHogInterceptor: automatic raw URL/path, user-agent/IP and client identity propagation conflict with the repository privacy policy.",
+      "No PostHog $exception autocapture, stable person/session analytics or PostHog-native span ingestion. Safe API failure categories remain in operational events, mobile crash diagnostics in GlitchTip, and OTel spans in Tempo.",
+      "Guide states Express/Fastify HTTP verification; Gloups native NodeAdapter has its own real application acceptance coverage."
+    ],
+    "freshProductionPrivacyProbe": {
+      "timestamp": "2026-11-01T21:36:23.929Z",
+      "requestId": "3cb06dd5-12fb-4a7f-957b-0d778eaadee7",
+      "apiStatus": 400,
+      "mobileAdmissionStatus": 202,
+      "observedEvents": ["HTTP_COMPLETED", "MOBILE_EVENT"],
+      "normalizedApiRoute": "/api/me",
+      "traceId": "59bd179562ac3c1cc9e9d67e16a2a3da",
+      "clientIdentityHeadersExcluded": true,
+      "excludedMetadata": [
+        "$session_id",
+        "$current_url",
+        "$request_path",
+        "$user_agent",
+        "$ip"
+      ],
+      "processPersonProfile": false,
+      "geoipDisabled": true,
+      "interpretation": "The deliberate unknown account query correctly returned400; the schema-validated mobile HTTP report returned202. Both events used the server request UUID, not synthetic client identity headers. Collector delivery and ingestion were eventually consistent."
+    },
+    "shutdownCorrection": {
+      "problem": "A slow preflush could finish after the deadline, start a second SDK drain with zero budget and print an unstructured timeout message.",
+      "fix": "Client-lifetime transport abort, no retry network after shutdown, rejected response body cancellation, memoized shutdown and suppressed SDK critical timeout output.",
+      "regressions": [
+        "real collector stalls before response headers",
+        "real collector stalls in an HTTP400 response body"
+      ],
+      "deploymentStatus": "Deployed and verified.",
+      "deployedRevision": "27bf4f36c56a528bb3b81a63ff99dbb2a3d41879"
+    },
+    "nativeApplicationAcceptance": {
+      "test": "e2e/api/posthog.e2e.ts",
+      "passed": true,
+      "verified": [
+        "real compiled Nest NodeAdapter application and provider wiring",
+        "concurrent response request IDs paired with independent OTLP trace/span/parent IDs",
+        "SIGTERM drains queued PostHog events and OTel spans",
+        "synthetic URL query, identity headers, baggage and tracestate excluded from collector payloads and logs"
+      ]
+    },
+    "validation": {
+      "apiAcceptancePassed": 41,
+      "observabilityPassed": 24,
+      "httpPassed": 5,
+      "architecturePassed": 48,
+      "checks": "passed",
+      "typecheck": "passed",
+      "finalDockerImageSmoke": "passed",
+      "deployedCodeCI": {
+        "revision": "27bf4f36c56a528bb3b81a63ff99dbb2a3d41879",
+        "verify": "passed",
+        "bunAudit": "passed",
+        "dependencyReview": "passed",
+        "url": "https://github.com/GloupsApp/gloups-health/actions/runs/41353178679"
+      }
+    },
+    "correctedReleaseVerification": {
+      "timestamp": "2026-11-01T21:40:50.736Z",
+      "requestId": "89bd9f3b-8f34-4f96-9d82-540784adeb78",
+      "apiStatus": 400,
+      "mobileAdmissionStatus": 202,
+      "posthogEventNames": ["HTTP_COMPLETED", "MOBILE_EVENT"],
+      "apiReleaseMatches": true,
+      "originalMobileRequestMatches": true,
+      "traceId": "609dc3be95e3f154e7ff2e620790e535",
+      "processPersonProfile": false,
+      "geoipDisabled": true,
+      "clientIdentityAndRawRequestMetadataExcluded": true,
+      "dashboardAndProjectContextUpdated": true
+    }
+  },
+  "initialRollout": {
+    "productionBridgeDeployed": true,
     "revision": "f8f8d3f88b19806e72a26034abec2ac2bcb944f5",
     "previousRevision": "80741c3e48a751b983033c2412ae713e3fd96d0d",
     "image": "gloups-api:f8f8d3f88b19806e72a26034abec2ac2bcb944f5",
@@ -279,62 +418,5 @@
       "Release deployed from the integration branch; main is unchanged."
     ]
   },
-  "nestjsGuideVerification": {
-    "guide": "https://posthog.com/docs/libraries/nestjs",
-    "sdk": "posthog-node 5.61.1",
-    "mode": "Explicit sanitized server capture through the native Nest NodeAdapter hook; one client/application, EU ingestion and Nest shutdown lifecycle.",
-    "deliberateDifferences": [
-      "No stock PostHogInterceptor: automatic raw URL/path, user-agent/IP and client identity propagation conflict with the repository privacy policy.",
-      "No PostHog $exception autocapture, stable person/session analytics or PostHog-native span ingestion. Safe API failure categories remain in operational events, mobile crash diagnostics in GlitchTip, and OTel spans in Tempo.",
-      "Guide states Express/Fastify HTTP verification; Gloups native NodeAdapter has its own real application acceptance coverage."
-    ],
-    "freshProductionPrivacyProbe": {
-      "timestamp": "2026-11-01T21:36:23.929Z",
-      "requestId": "3cb06dd5-12fb-4a7f-957b-0d778eaadee7",
-      "apiStatus": 400,
-      "mobileAdmissionStatus": 202,
-      "observedEvents": ["HTTP_COMPLETED", "MOBILE_EVENT"],
-      "normalizedApiRoute": "/api/me",
-      "traceId": "59bd179562ac3c1cc9e9d67e16a2a3da",
-      "clientIdentityHeadersExcluded": true,
-      "excludedMetadata": [
-        "$session_id",
-        "$current_url",
-        "$request_path",
-        "$user_agent",
-        "$ip"
-      ],
-      "processPersonProfile": false,
-      "geoipDisabled": true,
-      "interpretation": "The deliberate unknown account query correctly returned400; the schema-validated mobile HTTP report returned202. Both events used the server request UUID, not synthetic client identity headers. Collector delivery and ingestion were eventually consistent."
-    },
-    "shutdownCorrection": {
-      "problem": "A slow preflush could finish after the deadline, start a second SDK drain with zero budget and print an unstructured timeout message.",
-      "fix": "Client-lifetime transport abort, no retry network after shutdown, rejected response body cancellation, memoized shutdown and suppressed SDK critical timeout output.",
-      "regressions": [
-        "real collector stalls before response headers",
-        "real collector stalls in an HTTP400 response body"
-      ],
-      "deploymentStatus": "Pending corrected release; current production event capture remains verified."
-    },
-    "nativeApplicationAcceptance": {
-      "test": "e2e/api/posthog.e2e.ts",
-      "passed": true,
-      "verified": [
-        "real compiled Nest NodeAdapter application and provider wiring",
-        "concurrent response request IDs paired with independent OTLP trace/span/parent IDs",
-        "SIGTERM drains queued PostHog events and OTel spans",
-        "synthetic URL query, identity headers, baggage and tracestate excluded from collector payloads and logs"
-      ]
-    },
-    "validation": {
-      "apiAcceptancePassed": 41,
-      "observabilityPassed": 24,
-      "httpPassed": 5,
-      "architecturePassed": 48,
-      "checks": "passed",
-      "typecheck": "passed",
-      "finalDockerImageSmoke": "passed"
-    }
-  }
+  "updatedAt": "2026-11-01T21:43:05.650410+00:00"
 }
