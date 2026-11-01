@@ -14,6 +14,13 @@ inspection, and resource links. Dashboard and alert changes are unavailable.
 The service account token stays on the server; developers do not need a local
 Grafana token or an environment file. Usage reporting is disabled.
 
+The [observability guide](observability.md) covers the provisioned logs and
+traces, interpretation of user outcomes, and the investigation procedure. The
+launcher enables read-only Loki and Tempo tools alongside Prometheus. Loki
+queries are restricted to the safe `service="gloups-api"` stream, six-hour
+windows, 64 MiB of estimated scan, and at most 100 log lines; raw API tools remain
+disabled so they cannot bypass those restrictions.
+
 ## Developer setup
 
 1. Install `cloudflared`, and make `bash`, `git`, `ssh`, and `cloudflared`
@@ -92,6 +99,11 @@ ssh -N -L 3000:127.0.0.1:3000 \
 ```
 
 ## Verify and troubleshoot
+
+Reconnect an existing MCP client after a tunnel or server reload if it reports
+`Transport closed` or retains the previous tool list. Each connection starts its
+own SSH process; a fresh connection loads the current read-only log and trace
+tools. This client-session failure is separate from datasource health.
 
 In an MCP-enabled chat, ask the assistant to list Grafana datasources, find the
 Gloups overview dashboard, and query `gloups_api_database_ready` through the

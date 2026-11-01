@@ -16,7 +16,7 @@ export const POSTGRES_IMAGE =
   "postgres:18.6-bookworm@sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8";
 
 export const waitFor = async (
-  condition: () => Promise<boolean>,
+  condition: () => Promise<boolean> | boolean,
   timeout = 30_000
 ) => {
   const deadline = Date.now() + timeout;
@@ -54,6 +54,7 @@ export const startHarness = async ({
   apiPort = 0,
   mailPort = 0,
   trustCloudflareProxy = false,
+  traceEndpoint = "",
 } = {}) => {
   if (providers && schemas) {
     throw new Error("Choose one compiled API fixture");
@@ -143,6 +144,24 @@ export const startHarness = async ({
 
     await waitFor(async () => (await sql("SELECT 1")) === "1");
 
+    // PostgreSQL's image first accepts Unix sockets through a temporary server.
+    // Wait for the final TCP listener used by migrations and the API as well.
+    await waitFor(async () => {
+      await execute("docker", [
+        "exec",
+        name,
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-U",
+        "gloups",
+        "-d",
+        "gloups_glo5",
+      ]);
+
+      return true;
+    });
+
     const published = (
       await execute("docker", ["port", name, "5432/tcp"])
     ).stdout.trim();
@@ -162,6 +181,7 @@ export const startHarness = async ({
       EMAIL_DELIVERY_URL: sink.url,
       METRICS_PORT: String(metricsPort),
       NODE_ENV: "test",
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: traceEndpoint || undefined,
       PORT: String(port),
       TRUST_CLOUDFLARE_PROXY: String(trustCloudflareProxy ?? false),
     };
@@ -187,12 +207,14 @@ export const startHarness = async ({
         entryPoint = "apps/api/dist/tests/test/schema-server.js";
       }
 
-      child = spawn(process.execPath, [entryPoint], {
-        cwd: repositoryRoot,
-        env: environment,
-        stdio: "pipe",
+      child = spawn(
+        process.execPath,
+        ["--import", "./apps/api/dist/instrumentation.js", entryPoint],
+        { cwd: repositoryRoot, env: environment, stdio: "pipe" }
+      );
+      child.stdout?.on("data", (chunk: Buffer) => {
+        diagnostics += chunk.toString();
       });
-      child.stdout?.resume();
       child.stderr?.on("data", (chunk: Buffer) => {
         diagnostics += chunk.toString();
       });

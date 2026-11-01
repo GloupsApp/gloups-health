@@ -5,8 +5,14 @@ import {
   registrationSchema,
 } from "@gloups/contracts";
 
-import { authClient, completeProviderAuth } from "./auth-client";
+import {
+  authClient,
+  completeProviderAuth,
+  SessionRetiredError,
+} from "./auth-client";
 import type { SocialProvider } from "./auth-client";
+import { telemetry, telemetryOutcome } from "./telemetry";
+import { telemetryNow } from "./telemetry-clock";
 
 export type AuthMode = "sign-in" | "sign-up" | "verify" | "recover" | "reset";
 
@@ -98,12 +104,32 @@ const result = (
 export const performAuthAction = async (input: AuthInput) => {
   const { mode, password, name, resetToken } = input;
   const email = input.email.trim();
+  const started = telemetryNow();
+
+  const operation = {
+    recover: "auth_recover",
+    reset: "auth_reset_password",
+    "sign-in": "auth_sign_in",
+    "sign-up": "auth_sign_up",
+    verify: "auth_verify_email",
+  } as const;
+
+  const record = (error: { code?: string | undefined } | null | undefined) => {
+    telemetry(
+      "journey",
+      operation[mode],
+      error ? telemetryOutcome(error.code) : "success",
+      telemetryNow() - started
+    );
+  };
 
   try {
     if (mode === "sign-up") {
       const parsed = registrationSchema.safeParse({ email, name, password });
 
       if (!parsed.success) {
+        telemetry("journey", operation[mode], "invalid_input");
+
         return result(
           mode,
           `Enter a valid email and a password of ${passwordPolicy.minimumLength} to ${passwordPolicy.maximumLength} characters. Your name can be up to 100 characters.`,
@@ -117,6 +143,8 @@ export const performAuthAction = async (input: AuthInput) => {
         callbackURL: "gloups-health://verified",
       });
 
+      record(response.error);
+
       return response.error
         ? result(mode, errorMessage(response.error))
         : result("verify");
@@ -124,6 +152,7 @@ export const performAuthAction = async (input: AuthInput) => {
 
     if (mode === "sign-in") {
       const response = await authClient.signIn.email({ email, password });
+      record(response.error);
 
       if (response.error) {
         return result(
@@ -141,6 +170,8 @@ export const performAuthAction = async (input: AuthInput) => {
         email,
       });
 
+      record(response.error);
+
       return result(
         mode,
         response.error
@@ -155,6 +186,8 @@ export const performAuthAction = async (input: AuthInput) => {
         redirectTo: "gloups-health://reset-password",
       });
 
+      record(response.error);
+
       return result(
         mode,
         response.error
@@ -164,6 +197,8 @@ export const performAuthAction = async (input: AuthInput) => {
     }
 
     if (!resetToken || !passwordSchema.safeParse(password).success) {
+      telemetry("journey", operation[mode], "invalid_input");
+
       return result(
         mode,
         `Use a valid reset link and a password of ${passwordPolicy.minimumLength} to ${passwordPolicy.maximumLength} characters.`,
@@ -177,13 +212,24 @@ export const performAuthAction = async (input: AuthInput) => {
       token: resetToken,
     });
 
+    record(response.error);
+
     return response.error
       ? result(mode, errorMessage(response.error))
       : result(
           "sign-in",
           "Your password was reset. Sign in with your new password."
         );
-  } catch {
+  } catch (error) {
+    telemetry(
+      "journey",
+      operation[mode],
+      telemetryOutcome(
+        error instanceof SessionRetiredError ? error.code : undefined
+      ),
+      telemetryNow() - started
+    );
+
     return result(
       mode,
       "We could not reach Gloups. Please try again.",
@@ -197,14 +243,31 @@ export const performSocialAction = async (
   provider: SocialProvider,
   linking = false
 ) => {
+  const started = telemetryNow();
+
   try {
     const outcome = await completeProviderAuth(provider, linking);
+    telemetry(
+      "journey",
+      linking ? "provider_link" : "provider_sign_in",
+      outcome.completed ? "success" : telemetryOutcome(outcome.error?.code),
+      telemetryNow() - started
+    );
 
     return {
       completed: outcome.completed,
       message: outcome.error ? errorMessage(outcome.error) : "",
     };
-  } catch {
+  } catch (error) {
+    telemetry(
+      "journey",
+      linking ? "provider_link" : "provider_sign_in",
+      telemetryOutcome(
+        error instanceof SessionRetiredError ? error.code : undefined
+      ),
+      telemetryNow() - started
+    );
+
     return {
       completed: false,
       message:

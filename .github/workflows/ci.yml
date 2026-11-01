@@ -49,6 +49,7 @@ jobs:
       - run: bun run test:admission
       - run: bun run test:http
       - run: bun run test:cqrs
+      - run: bun run test:observability
       - run: bun run test:mobile:unit
       - run: bun run mobile:build
       - run: bun run storybook:build

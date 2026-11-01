@@ -1,12 +1,6 @@
 {
   "extends": "@gloups/typescript-config/expo.json",
-  "include": [
-    "app.config.ts",
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "eslint.config.mts",
-    "plugins/**/*.ts"
-  ],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "eslint.config.mts"],
   "compilerOptions": {
     "paths": {
       "@mobile/*": ["./src/*"]

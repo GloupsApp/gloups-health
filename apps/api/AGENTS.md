@@ -111,9 +111,13 @@ anonymous readiness with `@Public()`; account admission remains guarded.
   `onModuleInit`. HTTP and session adapters share it through constructor injection;
   bind their contracts with `useExisting`. Tests replace providers through Nest
   overrides and keep the shared SDK instance.
-- Observability registers the existing `ApiMetrics` provider's bound `observe`
-  method as middleware. Keep one registry and loopback listener per application;
-  recording raw response completion also covers Better Auth and unmatched routes.
+- The shared HTTP setup registers `OperationalTelemetry.observe` through the
+  native Node adapter's request hook before routing. Keep the native security
+  hook and CORS middleware, one registry, and one loopback listener per application;
+  raw response completion covers malformed targets, preflight, Better Auth, and
+  unmatched routes.
+  Keep server-generated request IDs and privacy-filtered logs and spans within
+  this request context; never record raw URLs, headers, bodies, or exception text.
 
 ## Database lifecycle and migrations
 
@@ -134,16 +138,17 @@ anonymous readiness with `@Public()`; account admission remains guarded.
 
 ## Validation
 
-| Change                                                                    | Root command               |
-| ------------------------------------------------------------------------- | -------------------------- |
-| Compile API and rewrite emitted aliases                                   | `bun run api:build`        |
-| TypeScript changes                                                        | `bun run typecheck`        |
-| Feature files, imports, exports, or wiring                                | `bun run check:boundaries` |
-| Commands, queries, or bus wiring                                          | `bun run test:cqrs`        |
-| HTTP, authentication, providers, persistence, or organizational refactors | `bun run test:api`         |
-| Any Nest changes                                                          | `bun run check`            |
-| Controller routes or admission metadata                                   | `bun run test:admission`   |
-| HTTP bootstrap options, headers, or route conflicts                       | `bun run test:http`        |
+| Change                                                                    | Root command                 |
+| ------------------------------------------------------------------------- | ---------------------------- |
+| Compile API and rewrite emitted aliases                                   | `bun run api:build`          |
+| TypeScript changes                                                        | `bun run typecheck`          |
+| Feature files, imports, exports, or wiring                                | `bun run check:boundaries`   |
+| Operational telemetry, correlation, or bounded metrics                    | `bun run test:observability` |
+| Commands, queries, or bus wiring                                          | `bun run test:cqrs`          |
+| HTTP, authentication, providers, persistence, or organizational refactors | `bun run test:api`           |
+| Any Nest changes                                                          | `bun run check`              |
+| Controller routes or admission metadata                                   | `bun run test:admission`     |
+| HTTP bootstrap options, headers, or route conflicts                       | `bun run test:http`          |
 
 `check:boundaries` checks the explicit policy and its regression fixtures in CI.
 `test:cqrs` exercises real compiled Nest buses with isolated business ports.

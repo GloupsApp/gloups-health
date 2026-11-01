@@ -19,7 +19,7 @@ export default {
   targets: [
     {
       app: {
-        bundleId: "health.gloups.mobile",
+        bundleId: "app.gloups.health",
         launchArguments: ["--initialUrl", "http://127.0.0.1:8085"],
       },
       engine: mobile({
@@ -31,7 +31,7 @@ export default {
       name: "ios",
     },
     {
-      app: { bundleId: "health.gloups.mobile" },
+      app: { bundleId: "app.gloups.health" },
       engine: mobile({
         device: process.env["GLO5_ANDROID_DEVICE"] ?? "emulator-5560",
         platform: "android",

@@ -38,7 +38,7 @@
     "api:nest": "bun run --filter @gloups/api nest",
     "api:deploy": "bash apps/api/deploy.sh",
     "api:image:check": "bash apps/api/check-image.sh",
-    "api:start": "node --env-file=apps/api/.env.local apps/api/dist/main.js",
+    "api:start": "node --import ./apps/api/dist/instrumentation.js --env-file=apps/api/.env.local apps/api/dist/main.js",
     "api:db:generate": "bun run --filter @gloups/api db:generate",
     "api:db:migrate": "node --env-file=apps/api/.env.local apps/api/dist/migrate.js",
     "api:mail-sink": "node tools/start-mail-sink.ts",
@@ -53,6 +53,7 @@
     "test:integration": "bun run test:api",
     "test:dependencies": "node --test tools/dependency-security.test.ts",
     "test:cqrs": "bun run --filter @gloups/api test:cqrs",
+    "test:observability": "bun run --filter @gloups/api test:observability",
     "test:mobile:ios": "node tools/run-mobile.ts ios",
     "test:mobile:android": "node tools/run-mobile.ts android",
     "lint:frameworks": "eslint apps/mobile/src apps/mobile/.rnstorybook packages/ui/src --max-warnings 0",
@@ -97,5 +98,8 @@
     "bun": "1.4.4",
     "node": ">=24.15.0"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.4",
+  "trustedDependencies": [
+    "@sentry/cli"
+  ]
 }

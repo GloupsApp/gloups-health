@@ -5,6 +5,7 @@ import { BetterAuthService } from "@authentication/integrations/better-auth/bett
 import { authErrorSchema } from "@gloups/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 import type { NodeRequest, NodeResponse } from "@nestjs/platform-node";
+import { OperationalTelemetry } from "@observability/public";
 import { fromNodeHeaders } from "better-auth/node";
 import { z } from "zod";
 
@@ -32,6 +33,17 @@ const AUTH_ROUTES = new Set([
 ]);
 
 const BODY_LIMIT = 65_536;
+
+const authenticationUnavailable = async (
+  response: NodeResponse,
+  result?: Response
+) => {
+  await result?.body?.cancel();
+  response.status(503).json({
+    code: "SERVICE_UNAVAILABLE",
+    message: "Authentication is temporarily unavailable",
+  });
+};
 
 const clientIp = (request: NodeRequest, config: ApiConfig) => {
   const peer = request.socket.remoteAddress ?? "127.0.0.1";
@@ -67,17 +79,21 @@ const isAuthRoute = (method: string, pathname: string) => {
 export class BetterAuthHttp {
   private readonly auth: BetterAuthService;
   protected readonly config: ApiConfig;
+  private readonly telemetry: OperationalTelemetry;
 
   constructor(
     @Inject(BetterAuthService) auth: BetterAuthService,
-    @Inject(ApiConfig) config: ApiConfig
+    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(OperationalTelemetry) telemetry: OperationalTelemetry
   ) {
     this.auth = auth;
     this.config = config;
+    this.telemetry = telemetry;
   }
 
   async handle(request: NodeRequest, response: NodeResponse, next: () => void) {
     const { auth, config } = this;
+    const method = request.method ?? "GET";
     const url = new URL(request.url ?? "/", config.API_URL);
 
     if (!url.pathname.startsWith("/api/auth/")) {
@@ -86,7 +102,7 @@ export class BetterAuthHttp {
       return;
     }
 
-    if (!isAuthRoute(request.method ?? "GET", url.pathname)) {
+    if (!isAuthRoute(method, url.pathname)) {
       response
         .status(404)
         .json({ code: "NOT_FOUND", message: "Unknown authentication route" });
@@ -121,7 +137,7 @@ export class BetterAuthHttp {
       headers.set("x-gloups-client-ip", clientIp(request, config));
       const body = Buffer.concat(chunks);
 
-      const options: RequestInit = { headers, method: request.method ?? "GET" };
+      const options: RequestInit = { headers, method };
 
       if (body.length > 0) {
         if (
@@ -137,6 +153,15 @@ export class BetterAuthHttp {
       }
 
       const result = await auth.handle(new Request(url, options));
+
+      // APIError responses remain handled by the SDK even with throw enabled.
+      // Treat server failures as operational errors without forwarding their bodies.
+      if (result.status >= 500) {
+        this.telemetry.failure("authentication");
+        await authenticationUnavailable(response, result);
+
+        return;
+      }
 
       response.statusCode = result.status;
 
@@ -170,11 +195,12 @@ export class BetterAuthHttp {
       }
 
       response.end(Buffer.from(await result.arrayBuffer()));
-    } catch {
-      response.status(503).json({
-        code: "SERVICE_UNAVAILABLE",
-        message: "Authentication is temporarily unavailable",
-      });
+    } catch (error) {
+      this.telemetry.failure(
+        "authentication",
+        error instanceof Error ? error : undefined
+      );
+      await authenticationUnavailable(response);
     }
   }
 }

@@ -9,7 +9,9 @@ export default defineConfig({
       compile: buildTask(
         "nest build && tsc-alias -p tsconfig.build.json --resolve-full-paths"
       ),
-      serve: uncachedTask("node --env-file=.env.local --watch dist/main.js"),
+      serve: uncachedTask(
+        "node --env-file=.env.local --import ./dist/instrumentation.js --watch dist/main.js"
+      ),
     },
   },
 });

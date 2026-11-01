@@ -184,6 +184,11 @@ database, and `/metrics` is served only on its separate private listener.
 
 ## Metrics and Grafana
 
+The [observability guide](docs/observability.md) describes the full-stack signal
+paths, privacy boundaries, service objectives, agent investigations, and rollout
+verification. Its [baseline](docs/research/2026-11-01-observability-baseline.json)
+records the production state before the expanded stack.
+
 The shared [Grafana MCP setup](docs/grafana-mcp.md) lets Codex and Claude Code
 query production dashboards and metrics through the
 Cloudflare SSH tunnel. Developers with server access use the tracked client

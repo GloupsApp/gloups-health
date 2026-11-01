@@ -1,10 +1,8 @@
 import { ApiConfig } from "@api/config";
 import type { NestApplicationOptions } from "@nestjs/common";
-import type {
-  NestNodeApplication,
-  NodeRequest,
-  NodeResponse,
-} from "@nestjs/platform-node";
+import { NodeAdapter } from "@nestjs/platform-node";
+import type { NestNodeApplication } from "@nestjs/platform-node";
+import { OperationalTelemetry } from "@observability/public";
 
 export const httpApplicationOptions = {
   bodyParser: false,
@@ -22,9 +20,16 @@ export const configureHttpApplication = (app: NestNodeApplication) => {
     },
     strictTransportSecurity: production,
   });
-  app.enableCors({ credentials: true, origin: config.API_URL });
-  app.use((_request: NodeRequest, response: NodeResponse, next: () => void) => {
+  const adapter = app.getHttpAdapter();
+
+  if (!(adapter instanceof NodeAdapter)) {
+    throw new TypeError("HTTP observability requires the native Node adapter");
+  }
+
+  const telemetry = app.get(OperationalTelemetry);
+  adapter.setOnRequestHook((request, response, next) => {
     response.setHeader("Cache-Control", "no-store");
-    next();
+    telemetry.observe(request, response, next);
   });
+  app.enableCors({ credentials: true, origin: config.API_URL });
 };

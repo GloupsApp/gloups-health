@@ -17,12 +17,34 @@ const environmentSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: z.url().optional(),
+  OTEL_TRACES_SAMPLER_ARG: z.coerce.number().min(0).max(1).default(1),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4345),
+  RELEASE_REVISION: z
+    .string()
+    .regex(/^(?:[a-f\d]{40}|unknown)$/u)
+    .default("unknown"),
   TRUST_CLOUDFLARE_PROXY: z
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
 });
+
+const validateCollectorEndpoint = (endpoint: string) => {
+  const collector = new URL(endpoint);
+
+  if (
+    !["http:", "https:"].includes(collector.protocol) ||
+    collector.username ||
+    collector.password ||
+    collector.search ||
+    collector.hash
+  ) {
+    throw new Error(
+      "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT must be an HTTP(S) endpoint without credentials or query parameters"
+    );
+  }
+};
 
 export const readConfig = (environment: NodeJS.ProcessEnv): ApiConfig => {
   const result = environmentSchema.safeParse(environment);
@@ -41,6 +63,10 @@ export const readConfig = (environment: NodeJS.ProcessEnv): ApiConfig => {
 
   const api = new URL(config.API_URL);
   const delivery = new URL(config.EMAIL_DELIVERY_URL);
+
+  if (config.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) {
+    validateCollectorEndpoint(config.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT);
+  }
 
   for (const [client, secret] of [
     [config.APPLE_CLIENT_ID, config.APPLE_CLIENT_SECRET],
@@ -92,6 +118,9 @@ export abstract class ApiConfig implements z.infer<typeof environmentSchema> {
   abstract readonly GOOGLE_CLIENT_ID?: string | undefined;
   abstract readonly GOOGLE_CLIENT_SECRET?: string | undefined;
   abstract readonly METRICS_PORT: number;
+  abstract readonly OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?: string | undefined;
+  abstract readonly OTEL_TRACES_SAMPLER_ARG: number;
+  abstract readonly RELEASE_REVISION: string;
   abstract readonly NODE_ENV: "development" | "test" | "production";
   abstract readonly PORT: number;
   abstract readonly TRUST_CLOUDFLARE_PROXY: boolean;

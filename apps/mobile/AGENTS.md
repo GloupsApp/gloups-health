@@ -28,6 +28,19 @@ for the Storybook catalog only.
 - Keep native application, Bun tests, and Storybook in their separate TypeScript
   projects so browser/test declarations do not leak into native code.
 
+## Operational telemetry
+
+- Emit allowlisted operations through `src/telemetry.ts`. Keep URLs, bodies,
+  credentials, account identifiers and health content out of events and labels.
+- Keep crash callbacks on JavaScript and both native platforms. They preserve
+  diagnostic frames and symbol IDs while discarding arbitrary event context.
+  Android cached-outbox attachments bypass event callbacks: do not add crash
+  attachments, screenshots or replay. Revalidate pinned SDK behavior with
+  synthetic release crashes and readable symbols before distributing an upgrade.
+- Native projects and crash options are generated. Use a clean prebuild for a
+  release, including when removing the crash DSN. Keep symbol artifacts private;
+  EAS builds stage them without receiving production upload credentials.
+
 ## Storybook
 
 Import components through `@gloups/ui`'s public export. Put component stories in

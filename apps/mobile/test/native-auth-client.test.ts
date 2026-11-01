@@ -299,10 +299,15 @@ Object.assign(globalThis, {
   fetch: nativeFetch.fetch,
 });
 
-const { authClient, completeProviderAuth, signOut } =
+const { authClient, completeProviderAuth, SessionRetiredError, signOut } =
   await import("@mobile/auth-client");
 
 const { createAccountStore } = await import("@mobile/use-account");
+
+const { performAuthAction, performSocialAction } =
+  await import("@mobile/auth-actions");
+
+const telemetryModule = await import("@mobile/telemetry");
 
 test("a response arriving after sign-out is rejected without native Response.json support", async () => {
   assert.equal(Response.json, undefined);
@@ -310,13 +315,54 @@ test("a response arriving after sign-out is rejected without native Response.jso
   holdNextResponse = true;
   delayedResponse = Promise.withResolvers<() => void>();
   const pending = authClient.getSession();
-  const rejected = assert.rejects(pending, /Session response retired/u);
+
+  const rejected = assert.rejects(pending, SessionRetiredError);
+
   const finish = await delayedResponse.promise;
   await signOut();
   finish();
   await rejected;
   assert.equal(await authClient.getCookie(), "");
 });
+
+test.each(["auth_sign_in", "provider_sign_in"] as const)(
+  "retired %s responses retain their journey outcome without restoring credentials",
+  async (operation) => {
+    remoteSignOutSucceeds = true;
+    holdNextResponse = true;
+    delayedResponse = Promise.withResolvers<() => void>();
+    const recorded = spyOn(telemetryModule, "telemetry");
+
+    try {
+      const pending =
+        operation === "auth_sign_in"
+          ? performAuthAction({
+              email: "native@example.test",
+              mode: "sign-in",
+              name: "",
+              password: "synthetic-password",
+              resetToken: null,
+            })
+          : performSocialAction("google");
+
+      const finish = await delayedResponse.promise;
+      await signOut();
+      finish();
+      await pending;
+
+      const journeys = recorded.mock.calls.filter(
+        ([name, nameOfOperation]) =>
+          name === "journey" && nameOfOperation === operation
+      );
+
+      assert.equal(journeys.length, 1);
+      assert.equal(journeys[0]?.[2], "session_retired");
+      assert.equal(await authClient.getCookie(), "");
+    } finally {
+      recorded.mockRestore();
+    }
+  }
+);
 
 test.each([true, false])(
   "late native response cannot restore cookies after sign-out (remote confirmed: %s)",

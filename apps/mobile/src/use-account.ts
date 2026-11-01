@@ -4,6 +4,8 @@ import { useMemo, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { accountClient, authClient, signOut } from "./auth-client";
+import { telemetry } from "./telemetry";
+import { telemetryNow } from "./telemetry-clock";
 
 type AccountState =
   | { status: "loading" }
@@ -37,6 +39,7 @@ export const createAccountStore = () => {
     activeRequest?.abort();
     const request = new AbortController();
     activeRequest = request;
+    const started = telemetryNow();
 
     if (state.status !== "signed-out") {
       publish({ status: "loading" });
@@ -47,8 +50,25 @@ export const createAccountStore = () => {
         fetchOptions: { signal: request.signal },
       });
 
+      if (current !== generation) {
+        telemetry(
+          "journey",
+          "account_refresh",
+          "cancelled",
+          telemetryNow() - started
+        );
+
+        return;
+      }
+
       if (session.error) {
         if (current === generation) {
+          telemetry(
+            "journey",
+            "account_refresh",
+            "unavailable",
+            telemetryNow() - started
+          );
           publish({ status: "unavailable" });
         }
 
@@ -57,6 +77,12 @@ export const createAccountStore = () => {
 
       if (!session.data) {
         if (current === generation) {
+          telemetry(
+            "journey",
+            "account_refresh",
+            "unauthenticated",
+            telemetryNow() - started
+          );
           publish({ status: "signed-out" });
         }
 
@@ -66,14 +92,43 @@ export const createAccountStore = () => {
       const data = await accountClient.current(request.signal);
 
       if (current === generation) {
+        telemetry(
+          "journey",
+          "account_refresh",
+          "success",
+          telemetryNow() - started
+        );
         publish({ data, status: "authenticated" });
+      } else {
+        telemetry(
+          "journey",
+          "account_refresh",
+          "cancelled",
+          telemetryNow() - started
+        );
       }
     } catch (error) {
       if (current === generation) {
+        telemetry(
+          "journey",
+          "account_refresh",
+          error instanceof AccountApiError && [401, 403].includes(error.status)
+            ? "unauthenticated"
+            : "unavailable",
+          telemetryNow() - started,
+          error instanceof AccountApiError ? error.requestId : undefined
+        );
         publish(
           error instanceof AccountApiError && [401, 403].includes(error.status)
             ? { status: "signed-out" }
             : { status: "unavailable" }
+        );
+      } else {
+        telemetry(
+          "journey",
+          "account_refresh",
+          "cancelled",
+          telemetryNow() - started
         );
       }
     }

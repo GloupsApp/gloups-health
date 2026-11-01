@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 
 import { readConfig } from "@api/config";
 import { HttpEmailDelivery } from "@authentication/integrations/email/http-email.delivery";
+import { ApiMetrics } from "@observability/api-metrics";
+import { RuntimeTelemetry } from "@observability/runtime-telemetry";
 import { serverPort } from "@tools/mail-sink";
 import { afterAll, beforeAll, describe, expect, test } from "e2e";
 import { z } from "zod";
@@ -52,7 +54,17 @@ describe("Resend delivery over HTTP", { serial: true }, () => {
     NODE_ENV: "test",
   });
 
-  const delivery = () => new HttpEmailDelivery(readConfig(environment()));
+  const delivery = () => {
+    const config = readConfig(environment());
+
+    const metrics = new ApiMetrics(
+      config,
+      () => Promise.resolve(),
+      () => ({ idle: 0, maximum: 10, total: 0, waiting: 0 })
+    );
+
+    return new HttpEmailDelivery(config, new RuntimeTelemetry(config, metrics));
+  };
 
   beforeAll(async () => {
     server.listen(0, "127.0.0.1");

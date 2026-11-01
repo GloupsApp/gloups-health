@@ -1,3 +1,4 @@
+import type { DatabasePoolStats } from "@database/database-readiness.port";
 import { IDENTITY_DATABASE } from "@database/public";
 import type { Database } from "@database/public";
 import { Injectable } from "@nestjs/common";
@@ -16,5 +17,16 @@ export class DrizzleReadiness implements OnModuleInit {
   }
   async ready(): Promise<void> {
     await this.database.execute(sql`select 1`);
+  }
+
+  poolStats(): DatabasePoolStats {
+    const pool = this.database.$client;
+
+    return {
+      idle: pool.idleCount,
+      maximum: pool.options.max ?? 10,
+      total: pool.totalCount,
+      waiting: pool.waitingCount,
+    };
   }
 }

@@ -1,24 +1,34 @@
 import { ApiConfigModule } from "@api/api-config.module";
+import { ApiConfig } from "@api/config";
 import { DatabaseModule } from "@database/database.module";
-import { Inject, Module, RequestMethod } from "@nestjs/common";
-import type { MiddlewareConsumer, NestModule } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 import { ApiMetrics } from "@observability/api-metrics";
+import { MobileTelemetry } from "@observability/mobile-telemetry";
+import { MobileTelemetryHttp } from "@observability/mobile-telemetry-http";
+import { MobileTelemetryController } from "@observability/mobile-telemetry.controller";
+import { OperationalTelemetry } from "@observability/operational-telemetry.port";
+import { RuntimeTelemetry } from "@observability/runtime-telemetry";
 
 @Module({
+  controllers: [MobileTelemetryController],
+  exports: [OperationalTelemetry],
   imports: [ApiConfigModule, DatabaseModule],
-  providers: [ApiMetrics],
+  providers: [
+    ApiMetrics,
+    RuntimeTelemetry,
+    { provide: OperationalTelemetry, useExisting: RuntimeTelemetry },
+    {
+      inject: [OperationalTelemetry],
+      provide: MobileTelemetry,
+      useFactory: (telemetry: OperationalTelemetry) =>
+        new MobileTelemetry((events) => telemetry.recordMobile(events)),
+    },
+    {
+      inject: [ApiConfig, MobileTelemetry],
+      provide: MobileTelemetryHttp,
+      useFactory: (config: ApiConfig, telemetry: MobileTelemetry) =>
+        new MobileTelemetryHttp(config, telemetry),
+    },
+  ],
 })
-export class ObservabilityModule implements NestModule {
-  private readonly metrics: ApiMetrics;
-
-  constructor(@Inject(ApiMetrics) metrics: ApiMetrics) {
-    this.metrics = metrics;
-  }
-
-  configure(consumer: MiddlewareConsumer) {
-    consumer.apply(this.metrics.observe.bind(this.metrics)).forRoutes({
-      method: RequestMethod.ALL,
-      path: "{*path}",
-    });
-  }
-}
+export class ObservabilityModule {}

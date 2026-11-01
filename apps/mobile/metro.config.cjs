@@ -1,5 +1,13 @@
-const { getDefaultConfig } = require("expo/metro-config");
+const { getSentryExpoConfig } = require("@sentry/react-native/metro");
 const { withStorybook } = require("@storybook/react-native/withStorybook");
 
 // The wrapper swaps the Router entry only when STORYBOOK_ENABLED=true.
-module.exports = withStorybook(getDefaultConfig(__dirname));
+module.exports = withStorybook(
+  getSentryExpoConfig(__dirname, {
+    annotateReactComponents: false,
+    enableSourceContextInDevelopment: false,
+    includeWebFeedback: false,
+    includeWebReplay: false,
+    optionsFile: Boolean(process.env.EXPO_PUBLIC_CRASH_DSN),
+  })
+);

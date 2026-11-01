@@ -32,9 +32,11 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "health.controller.ts": "transport",
       "http-application.ts": "wiring",
       "http-errors.filter.ts": "transport",
+      "instrumentation.ts": "wiring",
       "main.ts": "wiring",
       "migrate.ts": "wiring",
       "public-route.decorator.ts": "transport",
+      "startup-failure.ts": "wiring",
     },
     frameworkModules: { "@nestjs/cqrs": ["CqrsModule"] },
     name: "api",
@@ -42,18 +44,39 @@ export const apiFeatures: readonly FeaturePolicy[] = [
     publicFiles: {
       "api-config.module.ts": ["ApiConfigModule"],
       "config.ts": ["ApiConfig", "readConfig"],
+      "http-errors.filter.ts": ["httpErrors", "sendError"],
+      "public-route.decorator.ts": ["Public"],
     },
     root: ".",
   },
   {
     files: {
       "api-metrics.ts": "integration",
+      "failure-location.ts": "integration",
+      "http-route.ts": "integration",
+      "mobile-telemetry-http.ts": "transport",
+      "mobile-telemetry.controller.ts": "transport",
+      "mobile-telemetry.ts": "transport",
       "observability.module.ts": "wiring",
+      "operational-telemetry.port.ts": "transport",
+      "private-span-exporter.ts": "integration",
       "public.ts": "contract",
+      "runtime-telemetry.ts": "integration",
+      "tracing.ts": "integration",
     },
     name: "observability",
-    providerExports: { ObservabilityModule: [] },
-    publicFiles: { "public.ts": ["ObservabilityModule"] },
+    providerExports: {
+      ObservabilityModule: ["OperationalTelemetry"],
+    },
+    publicFiles: {
+      "operational-telemetry.port.ts": [
+        "OperationalTelemetry",
+        "DependencyObservation",
+        "FailureObservation",
+      ],
+      "public.ts": ["ObservabilityModule", "OperationalTelemetry"],
+      "tracing.ts": ["startTracing", "shutdownTracing"],
+    },
     root: "modules/observability",
   },
   {
@@ -68,9 +91,15 @@ export const apiFeatures: readonly FeaturePolicy[] = [
     },
     frameworkModules: { "@nestjs/drizzle": ["DrizzleModule"] },
     name: "database",
-    providerExports: { DatabaseModule: ["DATABASE_READY"] },
+    providerExports: {
+      DatabaseModule: ["DATABASE_READY", "DATABASE_POOL_STATS"],
+    },
     publicFiles: {
-      "database-readiness.port.ts": ["DATABASE_READY"],
+      "database-readiness.port.ts": [
+        "DATABASE_READY",
+        "DATABASE_POOL_STATS",
+        "DatabasePoolStats",
+      ],
       "database.module.ts": ["DatabaseModule"],
       "public.ts": [
         "Database",

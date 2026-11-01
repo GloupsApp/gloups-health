@@ -37,7 +37,7 @@ FROM node:26.12.1-bookworm-slim@sha256:88e480776c6149ff1d098cd304f44bf18057fb5d2
 ARG REVISION=unknown
 LABEL org.opencontainers.image.source="https://github.com/GloupsApp/gloups-health" \
       org.opencontainers.image.revision=$REVISION
-ENV NODE_ENV=production
+ENV NODE_ENV=production RELEASE_REVISION=$REVISION
 WORKDIR /app
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=production-dependencies /app/apps/api/node_modules ./apps/api/node_modules
@@ -52,4 +52,4 @@ USER node
 EXPOSE 4345
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD ["node", "--input-type=module", "-e", "const r = await fetch('http://127.0.0.1:' + (process.env.PORT || '4345') + '/healthz', {signal: AbortSignal.timeout(4000)}); process.exit(r.ok ? 0 : 1)"]
-CMD ["node", "apps/api/dist/main.js"]
+CMD ["node", "--import", "./apps/api/dist/instrumentation.js", "apps/api/dist/main.js"]

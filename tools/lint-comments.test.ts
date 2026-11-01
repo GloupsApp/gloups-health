@@ -105,15 +105,26 @@ const checker = fileURLToPath(
   new URL("check-lint-comments.ts", import.meta.url)
 );
 
+// Git hooks export repository pointers that must not escape into fixture repos.
+const fixtureEnvironment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
+);
+
 test("CLI checks tracked and untracked sources and reports their locations", (context) => {
   const root = mkdtempSync(nodePath.join(tmpdir(), "gloups-lint-comments-"));
 
   context.after(() => rmSync(root, { force: true, recursive: true }));
-  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["init", "--quiet"], {
+    cwd: root,
+    env: fixtureEnvironment,
+  });
 
   writeFileSync(nodePath.join(root, "tracked.ts"), "// oxlint-disable\n");
   writeFileSync(nodePath.join(root, "deleted.ts"), "// oxlint-disable\n");
-  execFileSync("git", ["add", "tracked.ts", "deleted.ts"], { cwd: root });
+  execFileSync("git", ["add", "tracked.ts", "deleted.ts"], {
+    cwd: root,
+    env: fixtureEnvironment,
+  });
   unlinkSync(nodePath.join(root, "deleted.ts"));
   writeFileSync(
     nodePath.join(root, "untracked file.jsx"),
@@ -123,6 +134,7 @@ test("CLI checks tracked and untracked sources and reports their locations", (co
   const result = spawnSync(process.execPath, [checker], {
     cwd: root,
     encoding: "utf-8",
+    env: fixtureEnvironment,
   });
 
   assert.equal(result.status, 1, result.stdout + result.stderr);
@@ -135,7 +147,10 @@ test("CLI skips generated contracts, ignored paths and non-source files", (conte
   const root = mkdtempSync(nodePath.join(tmpdir(), "gloups-lint-comments-"));
 
   context.after(() => rmSync(root, { force: true, recursive: true }));
-  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["init", "--quiet"], {
+    cwd: root,
+    env: fixtureEnvironment,
+  });
   mkdirSync(nodePath.join(root, "packages/contracts/generated"), {
     recursive: true,
   });
@@ -158,6 +173,7 @@ test("CLI skips generated contracts, ignored paths and non-source files", (conte
   const result = spawnSync(process.execPath, [checker], {
     cwd: root,
     encoding: "utf-8",
+    env: fixtureEnvironment,
   });
 
   assert.equal(result.status, 0, result.stdout + result.stderr);

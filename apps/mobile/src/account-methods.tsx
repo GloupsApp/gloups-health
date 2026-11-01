@@ -9,6 +9,7 @@ import type { SocialProvider } from "./auth-client";
 import { ProviderButtons, providerName } from "./provider-buttons";
 import { changeMethod, loadMethods } from "./sign-in-methods";
 import type { SignInMethod } from "./sign-in-methods";
+import { telemetry } from "./telemetry";
 
 const styles = StyleSheet.create({
   container: { gap: 12 },
@@ -192,9 +193,11 @@ export const AccountMethods = ({
             const response = await authClient.revokeSessions();
 
             if (response.error) {
+              telemetry("journey", "sessions_revoke", "error");
               throw new Error(errorMessage(response.error));
             }
 
+            telemetry("journey", "sessions_revoke", "success");
             await signOut();
             await onChanged();
           });

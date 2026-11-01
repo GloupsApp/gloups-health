@@ -10,7 +10,10 @@ import {
 } from "@nestjs/common";
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { CqrsModule } from "@nestjs/cqrs";
-import { ObservabilityModule } from "@observability/public";
+import {
+  ObservabilityModule,
+  OperationalTelemetry,
+} from "@observability/public";
 
 @Module({
   controllers: [HealthController],
@@ -22,7 +25,11 @@ import { ObservabilityModule } from "@observability/public";
     ObservabilityModule,
   ],
   providers: [
-    { provide: APP_FILTER, useValue: httpErrors },
+    {
+      inject: [OperationalTelemetry],
+      provide: APP_FILTER,
+      useFactory: httpErrors,
+    },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
     {
       provide: APP_INTERCEPTOR,
