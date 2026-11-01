@@ -18,7 +18,7 @@
   "dependencies": {
     "@eslint/compat": "2.1.1",
     "@react-native/eslint-plugin": "0.88.0",
-    "@typescript-eslint/parser": "8.72.0",
+    "@typescript-eslint/parser": "8.72.1",
     "eslint": "10.13.0",
     "eslint-plugin-react-native": "5.0.0",
     "jiti": "2.7.0",
