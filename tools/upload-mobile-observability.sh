@@ -77,6 +77,8 @@ if platform == 'android':
 
 files = []
 total = 0
+expanded = 0
+archive_entries = 0
 for path in source.rglob('*'):
     relative = path.relative_to(source).as_posix()
     mode = path.lstat().st_mode
@@ -100,7 +102,9 @@ for path in source.rglob('*'):
     if relative.endswith('.zip'):
         with zipfile.ZipFile(path) as archive:
             entries = archive.infolist()
-            if len(entries) > 4096 or sum(entry.file_size for entry in entries) > 2 * 1024**3:
+            archive_entries += len(entries)
+            expanded += sum(entry.file_size for entry in entries)
+            if archive_entries > 4096 or expanded > 2 * 1024**3:
                 raise SystemExit('Native symbol archive exceeds its expansion limit.')
             for entry in entries:
                 parts = pathlib.PurePosixPath(entry.filename).parts
@@ -159,7 +163,7 @@ for dependency in ssh cloudflared tar; do
 done
 
 cp "$upload_root/apps/mobile/scripts/upload-observability-artifacts.ts" "$upload_local/uploader.ts"
-mkdir "$upload_local/toolchain" "$upload_local/node_modules"
+mkdir "$upload_local/toolchain" "$upload_local/node_modules" "$upload_local/scratch"
 cat > "$upload_local/package.json" <<'JSON'
 {"private":true,"type":"module"}
 JSON
@@ -198,9 +202,16 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+available=$(df -B1 --output=avail "$job" | awk 'NR == 2 { print $1 }')
+if [[ ! $available =~ ^[0-9]+$ ]] || (( available < 4294967296 )); then
+  echo 'Artifact upload requires at least 4 GiB of free guest disk for private job scratch and service headroom.' >&2
+  exit 1
+fi
+
 # Install and verify the toolchain before any credential is available to it.
 docker run --rm --name "gloups-symbols-$suffix-install" \
   --user 0:0 --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --ulimit core=0 \
   --memory 384m --memory-swap 384m --cpus 1 --pids-limit 128 \
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=128m,mode=1777 \
   --mount "type=bind,src=$job/toolchain,dst=/toolchain" --workdir /toolchain \
@@ -230,12 +241,15 @@ test "$(stat -c '%u:%a' "$token")" = '0:600'
 # The token is read inside Node, never an SSH argument or Docker environment value.
 docker run --rm --pull=never --name "gloups-symbols-$suffix-upload" \
   --user 0:0 --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --ulimit core=0 --ulimit fsize=2147483648:2147483648 \
   --memory 768m --memory-swap 768m --cpus 1 --pids-limit 128 \
-  --network host --tmpfs /tmp:rw,nosuid,nodev,noexec,size=384m,mode=1777 \
+  --network host --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777 \
   --mount "type=bind,src=$job,dst=/job,readonly" \
   --mount "type=bind,src=$job/toolchain/node_modules,dst=/job/node_modules,readonly" \
+  --mount "type=bind,src=$job/scratch,dst=/scratch" \
   --mount "type=bind,src=$token,dst=/run/secrets/mobile-symbol-upload-token,readonly" \
-  --workdir /job --env HOME=/tmp --env SENTRY_CLI_JS=/job/sentry-cli.cjs \
+  --workdir /job --env HOME=/tmp --env TMPDIR=/scratch \
+  --env SENTRY_CLI_JS=/job/sentry-cli.cjs \
   --env SENTRY_URL=http://localhost:3180/ \
   --env SENTRY_ORG=gloups --env SENTRY_PROJECT=mobile \
   --env SENTRY_LOG_LEVEL=warn --env SENTRYCLI_NO_PROGRESS_BAR=1 \

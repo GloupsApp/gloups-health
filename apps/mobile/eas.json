@@ -26,5 +26,17 @@
   "cli": {
     "appVersionSource": "remote",
     "version": "25.3.0"
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "releaseStatus": "draft",
+        "track": "internal"
+      },
+      "ios": {
+        "appleTeamId": "67D7J237CV",
+        "ascAppId": "6826825434"
+      }
+    }
   }
 }

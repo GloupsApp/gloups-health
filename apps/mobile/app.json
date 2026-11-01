@@ -10,7 +10,10 @@
     },
     "scheme": "gloups-health",
     "ios": {
-      "bundleIdentifier": "app.gloups.health"
+      "bundleIdentifier": "app.gloups.health",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "app.gloups.health"

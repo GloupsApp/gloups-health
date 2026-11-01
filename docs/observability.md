@@ -271,12 +271,15 @@ is overwritten by later builds. `--check` validates the files locally without
 connecting or uploading, including the map debug ID and release embedded in the
 bundle. The helper accepts at most
 512 MiB and 4096 regular artifact files, rejects symlinks and unrelated files,
-and copies only the approved bundle, map and symbol artifacts into an isolated
+and bounds archive expansion to 2 GiB in total. It copies only the approved
+bundle, map and symbol artifacts into an isolated
 temporary job in the observability VM. A pinned Node image installs the exact
 CLI and parser without credentials. A second read-only container reads the
 upload token from its server secret mount and invokes the validated uploader
-against the VM's private loopback gateway. Both phases have memory, process and
-CPU limits; the temporary job is removed on success or failure.
+against the VM's private loopback gateway. Native extraction uses the job's
+private disk scratch, with a 4 GiB free-disk prerequisite, instead of filling
+guest RAM. Both phases have memory, process and CPU limits; core dumps are
+disabled and the temporary job is removed on success or failure.
 
 The token remains on the server. Production SSH credentials and crash upload
 tokens stay off cloud build workers and the operator's workstation. The helper
