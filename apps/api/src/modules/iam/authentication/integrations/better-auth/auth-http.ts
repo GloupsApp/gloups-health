@@ -1,7 +1,6 @@
 import { isIP } from "node:net";
 
 import { ApiConfig } from "@api/config";
-import type { AuthenticationHttp } from "@authentication/authentication-http.port";
 import { BetterAuthService } from "@authentication/integrations/better-auth/better-auth.service";
 import { authErrorSchema } from "@gloups/contracts";
 import { Inject, Injectable } from "@nestjs/common";
@@ -65,7 +64,7 @@ const isAuthRoute = (method: string, pathname: string) => {
 };
 
 @Injectable()
-export class BetterAuthHttp implements AuthenticationHttp {
+export class BetterAuthHttp {
   private readonly auth: BetterAuthService;
   protected readonly config: ApiConfig;
 

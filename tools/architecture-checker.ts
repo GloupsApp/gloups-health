@@ -283,6 +283,37 @@ const staticImport = (node: ts.Node): ImportReference | undefined => {
   return importEqualsReference(node);
 };
 
+const isNamedReflectorImport = (reference: ImportReference) =>
+  reference.specifier === "@nestjs/core" &&
+  !reference.namespace &&
+  reference.bindings.length > 0 &&
+  reference.bindings.every((binding) => {
+    const declaration = binding.parent;
+
+    return (
+      ts.isImportSpecifier(declaration) &&
+      (declaration.propertyName ?? declaration.name).text === "Reflector"
+    );
+  });
+
+const isEntityNameExpression = (node: ts.Expression): boolean =>
+  ts.isIdentifier(node) ||
+  (ts.isPropertyAccessExpression(node) &&
+    ts.isIdentifier(node.name) &&
+    isEntityNameExpression(node.expression));
+
+const isAliasDeclaration = (declaration: ts.Declaration) =>
+  ts.isImportEqualsDeclaration(declaration) ||
+  ts.isImportSpecifier(declaration) ||
+  ts.isNamespaceImport(declaration) ||
+  (ts.isImportClause(declaration) && declaration.name !== undefined) ||
+  ts.isExportSpecifier(declaration) ||
+  ts.isNamespaceExport(declaration) ||
+  ts.isNamespaceExportDeclaration(declaration) ||
+  (ts.isExportAssignment(declaration) &&
+    (isEntityNameExpression(declaration.expression) ||
+      ts.isClassExpression(declaration.expression)));
+
 /** Checks owned source and Nest metadata without loading or executing application code. */
 export const checkArchitecture = ({
   root,
@@ -317,8 +348,7 @@ export const checkArchitecture = ({
   const symbolAt = (node: ts.Node): ts.Symbol | undefined => {
     const symbol = checker.getSymbolAtLocation(node);
 
-    // oxlint-disable-next-line no-bitwise -- TypeScript represents symbol categories as a bit mask.
-    return symbol && symbol.flags & ts.SymbolFlags.Alias
+    return symbol?.declarations?.some(isAliasDeclaration)
       ? checker.getAliasedSymbol(symbol)
       : symbol;
   };
@@ -467,6 +497,10 @@ export const checkArchitecture = ({
     }
 
     if (ADAPTER_ROLES.has(owner.role)) {
+      return;
+    }
+
+    if (owner.role === "transport" && isNamedReflectorImport(reference)) {
       return;
     }
 

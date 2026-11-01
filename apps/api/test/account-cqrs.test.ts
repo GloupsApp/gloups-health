@@ -13,9 +13,8 @@ import { GetCurrentAccountHandler } from "@accounts/queries/get-current-account.
 import { GetCurrentAccountQuery } from "@accounts/queries/get-current-account.query";
 import { GetCurrentAccountService } from "@accounts/queries/get-current-account.service";
 import type { VerifiedIdentity } from "@authentication/public";
-import { Module } from "@nestjs/common";
-import { NestFactory } from "@nestjs/core";
 import { CommandBus, CqrsModule, QueryBus } from "@nestjs/cqrs";
+import { Test } from "@nestjs/testing";
 
 test("CQRS dispatch separates provisioning from read-only account queries", async () => {
   const identity: VerifiedIdentity = {
@@ -54,7 +53,7 @@ test("CQRS dispatch separates provisioning from read-only account queries", asyn
     },
   };
 
-  @Module({
+  const app = await Test.createTestingModule({
     imports: [CqrsModule.forRoot()],
     providers: [
       ResolveAccountHandler,
@@ -75,13 +74,9 @@ test("CQRS dispatch separates provisioning from read-only account queries", asyn
         useFactory: () => new GetCurrentAccountService(reader),
       },
     ],
-  })
-  // oxlint-disable-next-line typescript/no-extraneous-class -- Nest discovers the fixture through its module metadata.
-  class FixtureModule {}
+  }).compile();
 
-  const app = await NestFactory.createApplicationContext(FixtureModule, {
-    logger: false,
-  });
+  await app.init();
 
   const commands = app.get(CommandBus);
   const queries = app.get(QueryBus);

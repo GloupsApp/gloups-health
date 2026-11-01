@@ -187,6 +187,29 @@ describe(
       return { response, token };
     };
 
+    test("synthetic provider forms permit native callback redirects while the API keeps its default CSP", async () => {
+      for (const provider of ["apple", "google"] as const) {
+        const started = await startSocial(provider);
+        const page = await fetch(started.url);
+
+        expect(page.status).toBe(200);
+        expect(await page.text()).toContain(
+          `Use synthetic ${provider === "apple" ? "Apple" : "Google"}`
+        );
+        expect(page.headers.get("content-security-policy") ?? "").toContain(
+          "form-action 'self' gloups-health:"
+        );
+        expect(page.headers.get("x-content-type-options")).toBe("nosniff");
+        expect(page.headers.get("cache-control")).toBe("no-store");
+      }
+
+      const readiness = await fetch(`${harness.url}/healthz`);
+      const csp = readiness.headers.get("content-security-policy") ?? "";
+
+      expect(csp).toContain("form-action 'self';");
+      expect(csp).not.toContain("gloups-health:");
+    });
+
     test("Apple and Google establish separate API sessions and explicit linking preserves the Gloups account", async () => {
       const apple = await social("apple");
       const google = await social("google");

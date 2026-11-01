@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { createMailSink } from "@tools/mail-sink";
+import { createMailSink, serverPort } from "@tools/mail-sink";
 
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -40,24 +40,25 @@ const freePort = async () => {
   const server = createServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  const address = server.address();
 
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Narrow Node's TCP address union.
-  if (!address || typeof address === "string") {
-    throw new Error("Expected TCP address");
+  try {
+    return serverPort(server);
+  } finally {
+    await promisify(server.close.bind(server))();
   }
-
-  await promisify(server.close.bind(server))();
-
-  return address.port;
 };
 
 export const startHarness = async ({
   providers = false,
+  schemas = false,
   apiPort = 0,
   mailPort = 0,
   trustCloudflareProxy = false,
 } = {}) => {
+  if (providers && schemas) {
+    throw new Error("Choose one compiled API fixture");
+  }
+
   const name = `gloups-glo5-integration-${randomUUID()}`;
   const password = randomBytes(24).toString("hex");
   const databasePort = await freePort();
@@ -178,19 +179,19 @@ export const startHarness = async ({
     });
 
     const startApi = async () => {
-      child = spawn(
-        process.execPath,
-        [
-          providers
-            ? "apps/api/dist/tests/test/provider-server.js"
-            : "apps/api/dist/main.js",
-        ],
-        {
-          cwd: repositoryRoot,
-          env: environment,
-          stdio: "pipe",
-        }
-      );
+      let entryPoint = "apps/api/dist/main.js";
+
+      if (providers) {
+        entryPoint = "apps/api/dist/tests/test/provider-server.js";
+      } else if (schemas) {
+        entryPoint = "apps/api/dist/tests/test/schema-server.js";
+      }
+
+      child = spawn(process.execPath, [entryPoint], {
+        cwd: repositoryRoot,
+        env: environment,
+        stdio: "pipe",
+      });
       child.stdout?.resume();
       child.stderr?.on("data", (chunk: Buffer) => {
         diagnostics += chunk.toString();

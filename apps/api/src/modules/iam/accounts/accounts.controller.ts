@@ -5,9 +5,21 @@ import {
 import type { AccountRequest } from "@accounts/account-admission.guard";
 import type { CurrentAccount } from "@accounts/current-account";
 import { GetCurrentAccountQuery } from "@accounts/queries/get-current-account.query";
-import { accountViewSchema } from "@gloups/contracts";
-import { Controller, Get, Inject, Req, UseGuards } from "@nestjs/common";
+import { accountQuerySchema, accountViewSchema } from "@gloups/contracts";
+import {
+  Controller,
+  Get,
+  Inject,
+  Query,
+  Req,
+  SerializeOptions,
+  StreamableFile,
+  UseGuards,
+} from "@nestjs/common";
 import { QueryBus } from "@nestjs/cqrs";
+import { z } from "zod";
+
+const accountResponseContainerSchema = z.looseObject({});
 
 @Controller("api/me")
 @UseGuards(AccountAdmissionGuard)
@@ -17,21 +29,26 @@ export class AccountController {
     this.queries = queries;
   }
   @Get()
+  @SerializeOptions({ schema: accountViewSchema })
   async get(
     @Req()
-    request: AccountRequest
+    request: AccountRequest,
+    @Query({ schema: accountQuerySchema }) _query: Record<string, never>
   ) {
     const result = await this.queries.execute<
       GetCurrentAccountQuery,
       CurrentAccount
     >(new GetCurrentAccountQuery(accountIdentity(request)));
 
-    const response = accountViewSchema.safeParse(result);
-
-    if (!response.success) {
+    // The native serializer skips primitives/null/files and treats arrays as
+    // lists of responses. This endpoint's contract requires one account object.
+    if (
+      result instanceof StreamableFile ||
+      !accountResponseContainerSchema.safeParse(result).success
+    ) {
       throw new Error("Invalid account response");
     }
 
-    return response.data;
+    return result;
   }
 }

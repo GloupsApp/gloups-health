@@ -11,7 +11,7 @@ import { GetCurrentAccountHandler } from "@accounts/queries/get-current-account.
 import { GetCurrentAccountService } from "@accounts/queries/get-current-account.service";
 import { AuthenticationModule } from "@authentication/authentication.module";
 import { IdentitySessions } from "@authentication/public";
-import { Module } from "@nestjs/common";
+import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
 
 const ACCOUNT_REPOSITORY = Symbol("ACCOUNT_REPOSITORY");
 const ACCOUNT_READER = Symbol("ACCOUNT_READER");
@@ -39,6 +39,7 @@ const ACCOUNT_READER = Symbol("ACCOUNT_READER");
         new ResolveAccountService(sessions, accounts, randomUUID),
     },
     AccountAdmissionGuard,
+    StandardSchemaValidationPipe,
     DrizzleAccountRepository,
     GetCurrentAccountHandler,
     ResolveAccountHandler,

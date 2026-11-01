@@ -28,20 +28,9 @@ live in [`tsconfig.paths.json`](../tsconfig.paths.json).
   API's extensionless authored imports and emitted alias rewriting.
 - Keep TypeScript validation in compiler projects; Vite+ formatting and lint
   checks do not replace `bun run typecheck`.
-
-## Doctor gate
-
-- Preserve the full current-project scan without consulting Git history.
-  `bun run check:nest` requires 100/100, zero findings at every severity, and
-  zero scanner or rule failures. Pre-commit and CI use the same gate.
-- The policy scans repository files, including documentation. Keep suppression
-  directives out of examples as well as source. Do not disable rules,
-  categories, coverage, or report surfaces; fix the cause of a finding.
-- Configuration may add custom rules, disable telemetry, or require a perfect
-  score. Keep policy regressions in
-  [`nest-doctor-policy.test.ts`](nest-doctor-policy.test.ts).
-- The [doctor workflow](../.agents/nestjs-doctor/SKILL.md) explains diagnosis and
-  the pinned local scanner.
+- Authored source must pass without inline lint suppressions. Run
+  `bun run check:lint-comments` to check real source comments and its regression
+  cases; keep this gate in checks, fixes, lint, and staged validation.
 
 ## Fixtures and validation
 

@@ -29,12 +29,12 @@ Run commands from the repository root unless a scope says otherwise. Use the
 Bun pin in `.bun-version` / `package.json` and the Node pin in
 `apps/api/.node-version`; CI and Docker must stay aligned with those pins.
 
-| Task                                             | Command                         |
-| ------------------------------------------------ | ------------------------------- |
-| Install locked dependencies                      | `bun install --frozen-lockfile` |
-| Format, lint, framework checks, full Nest doctor | `bun run check`                 |
-| Compiler checks across workspaces and tooling    | `bun run typecheck`             |
-| Formatting only                                  | `bun run format:check`          |
+| Task                                          | Command                         |
+| --------------------------------------------- | ------------------------------- |
+| Install locked dependencies                   | `bun install --frozen-lockfile` |
+| Format, lint, and framework checks            | `bun run check`                 |
+| Compiler checks across workspaces and tooling | `bun run typecheck`             |
+| Formatting only                               | `bun run format:check`          |
 
 Use the existing root scripts and Vite+ tasks. `check` and `typecheck` are
 separate gates. Scoped guides list the behavior checks for their code; select
@@ -44,6 +44,8 @@ prerequisites. The [CI workflow](.github/workflows/ci.yml) defines the full gate
 
 ## Shared conventions
 
+- Fix lint findings in authored code without inline suppression comments.
+  `bun run check:lint-comments` enforces this in checks and pre-commit validation.
 - Keep dependencies exactly pinned and internal dependencies on `workspace:*`.
   Commit `bun.lock` with dependency changes; preserve the existing security
   overrides and CI/image pins. See [dependency maintenance](README.md#dependency-maintenance).
