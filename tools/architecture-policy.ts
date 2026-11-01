@@ -110,6 +110,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "integrations/better-auth/sessions.ts": "integration",
       "integrations/email/http-email.delivery.ts": "integration",
       "public.ts": "contract",
+      "sign-in-methods.ts": "model",
     },
     name: "authentication",
     providerExports: {

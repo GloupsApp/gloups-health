@@ -1,4 +1,5 @@
 import type { DrizzleSecurityRepository } from "@authentication/integrations/better-auth/drizzle-security.repository";
+import { isProviderAccessAllowed } from "@authentication/sign-in-methods";
 import { passwordSchema } from "@gloups/contracts";
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import {
@@ -269,13 +270,11 @@ export const validateProviderUser =
 
     const revoked = await store.revocation(provider, profile.data.sub);
 
-    return revoked &&
-      (revoked.disabled ||
-        profile.data.iat <= Math.floor(revoked.revokedAt.getTime() / 1000))
-      ? {
+    return isProviderAccessAllowed(profile.data.iat, revoked)
+      ? undefined
+      : {
           error: "provider_access_revoked",
           errorDescription:
             "Recover this method with your provider or use another linked method",
-        }
-      : undefined;
+        };
   };
