@@ -49,3 +49,4 @@ jobs:
       - run: bun run test:mobile:unit
       - run: bun run mobile:build
       - run: bun run test:api
+      - run: bun run api:image:check

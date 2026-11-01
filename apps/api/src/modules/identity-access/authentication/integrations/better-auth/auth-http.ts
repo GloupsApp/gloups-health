@@ -1,8 +1,11 @@
+import { isIP } from "node:net";
+
 import type { ApiConfig } from "@api/config";
 import type { Auth } from "@authentication/integrations/better-auth/auth";
 import { authErrorSchema } from "@gloups/contracts";
 import type { NodeRequest, NodeResponse } from "@nestjs/platform-node";
 import { fromNodeHeaders } from "better-auth/node";
+import { z } from "zod";
 
 const AUTH_ROUTES = new Set([
   "GET /api/auth/ok",
@@ -17,6 +20,24 @@ const AUTH_ROUTES = new Set([
 ]);
 
 const BODY_LIMIT = 65_536;
+
+const clientIp = (request: NodeRequest, config: ApiConfig) => {
+  const peer = request.socket.remoteAddress ?? "127.0.0.1";
+
+  if (
+    !config.TRUST_CLOUDFLARE_PROXY ||
+    !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(peer)
+  ) {
+    return peer;
+  }
+
+  const forwarded = z
+    .string()
+    .refine((value) => isIP(value) !== 0)
+    .safeParse(request.headers["cf-connecting-ip"]);
+
+  return forwarded.success ? forwarded.data : peer;
+};
 
 export const authHttp =
   (auth: Auth, config: ApiConfig) =>
@@ -69,10 +90,7 @@ export const authHttp =
       }
 
       const headers = fromNodeHeaders(request.headers);
-      headers.set(
-        "x-gloups-client-ip",
-        request.socket.remoteAddress ?? "127.0.0.1"
-      );
+      headers.set("x-gloups-client-ip", clientIp(request, config));
       const body = Buffer.concat(chunks);
 
       const options: RequestInit = { headers, method: request.method ?? "GET" };
