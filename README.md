@@ -122,6 +122,11 @@ database, and `/metrics` is served only on its separate private listener.
 
 ## Metrics and Grafana
 
+The shared [Grafana MCP setup](docs/grafana-mcp.md) lets Codex and Claude Code
+query production dashboards and metrics through the
+Cloudflare SSH tunnel. Developers with server access use the tracked client
+configuration; Grafana credentials stay on the server.
+
 The API starts a separate Prometheus listener at `http://127.0.0.1:9464/metrics`.
 Set `METRICS_PORT` to change its port; the listener always binds to loopback and
 closes with the Nest application. Startup fails if its port cannot be bound.

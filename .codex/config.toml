@@ -1,0 +1,9 @@
+[mcp_servers.grafana]
+command = "bash"
+args = [
+  "-c",
+  "exec bash \"$(git rev-parse --show-toplevel)/tools/grafana-mcp.sh\"",
+]
+env_vars = ["GLOUPS_GRAFANA_SSH_HOST"]
+startup_timeout_sec = 60
+tool_timeout_sec = 120
