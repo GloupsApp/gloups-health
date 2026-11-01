@@ -2,6 +2,7 @@ import { ApiConfigModule } from "@api/api-config.module";
 import { ApiConfig } from "@api/config";
 import { DatabaseModule } from "@database/database.module";
 import { Module } from "@nestjs/common";
+import { ApiLogger } from "@observability/api-logger";
 import { ApiMetrics } from "@observability/api-metrics";
 import { MobileTelemetry } from "@observability/mobile-telemetry";
 import { MobileTelemetryHttp } from "@observability/mobile-telemetry-http";
@@ -11,9 +12,10 @@ import { RuntimeTelemetry } from "@observability/runtime-telemetry";
 
 @Module({
   controllers: [MobileTelemetryController],
-  exports: [OperationalTelemetry],
+  exports: [ApiLogger, OperationalTelemetry],
   imports: [ApiConfigModule, DatabaseModule],
   providers: [
+    ApiLogger,
     ApiMetrics,
     RuntimeTelemetry,
     { provide: OperationalTelemetry, useExisting: RuntimeTelemetry },

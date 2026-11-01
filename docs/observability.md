@@ -133,6 +133,51 @@ individual network requests. The journey dashboard excludes older unlabeled
 samples that mixed these populations. Invalid credentials and unverified email
 use `unauthenticated`, separate from unexpected operation errors.
 
+## API logging
+
+`ApiLogger` extends [Nest's `ConsoleLogger`](https://docs.nestjs.com/techniques/logger)
+and writes structured JSON with the existing top-level operational fields.
+Both application events and framework diagnostics pass through its fixed scalar
+allowlist and safe schema. Framework free text, raw exceptions, and arbitrary
+objects are never printed. The logger follows
+[PostHog's logging guidance](https://posthog.com/docs/logs/best-practices.md);
+storage and investigation continue through the self-hosted Loki and Tempo stack.
+There is no PostHog ingestion configured.
+
+Each request accumulates safe failure and dependency context and emits one final
+wide event at response completion or disconnect. Failure and dependency records
+outside a request remain explicit standalone events. Request IDs and active
+trace IDs connect these events to the response and trace. Successful readiness
+requests are suppressed; failures, disconnects, and slow readiness requests
+remain visible. Use the bounded route template rather than the raw URL.
+
+| Setting                   | Default | Behavior                                                                                           |
+| ------------------------- | ------- | -------------------------------------------------------------------------------------------------- |
+| `LOG_LEVEL`               | `log`   | Nest severity threshold: `log`, `warn`, `error`, `fatal`, `debug`, or `verbose`. `log` emits INFO. |
+| `LOG_SUCCESS_SAMPLE_RATE` | `1`     | Fraction of successful fast requests retained after completion, from `0` through `1`.              |
+| `LOG_SLOW_REQUEST_MS`     | `1000`  | Positive finite latency threshold in milliseconds; requests at or above it bypass sampling.        |
+
+The default threshold keeps debug and verbose diagnostics disabled. Success
+sampling always retains HTTP statuses of 400 or higher, recorded failures,
+dependency failures, disconnects, and requests at or above the slow threshold.
+These decisions happen after completion, independently of trace sampling.
+Nest's severity filtering still applies: raising `LOG_LEVEL` can suppress records
+that bypass success sampling. Metrics continue to count requests independently
+of log sampling and severity.
+
+Keep context limited to authored scalar fields. Identity, session replay IDs,
+and business identifiers require an explicit privacy policy before adding them;
+the current correlation fields are request and trace IDs. Never attach health
+data, names, emails, credentials, tokens, request or response bodies, raw URLs,
+headers, arbitrary error text, or complete stacks. A bounded error category and
+the first owned source location provide safe failure diagnostics.
+
+The collector requires `observability: true` at the top level and reconstructs
+its existing field allowlist before shipping to Loki. Adding an application
+field does not automatically make it searchable there. Coordinate schema
+additions with the collector and keep names and scalar types stable. Detailed
+correlation fields remain structured data rather than Loki stream labels.
+
 ## Data boundaries
 
 API logs use an explicit `observability: true` marker and a fixed field set.

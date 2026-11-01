@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 
 import { readConfig } from "@api/config";
 import { HttpEmailDelivery } from "@authentication/integrations/email/http-email.delivery";
+import { ApiLogger } from "@observability/api-logger";
 import { ApiMetrics } from "@observability/api-metrics";
 import { RuntimeTelemetry } from "@observability/runtime-telemetry";
 import { serverPort } from "@tools/mail-sink";
@@ -63,7 +64,10 @@ describe("Resend delivery over HTTP", { serial: true }, () => {
       () => ({ idle: 0, maximum: 10, total: 0, waiting: 0 })
     );
 
-    return new HttpEmailDelivery(config, new RuntimeTelemetry(config, metrics));
+    return new HttpEmailDelivery(
+      config,
+      new RuntimeTelemetry(config, metrics, new ApiLogger(config))
+    );
   };
 
   beforeAll(async () => {

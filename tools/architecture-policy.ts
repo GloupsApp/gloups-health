@@ -51,6 +51,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
   },
   {
     files: {
+      "api-logger.ts": "integration",
       "api-metrics.ts": "integration",
       "failure-location.ts": "integration",
       "http-route.ts": "integration",
@@ -58,6 +59,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "mobile-telemetry.controller.ts": "transport",
       "mobile-telemetry.ts": "transport",
       "observability.module.ts": "wiring",
+      "operational-log.ts": "integration",
       "operational-telemetry.port.ts": "transport",
       "private-span-exporter.ts": "integration",
       "public.ts": "contract",
@@ -66,15 +68,16 @@ export const apiFeatures: readonly FeaturePolicy[] = [
     },
     name: "observability",
     providerExports: {
-      ObservabilityModule: ["OperationalTelemetry"],
+      ObservabilityModule: ["ApiLogger", "OperationalTelemetry"],
     },
     publicFiles: {
+      "api-logger.ts": ["ApiLogger"],
       "operational-telemetry.port.ts": [
         "OperationalTelemetry",
         "DependencyObservation",
         "FailureObservation",
       ],
-      "public.ts": ["ObservabilityModule", "OperationalTelemetry"],
+      "public.ts": ["ApiLogger", "ObservabilityModule", "OperationalTelemetry"],
       "tracing.ts": ["startTracing", "shutdownTracing"],
     },
     root: "modules/observability",

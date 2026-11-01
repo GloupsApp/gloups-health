@@ -13,6 +13,11 @@ const environmentSchema = z.object({
   EMAIL_FROM: z.email().optional(),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  LOG_LEVEL: z
+    .enum(["log", "warn", "error", "fatal", "debug", "verbose"])
+    .default("log"),
+  LOG_SLOW_REQUEST_MS: z.coerce.number().positive().default(1000),
+  LOG_SUCCESS_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(1),
   METRICS_PORT: z.coerce.number().int().min(1).max(65_535).default(9464),
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -117,6 +122,15 @@ export abstract class ApiConfig implements z.infer<typeof environmentSchema> {
   abstract readonly EMAIL_FROM?: string | undefined;
   abstract readonly GOOGLE_CLIENT_ID?: string | undefined;
   abstract readonly GOOGLE_CLIENT_SECRET?: string | undefined;
+  abstract readonly LOG_LEVEL:
+    | "log"
+    | "warn"
+    | "error"
+    | "fatal"
+    | "debug"
+    | "verbose";
+  abstract readonly LOG_SLOW_REQUEST_MS: number;
+  abstract readonly LOG_SUCCESS_SAMPLE_RATE: number;
   abstract readonly METRICS_PORT: number;
   abstract readonly OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?: string | undefined;
   abstract readonly OTEL_TRACES_SAMPLER_ARG: number;

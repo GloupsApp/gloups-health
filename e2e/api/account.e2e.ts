@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
 
-import { startHarness } from "@e2e/api/harness";
+import { startHarness, waitFor } from "@e2e/api/harness";
 import { apiErrorSchema, authErrorSchema } from "@gloups/contracts";
 import { AccountApiError, createAccountClient } from "@gloups/contracts/client";
 import { serverPort } from "@tools/mail-sink";
@@ -498,8 +498,20 @@ describe(
       });
 
       expect(delivery.status).toBe(200);
-      assert.ok(
-        getHarness().diagnostics().includes("AUTH_EMAIL_DELIVERY_FAILED")
+      await waitFor(() =>
+        getHarness()
+          .diagnostics()
+          .split("\n")
+          .some(
+            (line) =>
+              line.includes('"event":"HTTP_COMPLETED"') &&
+              line.includes('"dependency":"email"') &&
+              line.includes('"operation":"password-reset"') &&
+              line.includes(
+                delivery.headers.get("x-request-id") ?? "missing"
+              ) &&
+              line.includes('"outcome":"error"')
+          )
       );
       await sql("DELETE FROM auth_rate_limit");
 

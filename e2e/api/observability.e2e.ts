@@ -289,7 +289,16 @@ describe(
         )
       ).toBe(true);
       await waitFor(() =>
-        fixture().diagnostics().includes('"event":"AUTH_EMAIL_DELIVERY_FAILED"')
+        fixture()
+          .diagnostics()
+          .split("\n")
+          .some(
+            (line) =>
+              line.includes('"event":"HTTP_COMPLETED"') &&
+              line.includes('"dependency":"email"') &&
+              line.includes('"operation":"password-reset"') &&
+              line.includes('"outcome":"error"')
+          )
       );
       expect(fixture().diagnostics().includes(email)).toBe(false);
     });
@@ -333,7 +342,8 @@ describe(
             .split("\n")
             .some(
               (line) =>
-                line.includes('"event":"AUTHENTICATION_FAILURE"') &&
+                line.includes('"event":"HTTP_COMPLETED"') &&
+                line.includes('"component":"authentication"') &&
                 line.includes(requestId)
             )
         );

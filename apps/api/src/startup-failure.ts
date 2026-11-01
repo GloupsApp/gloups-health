@@ -1,19 +1,20 @@
 import { promisify } from "node:util";
 
+import { ApiLogger } from "@observability/api-logger";
+
 const exit = () => process.exit(1);
 
 /** Configuration and tracing can fail before Nest provides operational telemetry. */
 export const exitStartupFailure = async (): Promise<never> => {
+  const logger = new ApiLogger({
+    LOG_LEVEL: "log",
+    NODE_ENV: "unknown",
+    RELEASE_REVISION: "unknown",
+  });
+
   const record = {
     component: "startup",
-    environment: "unknown",
     error_kind: "initialization",
-    event: "API_STARTUP_FAILED",
-    level: "error",
-    observability: true,
-    release: "unknown",
-    service: "gloups-api",
-    timestamp: new Date().toISOString(),
   };
 
   // Flush this bounded record before exiting, even when stderr is a pipe.
@@ -22,9 +23,9 @@ export const exitStartupFailure = async (): Promise<never> => {
   process.stderr.once("error", exit);
 
   try {
-    await promisify(process.stderr.write.bind(process.stderr))(
-      `${JSON.stringify(record)}\n`
-    );
+    logger.error("API_STARTUP_FAILED", record);
+    // An empty write waits behind the logger's record without emitting another line.
+    await promisify(process.stderr.write.bind(process.stderr))("");
   } catch {
     exit();
   }
