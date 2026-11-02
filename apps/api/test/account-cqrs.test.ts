@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import type { AccountReader } from "@accounts/account-reader.port";
 import type { AccountRepository } from "@accounts/account-repository.port";
+import type { AdmittedAccount } from "@accounts/admitted-account";
 import { ResolveAccountCommand } from "@accounts/commands/resolve-account.command";
 import { ResolveAccountHandler } from "@accounts/commands/resolve-account.handler";
 import { ResolveAccountService } from "@accounts/commands/resolve-account.service";
@@ -100,7 +101,7 @@ test("CQRS dispatch separates provisioning from read-only account queries", asyn
 
     const verified = await commands.execute<
       ResolveAccountCommand,
-      VerifiedIdentity
+      AdmittedAccount
     >(new ResolveAccountCommand("valid"));
 
     assert.equal(writes, 1);
@@ -112,13 +113,13 @@ test("CQRS dispatch separates provisioning from read-only account queries", asyn
     const current = await queries.execute<
       GetCurrentAccountQuery,
       CurrentAccount
-    >(new GetCurrentAccountQuery(verified));
+    >(new GetCurrentAccountQuery(verified.identity));
 
     assert.deepEqual(current, {
       account: { id: "stable-account" },
       user: { email: identity.email, emailVerified: true, name: identity.name },
     });
-    await queries.execute(new GetCurrentAccountQuery(verified));
+    await queries.execute(new GetCurrentAccountQuery(verified.identity));
     assert.equal(writes, 1, "Repeated queries must remain read-only");
     await assert.rejects(
       queries.execute(

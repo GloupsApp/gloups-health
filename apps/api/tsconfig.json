@@ -8,7 +8,8 @@
       "@database/*": ["./src/database/*"],
       "@observability/*": ["./src/modules/observability/*"],
       "@api-test/*": ["./test/*"],
-      "@iam/*": ["./src/modules/iam/*"]
+      "@iam/*": ["./src/modules/iam/*"],
+      "@companion/*": ["./src/modules/companion/*"]
     }
   },
   "include": ["src/**/*.ts", "drizzle.config.ts"]

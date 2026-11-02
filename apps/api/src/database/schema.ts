@@ -1,8 +1,11 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
+  integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -127,3 +130,82 @@ export const gloupsAccount = pgTable("gloups_account", {
     .unique()
     .references(() => user.id, { onDelete: "cascade" }),
 });
+
+export const companionSettings = pgTable(
+  "companion_settings",
+  {
+    accountId: uuid("account_id")
+      .primaryKey()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }).notNull(),
+    focus: text({
+      enum: ["sleep_consistency", "everyday_movement", "understanding_meals"],
+    }),
+    revision: integer().notNull(),
+    storageGranted: boolean("storage_granted").notNull(),
+    wordingVersion: text("wording_version", {
+      enum: ["health-storage-v1"],
+    }).notNull(),
+  },
+  (table) => [
+    check("companion_settings_revision_positive", sql`${table.revision} > 0`),
+    check(
+      "companion_settings_focus_valid",
+      sql`${table.focus} IS NULL OR ${table.focus} IN ('sleep_consistency', 'everyday_movement', 'understanding_meals')`
+    ),
+    check(
+      "companion_settings_wording_valid",
+      sql`${table.wordingVersion} = 'health-storage-v1'`
+    ),
+  ]
+);
+
+export const companionPurposeDecision = pgTable(
+  "companion_purpose_decision",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }).notNull(),
+    granted: boolean().notNull(),
+    purpose: text({ enum: ["health_record_storage"] }).notNull(),
+    revision: integer().notNull(),
+    wordingVersion: text("wording_version", {
+      enum: ["health-storage-v1"],
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.revision] }),
+    check("companion_decision_revision_positive", sql`${table.revision} > 0`),
+    check(
+      "companion_decision_purpose_valid",
+      sql`${table.purpose} = 'health_record_storage'`
+    ),
+    check(
+      "companion_decision_wording_valid",
+      sql`${table.wordingVersion} = 'health-storage-v1'`
+    ),
+  ]
+);
+
+export const companionCommandReceipt = pgTable(
+  "companion_command_receipt",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    digest: text().notNull(),
+    kind: text({ enum: ["settings"] }).notNull(),
+    requestId: uuid("request_id").notNull(),
+    revision: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.requestId] }),
+    check("companion_receipt_revision_positive", sql`${table.revision} > 0`),
+    check("companion_receipt_kind_valid", sql`${table.kind} = 'settings'`),
+    check(
+      "companion_receipt_digest_valid",
+      sql`${table.digest} ~ '^[0-9a-f]{64}$'`
+    ),
+  ]
+);

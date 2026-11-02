@@ -63,13 +63,20 @@ sequence:
    dispatching `ResolveAccountCommand` to verify the session and ensure its
    Gloups account exists. Nest runs guards before parameter pipes, so a route's
    `@Query({ schema })` validation alone cannot protect the provisioning command.
-2. The guard attaches the verified identity to the request using a private symbol.
+2. The guard attaches the verified identity and admitted account owner to the
+   request using a private symbol. Product controllers obtain the owner through
+   `accountOwner` from `@accounts/public` rather than accepting a supplied owner.
 3. The controller dispatches `GetCurrentAccountQuery` with the admitted identity
    and fails closed without it. Preserve first-access provisioning explicitly;
    queries never create missing accounts.
 
 Keep Better Auth's HTTP protocol within its integration. Declare intentionally
 anonymous readiness with `@Public()`; account admission remains guarded.
+
+Modules that use the exported admission guard provide
+`StandardSchemaValidationPipe` locally. Nest creates route guard dependencies in
+the controller's module, separately from the global parameter pipe. The real
+application admission test checks this provider graph.
 
 ## HTTP schemas
 

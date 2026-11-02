@@ -1,0 +1,108 @@
+import { test } from "@e2e-dev/mobile";
+import { credentials, expect } from "e2e";
+
+import { nativeButtons } from "./native-buttons";
+import { nativeAccount, registerNativeAccount } from "./synthetic-account";
+
+test("focus and storage decisions survive restart and remain isolated across accounts", async ({
+  app,
+  device,
+  platform,
+  screen,
+}) => {
+  const adult = credentials.user("adult");
+  const alice = await registerNativeAccount("settings-alice");
+  const bob = await registerNativeAccount("settings-bob");
+  const { button, tap } = nativeButtons(screen, platform);
+  const account = nativeAccount({ app, platform, screen });
+
+  const press = async (label: string) => {
+    await screen.scrollUntilVisible(button(label));
+    await tap(label);
+  };
+
+  const signIn = async (email: string) => {
+    await screen.getByRole("textbox", "Email").fill(email);
+    await screen.getByRole("textbox", "Password").fill(adult.password);
+    await (platform === "ios"
+      ? screen.getByRole("textbox", "Password").press("Enter")
+      : device.dismissKeyboard());
+    await tap(/^Sign in$/iu);
+
+    if (platform === "ios") {
+      await expect(
+        screen.getByText("Today").or(button("Not Now"))
+      ).toBeVisible();
+
+      if (await button("Not Now").isVisible()) {
+        await tap("Not Now");
+      }
+    }
+
+    await expect(screen.getByText("Today")).toBeVisible();
+  };
+
+  const settings = async () => {
+    await press("Settings");
+    await expect(screen.getByTestId("storage-decision")).toBeVisible();
+  };
+
+  await account.openSignedOut();
+  await signIn(alice);
+  await settings();
+  await press("Set up focus and storage");
+  await press("Skip focus");
+  await press("Decline health-record storage");
+  await expect(screen.getByTestId("storage-decision")).toHaveText(
+    "Health-record storage is off."
+  );
+  await app.screenshot("storage-declined");
+
+  await app.restart();
+  await expect(screen.getByText("Today")).toBeVisible();
+  await settings();
+  await expect(screen.getByTestId("storage-decision")).toHaveText(
+    "Health-record storage is off."
+  );
+  await expect(screen.getByText("No focus selected.").first()).toBeVisible();
+  await press("Change focus and storage");
+  await press("Sleep consistency");
+  await press("Continue to storage");
+  await press("Allow health-record storage");
+  await expect(screen.getByTestId("storage-decision")).toHaveText(
+    "Health-record storage is allowed."
+  );
+  await app.screenshot("storage-granted");
+  await press("Change focus and storage");
+  await press("Everyday movement");
+  await press("Continue to storage");
+  await press("Withdraw health-record storage");
+  await expect(screen.getByTestId("storage-decision")).toHaveText(
+    "Health-record storage is off."
+  );
+  await app.screenshot("storage-withdrawn");
+
+  await app.restart();
+  await expect(screen.getByText("Today")).toBeVisible();
+  await settings();
+  await expect(screen.getByText("Everyday movement").first()).toBeVisible();
+  await expect(screen.getByTestId("storage-decision")).toHaveText(
+    "Health-record storage is off."
+  );
+  await account.signOut();
+  await signIn(bob);
+  await settings();
+  await expect(screen.getByTestId("storage-decision")).toHaveText(
+    "No storage decision recorded."
+  );
+  await expect(screen.getByText("No focus selected.").first()).toBeVisible();
+  await app.screenshot("settings-isolated-account");
+  await account.signOut();
+  await signIn(alice);
+  await settings();
+  await expect(screen.getByText("Everyday movement").first()).toBeVisible();
+  await expect(screen.getByTestId("storage-decision")).toHaveText(
+    "Health-record storage is off."
+  );
+  await account.signOut();
+});

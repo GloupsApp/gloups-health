@@ -18,7 +18,7 @@ const ACCOUNT_READER = Symbol("ACCOUNT_READER");
 
 @Module({
   controllers: [AccountController],
-  exports: [],
+  exports: [AccountAdmissionGuard],
   imports: [AuthenticationModule],
   providers: [
     {

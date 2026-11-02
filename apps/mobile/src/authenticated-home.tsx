@@ -5,8 +5,10 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { AccountMethods } from "./account-methods";
 import { buttonLabel } from "./button-label";
+import { CompanionSettingsScreen } from "./companion-settings-screen";
 import type { DaySelection } from "./day-selection";
 import { TodayScreen } from "./today-screen";
+import { useCompanionSettings } from "./use-companion-settings";
 
 const styles = StyleSheet.create({
   action: { alignSelf: "stretch", width: "100%" as const },
@@ -15,7 +17,7 @@ const styles = StyleSheet.create({
   heading: { color: colors.text, fontSize: 28, fontWeight: "600" },
 });
 
-export type HomeDestination = "today" | "account";
+export type HomeDestination = "today" | "account" | "settings";
 
 export const AuthenticatedHome = ({
   account,
@@ -39,12 +41,29 @@ export const AuthenticatedHome = ({
   onMethodMessage: (message: string) => void;
 }) => {
   const router = useRouter();
+  const settings = useCompanionSettings(onRefresh);
+  let content;
 
-  return (
-    <View style={styles.content}>
-      {destination === "today" ? (
-        <TodayScreen onSelect={onSelect} selection={selection} />
-      ) : (
+  switch (destination) {
+    case "today": {
+      content = (
+        <>
+          <TodayScreen onSelect={onSelect} selection={selection} />
+          {settings.state.kind === "ready" &&
+            settings.state.settings.storage === null && (
+              <Text>
+                You can choose an optional focus and decide about health-record
+                storage in Settings. Today and the fictional companion are
+                available before setup.
+              </Text>
+            )}
+        </>
+      );
+      break;
+    }
+
+    case "account": {
+      content = (
         <>
           <Text accessibilityRole="header" style={styles.heading}>
             Your account
@@ -58,7 +77,25 @@ export const AuthenticatedHome = ({
             onMessage={onMethodMessage}
           />
         </>
-      )}
+      );
+      break;
+    }
+
+    case "settings": {
+      content = <CompanionSettingsScreen settings={settings} />;
+      break;
+    }
+
+    default: {
+      const exhaustive: never = destination;
+
+      return exhaustive;
+    }
+  }
+
+  return (
+    <View style={styles.content}>
+      {content}
       <Host
         colorScheme="light"
         ignoreSafeArea="all"
@@ -67,16 +104,33 @@ export const AuthenticatedHome = ({
         style={styles.action}
       >
         <Column spacing={8} style={styles.action}>
-          <Button
-            {...buttonLabel(
-              destination === "today" ? "Your account" : "Back to Today"
-            )}
-            onPress={() =>
-              onDestination(destination === "today" ? "account" : "today")
-            }
-            style={styles.button}
-            variant="outlined"
-          />
+          {destination !== "today" && (
+            <Button
+              {...buttonLabel("Back to Today")}
+              onPress={() => onDestination("today")}
+              style={styles.button}
+              variant="outlined"
+            />
+          )}
+          {destination !== "account" && (
+            <Button
+              {...buttonLabel("Your account")}
+              onPress={() => onDestination("account")}
+              style={styles.button}
+              variant="outlined"
+            />
+          )}
+          {destination !== "settings" && (
+            <Button
+              {...buttonLabel("Settings")}
+              onPress={() => {
+                void settings.reload();
+                onDestination("settings");
+              }}
+              style={styles.button}
+              variant="outlined"
+            />
+          )}
           <Button
             {...buttonLabel("Explore a fictional companion day")}
             onPress={() => router.push("/companion-example")}

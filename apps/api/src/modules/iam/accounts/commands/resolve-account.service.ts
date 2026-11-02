@@ -1,9 +1,7 @@
 import { AccountAccessError } from "@accounts/account-access-error";
 import type { AccountRepository } from "@accounts/account-repository.port";
-import type {
-  IdentitySessions,
-  VerifiedIdentity,
-} from "@authentication/public";
+import type { AdmittedAccount } from "@accounts/admitted-account";
+import type { IdentitySessions } from "@authentication/public";
 
 export class ResolveAccountService {
   private readonly sessions: IdentitySessions;
@@ -18,7 +16,7 @@ export class ResolveAccountService {
     this.accounts = accounts;
     this.nextId = nextId;
   }
-  async execute(proof: string): Promise<VerifiedIdentity> {
+  async execute(proof: string): Promise<AdmittedAccount> {
     const identity = await this.sessions.verify(proof);
 
     if (!identity) {
@@ -29,8 +27,8 @@ export class ResolveAccountService {
       throw new AccountAccessError("EMAIL_UNVERIFIED");
     }
 
-    await this.accounts.resolve(identity.id, this.nextId());
+    const account = await this.accounts.resolve(identity.id, this.nextId());
 
-    return identity;
+    return { identity, owner: { accountId: account.id } };
   }
 }

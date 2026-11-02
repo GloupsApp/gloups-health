@@ -21,10 +21,90 @@ export const zApiError = z.object({
             'INVALID_REQUEST',
             'NOT_FOUND',
             'RATE_LIMITED',
+            'REVISION_CONFLICT',
+            'COMMAND_CONFLICT',
             'SERVICE_UNAVAILABLE'
         ]),
         requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     })
+});
+
+export const zCompanionCommand = z.object({
+    expectedSettingsRevision: z.int().gte(0).lte(2147483647),
+    focus: z.enum([
+        'sleep_consistency',
+        'everyday_movement',
+        'understanding_meals'
+    ]).nullable(),
+    kind: z.literal('settings'),
+    requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    storage: z.object({
+        granted: z.boolean(),
+        wordingVersion: z.literal('health-storage-v1')
+    })
+});
+
+export const zCompanionCommandResult = z.object({
+    appliedRevision: z.int().gte(0).lte(2147483647),
+    requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    settings: z.object({
+        focus: z.enum([
+            'sleep_consistency',
+            'everyday_movement',
+            'understanding_meals'
+        ]).nullable(),
+        revision: z.int().gte(0).lte(2147483647),
+        storage: z.object({
+            decidedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            granted: z.boolean(),
+            purpose: z.literal('health_record_storage'),
+            wordingVersion: z.literal('health-storage-v1')
+        }).nullable()
+    })
+});
+
+export const zCompanionDayView = z.object({
+    day: z.union([
+        z.object({
+            date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+            revision: z.int().gte(0).lte(2147483647),
+            state: z.literal('empty')
+        }),
+        z.object({
+            date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+            revision: z.int().gte(0).lte(2147483647),
+            state: z.literal('restricted')
+        })
+    ]),
+    settings: z.object({
+        focus: z.enum([
+            'sleep_consistency',
+            'everyday_movement',
+            'understanding_meals'
+        ]).nullable(),
+        revision: z.int().gte(0).lte(2147483647),
+        storage: z.object({
+            decidedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            granted: z.boolean(),
+            purpose: z.literal('health_record_storage'),
+            wordingVersion: z.literal('health-storage-v1')
+        }).nullable()
+    })
+});
+
+export const zCompanionSettings = z.object({
+    focus: z.enum([
+        'sleep_consistency',
+        'everyday_movement',
+        'understanding_meals'
+    ]).nullable(),
+    revision: z.int().gte(0).lte(2147483647),
+    storage: z.object({
+        decidedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        granted: z.boolean(),
+        purpose: z.literal('health_record_storage'),
+        wordingVersion: z.literal('health-storage-v1')
+    }).nullable()
 });
 
 export const zMobileTelemetryAccepted = z.object({
@@ -87,6 +167,36 @@ export const zMobileTelemetryBatch = z.object({
     })).min(1).max(20),
     schemaVersion: z.literal(1)
 });
+
+export const zApplyCompanionCommandBody = zCompanionCommand;
+
+/**
+ * Committed command and current settings
+ */
+export const zApplyCompanionCommandResponse = zCompanionCommandResult;
+
+export const zGetCompanionCommandPath = z.object({
+    commandId: z.uuid()
+});
+
+/**
+ * Command receipt and current settings
+ */
+export const zGetCompanionCommandResponse = zCompanionCommandResult;
+
+export const zGetCompanionDayPath = z.object({
+    date: z.iso.date()
+});
+
+/**
+ * Current policy-checked day
+ */
+export const zGetCompanionDayResponse = zCompanionDayView;
+
+/**
+ * Current companion settings
+ */
+export const zGetCompanionSettingsResponse = zCompanionSettings;
 
 /**
  * Current account
