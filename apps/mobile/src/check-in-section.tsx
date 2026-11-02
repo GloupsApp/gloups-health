@@ -28,6 +28,7 @@ import {
   useColorScheme,
   View,
 } from "react-native";
+import type { ScrollViewInstance, ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { buttonLabel } from "./button-label";
@@ -56,6 +57,11 @@ type CheckInAction = Pick<ButtonProps, "variant"> & {
   label: string;
   onPress: () => void;
 };
+
+type CheckInPanelFocusHandler = (focus: {
+  panel: ViewInstance | null;
+  focused: boolean;
+}) => void;
 
 const createStyles = (colorScheme: GloupsColorScheme) => {
   const theme = gloupsThemes[colorScheme];
@@ -467,10 +473,12 @@ const RatingGroup = ({
 const CheckInObservationFields = ({
   draft,
   checkIn,
+  onPanelFocusChange,
   selection,
 }: {
   draft: CheckInDraft;
   checkIn: ReturnType<typeof useCheckIn>;
+  onPanelFocusChange: CheckInPanelFocusHandler;
   selection: DaySelection;
 }) => {
   const time = useNativeState(
@@ -481,6 +489,7 @@ const CheckInObservationFields = ({
   const styles = appearanceStyles[colorScheme];
   const theme = gloupsThemes[colorScheme];
   const observedAt = checkInObservedAt(draft);
+  const observationInputPanel = useRef<ViewInstance>(null);
 
   return (
     <View style={[styles.content, styles.divider]}>
@@ -497,21 +506,33 @@ const CheckInObservationFields = ({
             Enter the time you observed this on {selection.date} in{" "}
             {selection.timeZone}. Use 24-hour HH:MM.
           </Text>
-          <Host
-            colorScheme={colorScheme}
-            ignoreSafeArea="all"
-            matchContents={{ vertical: true }}
-            seedColor={theme.accent}
-            style={styles.action}
-          >
-            <Column spacing={8} style={styles.action}>
+          <View ref={observationInputPanel}>
+            <Host
+              colorScheme={colorScheme}
+              ignoreSafeArea="all"
+              matchContents={{ vertical: true }}
+              seedColor={theme.accent}
+              style={styles.action}
+            >
               <TextInput
                 accessibilityLabel="Observation time in HH:MM"
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="numbers-and-punctuation"
                 maxLength={5}
+                onBlur={() =>
+                  onPanelFocusChange({
+                    focused: false,
+                    panel: observationInputPanel.current,
+                  })
+                }
                 onChangeText={(value) => checkIn.setLocalTime(value)}
+                onFocus={() =>
+                  onPanelFocusChange({
+                    focused: true,
+                    panel: observationInputPanel.current,
+                  })
+                }
                 onSubmitEditing={() => Keyboard.dismiss()}
                 placeholder="HH:MM"
                 placeholderTextColor={theme.muted}
@@ -521,8 +542,18 @@ const CheckInObservationFields = ({
                 textStyle={{ color: theme.ink }}
                 value={time}
               />
-              {draft.observation.resolution.kind === "ambiguous" &&
-                draft.observation.resolution.choices.map((choice) => {
+            </Host>
+          </View>
+          {draft.observation.resolution.kind === "ambiguous" && (
+            <Host
+              colorScheme={colorScheme}
+              ignoreSafeArea="all"
+              matchContents={{ vertical: true }}
+              seedColor={theme.accent}
+              style={styles.action}
+            >
+              <Column spacing={8} style={styles.action}>
+                {draft.observation.resolution.choices.map((choice) => {
                   const selected =
                     draft.observation.kind === "historical" &&
                     draft.observation.selectedAt === choice.observedAt;
@@ -547,8 +578,9 @@ const CheckInObservationFields = ({
                     </Button>
                   );
                 })}
-            </Column>
-          </Host>
+              </Column>
+            </Host>
+          )}
           {draft.observation.resolution.kind === "gap" && (
             <Text accessibilityLiveRegion="polite" style={styles.detail}>
               This local time does not exist in the selected timezone because
@@ -584,15 +616,18 @@ const CheckInObservationFields = ({
 const CheckInDraftForm = ({
   state,
   checkIn,
+  onPanelFocusChange,
   selection,
 }: {
   state: Extract<CheckInState, { kind: "draft" | "edit-draft" }>;
   checkIn: ReturnType<typeof useCheckIn>;
+  onPanelFocusChange: CheckInPanelFocusHandler;
   selection: DaySelection;
 }) => {
   const { draft } = state;
   const note = useNativeState(draft.note);
   const noteInput = useRef<TextInputRef>(null);
+  const notePanel = useRef<ViewInstance>(null);
   const [noteExpanded, setNoteExpanded] = useState(draft.note !== "");
   const colorScheme = useColorScheme() ?? "light";
   const styles = appearanceStyles[colorScheme];
@@ -625,7 +660,11 @@ const CheckInDraftForm = ({
         </View>
       </View>
       {noteExpanded ? (
-        <View style={styles.notePanel}>
+        <View
+          ref={notePanel}
+          style={styles.notePanel}
+          testID="check-in-note-panel"
+        >
           <View style={styles.ratingHeader}>
             <Text style={styles.title}>Optional note</Text>
             <Pressable
@@ -655,7 +694,13 @@ const CheckInDraftForm = ({
               maxLength={500}
               multiline
               numberOfLines={4}
+              onBlur={() =>
+                onPanelFocusChange({ focused: false, panel: notePanel.current })
+              }
               onChangeText={(value) => checkIn.setNote(value)}
+              onFocus={() =>
+                onPanelFocusChange({ focused: true, panel: notePanel.current })
+              }
               placeholder="Anything you want to remember"
               placeholderTextColor={theme.muted}
               ref={noteInput}
@@ -689,6 +734,7 @@ const CheckInDraftForm = ({
         <CheckInObservationFields
           checkIn={checkIn}
           draft={state.draft}
+          onPanelFocusChange={onPanelFocusChange}
           selection={selection}
         />
       ) : (
@@ -764,6 +810,48 @@ const CheckInEditor = ({
   const styles = appearanceStyles[colorScheme];
   const theme = gloupsThemes[colorScheme];
   const insets = useSafeAreaInsets();
+  const scrollView = useRef<ScrollViewInstance>(null);
+  const focusedPanel = useRef<ViewInstance | null>(null);
+  const bodyHeight = useRef(0);
+  const scrollOffset = useRef(0);
+
+  const revealFocusedPanel = () => {
+    const scroll = scrollView.current;
+    const panel = focusedPanel.current;
+    const content = scroll?.getInnerViewRef();
+
+    if (!(scroll && panel && content) || bodyHeight.current === 0) {
+      return;
+    }
+
+    panel.measureLayout(content, (_x, y, _width, height) => {
+      if (focusedPanel.current !== panel) {
+        return;
+      }
+
+      const offset = scrollOffset.current;
+      const viewportHeight = bodyHeight.current;
+
+      const nextOffset =
+        height > viewportHeight || y < offset
+          ? y
+          : Math.max(offset, y + height - viewportHeight);
+
+      if (nextOffset !== offset) {
+        scroll.scrollTo({ animated: true, y: nextOffset });
+      }
+    });
+  };
+
+  const onPanelFocusChange: CheckInPanelFocusHandler = ({ panel, focused }) => {
+    if (focused) {
+      focusedPanel.current = panel;
+      revealFocusedPanel();
+    } else if (focusedPanel.current === panel) {
+      focusedPanel.current = null;
+    }
+  };
+
   const removing = state.kind === "confirming-removal";
   const cancel = removing ? checkIn.cancelRemoval : checkIn.cancelDraft;
   let closeLabel = "Close removal confirmation";
@@ -782,6 +870,7 @@ const CheckInEditor = ({
       content = (
         <CheckInDraftForm
           checkIn={checkIn}
+          onPanelFocusChange={onPanelFocusChange}
           selection={selection}
           state={state}
         />
@@ -880,6 +969,17 @@ const CheckInEditor = ({
             contentContainerStyle={styles.editorBody}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
+            onContentSizeChange={revealFocusedPanel}
+            onKeyboardDidShow={revealFocusedPanel}
+            onLayout={(event) => {
+              bodyHeight.current = event.nativeEvent.layout.height;
+              revealFocusedPanel();
+            }}
+            onScroll={(event) => {
+              scrollOffset.current = event.nativeEvent.contentOffset.y;
+            }}
+            ref={scrollView}
+            scrollEventThrottle={16}
           >
             <Text style={styles.date}>
               {dayLabel(selection)} · {selection.timeZone}
@@ -891,6 +991,7 @@ const CheckInEditor = ({
               styles.footer,
               { paddingBottom: Math.max(insets.bottom, 16) },
             ]}
+            testID="check-in-editor-actions"
           >
             {hint !== "" && <Text style={styles.footerHint}>{hint}</Text>}
             <CheckInActions
