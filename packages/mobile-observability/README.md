@@ -1,16 +1,18 @@
 # Mobile observability
 
-`@gloups/mobile-observability` owns Gloups' existing operational telemetry and
-privacy-preserving crash reporting. It keeps the first-party event contract,
-bounded retry queue, JavaScript/native sanitizers and release artifact tooling
-together. The consuming app supplies configuration and calls the returned
-runtime functions at its lifecycle boundaries.
+`@gloups/mobile-observability` owns Gloups' operational telemetry, direct PostHog
+screen capture and privacy-preserving crash reporting. It keeps the first-party
+event contract, bounded queues, SDK privacy boundaries, JavaScript/native
+sanitizers and release artifact tooling together. The consuming app supplies
+configuration and calls the returned runtime functions at its lifecycle
+boundaries.
 
 | Public export                                     | Purpose                                                                                       |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `@gloups/mobile-observability`                    | Queue, allowlisted fetch observer, outcome mapping, release helper, clock and crash sanitizer |
 | `@gloups/mobile-observability/telemetry`          | Explicit React Native telemetry factory                                                       |
 | `@gloups/mobile-observability/crashes`            | Explicit Sentry runtime factory                                                               |
+| `@gloups/mobile-observability/posthog`            | Explicit PostHog factory for allowlisted anonymous screen events                              |
 | `@gloups/mobile-observability/release`            | Release helper available from source before Expo prebuild                                     |
 | `@gloups/mobile-observability/expo`               | Sentry release configuration and native crash privacy plugin                                  |
 | `@gloups/mobile-observability/compose-sourcemaps` | Hermes composition hook preserving Metro debug IDs                                            |
@@ -18,8 +20,10 @@ runtime functions at its lifecycle boundaries.
 
 Declare the package as a `workspace:*` dependency. Keep the pinned Sentry,
 React Native and React peer dependencies in the app; Expo is required for the
-config plugin. Runtime entry points provide compiled ESM and declarations, with
-source conditions for Metro. Build through Vite Task to compile contracts first.
+config plugin. The package owns the pinned PostHog SDK dependency; keep its Expo
+peer modules as direct app dependencies for native autolinking. Runtime entry
+points provide compiled ESM and declarations, with source conditions for Metro.
+The root export has no native runtime imports. Build through Vite Task to compile contracts first.
 The Expo/release exports and CLI tools use source so EAS prebuild can run before
 the app's post-install compilation hook. They use the repository's pinned Node.
 
@@ -45,6 +49,18 @@ the package does not initialize reporting. The mobile app's
 The event names, operations and outcomes come from `@gloups/contracts`; account
 journey call sites remain in the app. No raw URL, account identifier, credential
 or health payload may be passed as event data.
+
+Use `createProductAnalytics` from `/posthog` for direct screen capture. Supply
+`enabled`, `environment`, `host`, `token`, `platform` and `release`; its returned
+`captureScreen` and `flush` functions hide the SDK client. `ProductAnalyticsOptions`
+and `ProductScreen` are public types. The implementation under `posthog/`
+owns the fixed label schema, final event-envelope filtering and bounded in-memory
+delivery. It emits only `$screen` events with per-event UUID identities. The
+mobile app's [PostHog adapter](../../apps/mobile/src/posthog.ts) reads Expo
+configuration, and its route mapping stays in the app. Operational
+`MOBILE_EVENT` reports continue through `/telemetry` and the API. See the
+[PostHog runbook](../../docs/posthog.md#direct-react-native-screen-analytics)
+for privacy limits and native release requirements.
 
 Configure `/expo` with `{ dsn, artifactServer, release, organization, project }`
 when crash reporting is enabled. The plugin validates public ingestion and

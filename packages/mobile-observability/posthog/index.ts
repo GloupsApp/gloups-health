@@ -1,11 +1,10 @@
 import { z } from "zod";
 
-import { ProductPostHog } from "./product-analytics-client";
-import {
-  productAnalyticsContextSchema,
-  productScreenSchema,
-} from "./product-analytics-privacy";
-import type { ProductScreen } from "./product-analytics-privacy";
+import { ProductPostHog } from "./client";
+import { productAnalyticsContextSchema, productScreenSchema } from "./privacy";
+import type { ProductScreen } from "./privacy";
+
+export type { ProductScreen } from "./privacy";
 
 export interface ProductAnalyticsOptions {
   enabled: boolean;

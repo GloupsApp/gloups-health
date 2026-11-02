@@ -45,13 +45,12 @@ for the Storybook catalog only.
 - Native projects and crash options are generated. Use a clean prebuild for a
   release, including when removing the crash DSN. Keep symbol artifacts private;
   EAS builds stage them without receiving production upload credentials.
-- Direct PostHog analytics owns only allowlisted `$screen` events. Keep its final
-  queued envelope reconstruction: the SDK's `before_send` hook alone cannot
-  replace its top-level identity. Preserve event UUID distinct IDs, static route
-  labels, memory-only storage, cookie omission and disabled optional capture.
-  Keep `MOBILE_EVENT` operation reporting on the existing API path to avoid
-  duplicate events. Verify actual SDK wire output and rebuild native apps when
-  changing the SDK or its Expo peers; see [PostHog context](../../docs/posthog.md).
+- Configure direct screen analytics through `src/posthog.ts`, consuming
+  `@gloups/mobile-observability/posthog`. Keep Expo settings and static Router
+  segment mapping in the app; the package owns SDK behavior and privacy. Keep
+  `MOBILE_EVENT` operation reporting on the existing API path. Follow the
+  [package guidance](../../packages/mobile-observability/AGENTS.md) and
+  [PostHog context](../../docs/posthog.md) when changing capture.
 
 ## Storybook
 

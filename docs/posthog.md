@@ -28,8 +28,9 @@ flowchart LR
 
 The API owns one `posthog-node` client per Nest application. Accepted mobile
 operation events reuse the existing first-party delivery, admission limits and
-schemas. Direct screen events use a separate `posthog-react-native` client in
-the app; its Expo peers require rebuilt iOS and Android applications. Automatic
+schemas. Direct screen events use a separate `posthog-react-native` client owned
+by `@gloups/mobile-observability/posthog`; its Expo peers require rebuilt iOS and
+Android applications. Automatic
 request context, exception capture, replay and client autocapture remain disabled.
 Unknown fields are stripped before export, GeoIP is disabled, and every event
 sets `$process_person_profile: false` with an anonymous UUID distinct ID.
@@ -37,8 +38,12 @@ No account identity is sent to PostHog.
 
 ### Direct React Native screen analytics
 
-The Expo app uses `posthog-react-native` directly, without a provider or automatic
-navigation capture. Expo Router segments map to four authored labels: `account`,
+The Expo app uses the shared package's explicit PostHog factory, without a
+provider or automatic navigation capture. The reusable implementation lives in
+[`packages/mobile-observability/posthog`](../packages/mobile-observability/posthog/index.ts).
+The thin [`apps/mobile/src/posthog.ts`](../apps/mobile/src/posthog.ts) adapter
+supplies Expo configuration and platform/release context. App-owned Expo Router
+segments map to four authored labels: `account`,
 `verified`, `reset-password` and `auth-complete`. Dynamic callback attempts, query
 parameters, screen text, account state and unknown routes are never event data.
 
@@ -48,7 +53,7 @@ operation evidence. Each stream has one capture source; screen views and operati
 outcomes are different populations and must not be added together.
 
 `before_send` cannot replace the React Native SDK's top-level identity. The
-private adapter therefore reconstructs the queued envelope after SDK enrichment:
+package's private client therefore reconstructs the queued envelope after SDK enrichment:
 the event's UUID becomes its distinct ID, and only the fixed screen label,
 environment, platform, release and SDK metadata survive. Person profiles and
 GeoIP are disabled. SDK-generated device/session identities, app/device metadata,

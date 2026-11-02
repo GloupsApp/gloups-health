@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { gunzipSync } from "node:zlib";
 
+import type { ProductScreen } from "@gloups/mobile-observability/posthog";
 import { z } from "zod";
 
 const appRequire = createRequire(import.meta.url);
@@ -83,8 +84,6 @@ mockNativeModule("expo-file-system", () => ({
     return Promise.resolve();
   },
 }));
-
-mockNativeModule("react-native-svg", () => ({ default: () => null }));
 
 const originalHandler = () => {
   // The SDK must preserve this existing native handler without wrapping it.
@@ -206,13 +205,22 @@ const warnings = spyOn(console, "warn").mockImplementation(
   }
 );
 
-const { ProductPostHog } = await import("@mobile/product-analytics-client");
+const { default: NativePostHog } = await import("posthog-react-native");
+const sdkClients: InstanceType<typeof NativePostHog>[] = [];
+
+class ObservedPostHog extends NativePostHog {
+  constructor(...args: ConstructorParameters<typeof NativePostHog>) {
+    super(...args);
+    sdkClients.push(this);
+  }
+}
+
+mock.module(appRequire.resolve("posthog-react-native"), () => ({
+  default: ObservedPostHog,
+}));
 
 const { createProductAnalytics } =
-  await import("@mobile/product-analytics-runtime");
-
-const { productScreenSchema } =
-  await import("@mobile/product-analytics-privacy");
+  await import("@gloups/mobile-observability/posthog");
 
 const { createTelemetryQueue } = await import("@gloups/mobile-observability");
 
@@ -222,11 +230,16 @@ const context = {
   release: "posthog-direct.synthetic.1",
 } as const;
 
-const client = new ProductPostHog(
-  "synthetic-project-token",
-  collector.url.origin,
-  context
-);
+const analytics = createProductAnalytics({
+  ...context,
+  enabled: true,
+  host: collector.url.origin,
+  token: "synthetic-project-token",
+});
+
+const [client] = sdkClients;
+
+assert.ok(client, "Public factory must construct the real SDK adapter");
 
 try {
   await client.ready();
@@ -249,7 +262,7 @@ try {
     authorization: "synthetic-private-credentials",
     route: "/reset-password?token=synthetic-private-reset-token",
   });
-  await client.screen("reset-password");
+  analytics.captureScreen("reset-password");
   await client.screen("auth-complete/synthetic-private-callback-token");
   client.capture("MOBILE_EVENT", { operation: "auth_sign_in" });
   await client.flush();
@@ -271,10 +284,12 @@ try {
     payloads.join(""),
     /synthetic-private|\$session_id|\$device_id|\$set|MOBILE_EVENT/u
   );
-  assert.equal(
-    productScreenSchema.safeParse("auth-complete/private-attempt").success,
-    false
+  // SAFETY: JavaScript callers can bypass the screen union; verify rejection.
+  analytics.captureScreen(
+    "auth-complete/synthetic-private-attempt" as ProductScreen
   );
+  await analytics.flush();
+  assert.equal(events.length, 2);
 
   const disabled = createProductAnalytics({
     ...context,
@@ -295,6 +310,7 @@ try {
 
   invalid.captureScreen("verified");
   await invalid.flush();
+  assert.equal(sdkClients.length, 1);
   assert.equal(requests.length, 1);
 
   const apiBodies: string[] = [];

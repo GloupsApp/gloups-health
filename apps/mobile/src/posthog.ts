@@ -1,10 +1,7 @@
 import { mobileRelease } from "@gloups/mobile-observability";
+import { createProductAnalytics } from "@gloups/mobile-observability/posthog";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
-
-import { createProductAnalytics } from "./product-analytics-runtime";
-
-export type { ProductScreen } from "./product-analytics-privacy";
 
 const analytics = createProductAnalytics({
   enabled: !__DEV__,

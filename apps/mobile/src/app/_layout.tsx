@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Button, StyleSheet, Text, View } from "react-native";
 
 import { captureRenderError } from "../crash-reporting";
-import { captureProductScreen } from "../product-analytics";
+import { captureProductScreen } from "../posthog";
 import { productScreenForSegments } from "../product-screen";
 import { flushTelemetry, startTelemetry, telemetry } from "../telemetry";
 

@@ -38,7 +38,10 @@ Set `EXPO_PUBLIC_RELEASE` to the immutable release/build identifier when buildin
 an app. Set `EXPO_PUBLIC_TELEMETRY_ENABLED=false` to disable operational events.
 Development builds do not send operational telemetry.
 
-Direct screen analytics uses the pinned PostHog React Native SDK. Configure
+Direct screen analytics consumes `@gloups/mobile-observability/posthog` through
+the thin [`src/posthog.ts`](src/posthog.ts) adapter. The package's `posthog/`
+folder owns the pinned SDK, configuration validation, filtering and delivery;
+the app owns Expo configuration and static Router segment mapping. Configure
 `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN` and `EXPO_PUBLIC_POSTHOG_HOST` in the ignored
 local environment or EAS production environment before building. The SDK emits
 only fixed screen labels with a fresh event UUID identity; it captures no screen

@@ -6,7 +6,7 @@ test("direct product analytics preserves anonymous wire events and existing tele
   const result = Bun.spawnSync(
     [
       process.execPath,
-      nodePath.resolve(import.meta.dirname, "fixtures/product-analytics.ts"),
+      nodePath.resolve(import.meta.dirname, "fixtures/posthog.ts"),
     ],
     { stderr: "pipe", stdout: "pipe", timeout: 10_000 }
   );

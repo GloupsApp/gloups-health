@@ -1,10 +1,7 @@
 import PostHog from "posthog-react-native";
 
-import {
-  productQueuedEventSchema,
-  sanitizeProductCapture,
-} from "./product-analytics-privacy";
-import type { ProductAnalyticsContext } from "./product-analytics-privacy";
+import { productQueuedEventSchema, sanitizeProductCapture } from "./privacy";
+import type { ProductAnalyticsContext } from "./privacy";
 
 type QueuedEvent = NonNullable<Parameters<PostHog["capture"]>[1]>;
 
@@ -71,7 +68,7 @@ export class ProductPostHog extends PostHog {
   override fetch(
     url: Parameters<PostHog["fetch"]>[0],
     options: Parameters<PostHog["fetch"]>[1]
-  ) {
+  ): ReturnType<PostHog["fetch"]> {
     if (url !== `${this.host}/batch/`) {
       return Promise.reject(new Error("Unsupported analytics destination"));
     }

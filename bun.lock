@@ -106,7 +106,6 @@
         "expo-status-bar": "58.0.4",
         "expo-system-ui": "58.0.7",
         "expo-web-browser": "58.0.7",
-        "posthog-react-native": "4.85.1",
         "react": "19.3.0",
         "react-native": "0.88.1",
         "react-native-gesture-handler": "3.3.0",
@@ -154,6 +153,7 @@
       },
       "dependencies": {
         "@gloups/contracts": "workspace:*",
+        "posthog-react-native": "4.85.1",
         "zod": "4.6.7",
       },
       "devDependencies": {
@@ -163,6 +163,10 @@
         "@types/bun": "1.4.4",
         "@types/react": "19.3.0",
         "expo": "58.0.22",
+        "expo-application": "58.1.2",
+        "expo-device": "58.0.5",
+        "expo-file-system": "58.0.13",
+        "expo-localization": "58.0.5",
         "react": "19.3.0",
         "react-native": "0.88.1",
         "tsc-alias": "1.9.9",
@@ -172,11 +176,19 @@
       "peerDependencies": {
         "@sentry/react-native": "8.33.0",
         "expo": "58.0.22",
+        "expo-application": "58.1.2",
+        "expo-device": "58.0.5",
+        "expo-file-system": "58.0.13",
+        "expo-localization": "58.0.5",
         "react": "19.3.0",
         "react-native": "0.88.1",
       },
       "optionalPeers": [
         "expo",
+        "expo-application",
+        "expo-device",
+        "expo-file-system",
+        "expo-localization",
       ],
     },
     "packages/typescript-config": {

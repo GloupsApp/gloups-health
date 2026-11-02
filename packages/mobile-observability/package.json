@@ -24,6 +24,11 @@
       "react-native": "./src/crash-reporting.ts",
       "default": "./dist/crash-reporting.js"
     },
+    "./posthog": {
+      "types": "./dist/posthog/index.d.ts",
+      "react-native": "./posthog/index.ts",
+      "default": "./dist/posthog/index.js"
+    },
     "./release": "./src/mobile-release.ts",
     "./expo": "./plugins/with-native-crash-privacy.ts",
     "./compose-sourcemaps": "./scripts/compose-observability-sourcemaps.cjs",
@@ -36,6 +41,7 @@
   },
   "dependencies": {
     "@gloups/contracts": "workspace:*",
+    "posthog-react-native": "4.85.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -45,6 +51,10 @@
     "@types/bun": "1.4.4",
     "@types/react": "19.3.0",
     "expo": "58.0.22",
+    "expo-application": "58.1.2",
+    "expo-device": "58.0.5",
+    "expo-file-system": "58.0.13",
+    "expo-localization": "58.0.5",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "tsc-alias": "1.9.9",
@@ -54,11 +64,27 @@
   "peerDependencies": {
     "@sentry/react-native": "8.33.0",
     "expo": "58.0.22",
+    "expo-application": "58.1.2",
+    "expo-device": "58.0.5",
+    "expo-file-system": "58.0.13",
+    "expo-localization": "58.0.5",
     "react": "19.3.0",
     "react-native": "0.88.1"
   },
   "peerDependenciesMeta": {
     "expo": {
+      "optional": true
+    },
+    "expo-application": {
+      "optional": true
+    },
+    "expo-device": {
+      "optional": true
+    },
+    "expo-file-system": {
+      "optional": true
+    },
+    "expo-localization": {
       "optional": true
     }
   }
