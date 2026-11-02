@@ -16,22 +16,27 @@ test("focus and storage decisions survive restart and remain isolated across acc
   const { button, tap } = nativeButtons(screen, platform);
   const account = nativeAccount({ app, platform, screen });
 
+  const input = (name: string) =>
+    platform === "ios"
+      ? screen.getByRole("textbox", name).first()
+      : screen.getByRole("textbox", name);
+
   const press = async (label: string) => {
     await screen.scrollUntilVisible(button(label));
     await tap(label);
   };
 
   const signIn = async (email: string) => {
-    await screen.getByRole("textbox", "Email").fill(email);
-    await screen.getByRole("textbox", "Password").fill(adult.password);
+    await input("Email").fill(email);
+    await input("Password").fill(adult.password);
     await (platform === "ios"
-      ? screen.getByRole("textbox", "Password").press("Enter")
+      ? input("Password").press("Enter")
       : device.dismissKeyboard());
     await tap(/^Sign in$/iu);
 
     if (platform === "ios") {
       await expect(
-        screen.getByText("Today").or(button("Not Now"))
+        screen.getByTestId("today-heading").or(button("Not Now"))
       ).toBeVisible();
 
       if (await button("Not Now").isVisible()) {
@@ -39,11 +44,14 @@ test("focus and storage decisions survive restart and remain isolated across acc
       }
     }
 
-    await expect(screen.getByText("Today")).toBeVisible();
+    await expect(screen.getByTestId("today-heading")).toBeVisible();
   };
 
   const settings = async () => {
-    await press("Settings");
+    const destination = screen.getByTestId("home-settings-tab");
+    await expect(destination).toHaveAccessibleName("Settings");
+    await destination.tap();
+    await screen.scrollUntilVisible(screen.getByTestId("storage-decision"));
     await expect(screen.getByTestId("storage-decision")).toBeVisible();
   };
 
@@ -59,7 +67,7 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await app.screenshot("storage-declined");
 
   await app.restart();
-  await expect(screen.getByText("Today")).toBeVisible();
+  await expect(screen.getByTestId("today-heading")).toBeVisible();
   await settings();
   await expect(screen.getByTestId("storage-decision")).toHaveText(
     "Health-record storage is off."
@@ -83,7 +91,7 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await app.screenshot("storage-withdrawn");
 
   await app.restart();
-  await expect(screen.getByText("Today")).toBeVisible();
+  await expect(screen.getByTestId("today-heading")).toBeVisible();
   await settings();
   await expect(screen.getByText("Everyday movement").first()).toBeVisible();
   await expect(screen.getByTestId("storage-decision")).toHaveText(

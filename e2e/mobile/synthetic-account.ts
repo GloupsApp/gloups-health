@@ -89,6 +89,16 @@ export const nativeAccount = ({
   const { button, tap } = nativeButtons(screen, platform);
 
   const signOut = async () => {
+    if (
+      !(await button(/^Sign out$/iu).isVisible()) &&
+      (await screen.getByTestId("account-screen").count()) === 0
+    ) {
+      await screen.scrollUntilVisible(button("Your account"), {
+        direction: "up",
+      });
+      await tap("Your account");
+    }
+
     await screen.scrollUntilVisible(button(/^Sign out$/iu));
     await tap(/^Sign out$/iu);
     await expect(button(/^Sign in$/iu)).toBeVisible();
@@ -110,10 +120,10 @@ export const nativeAccount = ({
         screen
           .getByText("Welcome to Gloups")
           .first()
-          .or(screen.getByText("Today"))
+          .or(screen.getByTestId("home-today-tab"))
       ).toBeVisible();
 
-      if (await screen.getByText("Today").isVisible()) {
+      if (await screen.getByTestId("home-today-tab").isVisible()) {
         await signOut();
       }
     },

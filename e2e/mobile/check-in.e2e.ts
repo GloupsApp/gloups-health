@@ -34,22 +34,27 @@ test("a note-free check-in persists through restart and new sessions and stays a
   const { button, tap } = nativeButtons(screen, platform);
   const account = nativeAccount({ app, platform, screen });
 
+  const input = (name: string) =>
+    platform === "ios"
+      ? screen.getByRole("textbox", name).first()
+      : screen.getByRole("textbox", name);
+
   const press = async (label: string) => {
     await screen.scrollUntilVisible(button(label));
     await tap(label);
   };
 
   const signIn = async (email: string) => {
-    await screen.getByRole("textbox", "Email").fill(email);
-    await screen.getByRole("textbox", "Password").fill(adult.password);
+    await input("Email").fill(email);
+    await input("Password").fill(adult.password);
     await (platform === "ios"
-      ? screen.getByRole("textbox", "Password").press("Enter")
+      ? input("Password").press("Enter")
       : device.dismissKeyboard());
     await tap(/^Sign in$/iu);
 
     if (platform === "ios") {
       await expect(
-        screen.getByText("Today").or(button("Not Now"))
+        screen.getByTestId("today-heading").or(button("Not Now"))
       ).toBeVisible();
 
       if (await button("Not Now").isVisible()) {
@@ -57,20 +62,28 @@ test("a note-free check-in persists through restart and new sessions and stays a
       }
     }
 
-    await expect(screen.getByText("Today")).toBeVisible();
+    await expect(screen.getByTestId("today-heading")).toBeVisible();
   };
 
   const expectRecord = async () => {
     await screen.scrollUntilVisible(screen.getByTestId("check-in-energy"));
-    await expect(screen.getByTestId("check-in-energy")).toHaveText(
+    await expect(screen.getByTestId("check-in-energy")).toHaveAccessibleName(
       "Energy 2 of 5."
     );
-    await expect(screen.getByTestId("check-in-mood")).toHaveText(
+    await screen.scrollUntilVisible(screen.getByTestId("check-in-mood"));
+    await expect(screen.getByTestId("check-in-mood")).toHaveAccessibleName(
       "Mood 4 of 5."
     );
+    await press("Recording details");
+    await screen.scrollUntilVisible(screen.getByTestId("check-in-observed-at"));
     await expect(screen.getByTestId("check-in-observed-at")).toBeVisible();
+    await screen.scrollUntilVisible(screen.getByTestId("check-in-recorded-at"));
     await expect(screen.getByTestId("check-in-recorded-at")).toBeVisible();
     await expect(screen.getByTestId("check-in-note")).toHaveCount(0);
+    await screen.scrollUntilVisible(button("Recording details"), {
+      direction: "up",
+    });
+    await tap("Recording details");
   };
 
   await account.openSignedOut();
@@ -85,12 +98,15 @@ test("a note-free check-in persists through restart and new sessions and stays a
   await expectRecord();
   await app.screenshot("check-in-committed");
   await app.restart();
-  await expect(screen.getByText("Today")).toBeVisible();
+  await expect(screen.getByTestId("today-heading")).toBeVisible();
   await expectRecord();
   await account.signOut();
   await expect(screen.getByTestId("check-in-record")).toHaveCount(0);
   await signIn(bob);
-  await screen.scrollUntilVisible(button("Settings"));
+  await expect(screen.getByTestId("home-settings-tab")).toBeVisible();
+  await expect(screen.getByTestId("home-settings-tab")).toHaveAccessibleName(
+    "Settings"
+  );
   await expect(screen.getByTestId("check-in-record")).toHaveCount(0);
   await expect(screen.getByTestId("check-in-energy")).toHaveCount(0);
   await app.screenshot("check-in-other-account");

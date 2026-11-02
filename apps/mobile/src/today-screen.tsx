@@ -1,37 +1,82 @@
-import { Button, colors, Column, gloupsThemes, Host } from "@gloups/ui";
+import { gloupsCardThemes, gloupsColors, gloupsThemes } from "@gloups/ui";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from "react-native";
 
-import { buttonLabel } from "./button-label";
 import { CheckInSection } from "./check-in-section";
+import { CompanionIcon } from "./companion-icon";
 import { dayLabel, localDay, moveDay, sameDay } from "./day-selection";
 import type { DaySelection } from "./day-selection";
 
 const domains = [
-  { description: "No sleep data is available for this day.", label: "Sleep" },
   {
+    color: gloupsColors.sleepLilac,
+    description: "No sleep data is available for this day.",
+    icon: "sleep",
+    label: "Sleep",
+  },
+  {
+    color: gloupsColors.heroSky,
     description: "No movement data is available for this day.",
+    icon: "movement",
     label: "Movement",
   },
-  { description: "No meal data is available for this day.", label: "Meals" },
+  {
+    color: gloupsColors.paperWarm,
+    description: "No meal data is available for this day.",
+    icon: "meals",
+    label: "Meals",
+  },
 ] as const;
 
 const styles = StyleSheet.create({
-  action: { alignSelf: "stretch", width: "100%" as const },
-  button: { paddingVertical: 12, width: "100%" as const },
-  card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 8,
-    padding: 20,
+  arrow: {
+    alignItems: "center",
+    borderRadius: 22,
+    justifyContent: "center",
+    minHeight: 44,
+    minWidth: 44,
   },
-  content: { gap: 16 },
-  date: { color: colors.text, fontSize: 20, fontWeight: "600" },
-  detail: { color: colors.text, fontSize: 16, lineHeight: 24 },
-  heading: { color: colors.text, fontSize: 32, fontWeight: "700" },
-  title: { color: colors.text, fontSize: 20, fontWeight: "600" },
+  content: { gap: 20 },
+  context: { gap: 6 },
+  date: { fontSize: 17, fontWeight: "600", lineHeight: 24 },
+  dateActions: { alignItems: "center", flexDirection: "row", gap: 6 },
+  dayActions: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  detail: { fontSize: 13, lineHeight: 20 },
+  domain: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    minHeight: 60,
+    paddingVertical: 12,
+  },
+  domainLabel: { flex: 1, fontSize: 15, fontWeight: "500" },
+  group: { borderRadius: 20, paddingHorizontal: 16 },
+  section: { gap: 12 },
+  sectionTitle: { fontSize: 19, fontWeight: "600" },
+  tile: {
+    alignItems: "center",
+    borderRadius: 11,
+    height: 34,
+    justifyContent: "center",
+    width: 34,
+  },
+  todayAction: {
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 4,
+  },
+  todayLabel: { fontSize: 14, fontWeight: "600" },
 });
 
 const currentInstant = () => new Date();
@@ -46,6 +91,9 @@ export const TodayScreen = ({
   onAuthenticationRequired: () => void;
 }) => {
   const [now, setNow] = useState(currentInstant);
+  const colorScheme = useColorScheme() ?? "light";
+  const theme = gloupsThemes[colorScheme];
+  const cardTheme = gloupsCardThemes[colorScheme];
   const today = localDay(now);
 
   useEffect(() => {
@@ -58,63 +106,124 @@ export const TodayScreen = ({
 
   return (
     <View style={styles.content}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        Today
-      </Text>
-      <Text style={styles.date} testID="selected-day-label">
-        {dayLabel(selection)}
-      </Text>
-      <Text style={styles.detail} testID="selected-day-context">
-        {selection.date} · {selection.timeZone}
-      </Text>
-      {!sameDay(selection, today) && (
-        <Text accessibilityLiveRegion="polite" style={styles.detail}>
-          You are viewing the date and timezone shown above. Return to Today to
-          use your current local day.
+      <View style={styles.context}>
+        <Text
+          style={[styles.date, { color: theme.ink }]}
+          testID="selected-day-label"
+        >
+          {dayLabel(selection)}
         </Text>
-      )}
-      <Host
-        colorScheme="light"
-        ignoreSafeArea="all"
-        matchContents={{ vertical: true }}
-        seedColor={gloupsThemes.light.accent}
-        style={styles.action}
-      >
-        <Column spacing={8} style={styles.action}>
-          <Button
-            {...buttonLabel("Previous day")}
-            onPress={() => onSelect(moveDay(selection, -1))}
-            style={styles.button}
-            variant="outlined"
-          />
-          <Button
-            {...buttonLabel("Next day")}
-            onPress={() => onSelect(moveDay(selection, 1))}
-            style={styles.button}
-            variant="outlined"
-          />
-          <Button
-            {...buttonLabel("Return to Today")}
+        <Text
+          style={[styles.detail, { color: theme.muted }]}
+          testID="selected-day-context"
+        >
+          {selection.date} · {selection.timeZone}
+        </Text>
+        <View style={styles.dayActions}>
+          <View style={styles.dateActions}>
+            <Pressable
+              accessibilityLabel="Previous day"
+              accessibilityRole="button"
+              onPress={() => onSelect(moveDay(selection, -1))}
+              style={({ pressed }) => [
+                styles.arrow,
+                {
+                  backgroundColor: pressed
+                    ? theme.accentSurface
+                    : cardTheme.background,
+                },
+              ]}
+            >
+              <CompanionIcon color={theme.ink} name="back" size={20} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel="Next day"
+              accessibilityRole="button"
+              onPress={() => onSelect(moveDay(selection, 1))}
+              style={({ pressed }) => [
+                styles.arrow,
+                {
+                  backgroundColor: pressed
+                    ? theme.accentSurface
+                    : cardTheme.background,
+                },
+              ]}
+            >
+              <CompanionIcon color={theme.ink} name="next" size={20} />
+            </Pressable>
+          </View>
+          <Pressable
+            accessibilityRole="button"
             onPress={() => onSelect(localDay())}
-            style={styles.button}
-            variant="text"
-          />
-        </Column>
-      </Host>
-      {domains.map((domain) => (
-        <View key={domain.label} style={styles.card}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {domain.label}
-          </Text>
-          <Text style={styles.detail}>{domain.description}</Text>
+            style={({ pressed }) => [
+              styles.todayAction,
+              { opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Text style={[styles.todayLabel, { color: theme.protein }]}>
+              Return to Today
+            </Text>
+          </Pressable>
         </View>
-      ))}
+        {!sameDay(selection, today) && (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.detail, { color: theme.muted }]}
+          >
+            You are viewing the date and timezone shown above.
+          </Text>
+        )}
+      </View>
       <CheckInSection
         key={`${selection.date}:${selection.timeZone}`}
         onAuthenticationRequired={onAuthenticationRequired}
         selection={selection}
         today={localDay(now, selection.timeZone)}
       />
+      <View style={styles.section}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.sectionTitle, { color: theme.ink }]}
+        >
+          Your day
+        </Text>
+        <View style={[styles.group, { backgroundColor: cardTheme.background }]}>
+          {domains.map((domain, index) => (
+            <View
+              accessibilityLabel={domain.description}
+              accessible
+              key={domain.label}
+              style={[
+                styles.domain,
+                index > 0 && {
+                  borderTopColor: theme.border,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.tile,
+                  {
+                    backgroundColor:
+                      colorScheme === "light"
+                        ? `${domain.color}60`
+                        : theme.accentSurface,
+                  },
+                ]}
+              >
+                <CompanionIcon color={theme.ink} name={domain.icon} size={19} />
+              </View>
+              <Text style={[styles.domainLabel, { color: theme.ink }]}>
+                {domain.label}
+              </Text>
+              <Text style={[styles.detail, { color: theme.muted }]}>
+                No data available
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
     </View>
   );
 };
