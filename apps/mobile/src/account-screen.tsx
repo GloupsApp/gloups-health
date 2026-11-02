@@ -162,7 +162,14 @@ export const AccountScreen = () => {
             setDestination("today");
             setMethodMessage("");
             await refresh();
-            router.replace("/");
+
+            if (
+              pathname !== "/" ||
+              error !== undefined ||
+              token !== undefined
+            ) {
+              router.replace("/");
+            }
           }}
           resetToken={resetToken}
         />
