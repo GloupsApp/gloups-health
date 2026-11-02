@@ -29,7 +29,7 @@ flowchart LR
 The API owns one `posthog-node` client per Nest application. Accepted mobile
 operation events reuse the existing first-party delivery, admission limits and
 schemas. Direct screen events use a separate `posthog-react-native` client owned
-by `@gloups/mobile-observability/posthog`; its Expo peers require rebuilt iOS and
+by `@gloups/observability/mobile/posthog`; its Expo peers require rebuilt iOS and
 Android applications. Automatic
 request context, exception capture, replay and client autocapture remain disabled.
 Unknown fields are stripped before export, GeoIP is disabled, and every event
@@ -40,7 +40,7 @@ No account identity is sent to PostHog.
 
 The Expo app uses the shared package's explicit PostHog factory, without a
 provider or automatic navigation capture. The reusable implementation lives in
-[`packages/mobile-observability/posthog`](../packages/mobile-observability/posthog/index.ts).
+[`packages/observability/mobile/posthog`](../packages/observability/mobile/posthog/index.ts).
 The thin [`apps/mobile/src/posthog.ts`](../apps/mobile/src/posthog.ts) adapter
 supplies Expo configuration and platform/release context. App-owned Expo Router
 segments map to four authored labels: `account`,

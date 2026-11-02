@@ -84,7 +84,7 @@
         "@better-auth/expo": "1.7.14",
         "@expo/ui": "58.0.26",
         "@gloups/contracts": "workspace:*",
-        "@gloups/mobile-observability": "workspace:*",
+        "@gloups/observability": "workspace:*",
         "@gloups/ui": "workspace:*",
         "@gorhom/bottom-sheet": "5.2.14",
         "@react-native-community/datetimepicker": "9.2.1",
@@ -144,12 +144,12 @@
         "vite-plus": "1.4.0",
       },
     },
-    "packages/mobile-observability": {
-      "name": "@gloups/mobile-observability",
+    "packages/observability": {
+      "name": "@gloups/observability",
       "version": "0.0.0",
       "bin": {
-        "gloups-observability-stage": "./scripts/stage-observability-artifacts.ts",
-        "gloups-observability-upload": "./scripts/upload-observability-artifacts.ts",
+        "gloups-observability-stage": "./mobile/scripts/stage-observability-artifacts.ts",
+        "gloups-observability-upload": "./mobile/scripts/upload-observability-artifacts.ts",
       },
       "dependencies": {
         "@gloups/contracts": "workspace:*",
@@ -809,7 +809,7 @@
 
     "@gloups/mobile": ["@gloups/mobile@workspace:apps/mobile"],
 
-    "@gloups/mobile-observability": ["@gloups/mobile-observability@workspace:packages/mobile-observability"],
+    "@gloups/observability": ["@gloups/observability@workspace:packages/observability"],
 
     "@gloups/typescript-config": ["@gloups/typescript-config@workspace:packages/typescript-config"],
 

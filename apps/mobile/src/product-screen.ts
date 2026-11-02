@@ -1,4 +1,4 @@
-import type { ProductScreen } from "@gloups/mobile-observability/posthog";
+import type { ProductScreen } from "@gloups/observability/mobile/posthog";
 
 /** Labels describe authored routes, never callback values or search parameters. */
 export const productScreenForSegments = (

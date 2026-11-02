@@ -23,7 +23,7 @@ export default defineConfig({
         env: { browser: true, node: false },
         files: [
           "apps/mobile/**",
-          "packages/mobile-observability/**",
+          "packages/observability/mobile/**",
           "packages/ui/**",
         ],
       },

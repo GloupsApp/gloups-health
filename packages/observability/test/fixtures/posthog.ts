@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { gunzipSync } from "node:zlib";
 
-import type { ProductScreen } from "@gloups/mobile-observability/posthog";
+import type { ProductScreen } from "@gloups/observability/mobile/posthog";
 import { z } from "zod";
 
 const appRequire = createRequire(import.meta.url);
@@ -220,9 +220,9 @@ mock.module(appRequire.resolve("posthog-react-native"), () => ({
 }));
 
 const { createProductAnalytics } =
-  await import("@gloups/mobile-observability/posthog");
+  await import("@gloups/observability/mobile/posthog");
 
-const { createTelemetryQueue } = await import("@gloups/mobile-observability");
+const { createTelemetryQueue } = await import("@gloups/observability/mobile");
 
 const context = {
   environment: "test",

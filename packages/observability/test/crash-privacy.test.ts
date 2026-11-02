@@ -1,7 +1,7 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 
-import { sanitizeCrashEvent } from "@gloups/mobile-observability";
+import { sanitizeCrashEvent } from "@gloups/observability/mobile";
 import type { ErrorEvent } from "@sentry/react-native";
 
 test("crash reports preserve source-map evidence while discarding credential-bearing context", () => {

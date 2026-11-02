@@ -162,7 +162,7 @@ for dependency in node ssh cloudflared tar; do
   fi
 done
 
-upload_uploader=$(node -p 'require.resolve("@gloups/mobile-observability/upload-artifacts", { paths: [process.argv[1]] })' "$upload_root/apps/mobile")
+upload_uploader=$(node -p 'require.resolve("@gloups/observability/mobile/upload-artifacts", { paths: [process.argv[1]] })' "$upload_root/apps/mobile")
 cp "$upload_uploader" "$upload_local/uploader.ts"
 mkdir "$upload_local/toolchain" "$upload_local/node_modules" "$upload_local/scratch"
 cat > "$upload_local/package.json" <<'JSON'

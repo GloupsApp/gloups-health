@@ -1,38 +1,38 @@
 {
-  "name": "@gloups/mobile-observability",
+  "name": "@gloups/observability",
   "version": "0.0.0",
   "private": true,
   "bin": {
-    "gloups-observability-stage": "./scripts/stage-observability-artifacts.ts",
-    "gloups-observability-upload": "./scripts/upload-observability-artifacts.ts"
+    "gloups-observability-stage": "./mobile/scripts/stage-observability-artifacts.ts",
+    "gloups-observability-upload": "./mobile/scripts/upload-observability-artifacts.ts"
   },
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "react-native": "./src/index.ts",
-      "default": "./dist/index.js"
+    "./mobile": {
+      "types": "./dist/mobile/index.d.ts",
+      "react-native": "./mobile/index.ts",
+      "default": "./dist/mobile/index.js"
     },
-    "./telemetry": {
-      "types": "./dist/telemetry.d.ts",
-      "react-native": "./src/telemetry.ts",
-      "default": "./dist/telemetry.js"
+    "./mobile/telemetry": {
+      "types": "./dist/mobile/telemetry.d.ts",
+      "react-native": "./mobile/telemetry.ts",
+      "default": "./dist/mobile/telemetry.js"
     },
-    "./crashes": {
-      "types": "./dist/crash-reporting.d.ts",
-      "react-native": "./src/crash-reporting.ts",
-      "default": "./dist/crash-reporting.js"
+    "./mobile/crashes": {
+      "types": "./dist/mobile/crash-reporting.d.ts",
+      "react-native": "./mobile/crash-reporting.ts",
+      "default": "./dist/mobile/crash-reporting.js"
     },
-    "./posthog": {
-      "types": "./dist/posthog/index.d.ts",
-      "react-native": "./posthog/index.ts",
-      "default": "./dist/posthog/index.js"
+    "./mobile/posthog": {
+      "types": "./dist/mobile/posthog/index.d.ts",
+      "react-native": "./mobile/posthog/index.ts",
+      "default": "./dist/mobile/posthog/index.js"
     },
-    "./release": "./src/mobile-release.ts",
-    "./expo": "./plugins/with-native-crash-privacy.ts",
-    "./compose-sourcemaps": "./scripts/compose-observability-sourcemaps.cjs",
-    "./upload-artifacts": "./scripts/upload-observability-artifacts.ts"
+    "./mobile/release": "./mobile/mobile-release.ts",
+    "./mobile/expo": "./mobile/plugins/with-native-crash-privacy.ts",
+    "./mobile/compose-sourcemaps": "./mobile/scripts/compose-observability-sourcemaps.cjs",
+    "./mobile/upload-artifacts": "./mobile/scripts/upload-observability-artifacts.ts"
   },
   "scripts": {
     "build": "vp run compile",

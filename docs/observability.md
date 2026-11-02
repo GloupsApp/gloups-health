@@ -74,7 +74,8 @@ remain visible for their current UTC hour.
 
 The [package canary evidence](research/2026-11-01-mobile-observability-package-canaries.json)
 records five passing checks from local Release builds after extracting
-`@gloups/mobile-observability`: JavaScript and Swift on an iOS simulator, and
+`@gloups/mobile-observability`, now the mobile entries of `@gloups/observability`:
+JavaScript and Swift on an iOS simulator, and
 JavaScript, Kotlin/R8 and a genuine NDK SIGSEGV on an Android emulator. Native
 process termination and app relaunch were observed. Each report resolved to its
 expected source, using the matching private source maps and native/R8 inventory.
@@ -204,7 +205,7 @@ dashboards, alert rules, and Cloudflare routing. This repository owns API and
 mobile instrumentation, public telemetry schemas, native crash sanitization,
 release artifacts, and the read-only Grafana MCP launcher. The reusable mobile
 runtime, Expo privacy plugin and artifact tools live in
-[`@gloups/mobile-observability`](../packages/mobile-observability/README.md);
+[`@gloups/observability`](../packages/observability/README.md);
 `apps/mobile` supplies build configuration and account journey call sites.
 
 Prometheus and Grafana remain native services on `srv1`. The application and its

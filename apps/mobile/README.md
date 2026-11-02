@@ -12,7 +12,7 @@ reuse the existing `gloups/gloups` EAS project
 ## Operational telemetry and crash reporting
 
 The reusable implementation lives in
-[`@gloups/mobile-observability`](../../packages/mobile-observability/README.md).
+[`@gloups/observability`](../../packages/observability/README.md).
 The app supplies Expo/build configuration through small runtime adapters and the
 package's Expo plugin. Account journey call sites remain next to app behavior.
 
@@ -38,8 +38,8 @@ Set `EXPO_PUBLIC_RELEASE` to the immutable release/build identifier when buildin
 an app. Set `EXPO_PUBLIC_TELEMETRY_ENABLED=false` to disable operational events.
 Development builds do not send operational telemetry.
 
-Direct screen analytics consumes `@gloups/mobile-observability/posthog` through
-the thin [`src/posthog.ts`](src/posthog.ts) adapter. The package's `posthog/`
+Direct screen analytics consumes `@gloups/observability/mobile/posthog` through
+the thin [`src/posthog.ts`](src/posthog.ts) adapter. The package's `mobile/posthog/`
 folder owns the pinned SDK, configuration validation, filtering and delivery;
 the app owns Expo configuration and static Router segment mapping. Configure
 `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN` and `EXPO_PUBLIC_POSTHOG_HOST` in the ignored
@@ -86,7 +86,7 @@ maps, bundle and native symbols in `observability-artifacts/<platform>/`, and
 the EAS profile retains that directory as a private build artifact.
 
 On a clean checkout, the EAS post-install hook compiles
-`@gloups/mobile-observability` (including its contracts dependency and generated
+`@gloups/observability` (including its contracts dependency and generated
 SDK runtime) and `@gloups/ui` before Metro bundles the app. Their runtime exports
 point at ignored `dist` directories, so installing dependencies alone is
 insufficient. Expo runs this hook after prebuild and, on iOS, after pod

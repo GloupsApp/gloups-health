@@ -1,5 +1,5 @@
-import { mobileRelease } from "@gloups/mobile-observability";
-import { createProductAnalytics } from "@gloups/mobile-observability/posthog";
+import { mobileRelease } from "@gloups/observability/mobile";
+import { createProductAnalytics } from "@gloups/observability/mobile/posthog";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 

@@ -1,5 +1,5 @@
-import { mobileRelease } from "@gloups/mobile-observability";
-import { createCrashReporting } from "@gloups/mobile-observability/crashes";
+import { mobileRelease } from "@gloups/observability/mobile";
+import { createCrashReporting } from "@gloups/observability/mobile/crashes";
 import Constants from "expo-constants";
 
 export const { captureRenderError } = createCrashReporting({

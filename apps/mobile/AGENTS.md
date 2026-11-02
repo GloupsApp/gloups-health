@@ -31,11 +31,11 @@ for the Storybook catalog only.
 ## Operational telemetry
 
 - Emit allowlisted operations through the `src/telemetry.ts` app adapter.
-  `@gloups/mobile-observability` owns the runtime, native privacy plugin and
+  `@gloups/observability` owns the runtime, native privacy plugin and
   artifact tools; keep Expo environment settings and journey call sites here.
   Keep URLs, bodies, credentials, account identifiers and health content out of
   events and labels. Follow the
-  [package guidance](../../packages/mobile-observability/AGENTS.md) for shared
+  [package guidance](../../packages/observability/mobile/AGENTS.md) for shared
   implementation changes.
 - Keep crash callbacks on JavaScript and both native platforms. They preserve
   diagnostic frames and symbol IDs while discarding arbitrary event context.
@@ -46,10 +46,10 @@ for the Storybook catalog only.
   release, including when removing the crash DSN. Keep symbol artifacts private;
   EAS builds stage them without receiving production upload credentials.
 - Configure direct screen analytics through `src/posthog.ts`, consuming
-  `@gloups/mobile-observability/posthog`. Keep Expo settings and static Router
+  `@gloups/observability/mobile/posthog`. Keep Expo settings and static Router
   segment mapping in the app; the package owns SDK behavior and privacy. Keep
   `MOBILE_EVENT` operation reporting on the existing API path. Follow the
-  [package guidance](../../packages/mobile-observability/AGENTS.md) and
+  [package guidance](../../packages/observability/mobile/AGENTS.md) and
   [PostHog context](../../docs/posthog.md) when changing capture.
 
 ## Storybook
