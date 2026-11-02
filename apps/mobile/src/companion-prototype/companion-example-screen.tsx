@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { buttonLabel } from "../button-label";
 import { createBrief, requestFollowUp } from "./companion.ts";
 import type { FollowUp, FollowUpChoice } from "./companion.ts";
 import { fixtures } from "./fixtures.ts";
@@ -92,7 +93,7 @@ export const CompanionExampleScreen = () => {
           style={styles.host}
         >
           <Button
-            label="Back to Gloups"
+            {...buttonLabel("Back to Gloups")}
             onPress={() => {
               if (router.canGoBack()) {
                 router.back();
@@ -214,7 +215,7 @@ export const CompanionExampleScreen = () => {
               style={styles.host}
             >
               <Button
-                label={label}
+                {...buttonLabel(label)}
                 onPress={() => {
                   const result = requestFollowUp({ choice, fixtureId });
 
