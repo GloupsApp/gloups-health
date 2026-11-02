@@ -12,8 +12,11 @@ import {
   View,
 } from "react-native";
 
-import { AccountMethods } from "./account-methods";
 import { AuthScreen } from "./auth-screen";
+import { AuthenticatedHome } from "./authenticated-home";
+import type { HomeDestination } from "./authenticated-home";
+import { buttonLabel } from "./button-label";
+import { localDay } from "./day-selection";
 import { useAccount } from "./use-account";
 
 const styles = StyleSheet.create({
@@ -28,17 +31,17 @@ const styles = StyleSheet.create({
     paddingTop: 72,
   },
   content: { gap: 20 },
-  heading: { color: colors.text, fontSize: 28, fontWeight: "600" },
   root: { backgroundColor: colors.background, flex: 1 },
 });
 
 export const AccountScreen = () => {
   const { state, refresh, leave } = useAccount();
-  const [methodMessage, setMethodMessage] = useState("");
   const [authRevision, setAuthRevision] = useState(0);
+  const [selection, setSelection] = useState(localDay);
+  const [destination, setDestination] = useState<HomeDestination>("today");
+  const [methodMessage, setMethodMessage] = useState("");
 
   useEffect(() => {
-    // Reopening the same callback must reset the form even if Router reuses it.
     const subscription = Linking.addEventListener("url", ({ url }) => {
       const link = new URL(url);
 
@@ -75,39 +78,31 @@ export const AccountScreen = () => {
   let content;
 
   if (state.status === "loading") {
-    content = <ActivityIndicator accessibilityLabel="Checking your account" />;
-  } else if (state.status === "authenticated") {
     content = (
       <View style={styles.content}>
-        <Text accessibilityRole="header" style={styles.heading}>
-          Your account
-        </Text>
-        {state.data.user.name !== "" && <Text>{state.data.user.name}</Text>}
-        <Text testID="account-email">{state.data.user.email}</Text>
-        <Text>Your email is verified.</Text>
-        <Host
-          colorScheme="light"
-          ignoreSafeArea="all"
-          matchContents={{ vertical: true }}
-          seedColor={gloupsThemes.light.accent}
-          style={styles.action}
-        >
-          <Button
-            label="Sign out"
-            onPress={() => {
-              setMethodMessage("");
-              void leave();
-            }}
-            style={styles.button}
-            variant="outlined"
-          />
-        </Host>
-        <AccountMethods
-          message={methodMessage}
-          onChanged={refresh}
-          onMessage={setMethodMessage}
-        />
+        <ActivityIndicator accessibilityLabel="Checking your account" />
+        <Text accessibilityLiveRegion="polite">Loading your day.</Text>
       </View>
+    );
+  } else if (state.status === "authenticated") {
+    content = (
+      <AuthenticatedHome
+        key={state.data.account.id}
+        account={state.data}
+        destination={destination}
+        methodMessage={methodMessage}
+        onDestination={setDestination}
+        onLeave={async () => {
+          setSelection(localDay());
+          setDestination("today");
+          setMethodMessage("");
+          await leave();
+        }}
+        onMethodMessage={setMethodMessage}
+        onRefresh={refresh}
+        onSelect={setSelection}
+        selection={selection}
+      />
     );
   } else if (state.status === "unavailable") {
     content = (
@@ -123,7 +118,7 @@ export const AccountScreen = () => {
           style={styles.action}
         >
           <Button
-            label="Try again"
+            {...buttonLabel("Try again")}
             onPress={() => {
               void refresh();
             }}
@@ -138,7 +133,7 @@ export const AccountScreen = () => {
           style={styles.action}
         >
           <Button
-            label="Sign out on this device"
+            {...buttonLabel("Sign out on this device")}
             onPress={() => {
               void leave();
             }}
@@ -163,6 +158,8 @@ export const AccountScreen = () => {
         <AuthScreen
           key={`${pathname}-${resetToken ?? "credentials"}-${error ?? ""}-${authRevision}`}
           onSignedIn={async () => {
+            setSelection(localDay());
+            setDestination("today");
             setMethodMessage("");
             await refresh();
             router.replace("/");

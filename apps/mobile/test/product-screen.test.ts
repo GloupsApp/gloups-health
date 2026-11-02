@@ -17,6 +17,10 @@ test("screen labels retain route meaning without callback values", () => {
 test("unknown paths and unexpected nested routes produce no screen event", () => {
   for (const segments of [
     ["synthetic-private-route"],
+    ["2026-11-02"],
+    ["health-note-synthetic"],
+    ["synthetic-account-id"],
+    ["companion-example"],
     ["auth-complete"],
     ["verified", "synthetic-private-value"],
     ["reset-password", "synthetic-private-token"],

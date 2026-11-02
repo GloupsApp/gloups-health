@@ -6,6 +6,7 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import { performAuthAction, performSocialAction } from "./auth-actions";
 import type { AuthMode } from "./auth-actions";
 import type { SocialProvider } from "./auth-client";
+import { buttonLabel } from "./button-label";
 import { ProviderButtons } from "./provider-buttons";
 
 const styles = StyleSheet.create({
@@ -202,7 +203,7 @@ export const AuthScreen = ({
       >
         <Button
           disabled={busy}
-          label={busy ? "Please wait…" : actions[mode]}
+          {...buttonLabel(busy ? "Please wait…" : actions[mode])}
           onPress={() => {
             void submit();
           }}
@@ -220,7 +221,7 @@ export const AuthScreen = ({
           >
             <Button
               disabled={busy}
-              label="Create an account"
+              {...buttonLabel("Create an account")}
               onPress={() => changeMode("sign-up")}
               style={styles.button}
               variant="outlined"
@@ -235,7 +236,7 @@ export const AuthScreen = ({
           >
             <Button
               disabled={busy}
-              label="Forgot password?"
+              {...buttonLabel("Forgot password?")}
               onPress={() => changeMode("recover")}
               style={styles.button}
               variant="text"
@@ -252,7 +253,7 @@ export const AuthScreen = ({
         >
           <Button
             disabled={busy}
-            label="Back to sign in"
+            {...buttonLabel("Back to sign in")}
             onPress={() => changeMode("sign-in")}
             style={styles.button}
             variant="text"

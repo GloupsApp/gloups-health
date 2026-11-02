@@ -4,6 +4,8 @@ import { emailMessageSchema } from "@authentication/email-message.contract";
 import { test } from "@e2e-dev/mobile";
 import { credentials, expect } from "e2e";
 
+import { nativeButtons } from "./native-buttons";
+
 test("adult registers, verifies, signs in, relaunches and signs out", async ({
   app,
   device,
@@ -11,60 +13,67 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   screen,
 }) => {
   const adult = credentials.user("adult");
+  const { button, tap } = nativeButtons(screen, platform);
 
   const openAuthLink = async (url: string, heading: string) => {
     await device.openLink(url);
+    const destination = screen.getByText(heading).first();
 
     if (platform === "ios") {
-      await expect(
-        screen.getByText(heading).or(screen.getByRole("button", "Open"))
-      ).toBeVisible();
+      await expect(destination.or(button("Open"))).toBeVisible();
 
-      if (await screen.getByRole("button", "Open").isVisible()) {
-        await screen.getByRole("button", "Open").tap();
+      if (await button("Open").isVisible()) {
+        await tap("Open");
       }
     }
 
-    await expect(screen.getByText(heading)).toBeVisible();
+    await expect(destination).toBeVisible();
+
+    if (heading === "Welcome to Gloups") {
+      await expect(
+        screen.getByText("Email verified. You can sign in now.")
+      ).toBeVisible();
+      await expect(button(/^Sign in$/iu)).toBeVisible();
+    }
   };
 
   await app.open();
 
-  if (
-    platform === "ios" &&
-    (await screen.getByRole("button", "Open").isVisible())
-  ) {
-    await screen.getByRole("button", "Open").tap();
+  if (platform === "ios" && (await button("Open").isVisible())) {
+    await tap("Open");
   }
 
-  if (
-    platform === "android" &&
-    (await screen.getByRole("button", "Allow").isVisible())
-  ) {
-    await screen.getByRole("button", "Allow").tap();
+  if (platform === "android" && (await button("Allow").isVisible())) {
+    await tap("Allow");
   }
 
   await expect(
-    screen.getByRole("button", /^Create an account$/iu)
+    screen.getByText("Welcome to Gloups").or(screen.getByText("Today"))
   ).toBeVisible();
-  await screen.getByRole("button", /^Create an account$/iu).tap();
+
+  if (await screen.getByText("Today").isVisible()) {
+    await screen.scrollUntilVisible(button(/^Sign out$/iu));
+    await tap(/^Sign out$/iu);
+  }
+
+  await expect(button(/^Create an account$/iu)).toBeVisible();
+  await tap(/^Create an account$/iu);
   await expect(screen.getByText("Create your account")).toBeVisible();
   await screen.getByRole("textbox", "Email").fill(adult.username);
 
   if (platform === "ios") {
-    // Resolve the native new-password suggestion before XCTest types into the field.
     await screen.getByRole("textbox", "Password").tap();
-    await screen.getByRole("button", "Close").tap();
+    await tap("Close");
   }
 
   await screen.getByRole("textbox", "Password").fill(adult.password);
   await (platform === "ios"
     ? screen.getByRole("textbox", "Password").press("Enter")
     : device.dismissKeyboard());
-  await screen.getByRole("button", /^Create account$/iu).tap();
+  await tap(/^Create account$/iu);
 
   if (platform === "ios") {
-    await screen.getByRole("button", "Not Now").tap();
+    await tap("Not Now");
   }
 
   await expect(screen.getByText("Check your email")).toBeVisible();
@@ -89,49 +98,74 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   await device.openLink("gloups-health://verified");
 
   if (platform === "ios") {
-    await expect(
-      screen.getByRole("button", /^(?:Open|Sign in)$/iu)
-    ).toBeVisible();
+    await expect(button(/^(?:Open|Sign in)$/iu)).toBeVisible();
   }
 
-  if (
-    platform === "ios" &&
-    (await screen.getByRole("button", "Open").isVisible())
-  ) {
-    await screen.getByRole("button", "Open").tap();
+  if (platform === "ios" && (await button("Open").isVisible())) {
+    await tap("Open");
   }
 
-  await expect(screen.getByRole("button", /^Sign in$/iu)).toBeVisible();
+  await expect(button(/^Sign in$/iu)).toBeVisible();
   await screen.getByRole("textbox", "Email").fill(adult.username);
   await screen.getByRole("textbox", "Password").fill(adult.password);
   await (platform === "ios"
     ? screen.getByRole("textbox", "Password").press("Enter")
     : device.dismissKeyboard());
-  await screen.getByRole("button", /^Sign in$/iu).tap();
+  await tap(/^Sign in$/iu);
 
   if (platform === "ios") {
-    await expect(
-      screen.getByText("Your account").or(screen.getByRole("button", "Not Now"))
-    ).toBeVisible();
+    await expect(screen.getByText("Today").or(button("Not Now"))).toBeVisible();
 
-    if (await screen.getByRole("button", "Not Now").isVisible()) {
-      await screen.getByRole("button", "Not Now").tap();
+    if (await button("Not Now").isVisible()) {
+      await tap("Not Now");
     }
   }
 
-  await expect(screen.getByText("Your account")).toBeVisible();
-  await expect(screen.getByTestId("account-email")).toHaveText(adult.username);
-  await app.restart();
-  await expect(screen.getByText("Your account")).toBeVisible();
-  await expect(screen.getByTestId("account-email")).toHaveText(adult.username);
-  await screen.getByRole("button", /^Sign out$/iu).tap();
-  await expect(screen.getByRole("button", /^Sign in$/iu)).toBeVisible();
-  await app.restart();
-  await expect(screen.getByRole("button", /^Sign in$/iu)).toBeVisible();
+  await expect(screen.getByText("Today")).toBeVisible();
+  await app.screenshot("today-landing");
+  const selected = screen.getByTestId("selected-day-context");
+  const initialDay = await selected.textContent();
+  expect(initialDay).toMatch(/^\d{4}-\d{2}-\d{2} · .+$/u);
+  await tap(/^Previous day$/iu);
+  await app.screenshot("today-previous-day");
+  const previousDay = await selected.textContent();
+  expect(previousDay).not.toBe(initialDay);
+  await tap(/^Next day$/iu);
+  await expect(selected).toHaveText(initialDay ?? "");
 
-  await screen.getByRole("button", /^Forgot password\?$/iu).tap();
+  const assertEmpty = async (description: string) => {
+    await screen.scrollUntilVisible(screen.getByText(description));
+    await expect(screen.getByText(description)).toBeVisible();
+  };
+
+  await assertEmpty("No sleep data is available for this day.");
+  await assertEmpty("No movement data is available for this day.");
+  await assertEmpty("No meal data is available for this day.");
+  await assertEmpty("No check-in is available for this day.");
+  await app.screenshot("today-empty-domains");
+
+  const accountButton = button(/^Your account$/iu);
+  await screen.scrollUntilVisible(accountButton);
+  await tap("Your account");
+  await expect(screen.getByTestId("account-email")).toHaveText(adult.username);
+  await app.restart();
+  await expect(screen.getByText("Today")).toBeVisible();
+  await screen.scrollUntilVisible(accountButton);
+  await tap("Your account");
+  await expect(screen.getByTestId("account-email")).toHaveText(adult.username);
+  const signOut = button(/^Sign out$/iu);
+  await screen.scrollUntilVisible(signOut);
+  await tap("Sign out");
+  await expect(button(/^Sign in$/iu)).toBeVisible();
+  await app.restart();
+  await expect(button(/^Sign in$/iu)).toBeVisible();
+
+  await tap(/^Forgot password\?$/iu);
   await screen.getByRole("textbox", "Email").fill(adult.username);
-  await screen.getByRole("button", /^Send reset link$/iu).tap();
+  await (platform === "ios"
+    ? screen.getByRole("textbox", "Email").press("Enter")
+    : device.dismissKeyboard());
+  await tap(/^Send reset link$/iu);
   await expect(
     screen.getByText(
       "If this email has a password, a reset link is on its way."
@@ -157,8 +191,8 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   assert.ok(resetUrl);
 
   await openAuthLink(resetUrl, "Choose a new password");
-  await screen.getByRole("button", /^Back to sign in$/iu).tap();
-  await expect(screen.getByRole("button", /^Sign in$/iu)).toBeVisible();
+  await tap(/^Back to sign in$/iu);
+  await expect(button(/^Sign in$/iu)).toBeVisible();
   await openAuthLink(resetUrl, "Choose a new password");
   await openAuthLink("gloups-health://verified", "Welcome to Gloups");
 });
