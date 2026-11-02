@@ -7,7 +7,6 @@ import {
   gloupsColors,
   gloupsThemes,
   Host,
-  Text as NativeText,
 } from "@gloups/ui";
 import type { ButtonProps, GloupsColorScheme } from "@gloups/ui";
 import { useState } from "react";
@@ -21,6 +20,7 @@ import {
 } from "react-native";
 
 import { buttonLabel } from "./button-label";
+import { CompanionActionLabel } from "./companion-action-label";
 import { CompanionIcon } from "./companion-icon";
 import type { CompanionSettingsState } from "./companion-settings-store";
 import type { useCompanionSettings } from "./use-companion-settings";
@@ -48,7 +48,7 @@ const createStyles = (colorScheme: GloupsColorScheme) => {
 
   const styles = StyleSheet.create({
     action: { alignSelf: "stretch", width: "100%" as const },
-    button: { paddingVertical: 10, width: "100%" as const },
+    button: { width: "100%" as const },
     content: { gap: 18 },
     detail: { color: theme.muted, fontSize: 14, lineHeight: 22 },
     explanation: {
@@ -480,16 +480,15 @@ export const CompanionSettingsScreen = ({
                 style={styles.button}
                 variant={variant ?? "filled"}
               >
-                <NativeText
-                  textStyle={{
-                    color:
-                      variant === undefined || variant === "filled"
-                        ? theme.background
-                        : theme.ink,
-                  }}
+                <CompanionActionLabel
+                  color={
+                    variant === undefined || variant === "filled"
+                      ? theme.background
+                      : theme.ink
+                  }
                 >
                   {label}
-                </NativeText>
+                </CompanionActionLabel>
               </Button>
             ))}
           </Column>

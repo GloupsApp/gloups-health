@@ -10,7 +10,6 @@ import {
   gloupsColors,
   gloupsThemes,
   Host,
-  Text as NativeText,
   TextInput,
   useNativeState,
 } from "@gloups/ui";
@@ -40,6 +39,7 @@ import {
   checkInObservedAt,
 } from "./check-in-store";
 import type { CheckInDraft, CheckInState } from "./check-in-store";
+import { CompanionActionLabel } from "./companion-action-label";
 import { CompanionIcon } from "./companion-icon";
 import { dayLabel } from "./day-selection";
 import type { DaySelection } from "./day-selection";
@@ -72,7 +72,7 @@ const createStyles = (colorScheme: GloupsColorScheme) => {
       paddingHorizontal: 10,
       paddingVertical: 6,
     },
-    button: { paddingVertical: 10, width: "100%" as const },
+    button: { width: "100%" as const },
     card: {
       backgroundColor: cardTheme.background,
       borderRadius: 24,
@@ -539,13 +539,11 @@ const CheckInObservationFields = ({
                       style={styles.button}
                       variant={selected ? "filled" : "outlined"}
                     >
-                      <NativeText
-                        textStyle={{
-                          color: selected ? theme.background : theme.ink,
-                        }}
+                      <CompanionActionLabel
+                        color={selected ? theme.background : theme.ink}
                       >
                         {label}
-                      </NativeText>
+                      </CompanionActionLabel>
                     </Button>
                   );
                 })}
@@ -737,16 +735,15 @@ const CheckInActions = ({
             style={styles.button}
             variant={variant ?? "filled"}
           >
-            <NativeText
-              textStyle={{
-                color:
-                  variant === "outlined" || variant === "text" || disabled
-                    ? theme.ink
-                    : theme.background,
-              }}
+            <CompanionActionLabel
+              color={
+                variant === "outlined" || variant === "text" || disabled
+                  ? theme.ink
+                  : theme.background
+              }
             >
               {label}
-            </NativeText>
+            </CompanionActionLabel>
           </Button>
         ))}
       </Column>

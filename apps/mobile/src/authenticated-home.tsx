@@ -5,7 +5,6 @@ import {
   gloupsColors,
   gloupsThemes,
   Host,
-  Text as NativeText,
 } from "@gloups/ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -25,6 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AccountMethods } from "./account-methods";
 import { buttonLabel } from "./button-label";
+import { CompanionActionLabel } from "./companion-action-label";
 import { CompanionIcon } from "./companion-icon";
 import { CompanionSettingsScreen } from "./companion-settings-screen";
 import type { DaySelection } from "./day-selection";
@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
   accountGroup: { borderRadius: 20, gap: 20, padding: 20 },
   accountMethods: { backgroundColor: gloupsColors.paperWhite },
   action: { alignSelf: "stretch", width: "100%" as const },
-  button: { paddingVertical: 12, width: "100%" as const },
+  button: { width: "100%" as const },
   content: { gap: 20, paddingBottom: 28, paddingHorizontal: 20 },
   detail: { fontSize: 15, lineHeight: 22 },
   explore: { gap: 12, marginTop: 28 },
@@ -220,9 +220,9 @@ export const AuthenticatedHome = ({
               }}
               variant="outlined"
             >
-              <NativeText textStyle={{ color: theme.ink }}>
+              <CompanionActionLabel color={theme.ink}>
                 {signOutLabel}
-              </NativeText>
+              </CompanionActionLabel>
             </Button>
           </Host>
         </>
