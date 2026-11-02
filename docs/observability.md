@@ -9,6 +9,9 @@ fix, and a measurable result.
 The active application is the Expo account slice and its NestJS/PostgreSQL API.
 The web scaffold has no customer runtime. Food, health synchronization, coaching,
 and subscription journeys need their own outcome measurements when implemented.
+The optional [PostHog integration](posthog.md) mirrors allowlisted API and mobile
+outcomes into the Gloups product context, with request and trace IDs linking back
+to Grafana evidence.
 
 ## Baseline from November 1 2026
 
@@ -71,7 +74,8 @@ remain visible for their current UTC hour.
 
 The [package canary evidence](research/2026-11-01-mobile-observability-package-canaries.json)
 records five passing checks from local Release builds after extracting
-`@gloups/mobile-observability`: JavaScript and Swift on an iOS simulator, and
+`@gloups/mobile-observability`, now the mobile entries of `@gloups/observability`:
+JavaScript and Swift on an iOS simulator, and
 JavaScript, Kotlin/R8 and a genuine NDK SIGSEGV on an Android emulator. Native
 process termination and app relaunch were observed. Each report resolved to its
 expected source, using the matching private source maps and native/R8 inventory.
@@ -201,7 +205,7 @@ dashboards, alert rules, and Cloudflare routing. This repository owns API and
 mobile instrumentation, public telemetry schemas, native crash sanitization,
 release artifacts, and the read-only Grafana MCP launcher. The reusable mobile
 runtime, Expo privacy plugin and artifact tools live in
-[`@gloups/mobile-observability`](../packages/mobile-observability/README.md);
+[`@gloups/observability`](../packages/observability/README.md);
 `apps/mobile` supplies build configuration and account journey call sites.
 
 Prometheus and Grafana remain native services on `srv1`. The application and its
@@ -250,7 +254,8 @@ allowlist and safe schema. Framework free text, raw exceptions, and arbitrary
 objects are never printed. The logger follows
 [PostHog's logging guidance](https://posthog.com/docs/logs/best-practices.md);
 storage and investigation continue through the self-hosted Loki and Tempo stack.
-There is no PostHog ingestion configured.
+Optional PostHog ingestion reuses the operational event allowlist; see the
+[integration configuration and privacy contract](posthog.md).
 
 Each request accumulates safe failure and dependency context and emits one final
 wide event at response completion or disconnect. Failure and dependency records

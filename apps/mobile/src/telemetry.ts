@@ -1,8 +1,8 @@
-import { mobileRelease } from "@gloups/mobile-observability";
-import { createMobileTelemetry } from "@gloups/mobile-observability/telemetry";
+import { mobileRelease } from "@gloups/observability/mobile";
+import { createMobileTelemetry } from "@gloups/observability/mobile/telemetry";
 import Constants from "expo-constants";
 
-export { telemetryOutcome } from "@gloups/mobile-observability";
+export { telemetryOutcome } from "@gloups/observability/mobile";
 
 export const { flushTelemetry, observedFetch, startTelemetry, telemetry } =
   createMobileTelemetry({

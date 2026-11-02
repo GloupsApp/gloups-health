@@ -5,7 +5,7 @@ import { performance } from "node:perf_hooks";
 
 import { ApiConfig } from "@api/config";
 import type { MobileTelemetryEvent } from "@gloups/contracts";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
 import { ApiLogger } from "@observability/api-logger";
 import { ApiMetrics } from "@observability/api-metrics";
@@ -21,9 +21,11 @@ import type {
   DependencyObservation,
   FailureObservation,
 } from "@observability/operational-telemetry.port";
+import { PostHogTelemetry } from "@observability/posthog-telemetry";
 import { shutdownTracing } from "@observability/tracing";
 import {
   context,
+  isSpanContextValid,
   propagation,
   ROOT_CONTEXT,
   SpanKind,
@@ -68,18 +70,21 @@ export class RuntimeTelemetry
   private readonly config: ApiConfig;
   private readonly metrics: ApiMetrics;
   private readonly logger: ApiLogger;
+  private readonly posthog: PostHogTelemetry | undefined;
   private readonly storage = new AsyncLocalStorage<RequestContext>();
   private readonly tracer = trace.getTracer("gloups-api");
 
   constructor(
     @Inject(ApiConfig) config: ApiConfig,
     @Inject(ApiMetrics) metrics: ApiMetrics,
-    @Inject(ApiLogger) logger: ApiLogger
+    @Inject(ApiLogger) logger: ApiLogger,
+    @Optional() @Inject(PostHogTelemetry) posthog?: PostHogTelemetry
   ) {
     super();
     this.config = config;
     this.metrics = metrics;
     this.logger = logger;
+    this.posthog = posthog;
     this.logger.bindRequestContext(() => ({
       request_id: this.storage.getStore()?.requestId,
       route: this.storage.getStore()?.route,
@@ -321,6 +326,21 @@ export class RuntimeTelemetry
   }
 
   private log(event: OperationalEvent) {
+    const spanContext = trace.getActiveSpan()?.spanContext();
+
+    const correlationFields: OperationalLogFields & {
+      span_id?: string;
+      trace_id?: string;
+    } = {
+      request_id: this.storage.getStore()?.requestId,
+    };
+
+    if (spanContext && isSpanContextValid(spanContext)) {
+      correlationFields.span_id = spanContext.spanId;
+      correlationFields.trace_id = spanContext.traceId;
+    }
+
+    this.posthog?.capture(event, correlationFields);
     const { event: name, level, ...fields } = event;
     this.logger[level === "info" ? "log" : level](name, fields);
   }

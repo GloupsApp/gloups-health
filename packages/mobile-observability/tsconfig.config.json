@@ -1,5 +1,0 @@
-{
-  "extends": "@gloups/typescript-config/node.json",
-  "compilerOptions": { "skipLibCheck": true },
-  "include": ["plugins/**/*.ts", "scripts/**/*.ts", "eslint.config.ts"]
-}

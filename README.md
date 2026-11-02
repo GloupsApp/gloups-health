@@ -7,7 +7,7 @@ The account slice runs one NestJS API and an Expo iOS/Android client. It support
 - [`@gloups/typescript-config`](packages/typescript-config/README.md) provides strict base, Node, NestJS, Expo, and library compiler presets. Each consumer declares a `workspace:*` development dependency and extends the appropriate preset by package name. Application aliases and output paths stay local; the presets contain no cross-application aliases.
 - [`@gloups/ultracite-config`](packages/ultracite-config/README.md) provides Ultracite profiles for Vite+'s Oxlint/Oxfmt tools and React Native ESLint checks. The API uses Oxlint, which is also the official Nest CLI's linting default, without a community Nest-specific plugin. The root `vite.config.ts` composes these profiles, scopes React rules to mobile and UI, and configures staged checks. `bun run check` runs Vite+ checks and the React Native framework checks.
 - [`@gloups/ui`](packages/ui/README.md) provides native Expo UI buttons, the universal account heading, and colour tokens. React/React Native are peers; Expo UI and React Native Web are optional peers for their respective platforms. Vite Task builds UI before mobile, and `bun run ui:test:web` verifies its compiled export through the real web adapter.
-- [`@gloups/mobile-observability`](packages/mobile-observability/README.md) provides the bounded mobile telemetry runtime, crash sanitizers, Expo plugin and private release artifact tooling. The app supplies its configuration and journey outcomes; `bun run test:mobile:unit` checks the package and app integration.
+- [`@gloups/observability`](packages/observability/README.md) provides the bounded mobile telemetry runtime, crash sanitizers, Expo plugin and private release artifact tooling. The app supplies its configuration and journey outcomes; `bun run test:mobile:unit` checks the package and app integration.
 
 Compiler and lint configuration are ordinary workspace dependencies. Workspace `vite.config.ts` files define Vite Task commands using the shared `tools/vite-tasks.ts` helper, which orders dependency builds and compiler checks. Shared configuration follows the [Vite+ monorepo guide](https://viteplus.dev/guide/monorepo) and [Ultracite's workspace configuration guidance](https://www.ultracite.ai/docs/monorepos.md). Build and typecheck tasks cache their declared outputs and environment inputs; development servers, previews, tests, and mutating fixes run uncached. Blume builds also run uncached because its preview requires a generated dependency symlink that the task cache does not restore.
 
@@ -184,6 +184,10 @@ backup before replacing the machine or its VM. The public `/healthz` checks the
 database, and `/metrics` is served only on its separate private listener.
 
 ## Metrics and Grafana
+
+The [PostHog integration](docs/posthog.md) connects anonymous mobile and API
+operation outcomes with Grafana request/log/trace evidence. It also defines the
+product context, environment settings and privacy limits for product agents.
 
 The [observability guide](docs/observability.md) describes the full-stack signal
 paths, privacy boundaries, service objectives, agent investigations, and rollout

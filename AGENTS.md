@@ -63,6 +63,11 @@ Use the shared `grafana` MCP server for production dashboards and metrics.
 [Grafana MCP setup](docs/grafana-mcp.md) covers Cloudflare SSH access and client
 configuration. Access is read-only; Grafana credentials stay on the server.
 
+The connected PostHog Gloups project provides anonymous cross-stack operation
+outcomes. Follow [PostHog context](docs/posthog.md) for the event contract,
+privacy limits and request-to-Grafana investigation path. Unique people,
+account funnels and retention cannot be inferred from per-request/event IDs.
+
 ## Maintaining these instructions
 
 `AGENTS.md` is the canonical guidance for Codex/ChatGPT and Claude. The root

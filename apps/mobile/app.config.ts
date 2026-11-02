@@ -1,4 +1,4 @@
-import { mobileRelease } from "@gloups/mobile-observability/release";
+import { mobileRelease } from "@gloups/observability/mobile/release";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const appConfig = ({ config }: ConfigContext): ExpoConfig => {
@@ -7,7 +7,7 @@ const appConfig = ({ config }: ConfigContext): ExpoConfig => {
 
   if (crashDsn) {
     plugins.push([
-      "@gloups/mobile-observability/expo",
+      "@gloups/observability/mobile/expo",
       {
         artifactServer: process.env["SENTRY_URL"],
         dsn: crashDsn,

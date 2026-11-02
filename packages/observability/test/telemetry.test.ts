@@ -7,7 +7,7 @@ import {
   createObservedFetch,
   createTelemetryQueue,
   telemetryOutcome,
-} from "@gloups/mobile-observability";
+} from "@gloups/observability/mobile";
 
 const event: MobileTelemetryEvent = {
   name: "journey",

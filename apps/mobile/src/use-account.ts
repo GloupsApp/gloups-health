@@ -1,6 +1,6 @@
 import type { AccountView } from "@gloups/contracts";
 import { AccountApiError } from "@gloups/contracts/client";
-import { telemetryNow } from "@gloups/mobile-observability";
+import { telemetryNow } from "@gloups/observability/mobile";
 import { useMemo, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 

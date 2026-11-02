@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { mobileTelemetryBatchSchema } from "@gloups/contracts";
-import { sanitizeCrashEvent } from "@gloups/mobile-observability";
+import { sanitizeCrashEvent } from "@gloups/observability/mobile";
 
 const frames = new Map<number, FrameRequestCallback>();
 let nextFrame = 0;
@@ -92,10 +92,10 @@ Object.assign(globalThis, {
 });
 
 const { createCrashReporting } =
-  await import("@gloups/mobile-observability/crashes");
+  await import("@gloups/observability/mobile/crashes");
 
 const { createMobileTelemetry } =
-  await import("@gloups/mobile-observability/telemetry");
+  await import("@gloups/observability/mobile/telemetry");
 
 assert.equal(crashInitializations, 0);
 

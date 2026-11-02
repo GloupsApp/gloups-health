@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import withMobileObservability, {
   injectCrashPrivacy,
-} from "@gloups/mobile-observability/expo";
+} from "@gloups/observability/mobile/expo";
 
 const config = { name: "Synthetic", slug: "synthetic" };
 

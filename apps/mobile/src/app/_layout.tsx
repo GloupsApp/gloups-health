@@ -1,9 +1,11 @@
-import { Stack } from "expo-router";
+import { Stack, useSegments } from "expo-router";
 import type { ErrorBoundaryProps } from "expo-router";
 import { useEffect } from "react";
 import { Button, StyleSheet, Text, View } from "react-native";
 
 import { captureRenderError } from "../crash-reporting";
+import { captureProductScreen } from "../posthog";
+import { productScreenForSegments } from "../product-screen";
 import { flushTelemetry, startTelemetry, telemetry } from "../telemetry";
 
 const styles = StyleSheet.create({
@@ -26,7 +28,16 @@ export const ErrorBoundary = ({ error, retry }: ErrorBoundaryProps) => {
 };
 
 const RootLayout = () => {
+  const segments = useSegments();
+  const screen = productScreenForSegments(segments);
+
   useEffect(startTelemetry, []);
+
+  useEffect(() => {
+    if (screen) {
+      captureProductScreen(screen);
+    }
+  }, [screen]);
 
   return <Stack screenOptions={{ headerShown: false }} />;
 };

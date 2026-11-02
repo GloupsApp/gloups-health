@@ -1,0 +1,91 @@
+{
+  "name": "@gloups/observability",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "gloups-observability-stage": "./mobile/scripts/stage-observability-artifacts.ts",
+    "gloups-observability-upload": "./mobile/scripts/upload-observability-artifacts.ts"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./mobile": {
+      "types": "./dist/mobile/index.d.ts",
+      "react-native": "./mobile/index.ts",
+      "default": "./dist/mobile/index.js"
+    },
+    "./mobile/telemetry": {
+      "types": "./dist/mobile/telemetry.d.ts",
+      "react-native": "./mobile/telemetry.ts",
+      "default": "./dist/mobile/telemetry.js"
+    },
+    "./mobile/crashes": {
+      "types": "./dist/mobile/crash-reporting.d.ts",
+      "react-native": "./mobile/crash-reporting.ts",
+      "default": "./dist/mobile/crash-reporting.js"
+    },
+    "./mobile/posthog": {
+      "types": "./dist/mobile/posthog/index.d.ts",
+      "react-native": "./mobile/posthog/index.ts",
+      "default": "./dist/mobile/posthog/index.js"
+    },
+    "./mobile/release": "./mobile/mobile-release.ts",
+    "./mobile/expo": "./mobile/plugins/with-native-crash-privacy.ts",
+    "./mobile/compose-sourcemaps": "./mobile/scripts/compose-observability-sourcemaps.cjs",
+    "./mobile/upload-artifacts": "./mobile/scripts/upload-observability-artifacts.ts"
+  },
+  "scripts": {
+    "build": "vp run compile",
+    "test:unit": "vp run check-unit",
+    "typecheck": "vp run check-types"
+  },
+  "dependencies": {
+    "@gloups/contracts": "workspace:*",
+    "posthog-react-native": "4.85.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@gloups/typescript-config": "workspace:*",
+    "@gloups/ultracite-config": "workspace:*",
+    "@sentry/react-native": "8.33.0",
+    "@types/bun": "1.4.4",
+    "@types/react": "19.3.0",
+    "expo": "58.0.22",
+    "expo-application": "58.1.2",
+    "expo-device": "58.0.5",
+    "expo-file-system": "58.0.13",
+    "expo-localization": "58.0.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "tsc-alias": "1.9.9",
+    "typescript": "6.0.3",
+    "vite-plus": "1.4.0"
+  },
+  "peerDependencies": {
+    "@sentry/react-native": "8.33.0",
+    "expo": "58.0.22",
+    "expo-application": "58.1.2",
+    "expo-device": "58.0.5",
+    "expo-file-system": "58.0.13",
+    "expo-localization": "58.0.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    },
+    "expo-application": {
+      "optional": true
+    },
+    "expo-device": {
+      "optional": true
+    },
+    "expo-file-system": {
+      "optional": true
+    },
+    "expo-localization": {
+      "optional": true
+    }
+  }
+}

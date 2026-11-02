@@ -1,0 +1,422 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-11-01T21:22:06Z",
+  "scope": "Connected PostHog dashboard and context setup, before production deployment of the operational event bridge. Successful no-data query validation does not establish live application acceptance or production reliability.",
+  "posthog": {
+    "projectId": 313011,
+    "projectName": "Gloups",
+    "region": "EU",
+    "dashboard": {
+      "id": 1075236,
+      "name": "Gloups fullstack observability",
+      "url": "https://eu.posthog.com/project/313011/dashboard/1075236",
+      "pinned": true,
+      "shared": false,
+      "dateFrom": "-7d",
+      "environment": "production",
+      "contextTileId": 8123192,
+      "contextTextId": 799015,
+      "agentContextPersisted": true,
+      "insights": [
+        {
+          "id": 7023360,
+          "shortId": "JVtneGLF",
+          "tileId": 8123162,
+          "name": "Observed API request evidence",
+          "kind": "TrendsQuery",
+          "display": "ActionsLineGraph",
+          "url": "https://eu.posthog.com/project/313011/insights/JVtneGLF",
+          "validation": "Query succeeded; no production data recorded."
+        },
+        {
+          "id": 7023361,
+          "shortId": "okYTbzqM",
+          "tileId": 8123163,
+          "name": "API and dependency failure evidence",
+          "kind": "TrendsQuery",
+          "display": "ActionsLineGraph",
+          "url": "https://eu.posthog.com/project/313011/insights/okYTbzqM",
+          "validation": "Query succeeded; zero-filled daily buckets for October 25 through November 1 UTC. No production event acceptance was established."
+        },
+        {
+          "id": 7023362,
+          "shortId": "IOr0CYEm",
+          "tileId": 8123164,
+          "name": "Mobile account journey outcomes",
+          "kind": "TrendsQuery",
+          "display": "ActionsBar",
+          "url": "https://eu.posthog.com/project/313011/insights/IOr0CYEm",
+          "validation": "Query succeeded; no production data recorded."
+        },
+        {
+          "id": 7023371,
+          "shortId": "To2AbRUw",
+          "tileId": 8123181,
+          "name": "Mobile journey p95 duration",
+          "kind": "TrendsQuery",
+          "display": "ActionsLineGraph",
+          "unit": "seconds",
+          "url": "https://eu.posthog.com/project/313011/insights/To2AbRUw",
+          "validation": "Query succeeded; no production data recorded."
+        },
+        {
+          "id": 7023372,
+          "shortId": "enMdOKpe",
+          "tileId": 8123182,
+          "name": "Mobile telemetry health evidence",
+          "kind": "TrendsQuery",
+          "display": "ActionsLineGraph",
+          "queueLossAggregation": "Sum of count where event=MOBILE_EVENT and mobile_name=queue_dropped; not a count of report envelopes.",
+          "url": "https://eu.posthog.com/project/313011/insights/enMdOKpe",
+          "validation": "Query succeeded; no production data recorded."
+        }
+      ]
+    },
+    "catalog": {
+      "checkedComplete": true,
+      "metricCountBeforeSetup": 0,
+      "status": "Insights tagged noncanonical. No approved metric definitions or reliability objectives are implied."
+    },
+    "verification": [
+      "Listed all three pre-existing dashboards and all 28 saved insights; no equivalent operational dashboard existed.",
+      "Reviewed API usage metrics dashboard template as a reference; its PostHog query-log charts were not copied.",
+      "Executed native query-trends for each insight before saving.",
+      "Executed dashboard-insights-run with refresh=force_blocking after applying production filters and layout; all five queries succeeded without warnings.",
+      "Read dashboard-get again and verified six tile IDs, nonoverlapping desktop layout, production filter, and persisted agent context."
+    ],
+    "capabilities": {
+      "businessKnowledgeSearch": "Not enabled on this connection; other project and documentation evidence used.",
+      "grafanaMetadataConnector": "Not configured. The documented connector requires publicly reachable Grafana and separate authentication; current Grafana remains private.",
+      "replayOrPersonIdentity": "Not enabled by this integration. Anonymous request/event identifiers do not support person-level DAU, retention, or funnels.",
+      "globalSettings": "Dashboard setup did not change project-wide settings."
+    },
+    "projectContext": {
+      "productDescriptionUpdated": true,
+      "scope": "Architecture, implemented journeys, privacy limits and Grafana investigation links. Existing collection settings unchanged."
+    }
+  },
+  "grafana": {
+    "capturedAt": "2026-11-01T21:17:46.956Z",
+    "access": "Existing read-only Grafana MCP; credentials remain on the server.",
+    "datasources": [
+      {
+        "uid": "gloups-prometheus",
+        "type": "prometheus",
+        "default": true
+      },
+      {
+        "uid": "gloups-loki",
+        "type": "loki"
+      },
+      {
+        "uid": "gloups-tempo",
+        "type": "tempo"
+      },
+      {
+        "uid": "gloups-alertmanager",
+        "type": "alertmanager"
+      }
+    ],
+    "dashboards": [
+      {
+        "uid": "gloups-overview",
+        "name": "Gloups overview"
+      },
+      {
+        "uid": "gloups-full-stack",
+        "name": "Gloups full stack",
+        "panelCount": 30
+      }
+    ],
+    "fullstackUrl": "http://localhost:3000/d/gloups-full-stack?from=now-6h&to=now&var-environment=production",
+    "browserAccess": "Requires the private SSH forward documented in docs/grafana-mcp.md.",
+    "instantQueries": [
+      {
+        "expression": "gloups_api_database_ready",
+        "value": 1
+      },
+      {
+        "expression": "count(up == 1)",
+        "value": 16
+      },
+      {
+        "expression": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+        "value": 0
+      },
+      {
+        "expression": "prometheus_notifications_alertmanagers_discovered",
+        "value": 1
+      }
+    ],
+    "correlation": "PostHog request_id matches Loki request_id. MOBILE_EVENT related_request_id matches the associated API request; API trace_id then opens Tempo through the existing Loki derived field. No collector schema change is needed.",
+    "infrastructureChanges": "None. Live stack and deployed templates were inspected read-only; local infra main at 4e6fe37 predates the full-stack branch d513bea."
+  },
+  "limits": [
+    "API event charts inherit retained logging evidence and successful-request sampling; Prometheus remains authoritative for complete traffic and reliability rates.",
+    "Mobile events are delayed, untrusted, and potentially duplicated or dropped. Empty charts do not establish health.",
+    "No account identifiers, email, health content, headers, bodies, raw URLs, exception text, replay IDs, screenshots, or recordings are part of this integration.",
+    "PostHog stores request/event UUID distinct IDs with person profile processing disabled; unique counts are not people."
+  ],
+  "references": [
+    "https://github.com/GloupsApp/gloups-health/blob/main/docs/posthog.md",
+    "https://github.com/GloupsApp/gloups-health/blob/main/docs/observability.md",
+    "https://github.com/GloupsApp/gloups-health/blob/main/docs/grafana-mcp.md",
+    "https://github.com/GloupsApp/infra/tree/codex/full-stack-observability",
+    "https://posthog.com/docs/product-analytics/dashboards",
+    "https://posthog.com/docs/data-pipelines/sources/grafana"
+  ],
+  "canary": {
+    "requestId": "bf8c547d-babf-4808-8590-b2793a082c19",
+    "timestamp": "2026-11-01T21:22:22.923Z",
+    "environment": "test",
+    "attemptedEvents": 3,
+    "observedEvents": 3,
+    "observedEventNames": ["API_STARTED", "HTTP_COMPLETED", "MOBILE_EVENT"],
+    "verifiedInPostHog": true,
+    "privacy": {
+      "processPersonProfile": false,
+      "geoipDisabled": true
+    },
+    "correlation": "All three synthetic events retained the generated request UUID; mobile request_id and related_request_id match API request_id. Client mobile_timestamp and release retained. Ingestion can adjust event timestamp for clock skew.",
+    "limitations": [
+      "Synthetic adapter verification only; production bridge not deployed.",
+      "The canary trace ID was not a production Tempo trace; existing production Grafana correlation remains independently verified.",
+      "Taxonomy API had not indexed new event properties yet; bounded exact-UUID event queries confirmed all three records."
+    ]
+  },
+  "localConfiguration": {
+    "posthogEnabled": true,
+    "envFilesIgnored": true,
+    "envFileMode": "0600",
+    "secretsInTrackedFiles": false
+  },
+  "validation": {
+    "runtime": {
+      "bun": "1.4.4",
+      "node": "26.12.1"
+    },
+    "frozenLockfile": "passed",
+    "typecheck": "passed",
+    "apiAcceptance": {
+      "passed": 41,
+      "files": 8
+    },
+    "observability": {
+      "passed": 24,
+      "finalRerunPassed": true
+    },
+    "http": {
+      "passed": 5
+    },
+    "architecture": {
+      "passed": 48,
+      "finalRerunPending": false
+    },
+    "dockerImageSmoke": "passed on final source: migrations, readiness, account admission, native security headers, private metrics, non-root runtime",
+    "finalCheck": "passed: formatting, lint, framework checks and lint-comment enforcement",
+    "apiBuild": "passed",
+    "documentationLinks": "passed: local link targets and git diff --check",
+    "independentReview": "No remaining blocking findings after SDK automatic flush/shutdown privacy fixes and real SDK regression tests."
+  },
+  "rollout": {
+    "productionBridgeDeployed": true,
+    "revision": "27bf4f36c56a528bb3b81a63ff99dbb2a3d41879",
+    "previousRevision": "f8f8d3f88b19806e72a26034abec2ac2bcb944f5",
+    "image": "gloups-api:27bf4f36c56a528bb3b81a63ff99dbb2a3d41879",
+    "imageId": "sha256:0b8f15ce007f333e030cd8dd5aba4edbe38e369ea251b65ba649ec18553bda32",
+    "deploymentCommand": "bun run api:deploy",
+    "readiness": "healthy",
+    "databaseMigrationsAdded": false,
+    "privateEnvironmentPairConfigured": true,
+    "restrictedEnvironmentBackupRetained": true,
+    "logicalDatabaseBackupBeforeDeployment": true,
+    "grafanaInfrastructureMutation": false,
+    "probe": {
+      "timestamp": "2026-11-01T21:40:50.736Z",
+      "requestId": "89bd9f3b-8f34-4f96-9d82-540784adeb78",
+      "apiStatus": 400,
+      "mobileAdmissionStatus": 202,
+      "revision": "27bf4f36c56a528bb3b81a63ff99dbb2a3d41879",
+      "mobileReport": {
+        "name": "http",
+        "operation": "account_refresh",
+        "outcome": "http_4xx",
+        "platform": "ios",
+        "release": "posthog-canary.production.1",
+        "requestId": "89bd9f3b-8f34-4f96-9d82-540784adeb78",
+        "timestamp": "2026-11-01T21:40:50.932Z",
+        "durationMs": 194
+      }
+    },
+    "posthogVerification": {
+      "observedEventNames": ["HTTP_COMPLETED", "MOBILE_EVENT"],
+      "environment": "production",
+      "requestIdMatches": true,
+      "mobileOriginalRequestMatches": true,
+      "mobileUploadContextExcluded": true,
+      "processPersonProfile": false,
+      "geoipDisabled": true
+    },
+    "grafanaVerification": {
+      "capturedAt": "2026-11-01T21:40:58Z",
+      "databaseReady": 1,
+      "healthyTargets": 16,
+      "firingAlerts": 0,
+      "buildRevisionMatches": true,
+      "lokiRequestAndMobileCorrelation": true,
+      "tempoTraceId": "609dc3be95e3f154e7ff2e620790e535",
+      "tempoSpanId": "9dd8b60e9f533caa",
+      "tempoDurationMs": 2.556014,
+      "tempoRoute": "GET /api/me",
+      "tempoStatusCode": 400,
+      "tempoServiceVersionMatches": true
+    },
+    "limits": [
+      "Controlled anonymous HTTP probe: the deliberate unknown account query correctly returned400; accepted mobile evidence describes only that observed HTTP response.",
+      "Synthetic mobile release is posthog-canary.production.1. Request counts include controlled probes and do not establish reliability.",
+      "Release is on the integration branch; main is unchanged."
+    ]
+  },
+  "nestjsGuideVerification": {
+    "guide": "https://posthog.com/docs/libraries/nestjs",
+    "sdk": "posthog-node 5.61.1",
+    "mode": "Explicit sanitized server capture through the native Nest NodeAdapter hook; one client/application, EU ingestion and Nest shutdown lifecycle.",
+    "deliberateDifferences": [
+      "No stock PostHogInterceptor: automatic raw URL/path, user-agent/IP and client identity propagation conflict with the repository privacy policy.",
+      "No PostHog $exception autocapture, stable person/session analytics or PostHog-native span ingestion. Safe API failure categories remain in operational events, mobile crash diagnostics in GlitchTip, and OTel spans in Tempo.",
+      "Guide states Express/Fastify HTTP verification; Gloups native NodeAdapter has its own real application acceptance coverage."
+    ],
+    "freshProductionPrivacyProbe": {
+      "timestamp": "2026-11-01T21:36:23.929Z",
+      "requestId": "3cb06dd5-12fb-4a7f-957b-0d778eaadee7",
+      "apiStatus": 400,
+      "mobileAdmissionStatus": 202,
+      "observedEvents": ["HTTP_COMPLETED", "MOBILE_EVENT"],
+      "normalizedApiRoute": "/api/me",
+      "traceId": "59bd179562ac3c1cc9e9d67e16a2a3da",
+      "clientIdentityHeadersExcluded": true,
+      "excludedMetadata": [
+        "$session_id",
+        "$current_url",
+        "$request_path",
+        "$user_agent",
+        "$ip"
+      ],
+      "processPersonProfile": false,
+      "geoipDisabled": true,
+      "interpretation": "The deliberate unknown account query correctly returned400; the schema-validated mobile HTTP report returned202. Both events used the server request UUID, not synthetic client identity headers. Collector delivery and ingestion were eventually consistent."
+    },
+    "shutdownCorrection": {
+      "problem": "A slow preflush could finish after the deadline, start a second SDK drain with zero budget and print an unstructured timeout message.",
+      "fix": "Client-lifetime transport abort, no retry network after shutdown, rejected response body cancellation, memoized shutdown and suppressed SDK critical timeout output.",
+      "regressions": [
+        "real collector stalls before response headers",
+        "real collector stalls in an HTTP400 response body"
+      ],
+      "deploymentStatus": "Deployed and verified.",
+      "deployedRevision": "27bf4f36c56a528bb3b81a63ff99dbb2a3d41879"
+    },
+    "nativeApplicationAcceptance": {
+      "test": "e2e/api/posthog.e2e.ts",
+      "passed": true,
+      "verified": [
+        "real compiled Nest NodeAdapter application and provider wiring",
+        "concurrent response request IDs paired with independent OTLP trace/span/parent IDs",
+        "SIGTERM drains queued PostHog events and OTel spans",
+        "synthetic URL query, identity headers, baggage and tracestate excluded from collector payloads and logs"
+      ]
+    },
+    "validation": {
+      "apiAcceptancePassed": 41,
+      "observabilityPassed": 24,
+      "httpPassed": 5,
+      "architecturePassed": 48,
+      "checks": "passed",
+      "typecheck": "passed",
+      "finalDockerImageSmoke": "passed",
+      "deployedCodeCI": {
+        "revision": "27bf4f36c56a528bb3b81a63ff99dbb2a3d41879",
+        "verify": "passed",
+        "bunAudit": "passed",
+        "dependencyReview": "passed",
+        "url": "https://github.com/GloupsApp/gloups-health/actions/runs/41353178679"
+      }
+    },
+    "correctedReleaseVerification": {
+      "timestamp": "2026-11-01T21:40:50.736Z",
+      "requestId": "89bd9f3b-8f34-4f96-9d82-540784adeb78",
+      "apiStatus": 400,
+      "mobileAdmissionStatus": 202,
+      "posthogEventNames": ["HTTP_COMPLETED", "MOBILE_EVENT"],
+      "apiReleaseMatches": true,
+      "originalMobileRequestMatches": true,
+      "traceId": "609dc3be95e3f154e7ff2e620790e535",
+      "processPersonProfile": false,
+      "geoipDisabled": true,
+      "clientIdentityAndRawRequestMetadataExcluded": true,
+      "dashboardAndProjectContextUpdated": true
+    }
+  },
+  "initialRollout": {
+    "productionBridgeDeployed": true,
+    "revision": "f8f8d3f88b19806e72a26034abec2ac2bcb944f5",
+    "previousRevision": "80741c3e48a751b983033c2412ae713e3fd96d0d",
+    "image": "gloups-api:f8f8d3f88b19806e72a26034abec2ac2bcb944f5",
+    "imageId": "sha256:b52b163f603d955d23784e6333916c16c39e326081113a5caaf2cf3fcff87891",
+    "deploymentCommand": "bun run api:deploy",
+    "readiness": "healthy",
+    "databaseMigrationsAdded": false,
+    "privateEnvironmentPairConfigured": true,
+    "restrictedEnvironmentBackupRetained": true,
+    "logicalDatabaseBackupBeforeDeployment": true,
+    "grafanaInfrastructureMutation": false,
+    "probe": {
+      "timestamp": "2026-11-01T21:28:30.927Z",
+      "requestId": "aecea604-1977-48e3-9b11-a163e708f7f2",
+      "apiStatus": 401,
+      "mobileAdmissionStatus": 202,
+      "mobileReport": {
+        "name": "http",
+        "operation": "account_refresh",
+        "outcome": "http_4xx",
+        "platform": "ios",
+        "release": "posthog-canary.production.1",
+        "requestId": "aecea604-1977-48e3-9b11-a163e708f7f2",
+        "timestamp": "2026-11-01T21:28:30.927Z",
+        "durationMs": 202
+      },
+      "revision": "f8f8d3f88b19806e72a26034abec2ac2bcb944f5"
+    },
+    "posthogVerification": {
+      "observedEventNames": ["HTTP_COMPLETED", "MOBILE_EVENT"],
+      "environment": "production",
+      "requestIdMatches": true,
+      "mobileOriginalRequestMatches": true,
+      "mobileUploadContextExcluded": true,
+      "processPersonProfile": false,
+      "geoipDisabled": true
+    },
+    "grafanaVerification": {
+      "capturedAt": "2026-11-01T21:28:43Z",
+      "databaseReady": 1,
+      "healthyTargets": 16,
+      "firingAlerts": 0,
+      "alertmanagersDiscovered": 1,
+      "buildRevisionMatches": true,
+      "lokiRequestAndMobileCorrelation": true,
+      "tempoTraceId": "343e48c25b43af3251605e38527fb2bc",
+      "tempoSpanId": "9b097ea1724e4bce",
+      "tempoDurationMs": 4.543852,
+      "tempoRoute": "GET /api/me",
+      "tempoStatusCode": 401,
+      "tempoServiceVersionMatches": true
+    },
+    "limits": [
+      "Production probe is anonymous and controlled; synthetic mobile report only describes the HTTP 401 that was actually observed.",
+      "Production request evidence includes controlled API probes. The mobile canary is labeled with release posthog-canary.production.1.",
+      "An initial canary batch missing schemaVersion was correctly rejected with HTTP400 before the validated version1 batch returned202. No application contract change was needed.",
+      "Release deployed from the integration branch; main is unchanged."
+    ]
+  },
+  "updatedAt": "2026-11-01T21:43:05.650410+00:00"
+}

@@ -4,7 +4,7 @@ import {
   passwordSchema,
   registrationSchema,
 } from "@gloups/contracts";
-import { telemetryNow } from "@gloups/mobile-observability";
+import { telemetryNow } from "@gloups/observability/mobile";
 
 import {
   authClient,

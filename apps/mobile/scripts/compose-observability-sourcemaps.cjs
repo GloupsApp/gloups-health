@@ -5,4 +5,4 @@ process.env.GLOUPS_OBSERVABILITY_ARTIFACT_DIR ??= path.resolve(
   "../observability-artifacts/ios"
 );
 
-require("@gloups/mobile-observability/compose-sourcemaps");
+require("@gloups/observability/mobile/compose-sourcemaps");
