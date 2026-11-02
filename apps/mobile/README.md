@@ -164,16 +164,22 @@ wrapper replaces `expo-router/entry` with `.rnstorybook/index.tsx` only when
 addons, and Storybook UI. The app has no Storybook route. Web is enabled only
 for the catalog; the application still targets iOS and Android.
 
-## Button catalog
+## Universal component catalog
 
-The catalog follows [Storybook's organization guidance](https://storybook.js.org/blog/structuring-your-storybook/):
-introduce the library first, document foundations, group components by function,
-then demonstrate realistic compositions. Sidebar order is explicit in
-`.rnstorybook/preview.tsx`; the initial page is Welcome / Introduction.
+The catalog follows the organization of
+[Grafana UI](https://github.com/grafana/grafana/tree/main/packages/grafana-ui):
+documentation first, foundations, then components grouped by function.
+Components sort alphabetically within each category; their stories retain source
+order. The category order lives in `.rnstorybook/preview.tsx`; the initial page
+is Docs Overview / Introduction. Categories appear only when they contain real
+stories.
 
 ```text
-Welcome
+Docs Overview
   Introduction
+  Design principles
+  Voice and tone
+  Accessibility
   Getting started
   Contributing
   Changelog
@@ -183,46 +189,68 @@ Foundations
     Light theme
     Dark theme
     Sunrise
-Components
-  Buttons
-    Button
-      Overview
-      Playground
-      Primary / Secondary / Tertiary
-      Destructive / Disabled / Loading
-      Content width / Long label / Themes
+Layout
+  Column / Host / RNHostView / Row / ScrollView / Spacer
+Forms
+  FieldGroup / useNativeState
+Inputs
+  Button
+    Examples
+    Basic
+  Checkbox / Picker / Slider / Switch / TextInput
+Typography
+  Icon / Text
+Information
+  Collapsible / List
+Overlays
+  BottomSheet
 Recipes
   Saving changes
-    Save changes
 ```
 
-Welcome and Overview are native documentation stories, using React Native text
-and views so the same guides work on devices and in the browser. They cover
-installation, usage, accessibility, contribution, and unreleased changes.
+Docs Overview and component guides use React Native text and views so the same
+documentation works on devices and in the browser. They cover principles,
+content, accessibility, installation, contribution, and unreleased changes.
 Documentation and foundation pages hide irrelevant Controls and Actions panels.
+Grafana supplies the organizational reference; its web dependencies and runtime
+styles are not part of this catalog.
 
-Playground exposes the label, emphasis, tone, width, disabled state, and loading
-state. Presses appear in Actions. Feature stories isolate states and edge cases.
-Themes compares both appearances together. Long label constrains width to
-expose wrapping issues. Recipes / Saving changes simulates a save, blocks repeat
-presses while pending, and announces the completed save count.
+Examples shows common component configurations. Basic exposes upstream props in
+Controls and records callbacks in Actions. Add focused stories for meaningful
+states and an Overview first when usage needs explanation. Keep fixtures local
+and deterministic; verify native behavior on both platforms.
 
-The component itself belongs to `@gloups/ui`; stories import its public export.
-Add component stories under `.rnstorybook/stories/components/<function>` with
-`Components/<Function>/<Component>` titles. Keep Overview and Playground first,
-then feature stories. Put compositions in Recipes. Avoid empty categories or
-placeholder components before their API and native behavior are ready to review.
+List examples also cover the upstream `ListItem` slots and `List.ForEach` API.
+Basic stories keep controlled values synchronized with Controls and forward
+callbacks to Actions. The saving recipe demonstrates application-owned pending
+state using an unchanged upstream Button.
+
+`@gloups/ui` mirrors Expo UI's universal exports and prop types alongside Gloups
+theme tokens. Stories consume that public API. Add stories for existing upstream
+components under `.rnstorybook/stories/components/<function>` with direct
+`<Function>/<Component>` titles, such as `Inputs/Button` and `Typography/Text`.
+Keep Storybook's helpers and documentation in the mobile catalog rather than
+adding production component wrappers.
+
+Use an explicit `Host` for native Expo UI subtrees and apply appearance there.
+The catalog frame provides appearance context; it does not inject a `colorScheme`
+prop into individual controls. Universal Row and Column compose native layouts;
+ordinary React Native layouts remain outside the Host unless using Expo's
+documented interop. The application owns asynchronous state and pending feedback.
+Button uses upstream variants and disabled state instead of Gloups-specific
+loading, tone, or width props.
 
 ## Original Gloups theme
 
 The shared [theme tokens](../../packages/ui/README.md#gloups-theme) reuse the
 exact brand and semantic colors from [GloupsApp/gloups `design/colors.ts`](https://github.com/GloupsApp/gloups/blob/c7892216d1f97a138d4f9b2249f987742489be74/design/colors.ts).
-The catalog uses the original Sunrise canvas, solid card colors, Charcoal
-actions, and Metric Blue accents. Foundations / Colors shows names, values,
-source provenance, and both light and dark semantic roles.
+The catalog uses the original Sunrise canvas, solid card colors, and Metric Blue
+accents. Foundations / Colors shows names, values, source provenance, and both
+light and dark semantic roles. Native controls follow Expo's Host theming;
+generated native palettes can differ from exact Gloups token values.
 
 System, Light, and Dark controls appear above every story. They update
-Storybook globals, the canvas, documentation, and native button appearance
+Storybook globals, the canvas, documentation, and native Host appearance
 together. System follows the device setting; the catalog does not change the
 device's appearance preference. Storybook's own navigation uses the Gloups brand
 name and Metric Blue selection accent.

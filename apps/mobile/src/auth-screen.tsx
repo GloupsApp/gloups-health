@@ -1,5 +1,5 @@
 import { passwordPolicy } from "@gloups/contracts";
-import { Button, colors, Heading } from "@gloups/ui";
+import { Button, colors, gloupsThemes, Host } from "@gloups/ui";
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -9,7 +9,10 @@ import type { SocialProvider } from "./auth-client";
 import { ProviderButtons } from "./provider-buttons";
 
 const styles = StyleSheet.create({
+  action: { alignSelf: "stretch", width: "100%" },
+  button: { paddingVertical: 14, width: "100%" as const },
   form: { gap: 12 },
+  heading: { color: colors.text, fontSize: 28, fontWeight: "600" },
   input: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -37,6 +40,10 @@ export const AuthScreen = ({
   const [message, setMessage] = useState("");
 
   const changeMode = (next: AuthMode) => {
+    if (busy) {
+      return;
+    }
+
     setPassword("");
     setMessage("");
     setMode(next);
@@ -106,7 +113,9 @@ export const AuthScreen = ({
 
   return (
     <View style={styles.form}>
-      <Heading>{titles[mode]}</Heading>
+      <Text accessibilityRole="header" style={styles.heading}>
+        {titles[mode]}
+      </Text>
       {(mode === "sign-in" || mode === "sign-up") && (
         <ProviderButtons
           busy={busy}
@@ -182,39 +191,73 @@ export const AuthScreen = ({
           {message}
         </Text>
       )}
-      <Button
+      <Host
+        accessibilityLiveRegion="polite"
+        accessibilityState={{ busy }}
         colorScheme="light"
-        label={actions[mode]}
-        loading={busy}
-        onPress={() => {
-          void submit();
-        }}
-      />
+        ignoreSafeArea="all"
+        matchContents={{ vertical: true }}
+        seedColor={gloupsThemes.light.accent}
+        style={styles.action}
+      >
+        <Button
+          disabled={busy}
+          label={busy ? "Please wait…" : actions[mode]}
+          onPress={() => {
+            void submit();
+          }}
+          style={styles.button}
+        />
+      </Host>
       {mode === "sign-in" ? (
         <>
-          <Button
+          <Host
             colorScheme="light"
-            disabled={busy}
-            label="Create an account"
-            onPress={() => changeMode("sign-up")}
-            variant="secondary"
-          />
-          <Button
+            ignoreSafeArea="all"
+            matchContents={{ vertical: true }}
+            seedColor={gloupsThemes.light.accent}
+            style={styles.action}
+          >
+            <Button
+              disabled={busy}
+              label="Create an account"
+              onPress={() => changeMode("sign-up")}
+              style={styles.button}
+              variant="outlined"
+            />
+          </Host>
+          <Host
             colorScheme="light"
-            disabled={busy}
-            label="Forgot password?"
-            onPress={() => changeMode("recover")}
-            variant="tertiary"
-          />
+            ignoreSafeArea="all"
+            matchContents={{ vertical: true }}
+            seedColor={gloupsThemes.light.accent}
+            style={styles.action}
+          >
+            <Button
+              disabled={busy}
+              label="Forgot password?"
+              onPress={() => changeMode("recover")}
+              style={styles.button}
+              variant="text"
+            />
+          </Host>
         </>
       ) : (
-        <Button
+        <Host
           colorScheme="light"
-          disabled={busy}
-          label="Back to sign in"
-          onPress={() => changeMode("sign-in")}
-          variant="tertiary"
-        />
+          ignoreSafeArea="all"
+          matchContents={{ vertical: true }}
+          seedColor={gloupsThemes.light.accent}
+          style={styles.action}
+        >
+          <Button
+            disabled={busy}
+            label="Back to sign in"
+            onPress={() => changeMode("sign-in")}
+            style={styles.button}
+            variant="text"
+          />
+        </Host>
       )}
     </View>
   );

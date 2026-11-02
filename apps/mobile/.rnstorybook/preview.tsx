@@ -14,36 +14,33 @@ const preview: Preview = {
   parameters: {
     controls: { expanded: true },
     options: {
-      storySort: {
-        includeNames: true,
-        order: [
-          "Welcome",
-          ["Introduction", "Getting started", "Contributing", "Changelog"],
+      storySort: (a: { title: string }, b: { title: string }) => {
+        const categories = [
+          "Docs Overview",
           "Foundations",
-          ["Colors", ["Brand palette", "Light theme", "Dark theme", "Sunrise"]],
-          "Components",
-          [
-            "Buttons",
-            [
-              "Button",
-              [
-                "Overview",
-                "Playground",
-                "Primary",
-                "Secondary",
-                "Tertiary",
-                "Destructive",
-                "Disabled",
-                "Loading",
-                "Content width",
-                "Long label",
-                "Themes",
-              ],
-            ],
-          ],
-          "Recipes",
-          "*",
-        ],
+          "Layout",
+          "Forms",
+          "Inputs",
+          "Typography",
+          "Information",
+          "Overlays",
+          "Navigation",
+        ];
+
+        const categoryIndex = (title: string) => {
+          const index = categories.indexOf(title.split("/")[0] ?? "");
+
+          return index === -1 ? categories.length : index;
+        };
+
+        const categoryDifference =
+          categoryIndex(a.title) - categoryIndex(b.title);
+
+        if (categoryDifference !== 0) {
+          return categoryDifference;
+        }
+
+        return a.title.localeCompare(b.title, undefined, { numeric: true });
       },
     },
   },
