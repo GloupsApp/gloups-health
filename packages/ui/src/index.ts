@@ -1,12 +1,4 @@
-export { Button } from "./button";
-
-export { buttonThemes } from "./button.tokens";
-
-export type { ButtonProps } from "./button.types";
-
-export { Heading } from "./heading";
-
-export type { HeadingProps } from "./heading";
+export * from "@expo/ui";
 
 export {
   colors,

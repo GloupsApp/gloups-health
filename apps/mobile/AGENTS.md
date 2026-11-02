@@ -54,12 +54,18 @@ for the Storybook catalog only.
 
 ## Storybook
 
-Import components through `@gloups/ui`'s public export. Put component stories in
-`.rnstorybook/stories/components/<function>` using
-`Components/<Function>/<Component>` titles, with Overview and Playground first.
-Put compositions in Recipes. Keep the catalog behind `STORYBOOK_ENABLED=true`
-and out of normal app bundles. Regenerate `storybook.requires.ts` through the
-existing tasks; it is ignored output.
+Import Expo UI's universal components through `@gloups/ui`'s public export;
+preserve upstream props rather than adding custom component wrappers. Put
+component stories in `.rnstorybook/stories/components/<function>` using direct
+`<Function>/<Component>` titles, such as `Inputs/Button` and `Typography/Text`.
+Follow the Grafana UI catalog structure: Docs Overview first, then Foundations
+and functional categories. Components sort alphabetically; stories retain source
+order, with an optional Overview followed by Examples, Basic, and focused states.
+Use native documentation stories so guides also work on devices. Preview
+appearance through each story's Host rather than injecting props into controls.
+Keep the catalog behind `STORYBOOK_ENABLED=true` and out of normal app bundles.
+Regenerate `storybook.requires.ts` through the existing tasks; it is ignored
+output.
 
 ## Commands and verification
 

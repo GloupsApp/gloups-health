@@ -8,47 +8,65 @@ import * as ReactNativeWeb from "react-native-web";
 // Use the real web adapter, matching a web consumer's bundler alias.
 mock.module("react-native", () => ReactNativeWeb);
 
-const { Button, buttonThemes, Heading } = await import("@gloups/ui");
+const ui = await import("@gloups/ui");
+const expoUI = await import("@expo/ui");
+const { Button, gloupsThemes, Host, Text, TextInput } = ui;
 
-test("the compiled UI package renders an accessible heading through React Native Web", () => {
-  const html = renderToStaticMarkup(
-    createElement(Heading, { testID: "account-heading" }, "Your account")
-  );
+test("the compiled public package preserves every Expo universal export identity", () => {
+  const publicExports = new Map(Object.entries(ui));
 
-  assert.match(html, /role="heading"/u);
-  assert.match(html, /data-testid="account-heading"/u);
-  assert.match(html, /Your account/u);
+  for (const [name, value] of Object.entries(expoUI)) {
+    assert.equal(publicExports.get(name), value, name);
+  }
 });
 
-test("the compiled button exposes its action and disabled state through the web adapter", () => {
+test("a themed Host renders an upstream disabled Button through the web adapter", () => {
   const html = renderToStaticMarkup(
-    createElement(Button, {
-      disabled: true,
-      label: "Save changes",
-      onPress: () => {},
-      testID: "save-button",
-    })
+    createElement(
+      Host,
+      {
+        colorScheme: "dark",
+        ignoreSafeArea: "all",
+        matchContents: true,
+        seedColor: gloupsThemes.dark.accent,
+        testID: "action-host",
+      },
+      createElement(Button, {
+        disabled: true,
+        label: "Save changes",
+        onPress: () => {},
+        testID: "save-button",
+        variant: "outlined",
+      })
+    )
   );
 
   assert.match(html, /role="button"/u);
-  assert.match(html, /aria-label="Save changes"/u);
+  assert.match(html, /Save changes/u);
   assert.match(html, /aria-disabled="true"/u);
+  assert.match(html, /data-theme="dark"/u);
+  assert.match(html, /data-testid="action-host"/u);
   assert.match(html, /data-testid="save-button"/u);
 });
 
-test("a pending button announces progress and cannot be activated", () => {
+test("upstream text and input props remain usable through the compiled export", () => {
   const html = renderToStaticMarkup(
-    createElement(Button, {
-      label: "Save changes",
-      loading: true,
-      loadingLabel: "Saving changes…",
-      onPress: () => {},
-    })
+    createElement(
+      Host,
+      { ignoreSafeArea: "all" },
+      createElement(Text, null, "Account name"),
+      createElement(TextInput, {
+        accessibilityLabel: "Account name",
+        defaultValue: "Sample account",
+        editable: false,
+      })
+    )
   );
 
-  assert.match(html, /aria-label="Saving changes…"/u);
-  assert.match(html, /aria-busy="true"/u);
-  assert.match(html, /aria-disabled="true"/u);
+  assert.match(html, /Account name/u);
+  assert.match(html, /aria-label="Account name"/u);
+  assert.match(html, /Sample account/u);
+  assert.match(html, /readonly=""/iu);
 });
 
 const luminance = (hex: string) => {
@@ -67,15 +85,14 @@ const luminance = (hex: string) => {
   );
 };
 
-test("button foregrounds meet normal-text contrast in both appearances", () => {
-  for (const palette of Object.values(buttonThemes)) {
+test("Gloups semantic text pairs retain normal-text contrast in both appearances", () => {
+  for (const palette of Object.values(gloupsThemes)) {
     for (const [foreground, background] of [
-      [palette.onPrimary, palette.primary],
-      [palette.onDestructive, palette.destructive],
-      [palette.primary, palette.surface],
-      [palette.destructive, palette.surface],
+      [palette.background, palette.accent],
+      [palette.accent, palette.surface],
+      [palette.danger, palette.surface],
       [palette.muted, palette.surface],
-      [palette.text, palette.surface],
+      [palette.ink, palette.surface],
     ] as const) {
       const values = [luminance(foreground), luminance(background)];
 

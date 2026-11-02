@@ -4,7 +4,7 @@ import { registerRootComponent } from "expo";
 import { view } from "./storybook.requires";
 
 const Storybook = view.getStorybookUI({
-  initialSelection: { kind: "Welcome", name: "Introduction" },
+  initialSelection: { kind: "Docs Overview", name: "Introduction" },
   shouldPersistSelection: false,
   theme: {
     brand: {

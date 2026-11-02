@@ -1,4 +1,4 @@
-import { Button, colors, Heading } from "@gloups/ui";
+import { Button, colors, gloupsThemes, Host } from "@gloups/ui";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -17,6 +17,8 @@ import { AuthScreen } from "./auth-screen";
 import { useAccount } from "./use-account";
 
 const styles = StyleSheet.create({
+  action: { alignSelf: "stretch", width: "100%" },
+  button: { paddingVertical: 14, width: "100%" as const },
   container: {
     flexGrow: 1,
     gap: 20,
@@ -26,6 +28,7 @@ const styles = StyleSheet.create({
     paddingTop: 72,
   },
   content: { gap: 20 },
+  heading: { color: colors.text, fontSize: 28, fontWeight: "600" },
   root: { backgroundColor: colors.background, flex: 1 },
 });
 
@@ -76,19 +79,29 @@ export const AccountScreen = () => {
   } else if (state.status === "authenticated") {
     content = (
       <View style={styles.content}>
-        <Heading>Your account</Heading>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Your account
+        </Text>
         {state.data.user.name !== "" && <Text>{state.data.user.name}</Text>}
         <Text testID="account-email">{state.data.user.email}</Text>
         <Text>Your email is verified.</Text>
-        <Button
+        <Host
           colorScheme="light"
-          label="Sign out"
-          onPress={() => {
-            setMethodMessage("");
-            void leave();
-          }}
-          variant="secondary"
-        />
+          ignoreSafeArea="all"
+          matchContents={{ vertical: true }}
+          seedColor={gloupsThemes.light.accent}
+          style={styles.action}
+        >
+          <Button
+            label="Sign out"
+            onPress={() => {
+              setMethodMessage("");
+              void leave();
+            }}
+            style={styles.button}
+            variant="outlined"
+          />
+        </Host>
         <AccountMethods
           message={methodMessage}
           onChanged={refresh}
@@ -102,21 +115,37 @@ export const AccountScreen = () => {
         <Text>
           We could not check your account. Check your connection and try again.
         </Text>
-        <Button
+        <Host
           colorScheme="light"
-          label="Try again"
-          onPress={() => {
-            void refresh();
-          }}
-        />
-        <Button
+          ignoreSafeArea="all"
+          matchContents={{ vertical: true }}
+          seedColor={gloupsThemes.light.accent}
+          style={styles.action}
+        >
+          <Button
+            label="Try again"
+            onPress={() => {
+              void refresh();
+            }}
+            style={styles.button}
+          />
+        </Host>
+        <Host
           colorScheme="light"
-          label="Sign out on this device"
-          onPress={() => {
-            void leave();
-          }}
-          variant="tertiary"
-        />
+          ignoreSafeArea="all"
+          matchContents={{ vertical: true }}
+          seedColor={gloupsThemes.light.accent}
+          style={styles.action}
+        >
+          <Button
+            label="Sign out on this device"
+            onPress={() => {
+              void leave();
+            }}
+            style={styles.button}
+            variant="text"
+          />
+        </Host>
       </View>
     );
   } else {

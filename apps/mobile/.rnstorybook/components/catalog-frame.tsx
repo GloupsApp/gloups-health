@@ -1,9 +1,4 @@
-import {
-  buttonThemes,
-  gloupsCardThemes,
-  gloupsPageThemes,
-  gloupsThemes,
-} from "@gloups/ui";
+import { gloupsCardThemes, gloupsPageThemes, gloupsThemes } from "@gloups/ui";
 import type { Decorator } from "@storybook/react-native";
 import {
   Pressable,
@@ -78,8 +73,8 @@ export const WithCatalogFrame: Decorator = (Story, context) => {
   const page = gloupsPageThemes[scheme];
   const card = gloupsCardThemes[scheme];
   const path = context.title.split("/");
-  const isWelcome = context.title === "Welcome";
-  const heading = isWelcome ? context.name : path.at(-1);
+  const isDocumentation = path[0] === "Docs Overview";
+  const heading = isDocumentation ? context.name : path.at(-1);
   const description = context.parameters["catalogDescription"];
 
   return (
@@ -123,9 +118,7 @@ export const WithCatalogFrame: Decorator = (Story, context) => {
                       style={[
                         styles.appearanceText,
                         {
-                          color: selected
-                            ? buttonThemes[scheme].onPrimary
-                            : palette.ink,
+                          color: selected ? palette.background : palette.ink,
                         },
                       ]}
                     >
@@ -136,7 +129,9 @@ export const WithCatalogFrame: Decorator = (Story, context) => {
               })}
             </View>
             <Text style={[styles.location, { color: palette.ink }]}>
-              {isWelcome ? "Welcome" : path.slice(0, -1).join(" / ")}
+              {isDocumentation
+                ? "Docs Overview"
+                : path.slice(0, -1).join(" / ")}
             </Text>
             <Text
               accessibilityRole="header"
@@ -152,12 +147,12 @@ export const WithCatalogFrame: Decorator = (Story, context) => {
             <View
               style={[styles.specimen, { backgroundColor: card.background }]}
             >
-              {!isWelcome && (
+              {!isDocumentation && (
                 <Text style={[styles.storyName, { color: palette.protein }]}>
                   {context.name}
                 </Text>
               )}
-              <Story args={{ ...context.args, colorScheme: scheme }} />
+              <Story />
             </View>
           </View>
         </ScrollView>

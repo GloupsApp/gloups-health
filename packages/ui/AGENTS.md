@@ -7,24 +7,30 @@ authentication, navigation, networking, and storage in their owning application.
 
 - React and React Native remain peers supplied by consumers. Preserve compiled
   ESM/declaration exports and the native source export used by Metro.
-- Use platform files for native APIs. The default `button.tsx` is the web
-  implementation and must not import native Expo UI modules.
+- Mirror Expo UI's universal public API through `export * from "@expo/ui"`.
+  Preserve upstream component identities, props and defaults. Do not add
+  Gloups component wrappers or platform implementations to this foundation.
+  Platform-specific Expo APIs are outside the public package surface.
 - `src/tokens.ts` owns the local Gloups palette and semantic themes. Use semantic
   roles for interface styling and named colors for intentional accents. Keep
-  button colors derived from these tokens.
+  theme seed values derived from these tokens. `Host` owns native appearance;
+  a seed generates native colors rather than an exact palette on every OS.
 - When syncing upstream theme values, use a fixed source revision, update the
   provenance comment, and verify contrast and both appearances. See the
   [theme instructions](README.md#gloups-theme).
-- Preserve disabled/loading activation guards, accessible labels and pending
-  states, wrapping labels, scalable native fonts, and 48-point/dp minimum touch
-  targets. Button foregrounds must retain at least 4.5:1 contrast.
+- Pending behavior, activation guards and accessible status belong to the
+  consuming application. Review native sizing, scalable fonts, touch targets
+  and screen readers in actual platform builds; upstream defaults do not
+  guarantee Gloups-specific geometry or contrast. Semantic foreground/background
+  token pairs used for normal text must retain at least 4.5:1 contrast.
 
 ## Verification and documentation
 
 Run from the repository root:
 
 - `bun run ui:test:web` builds and tests the compiled public export through the
-  real React Native Web adapter, including semantics and contrast.
+  real React Native Web adapter, including upstream export identity, native
+  Host boundaries on web, semantics and token contrast.
 - `bun run typecheck` and `bun run check` check source and consumers.
 - `bun run storybook:build` verifies the component catalog exports.
 
