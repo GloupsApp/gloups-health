@@ -78,7 +78,8 @@ test("native check-in corrections, conflicts and removal reflect committed accou
 
   const notice = async (value: string) => {
     await screen.scrollUntilVisible(
-      screen.getByTestId("check-in-commit-notice")
+      screen.getByTestId("check-in-commit-notice"),
+      { direction: "up" }
     );
     await expect(screen.getByTestId("check-in-commit-notice")).toHaveText(
       value
@@ -151,6 +152,9 @@ test("native check-in corrections, conflicts and removal reflect committed accou
     requestId: randomUUID(),
   });
   await press("Save changes");
+  await screen.scrollUntilVisible(button("Reload current day"), {
+    direction: "up",
+  });
   await expect(button("Reload current day")).toBeVisible();
   await expect(screen.getByTestId("check-in-record")).toHaveCount(0);
   await app.screenshot("check-in-native-conflict");

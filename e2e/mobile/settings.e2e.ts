@@ -61,6 +61,9 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await press("Set up focus and storage");
   await press("Skip focus");
   await press("Decline health-record storage");
+  await screen.scrollUntilVisible(screen.getByTestId("storage-decision"), {
+    direction: "up",
+  });
   await expect(screen.getByTestId("storage-decision")).toHaveText(
     "Health-record storage is off."
   );
@@ -72,11 +75,20 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await expect(screen.getByTestId("storage-decision")).toHaveText(
     "Health-record storage is off."
   );
+  await screen.scrollUntilVisible(
+    screen.getByText("No focus selected.").first(),
+    {
+      direction: "up",
+    }
+  );
   await expect(screen.getByText("No focus selected.").first()).toBeVisible();
   await press("Change focus and storage");
   await press("Sleep consistency");
   await press("Continue to storage");
   await press("Allow health-record storage");
+  await screen.scrollUntilVisible(screen.getByTestId("storage-decision"), {
+    direction: "up",
+  });
   await expect(screen.getByTestId("storage-decision")).toHaveText(
     "Health-record storage is allowed."
   );
@@ -85,6 +97,9 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await press("Everyday movement");
   await press("Continue to storage");
   await press("Withdraw health-record storage");
+  await screen.scrollUntilVisible(screen.getByTestId("storage-decision"), {
+    direction: "up",
+  });
   await expect(screen.getByTestId("storage-decision")).toHaveText(
     "Health-record storage is off."
   );
@@ -93,7 +108,14 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await app.restart();
   await expect(screen.getByTestId("today-heading")).toBeVisible();
   await settings();
+  await screen.scrollUntilVisible(
+    screen.getByText("Everyday movement").first(),
+    {
+      direction: "up",
+    }
+  );
   await expect(screen.getByText("Everyday movement").first()).toBeVisible();
+  await screen.scrollUntilVisible(screen.getByTestId("storage-decision"));
   await expect(screen.getByTestId("storage-decision")).toHaveText(
     "Health-record storage is off."
   );
@@ -103,12 +125,25 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await expect(screen.getByTestId("storage-decision")).toHaveText(
     "No storage decision recorded."
   );
+  await screen.scrollUntilVisible(
+    screen.getByText("No focus selected.").first(),
+    {
+      direction: "up",
+    }
+  );
   await expect(screen.getByText("No focus selected.").first()).toBeVisible();
   await app.screenshot("settings-isolated-account");
   await account.signOut();
   await signIn(alice);
   await settings();
+  await screen.scrollUntilVisible(
+    screen.getByText("Everyday movement").first(),
+    {
+      direction: "up",
+    }
+  );
   await expect(screen.getByText("Everyday movement").first()).toBeVisible();
+  await screen.scrollUntilVisible(screen.getByTestId("storage-decision"));
   await expect(screen.getByTestId("storage-decision")).toHaveText(
     "Health-record storage is off."
   );
