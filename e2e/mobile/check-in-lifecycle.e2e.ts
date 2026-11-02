@@ -124,8 +124,14 @@ test("native check-in corrections, conflicts and removal reflect committed accou
   await press("Energy 4 of 5");
   await press("Mood 2 of 5");
   await press("Add a note");
-  await screen.scrollUntilVisible(input("Optional check-in note"));
-  await input("Optional check-in note").fill("Corrected synthetic check-in");
+
+  const note =
+    platform === "android"
+      ? screen.getByTestId("check-in-note-input")
+      : input("Optional check-in note");
+
+  await screen.scrollUntilVisible(note);
+  await note.fill("Corrected synthetic check-in");
   await device.dismissKeyboard();
   await press("Save changes");
   await notice("Check-in updated.");
