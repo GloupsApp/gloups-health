@@ -20,6 +20,7 @@ export const apiErrorSchema = z.strictObject({
       "NOT_FOUND",
       "RATE_LIMITED",
       "REVISION_CONFLICT",
+      "STORAGE_REQUIRED",
       "COMMAND_CONFLICT",
       "SERVICE_UNAVAILABLE",
     ]),
@@ -81,7 +82,7 @@ export const companionSettingsSchema = z.strictObject({
     .nullable(),
 });
 
-export const companionCommandSchema = z.strictObject({
+const settingsCommandSchema = z.strictObject({
   expectedSettingsRevision: revisionSchema,
   focus: wellnessFocusSchema.nullable(),
   kind: z.literal("settings"),
@@ -92,11 +93,121 @@ export const companionCommandSchema = z.strictObject({
   }),
 });
 
-export const companionCommandResultSchema = z.strictObject({
+export const checkInRatingSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+]);
+
+const timeZoneSchema = z
+  .string()
+  .max(100)
+  .refine((value) => {
+    try {
+      return (
+        !/^[+-]/u.test(value) &&
+        new Intl.DateTimeFormat("en", { timeZone: value }).resolvedOptions()
+          .timeZone.length > 0
+      );
+    } catch {
+      return false;
+    }
+  });
+
+const checkInFields = {
+  energy: checkInRatingSchema,
+  mood: checkInRatingSchema,
+  note: z
+    .string()
+    .min(1)
+    .max(500)
+    .refine((value) => value.trim().length > 0)
+    .optional(),
+  observedAt: z.iso.datetime({ offset: true }),
+  timeZone: timeZoneSchema,
+};
+
+const createCheckInCommandSchema = z
+  .strictObject({
+    ...checkInFields,
+    calendarDate: z.iso.date(),
+    expectedDayRevision: revisionSchema,
+    expectedSettingsRevision: revisionSchema,
+    kind: z.literal("create_check_in"),
+    requestId: z.uuid(),
+  })
+  .superRefine((input, context) => {
+    try {
+      const date = new Intl.DateTimeFormat("en-CA", {
+        day: "2-digit",
+        month: "2-digit",
+        timeZone: input.timeZone,
+        year: "numeric",
+      }).format(new Date(input.observedAt));
+
+      if (date !== input.calendarDate) {
+        context.addIssue({
+          code: "custom",
+          message: "Observation must fall on the selected day.",
+          path: ["observedAt"],
+        });
+      }
+    } catch {
+      context.addIssue({
+        code: "custom",
+        message: "Invalid observation context.",
+        path: ["observedAt"],
+      });
+    }
+  });
+
+export const companionCommandSchema = z.discriminatedUnion("kind", [
+  settingsCommandSchema,
+  createCheckInCommandSchema,
+]);
+
+export const checkInSchema = z.strictObject({
+  ...checkInFields,
+  recordedAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+export const companionDaySchema = z.discriminatedUnion("state", [
+  z.strictObject({
+    date: z.iso.date(),
+    revision: revisionSchema,
+    state: z.literal("empty"),
+  }),
+  z.strictObject({
+    date: z.iso.date(),
+    retained: z.boolean(),
+    revision: revisionSchema,
+    state: z.literal("restricted"),
+  }),
+  z.strictObject({
+    checkIn: checkInSchema,
+    date: z.iso.date(),
+    revision: revisionSchema,
+    state: z.literal("recorded"),
+  }),
+]);
+
+const settingsCommandResultSchema = z.strictObject({
   appliedRevision: revisionSchema,
   requestId: z.uuid(),
   settings: companionSettingsSchema,
 });
+
+export const checkInCommandResultSchema = settingsCommandResultSchema.extend({
+  day: companionDaySchema,
+});
+
+export const companionCommandResultSchema = z.union([
+  settingsCommandResultSchema,
+  checkInCommandResultSchema,
+]);
 
 export const companionDayParamsSchema = z.strictObject({ date: z.iso.date() });
 
@@ -105,18 +216,7 @@ export const companionCommandParamsSchema = z.strictObject({
 });
 
 export const companionDayViewSchema = z.strictObject({
-  day: z.discriminatedUnion("state", [
-    z.strictObject({
-      date: z.iso.date(),
-      revision: revisionSchema,
-      state: z.literal("empty"),
-    }),
-    z.strictObject({
-      date: z.iso.date(),
-      revision: revisionSchema,
-      state: z.literal("restricted"),
-    }),
-  ]),
+  day: companionDaySchema,
   settings: companionSettingsSchema,
 });
 
@@ -127,6 +227,12 @@ export type CompanionCommand = z.infer<typeof companionCommandSchema>;
 export type CompanionCommandResult = z.infer<
   typeof companionCommandResultSchema
 >;
+
+export type CheckInCommandResult = z.infer<typeof checkInCommandResultSchema>;
+
+export type CheckInRating = z.infer<typeof checkInRatingSchema>;
+
+export type CheckIn = z.infer<typeof checkInSchema>;
 
 export type CompanionDayView = z.infer<typeof companionDayViewSchema>;
 

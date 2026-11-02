@@ -83,6 +83,16 @@ const checkCompanionError = (
   }
 };
 
+const companionBody = (command: CompanionCommand) => {
+  if (command.kind === "settings") {
+    return command;
+  }
+
+  const { note, ...fields } = command;
+
+  return note === undefined ? fields : { ...fields, note };
+};
+
 export const createCompanionClient = (
   baseUrl: string,
   cookie: () => Promise<string>,
@@ -132,7 +142,7 @@ export const createCompanionClient = (
     },
     async submit(command: CompanionCommand, signal?: AbortSignal) {
       const result = await applyCompanionCommand({
-        body: command,
+        body: companionBody(command),
         client,
         headers: { Cookie: await cookie() },
         signal: signal ?? null,

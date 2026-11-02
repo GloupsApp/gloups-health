@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { emailMessageSchema } from "@authentication/email-message.contract";
 import { registrationSchema } from "@gloups/contracts";
+import { createCompanionClient } from "@gloups/contracts/client";
 import { credentials, expect } from "e2e";
 import type { App, Screen } from "e2e";
 
@@ -47,6 +48,33 @@ export const registerNativeAccount = async (prefix: string) => {
   expect(verified.status).toBe(302);
 
   return input.email;
+};
+
+export const nativeCompanion = async (email: string) => {
+  assert.ok(email.endsWith("@example.test"));
+
+  const response = await fetch("http://127.0.0.1:4345/api/auth/sign-in/email", {
+    body: JSON.stringify({
+      email,
+      password: process.env["E2E_USER_ADULT_PASSWORD"],
+    }),
+    headers: {
+      "content-type": "application/json",
+      origin: "http://127.0.0.1:4345",
+    },
+    method: "POST",
+  });
+
+  expect(response.status).toBe(200);
+
+  const cookie = response.headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ");
+
+  return createCompanionClient("http://127.0.0.1:4345", () =>
+    Promise.resolve(cookie)
+  );
 };
 
 export const nativeAccount = ({

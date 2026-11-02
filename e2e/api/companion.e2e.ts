@@ -15,6 +15,8 @@ import {
 } from "@gloups/contracts/client";
 import { afterAll, beforeAll, describe, expect, test } from "e2e";
 
+type SettingsCommand = Extract<CompanionCommand, { kind: "settings" }>;
+
 type Harness = Awaited<ReturnType<typeof startHarness>>;
 
 const cookieFrom = (response: Response) =>
@@ -30,8 +32,8 @@ const settingsCommand = ({
 }: {
   revision: number;
   granted: boolean;
-  focus?: CompanionCommand["focus"];
-}): CompanionCommand => ({
+  focus?: SettingsCommand["focus"];
+}): SettingsCommand => ({
   expectedSettingsRevision: revision,
   focus,
   kind: "settings",
@@ -47,7 +49,7 @@ describe(
     let aliceCookie = "";
     let bobCookie = "";
     let accountId = "";
-    let grantCommand: CompanionCommand | undefined;
+    let grantCommand: SettingsCommand | undefined;
     const password = `Synthetic-${randomUUID()}`;
 
     const alice = {
@@ -262,6 +264,7 @@ describe(
       const day = await client().day("2028-02-29");
       expect(day.day).toEqual({
         date: "2028-02-29",
+        retained: false,
         revision: 0,
         state: "restricted",
       });

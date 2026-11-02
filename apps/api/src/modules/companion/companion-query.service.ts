@@ -1,4 +1,5 @@
 import type { AccountOwner } from "@accounts/public";
+import { visibleDay } from "@companion/companion";
 import type { CommandResult, CompanionDayView } from "@companion/companion";
 import { CompanionError } from "@companion/companion-error";
 import type { CompanionReader } from "@companion/companion-reader.port";
@@ -12,15 +13,11 @@ export class CompanionQueryService {
     return this.reader.settings(owner);
   }
   async day(owner: AccountOwner, date: string): Promise<CompanionDayView> {
-    const settings = await this.reader.settings(owner);
+    const snapshot = await this.reader.day(owner, date);
 
     return {
-      day: {
-        date,
-        revision: 0,
-        state: settings.storage?.granted ? "empty" : "restricted",
-      },
-      settings,
+      day: visibleDay(snapshot.settings, snapshot.day),
+      settings: snapshot.settings,
     };
   }
   async command(
@@ -33,10 +30,14 @@ export class CompanionQueryService {
       throw new CompanionError("NOT_FOUND");
     }
 
-    return {
+    const result = {
       appliedRevision: snapshot.receipt.revision,
       requestId: snapshot.receipt.requestId,
       settings: snapshot.settings,
     };
+
+    return snapshot.day === null
+      ? result
+      : { ...result, day: visibleDay(snapshot.settings, snapshot.day) };
   }
 }

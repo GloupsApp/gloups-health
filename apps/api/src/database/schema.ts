@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   pgTable,
@@ -194,18 +195,54 @@ export const companionCommandReceipt = pgTable(
     accountId: uuid("account_id")
       .notNull()
       .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    date: date(),
     digest: text().notNull(),
-    kind: text({ enum: ["settings"] }).notNull(),
+    kind: text({ enum: ["settings", "create_check_in"] }).notNull(),
     requestId: uuid("request_id").notNull(),
     revision: integer().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.accountId, table.requestId] }),
     check("companion_receipt_revision_positive", sql`${table.revision} > 0`),
-    check("companion_receipt_kind_valid", sql`${table.kind} = 'settings'`),
+    check(
+      "companion_receipt_target_valid",
+      sql`(${table.kind} = 'settings' AND ${table.date} IS NULL) OR (${table.kind} = 'create_check_in' AND ${table.date} IS NOT NULL)`
+    ),
+    check(
+      "companion_receipt_kind_valid",
+      sql`${table.kind} IN ('settings', 'create_check_in')`
+    ),
     check(
       "companion_receipt_digest_valid",
       sql`${table.digest} ~ '^[0-9a-f]{64}$'`
+    ),
+  ]
+);
+
+export const companionDay = pgTable(
+  "companion_day",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    date: date().notNull(),
+    energy: integer().$type<1 | 2 | 3 | 4 | 5>().notNull(),
+    mood: integer().$type<1 | 2 | 3 | 4 | 5>().notNull(),
+    note: text(),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
+    revision: integer().notNull(),
+    timeZone: text("time_zone").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.date] }),
+    check("companion_day_revision_positive", sql`${table.revision} > 0`),
+    check("companion_day_energy_valid", sql`${table.energy} BETWEEN 1 AND 5`),
+    check("companion_day_mood_valid", sql`${table.mood} BETWEEN 1 AND 5`),
+    check(
+      "companion_day_note_bounded",
+      sql`${table.note} IS NULL OR (length(${table.note}) BETWEEN 1 AND 500 AND length(btrim(${table.note})) > 0)`
     ),
   ]
 );

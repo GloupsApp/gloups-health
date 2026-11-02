@@ -1,7 +1,17 @@
 import type { ApplyCompanionCommand } from "@companion/apply-companion.command";
-import type { CommandResult, CompanionSettings } from "@companion/companion";
+import { visibleDay } from "@companion/companion";
+import type {
+  CompanionCommand,
+  CommandResult,
+  CompanionSettings,
+  CreateCheckInCommand,
+  SettingsCommand,
+} from "@companion/companion";
 import { CompanionError } from "@companion/companion-error";
-import type { CompanionWriter } from "@companion/companion-writer.port";
+import type {
+  CompanionMutation,
+  CompanionWriter,
+} from "@companion/companion-writer.port";
 
 export class ApplyCompanionService {
   private readonly writer: CompanionWriter;
@@ -17,16 +27,117 @@ export class ApplyCompanionService {
     this.fingerprint = fingerprint;
   }
 
+  private static canonical(input: CompanionCommand): string {
+    switch (input.kind) {
+      case "settings": {
+        return JSON.stringify([
+          input.kind,
+          input.expectedSettingsRevision,
+          input.focus,
+          input.storage.wordingVersion,
+          input.storage.granted,
+        ]);
+      }
+
+      case "create_check_in": {
+        return JSON.stringify([
+          input.kind,
+          input.expectedSettingsRevision,
+          input.expectedDayRevision,
+          input.calendarDate,
+          input.timeZone,
+          new Date(input.observedAt).toISOString(),
+          input.energy,
+          input.mood,
+          input.note ?? null,
+        ]);
+      }
+
+      default: {
+        const exhaustive: never = input;
+
+        return exhaustive;
+      }
+    }
+  }
+
+  private async settings(
+    input: SettingsCommand,
+    current: CompanionSettings,
+    mutation: CompanionMutation
+  ): Promise<CommandResult> {
+    const settings = {
+      focus: input.focus,
+      revision: current.revision + 1,
+      storage: {
+        decidedAt: this.now().toISOString(),
+        granted: input.storage.granted,
+        purpose: "health_record_storage",
+        wordingVersion: input.storage.wordingVersion,
+      },
+    } satisfies CompanionSettings;
+
+    await mutation.saveSettings(settings);
+    await mutation.saveDecision({
+      decision: settings.storage,
+      revision: settings.revision,
+    });
+
+    return {
+      appliedRevision: settings.revision,
+      requestId: input.requestId,
+      settings,
+    };
+  }
+
+  private async create(
+    input: CreateCheckInCommand,
+    current: CompanionSettings,
+    mutation: CompanionMutation
+  ): Promise<CommandResult> {
+    if (!current.storage?.granted) {
+      throw new CompanionError("STORAGE_REQUIRED");
+    }
+
+    const previous = await mutation.day(input.calendarDate);
+
+    if (
+      previous.revision !== input.expectedDayRevision ||
+      previous.checkIn !== null
+    ) {
+      throw new CompanionError("REVISION_CONFLICT");
+    }
+
+    const recordedAt = this.now().toISOString();
+
+    const checkIn = {
+      energy: input.energy,
+      mood: input.mood,
+      observedAt: new Date(input.observedAt).toISOString(),
+      recordedAt,
+      timeZone: input.timeZone,
+      updatedAt: recordedAt,
+    };
+
+    const day = {
+      checkIn:
+        input.note === undefined ? checkIn : { ...checkIn, note: input.note },
+      date: input.calendarDate,
+      revision: previous.revision + 1,
+    };
+
+    await mutation.saveDay(day);
+
+    return {
+      appliedRevision: day.revision,
+      day: visibleDay(current, day),
+      requestId: input.requestId,
+      settings: current,
+    };
+  }
+
   execute({ owner, input }: ApplyCompanionCommand): Promise<CommandResult> {
-    const digest = this.fingerprint(
-      JSON.stringify([
-        input.kind,
-        input.expectedSettingsRevision,
-        input.focus,
-        input.storage.wordingVersion,
-        input.storage.granted,
-      ])
-    );
+    const digest = this.fingerprint(ApplyCompanionService.canonical(input));
 
     return this.writer.withOwner(owner, async (mutation) => {
       const current = await mutation.settings();
@@ -37,10 +148,19 @@ export class ApplyCompanionService {
           throw new CompanionError("COMMAND_CONFLICT");
         }
 
-        return {
+        const result = {
           appliedRevision: receipt.revision,
           requestId: input.requestId,
           settings: current,
+        };
+
+        if (receipt.kind === "settings") {
+          return result;
+        }
+
+        return {
+          ...result,
+          day: visibleDay(current, await mutation.day(receipt.date)),
         };
       }
 
@@ -48,34 +168,40 @@ export class ApplyCompanionService {
         throw new CompanionError("REVISION_CONFLICT");
       }
 
-      const settings = {
-        focus: input.focus,
-        revision: current.revision + 1,
-        storage: {
-          decidedAt: this.now().toISOString(),
-          granted: input.storage.granted,
-          purpose: "health_record_storage",
-          wordingVersion: input.storage.wordingVersion,
-        },
-      } satisfies CompanionSettings;
+      let result: CommandResult;
 
-      await mutation.saveSettings(settings);
-      await mutation.saveDecision({
-        decision: settings.storage,
-        revision: settings.revision,
-      });
-      await mutation.saveReceipt({
-        digest,
-        kind: input.kind,
-        requestId: input.requestId,
-        revision: settings.revision,
-      });
+      switch (input.kind) {
+        case "settings": {
+          result = await this.settings(input, current, mutation);
+          await mutation.saveReceipt({
+            digest,
+            kind: input.kind,
+            requestId: input.requestId,
+            revision: result.appliedRevision,
+          });
+          break;
+        }
 
-      return {
-        appliedRevision: settings.revision,
-        requestId: input.requestId,
-        settings,
-      };
+        case "create_check_in": {
+          result = await this.create(input, current, mutation);
+          await mutation.saveReceipt({
+            date: input.calendarDate,
+            digest,
+            kind: input.kind,
+            requestId: input.requestId,
+            revision: result.appliedRevision,
+          });
+          break;
+        }
+
+        default: {
+          const exhaustive: never = input;
+
+          return exhaustive;
+        }
+      }
+
+      return result;
     });
   }
 }

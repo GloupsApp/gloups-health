@@ -1,6 +1,10 @@
 import type { AccountOwner } from "@accounts/public";
 import { initialSettings } from "@companion/companion";
-import type { CommandReceipt, CompanionSettings } from "@companion/companion";
+import type {
+  CommandReceipt,
+  CompanionSettings,
+  StoredDay,
+} from "@companion/companion";
 import { CompanionError } from "@companion/companion-error";
 import type { CompanionReader } from "@companion/companion-reader.port";
 import type {
@@ -10,6 +14,7 @@ import type {
 import {
   IDENTITY_DATABASE,
   companionCommandReceipt,
+  companionDay,
   companionPurposeDecision,
   companionSettings,
   gloupsAccount,
@@ -68,14 +73,60 @@ export class DrizzleCompanionRepository
         )
       );
 
-    return row
-      ? {
-          digest: row.digest,
-          kind: row.kind,
-          requestId: row.requestId,
-          revision: row.revision,
-        }
-      : null;
+    if (!row) {
+      return null;
+    }
+
+    const common = {
+      digest: row.digest,
+      requestId: row.requestId,
+      revision: row.revision,
+    };
+
+    if (row.kind === "settings") {
+      return { ...common, kind: row.kind };
+    }
+
+    if (row.date === null) {
+      throw new Error("Command target unavailable");
+    }
+
+    return { ...common, date: row.date, kind: row.kind };
+  }
+
+  private static async dayIn(
+    transaction: Transaction,
+    owner: AccountOwner,
+    date: string
+  ): Promise<StoredDay> {
+    const [row] = await transaction
+      .select()
+      .from(companionDay)
+      .where(
+        and(
+          eq(companionDay.accountId, owner.accountId),
+          eq(companionDay.date, date)
+        )
+      );
+
+    if (!row) {
+      return { checkIn: null, date, revision: 0 };
+    }
+
+    const checkIn = {
+      energy: row.energy,
+      mood: row.mood,
+      observedAt: row.observedAt.toISOString(),
+      recordedAt: row.recordedAt.toISOString(),
+      timeZone: row.timeZone,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+
+    return {
+      checkIn: row.note === null ? checkIn : { ...checkIn, note: row.note },
+      date: row.date,
+      revision: row.revision,
+    };
   }
 
   private locked<T>(
@@ -103,6 +154,13 @@ export class DrizzleCompanionRepository
     );
   }
 
+  day(owner: AccountOwner, date: string) {
+    return this.locked(owner, async (transaction) => ({
+      day: await DrizzleCompanionRepository.dayIn(transaction, owner, date),
+      settings: await DrizzleCompanionRepository.settingsIn(transaction, owner),
+    }));
+  }
+
   command(owner: AccountOwner, requestId: string) {
     return this.locked(owner, async (transaction) => {
       const receipt = await DrizzleCompanionRepository.receiptIn(
@@ -113,6 +171,14 @@ export class DrizzleCompanionRepository
 
       return receipt
         ? {
+            day:
+              receipt.kind === "settings"
+                ? null
+                : await DrizzleCompanionRepository.dayIn(
+                    transaction,
+                    owner,
+                    receipt.date
+                  ),
             receipt,
             settings: await DrizzleCompanionRepository.settingsIn(
               transaction,
@@ -129,8 +195,24 @@ export class DrizzleCompanionRepository
   ): Promise<T> {
     return this.locked(owner, (transaction) =>
       operation({
+        day: (date) =>
+          DrizzleCompanionRepository.dayIn(transaction, owner, date),
         receipt: (requestId) =>
           DrizzleCompanionRepository.receiptIn(transaction, owner, requestId),
+        saveDay: async ({ date, revision, checkIn }) => {
+          await transaction.insert(companionDay).values({
+            accountId: owner.accountId,
+            date,
+            energy: checkIn.energy,
+            mood: checkIn.mood,
+            note: checkIn.note ?? null,
+            observedAt: new Date(checkIn.observedAt),
+            recordedAt: new Date(checkIn.recordedAt),
+            revision,
+            timeZone: checkIn.timeZone,
+            updatedAt: new Date(checkIn.updatedAt),
+          });
+        },
         saveDecision: async ({ decision, revision }) => {
           await transaction.insert(companionPurposeDecision).values({
             accountId: owner.accountId,

@@ -18,6 +18,7 @@ export {
   companionSettings,
   companionPurposeDecision,
   companionCommandReceipt,
+  companionDay,
 } from "@database/schema";
 
 export const authSchema = {
