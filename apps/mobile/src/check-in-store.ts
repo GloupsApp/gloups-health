@@ -1,5 +1,6 @@
 import { checkInCommandResultSchema } from "@gloups/contracts";
 import type {
+  CheckIn,
   CheckInRating,
   CompanionCommand,
   CompanionCommandResult,
@@ -16,7 +17,23 @@ import type { DaySelection } from "./day-selection";
 
 type CreateCheckIn = Extract<CompanionCommand, { kind: "create_check_in" }>;
 
+type EditCheckIn = Extract<CompanionCommand, { kind: "edit_check_in" }>;
+
+type CheckInMutation = Exclude<CompanionCommand, { kind: "settings" }>;
+
 type EmptyDay = Extract<CompanionDayView["day"], { state: "empty" }>;
+
+type RecordedDay = Extract<CompanionDayView["day"], { state: "recorded" }>;
+
+type RetainedDay = Extract<CompanionDayView["day"], { state: "restricted" }> & {
+  retained: true;
+};
+
+type CheckInEditDraft = Pick<CheckIn, "energy" | "mood"> & { note: string };
+
+type CheckInConfirmation =
+  | { kind: "direct"; appliedRevision: number }
+  | { kind: "reconciled" };
 
 export interface CheckInDraft {
   energy: CheckInRating | null;
@@ -43,13 +60,20 @@ export type CheckInState =
       draft: CheckInDraft;
     }
   | {
+      kind: "edit-draft";
+      settings: CompanionSettings;
+      day: RecordedDay;
+      draft: CheckInEditDraft;
+    }
+  | { kind: "confirming-removal"; dayRevision: number }
+  | {
       kind: "submitting";
-      command: CreateCheckIn;
+      command: CheckInMutation;
       phase: "submit" | "reconcile" | "refresh";
     }
   | {
       kind: "uncertain";
-      command: CreateCheckIn;
+      command: CheckInMutation;
       outcome: "unknown" | "committed";
     }
   | {
@@ -58,7 +82,7 @@ export type CheckInState =
     }
   | {
       kind: "committed";
-      notice: "saved" | "reconciled";
+      notice: "saved" | "updated" | "removed" | "reconciled";
       view: CompanionDayView;
     };
 
@@ -121,9 +145,20 @@ export const canBeginCheckIn = (
   view.settings.storage?.granted === true &&
   view.day.date <= today.date;
 
+export const canEditCheckIn = (
+  view: CompanionDayView
+): view is CompanionDayView & { day: RecordedDay } =>
+  view.settings.storage?.granted === true && view.day.state === "recorded";
+
+export const canRemoveCheckIn = (
+  view: CompanionDayView
+): view is CompanionDayView & { day: RecordedDay | RetainedDay } =>
+  view.day.state === "recorded" ||
+  (view.day.state === "restricted" && view.day.retained);
+
 const confirmResult = (
   result: CompanionCommandResult,
-  command: CreateCheckIn
+  command: CheckInMutation
 ) => {
   const confirmed = checkInCommandResultSchema.parse(result);
 
@@ -132,6 +167,58 @@ const confirmResult = (
     confirmed.day.date !== command.calendarDate
   ) {
     throw new Error("The API returned a different check-in receipt.");
+  }
+
+  return confirmed;
+};
+
+const committedNotice = (
+  command: CheckInMutation,
+  appliedRevision: number,
+  view: CompanionDayView
+): Extract<CheckInState, { kind: "committed" }>["notice"] => {
+  const { day } = view;
+
+  if (day.revision !== appliedRevision) {
+    return "reconciled";
+  }
+
+  switch (command.kind) {
+    case "create_check_in":
+    case "edit_check_in": {
+      if (
+        view.settings.storage?.granted !== true ||
+        day.state !== "recorded" ||
+        day.checkIn.energy !== command.energy ||
+        day.checkIn.mood !== command.mood ||
+        day.checkIn.note !== command.note
+      ) {
+        return "reconciled";
+      }
+
+      if (
+        command.kind === "create_check_in" &&
+        (day.checkIn.observedAt !== command.observedAt ||
+          day.checkIn.timeZone !== command.timeZone)
+      ) {
+        return "reconciled";
+      }
+
+      return command.kind === "create_check_in" ? "saved" : "updated";
+    }
+
+    case "delete_check_in": {
+      return day.state === "empty" ||
+        (day.state === "restricted" && !day.retained)
+        ? "removed"
+        : "reconciled";
+    }
+
+    default: {
+      const exhaustive: never = command;
+
+      return exhaustive;
+    }
   }
 };
 
@@ -144,7 +231,7 @@ export const createCheckInStore = ({
 }: {
   client: Pick<CompanionClient, "day" | "result"> & {
     submit: (
-      command: CreateCheckIn,
+      command: CheckInMutation,
       signal?: AbortSignal
     ) => ReturnType<CompanionClient["submit"]>;
   };
@@ -222,6 +309,8 @@ export const createCheckInStore = ({
     if (
       !active ||
       state.kind === "draft" ||
+      state.kind === "edit-draft" ||
+      state.kind === "confirming-removal" ||
       state.kind === "submitting" ||
       state.kind === "uncertain"
     ) {
@@ -248,7 +337,7 @@ export const createCheckInStore = ({
   };
 
   const commandFailed = (
-    command: CreateCheckIn,
+    command: CheckInMutation,
     error: AccountApiError | null
   ) => {
     if (requireAuthentication(error)) {
@@ -276,9 +365,9 @@ export const createCheckInStore = ({
   };
 
   const refreshCommitted = async (
-    command: CreateCheckIn,
+    command: CheckInMutation,
     request: ReturnType<typeof beginRequest>,
-    notice: "saved" | "reconciled"
+    confirmation: CheckInConfirmation
   ) => {
     publish({ command, kind: "submitting", phase: "refresh" });
 
@@ -286,7 +375,16 @@ export const createCheckInStore = ({
       const view = await client.day(selection.date, request.signal);
 
       if (request.isCurrent()) {
-        publish({ kind: "committed", notice, view: currentView(view) });
+        const current = currentView(view);
+
+        publish({
+          kind: "committed",
+          notice:
+            confirmation.kind === "direct"
+              ? committedNotice(command, confirmation.appliedRevision, current)
+              : "reconciled",
+          view: current,
+        });
       }
     } catch (error) {
       if (
@@ -299,11 +397,12 @@ export const createCheckInStore = ({
   };
 
   const dispatch = async (
-    command: CreateCheckIn,
+    command: CheckInMutation,
     request: ReturnType<typeof beginRequest>,
-    notice: "saved" | "reconciled"
+    confirmation: "direct" | "reconciled"
   ) => {
     publish({ command, kind: "submitting", phase: "submit" });
+    let receipt: ReturnType<typeof confirmResult>;
 
     try {
       const result = await client.submit(command, request.signal);
@@ -312,7 +411,7 @@ export const createCheckInStore = ({
         return;
       }
 
-      confirmResult(result, command);
+      receipt = confirmResult(result, command);
     } catch (error) {
       if (request.isCurrent()) {
         commandFailed(command, error instanceof AccountApiError ? error : null);
@@ -321,7 +420,13 @@ export const createCheckInStore = ({
       return;
     }
 
-    await refreshCommitted(command, request, notice);
+    await refreshCommitted(
+      command,
+      request,
+      confirmation === "direct"
+        ? { appliedRevision: receipt.appliedRevision, kind: "direct" }
+        : { kind: "reconciled" }
+    );
   };
 
   const save = async () => {
@@ -360,7 +465,52 @@ export const createCheckInStore = ({
       command.note = note;
     }
 
-    await dispatch(command, beginRequest(), "saved");
+    await dispatch(command, beginRequest(), "direct");
+  };
+
+  const saveChanges = async () => {
+    if (
+      !active ||
+      state.kind !== "edit-draft" ||
+      state.draft.note.length > 500
+    ) {
+      return;
+    }
+
+    const command: EditCheckIn = {
+      calendarDate: selection.date,
+      energy: state.draft.energy,
+      expectedDayRevision: state.day.revision,
+      expectedSettingsRevision: state.settings.revision,
+      kind: "edit_check_in",
+      mood: state.draft.mood,
+      requestId: newRequestId(),
+    };
+
+    const note = state.draft.note.trim();
+
+    if (note !== "") {
+      command.note = note;
+    }
+
+    await dispatch(command, beginRequest(), "direct");
+  };
+
+  const confirmRemoval = async () => {
+    if (!active || state.kind !== "confirming-removal") {
+      return;
+    }
+
+    await dispatch(
+      {
+        calendarDate: selection.date,
+        expectedDayRevision: state.dayRevision,
+        kind: "delete_check_in",
+        requestId: newRequestId(),
+      },
+      beginRequest(),
+      "direct"
+    );
   };
 
   const retry = async () => {
@@ -372,7 +522,7 @@ export const createCheckInStore = ({
     const request = beginRequest();
 
     if (outcome === "committed") {
-      await refreshCommitted(command, request, "reconciled");
+      await refreshCommitted(command, request, { kind: "reconciled" });
 
       return;
     }
@@ -403,7 +553,7 @@ export const createCheckInStore = ({
       return;
     }
 
-    await refreshCommitted(command, request, "reconciled");
+    await refreshCommitted(command, request, { kind: "reconciled" });
   };
 
   return {
@@ -436,8 +586,48 @@ export const createCheckInStore = ({
         settings: state.view.settings,
       });
     },
+    beginEdit: () => {
+      if (
+        !active ||
+        (state.kind !== "ready" && state.kind !== "committed") ||
+        !canEditCheckIn(state.view)
+      ) {
+        return;
+      }
+
+      const { day, settings } = state.view;
+
+      publish({
+        day,
+        draft: {
+          energy: day.checkIn.energy,
+          mood: day.checkIn.mood,
+          note: day.checkIn.note ?? "",
+        },
+        kind: "edit-draft",
+        settings,
+      });
+    },
+    beginRemoval: () => {
+      if (
+        active &&
+        (state.kind === "ready" || state.kind === "committed") &&
+        canRemoveCheckIn(state.view)
+      ) {
+        publish({
+          dayRevision: state.view.day.revision,
+          kind: "confirming-removal",
+        });
+      }
+    },
     cancelDraft: () => {
-      if (active && state.kind === "draft") {
+      if (active && (state.kind === "draft" || state.kind === "edit-draft")) {
+        publish({ kind: "loading" });
+        void reload();
+      }
+    },
+    cancelRemoval: () => {
+      if (active && state.kind === "confirming-removal") {
         publish({ kind: "loading" });
         void reload();
       }
@@ -463,6 +653,7 @@ export const createCheckInStore = ({
         },
       });
     },
+    confirmRemoval,
     getSnapshot: () => state,
     reload,
     retire: () => {
@@ -474,8 +665,16 @@ export const createCheckInStore = ({
     },
     retry,
     save,
+    saveChanges,
     selectRating: (field: "energy" | "mood", value: CheckInRating) => {
       if (active && state.kind === "draft") {
+        publish({
+          ...state,
+          draft: { ...state.draft, [field]: value },
+        });
+      }
+
+      if (active && state.kind === "edit-draft") {
         publish({
           ...state,
           draft: { ...state.draft, [field]: value },
@@ -504,6 +703,10 @@ export const createCheckInStore = ({
     },
     setNote: (note: string) => {
       if (active && state.kind === "draft") {
+        publish({ ...state, draft: { ...state.draft, note } });
+      }
+
+      if (active && state.kind === "edit-draft") {
         publish({ ...state, draft: { ...state.draft, note } });
       }
     },

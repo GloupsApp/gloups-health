@@ -17,6 +17,10 @@ import { afterAll, beforeAll, describe, expect, test } from "e2e";
 
 type Harness = Awaited<ReturnType<typeof startHarness>>;
 
+type EditCommand = Extract<CompanionCommand, { kind: "edit_check_in" }>;
+
+type DeleteCommand = Extract<CompanionCommand, { kind: "delete_check_in" }>;
+
 type CreateCommand = Extract<CompanionCommand, { kind: "create_check_in" }>;
 
 const cookieFrom = (response: Response) =>
@@ -37,6 +41,30 @@ const createCommand = (date = "2026-10-30", revision = 1): CreateCommand => ({
   timeZone: "Europe/Helsinki",
 });
 
+const editCommand = (
+  calendarDate: string,
+  expectedDayRevision: number,
+  expectedSettingsRevision = 3
+): EditCommand => ({
+  calendarDate,
+  energy: 4,
+  expectedDayRevision,
+  expectedSettingsRevision,
+  kind: "edit_check_in",
+  mood: 2,
+  requestId: randomUUID(),
+});
+
+const deleteCommand = (
+  calendarDate: string,
+  expectedDayRevision: number
+): DeleteCommand => ({
+  calendarDate,
+  expectedDayRevision,
+  kind: "delete_check_in",
+  requestId: randomUUID(),
+});
+
 const policy = (granted: boolean, revision: number): CompanionCommand => ({
   expectedSettingsRevision: revision,
   focus: null,
@@ -50,6 +78,8 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
   let aliceCookie = "";
   let bobCookie = "";
   let accountId = "";
+  let firstEdit: EditCommand | undefined;
+  let firstRemoval: DeleteCommand | undefined;
 
   const original: CreateCommand = {
     ...createCommand(),
@@ -103,6 +133,14 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
 
   const otherClient = () =>
     createCompanionClient(fixture().url, () => Promise.resolve(bobCookie));
+
+  const lostResponseClient = () =>
+    createCompanionClient(fixture().url, () => Promise.resolve(aliceCookie), {
+      fetch: async (input, init) => {
+        await fetch(input, init);
+        throw new TypeError("Synthetic response lost after API completion");
+      },
+    });
 
   const raw = (body: string, cookie = aliceCookie) =>
     fetch(`${fixture().url}/api/companion/commands`, {
@@ -174,6 +212,26 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
           database
         )
       ).toBe("2:4");
+      await apply("0006_known_ares.sql");
+      expect(
+        await fixture().sql(
+          "SELECT energy || ':' || mood || ':' || deleted FROM companion_day",
+          database
+        )
+      ).toBe("2:4:false");
+      await assert.rejects(
+        fixture().sql("UPDATE companion_day SET deleted=true", database)
+      );
+      await fixture().sql(
+        "UPDATE companion_day SET deleted=true, revision=2, energy=NULL, mood=NULL, note=NULL, observed_at=NULL, time_zone=NULL, recorded_at=NULL, updated_at=NULL",
+        database
+      );
+      expect(
+        await fixture().sql(
+          "SELECT revision || ':' || deleted FROM companion_day",
+          database
+        )
+      ).toBe("2:true");
     } finally {
       await fixture().sql(`DROP DATABASE IF EXISTS ${database}`);
     }
@@ -267,26 +325,7 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
       note: "Synthetic private check-in note",
     };
 
-    let drop = true;
-
-    const interrupted = createCompanionClient(
-      fixture().url,
-      () => Promise.resolve(aliceCookie),
-      {
-        fetch: async (input, init) => {
-          const response = await fetch(input, init);
-
-          if (drop) {
-            drop = false;
-            throw new TypeError("Synthetic response lost after commit");
-          }
-
-          return response;
-        },
-      }
-    );
-
-    await assert.rejects(interrupted.submit(command));
+    await assert.rejects(lostResponseClient().submit(command));
 
     const result = checkInCommandResultSchema.parse(
       await client().result(command.requestId)
@@ -414,6 +453,304 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
       accountId,
       original.calendarDate,
       "Synthetic private check-in note",
+    ]) {
+      expect(output.includes(value)).toBe(false);
+    }
+  });
+
+  test("edit and delete bodies reject supplied owners and observation rewriting", async () => {
+    const edit = editCommand(original.calendarDate, 1);
+    const remove = deleteCommand(original.calendarDate, 1);
+
+    for (const input of [
+      { ...edit, accountId },
+      { ...edit, owner: accountId },
+      { ...edit, observedAt: original.observedAt },
+      { ...edit, timeZone: "UTC" },
+      { ...edit, energy: 0 },
+      { ...edit, mood: undefined },
+      { ...remove, accountId },
+      { ...remove, expectedSettingsRevision: 3 },
+    ]) {
+      const response = await raw(JSON.stringify(input));
+      expect(response.status).toBe(400);
+      expect(apiErrorSchema.parse(await response.json()).error.code).toBe(
+        "INVALID_REQUEST"
+      );
+    }
+  });
+
+  test("edits preserve original observation and recording times and blank-note removal survives reload", async () => {
+    const before = (await client().day(original.calendarDate)).day;
+    assert.equal(before.state, "recorded");
+    firstEdit = {
+      ...editCommand(original.calendarDate, 1),
+      note: "Corrected synthetic check-in note",
+    };
+
+    const edited = checkInCommandResultSchema.parse(
+      await client().submit(firstEdit)
+    );
+
+    assert.equal(edited.day.state, "recorded");
+    expect(edited.day.revision).toBe(2);
+    expect(edited.day.checkIn.energy).toBe(4);
+    expect(edited.day.checkIn.mood).toBe(2);
+    expect(edited.day.checkIn.note).toBe(firstEdit.note);
+    expect(edited.day.checkIn.observedAt).toBe(before.checkIn.observedAt);
+    expect(edited.day.checkIn.recordedAt).toBe(before.checkIn.recordedAt);
+    expect(edited.day.checkIn.timeZone).toBe(before.checkIn.timeZone);
+    expect(
+      Date.parse(edited.day.checkIn.updatedAt) >=
+        Date.parse(before.checkIn.updatedAt)
+    ).toBe(true);
+
+    const cleared = checkInCommandResultSchema.parse(
+      await client().submit({
+        ...editCommand(original.calendarDate, 2),
+        energy: 3,
+        mood: 5,
+      })
+    );
+
+    assert.equal(cleared.day.state, "recorded");
+    expect(cleared.day.revision).toBe(3);
+    expect(Object.hasOwn(cleared.day.checkIn, "note")).toBe(false);
+    expect((await client().day(original.calendarDate)).day).toEqual(
+      cleared.day
+    );
+    expect(
+      checkInCommandResultSchema.parse(await client().submit(firstEdit)).day
+    ).toEqual(cleared.day);
+    expect(
+      checkInCommandResultSchema.parse(
+        await client().result(firstEdit.requestId)
+      ).day
+    ).toEqual(cleared.day);
+  });
+
+  test("stale revisions and changed edit payloads cannot overwrite a newer record or another account", async () => {
+    assert.ok(firstEdit);
+    await assert.rejects(client().submit({ ...firstEdit, energy: 5 }), {
+      code: "COMMAND_CONFLICT",
+      status: 409,
+    });
+    await assert.rejects(
+      client().submit(editCommand(original.calendarDate, 1)),
+      { code: "REVISION_CONFLICT", status: 409 }
+    );
+    await assert.rejects(client().submit(editCommand("2026-10-31", 1, 2)), {
+      code: "REVISION_CONFLICT",
+      status: 409,
+    });
+    await assert.rejects(
+      otherClient().submit(editCommand(original.calendarDate, 3, 1)),
+      { code: "REVISION_CONFLICT", status: 409 }
+    );
+    await assert.rejects(otherClient().submit(deleteCommand("2026-10-31", 1)), {
+      code: "REVISION_CONFLICT",
+      status: 409,
+    });
+    await assert.rejects(otherClient().result(firstEdit.requestId), {
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    const current = (await client().day(original.calendarDate)).day;
+    assert.equal(current.state, "recorded");
+    expect(current.revision).toBe(3);
+    expect(current.checkIn.energy).toBe(3);
+    const other = (await otherClient().day(original.calendarDate)).day;
+    assert.equal(other.state, "recorded");
+    expect(other.checkIn.energy).toBe(5);
+  });
+
+  test("a real lost edit response retries its stable identity without creating another revision", async () => {
+    const command: EditCommand = {
+      ...editCommand("2026-10-29", 1),
+      energy: 5,
+      mood: 1,
+      note: "Persistent synthetic correction",
+    };
+
+    await assert.rejects(lostResponseClient().submit(command));
+
+    const result = checkInCommandResultSchema.parse(
+      await client().result(command.requestId)
+    );
+
+    assert.equal(result.day.state, "recorded");
+    expect(result.day.revision).toBe(2);
+    expect(result.day.checkIn.energy).toBe(5);
+    expect(await client().submit(command)).toEqual(result);
+    expect(await fixture().sql("SELECT count(*) FROM companion_day")).toBe("5");
+    expect(
+      await fixture().sql(
+        `SELECT count(*) FROM companion_command_receipt WHERE account_id='${accountId}' AND request_id='${command.requestId}'`
+      )
+    ).toBe("1");
+  });
+
+  test("a lost delete response clears health payload and old receipts return the current tombstone", async () => {
+    assert.ok(firstEdit);
+    firstRemoval = deleteCommand(original.calendarDate, 3);
+
+    await assert.rejects(lostResponseClient().submit(firstRemoval));
+
+    const removed = checkInCommandResultSchema.parse(
+      await client().result(firstRemoval.requestId)
+    );
+
+    expect(removed.day).toEqual({
+      date: original.calendarDate,
+      revision: 4,
+      state: "empty",
+    });
+    expect((await client().day(original.calendarDate)).day).toEqual(
+      removed.day
+    );
+    expect(
+      await fixture().sql(
+        `SELECT deleted AND energy IS NULL AND mood IS NULL AND note IS NULL AND observed_at IS NULL AND time_zone IS NULL AND recorded_at IS NULL AND updated_at IS NULL FROM companion_day WHERE account_id='${accountId}' AND date='${original.calendarDate}'`
+      )
+    ).toBe("t");
+    expect(
+      checkInCommandResultSchema.parse(await client().submit(original)).day
+    ).toEqual(removed.day);
+    expect(
+      checkInCommandResultSchema.parse(await client().submit(firstEdit)).day
+    ).toEqual(removed.day);
+    expect(await client().submit(firstRemoval)).toEqual(removed);
+    expect(
+      checkInCommandResultSchema.parse(
+        await client().submit(deleteCommand(original.calendarDate, 4))
+      ).day
+    ).toEqual(removed.day);
+    await assert.rejects(
+      client().submit(editCommand(original.calendarDate, 4)),
+      { code: "REVISION_CONFLICT", status: 409 }
+    );
+    await assert.rejects(client().submit(deleteCommand("2026-01-01", 0)), {
+      code: "NOT_FOUND",
+      status: 404,
+    });
+  });
+
+  test("recreation advances the tombstone and delayed deletes cannot remove the new record", async () => {
+    assert.ok(firstRemoval);
+
+    const recreated = checkInCommandResultSchema.parse(
+      await client().submit({
+        ...original,
+        expectedDayRevision: 4,
+        expectedSettingsRevision: 3,
+        requestId: randomUUID(),
+      })
+    );
+
+    assert.equal(recreated.day.state, "recorded");
+    expect(recreated.day.revision).toBe(5);
+    expect(
+      checkInCommandResultSchema.parse(await client().submit(firstRemoval)).day
+    ).toEqual(recreated.day);
+    await assert.rejects(
+      client().submit(deleteCommand(original.calendarDate, 3)),
+      { code: "REVISION_CONFLICT", status: 409 }
+    );
+    await assert.rejects(
+      client().submit(editCommand(original.calendarDate, 4)),
+      { code: "REVISION_CONFLICT", status: 409 }
+    );
+
+    const removed = checkInCommandResultSchema.parse(
+      await client().submit(deleteCommand(original.calendarDate, 5))
+    );
+
+    expect(removed.day).toEqual({
+      date: original.calendarDate,
+      revision: 6,
+      state: "empty",
+    });
+    expect(
+      checkInCommandResultSchema.parse(
+        await client().result(original.requestId)
+      ).day
+    ).toEqual(removed.day);
+  });
+
+  test("withdrawal blocks edits while deletion remains admitted and account-scoped", async () => {
+    await client().submit(policy(false, 3));
+    expect((await client().day("2026-10-31")).day).toEqual({
+      date: "2026-10-31",
+      retained: true,
+      revision: 1,
+      state: "restricted",
+    });
+    await assert.rejects(client().submit(editCommand("2026-10-31", 1, 4)), {
+      code: "STORAGE_REQUIRED",
+      status: 403,
+    });
+    const command = deleteCommand("2026-10-31", 1);
+
+    const removed = checkInCommandResultSchema.parse(
+      await client().submit(command)
+    );
+
+    expect(removed.day).toEqual({
+      date: "2026-10-31",
+      retained: false,
+      revision: 2,
+      state: "restricted",
+    });
+    expect(await client().submit(command)).toEqual(removed);
+    await assert.rejects(otherClient().result(command.requestId), {
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    expect(
+      await fixture().sql(
+        `SELECT deleted AND note IS NULL AND energy IS NULL AND observed_at IS NULL FROM companion_day WHERE account_id='${accountId}' AND date='2026-10-31'`
+      )
+    ).toBe("t");
+    await client().submit(policy(true, 4));
+    await assert.rejects(client().submit(editCommand("2026-10-29", 2, 3)), {
+      code: "REVISION_CONFLICT",
+      status: 409,
+    });
+  });
+
+  test("corrections and removals survive database restart and a new session without telemetry leakage", async () => {
+    await fixture().restartDatabase();
+    await fixture().restartApi();
+    const response = await auth("sign-in/email", alice);
+    expect(response.status).toBe(200);
+    aliceCookie = cookieFrom(response);
+    expect((await client().day(original.calendarDate)).day).toEqual({
+      date: original.calendarDate,
+      revision: 6,
+      state: "empty",
+    });
+    expect((await client().day("2026-10-31")).day).toEqual({
+      date: "2026-10-31",
+      revision: 2,
+      state: "empty",
+    });
+    const { day } = await client().day("2026-10-29");
+    assert.equal(day.state, "recorded");
+    expect(day.revision).toBe(2);
+    expect(day.checkIn.energy).toBe(5);
+    expect(day.checkIn.mood).toBe(1);
+    expect(day.checkIn.note).toBe("Persistent synthetic correction");
+    expect(
+      await fixture().sql("SELECT count(*) FROM companion_day WHERE deleted")
+    ).toBe("2");
+    const metrics = await fetch(`${fixture().metricsUrl}/metrics`);
+    const output = `${fixture().diagnostics()}${await metrics.text()}`;
+
+    for (const value of [
+      accountId,
+      original.calendarDate,
+      "Corrected synthetic check-in note",
+      "Persistent synthetic correction",
     ]) {
       expect(output.includes(value)).toBe(false);
     }

@@ -197,7 +197,9 @@ export const companionCommandReceipt = pgTable(
       .references(() => gloupsAccount.id, { onDelete: "cascade" }),
     date: date(),
     digest: text().notNull(),
-    kind: text({ enum: ["settings", "create_check_in"] }).notNull(),
+    kind: text({
+      enum: ["settings", "create_check_in", "edit_check_in", "delete_check_in"],
+    }).notNull(),
     requestId: uuid("request_id").notNull(),
     revision: integer().notNull(),
   },
@@ -206,11 +208,11 @@ export const companionCommandReceipt = pgTable(
     check("companion_receipt_revision_positive", sql`${table.revision} > 0`),
     check(
       "companion_receipt_target_valid",
-      sql`(${table.kind} = 'settings' AND ${table.date} IS NULL) OR (${table.kind} = 'create_check_in' AND ${table.date} IS NOT NULL)`
+      sql`(${table.kind} = 'settings' AND ${table.date} IS NULL) OR (${table.kind} IN ('create_check_in', 'edit_check_in', 'delete_check_in') AND ${table.date} IS NOT NULL)`
     ),
     check(
       "companion_receipt_kind_valid",
-      sql`${table.kind} IN ('settings', 'create_check_in')`
+      sql`${table.kind} IN ('settings', 'create_check_in', 'edit_check_in', 'delete_check_in')`
     ),
     check(
       "companion_receipt_digest_valid",
@@ -226,18 +228,26 @@ export const companionDay = pgTable(
       .notNull()
       .references(() => gloupsAccount.id, { onDelete: "cascade" }),
     date: date().notNull(),
-    energy: integer().$type<1 | 2 | 3 | 4 | 5>().notNull(),
-    mood: integer().$type<1 | 2 | 3 | 4 | 5>().notNull(),
+    deleted: boolean().notNull().default(false),
+    energy: integer().$type<1 | 2 | 3 | 4 | 5>(),
+    mood: integer().$type<1 | 2 | 3 | 4 | 5>(),
     note: text(),
-    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
-    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
+    observedAt: timestamp("observed_at", { withTimezone: true }),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }),
     revision: integer().notNull(),
-    timeZone: text("time_zone").notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    timeZone: text("time_zone"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.accountId, table.date] }),
     check("companion_day_revision_positive", sql`${table.revision} > 0`),
+    check(
+      "companion_day_payload_valid",
+      sql`
+      (${table.deleted} AND ${table.energy} IS NULL AND ${table.mood} IS NULL AND ${table.note} IS NULL AND ${table.observedAt} IS NULL AND ${table.timeZone} IS NULL AND ${table.recordedAt} IS NULL AND ${table.updatedAt} IS NULL)
+      OR (NOT ${table.deleted} AND ${table.energy} IS NOT NULL AND ${table.mood} IS NOT NULL AND ${table.observedAt} IS NOT NULL AND ${table.timeZone} IS NOT NULL AND ${table.recordedAt} IS NOT NULL AND ${table.updatedAt} IS NOT NULL)
+    `
+    ),
     check("companion_day_energy_valid", sql`${table.energy} BETWEEN 1 AND 5`),
     check("companion_day_mood_valid", sql`${table.mood} BETWEEN 1 AND 5`),
     check(

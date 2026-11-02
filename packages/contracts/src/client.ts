@@ -84,7 +84,7 @@ const checkCompanionError = (
 };
 
 const companionBody = (command: CompanionCommand) => {
-  if (command.kind === "settings") {
+  if (command.kind === "settings" || command.kind === "delete_check_in") {
     return command;
   }
 

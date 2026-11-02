@@ -1,6 +1,5 @@
 import type { AccountOwner } from "@accounts/public";
 import type {
-  CheckIn,
   CommandReceipt,
   CompanionSettings,
   ConfiguredSettings,
@@ -11,7 +10,7 @@ import type {
 export interface CompanionMutation {
   settings: () => Promise<CompanionSettings>;
   day: (date: string) => Promise<StoredDay>;
-  saveDay: (day: StoredDay & { checkIn: CheckIn }) => Promise<void>;
+  saveDay: (day: StoredDay) => Promise<void>;
   receipt: (requestId: string) => Promise<CommandReceipt | null>;
   saveSettings: (settings: ConfiguredSettings) => Promise<void>;
   saveDecision: (input: {

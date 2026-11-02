@@ -42,6 +42,20 @@ export type CompanionCommand = {
     expectedSettingsRevision: number;
     kind: 'create_check_in';
     requestId: string;
+} | {
+    calendarDate: string;
+    energy: 1 | 2 | 3 | 4 | 5;
+    expectedDayRevision: number;
+    expectedSettingsRevision: number;
+    kind: 'edit_check_in';
+    mood: 1 | 2 | 3 | 4 | 5;
+    note?: string;
+    requestId: string;
+} | {
+    calendarDate: string;
+    expectedDayRevision: number;
+    kind: 'delete_check_in';
+    requestId: string;
 };
 
 export type CompanionCommandResult = {
@@ -181,6 +195,10 @@ export type ApplyCompanionCommandErrors = {
      * Request failed
      */
     403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
     /**
      * Request failed
      */
