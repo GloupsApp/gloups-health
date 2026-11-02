@@ -14,6 +14,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   useColorScheme,
@@ -290,6 +291,9 @@ export const AuthenticatedHome = ({
       style={[styles.root, { backgroundColor: theme.surface }]}
       testID={destination === "account" ? "account-screen" : undefined}
     >
+      <StatusBar
+        barStyle={colorScheme === "dark" ? "light-content" : "dark-content"}
+      />
       <LinearGradient
         colors={
           colorScheme === "light"
