@@ -64,6 +64,11 @@ time the watch did not cover. An interval that crosses a source or day
 boundary contributes in proportion to the covered time. An empty import
 does not imply zero activity.
 
+Choose **Import workouts** and open a row to see its source, duration,
+distance, and energy when recorded. Workouts belong to the day they
+started in the selected timezone. Their values do not add to the
+movement totals.
+
 An empty read can mean that Apple Health has no records or that they are
 unavailable to Gloups. Android shows that Apple Health is unavailable; manual
 check-ins still work.

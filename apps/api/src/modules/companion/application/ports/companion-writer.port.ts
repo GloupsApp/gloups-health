@@ -9,6 +9,7 @@ import type {
   SleepSample,
   SleepSnapshot,
 } from "@companion/domain/apple-health-sleep";
+import type { WorkoutSample } from "@companion/domain/apple-health-workouts";
 import type {
   CompanionSettings,
   ConfiguredSettings,
@@ -20,6 +21,11 @@ import type {
 export interface CompanionMutation {
   importMovement: (
     samples: readonly MovementSample[],
+    bounds: Bounds,
+    now: Date
+  ) => Promise<MovementSnapshot>;
+  importWorkouts: (
+    samples: readonly WorkoutSample[],
     bounds: Bounds,
     now: Date
   ) => Promise<MovementSnapshot>;

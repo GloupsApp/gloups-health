@@ -309,3 +309,31 @@ export const appleHealthMovementImport = pgTable(
     }).notNull(),
   }
 );
+
+export const appleHealthWorkout = pgTable(
+  "apple_health_workout",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    payload: jsonb().notNull(),
+    sampleId: uuid("sample_id").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.sampleId] }),
+    index("apple_health_workout_account_start_idx").on(
+      table.accountId,
+      table.startsAt
+    ),
+  ]
+);
+
+export const appleHealthWorkoutImport = pgTable("apple_health_workout_import", {
+  accountId: uuid("account_id")
+    .primaryKey()
+    .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+  lastImportedAt: timestamp("last_imported_at", {
+    withTimezone: true,
+  }).notNull(),
+});

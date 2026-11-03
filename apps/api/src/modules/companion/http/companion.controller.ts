@@ -9,6 +9,7 @@ import {
 import { ApplyCompanionCommand } from "@companion/application/commands/apply-companion.command";
 import { ImportAppleHealthMovementCommand } from "@companion/application/commands/import-apple-health-movement.command";
 import { ImportAppleHealthSleepCommand } from "@companion/application/commands/import-apple-health-sleep.command";
+import { ImportAppleHealthWorkoutsCommand } from "@companion/application/commands/import-apple-health-workouts.command";
 import { GetAppleHealthMovementQuery } from "@companion/application/queries/get-apple-health-movement.query";
 import { GetAppleHealthSleepQuery } from "@companion/application/queries/get-apple-health-sleep.query";
 import { GetCompanionCommandQuery } from "@companion/application/queries/get-companion-command.query";
@@ -25,6 +26,7 @@ import {
   appleHealthSleepImportSchema,
   appleHealthSleepViewSchema,
   appleHealthTimeZoneSchema,
+  appleHealthWorkoutImportSchema,
   companionCommandParamsSchema,
   companionCommandResultSchema,
   companionDayParamsSchema,
@@ -167,6 +169,31 @@ export class CompanionController {
 
     return this.commands.execute(
       new ImportAppleHealthMovementCommand(accountOwner(request), input)
+    );
+  }
+
+  @Post("apple-health/workouts")
+  @ApiContractOperation({ operationId: "importAppleHealthWorkouts" })
+  @ApiBody({ required: true, schema: apiSchemaRef("AppleHealthWorkoutImport") })
+  @ApiCreatedResponse({
+    description: "Committed workout import",
+    schema: apiSchemaRef("AppleHealthMovementView"),
+  })
+  @ApiErrorResponses(404, 409, 413)
+  @SerializeOptions({ schema: appleHealthMovementViewSchema })
+  async importWorkouts(@Req() request: AccountRequest) {
+    if (!this.appleHealthImportsEnabled) {
+      throw new NotFoundException();
+    }
+
+    const input = await readBoundedJson(
+      request,
+      256 * 1024,
+      appleHealthWorkoutImportSchema
+    );
+
+    return this.commands.execute(
+      new ImportAppleHealthWorkoutsCommand(accountOwner(request), input)
     );
   }
 

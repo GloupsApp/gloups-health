@@ -128,6 +128,38 @@ export const appleHealthMovementImportSchema = appleHealthDaySchema.extend({
   samples: appleHealthMovementSamplesSchema,
 });
 
+export const appleHealthWorkoutSampleSchema = z
+  .strictObject({
+    ...observation,
+    activity: z.enum([
+      "cycling",
+      "hiking",
+      "other",
+      "running",
+      "strength",
+      "swimming",
+      "walking",
+      "yoga",
+    ]),
+    distanceMeters: z.number().nonnegative().nullable(),
+    energyKcal: z.number().nonnegative().nullable(),
+    originalType: z.number().int().nonnegative(),
+  })
+  .refine(hasDuration);
+
+export const appleHealthWorkoutSamplesSchema = z
+  .array(appleHealthWorkoutSampleSchema)
+  .max(256);
+
+export const appleHealthWorkoutImportSchema = appleHealthDaySchema.extend({
+  expectedSettingsRevision: z.number().int().nonnegative(),
+  samples: appleHealthWorkoutSamplesSchema,
+});
+
+export type AppleHealthWorkoutImport = z.infer<
+  typeof appleHealthWorkoutImportSchema
+>;
+
 const movementTotal = z
   .strictObject({
     sources: z.array(appleHealthSourceSchema).min(1),
@@ -149,6 +181,8 @@ export const appleHealthMovementViewSchema = z.discriminatedUnion("state", [
     settingsRevision: z.number().int().nonnegative(),
     state: z.literal("ready"),
     steps: movementTotal,
+    workouts: appleHealthWorkoutSamplesSchema,
+    workoutsImportedAt: instant.nullable(),
   }),
 ]);
 

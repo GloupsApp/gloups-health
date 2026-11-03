@@ -4,6 +4,7 @@ import type { ApiConfig } from "@api/config";
 import { ApplyCompanionHandler } from "@companion/application/commands/apply-companion.handler";
 import { ImportAppleHealthMovementHandler } from "@companion/application/commands/import-apple-health-movement.handler";
 import { ImportAppleHealthSleepHandler } from "@companion/application/commands/import-apple-health-sleep.handler";
+import { ImportAppleHealthWorkoutsHandler } from "@companion/application/commands/import-apple-health-workouts.handler";
 import { CompanionReader } from "@companion/application/ports/companion-reader.port";
 import { CompanionWriter } from "@companion/application/ports/companion-writer.port";
 import { GetAppleHealthMovementHandler } from "@companion/application/queries/get-apple-health-movement.handler";
@@ -36,6 +37,7 @@ import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
     ApplyCompanionHandler,
     ImportAppleHealthMovementHandler,
     ImportAppleHealthSleepHandler,
+    ImportAppleHealthWorkoutsHandler,
     GetAppleHealthMovementHandler,
     GetAppleHealthSleepHandler,
     GetCompanionSettingsHandler,

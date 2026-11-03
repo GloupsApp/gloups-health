@@ -50,7 +50,7 @@ public final class GloupsAppleHealthModule: Module {
     AsyncFunction("readMovement") { (startIso: String, endIso: String) async throws -> [[String: Any]] in
       let formatter = Self.isoFormatter()
       guard let start = formatter.date(from: startIso), let end = formatter.date(from: endIso) else {
-        throw MovementReadError.invalidWindow
+        throw HealthReadError.invalidWindow
       }
 
       let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
@@ -66,11 +66,11 @@ public final class GloupsAppleHealthModule: Module {
         do {
           samples = try await descriptor.result(for: self.store)
         } catch {
-          throw MovementReadError.readFailed
+          throw HealthReadError.readFailed
         }
 
         guard records.count + samples.count <= 4096 else {
-          throw MovementReadError.tooManyRecords
+          throw HealthReadError.tooManyRecords
         }
 
         records += samples.filter { $0.endDate > $0.startDate }.map { sample in
@@ -83,6 +83,46 @@ public final class GloupsAppleHealthModule: Module {
       }
 
       return records
+    }
+
+    AsyncFunction("requestWorkoutAccess") { (promise: Promise) in
+      self.store.requestAuthorization(toShare: [], read: [HKObjectType.workoutType()]) { completed, _ in
+        if completed {
+          promise.resolve()
+        } else {
+          promise.reject("APPLE_HEALTH_REQUEST_FAILED", "Could not request Apple Health access")
+        }
+      }
+    }.runOnQueue(.main)
+
+    AsyncFunction("readWorkouts") { (startIso: String, endIso: String) async throws -> [[String: Any]] in
+      let formatter = Self.isoFormatter()
+      guard let start = formatter.date(from: startIso), let end = formatter.date(from: endIso) else {
+        throw HealthReadError.invalidWindow
+      }
+
+      let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+      let descriptor = HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [], limit: 257)
+      let workouts: [HKWorkout]
+      do {
+        workouts = try await descriptor.result(for: self.store)
+      } catch {
+        throw HealthReadError.readFailed
+      }
+
+      guard workouts.count <= 256 else {
+        throw HealthReadError.tooManyRecords
+      }
+
+      return workouts.filter { $0.endDate > $0.startDate }.map { workout in
+        var record = Self.observation(workout, formatter: formatter)
+        record["activity"] = Self.activity(workout.workoutActivityType)
+        record["originalType"] = workout.workoutActivityType.rawValue
+        record["distanceMeters"] = workout.totalDistance?.doubleValue(for: .meter()) as Any? ?? NSNull()
+        let energy = workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()
+        record["energyKcal"] = (energy ?? workout.totalEnergyBurned)?.doubleValue(for: .kilocalorie()) as Any? ?? NSNull()
+        return record
+      }
     }
 
     AsyncFunction("readRecentSleep") { (promise: Promise) in
@@ -114,7 +154,7 @@ public final class GloupsAppleHealthModule: Module {
     }
   }
 
-  private enum MovementReadError: Error {
+  private enum HealthReadError: Error {
     case invalidWindow
     case readFailed
     case tooManyRecords
@@ -141,6 +181,19 @@ public final class GloupsAppleHealthModule: Module {
       "startsAt": formatter.string(from: sample.startDate),
       "timeZone": timeZone?.identifier as Any? ?? NSNull(),
     ]
+  }
+
+  private static func activity(_ type: HKWorkoutActivityType) -> String {
+    switch type {
+    case .cycling: return "cycling"
+    case .hiking: return "hiking"
+    case .running: return "running"
+    case .functionalStrengthTraining, .traditionalStrengthTraining: return "strength"
+    case .swimming: return "swimming"
+    case .walking: return "walking"
+    case .yoga: return "yoga"
+    default: return "other"
+    }
   }
 
   private static func stage(_ value: Int) -> String {

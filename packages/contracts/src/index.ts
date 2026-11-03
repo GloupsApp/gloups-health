@@ -313,6 +313,9 @@ export {
   appleHealthSleepSamplesSchema,
   appleHealthSleepViewSchema,
   appleHealthTimeZoneSchema,
+  appleHealthWorkoutImportSchema,
+  appleHealthWorkoutSampleSchema,
+  appleHealthWorkoutSamplesSchema,
 } from "./apple-health";
 
 export type {
@@ -321,4 +324,5 @@ export type {
   AppleHealthMovementView,
   AppleHealthSleepImport,
   AppleHealthSleepView,
+  AppleHealthWorkoutImport,
 } from "./apple-health";

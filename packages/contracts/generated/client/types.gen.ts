@@ -110,6 +110,23 @@ export type AppleHealthMovementView = {
         }>;
         value: number;
     } | null;
+    workouts: Array<{
+        endsAt: string;
+        id: string;
+        recordedAt: string | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        startsAt: string;
+        timeZone: string | null;
+        activity: 'cycling' | 'hiking' | 'other' | 'running' | 'strength' | 'swimming' | 'walking' | 'yoga';
+        distanceMeters: number | null;
+        energyKcal: number | null;
+        originalType: number;
+    }>;
+    workoutsImportedAt: string | null;
 };
 
 export type AppleHealthSleepImport = {
@@ -149,6 +166,28 @@ export type AppleHealthSleepView = {
     } | null;
     settingsRevision: number;
     state: 'ready';
+};
+
+export type AppleHealthWorkoutImport = {
+    date: string;
+    timeZone: string;
+    expectedSettingsRevision: number;
+    samples: Array<{
+        endsAt: string;
+        id: string;
+        recordedAt: string | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        startsAt: string;
+        timeZone: string | null;
+        activity: 'cycling' | 'hiking' | 'other' | 'running' | 'strength' | 'swimming' | 'walking' | 'yoga';
+        distanceMeters: number | null;
+        energyKcal: number | null;
+        originalType: number;
+    }>;
 };
 
 export type CompanionCommand = {
@@ -480,6 +519,55 @@ export type GetAppleHealthSleepResponses = {
 };
 
 export type GetAppleHealthSleepResponse = GetAppleHealthSleepResponses[keyof GetAppleHealthSleepResponses];
+
+export type ImportAppleHealthWorkoutsData = {
+    body: AppleHealthWorkoutImport;
+    path?: never;
+    query?: never;
+    url: '/api/companion/apple-health/workouts';
+};
+
+export type ImportAppleHealthWorkoutsErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type ImportAppleHealthWorkoutsError = ImportAppleHealthWorkoutsErrors[keyof ImportAppleHealthWorkoutsErrors];
+
+export type ImportAppleHealthWorkoutsResponses = {
+    /**
+     * Committed workout import
+     */
+    201: AppleHealthMovementView;
+};
+
+export type ImportAppleHealthWorkoutsResponse = ImportAppleHealthWorkoutsResponses[keyof ImportAppleHealthWorkoutsResponses];
 
 export type ApplyCompanionCommandData = {
     body: CompanionCommand;

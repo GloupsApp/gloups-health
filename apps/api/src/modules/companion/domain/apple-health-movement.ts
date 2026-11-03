@@ -3,6 +3,7 @@ import type {
   HealthObservation,
   HealthSource,
 } from "@companion/domain/apple-health-observation";
+import type { WorkoutSample } from "@companion/domain/apple-health-workouts";
 
 type MovementMeasurement =
   | { readonly kind: "steps"; readonly unit: "count" }
@@ -150,6 +151,8 @@ export const summarizeMovement = (
 export interface MovementSnapshot {
   readonly lastImportedAt: string | null;
   readonly samples: readonly MovementSample[];
+  readonly workouts: WorkoutSample[];
+  readonly workoutsImportedAt: string | null;
 }
 
 export type MovementView =
@@ -163,6 +166,8 @@ export type MovementView =
         readonly lastImportedAt: string | null;
         readonly settingsRevision: number;
         readonly state: "ready";
+        readonly workouts: WorkoutSample[];
+        readonly workoutsImportedAt: string | null;
       });
 
 export const movementImportWindow = (
@@ -197,5 +202,7 @@ export const movementView = (
     lastImportedAt: snapshot.lastImportedAt,
     settingsRevision,
     state: "ready",
+    workouts: snapshot.workouts,
+    workoutsImportedAt: snapshot.workoutsImportedAt,
   };
 };

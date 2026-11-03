@@ -6,6 +6,7 @@ import { healthStoragePurpose } from "@gloups/contracts";
 import type {
   AppleHealthMovementImport,
   AppleHealthSleepImport,
+  AppleHealthWorkoutImport,
   CompanionCommand,
 } from "@gloups/contracts";
 import {
@@ -177,7 +178,7 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
   }
 });
 
-test("selected day movement keeps provider identity, overlap, and missing metrics across replay", async () => {
+test("movement and workouts keep provider identity, day assignment, and missing metrics across replay", async () => {
   const harness = await startHarness({ localAppleHealthImports: true });
 
   try {
@@ -187,7 +188,7 @@ test("selected day movement keeps provider identity, overlap, and missing metric
     const health = createAppleHealthClient(harness.url, currentCookie);
     const companion = createCompanionClient(harness.url, currentCookie);
 
-    const date = new Date(Date.now() - 24 * 60 * 60 * 1000)
+    const date = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
       .toISOString()
       .slice(0, 10);
 
@@ -237,6 +238,56 @@ test("selected day movement keeps provider identity, overlap, and missing metric
     expect(
       await harness.sql("SELECT count(*) FROM apple_health_movement")
     ).toBe("2");
+
+    const nextDate = new Date(
+      Date.parse(`${date}T00:00:00Z`) + 24 * 60 * 60 * 1000
+    )
+      .toISOString()
+      .slice(0, 10);
+
+    const workout = {
+      activity: "other",
+      distanceMeters: null,
+      endsAt: `${nextDate}T00:10:00Z`,
+      energyKcal: null,
+      id: randomUUID(),
+      originalType: 900,
+      recordedAt: null,
+      source: {
+        id: "test.watch",
+        name: "Synthetic workout source",
+        productType: "Watch",
+      },
+      startsAt: `${date}T23:30:00Z`,
+      timeZone: "Etc/UTC",
+    } satisfies AppleHealthWorkoutImport["samples"][number];
+
+    const workoutInput = {
+      date,
+      expectedSettingsRevision: 1,
+      samples: [workout],
+      timeZone: "Etc/UTC",
+    };
+
+    for (const _attempt of [1, 2]) {
+      const imported = await health.importWorkouts(workoutInput, signal);
+
+      assert.equal(imported.state, "ready");
+      expect(imported.workouts).toEqual([workout]);
+      expect(imported.steps?.value).toBe(220);
+      expect(imported.activeEnergy).toBeNull();
+    }
+
+    const following = await health.movement(
+      { date: nextDate, timeZone: "Etc/UTC" },
+      signal
+    );
+
+    assert.equal(following.state, "ready");
+    expect(following.workouts).toEqual([]);
+    expect(await harness.sql("SELECT count(*) FROM apple_health_workout")).toBe(
+      "1"
+    );
   } finally {
     await harness.close();
   }

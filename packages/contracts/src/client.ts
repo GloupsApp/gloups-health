@@ -12,6 +12,7 @@ import type {
   AppleHealthDay,
   AppleHealthMovementImport,
   AppleHealthSleepImport,
+  AppleHealthWorkoutImport,
   CompanionCommand,
 } from "@contracts/index";
 
@@ -26,6 +27,7 @@ import {
   getCurrentAccount,
   importAppleHealthMovement,
   importAppleHealthSleep,
+  importAppleHealthWorkouts,
 } from "../generated/dist/sdk.gen";
 
 export type AccountFetch = (
@@ -204,6 +206,18 @@ export const createAppleHealthClient = (
       checkCompanionError(result.error, result.response);
 
       return appleHealthSleepViewSchema.parse(result.data);
+    },
+    async importWorkouts(body: AppleHealthWorkoutImport, signal: AbortSignal) {
+      const result = await importAppleHealthWorkouts({
+        body,
+        client,
+        headers: { Cookie: await cookie() },
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthMovementViewSchema.parse(result.data);
     },
     async movement(day: AppleHealthDay, signal: AbortSignal) {
       const result = await getAppleHealthMovement({

@@ -15,6 +15,7 @@ import {
 
 import { AppleHealthMovementCard } from "./apple-health-movement-card";
 import { AppleHealthSleepCard } from "./apple-health-sleep-card";
+import { AppleHealthWorkoutCard } from "./apple-health-workout-card";
 import { CheckInSection } from "./check-in-section";
 import { CompanionIcon } from "./companion-icon";
 import { dayLabel, localDay, moveDay, sameDay } from "./day-selection";
@@ -192,7 +193,13 @@ export const TodayScreen = ({
         />
         <AppleHealthMovementCard
           accountId={accountId}
-          key={`${accountId}:${selection.date}:${selection.timeZone}`}
+          key={`movement:${accountId}:${selection.date}:${selection.timeZone}`}
+          onAuthenticationRequired={onAuthenticationRequired}
+          selection={selection}
+        />
+        <AppleHealthWorkoutCard
+          accountId={accountId}
+          key={`workouts:${accountId}:${selection.date}:${selection.timeZone}`}
           onAuthenticationRequired={onAuthenticationRequired}
           selection={selection}
         />

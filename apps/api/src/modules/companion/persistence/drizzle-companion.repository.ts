@@ -21,6 +21,8 @@ import {
   appleHealthMovement,
   appleHealthMovementImport,
   appleHealthSleep,
+  appleHealthWorkout,
+  appleHealthWorkoutImport,
   companionCommandReceipt,
   companionDay,
   companionPurposeDecision,
@@ -29,10 +31,11 @@ import {
 import {
   appleHealthMovementSampleSchema,
   appleHealthSleepSampleSchema,
+  appleHealthWorkoutSampleSchema,
 } from "@gloups/contracts";
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, desc, eq, gt, gte, lt } from "drizzle-orm";
 
 @Injectable()
 export class DrizzleCompanionRepository
@@ -190,11 +193,33 @@ export class DrizzleCompanionRepository
         )
       );
 
+    const [workoutSync] = await transaction
+      .select()
+      .from(appleHealthWorkoutImport)
+      .where(eq(appleHealthWorkoutImport.accountId, owner.accountId));
+
+    const workoutRows = await transaction
+      .select()
+      .from(appleHealthWorkout)
+      .where(
+        and(
+          eq(appleHealthWorkout.accountId, owner.accountId),
+          gte(appleHealthWorkout.startsAt, new Date(bounds.start)),
+          lt(appleHealthWorkout.startsAt, new Date(bounds.end))
+        )
+      )
+      .orderBy(desc(appleHealthWorkout.startsAt), appleHealthWorkout.sampleId)
+      .limit(256);
+
     return {
       lastImportedAt: sync?.lastImportedAt.toISOString() ?? null,
       samples: rows.map((row) =>
         appleHealthMovementSampleSchema.parse(row.payload)
       ),
+      workouts: workoutRows.map((row) =>
+        appleHealthWorkoutSampleSchema.parse(row.payload)
+      ),
+      workoutsImportedAt: workoutSync?.lastImportedAt.toISOString() ?? null,
     };
   }
 
@@ -371,6 +396,38 @@ export class DrizzleCompanionRepository
           }
 
           return DrizzleCompanionRepository.sleepIn(transaction, owner, cutoff);
+        },
+        importWorkouts: async (samples, bounds, now) => {
+          if (samples.length > 0) {
+            await transaction
+              .insert(appleHealthWorkout)
+              .values(
+                samples.map((sample) => ({
+                  accountId: owner.accountId,
+                  payload: sample,
+                  sampleId: sample.id,
+                  startsAt: new Date(sample.startsAt),
+                }))
+              )
+              .onConflictDoNothing();
+          }
+
+          await transaction
+            .insert(appleHealthWorkoutImport)
+            .values({
+              accountId: owner.accountId,
+              lastImportedAt: now,
+            })
+            .onConflictDoUpdate({
+              set: { lastImportedAt: now },
+              target: appleHealthWorkoutImport.accountId,
+            });
+
+          return DrizzleCompanionRepository.movementIn(
+            transaction,
+            owner,
+            bounds
+          );
         },
         receipt: (requestId) =>
           DrizzleCompanionRepository.receiptIn(transaction, owner, requestId),

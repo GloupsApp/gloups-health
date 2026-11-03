@@ -124,7 +124,33 @@ export const zAppleHealthMovementView = z.union([
                 productType: z.string().min(1).max(100).nullable()
             })).min(1),
             value: z.number().gte(0)
-        }).nullable()
+        }).nullable(),
+        workouts: z.array(z.object({
+            endsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+            source: z.object({
+                id: z.string().min(1).max(255),
+                name: z.string().min(1).max(255),
+                productType: z.string().min(1).max(100).nullable()
+            }),
+            startsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            timeZone: z.string().min(1).max(100).nullable(),
+            activity: z.enum([
+                'cycling',
+                'hiking',
+                'other',
+                'running',
+                'strength',
+                'swimming',
+                'walking',
+                'yoga'
+            ]),
+            distanceMeters: z.number().gte(0).nullable(),
+            energyKcal: z.number().gte(0).nullable(),
+            originalType: z.int().gte(0).lte(9007199254740991)
+        })).max(256),
+        workoutsImportedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable()
     })
 ]);
 
@@ -178,6 +204,37 @@ export const zAppleHealthSleepView = z.union([
         state: z.literal('ready')
     })
 ]);
+
+export const zAppleHealthWorkoutImport = z.object({
+    date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+    timeZone: z.string().min(1).max(100),
+    expectedSettingsRevision: z.int().gte(0).lte(9007199254740991),
+    samples: z.array(z.object({
+        endsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+        source: z.object({
+            id: z.string().min(1).max(255),
+            name: z.string().min(1).max(255),
+            productType: z.string().min(1).max(100).nullable()
+        }),
+        startsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        timeZone: z.string().min(1).max(100).nullable(),
+        activity: z.enum([
+            'cycling',
+            'hiking',
+            'other',
+            'running',
+            'strength',
+            'swimming',
+            'walking',
+            'yoga'
+        ]),
+        distanceMeters: z.number().gte(0).nullable(),
+        energyKcal: z.number().gte(0).nullable(),
+        originalType: z.int().gte(0).lte(9007199254740991)
+    })).max(256)
+});
 
 export const zCompanionCommand = z.union([
     z.object({
@@ -490,6 +547,13 @@ export const zGetAppleHealthSleepPath = z.object({
  * Latest imported sleep
  */
 export const zGetAppleHealthSleepResponse = zAppleHealthSleepView;
+
+export const zImportAppleHealthWorkoutsBody = zAppleHealthWorkoutImport;
+
+/**
+ * Committed workout import
+ */
+export const zImportAppleHealthWorkoutsResponse = zAppleHealthMovementView;
 
 export const zApplyCompanionCommandBody = zCompanionCommand;
 
