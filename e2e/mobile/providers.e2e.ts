@@ -1,9 +1,8 @@
-import { setTimeout as delay } from "node:timers/promises";
-
 import { test } from "@e2e-dev/mobile";
 import { expect } from "e2e";
 
 import { nativeButtons } from "./native-buttons";
+import { nativeAccount } from "./synthetic-account";
 
 test(
   "provider cancellation, explicit linking, last-method protection, removal and recovery failure",
@@ -12,11 +11,18 @@ test(
     timeout: 240_000,
   },
   async ({ app, device, platform, screen }) => {
-    await app.open();
-
     const { button, tap } = nativeButtons(screen, platform);
+    const account = nativeAccount({ app, platform, screen });
+    const googleSignIn = /^Continue with Google$/iu;
 
-    const openProvider = async (label: string, action: string) => {
+    const input = (name: string) =>
+      platform === "ios"
+        ? screen.getByRole("textbox", name).first()
+        : screen.getByRole("textbox", name);
+
+    await account.openSignedOut();
+
+    const openProvider = async (label: RegExp, action: string) => {
       await screen.scrollUntilVisible(button(label), {
         direction: "up",
       });
@@ -29,7 +35,6 @@ test(
 
         if (await button("Continue").isVisible()) {
           await tap("Continue");
-          await delay(1000);
         }
       } else {
         await expect(
@@ -43,22 +48,20 @@ test(
 
       await expect(button(action)).toBeVisible();
       await tap(action);
-      await delay(1000);
-
-      if (platform === "ios") {
-        await device.openApp("app.gloups.health", { relaunch: false });
-      }
+      await device.openApp("app.gloups.health", { relaunch: false });
     };
 
-    await openProvider("Continue with Google", "Cancel provider");
+    await openProvider(googleSignIn, "Cancel provider");
     await expect(
       screen.getByText(
         "Sign-in was cancelled. Try again or use another linked method."
       )
     ).toBeVisible();
-    await openProvider("Continue with Apple", "Use synthetic Apple");
-    await expect(screen.getByText("Today")).toBeVisible();
-    await screen.scrollUntilVisible(button("Your account"));
+    await openProvider(/^Continue with Apple$/iu, "Use synthetic Apple");
+    await expect(screen.getByTestId("today-heading")).toBeVisible();
+    await screen.scrollUntilVisible(button("Your account"), {
+      direction: "up",
+    });
     await tap("Your account");
     const email = await screen.getByTestId("account-email").textContent();
     await tap("Remove Apple");
@@ -78,30 +81,33 @@ test(
       direction: "up",
     });
     await tap("Keep method");
-    await openProvider("Link Google", "Use synthetic Google");
+    await openProvider(/^Link Google$/iu, "Use synthetic Google");
     await screen.scrollUntilVisible(button("Remove Google"), {
       direction: "up",
     });
     await expect(button("Remove Google")).toBeVisible();
     await app.restart();
-    await expect(screen.getByText("Today")).toBeVisible();
-    await screen.scrollUntilVisible(button("Your account"));
+    await expect(screen.getByTestId("today-heading")).toBeVisible();
+    await screen.scrollUntilVisible(button("Your account"), {
+      direction: "up",
+    });
     await tap("Your account");
     await tap("Remove Apple");
     await screen.scrollUntilVisible(button("Confirm removal"));
     await tap("Confirm removal");
-    await expect(button("Continue with Google")).toBeVisible();
-    await openProvider("Continue with Google", "Use synthetic Google");
-    await expect(screen.getByText("Today")).toBeVisible();
-    await screen.scrollUntilVisible(button("Your account"));
+    await expect(button(googleSignIn)).toBeVisible();
+    await openProvider(googleSignIn, "Use synthetic Google");
+    await expect(screen.getByTestId("today-heading")).toBeVisible();
+    await screen.scrollUntilVisible(button("Your account"), {
+      direction: "up",
+    });
     await tap("Your account");
     await expect(screen.getByTestId("account-email")).toHaveText(email ?? "");
-    await screen.scrollUntilVisible(button("Sign out"));
-    await tap("Sign out");
+    await account.signOut();
     await tap("Forgot password?");
-    await screen.getByRole("textbox", "Email").fill(email ?? "");
+    await input("Email").fill(email ?? "");
     await (platform === "ios"
-      ? screen.getByRole("textbox", "Email").press("Enter")
+      ? input("Email").press("Enter")
       : device.dismissKeyboard());
     await tap("Send reset link");
     await expect(

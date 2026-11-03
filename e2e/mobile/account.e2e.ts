@@ -5,6 +5,7 @@ import { test } from "@e2e-dev/mobile";
 import { credentials, expect } from "e2e";
 
 import { nativeButtons } from "./native-buttons";
+import { nativeAccount } from "./synthetic-account";
 
 test("adult registers, verifies, signs in, relaunches and signs out", async ({
   app,
@@ -14,6 +15,12 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
 }) => {
   const adult = credentials.user("adult");
   const { button, tap } = nativeButtons(screen, platform);
+  const account = nativeAccount({ app, platform, screen });
+
+  const input = (name: string) =>
+    platform === "ios"
+      ? screen.getByRole("textbox", name).first()
+      : screen.getByRole("textbox", name);
 
   const openAuthLink = async (url: string, heading: string) => {
     await device.openLink(url);
@@ -30,45 +37,29 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
     await expect(destination).toBeVisible();
 
     if (heading === "Welcome to Gloups") {
-      await expect(
-        screen.getByText("Email verified. You can sign in now.")
-      ).toBeVisible();
+      const message = screen.getByTestId("auth-link-message").first();
+
+      await expect(message).toBeVisible();
+      await expect(message).toHaveText("Email verified. You can sign in now.");
       await expect(button(/^Sign in$/iu)).toBeVisible();
     }
   };
 
-  await app.open();
-
-  if (platform === "ios" && (await button("Open").isVisible())) {
-    await tap("Open");
-  }
-
-  if (platform === "android" && (await button("Allow").isVisible())) {
-    await tap("Allow");
-  }
-
-  await expect(
-    screen.getByText("Welcome to Gloups").or(screen.getByText("Today"))
-  ).toBeVisible();
-
-  if (await screen.getByText("Today").isVisible()) {
-    await screen.scrollUntilVisible(button(/^Sign out$/iu));
-    await tap(/^Sign out$/iu);
-  }
+  await account.openSignedOut();
 
   await expect(button(/^Create an account$/iu)).toBeVisible();
   await tap(/^Create an account$/iu);
   await expect(screen.getByText("Create your account")).toBeVisible();
-  await screen.getByRole("textbox", "Email").fill(adult.username);
+  await input("Email").fill(adult.username);
 
   if (platform === "ios") {
-    await screen.getByRole("textbox", "Password").tap();
+    await input("Password").tap();
     await tap("Close");
   }
 
-  await screen.getByRole("textbox", "Password").fill(adult.password);
+  await input("Password").fill(adult.password);
   await (platform === "ios"
-    ? screen.getByRole("textbox", "Password").press("Enter")
+    ? input("Password").press("Enter")
     : device.dismissKeyboard());
   await tap(/^Create account$/iu);
 
@@ -106,22 +97,24 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   }
 
   await expect(button(/^Sign in$/iu)).toBeVisible();
-  await screen.getByRole("textbox", "Email").fill(adult.username);
-  await screen.getByRole("textbox", "Password").fill(adult.password);
+  await input("Email").fill(adult.username);
+  await input("Password").fill(adult.password);
   await (platform === "ios"
-    ? screen.getByRole("textbox", "Password").press("Enter")
+    ? input("Password").press("Enter")
     : device.dismissKeyboard());
   await tap(/^Sign in$/iu);
 
   if (platform === "ios") {
-    await expect(screen.getByText("Today").or(button("Not Now"))).toBeVisible();
+    await expect(
+      screen.getByTestId("today-heading").or(button("Not Now"))
+    ).toBeVisible();
 
     if (await button("Not Now").isVisible()) {
       await tap("Not Now");
     }
   }
 
-  await expect(screen.getByText("Today")).toBeVisible();
+  await expect(screen.getByTestId("today-heading")).toBeVisible();
   await app.screenshot("today-landing");
   const selected = screen.getByTestId("selected-day-context");
   const initialDay = await selected.textContent();
@@ -134,36 +127,43 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   await expect(selected).toHaveText(initialDay ?? "");
 
   const assertEmpty = async (description: string) => {
-    await screen.scrollUntilVisible(screen.getByText(description));
-    await expect(screen.getByText(description)).toBeVisible();
+    await screen.scrollUntilVisible(screen.getByLabel(description));
+    await expect(screen.getByLabel(description)).toBeVisible();
   };
 
   await assertEmpty("No sleep data is available for this day.");
   await assertEmpty("No movement data is available for this day.");
   await assertEmpty("No meal data is available for this day.");
-  await assertEmpty("No check-in is available for this day.");
+  await screen.scrollUntilVisible(
+    screen.getByTestId("check-in-storage-required"),
+    {
+      direction: "up",
+    }
+  );
+  await expect(screen.getByTestId("check-in-storage-required")).toHaveText(
+    "Choose whether to allow health-record storage in Settings before adding a check-in."
+  );
+  await expect(screen.getByTestId("check-in-record")).toHaveCount(0);
   await app.screenshot("today-empty-domains");
 
   const accountButton = button(/^Your account$/iu);
-  await screen.scrollUntilVisible(accountButton);
+  await screen.scrollUntilVisible(accountButton, { direction: "up" });
   await tap("Your account");
   await expect(screen.getByTestId("account-email")).toHaveText(adult.username);
   await app.restart();
-  await expect(screen.getByText("Today")).toBeVisible();
-  await screen.scrollUntilVisible(accountButton);
+  await expect(screen.getByTestId("today-heading")).toBeVisible();
+  await screen.scrollUntilVisible(accountButton, { direction: "up" });
   await tap("Your account");
   await expect(screen.getByTestId("account-email")).toHaveText(adult.username);
-  const signOut = button(/^Sign out$/iu);
-  await screen.scrollUntilVisible(signOut);
-  await tap("Sign out");
+  await account.signOut();
   await expect(button(/^Sign in$/iu)).toBeVisible();
   await app.restart();
   await expect(button(/^Sign in$/iu)).toBeVisible();
 
   await tap(/^Forgot password\?$/iu);
-  await screen.getByRole("textbox", "Email").fill(adult.username);
+  await input("Email").fill(adult.username);
   await (platform === "ios"
-    ? screen.getByRole("textbox", "Email").press("Enter")
+    ? input("Email").press("Enter")
     : device.dismissKeyboard());
   await tap(/^Send reset link$/iu);
   await expect(

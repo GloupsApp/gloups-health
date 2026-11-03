@@ -1,10 +1,27 @@
 import { healthStoragePurpose } from "@gloups/contracts";
 import type { CompanionSettings } from "@gloups/contracts";
-import { Button, colors, Column, gloupsThemes, Host } from "@gloups/ui";
-import type { ButtonProps } from "@gloups/ui";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import {
+  Button,
+  Column,
+  gloupsCardThemes,
+  gloupsColors,
+  gloupsThemes,
+  Host,
+} from "@gloups/ui";
+import type { ButtonProps, GloupsColorScheme } from "@gloups/ui";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from "react-native";
 
 import { buttonLabel } from "./button-label";
+import { CompanionActionLabel } from "./companion-action-label";
+import { CompanionIcon } from "./companion-icon";
 import type { CompanionSettingsState } from "./companion-settings-store";
 import type { useCompanionSettings } from "./use-companion-settings";
 
@@ -25,36 +42,103 @@ type SettingsAction = Pick<ButtonProps, "variant"> & {
   onPress: () => void;
 };
 
-const styles = StyleSheet.create({
-  action: { alignSelf: "stretch", width: "100%" as const },
-  button: { paddingVertical: 14, width: "100%" as const },
-  content: { gap: 20 },
-  detail: { color: colors.text, fontSize: 16, lineHeight: 24 },
-  heading: { color: colors.text, fontSize: 28, fontWeight: "600" },
-  title: { color: colors.text, fontSize: 20, fontWeight: "600" },
-});
+const createStyles = (colorScheme: GloupsColorScheme) => {
+  const theme = gloupsThemes[colorScheme];
+  const cardTheme = gloupsCardThemes[colorScheme];
 
-const StorageExplanation = () => (
-  <>
-    <Text style={styles.detail}>{healthStoragePurpose.wording}</Text>
-    <Text style={styles.detail}>
-      Native source access and AI processing require separate decisions. This
-      choice enables neither.
-    </Text>
-    <Text style={styles.detail}>
-      Withdrawing permission does not erase existing records. It stops new
-      storage and edits, and hides retained records. To remove a check-in,
-      return to Today, select its day and choose Remove check-in. Removal
-      remains available while storage is off.
-    </Text>
-  </>
-);
+  const styles = StyleSheet.create({
+    action: { alignSelf: "stretch", width: "100%" as const },
+    button: { width: "100%" as const },
+    content: { gap: 18 },
+    detail: { color: theme.muted, fontSize: 14, lineHeight: 22 },
+    explanation: {
+      backgroundColor: cardTheme.background,
+      borderRadius: 18,
+      gap: 16,
+      padding: 18,
+    },
+    group: {
+      backgroundColor: cardTheme.background,
+      borderRadius: 20,
+      paddingHorizontal: 16,
+    },
+    label: { color: theme.muted, fontSize: 13, lineHeight: 20 },
+    privacyAction: {
+      alignItems: "center",
+      flexDirection: "row",
+      gap: 12,
+      minHeight: 48,
+      paddingVertical: 10,
+    },
+    privacyLabel: {
+      color: theme.protein,
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "500",
+    },
+    row: {
+      alignItems: "center",
+      flexDirection: "row",
+      gap: 12,
+      paddingVertical: 18,
+    },
+    rowCopy: { flex: 1, gap: 5 },
+    separator: {
+      borderTopColor: theme.border,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    tile: {
+      alignItems: "center",
+      borderRadius: 11,
+      height: 36,
+      justifyContent: "center",
+      width: 36,
+    },
+    title: {
+      color: theme.ink,
+      fontSize: 16,
+      fontWeight: "600",
+      lineHeight: 22,
+    },
+  });
+
+  return styles;
+};
+
+const appearanceStyles = {
+  dark: createStyles("dark"),
+  light: createStyles("light"),
+};
+
+const StorageExplanation = () => {
+  const styles = appearanceStyles[useColorScheme() ?? "light"];
+
+  return (
+    <View style={styles.explanation}>
+      <Text style={styles.detail}>{healthStoragePurpose.wording}</Text>
+      <Text style={styles.detail}>
+        Native source access and AI processing require separate decisions. This
+        choice enables neither.
+      </Text>
+      <Text style={styles.detail}>
+        Withdrawing permission does not erase existing records. It stops new
+        storage and edits, and hides retained records. To remove a check-in,
+        return to Today, select its day and choose Remove check-in. Removal
+        remains available while storage is off.
+      </Text>
+    </View>
+  );
+};
 
 const SettingsSummary = ({
   state,
 }: {
   state: Extract<CompanionSettingsState, { kind: "ready" }>;
 }) => {
+  const [explanationExpanded, setExplanationExpanded] = useState(false);
+  const colorScheme = useColorScheme() ?? "light";
+  const styles = appearanceStyles[colorScheme];
+  const theme = gloupsThemes[colorScheme];
   const { focus, storage } = state.settings;
   let decision = "No storage decision recorded.";
 
@@ -65,7 +149,7 @@ const SettingsSummary = ({
   }
 
   return (
-    <>
+    <View style={styles.content}>
       {state.notice !== null && (
         <Text accessibilityLiveRegion="polite" style={styles.detail}>
           {state.notice === "saved"
@@ -73,33 +157,90 @@ const SettingsSummary = ({
             : "Save confirmed. Current settings are shown below."}
         </Text>
       )}
-      <Text accessibilityRole="header" style={styles.title}>
-        Wellness focus
-      </Text>
-      <Text style={styles.detail}>
-        {focus === null ? "No focus selected." : focusLabels[focus]}
-      </Text>
-      <Text style={styles.detail}>
-        A focus is optional. Changes apply to future companion suggestions.
-      </Text>
-      <Text accessibilityRole="header" style={styles.title}>
-        Health-record storage
-      </Text>
-      <Text style={styles.detail} testID="storage-decision">
-        {decision}
-      </Text>
-      {storage !== null && (
-        <Text style={styles.detail} testID="storage-decision-time">
-          Decision recorded{" "}
-          {new Date(storage.decidedAt).toLocaleString(undefined, {
-            dateStyle: "medium",
-            timeStyle: "long",
-          })}
-          .
-        </Text>
-      )}
-      <StorageExplanation />
-    </>
+      <View style={styles.group}>
+        <View style={styles.row}>
+          <View
+            style={[
+              styles.tile,
+              {
+                backgroundColor:
+                  colorScheme === "light"
+                    ? `${gloupsColors.sleepLilac}40`
+                    : theme.accentSurface,
+              },
+            ]}
+          >
+            <CompanionIcon color={theme.ink} name="focus" size={20} />
+          </View>
+          <View style={styles.rowCopy}>
+            <Text accessibilityRole="header" style={styles.title}>
+              Wellness focus
+            </Text>
+            <Text style={styles.detail}>
+              {focus === null ? "No focus selected." : focusLabels[focus]}
+            </Text>
+            <Text style={styles.label}>
+              Optional. Applies to future companion suggestions.
+            </Text>
+          </View>
+        </View>
+        <View style={[styles.row, styles.separator]}>
+          <View
+            style={[
+              styles.tile,
+              {
+                backgroundColor:
+                  colorScheme === "light"
+                    ? gloupsColors.heroSky
+                    : theme.accentSurface,
+              },
+            ]}
+          >
+            <CompanionIcon color={theme.ink} name="shield" size={20} />
+          </View>
+          <View style={styles.rowCopy}>
+            <Text accessibilityRole="header" style={styles.title}>
+              Health-record storage
+            </Text>
+            <Text style={styles.detail} testID="storage-decision">
+              {decision}
+            </Text>
+            {storage !== null && (
+              <Text style={styles.label} testID="storage-decision-time">
+                Decision recorded{" "}
+                {new Date(storage.decidedAt).toLocaleString(undefined, {
+                  dateStyle: "medium",
+                  timeStyle: "long",
+                })}
+                .
+              </Text>
+            )}
+          </View>
+        </View>
+      </View>
+      <View>
+        <Pressable
+          accessibilityLabel="About health-record storage"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: explanationExpanded }}
+          onPress={() => setExplanationExpanded((value) => !value)}
+          style={({ pressed }) => [
+            styles.privacyAction,
+            { opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          <Text style={styles.privacyLabel}>About health-record storage</Text>
+          <View
+            style={{
+              transform: [{ rotate: explanationExpanded ? "90deg" : "0deg" }],
+            }}
+          >
+            <CompanionIcon color={theme.protein} name="next" size={17} />
+          </View>
+        </Pressable>
+        {explanationExpanded && <StorageExplanation />}
+      </View>
+    </View>
   );
 };
 
@@ -109,6 +250,9 @@ export const CompanionSettingsScreen = ({
   settings: ReturnType<typeof useCompanionSettings>;
 }) => {
   const { state } = settings;
+  const colorScheme = useColorScheme() ?? "light";
+  const styles = appearanceStyles[colorScheme];
+  const theme = gloupsThemes[colorScheme];
   let content;
   let actions: SettingsAction[] = [];
 
@@ -116,7 +260,10 @@ export const CompanionSettingsScreen = ({
     case "loading": {
       content = (
         <>
-          <ActivityIndicator accessibilityLabel="Loading your settings" />
+          <ActivityIndicator
+            accessibilityLabel="Loading your settings"
+            color={theme.muted}
+          />
           <Text accessibilityLiveRegion="polite" style={styles.detail}>
             Loading your settings. Today remains available.
           </Text>
@@ -259,7 +406,7 @@ export const CompanionSettingsScreen = ({
 
       content = (
         <>
-          <ActivityIndicator accessibilityLabel={label} />
+          <ActivityIndicator accessibilityLabel={label} color={theme.muted} />
           <Text accessibilityLiveRegion="polite" style={styles.detail}>
             {label}. You can return to Today while this finishes.
           </Text>
@@ -315,16 +462,13 @@ export const CompanionSettingsScreen = ({
 
   return (
     <View style={styles.content}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        Settings
-      </Text>
       {content}
       {actions.length > 0 && (
         <Host
-          colorScheme="light"
+          colorScheme={colorScheme}
           ignoreSafeArea="all"
           matchContents={{ vertical: true }}
-          seedColor={gloupsThemes.light.accent}
+          seedColor={theme.accent}
           style={styles.action}
         >
           <Column spacing={8} style={styles.action}>
@@ -335,7 +479,17 @@ export const CompanionSettingsScreen = ({
                 onPress={onPress}
                 style={styles.button}
                 variant={variant ?? "filled"}
-              />
+              >
+                <CompanionActionLabel
+                  color={
+                    variant === undefined || variant === "filled"
+                      ? theme.background
+                      : theme.ink
+                  }
+                >
+                  {label}
+                </CompanionActionLabel>
+              </Button>
             ))}
           </Column>
         </Host>

@@ -65,7 +65,7 @@ test("native check-in corrections, conflicts and removal reflect committed accou
 
     if (platform === "ios") {
       await expect(
-        screen.getByText("Today").or(button("Not Now"))
+        screen.getByTestId("today-heading").or(button("Not Now"))
       ).toBeVisible();
 
       if (await button("Not Now").isVisible()) {
@@ -73,12 +73,13 @@ test("native check-in corrections, conflicts and removal reflect committed accou
       }
     }
 
-    await expect(screen.getByText("Today")).toBeVisible();
+    await expect(screen.getByTestId("today-heading")).toBeVisible();
   };
 
   const notice = async (value: string) => {
     await screen.scrollUntilVisible(
-      screen.getByTestId("check-in-commit-notice")
+      screen.getByTestId("check-in-commit-notice"),
+      { direction: "up" }
     );
     await expect(screen.getByTestId("check-in-commit-notice")).toHaveText(
       value
@@ -87,12 +88,14 @@ test("native check-in corrections, conflicts and removal reflect committed accou
 
   const record = async (energy: number, mood: number, note: string) => {
     await screen.scrollUntilVisible(screen.getByTestId("check-in-energy"));
-    await expect(screen.getByTestId("check-in-energy")).toHaveText(
+    await expect(screen.getByTestId("check-in-energy")).toHaveAccessibleName(
       `Energy ${energy} of 5.`
     );
-    await expect(screen.getByTestId("check-in-mood")).toHaveText(
+    await screen.scrollUntilVisible(screen.getByTestId("check-in-mood"));
+    await expect(screen.getByTestId("check-in-mood")).toHaveAccessibleName(
       `Mood ${mood} of 5.`
     );
+    await screen.scrollUntilVisible(screen.getByTestId("check-in-note"));
     await expect(screen.getByTestId("check-in-note")).toHaveText(note);
   };
 
@@ -120,8 +123,15 @@ test("native check-in corrections, conflicts and removal reflect committed accou
   await expect(screen.getByTestId("check-in-edit-draft")).toBeVisible();
   await press("Energy 4 of 5");
   await press("Mood 2 of 5");
-  await screen.scrollUntilVisible(input("Optional check-in note"));
-  await input("Optional check-in note").fill("Corrected synthetic check-in");
+  await press("Add a note");
+
+  const note =
+    platform === "android"
+      ? screen.getByTestId("check-in-note-input")
+      : input("Optional check-in note");
+
+  await screen.scrollUntilVisible(note);
+  await note.fill("Corrected synthetic check-in");
   await device.dismissKeyboard();
   await press("Save changes");
   await notice("Check-in updated.");
@@ -132,7 +142,7 @@ test("native check-in corrections, conflicts and removal reflect committed accou
   expect(edited.checkIn.recordedAt).toBe(before.checkIn.recordedAt);
   await app.screenshot("check-in-native-edited");
   await app.restart();
-  await expect(screen.getByText("Today")).toBeVisible();
+  await expect(screen.getByTestId("today-heading")).toBeVisible();
   await record(4, 2, "Corrected synthetic check-in");
   await press("Edit check-in");
   await press("Energy 3 of 5");
@@ -148,15 +158,25 @@ test("native check-in corrections, conflicts and removal reflect committed accou
     requestId: randomUUID(),
   });
   await press("Save changes");
+  await screen.scrollUntilVisible(button("Reload current day"), {
+    direction: "up",
+  });
   await expect(button("Reload current day")).toBeVisible();
   await expect(screen.getByTestId("check-in-record")).toHaveCount(0);
   await app.screenshot("check-in-native-conflict");
   await press("Reload current day");
   await record(5, 1, "Newer synthetic correction");
-  await press("Settings");
+  await expect(screen.getByTestId("home-settings-tab")).toHaveAccessibleName(
+    "Settings"
+  );
+  await screen.getByTestId("home-settings-tab").tap();
+  await screen.scrollUntilVisible(screen.getByTestId("storage-decision"));
   await expect(screen.getByTestId("storage-decision")).toBeVisible();
-  await press("Back to Today");
-  await expect(screen.getByText("Today")).toBeVisible();
+  await expect(screen.getByTestId("home-today-tab")).toHaveAccessibleName(
+    "Back to Today"
+  );
+  await screen.getByTestId("home-today-tab").tap();
+  await expect(screen.getByTestId("today-heading")).toBeVisible();
   await expect(screen.getByTestId("selected-day-context")).toBeVisible();
   await expect(screen.getByTestId("selected-day-context")).toHaveText(context);
   await app.screenshot("today-context-after-settings");
@@ -209,7 +229,7 @@ test("native check-in corrections, conflicts and removal reflect committed accou
   });
   await app.screenshot("check-in-native-removed");
   await app.restart();
-  await expect(screen.getByText("Today")).toBeVisible();
+  await expect(screen.getByTestId("today-heading")).toBeVisible();
   await screen.scrollUntilVisible(button("Add a check-in"));
   await expect(screen.getByTestId("check-in-record")).toHaveCount(0);
   await expect(screen.getByTestId("check-in-note")).toHaveCount(0);
