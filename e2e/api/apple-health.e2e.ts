@@ -224,7 +224,7 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
   }
 });
 
-test("movement and workouts keep provider identity, day assignment, and missing metrics across replay", async () => {
+test("movement and workouts preserve measurements and ownership across replay and reconnect", async () => {
   const harness = await startHarness({ localAppleHealthImports: true });
 
   try {
@@ -317,9 +317,45 @@ test("movement and workouts keep provider identity, day assignment, and missing 
       { stream: "workout" }
     >["added"][number];
 
+    const measuredWorkout = {
+      ...workout,
+      activity: "running",
+      distanceMeters: 4200,
+      endsAt: `${date}T23:00:00Z`,
+      energyKcal: 60,
+      id: randomUUID(),
+      originalType: 37,
+      startsAt: `${date}T22:30:00Z`,
+    } satisfies Extract<
+      AppleHealthBatch,
+      { stream: "workout" }
+    >["added"][number];
+
+    await health.sync(
+      {
+        ...connection,
+        added: [
+          {
+            endsAt: measuredWorkout.endsAt,
+            id: randomUUID(),
+            kind: "active_energy",
+            recordedAt: null,
+            source: measuredWorkout.source,
+            startsAt: measuredWorkout.startsAt,
+            timeZone: measuredWorkout.timeZone,
+            unit: "kcal",
+            value: 25,
+          },
+        ],
+        anchor: "energy-page",
+        stream: "active_energy",
+      },
+      signal
+    );
+
     const workoutInput = {
       ...connection,
-      added: [workout],
+      added: [workout, measuredWorkout],
       anchor: "workout-page",
       stream: "workout",
     } satisfies AppleHealthBatch;
@@ -335,9 +371,9 @@ test("movement and workouts keep provider identity, day assignment, and missing 
     );
 
     assert.equal(withWorkout.state, "ready");
-    expect(withWorkout.workouts).toEqual([workout]);
+    expect(withWorkout.workouts).toEqual([workout, measuredWorkout]);
     expect(withWorkout.steps?.value).toBe(220);
-    expect(withWorkout.activeEnergy).toBeNull();
+    expect(withWorkout.activeEnergy?.value).toBe(25);
 
     const following = await health.movement(
       { date: nextDate, timeZone: "Etc/UTC" },
@@ -346,9 +382,53 @@ test("movement and workouts keep provider identity, day assignment, and missing 
 
     assert.equal(following.state, "ready");
     expect(following.workouts).toEqual([]);
-    expect(await harness.sql("SELECT count(*) FROM apple_health_workout")).toBe(
-      "1"
+
+    const reconnected = await health.changeConnection(
+      {
+        deviceId: randomUUID(),
+        expectedGeneration: connection.generation,
+        expectedSettingsRevision: 1,
+        kind: "connect",
+      },
+      signal
     );
+
+    assert.equal(reconnected.state, "available");
+    assert.equal(reconnected.connection?.phase, "active");
+    const { deviceId, generation } = reconnected.connection;
+
+    await health.sync({ ...input, deviceId, generation }, signal);
+    await health.sync({ ...workoutInput, deviceId, generation }, signal);
+
+    const replayed = await health.movement(
+      { date, timeZone: "Etc/UTC" },
+      signal
+    );
+
+    assert.equal(replayed.state, "ready");
+    expect(replayed.steps?.value).toBe(220);
+    expect(replayed.workouts).toEqual([workout, measuredWorkout]);
+
+    const otherCookie = await register(harness, "Synthetic workout isolation");
+    const readOtherCookie = () => Promise.resolve(otherCookie);
+    const other = createAppleHealthClient(harness.url, readOtherCookie);
+    await createCompanionClient(harness.url, readOtherCookie).submit(
+      policy(true, 0)
+    );
+
+    await assert.rejects(
+      other.sync({ ...workoutInput, deviceId, generation }, signal),
+      { code: "REVISION_CONFLICT" }
+    );
+
+    const isolated = await other.movement(
+      { date, timeZone: "Etc/UTC" },
+      signal
+    );
+
+    assert.equal(isolated.state, "ready");
+    expect(isolated.steps).toBeNull();
+    expect(isolated.workouts).toEqual([]);
   } finally {
     await harness.close();
   }
