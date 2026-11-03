@@ -1,6 +1,10 @@
 import type { AccountOwner } from "@accounts/public";
 import type { CommandReceipt } from "@companion/application/companion-command";
 import type {
+  SleepSample,
+  SleepSnapshot,
+} from "@companion/domain/apple-health-sleep";
+import type {
   CompanionSettings,
   ConfiguredSettings,
   HealthRecordStorageDecision,
@@ -9,6 +13,11 @@ import type {
 } from "@companion/domain/companion";
 
 export interface CompanionMutation {
+  importSleep: (
+    samples: readonly SleepSample[],
+    cutoff: Date,
+    now: Date
+  ) => Promise<SleepSnapshot>;
   settings: () => Promise<CompanionSettings>;
   day: (date: string) => Promise<StoredDay>;
   saveDay: (day: PersistedDay) => Promise<void>;

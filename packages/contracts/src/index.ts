@@ -301,3 +301,16 @@ export const mobileTelemetryAcceptedSchema = z.strictObject({
 export type MobileTelemetryEvent = z.infer<typeof mobileTelemetryEventSchema>;
 
 export type MobileTelemetryBatch = z.infer<typeof mobileTelemetryBatchSchema>;
+
+export {
+  appleHealthSleepImportSchema,
+  appleHealthSleepSampleSchema,
+  appleHealthSleepSamplesSchema,
+  appleHealthSleepViewSchema,
+  appleHealthTimeZoneSchema,
+} from "./apple-health";
+
+export type {
+  AppleHealthSleepImport,
+  AppleHealthSleepView,
+} from "./apple-health";

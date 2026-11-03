@@ -4,13 +4,14 @@ import { CheckInObservationTime } from "@companion/domain/check-in-observation-t
 import { companionCommandSchema } from "@gloups/contracts";
 import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";
 import type { NodeRequest } from "@nestjs/platform-node";
+import type { ZodType } from "zod";
 
-const BODY_LIMIT = 4096;
-
-export const readCompanionCommand = async (
-  request: NodeRequest
-): Promise<CommandRequest<CompanionCommand>> => {
-  if (Number(request.headers["content-length"] ?? 0) > BODY_LIMIT) {
+export const readBoundedJson = async <Output>(
+  request: NodeRequest,
+  bodyLimit: number,
+  schema: ZodType<Output>
+): Promise<Output> => {
+  if (Number(request.headers["content-length"] ?? 0) > bodyLimit) {
     throw new PayloadTooLargeException();
   }
 
@@ -34,7 +35,7 @@ export const readCompanionCommand = async (
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
       size += bytes.length;
 
-      if (size > BODY_LIMIT) {
+      if (size > bodyLimit) {
         request.resume();
         throw new PayloadTooLargeException();
       }
@@ -54,7 +55,17 @@ export const readCompanionCommand = async (
     await iterator.return?.();
   }
 
-  const { requestId, ...payload } = companionCommandSchema.parse(body);
+  return schema.parse(body);
+};
+
+export const readCompanionCommand = async (
+  request: NodeRequest
+): Promise<CommandRequest<CompanionCommand>> => {
+  const { requestId, ...payload } = await readBoundedJson(
+    request,
+    4096,
+    companionCommandSchema
+  );
 
   if (payload.kind === "settings" || payload.kind === "delete_check_in") {
     return { payload, requestId };

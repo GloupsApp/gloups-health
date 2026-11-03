@@ -41,6 +41,26 @@ fails if a valid fixture fails or the evaluator misses a deliberate challenge.
 The evaluator covers deterministic fixture output. Live model behavior and
 medical safety are outside its scope.
 
+## Try Apple Health sleep with synthetic data
+
+Use a dedicated iOS test device or simulator that contains only synthetic
+Apple Health records. Enable `LOCAL_APPLE_HEALTH_IMPORTS=true` on the local
+API and rebuild the app with the HealthKit entitlement. Production ignores
+this setting. Use a synthetic Gloups account, allow health record storage
+in Settings, and choose **Connect Apple Health** in Today.
+
+Add a known sleep interval within the previous seven days. The Sleep card
+shows the night, its Apple Health source, and when Gloups imported the
+records. In-bed and asleep intervals are counted separately. If several
+sources cover the same night, Gloups uses the one with the most recorded
+sleep and does not add time from other sources. Missing measurements remain
+unavailable. Try the import again to verify that the totals do not change,
+and check that another synthetic Gloups account starts with no records.
+
+An empty read can mean that Apple Health has no records or that they are
+unavailable to Gloups. Android shows that Apple Health is unavailable; manual
+check-ins still work.
+
 ## Run native acceptance tests
 
 With the API, inbox, and Metro running and the debug build installed, run

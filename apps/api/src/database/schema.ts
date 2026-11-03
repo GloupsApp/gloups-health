@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -253,6 +254,26 @@ export const companionDay = pgTable(
     check(
       "companion_day_note_bounded",
       sql`${table.note} IS NULL OR (length(${table.note}) BETWEEN 1 AND 500 AND length(btrim(${table.note})) > 0)`
+    ),
+  ]
+);
+
+export const appleHealthSleep = pgTable(
+  "apple_health_sleep",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    importedAt: timestamp("imported_at", { withTimezone: true }).notNull(),
+    payload: jsonb().notNull(),
+    sampleId: uuid("sample_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.sampleId] }),
+    index("apple_health_sleep_account_end_idx").on(
+      table.accountId,
+      table.endsAt
     ),
   ]
 );

@@ -23,6 +23,18 @@ const appConfig = ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
+    ios: {
+      ...config.ios,
+      entitlements: {
+        ...config.ios?.entitlements,
+        "com.apple.developer.healthkit": true,
+      },
+      infoPlist: {
+        ...config.ios?.infoPlist,
+        NSHealthShareUsageDescription:
+          "Gloups reads sleep from Apple Health when you choose to import it for Today.",
+      },
+    },
     name: "Gloups",
     platforms:
       process.env["STORYBOOK_ENABLED"] === "true"

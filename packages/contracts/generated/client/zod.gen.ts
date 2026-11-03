@@ -30,6 +30,57 @@ export const zApiError = z.object({
     })
 });
 
+export const zAppleHealthSleepImport = z.object({
+    expectedSettingsRevision: z.int().gte(0).lte(9007199254740991),
+    samples: z.array(z.object({
+        endsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+        source: z.object({
+            id: z.string().min(1).max(255),
+            name: z.string().min(1).max(255),
+            productType: z.string().min(1).max(100).nullable()
+        }),
+        stage: z.enum([
+            'in_bed',
+            'awake',
+            'asleep',
+            'core',
+            'deep',
+            'rem',
+            'unknown'
+        ]),
+        startsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        timeZone: z.string().min(1).max(100).nullable()
+    })).max(1200),
+    timeZone: z.string().min(1).max(100)
+});
+
+export const zAppleHealthSleepView = z.union([
+    z.object({
+        state: z.literal('unavailable')
+    }),
+    z.object({
+        state: z.literal('storage_required')
+    }),
+    z.object({
+        lastImportedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+        night: z.object({
+            asleepSeconds: z.number().gte(0).nullable(),
+            date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+            inBedSeconds: z.number().gte(0).nullable(),
+            source: z.object({
+                id: z.string().min(1).max(255),
+                name: z.string().min(1).max(255),
+                productType: z.string().min(1).max(100).nullable()
+            }),
+            timeZone: z.string().min(1).max(100)
+        }).nullable(),
+        settingsRevision: z.int().gte(0).lte(9007199254740991),
+        state: z.literal('ready')
+    })
+]);
+
 export const zCompanionCommand = z.union([
     z.object({
         expectedSettingsRevision: z.int().gte(0).lte(2147483647),
@@ -308,6 +359,22 @@ export const zMobileTelemetryBatch = z.object({
     })).min(1).max(20),
     schemaVersion: z.literal(1)
 });
+
+export const zImportAppleHealthSleepBody = zAppleHealthSleepImport;
+
+/**
+ * Committed sleep import
+ */
+export const zImportAppleHealthSleepResponse = zAppleHealthSleepView;
+
+export const zGetAppleHealthSleepPath = z.object({
+    timeZone: z.string()
+});
+
+/**
+ * Latest imported sleep
+ */
+export const zGetAppleHealthSleepResponse = zAppleHealthSleepView;
 
 export const zApplyCompanionCommandBody = zCompanionCommand;
 

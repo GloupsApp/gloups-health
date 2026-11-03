@@ -17,6 +17,7 @@ export const CompanionTodayRoute = () => {
   return (
     <CompanionScreenFrame testID="today-heading" title="Today" withinTabs>
       <TodayScreen
+        accountId={state.data.account.id}
         onAuthenticationRequired={refresh}
         onSelect={setSelection}
         selection={selection}

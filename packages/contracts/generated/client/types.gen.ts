@@ -22,6 +22,45 @@ export type ApiError = {
     };
 };
 
+export type AppleHealthSleepImport = {
+    expectedSettingsRevision: number;
+    samples: Array<{
+        endsAt: string;
+        id: string;
+        recordedAt: string | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        stage: 'in_bed' | 'awake' | 'asleep' | 'core' | 'deep' | 'rem' | 'unknown';
+        startsAt: string;
+        timeZone: string | null;
+    }>;
+    timeZone: string;
+};
+
+export type AppleHealthSleepView = {
+    state: 'unavailable';
+} | {
+    state: 'storage_required';
+} | {
+    lastImportedAt: string | null;
+    night: {
+        asleepSeconds: number | null;
+        date: string;
+        inBedSeconds: number | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        timeZone: string;
+    } | null;
+    settingsRevision: number;
+    state: 'ready';
+};
+
 export type CompanionCommand = {
     expectedSettingsRevision: number;
     focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
@@ -174,6 +213,94 @@ export type MobileTelemetryBatch = {
     }>;
     schemaVersion: 1;
 };
+
+export type ImportAppleHealthSleepData = {
+    body: AppleHealthSleepImport;
+    path?: never;
+    query?: never;
+    url: '/api/companion/apple-health/sleep';
+};
+
+export type ImportAppleHealthSleepErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type ImportAppleHealthSleepError = ImportAppleHealthSleepErrors[keyof ImportAppleHealthSleepErrors];
+
+export type ImportAppleHealthSleepResponses = {
+    /**
+     * Committed sleep import
+     */
+    201: AppleHealthSleepView;
+};
+
+export type ImportAppleHealthSleepResponse = ImportAppleHealthSleepResponses[keyof ImportAppleHealthSleepResponses];
+
+export type GetAppleHealthSleepData = {
+    body?: never;
+    path: {
+        timeZone: string;
+    };
+    query?: never;
+    url: '/api/companion/apple-health/sleep/{timeZone}';
+};
+
+export type GetAppleHealthSleepErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetAppleHealthSleepError = GetAppleHealthSleepErrors[keyof GetAppleHealthSleepErrors];
+
+export type GetAppleHealthSleepResponses = {
+    /**
+     * Latest imported sleep
+     */
+    200: AppleHealthSleepView;
+};
+
+export type GetAppleHealthSleepResponse = GetAppleHealthSleepResponses[keyof GetAppleHealthSleepResponses];
 
 export type ApplyCompanionCommandData = {
     body: CompanionCommand;

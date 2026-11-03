@@ -6,6 +6,7 @@ import type {
   CompanionMutation,
   CompanionWriter,
 } from "@companion/application/ports/companion-writer.port";
+import type { SleepSnapshot } from "@companion/domain/apple-health-sleep";
 import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
 import { initialSettings } from "@companion/domain/companion";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
@@ -13,14 +14,16 @@ import { CompanionError } from "@companion/domain/companion-error";
 import { IDENTITY_DATABASE } from "@database/public";
 import type { Database, DatabaseTransaction } from "@database/public";
 import {
+  appleHealthSleep,
   companionCommandReceipt,
   companionDay,
   companionPurposeDecision,
   companionSettings,
 } from "@database/schema";
+import { appleHealthSleepSampleSchema } from "@gloups/contracts";
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 
 @Injectable()
 export class DrizzleCompanionRepository
@@ -157,6 +160,58 @@ export class DrizzleCompanionRepository
     });
   }
 
+  private static async sleepIn(
+    transaction: DatabaseTransaction,
+    owner: AccountOwner,
+    cutoff: Date
+  ): Promise<SleepSnapshot> {
+    const rows = await transaction
+      .select()
+      .from(appleHealthSleep)
+      .where(
+        and(
+          eq(appleHealthSleep.accountId, owner.accountId),
+          gt(appleHealthSleep.endsAt, cutoff)
+        )
+      );
+
+    let importedAt = 0;
+
+    for (const row of rows) {
+      importedAt = Math.max(importedAt, row.importedAt.getTime());
+    }
+
+    return {
+      lastImportedAt:
+        importedAt === 0 ? null : new Date(importedAt).toISOString(),
+      samples: rows.map((row) =>
+        appleHealthSleepSampleSchema.parse(row.payload)
+      ),
+    };
+  }
+
+  sleep(owner: AccountOwner, cutoff: Date) {
+    return this.locked(owner, async (transaction) => {
+      const settings = await DrizzleCompanionRepository.settingsIn(
+        transaction,
+        owner
+      );
+
+      if (!settings.storage?.granted) {
+        return null;
+      }
+
+      return {
+        ...(await DrizzleCompanionRepository.sleepIn(
+          transaction,
+          owner,
+          cutoff
+        )),
+        settingsRevision: settings.revision,
+      };
+    });
+  }
+
   settings(owner: AccountOwner) {
     return this.locked(owner, (transaction) =>
       DrizzleCompanionRepository.settingsIn(transaction, owner)
@@ -206,6 +261,24 @@ export class DrizzleCompanionRepository
       operation({
         day: (date) =>
           DrizzleCompanionRepository.dayIn(transaction, owner, date),
+        importSleep: async (samples, cutoff, now) => {
+          if (samples.length > 0) {
+            await transaction
+              .insert(appleHealthSleep)
+              .values(
+                samples.map((sample) => ({
+                  accountId: owner.accountId,
+                  endsAt: new Date(sample.endsAt),
+                  importedAt: now,
+                  payload: sample,
+                  sampleId: sample.id,
+                }))
+              )
+              .onConflictDoNothing();
+          }
+
+          return DrizzleCompanionRepository.sleepIn(transaction, owner, cutoff);
+        },
         receipt: (requestId) =>
           DrizzleCompanionRepository.receiptIn(transaction, owner, requestId),
         saveDay: async (day) => {

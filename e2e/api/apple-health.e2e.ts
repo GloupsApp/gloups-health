@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+
+import { startHarness } from "@e2e/api/harness";
+import { healthStoragePurpose } from "@gloups/contracts";
+import type {
+  AppleHealthSleepImport,
+  CompanionCommand,
+} from "@gloups/contracts";
+import {
+  createAppleHealthClient,
+  createCompanionClient,
+} from "@gloups/contracts/client";
+import { expect, test } from "e2e";
+
+const policy = (granted: boolean, revision: number): CompanionCommand => ({
+  expectedSettingsRevision: revision,
+  focus: null,
+  kind: "settings",
+  requestId: randomUUID(),
+  storage: { granted, wordingVersion: healthStoragePurpose.wordingVersion },
+});
+
+const register = async (
+  harness: Awaited<ReturnType<typeof startHarness>>,
+  name: string
+) => {
+  const input = {
+    email: `${randomUUID()}@example.test`,
+    name,
+    password: `Synthetic-${randomUUID()}`,
+  };
+
+  const auth = (path: string) =>
+    fetch(`${harness.url}/api/auth/${path}`, {
+      body: JSON.stringify(input),
+      headers: { "content-type": "application/json", origin: harness.url },
+      method: "POST",
+    });
+
+  expect((await auth("sign-up/email")).status).toBe(200);
+
+  const message = harness.sink.messages.find(
+    (item) => item.recipient === input.email && item.kind === "verification"
+  );
+
+  assert.ok(message);
+  expect((await fetch(message.url, { redirect: "manual" })).status).toBe(302);
+  const response = await auth("sign-in/email");
+
+  expect(response.status).toBe(200);
+
+  return response.headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ");
+};
+
+test("sleep import preserves source intervals, deduplicates replay and isolates accounts", async () => {
+  const harness = await startHarness({ localAppleHealthImports: true });
+
+  try {
+    const ownerCookie = await register(harness, "Synthetic sleep");
+
+    const otherCookie = await register(
+      harness,
+      "Another synthetic sleep account"
+    );
+
+    const currentCookie = () => Promise.resolve(ownerCookie);
+    const { signal } = new AbortController();
+    const sleep = createAppleHealthClient(harness.url, currentCookie);
+    const otherSession = () => Promise.resolve(otherCookie);
+    const otherSleep = createAppleHealthClient(harness.url, otherSession);
+    const companion = createCompanionClient(harness.url, currentCookie);
+    const timeZone = "Etc/UTC";
+    const lastNight = new Date();
+    lastNight.setUTCHours(8, 0, 0, 0);
+    lastNight.setUTCDate(lastNight.getUTCDate() - 1);
+
+    const instant = (hoursBeforeWake: number) =>
+      new Date(
+        lastNight.getTime() - hoursBeforeWake * 60 * 60 * 1000
+      ).toISOString();
+
+    const watch = {
+      id: "test.watch",
+      name: "Synthetic watch",
+      productType: "Watch",
+    };
+
+    const sample = (
+      stage: AppleHealthSleepImport["samples"][number]["stage"],
+      start: number,
+      end: number
+    ) => ({
+      endsAt: instant(end),
+      id: randomUUID(),
+      recordedAt: null,
+      source: watch,
+      stage,
+      startsAt: instant(start),
+      timeZone,
+    });
+
+    const first = sample("in_bed", 9, 0);
+
+    const samples = [
+      first,
+      sample("core", 8, 4),
+      sample("deep", 5, 2),
+      sample("awake", 2, 1),
+      sample("rem", 1, 0),
+      {
+        ...sample("asleep", 6, 0),
+        source: { ...watch, id: "test.phone", name: "Synthetic phone" },
+      },
+    ];
+
+    expect(await sleep.sleep(timeZone, signal)).toEqual({
+      state: "storage_required",
+    });
+    await assert.rejects(
+      sleep.importSleep(
+        { expectedSettingsRevision: 0, samples, timeZone },
+        signal
+      ),
+      { code: "STORAGE_REQUIRED" }
+    );
+    await companion.submit(policy(true, 0));
+    const input = { expectedSettingsRevision: 1, samples, timeZone };
+    const imported = await sleep.importSleep(input, signal);
+    assert.equal(imported.state, "ready");
+    expect(imported.night).toEqual({
+      asleepSeconds: 7 * 3600,
+      date: lastNight.toISOString().slice(0, 10),
+      inBedSeconds: 9 * 3600,
+      source: watch,
+      timeZone,
+    });
+    expect(await sleep.importSleep(input, signal)).toEqual(imported);
+    expect(await sleep.sleep(timeZone, signal)).toEqual(imported);
+
+    const stored = await harness.sql(
+      `SELECT payload->>'startsAt' || ':' || (payload->>'endsAt') FROM apple_health_sleep WHERE sample_id = '${first.id}'`
+    );
+
+    expect(stored).toBe(`${first.startsAt}:${first.endsAt}`);
+    expect(await harness.sql("SELECT count(*) FROM apple_health_sleep")).toBe(
+      String(samples.length)
+    );
+    await createCompanionClient(harness.url, otherSession).submit(
+      policy(true, 0)
+    );
+    expect(await otherSleep.sleep(timeZone, signal)).toEqual({
+      lastImportedAt: null,
+      night: null,
+      settingsRevision: 1,
+      state: "ready",
+    });
+
+    const anonymous = await fetch(
+      `${harness.url}/api/companion/apple-health/sleep/${encodeURIComponent(timeZone)}`
+    );
+
+    expect(anonymous.status).toBe(401);
+    await companion.submit(policy(false, 1));
+    expect(await sleep.sleep(timeZone, signal)).toEqual({
+      state: "storage_required",
+    });
+    await assert.rejects(sleep.importSleep(input, signal), {
+      code: "REVISION_CONFLICT",
+    });
+  } finally {
+    await harness.close();
+  }
+});
