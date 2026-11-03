@@ -20,7 +20,22 @@ export interface FeaturePolicy {
   publicFiles: Readonly<Record<string, readonly string[]>>;
   providerExports: Readonly<Record<string, readonly string[]>>;
   frameworkModules?: Readonly<Record<string, readonly string[]>>;
+  tableOwners?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
+
+const schemaTableOwners = {
+  account: "authentication",
+  companionCommandReceipt: "companion",
+  companionDay: "companion",
+  companionPurposeDecision: "companion",
+  companionSettings: "companion",
+  gloupsAccount: "accounts",
+  providerRevocation: "authentication",
+  rateLimit: "authentication",
+  session: "authentication",
+  user: "authentication",
+  verification: "authentication",
+};
 
 /** File responsibilities are explicit; changing a directory name never grants access. */
 export const apiFeatures: readonly FeaturePolicy[] = [
@@ -108,17 +123,14 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "database.module.ts": ["DatabaseModule"],
       "public.ts": [
         "Database",
+        "DatabaseTransaction",
         "IDENTITY_DATABASE",
-        "authSchema",
         "createDatabase",
-        "gloupsAccount",
-        "companionSettings",
-        "companionPurposeDecision",
-        "companionCommandReceipt",
-        "companionDay",
       ],
+      "schema.ts": Object.keys(schemaTableOwners),
     },
     root: "database",
+    tableOwners: { "schema.ts": schemaTableOwners },
   },
   {
     files: {
@@ -173,6 +185,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "current-account.ts": "model",
       "drizzle-account.repository.ts": "repository",
       "gloups-account.ts": "model",
+      "lock-account-owner.ts": "repository",
       "public.ts": "contract",
       "queries/get-current-account.handler.ts": "handler",
       "queries/get-current-account.query.ts": "message",
@@ -182,6 +195,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
     providerExports: { AccountsModule: ["AccountAdmissionGuard"] },
     publicFiles: {
       "accounts.module.ts": ["AccountsModule"],
+      "lock-account-owner.ts": ["lockAccountOwner"],
       "public.ts": [
         "AccountAccessError",
         "AccountOwner",

@@ -6,7 +6,6 @@ import {
 } from "@database/database-readiness.port";
 import { DrizzleReadiness } from "@database/drizzle-readiness";
 import { IDENTITY_DATABASE } from "@database/public";
-import * as schema from "@database/schema";
 import { Module } from "@nestjs/common";
 import { DrizzleModule } from "@nestjs/drizzle";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -28,7 +27,6 @@ import { drizzle } from "drizzle-orm/node-postgres";
           statement_timeout: 3000,
         },
         drizzle,
-        schema,
       }),
     }),
   ],

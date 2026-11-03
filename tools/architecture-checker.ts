@@ -16,6 +16,12 @@ interface OwnedFile {
   publicNames: readonly string[] | undefined;
 }
 
+interface OwnedTable {
+  feature: string;
+  name: string;
+  schemaFile: ts.SourceFile;
+}
+
 interface ImportReference {
   specifier: string;
   bindings: readonly ts.Node[];
@@ -314,6 +320,172 @@ const isAliasDeclaration = (declaration: ts.Declaration) =>
     (isEntityNameExpression(declaration.expression) ||
       ts.isClassExpression(declaration.expression)));
 
+const resolveAlias = (checker: ts.TypeChecker, symbol: ts.Symbol) =>
+  symbol.declarations?.some(isAliasDeclaration)
+    ? checker.getAliasedSymbol(symbol)
+    : symbol;
+
+const createTableOwnership = (
+  root: string,
+  program: ts.Program,
+  features: readonly FeaturePolicy[],
+  report: (rule: string, file: string, message: string) => void
+) => {
+  const checker = program.getTypeChecker();
+  const featureNames = new Set(features.map(({ name }) => name));
+  const ownership = new Map<ts.Symbol, OwnedTable>();
+
+  for (const feature of features) {
+    for (const [file, tableOwners] of Object.entries(
+      feature.tableOwners ?? {}
+    )) {
+      const absolute = nodePath.resolve(root, feature.root, file);
+      const schemaFile = program.getSourceFile(absolute);
+
+      if (!schemaFile || !feature.files[file]) {
+        report(
+          "policy",
+          absolute,
+          "Table schema must be a registered source file"
+        );
+
+        continue;
+      }
+
+      const module = checker.getSymbolAtLocation(schemaFile);
+      const exports = module ? checker.getExportsOfModule(module) : [];
+
+      for (const [name, owner] of Object.entries(tableOwners)) {
+        const entry = exports.find((symbol) => symbol.getName() === name);
+        const table = entry && resolveAlias(checker, entry);
+
+        if (!featureNames.has(owner)) {
+          report(
+            "policy",
+            absolute,
+            `Unknown owning feature ${owner} for table ${name}`
+          );
+        } else if (!table?.valueDeclaration) {
+          report(
+            "policy",
+            absolute,
+            `Registered table ${name} is not a schema value export`
+          );
+        } else if (ownership.has(table)) {
+          report("policy", absolute, `Table ${name} is already registered`);
+        } else {
+          ownership.set(table, { feature: owner, name, schemaFile });
+        }
+      }
+    }
+  }
+
+  return {
+    bySymbol: ownership,
+    byType: new Map(
+      [...ownership].map(([symbol, table]) => [
+        checker.getTypeOfSymbol(symbol),
+        table,
+      ])
+    ),
+  };
+};
+
+const tablesFromSymbols = (
+  checker: ts.TypeChecker,
+  ownership: ReturnType<typeof createTableOwnership>,
+  symbols: readonly (ts.Symbol | undefined)[]
+) => {
+  const tables = new Set<OwnedTable>();
+  const seenSymbols = new Set<ts.Symbol>();
+  const seenTypes = new Set<ts.Type>();
+
+  const visitType = (type: ts.Type) => {
+    if (seenTypes.has(type)) {
+      return;
+    }
+
+    seenTypes.add(type);
+    const table = ownership.byType.get(type);
+
+    if (table) {
+      tables.add(table);
+
+      return;
+    }
+
+    if (type.isUnionOrIntersection()) {
+      for (const member of type.types) {
+        visitType(member);
+      }
+
+      return;
+    }
+
+    if (
+      type.isClass() ||
+      type.getCallSignatures().length > 0 ||
+      type.getConstructSignatures().length > 0
+    ) {
+      return;
+    }
+
+    for (const kind of [ts.IndexKind.String, ts.IndexKind.Number]) {
+      const indexed = checker.getIndexTypeOfType(type, kind);
+
+      if (indexed) {
+        visitType(indexed);
+      }
+    }
+
+    for (const member of checker.getPropertiesOfType(type)) {
+      if (
+        member.declarations?.some(
+          (declaration) => !declaration.getSourceFile().isDeclarationFile
+        )
+      ) {
+        visitType(checker.getTypeOfSymbol(member));
+      }
+    }
+  };
+
+  const visit = (entry: ts.Symbol | undefined) => {
+    if (!entry) {
+      return;
+    }
+
+    const symbol = resolveAlias(checker, entry);
+
+    if (seenSymbols.has(symbol)) {
+      return;
+    }
+
+    seenSymbols.add(symbol);
+    const table = ownership.bySymbol.get(symbol);
+
+    if (table) {
+      tables.add(table);
+    } else if (symbol.exports?.size) {
+      for (const exported of checker.getExportsOfModule(symbol)) {
+        visit(exported);
+      }
+    } else if (symbol.valueDeclaration) {
+      visitType(checker.getTypeOfSymbol(symbol));
+    } else if (symbol.declarations?.some(ts.isTypeAliasDeclaration)) {
+      visitType(checker.getDeclaredTypeOfSymbol(symbol));
+    }
+  };
+
+  for (const symbol of symbols) {
+    visit(symbol);
+  }
+
+  return tables;
+};
+
+const firstImportBinding = (binding: ts.Node): ts.Node =>
+  ts.isQualifiedName(binding) ? firstImportBinding(binding.left) : binding;
+
 /** Checks owned source and Nest metadata without loading or executing application code. */
 export const checkArchitecture = ({
   root,
@@ -344,13 +516,12 @@ export const checkArchitecture = ({
   };
 
   const ownership = createOwnership(root, program, features, report);
+  const tableOwnership = createTableOwnership(root, program, features, report);
 
   const symbolAt = (node: ts.Node): ts.Symbol | undefined => {
     const symbol = checker.getSymbolAtLocation(node);
 
-    return symbol?.declarations?.some(isAliasDeclaration)
-      ? checker.getAliasedSymbol(symbol)
-      : symbol;
+    return symbol && resolveAlias(checker, symbol);
   };
 
   const nestDecorator = (node: ts.ClassDeclaration, name: string) =>
@@ -528,6 +699,51 @@ export const checkArchitecture = ({
     }
   };
 
+  const checkTableImport = (
+    file: ts.SourceFile,
+    owner: OwnedFile,
+    reference: ImportReference,
+    targetFile: string | undefined
+  ) => {
+    if (tableOwnership.bySymbol.size === 0) {
+      return;
+    }
+
+    const symbols = reference.bindings.map((binding) =>
+      checker.getSymbolAtLocation(firstImportBinding(binding))
+    );
+
+    const module =
+      reference.namespace && targetFile && program.getSourceFile(targetFile);
+
+    if (module) {
+      symbols.push(checker.getSymbolAtLocation(module));
+    }
+
+    for (const table of tablesFromSymbols(checker, tableOwnership, symbols)) {
+      const schemaReExport =
+        file === table.schemaFile &&
+        targetFile &&
+        ownership.get(targetFile)?.feature === owner.feature &&
+        reference.bindings.some(
+          (binding) =>
+            ts.isExportSpecifier(binding.parent) &&
+            binding.parent.name.text === table.name
+        );
+
+      if (
+        !ADAPTER_ROLES.has(owner.role) ||
+        (!schemaReExport && owner.feature.name !== table.feature)
+      ) {
+        report(
+          "table-ownership",
+          file.fileName,
+          `Table ${table.name} may only be imported by ${table.feature} repositories, integrations and wiring`
+        );
+      }
+    }
+  };
+
   const checkImport = (file: ts.SourceFile, reference: ImportReference) => {
     const owner = ownership.get(nodePath.resolve(file.fileName));
 
@@ -554,6 +770,8 @@ export const checkArchitecture = ({
 
       return;
     }
+
+    checkTableImport(file, owner, reference, targetFile);
 
     if (owner.feature.name !== target.feature.name && !target.publicNames) {
       report(

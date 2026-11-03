@@ -2,12 +2,17 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { SignInMethods } from "@authentication/sign-in-methods";
 import type { Database } from "@database/public";
-import { IDENTITY_DATABASE, authSchema } from "@database/public";
+import { IDENTITY_DATABASE } from "@database/public";
+import {
+  account,
+  providerRevocation,
+  session,
+  user,
+  verification,
+} from "@database/schema";
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
 import { and, eq, gt, inArray, like, lt, ne, sql } from "drizzle-orm";
-
-const { account, providerRevocation, session, user, verification } = authSchema;
 
 const verificationKey = (token: string) =>
   `email-verification:${createHash("sha256").update(token).digest("hex")}`;

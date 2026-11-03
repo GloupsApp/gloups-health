@@ -13,6 +13,7 @@ interface FixtureFile {
   publicNames?: readonly string[];
   providers?: Readonly<Record<string, readonly string[]>>;
   frameworkModules?: Readonly<Record<string, readonly string[]>>;
+  tableOwners?: Readonly<Record<string, string>>;
 }
 
 const base = {
@@ -119,6 +120,13 @@ const analyze = (fixture: Readonly<Record<string, FixtureFile>>) => {
         )
       ),
       root: name,
+      tableOwners: Object.fromEntries(
+        entries.flatMap(([file, entry]) =>
+          entry.tableOwners
+            ? [[file.slice(name.length + 1), entry.tableOwners]]
+            : []
+        )
+      ),
     };
   });
 
@@ -168,6 +176,234 @@ test("Nest Drizzle injection stays out of controllers", () => {
 
   assert.ok(
     violations.some((violation) => violation.rule === "adapter-access")
+  );
+});
+
+const fixtureTableOwners = {
+  companionDay: "companion",
+  gloupsAccount: "accounts",
+  rateLimit: "authentication",
+};
+
+const tableAccess = {
+  "accounts/lock-account.ts": {
+    code: "import { gloupsAccount } from '@fixture/database/schema'; export const lockAdmittedAccount = () => gloupsAccount.id;",
+    publicNames: ["lockAdmittedAccount"],
+    role: "repository",
+  },
+  "authentication/security.repository.ts": {
+    code: "import { rateLimit } from '@fixture/database/schema'; export const enforceLimit = () => rateLimit.id;",
+    role: "repository",
+  },
+  "companion/companion.repository.ts": {
+    code: "import { companionDay } from '@fixture/database/schema'; import { pool } from '@fixture/database/public'; import { lockAdmittedAccount } from '@fixture/accounts/lock-account'; export const adapter = { companionDay, pool, lockAdmittedAccount };",
+    role: "repository",
+  },
+  "database/private-table.ts": {
+    code: "export const rateLimit = { id: 'key' };",
+    role: "integration",
+  },
+  "database/public.ts": {
+    code: "export const pool = Symbol('pool');",
+    publicNames: ["pool"],
+    role: "integration",
+  },
+  "database/schema.ts": {
+    code: "export { rateLimit } from './private-table.js'; export const companionDay = { id: 'date' }; export const gloupsAccount = { id: 'uuid' };",
+    publicNames: Object.keys(fixtureTableOwners),
+    role: "integration",
+    tableOwners: fixtureTableOwners,
+  },
+} satisfies Readonly<Record<string, FixtureFile>>;
+
+test("allows owning adapters to use tables and other adapters to use the pool and account lock", () => {
+  assert.deepEqual(analyze(tableAccess), []);
+});
+
+test("restricts table imports to owning adapters even through aliases and module namespaces", () => {
+  const violations = analyze({
+    ...tableAccess,
+    "accounts/controller.ts": {
+      code: "import { gloupsAccount } from '@fixture/database/schema'; export const account = gloupsAccount;",
+      role: "transport",
+    },
+    "accounts/foreign-table.repository.ts": {
+      code: "import { companionDay } from '@fixture/database/schema'; export const read = () => companionDay.id;",
+      role: "repository",
+    },
+    "accounts/table-barrel.ts": {
+      code: "export { account } from './table.js'; export { accountTables } from './table-namespace.js';",
+      publicNames: ["account", "accountTables"],
+      role: "repository",
+    },
+    "accounts/table-namespace.ts": {
+      code: "export * as accountTables from './table.js';",
+      role: "repository",
+    },
+    "accounts/table-values.ts": {
+      code: `
+        import { gloupsAccount } from '@fixture/database/schema';
+        const tables: { gloupsAccount: typeof gloupsAccount } = { gloupsAccount };
+        export const account = gloupsAccount;
+        export const [arrayValue] = [gloupsAccount];
+        export const bracket = tables["gloupsAccount"];
+        export const { gloupsAccount: destructured } = tables;
+        export const member = tables.gloupsAccount;
+        export const { other, ...rest } = { other: 0, gloupsAccount };
+        export const schema = { tables: { ...tables } };
+        export default (gloupsAccount);
+      `,
+      publicNames: [
+        "account",
+        "arrayValue",
+        "bracket",
+        "default",
+        "destructured",
+        "member",
+        "other",
+        "rest",
+        "schema",
+      ],
+      role: "repository",
+    },
+    "accounts/table.ts": {
+      code: "export { gloupsAccount as account } from '@fixture/database/schema';",
+      role: "repository",
+    },
+    "companion/aliased.repository.ts": {
+      code: "import { account as table } from '@fixture/accounts/table-barrel'; export const read = () => table.id;",
+      role: "repository",
+    },
+    "companion/array-value.repository.ts": {
+      code: "import { arrayValue } from '@fixture/accounts/table-values'; export const read = () => arrayValue.id;",
+      role: "repository",
+    },
+    "companion/bracket-value.repository.ts": {
+      code: "import { bracket } from '@fixture/accounts/table-values'; export const read = () => bracket.id;",
+      role: "repository",
+    },
+    "companion/default-value.repository.ts": {
+      code: "import account from '@fixture/accounts/table-values'; export const read = () => account.id;",
+      role: "repository",
+    },
+    "companion/destructured.repository.ts": {
+      code: "import { destructured } from '@fixture/accounts/table-values'; export const read = () => destructured.id;",
+      role: "repository",
+    },
+    "companion/direct.repository.ts": {
+      code: "import { gloupsAccount } from '@fixture/database/schema'; export const read = () => gloupsAccount.id;",
+      role: "repository",
+    },
+    "companion/dynamic.repository.ts": {
+      code: "export const load = () => import('@fixture/database/schema');",
+      role: "repository",
+    },
+    "companion/import-equals.repository.ts": {
+      code: "import schema = require('@fixture/database/schema'); export const read = () => schema.gloupsAccount.id;",
+      role: "repository",
+    },
+    "companion/member-value.repository.ts": {
+      code: "import { member } from '@fixture/accounts/table-values'; export const read = () => member.id;",
+      role: "repository",
+    },
+    "companion/namespace.repository.ts": {
+      code: "import * as barrel from '@fixture/accounts/table-barrel'; export const read = () => barrel.accountTables.account.id;",
+      role: "repository",
+    },
+    "companion/nested-namespace.repository.ts": {
+      code: "import { accountTables } from '@fixture/accounts/table-barrel'; export const read = () => accountTables.account.id;",
+      role: "repository",
+    },
+    "companion/object-value.repository.ts": {
+      code: "import { schema } from '@fixture/accounts/table-values'; export const read = () => schema.tables.gloupsAccount.id;",
+      role: "repository",
+    },
+    "companion/private-table.repository.ts": {
+      code: "import { rateLimit as table } from '@fixture/database/private-table'; export const read = () => table.id;",
+      role: "repository",
+    },
+    "companion/re-export.repository.ts": {
+      code: "export { gloupsAccount as table } from '@fixture/database/schema';",
+      role: "repository",
+    },
+    "companion/rest-value.repository.ts": {
+      code: "import { rest } from '@fixture/accounts/table-values'; export const read = () => rest.gloupsAccount.id;",
+      role: "repository",
+    },
+    "companion/type.repository.ts": {
+      code: "export type Identifier = typeof import('@fixture/database/schema').gloupsAccount.id;",
+      role: "repository",
+    },
+    "companion/value-alias.repository.ts": {
+      code: "import { account } from '@fixture/accounts/table-values'; export const read = () => account.id;",
+      role: "repository",
+    },
+  });
+
+  assert.deepEqual(
+    [
+      ...new Set(
+        violations
+          .filter(({ rule }) => rule === "table-ownership")
+          .map(({ file }) => file)
+      ),
+    ].toSorted(),
+    [
+      "accounts/controller.ts",
+      "accounts/foreign-table.repository.ts",
+      "companion/aliased.repository.ts",
+      "companion/array-value.repository.ts",
+      "companion/bracket-value.repository.ts",
+      "companion/default-value.repository.ts",
+      "companion/destructured.repository.ts",
+      "companion/direct.repository.ts",
+      "companion/dynamic.repository.ts",
+      "companion/import-equals.repository.ts",
+      "companion/member-value.repository.ts",
+      "companion/namespace.repository.ts",
+      "companion/nested-namespace.repository.ts",
+      "companion/object-value.repository.ts",
+      "companion/private-table.repository.ts",
+      "companion/re-export.repository.ts",
+      "companion/rest-value.repository.ts",
+      "companion/type.repository.ts",
+      "companion/value-alias.repository.ts",
+    ]
+  );
+});
+
+test("reports table policy entries with a missing table or unknown owning feature", () => {
+  const violations = analyze({
+    ...tableAccess,
+    "database/schema.ts": {
+      ...tableAccess["database/schema.ts"],
+      tableOwners: { gloupsAccount: "unknown", missingTable: "accounts" },
+    },
+  });
+
+  assert.deepEqual(
+    violations.map(({ file, rule }) => [file, rule]),
+    [
+      ["database/schema.ts", "policy"],
+      ["database/schema.ts", "policy"],
+    ]
+  );
+});
+
+test("requires each new public schema export to have an owning feature", () => {
+  const schema = tableAccess["database/schema.ts"];
+
+  const violations = analyze({
+    ...tableAccess,
+    "database/schema.ts": {
+      ...schema,
+      code: `${schema.code} export const newTable = { id: 'unassigned' };`,
+    },
+  });
+
+  assert.deepEqual(
+    violations.map(({ file, rule }) => [file, rule]),
+    [["database/schema.ts", "public-contract"]]
   );
 });
 

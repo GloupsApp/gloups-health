@@ -1,3 +1,4 @@
+import { lockAccountOwner } from "@accounts/lock-account-owner";
 import type { AccountOwner } from "@accounts/public";
 import { initialSettings } from "@companion/companion";
 import type {
@@ -11,20 +12,17 @@ import type {
   CompanionMutation,
   CompanionWriter,
 } from "@companion/companion-writer.port";
+import { IDENTITY_DATABASE } from "@database/public";
+import type { Database, DatabaseTransaction } from "@database/public";
 import {
-  IDENTITY_DATABASE,
   companionCommandReceipt,
   companionDay,
   companionPurposeDecision,
   companionSettings,
-  gloupsAccount,
-} from "@database/public";
-import type { Database } from "@database/public";
+} from "@database/schema";
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
 import { and, eq } from "drizzle-orm";
-
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 @Injectable()
 export class DrizzleCompanionRepository
@@ -36,7 +34,7 @@ export class DrizzleCompanionRepository
   }
 
   private static async settingsIn(
-    transaction: Transaction,
+    transaction: DatabaseTransaction,
     owner: AccountOwner
   ): Promise<CompanionSettings> {
     const [row] = await transaction
@@ -59,7 +57,7 @@ export class DrizzleCompanionRepository
   }
 
   private static async receiptIn(
-    transaction: Transaction,
+    transaction: DatabaseTransaction,
     owner: AccountOwner,
     requestId: string
   ): Promise<CommandReceipt | null> {
@@ -95,7 +93,7 @@ export class DrizzleCompanionRepository
   }
 
   private static async dayIn(
-    transaction: Transaction,
+    transaction: DatabaseTransaction,
     owner: AccountOwner,
     date: string
   ): Promise<StoredDay> {
@@ -147,16 +145,10 @@ export class DrizzleCompanionRepository
 
   private locked<T>(
     owner: AccountOwner,
-    work: (transaction: Transaction) => Promise<T>
+    work: (transaction: DatabaseTransaction) => Promise<T>
   ): Promise<T> {
     return this.database.transaction(async (transaction) => {
-      const [account] = await transaction
-        .select({ id: gloupsAccount.id })
-        .from(gloupsAccount)
-        .where(eq(gloupsAccount.id, owner.accountId))
-        .for("update");
-
-      if (!account) {
+      if (!(await lockAccountOwner(transaction, owner.accountId))) {
         throw new CompanionError("NOT_FOUND");
       }
 

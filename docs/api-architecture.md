@@ -69,6 +69,11 @@ architecture policy restricts access to the global Drizzle token to
 adapters and approved wiring. The standalone migrator owns a separate
 client. Startup and `/healthz` check database readiness.
 
+The shared client uses explicit table references. The architecture policy
+assigns each migration schema export to a feature and checks which adapters
+can import it. Companion calls the Accounts lock helper with its current
+transaction so the account row stays locked through the Companion operation.
+
 ## How a protected request runs
 
 1. `AccountAdmissionGuard` rejects reserved own query keys before Nest can
