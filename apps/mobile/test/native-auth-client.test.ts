@@ -2,6 +2,8 @@ import { mock, spyOn, test } from "bun:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
+import type { AppleHealthBatch } from "@gloups/contracts";
+
 const appRequire = createRequire(import.meta.url);
 
 const sdkRequire = createRequire(
@@ -35,6 +37,39 @@ let browserRelease = Promise.withResolvers<undefined>();
 let browserOpened = Promise.withResolvers<undefined>();
 let requireSessionCookie = false;
 const appStateListeners = new Set<(status: "active" | "background") => void>();
+
+const firstAccount = "00000000-0000-4000-8000-000000000001";
+const secondAccount = "00000000-0000-4000-8000-000000000002";
+const healthDevice = "00000000-0000-4000-8000-000000000003";
+const healthSince = "2026-06-02T00:00:00Z";
+
+const healthPage = {
+  added: [
+    {
+      endsAt: "2026-06-02T08:00:00Z",
+      id: "00000000-0000-4000-8000-000000000004",
+      recordedAt: null,
+      source: { id: "test.watch", name: "Synthetic watch", productType: null },
+      stage: "asleep",
+      startsAt: healthSince,
+      timeZone: "Etc/UTC",
+    },
+  ] satisfies Extract<AppleHealthBatch, { stream: "sleep" }>["added"],
+  anchor: "synthetic-anchor",
+  hasMore: false,
+  removed: [],
+  state: "changes",
+};
+
+const healthSyncCookies: string[] = [];
+let readHealth = () => Promise.resolve(healthPage);
+
+mock.module("expo", () => ({
+  requireOptionalNativeModule: () => ({
+    isAvailable: () => true,
+    readChanges: () => readHealth(),
+  }),
+}));
 
 mockNativeModule("expo-crypto", () => ({ randomUUID: () => "synthetic-flow" }));
 
@@ -181,12 +216,33 @@ const NativeFileReader = function NativeFileReader() {
 const nativeResponse = (url: string, token: string, cookie: string) => {
   if (url.endsWith("/api/me")) {
     return {
-      account: { id: "00000000-0000-4000-8000-000000000001" },
+      account: {
+        id: token === "health-current" ? secondAccount : firstAccount,
+      },
       user: {
         email: "native@example.test",
         emailVerified: true,
         name: "Synthetic",
       },
+    };
+  }
+
+  if (url.includes("/api/companion/apple-health/")) {
+    if (url.endsWith("/sync")) {
+      healthSyncCookies.push(cookie);
+    }
+
+    return {
+      connection: {
+        cursors: [],
+        deviceId: healthDevice,
+        generation: "00000000-0000-4000-8000-000000000005",
+        phase: "active",
+        since: healthSince,
+      },
+      settingsRevision: 1,
+      state: "available",
+      storageGranted: true,
     };
   }
 
@@ -301,6 +357,9 @@ Object.assign(globalThis, {
 
 const { authClient, completeProviderAuth, SessionRetiredError, signOut } =
   await import("@mobile/auth-client");
+
+const { openHealthSession, syncAppleHealth } =
+  await import("@mobile/apple-health-sync");
 
 const { createAccountStore } = await import("@mobile/use-account");
 
@@ -465,6 +524,74 @@ test("a browser completion after sign-out cannot restore a retired account", asy
   const result = await pending;
   assert.equal(result.completed, false);
   assert.equal(await authClient.getCookie(), "");
+});
+
+const signIn = async (token: string) => {
+  sessionToken = token;
+
+  const { signedIn } = await performAuthAction({
+    email: `${token}@example.test`,
+    mode: "sign-in",
+    name: "",
+    password: "synthetic-password",
+    resetToken: null,
+  });
+
+  assert.equal(signedIn, true);
+};
+
+test("a pending Apple Health read cannot import after switching accounts", async () => {
+  const readStarted = Promise.withResolvers<undefined>();
+  const readResult = Promise.withResolvers<typeof healthPage>();
+  const immediateRead = readHealth;
+  const readCookiePolicy = requireSessionCookie;
+  requireSessionCookie = false;
+  remoteSignOutSucceeds = true;
+  values.set("gloups.apple-health.device", healthDevice);
+
+  try {
+    await signOut();
+    await signIn("health-previous");
+
+    const previous = await openHealthSession(
+      firstAccount,
+      new AbortController().signal
+    );
+
+    readHealth = () => {
+      readStarted.resolve(undefined);
+
+      return readResult.promise;
+    };
+
+    const rejected = assert.rejects(
+      syncAppleHealth(previous, ["sleep"], "read"),
+      SessionRetiredError
+    );
+
+    await readStarted.promise;
+    await signOut();
+    await signIn("health-current");
+    readResult.resolve(healthPage);
+    await rejected;
+    assert.deepEqual(healthSyncCookies, []);
+
+    const current = await openHealthSession(
+      secondAccount,
+      new AbortController().signal
+    );
+
+    assert.equal(await syncAppleHealth(current, ["sleep"], "read"), "synced");
+    assert.deepEqual(healthSyncCookies, [
+      "gloups.session_token=health-current",
+    ]);
+  } finally {
+    readResult.resolve(healthPage);
+    readHealth = immediateRead;
+    healthSyncCookies.length = 0;
+    await signOut();
+    requireSessionCookie = readCookiePolicy;
+  }
 });
 
 const waitForAccount = (

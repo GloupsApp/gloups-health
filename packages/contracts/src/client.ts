@@ -1,19 +1,33 @@
 import {
   accountViewSchema,
   apiErrorSchema,
+  appleHealthConnectionViewSchema,
+  appleHealthMovementViewSchema,
+  appleHealthSleepViewSchema,
   companionCommandResultSchema,
   companionDayViewSchema,
   companionSettingsSchema,
 } from "@contracts/index";
-import type { ApiError, CompanionCommand } from "@contracts/index";
+import type {
+  ApiError,
+  AppleHealthBatch,
+  AppleHealthConnectionChange,
+  AppleHealthDay,
+  CompanionCommand,
+} from "@contracts/index";
 
 import { createClient } from "../generated/dist/client/index";
 import {
   applyCompanionCommand,
+  changeAppleHealthConnection,
+  getAppleHealthConnection,
+  getAppleHealthMovement,
+  getAppleHealthSleep,
   getCompanionCommand,
   getCompanionDay,
   getCompanionSettings,
   getCurrentAccount,
+  syncAppleHealth,
 } from "../generated/dist/sdk.gen";
 
 export type AccountFetch = (
@@ -156,3 +170,80 @@ export const createCompanionClient = (
 };
 
 export type CompanionClient = ReturnType<typeof createCompanionClient>;
+
+export const createAppleHealthClient = (
+  baseUrl: string,
+  cookie: () => Promise<string>,
+  options: { fetch?: AccountFetch } = {}
+) => {
+  const client = createClient({ baseUrl, credentials: "omit" });
+
+  if (options.fetch) {
+    client.setConfig({ fetch: options.fetch });
+  }
+
+  return {
+    async changeConnection(
+      body: AppleHealthConnectionChange,
+      signal: AbortSignal
+    ) {
+      const result = await changeAppleHealthConnection({
+        body,
+        client,
+        headers: { Cookie: await cookie() },
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthConnectionViewSchema.parse(result.data);
+    },
+    async connection(signal: AbortSignal) {
+      const result = await getAppleHealthConnection({
+        client,
+        headers: { Cookie: await cookie() },
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthConnectionViewSchema.parse(result.data);
+    },
+    async movement(day: AppleHealthDay, signal: AbortSignal) {
+      const result = await getAppleHealthMovement({
+        client,
+        headers: { Cookie: await cookie() },
+        path: day,
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthMovementViewSchema.parse(result.data);
+    },
+    async sleep(timeZone: string, signal: AbortSignal) {
+      const result = await getAppleHealthSleep({
+        client,
+        headers: { Cookie: await cookie() },
+        path: { timeZone },
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthSleepViewSchema.parse(result.data);
+    },
+    async sync(body: AppleHealthBatch, signal: AbortSignal) {
+      const result = await syncAppleHealth({
+        body,
+        client,
+        headers: { Cookie: await cookie() },
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthConnectionViewSchema.parse(result.data);
+    },
+  };
+};

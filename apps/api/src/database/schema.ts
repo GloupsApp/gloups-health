@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -256,3 +257,90 @@ export const companionDay = pgTable(
     ),
   ]
 );
+
+export const appleHealthSleep = pgTable(
+  "apple_health_sleep",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    importedAt: timestamp("imported_at", { withTimezone: true }).notNull(),
+    payload: jsonb().notNull(),
+    sampleId: uuid("sample_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.sampleId] }),
+    index("apple_health_sleep_account_end_idx").on(
+      table.accountId,
+      table.endsAt
+    ),
+  ]
+);
+
+export const appleHealthMovement = pgTable(
+  "apple_health_movement",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    payload: jsonb().notNull(),
+    sampleId: uuid("sample_id").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.sampleId] }),
+    index("apple_health_movement_account_start_idx").on(
+      table.accountId,
+      table.startsAt
+    ),
+  ]
+);
+
+export const appleHealthMovementImport = pgTable(
+  "apple_health_movement_import",
+  {
+    accountId: uuid("account_id")
+      .primaryKey()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    lastImportedAt: timestamp("last_imported_at", {
+      withTimezone: true,
+    }).notNull(),
+  }
+);
+
+export const appleHealthWorkout = pgTable(
+  "apple_health_workout",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    payload: jsonb().notNull(),
+    sampleId: uuid("sample_id").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.sampleId] }),
+    index("apple_health_workout_account_start_idx").on(
+      table.accountId,
+      table.startsAt
+    ),
+  ]
+);
+
+export const appleHealthWorkoutImport = pgTable("apple_health_workout_import", {
+  accountId: uuid("account_id")
+    .primaryKey()
+    .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+  lastImportedAt: timestamp("last_imported_at", {
+    withTimezone: true,
+  }).notNull(),
+});
+
+export const appleHealthConnection = pgTable("apple_health_connection", {
+  accountId: uuid("account_id")
+    .primaryKey()
+    .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+  payload: jsonb().notNull(),
+});

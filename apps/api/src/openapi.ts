@@ -1,5 +1,10 @@
 import {
   accountViewSchema,
+  appleHealthBatchSchema,
+  appleHealthConnectionChangeSchema,
+  appleHealthConnectionViewSchema,
+  appleHealthMovementViewSchema,
+  appleHealthSleepViewSchema,
   apiErrorSchema,
   companionCommandSchema,
   companionCommandResultSchema,
@@ -20,6 +25,11 @@ import type { ApiOperationOptions } from "@nestjs/swagger";
 export const openApiSchemas = {
   AccountView: accountViewSchema,
   ApiError: apiErrorSchema,
+  AppleHealthBatch: appleHealthBatchSchema,
+  AppleHealthConnectionChange: appleHealthConnectionChangeSchema,
+  AppleHealthConnectionView: appleHealthConnectionViewSchema,
+  AppleHealthMovementView: appleHealthMovementViewSchema,
+  AppleHealthSleepView: appleHealthSleepViewSchema,
   CompanionCommand: companionCommandSchema,
   CompanionCommandResult: companionCommandResultSchema,
   CompanionDayView: companionDayViewSchema,

@@ -22,6 +22,226 @@ export type ApiError = {
     };
 };
 
+export type AppleHealthBatch = {
+    anchor: string;
+    deviceId: string;
+    expectedRevision: number;
+    expectedSettingsRevision: number;
+    generation: string;
+    removed: Array<string>;
+    replaceSince: string | null;
+    added: Array<{
+        endsAt: string;
+        id: string;
+        recordedAt: string | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        startsAt: string;
+        timeZone: string | null;
+        stage: 'in_bed' | 'awake' | 'asleep' | 'core' | 'deep' | 'rem' | 'unknown';
+    }>;
+    stream: 'sleep';
+} | {
+    anchor: string;
+    deviceId: string;
+    expectedRevision: number;
+    expectedSettingsRevision: number;
+    generation: string;
+    removed: Array<string>;
+    replaceSince: string | null;
+    added: Array<{
+        endsAt: string;
+        id: string;
+        recordedAt: string | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        startsAt: string;
+        timeZone: string | null;
+        activity: 'cycling' | 'hiking' | 'other' | 'running' | 'strength' | 'swimming' | 'walking' | 'yoga';
+        distanceMeters: number | null;
+        energyKcal: number | null;
+        originalType: number;
+    }>;
+    stream: 'workout';
+} | {
+    anchor: string;
+    deviceId: string;
+    expectedRevision: number;
+    expectedSettingsRevision: number;
+    generation: string;
+    removed: Array<string>;
+    replaceSince: string | null;
+    added: Array<{
+        endsAt: string;
+        id: string;
+        recordedAt: string | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        startsAt: string;
+        timeZone: string | null;
+        value: number;
+        kind: 'steps';
+        unit: 'count';
+    } | {
+        endsAt: string;
+        id: string;
+        recordedAt: string | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        startsAt: string;
+        timeZone: string | null;
+        value: number;
+        kind: 'active_energy';
+        unit: 'kcal';
+    } | {
+        endsAt: string;
+        id: string;
+        recordedAt: string | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        startsAt: string;
+        timeZone: string | null;
+        value: number;
+        kind: 'exercise';
+        unit: 'minutes';
+    }>;
+    stream: 'active_energy' | 'exercise' | 'steps';
+};
+
+export type AppleHealthConnectionChange = {
+    deviceId: string;
+    expectedGeneration: string | null;
+    expectedSettingsRevision: number;
+    kind: 'connect';
+} | {
+    expectedGeneration: string;
+    kind: 'pause';
+} | {
+    expectedGeneration: string;
+    kind: 'remove';
+};
+
+export type AppleHealthConnectionView = {
+    state: 'unavailable';
+} | {
+    connection: {
+        generation: string;
+        phase: 'disconnected';
+    } | {
+        cursors: Array<{
+            anchor: string;
+            importedAt: string;
+            readable: boolean;
+            revision: number;
+            since: string;
+            stream: 'active_energy' | 'exercise' | 'sleep' | 'steps' | 'workout';
+        }>;
+        deviceId: string;
+        generation: string;
+        phase: 'active' | 'paused';
+        since: string;
+    } | null;
+    settingsRevision: number;
+    state: 'available';
+    storageGranted: boolean;
+};
+
+export type AppleHealthMovementView = {
+    state: 'unavailable';
+} | {
+    state: 'storage_required';
+} | {
+    date: string;
+    timeZone: string;
+    activeEnergy: {
+        sources: Array<{
+            id: string;
+            name: string;
+            productType: string | null;
+        }>;
+        value: number;
+    } | null;
+    exercise: {
+        sources: Array<{
+            id: string;
+            name: string;
+            productType: string | null;
+        }>;
+        value: number;
+    } | null;
+    importWindow: {
+        endsAt: string;
+        startsAt: string;
+    } | null;
+    incomplete: boolean;
+    lastImportedAt: string | null;
+    settingsRevision: number;
+    sourceRevision: string | null;
+    state: 'ready';
+    steps: {
+        sources: Array<{
+            id: string;
+            name: string;
+            productType: string | null;
+        }>;
+        value: number;
+    } | null;
+    workouts: Array<{
+        endsAt: string;
+        id: string;
+        recordedAt: string | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        startsAt: string;
+        timeZone: string | null;
+        activity: 'cycling' | 'hiking' | 'other' | 'running' | 'strength' | 'swimming' | 'walking' | 'yoga';
+        distanceMeters: number | null;
+        energyKcal: number | null;
+        originalType: number;
+    }>;
+    workoutsImportedAt: string | null;
+};
+
+export type AppleHealthSleepView = {
+    state: 'unavailable';
+} | {
+    state: 'storage_required';
+} | {
+    lastImportedAt: string | null;
+    night: {
+        asleepSeconds: number | null;
+        date: string;
+        inBedSeconds: number | null;
+        source: {
+            id: string;
+            name: string;
+            productType: string | null;
+        };
+        timeZone: string;
+    } | null;
+    settingsRevision: number;
+    sourceRevision: string | null;
+    state: 'ready';
+};
+
 export type CompanionCommand = {
     expectedSettingsRevision: number;
     focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
@@ -174,6 +394,220 @@ export type MobileTelemetryBatch = {
     }>;
     schemaVersion: 1;
 };
+
+export type GetAppleHealthConnectionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/companion/apple-health/connection';
+};
+
+export type GetAppleHealthConnectionErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetAppleHealthConnectionError = GetAppleHealthConnectionErrors[keyof GetAppleHealthConnectionErrors];
+
+export type GetAppleHealthConnectionResponses = {
+    /**
+     * Apple Health connection and cursors
+     */
+    200: AppleHealthConnectionView;
+};
+
+export type GetAppleHealthConnectionResponse = GetAppleHealthConnectionResponses[keyof GetAppleHealthConnectionResponses];
+
+export type ChangeAppleHealthConnectionData = {
+    body: AppleHealthConnectionChange;
+    path?: never;
+    query?: never;
+    url: '/api/companion/apple-health/connection';
+};
+
+export type ChangeAppleHealthConnectionErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type ChangeAppleHealthConnectionError = ChangeAppleHealthConnectionErrors[keyof ChangeAppleHealthConnectionErrors];
+
+export type ChangeAppleHealthConnectionResponses = {
+    /**
+     * Committed connection state
+     */
+    201: AppleHealthConnectionView;
+};
+
+export type ChangeAppleHealthConnectionResponse = ChangeAppleHealthConnectionResponses[keyof ChangeAppleHealthConnectionResponses];
+
+export type GetAppleHealthMovementData = {
+    body?: never;
+    path: {
+        date: string;
+        timeZone: string;
+    };
+    query?: never;
+    url: '/api/companion/apple-health/movement/{date}/{timeZone}';
+};
+
+export type GetAppleHealthMovementErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetAppleHealthMovementError = GetAppleHealthMovementErrors[keyof GetAppleHealthMovementErrors];
+
+export type GetAppleHealthMovementResponses = {
+    /**
+     * Movement for the selected day
+     */
+    200: AppleHealthMovementView;
+};
+
+export type GetAppleHealthMovementResponse = GetAppleHealthMovementResponses[keyof GetAppleHealthMovementResponses];
+
+export type GetAppleHealthSleepData = {
+    body?: never;
+    path: {
+        timeZone: string;
+    };
+    query?: never;
+    url: '/api/companion/apple-health/sleep/{timeZone}';
+};
+
+export type GetAppleHealthSleepErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetAppleHealthSleepError = GetAppleHealthSleepErrors[keyof GetAppleHealthSleepErrors];
+
+export type GetAppleHealthSleepResponses = {
+    /**
+     * Latest imported sleep
+     */
+    200: AppleHealthSleepView;
+};
+
+export type GetAppleHealthSleepResponse = GetAppleHealthSleepResponses[keyof GetAppleHealthSleepResponses];
+
+export type SyncAppleHealthData = {
+    body: AppleHealthBatch;
+    path?: never;
+    query?: never;
+    url: '/api/companion/apple-health/sync';
+};
+
+export type SyncAppleHealthErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type SyncAppleHealthError = SyncAppleHealthErrors[keyof SyncAppleHealthErrors];
+
+export type SyncAppleHealthResponses = {
+    /**
+     * Applied records and committed cursor
+     */
+    201: AppleHealthConnectionView;
+};
+
+export type SyncAppleHealthResponse = SyncAppleHealthResponses[keyof SyncAppleHealthResponses];
 
 export type ApplyCompanionCommandData = {
     body: CompanionCommand;

@@ -18,6 +18,10 @@ const environmentSchema = z.object({
   EMAIL_FROM: z.email().optional(),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  LOCAL_APPLE_HEALTH_IMPORTS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   LOG_LEVEL: z
     .enum(["log", "warn", "error", "fatal", "debug", "verbose"])
     .default("log"),

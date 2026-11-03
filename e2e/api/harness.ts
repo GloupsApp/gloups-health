@@ -51,6 +51,7 @@ const freePort = async () => {
 export const startHarness = async ({
   providers = false,
   schemas = false,
+  localAppleHealthImports = false,
   apiPort = 0,
   mailPort = 0,
   trustCloudflareProxy = false,
@@ -181,6 +182,7 @@ export const startHarness = async ({
       DATABASE_URL: `postgresql://gloups:${password}@127.0.0.1:${dbPort}/gloups_glo5`,
       EMAIL_DELIVERY_TOKEN: token,
       EMAIL_DELIVERY_URL: sink.url,
+      LOCAL_APPLE_HEALTH_IMPORTS: String(localAppleHealthImports),
       METRICS_PORT: String(metricsPort),
       NODE_ENV: "test",
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: traceEndpoint || undefined,

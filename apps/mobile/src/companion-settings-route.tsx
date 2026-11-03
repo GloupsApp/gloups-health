@@ -48,6 +48,19 @@ const Settings = ({ refresh }: { refresh: () => Promise<void> }) => {
   return (
     <CompanionScreenFrame testID="settings-heading" title="Settings" withinTabs>
       <CompanionSettingsScreen settings={settings} />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/apple-health")}
+        style={[styles.exploreRow, { backgroundColor: cardTheme.background }]}
+      >
+        <View style={styles.rowCopy}>
+          <Text style={[styles.label, { color: theme.ink }]}>Apple Health</Text>
+          <Text style={[styles.sectionLabel, { color: theme.muted }]}>
+            Manage imports and stored records
+          </Text>
+        </View>
+        <CompanionIcon color={theme.muted} name="next" size={17} />
+      </Pressable>
       <View style={styles.explore}>
         <Text style={[styles.sectionLabel, { color: theme.muted }]}>
           Explore

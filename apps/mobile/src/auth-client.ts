@@ -97,6 +97,47 @@ export const accountClient = createAccountClient(
   { fetch: observedFetch }
 );
 
+export const captureAccountSession = async (
+  accountId: string,
+  signal: AbortSignal
+) => {
+  const epoch = sessionEpoch;
+  const cookie = await authClient.getCookie();
+
+  const assertCurrent = async () => {
+    signal.throwIfAborted();
+
+    if (
+      retiringSession ||
+      epoch !== sessionEpoch ||
+      !cookie ||
+      cookie !== (await authClient.getCookie())
+    ) {
+      throw new SessionRetiredError();
+    }
+
+    signal.throwIfAborted();
+
+    if (retiringSession || epoch !== sessionEpoch) {
+      throw new SessionRetiredError();
+    }
+
+    return cookie;
+  };
+
+  const { account } = await createAccountClient(apiUrl, assertCurrent, {
+    fetch: observedFetch,
+  }).current(signal);
+
+  await assertCurrent();
+
+  if (account.id !== accountId) {
+    throw new SessionRetiredError();
+  }
+
+  return assertCurrent;
+};
+
 export type SocialProvider = "apple" | "google";
 
 const providerProxyUrl = async (authorizationURL: string) => {

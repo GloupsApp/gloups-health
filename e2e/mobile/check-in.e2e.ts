@@ -89,6 +89,19 @@ test("a note-free check-in persists through restart and new sessions and stays a
 
   await account.openSignedOut();
   await signIn(alice);
+
+  if (platform === "android") {
+    const unavailable = screen
+      .getByText("Apple Health is unavailable on this device.")
+      .first();
+
+    await screen.scrollUntilVisible(unavailable);
+    await expect(unavailable).toBeVisible();
+    await screen.scrollUntilVisible(button("Add a check-in"), {
+      direction: "up",
+    });
+  }
+
   await press("Add a check-in");
   await press("Energy 2 of 5");
   await press("Mood 4 of 5");

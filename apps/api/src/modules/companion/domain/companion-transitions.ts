@@ -42,6 +42,17 @@ export const changeSettings = (
   };
 };
 
+export const requireStoragePermission = (
+  settings: CompanionSettings,
+  expectedSettingsRevision: number
+) => {
+  requireRevision(settings.revision, expectedSettingsRevision);
+
+  if (!settings.storage?.granted) {
+    throw new CompanionError("STORAGE_REQUIRED");
+  }
+};
+
 export const requireDayChangePermission = (
   settings: CompanionSettings,
   input: CheckInChange
@@ -50,11 +61,7 @@ export const requireDayChangePermission = (
     return;
   }
 
-  requireRevision(settings.revision, input.expectedSettingsRevision);
-
-  if (!settings.storage?.granted) {
-    throw new CompanionError("STORAGE_REQUIRED");
-  }
+  requireStoragePermission(settings, input.expectedSettingsRevision);
 };
 
 const recordingFor = (

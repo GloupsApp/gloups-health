@@ -13,24 +13,15 @@ import {
   View,
 } from "react-native";
 
+import { AppleHealthMovementCard } from "./apple-health-movement-card";
+import { AppleHealthSleepCard } from "./apple-health-sleep-card";
+import { AppleHealthWorkoutCard } from "./apple-health-workout-card";
 import { CheckInSection } from "./check-in-section";
 import { CompanionIcon } from "./companion-icon";
 import { dayLabel, localDay, moveDay, sameDay } from "./day-selection";
 import type { DaySelection } from "./day-selection";
 
 const domains = [
-  {
-    color: gloupsColors.sleepLilac,
-    description: "No sleep data is available for this day.",
-    icon: "sleep",
-    label: "Sleep",
-  },
-  {
-    color: gloupsColors.heroSky,
-    description: "No movement data is available for this day.",
-    icon: "movement",
-    label: "Movement",
-  },
   {
     color: gloupsColors.paperWarm,
     description: "No meal data is available for this day.",
@@ -87,10 +78,12 @@ const styles = StyleSheet.create({
 const currentInstant = () => new Date();
 
 export const TodayScreen = ({
+  accountId,
   selection,
   onSelect,
   onAuthenticationRequired,
 }: {
+  accountId: string;
   selection: DaySelection;
   onSelect: (selection: DaySelection) => void;
   onAuthenticationRequired: () => void;
@@ -192,6 +185,24 @@ export const TodayScreen = ({
         >
           Your day
         </Text>
+        <AppleHealthSleepCard
+          accountId={accountId}
+          key={`${accountId}:${selection.timeZone}`}
+          onAuthenticationRequired={onAuthenticationRequired}
+          timeZone={selection.timeZone}
+        />
+        <AppleHealthMovementCard
+          accountId={accountId}
+          key={`movement:${accountId}:${selection.date}:${selection.timeZone}`}
+          onAuthenticationRequired={onAuthenticationRequired}
+          selection={selection}
+        />
+        <AppleHealthWorkoutCard
+          accountId={accountId}
+          key={`workouts:${accountId}:${selection.date}:${selection.timeZone}`}
+          onAuthenticationRequired={onAuthenticationRequired}
+          selection={selection}
+        />
         <GloupsCard style={styles.group}>
           {domains.map((domain, index) => (
             <View

@@ -1,6 +1,10 @@
 import type { AccountOwner } from "@accounts/public";
 import type { CommandReceipt } from "@companion/application/companion-command";
 import type {
+  HealthBatch,
+  HealthConnection,
+} from "@companion/domain/apple-health-sync";
+import type {
   CompanionSettings,
   ConfiguredSettings,
   HealthRecordStorageDecision,
@@ -9,6 +13,10 @@ import type {
 } from "@companion/domain/companion";
 
 export interface CompanionMutation {
+  applyHealthRecords: (batch: HealthBatch, now: Date) => Promise<void>;
+  healthConnection: () => Promise<HealthConnection | null>;
+  removeHealthRecords: () => Promise<void>;
+  saveHealthConnection: (next: HealthConnection) => Promise<void>;
   settings: () => Promise<CompanionSettings>;
   day: (date: string) => Promise<StoredDay>;
   saveDay: (day: PersistedDay) => Promise<void>;

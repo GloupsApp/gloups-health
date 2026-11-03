@@ -232,6 +232,16 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
           database
         )
       ).toBe("2:true");
+      await apply("0007_smiling_major_mapleleaf.sql");
+      expect(
+        await fixture().sql("SELECT count(*) FROM apple_health_sleep", database)
+      ).toBe("0");
+      expect(
+        await fixture().sql(
+          "SELECT revision || ':' || deleted FROM companion_day",
+          database
+        )
+      ).toBe("2:true");
     } finally {
       await fixture().sql(`DROP DATABASE IF EXISTS ${database}`);
     }
