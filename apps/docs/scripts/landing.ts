@@ -1,16 +1,20 @@
 import "./hero-video";
 
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+const tabletViewport = window.matchMedia("(min-width: 1024px)");
+const desktopViewport = window.matchMedia("(min-width: 1280px)");
 
 const desktopPreview = window.matchMedia(
-  "(min-width: 768px) and (min-height: 620px)"
+  "(min-width: 1024px) and (min-height: 620px)"
 );
 
 const header = document.querySelector<HTMLElement>(".site-header");
 const heroTrack = document.querySelector<HTMLElement>(".hero-track");
 const featureTrack = document.querySelector<HTMLElement>(".feature-track");
-const featureStack = featureTrack?.querySelector<HTMLElement>(".feature-stack");
-const chapterCount = featureStack?.children.length ?? 0;
+
+const chapterCount =
+  featureTrack?.querySelectorAll(".feature-chapter").length ?? 0;
+
 const collage = document.querySelector<HTMLElement>(".pause-section");
 const habitCount = collage?.querySelector<HTMLElement>("[data-habit-count]");
 const preview = document.querySelector<HTMLElement>(".preview-track");
@@ -19,75 +23,121 @@ const closing = document.querySelector<HTMLElement>(".closing-section");
 
 const clampProgress = (progress: number) => Math.min(Math.max(progress, 0), 1);
 
-const pinnedProgress = (bounds: DOMRect, frameHeight: number, inset = 0) =>
-  clampProgress(
-    (inset - bounds.top) / Math.max(bounds.height - frameHeight, 1)
-  );
+const scrollProgress = (top: number, lead: number, distance: number) =>
+  clampProgress((lead - top) / distance);
+
+const easeOut = (progress: number) => 1 - (1 - progress) ** 2;
 
 const setProgress = (element: HTMLElement, property: string, value: number) => {
-  element.style.setProperty(property, value.toFixed(3));
+  element.style.setProperty(property, value.toFixed(5));
 };
 
+const updateCollage = (
+  element: HTMLElement,
+  counter: HTMLElement,
+  top: number,
+  viewport: number
+) => {
+  const copySpan = (desktopViewport.matches ? 3 : 1.5) * viewport;
+  const driftSpan = copySpan + viewport / 2;
+  const drift = scrollProgress(top, viewport, driftSpan);
+  const copy = scrollProgress(top, viewport / 2, copySpan);
+  setProgress(element, "--drift-progress", drift);
+  setProgress(element, "--collage-copy-time", copy * 11.6);
+
+  const count = String(Math.round(clampProgress(copy / 0.48) * chapterCount));
+
+  if (counter.textContent !== count) {
+    counter.textContent = count;
+  }
+};
+
+const updatePreview = (element: HTMLElement, top: number, viewport: number) => {
+  const introDuration = 6;
+  const cardsDuration = 4 + (previewCount - 1) * 1.5;
+  const progress = scrollProgress(top, viewport / 2, 6 * viewport);
+  const time = progress * (introDuration + cardsDuration);
+  const intro = easeOut(clampProgress(time / introDuration));
+  const cardTime = time - introDuration;
+  setProgress(element, "--preview-intro", intro);
+  setProgress(element, "--preview-card-time", cardTime);
+  element.toggleAttribute(
+    "data-preview-active",
+    cardTime > cardsDuration * 0.1 && cardTime < cardsDuration * 0.9
+  );
+};
+
+const readScrollLayout = () => {
+  const scroll = window.scrollY;
+
+  const measure = (element: HTMLElement | null) => {
+    if (!element) {
+      return null;
+    }
+
+    const { height, top } = element.getBoundingClientRect();
+
+    return { height, top: top + scroll };
+  };
+
+  // The hero shares the pinned tracks' stable viewport units on mobile.
+  const viewport = heroTrack?.offsetHeight ?? window.innerHeight;
+
+  return {
+    closing: measure(closing),
+    collage: measure(collage),
+    feature: measure(featureTrack),
+    preview: measure(preview),
+    viewport,
+  };
+};
+
+let scrollLayout: ReturnType<typeof readScrollLayout> | undefined;
 let framePending = false;
 
 const updateScroll = () => {
   framePending = false;
-  header?.classList.toggle("is-scrolled", window.scrollY > 24);
+
+  const scroll = window.scrollY;
+  header?.classList.toggle("is-scrolled", scroll > 24);
+  heroTrack?.classList.toggle("is-inset", scroll >= 100);
 
   if (motionPreference.matches) {
     return;
   }
 
-  const viewport = window.innerHeight;
-  const collageBounds = collage?.getBoundingClientRect();
-  const previewBounds = preview?.getBoundingClientRect();
-  const closingBounds = closing?.getBoundingClientRect();
+  scrollLayout ??= readScrollLayout();
 
-  if (featureTrack && featureStack) {
-    const bounds = featureTrack.getBoundingClientRect();
+  const {
+    viewport,
+    feature,
+    collage: collageBounds,
+    preview: previewBounds,
+    closing: closingBounds,
+  } = scrollLayout;
 
-    const inset =
-      Number(getComputedStyle(featureStack).top.replace(/px$/u, "")) || 0;
-
-    const progress = pinnedProgress(bounds, featureStack.offsetHeight, inset);
+  if (featureTrack && feature) {
+    const lead = viewport / 2 + (tabletViewport.matches ? 100 : -100);
+    const progress = scrollProgress(feature.top - scroll, lead, 3 * viewport);
     setProgress(featureTrack, "--feature-progress", progress);
   }
 
-  if (heroTrack) {
-    setProgress(
-      heroTrack,
-      "--hero-progress",
-      clampProgress(window.scrollY / (viewport * 0.45))
-    );
-  }
-
   if (collage && collageBounds && habitCount) {
-    const progress = pinnedProgress(collageBounds, viewport);
-    setProgress(collage, "--drift-progress", progress);
-    habitCount.textContent = String(
-      Math.round(clampProgress(progress / 0.62) * chapterCount)
-    );
+    updateCollage(collage, habitCount, collageBounds.top - scroll, viewport);
   }
 
   if (preview && previewBounds && desktopPreview.matches) {
-    const progress = pinnedProgress(previewBounds, viewport);
-
-    const position =
-      clampProgress((progress - 0.26) / 0.68) * (previewCount + 1.2) - 1.1;
-
-    setProgress(preview, "--preview-position", position);
-    setProgress(
-      preview,
-      "--pattern-progress",
-      0.2 + clampProgress(progress / 0.28) * 0.8
-    );
+    updatePreview(preview, previewBounds.top - scroll, viewport);
   }
 
   if (closing && closingBounds) {
-    const progress =
-      (viewport - closingBounds.top) / (viewport + closingBounds.height);
+    const progress = scrollProgress(
+      closingBounds.top - scroll,
+      viewport,
+      viewport + closingBounds.height
+    );
 
-    setProgress(closing, "--closing-progress", clampProgress(progress));
+    setProgress(closing, "--closing-progress", progress);
   }
 };
 
@@ -98,15 +148,43 @@ const scheduleScrollUpdate = () => {
   }
 };
 
+const invalidateScrollLayout = () => {
+  scrollLayout = undefined;
+  scheduleScrollUpdate();
+};
+
 document.documentElement.classList.add("has-motion");
+
+const layoutObserver = new ResizeObserver(invalidateScrollLayout);
+
+for (const section of document.querySelectorAll(
+  "main > section, .feature-track"
+)) {
+  layoutObserver.observe(section);
+}
+
+const layerObserver = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      entry.target.toggleAttribute("data-motion-near", entry.isIntersecting);
+    }
+  },
+  { rootMargin: "360px 0px" }
+);
+
+for (const track of document.querySelectorAll(
+  ".feature-track, .pause-section, .preview-track"
+)) {
+  layerObserver.observe(track);
+}
 
 window.addEventListener("scroll", scheduleScrollUpdate, { passive: true });
 
-window.addEventListener("resize", scheduleScrollUpdate);
+window.addEventListener("resize", invalidateScrollLayout);
 
-window.addEventListener("pageshow", scheduleScrollUpdate);
+window.addEventListener("pageshow", invalidateScrollLayout);
 
-motionPreference.addEventListener("change", scheduleScrollUpdate);
+motionPreference.addEventListener("change", invalidateScrollLayout);
 
 updateScroll();
 
