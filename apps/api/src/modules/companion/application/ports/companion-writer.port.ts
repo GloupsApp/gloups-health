@@ -1,5 +1,5 @@
 import type { AccountOwner } from "@accounts/public";
-import type { CommandReceipt } from "@companion/companion-command";
+import type { CommandReceipt } from "@companion/application/companion-command";
 import type {
   CompanionSettings,
   ConfiguredSettings,

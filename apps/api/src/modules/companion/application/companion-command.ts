@@ -1,3 +1,4 @@
+import { visibleDay } from "@companion/domain/companion";
 import type {
   CompanionDay,
   CompanionSettings,
@@ -5,6 +6,7 @@ import type {
   EditCheckIn,
   RemoveCheckIn,
   SettingsChange,
+  StoredDay,
 } from "@companion/domain/companion";
 
 interface CommandRequest {
@@ -42,3 +44,23 @@ interface SettingsCommandResult extends CommandRequest {
 export type CommandResult =
   | SettingsCommandResult
   | (SettingsCommandResult & { readonly day: CompanionDay });
+
+export interface CompanionCommandSnapshot {
+  readonly receipt: CommandReceipt;
+  readonly settings: CompanionSettings;
+  readonly day: StoredDay | null;
+}
+
+export const projectCommandResult = ({
+  receipt,
+  settings,
+  day,
+}: CompanionCommandSnapshot): CommandResult => {
+  const result = {
+    appliedRevision: receipt.revision,
+    requestId: receipt.requestId,
+    settings,
+  };
+
+  return day === null ? result : { ...result, day: visibleDay(settings, day) };
+};

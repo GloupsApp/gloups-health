@@ -51,11 +51,14 @@ const READ_ROLES = new Set<SourceRole>([
   "read-port",
 ]);
 
-const BOUNDARY_ROLES = new Set<SourceRole>(["transport", "handler"]);
+const HANDLER_ROLES = new Set<SourceRole>(["handler", "query-handler"]);
+const BOUNDARY_ROLES = new Set<SourceRole>(["transport", ...HANDLER_ROLES]);
 
 const BUSINESS_IMPORTS: Partial<Record<SourceRole, ReadonlySet<SourceRole>>> = {
+  "cqrs-message": new Set(["message", "model"]),
   operation: PLAIN_ROLES,
   query: READ_ROLES,
+  "query-handler": new Set([...READ_ROLES, "cqrs-message"]),
 };
 
 const CONTRACT_ROLES = new Set<SourceRole>([
@@ -83,6 +86,20 @@ const BOUNDARY_PACKAGES: Partial<Record<SourceRole, readonly string[]>> = {
   handler: ["@nestjs/common", "@nestjs/cqrs"],
   transport: TRANSPORT_PACKAGES,
 };
+
+const CQRS_IMPORTS: Partial<
+  Record<SourceRole, ReadonlyMap<string, readonly string[]>>
+> = {
+  "cqrs-message": new Map([["@nestjs/cqrs", ["Command", "Query"]]]),
+  "query-handler": new Map([
+    ["@nestjs/common", ["Inject"]],
+    ["@nestjs/cqrs", ["IQueryHandler", "QueryHandler"]],
+  ]),
+};
+
+const businessImports = (role: SourceRole) =>
+  BUSINESS_IMPORTS[role] ??
+  (PLAIN_ROLES.has(role) ? CONTRACT_ROLES : undefined);
 
 const SDK_PACKAGES = [
   "@better-auth",
@@ -289,8 +306,10 @@ const staticImport = (node: ts.Node): ImportReference | undefined => {
   return importEqualsReference(node);
 };
 
-const isNamedReflectorImport = (reference: ImportReference) =>
-  reference.specifier === "@nestjs/core" &&
+const importsOnlyNamed = (
+  reference: ImportReference,
+  names: readonly string[]
+) =>
   !reference.namespace &&
   reference.bindings.length > 0 &&
   reference.bindings.every((binding) => {
@@ -298,7 +317,7 @@ const isNamedReflectorImport = (reference: ImportReference) =>
 
     return (
       ts.isImportSpecifier(declaration) &&
-      (declaration.propertyName ?? declaration.name).text === "Reflector"
+      names.includes((declaration.propertyName ?? declaration.name).text)
     );
   });
 
@@ -594,18 +613,18 @@ export const checkArchitecture = ({
     file: ts.SourceFile,
     reference: ImportReference
   ) => {
-    if (!PLAIN_ROLES.has(owner.role)) {
+    const permitted = businessImports(owner.role);
+
+    if (!permitted) {
       return;
     }
-
-    const permitted = BUSINESS_IMPORTS[owner.role] ?? CONTRACT_ROLES;
 
     if (target.role !== "contract") {
       if (!permitted.has(target.role)) {
         report(
           "plain-dependency",
           file.fileName,
-          `Plain ${owner.role} cannot depend on ${target.role}: ${reference.specifier}`
+          `${owner.role} cannot depend on ${target.role}: ${reference.specifier}`
         );
       }
 
@@ -636,7 +655,7 @@ export const checkArchitecture = ({
         report(
           "plain-dependency",
           file.fileName,
-          `Public symbol ${binding.getText()} exposes a framework or adapter dependency`
+          `Public symbol ${binding.getText()} exposes a dependency that ${owner.role} cannot use`
         );
       }
     }
@@ -671,7 +690,19 @@ export const checkArchitecture = ({
       return;
     }
 
-    if (owner.role === "transport" && isNamedReflectorImport(reference)) {
+    if (
+      owner.role === "transport" &&
+      reference.specifier === "@nestjs/core" &&
+      importsOnlyNamed(reference, ["Reflector"])
+    ) {
+      return;
+    }
+
+    if (
+      owner.role === "handler" &&
+      reference.specifier === "node:crypto" &&
+      importsOnlyNamed(reference, ["createHash"])
+    ) {
       return;
     }
 
@@ -679,18 +710,19 @@ export const checkArchitecture = ({
       packageMatches(reference.specifier, prefix)
     );
 
-    const allowed = BOUNDARY_PACKAGES[owner.role] ?? [
+    const restricted = CQRS_IMPORTS[owner.role];
+
+    const packages = BOUNDARY_PACKAGES[owner.role] ?? [
       "zod",
       "@gloups/contracts",
     ];
 
-    if (
-      sdk ||
-      !(
-        (owner.role !== "handler" && reference.specifier.startsWith("node:")) ||
-        allowed.some((prefix) => packageMatches(reference.specifier, prefix))
-      )
-    ) {
+    const allowed = restricted
+      ? importsOnlyNamed(reference, restricted.get(reference.specifier) ?? [])
+      : (owner.role !== "handler" && reference.specifier.startsWith("node:")) ||
+        packages.some((prefix) => packageMatches(reference.specifier, prefix));
+
+    if (sdk || !allowed) {
       report(
         "adapter-access",
         file.fileName,
@@ -783,7 +815,7 @@ export const checkArchitecture = ({
 
     if (
       BOUNDARY_ROLES.has(owner.role) &&
-      ["integration", "repository", "wiring", "handler"].includes(target.role)
+      (ADAPTER_ROLES.has(target.role) || HANDLER_ROLES.has(target.role))
     ) {
       report(
         "adapter-access",
@@ -802,7 +834,7 @@ export const checkArchitecture = ({
           return (
             !origin ||
             ADAPTER_ROLES.has(origin.role) ||
-            origin.role === "handler"
+            HANDLER_ROLES.has(origin.role)
           );
         })
       );
@@ -846,7 +878,7 @@ export const checkArchitecture = ({
             });
           }
 
-          if (owner && PLAIN_ROLES.has(owner.role)) {
+          if (owner && businessImports(owner.role)) {
             report(
               "plain-dependency",
               file.fileName,
@@ -860,7 +892,7 @@ export const checkArchitecture = ({
     const checkTransportGlobal = (node: ts.Node) => {
       if (
         !owner ||
-        !PLAIN_ROLES.has(owner.role) ||
+        !businessImports(owner.role) ||
         !ts.isIdentifier(node) ||
         !["fetch", "Request", "Response", "Headers"].includes(node.text)
       ) {

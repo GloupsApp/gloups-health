@@ -10,13 +10,16 @@ examples.
 - Put capabilities under `src/modules`. Keep small modules flat and group
   files by role when it helps navigation. Use Nest modules to own a capability
   or isolate a runtime. Keep HTTP and worker entry points separate.
-- Keep models, messages, plain services, and owned ports independent of Nest,
-  HTTP schemas, Drizzle, and vendor SDKs. Put business rules in the model,
-  orchestration in services, and SQL and provider protocols in adapters.
+- Keep domain models, plain application types, and owned ports independent of
+  Nest, HTTP schemas, Drizzle, and vendor SDKs. Put business rules in the
+  domain, orchestration in the application, and SQL and provider protocols
+  in adapters.
 - Use Nest CQRS for Gloups commands and queries. Register `CqrsModule.forRoot()`
-  once in `AppModule`. Keep handlers thin and wire plain services with factory
-  providers in the owning module. Handlers delegate to services. Queries use
-  read ports and cannot depend on write ports, ORM clients, or buses.
+  once in `AppModule`. Use typed `Command` and `Query` classes for Nest dispatch.
+  Let handlers coordinate the domain and owned ports directly. Extract a plain
+  service when callers outside Nest also need the use case. Query handlers use
+  read ports and cannot depend on write ports, ORM clients, or buses. Use
+  [Companion](src/modules/companion) as the example.
 - Use static module imports for fixed capabilities. Use dynamic registration
   for actual options such as `DrizzleModule.forRootAsync()`. Bind ports to
   existing adapter instances with `useExisting`. Keep module and source

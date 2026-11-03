@@ -1,12 +1,6 @@
 import type { AccountOwner } from "@accounts/public";
-import type { CommandReceipt } from "@companion/companion-command";
+import type { CompanionCommandSnapshot } from "@companion/application/companion-command";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
-
-export interface CompanionCommandSnapshot {
-  readonly receipt: CommandReceipt;
-  readonly settings: CompanionSettings;
-  readonly day: StoredDay | null;
-}
 
 export abstract class CompanionReader {
   abstract settings(owner: AccountOwner): Promise<CompanionSettings>;

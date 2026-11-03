@@ -1,6 +1,7 @@
 export type SourceRole =
   | "configuration"
   | "contract"
+  | "cqrs-message"
   | "handler"
   | "integration"
   | "message"
@@ -8,6 +9,7 @@ export type SourceRole =
   | "operation"
   | "port"
   | "query"
+  | "query-handler"
   | "read-port"
   | "repository"
   | "transport"
@@ -187,7 +189,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "gloups-account.ts": "model",
       "lock-account-owner.ts": "repository",
       "public.ts": "contract",
-      "queries/get-current-account.handler.ts": "handler",
+      "queries/get-current-account.handler.ts": "query-handler",
       "queries/get-current-account.query.ts": "message",
       "queries/get-current-account.service.ts": "query",
     },
@@ -208,27 +210,25 @@ export const apiFeatures: readonly FeaturePolicy[] = [
   },
   {
     files: {
-      "apply-companion.command.ts": "message",
-      "apply-companion.handler.ts": "handler",
-      "apply-companion.service.ts": "operation",
-      "companion-command.ts": "message",
-      "companion-json.ts": "transport",
-      "companion-query.service.ts": "query",
-      "companion-reader.port.ts": "read-port",
-      "companion-writer.port.ts": "port",
-      "companion.controller.ts": "transport",
+      "application/commands/apply-companion.command.ts": "cqrs-message",
+      "application/commands/apply-companion.handler.ts": "handler",
+      "application/companion-command.ts": "message",
+      "application/ports/companion-reader.port.ts": "read-port",
+      "application/ports/companion-writer.port.ts": "port",
+      "application/queries/get-companion-command.handler.ts": "query-handler",
+      "application/queries/get-companion-command.query.ts": "cqrs-message",
+      "application/queries/get-companion-day.handler.ts": "query-handler",
+      "application/queries/get-companion-day.query.ts": "cqrs-message",
+      "application/queries/get-companion-settings.handler.ts": "query-handler",
+      "application/queries/get-companion-settings.query.ts": "cqrs-message",
       "companion.module.ts": "wiring",
       "domain/check-in-observation-time.ts": "model",
       "domain/companion-error.ts": "model",
       "domain/companion-transitions.ts": "model",
       "domain/companion.ts": "model",
-      "drizzle-companion.repository.ts": "repository",
-      "get-companion-command.handler.ts": "handler",
-      "get-companion-command.query.ts": "message",
-      "get-companion-day.handler.ts": "handler",
-      "get-companion-day.query.ts": "message",
-      "get-companion-settings.handler.ts": "handler",
-      "get-companion-settings.query.ts": "message",
+      "http/companion-json.ts": "transport",
+      "http/companion.controller.ts": "transport",
+      "persistence/drizzle-companion.repository.ts": "repository",
       "public.ts": "contract",
     },
     name: "companion",

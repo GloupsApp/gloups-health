@@ -1,11 +1,11 @@
 import { lockAccountOwner } from "@accounts/lock-account-owner";
 import type { AccountOwner } from "@accounts/public";
-import type { CommandReceipt } from "@companion/companion-command";
-import type { CompanionReader } from "@companion/companion-reader.port";
+import type { CommandReceipt } from "@companion/application/companion-command";
+import type { CompanionReader } from "@companion/application/ports/companion-reader.port";
 import type {
   CompanionMutation,
   CompanionWriter,
-} from "@companion/companion-writer.port";
+} from "@companion/application/ports/companion-writer.port";
 import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
 import { initialSettings } from "@companion/domain/companion";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";

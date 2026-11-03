@@ -1,4 +1,4 @@
-import type { CompanionCommand } from "@companion/companion-command";
+import type { CompanionCommand } from "@companion/application/companion-command";
 import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
 import { companionCommandSchema } from "@gloups/contracts";
 import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";

@@ -459,6 +459,75 @@ test("accepts thin Nest CQRS handlers around plain operations", () => {
   );
 });
 
+test("accepts typed Nest messages and handlers that use owned ports", () => {
+  assert.deepEqual(
+    analyze({
+      "companion/command-handler.ts": {
+        code: "import { createHash } from 'node:crypto'; import { CommandHandler } from '@nestjs/cqrs'; import { Apply } from './command.js'; import { Writer } from './writer.js'; @CommandHandler(Apply) export class Handler { constructor(private writer: Writer) {} execute() { return this.writer.save(createHash('sha256').digest('hex')); } }",
+        role: "handler",
+      },
+      "companion/command.ts": {
+        code: "import { Command } from '@nestjs/cqrs'; export class Apply extends Command<string> {}",
+        role: "cqrs-message",
+      },
+      "companion/query-handler.ts": {
+        code: "import { Inject } from '@nestjs/common'; import { QueryHandler } from '@nestjs/cqrs'; import { Read } from './query.js'; import { Reader } from './reader.js'; @QueryHandler(Read) export class Handler { constructor(@Inject(Reader) private reader: Reader) {} execute() { return this.reader.find(); } }",
+        role: "query-handler",
+      },
+      "companion/query.ts": {
+        code: "import { Query as ReadQuery } from '@nestjs/cqrs'; export class Read extends ReadQuery<string> {}",
+        role: "cqrs-message",
+      },
+      "companion/reader.ts": {
+        code: "export abstract class Reader { abstract find(): string; }",
+        role: "read-port",
+      },
+      "companion/writer.ts": {
+        code: "export abstract class Writer { abstract save(value: string): string; }",
+        role: "port",
+      },
+    }),
+    []
+  );
+});
+
+test("keeps typed dispatch outside the domain and query handlers on read ports", () => {
+  const violations = analyze({
+    "companion/domain.ts": {
+      code: "import { Read } from './query.js'; export const message = Read;",
+      role: "model",
+    },
+    "companion/public.ts": {
+      code: "export { Writer as WritePort } from './writer.js';",
+      publicNames: ["WritePort"],
+      role: "contract",
+    },
+    "companion/query-handler.ts": {
+      code: "import { CommandBus as Bus } from '@nestjs/cqrs'; import { WritePort } from './public.js'; import { Writer } from './writer.js'; export const dependencies = [Bus, WritePort, Writer];",
+      role: "query-handler",
+    },
+    "companion/query.ts": {
+      code: "import { Query, QueryBus } from '@nestjs/cqrs'; export class Read extends Query<void> {} export const bus = QueryBus;",
+      role: "cqrs-message",
+    },
+    "companion/writer.ts": {
+      code: "export abstract class Writer { abstract save(): void; }",
+      role: "port",
+    },
+  });
+
+  assert.deepEqual(
+    violations.map(({ file, rule }) => [file, rule]).toSorted(),
+    [
+      ["companion/domain.ts", "plain-dependency"],
+      ["companion/query-handler.ts", "adapter-access"],
+      ["companion/query-handler.ts", "plain-dependency"],
+      ["companion/query-handler.ts", "plain-dependency"],
+      ["companion/query.ts", "adapter-access"],
+    ]
+  );
+});
+
 test("accepts an explicitly approved CQRS framework module", () => {
   assert.deepEqual(
     analyze({

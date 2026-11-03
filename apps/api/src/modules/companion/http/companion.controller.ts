@@ -1,10 +1,10 @@
 import { AccountAdmissionGuard, accountOwner } from "@accounts/public";
 import type { AccountRequest } from "@accounts/public";
-import { ApplyCompanionCommand } from "@companion/apply-companion.command";
-import { readCompanionCommand } from "@companion/companion-json";
-import { GetCompanionCommandQuery } from "@companion/get-companion-command.query";
-import { GetCompanionDayQuery } from "@companion/get-companion-day.query";
-import { GetCompanionSettingsQuery } from "@companion/get-companion-settings.query";
+import { ApplyCompanionCommand } from "@companion/application/commands/apply-companion.command";
+import { GetCompanionCommandQuery } from "@companion/application/queries/get-companion-command.query";
+import { GetCompanionDayQuery } from "@companion/application/queries/get-companion-day.query";
+import { GetCompanionSettingsQuery } from "@companion/application/queries/get-companion-settings.query";
+import { readCompanionCommand } from "@companion/http/companion-json";
 import {
   companionCommandParamsSchema,
   companionCommandResultSchema,
