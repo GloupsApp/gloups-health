@@ -37,7 +37,7 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
     await expect(destination).toBeVisible();
 
     if (heading === "Welcome to Gloups") {
-      const message = screen.getByTestId("auth-link-message");
+      const message = screen.getByTestId("auth-link-message").first();
 
       await expect(message).toBeVisible();
       await expect(message).toHaveText("Email verified. You can sign in now.");
