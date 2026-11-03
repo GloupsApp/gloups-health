@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { startHarness } from "@e2e/api/harness";
+import { startHarness, waitFor } from "@e2e/api/harness";
 import {
   apiErrorSchema,
   checkInCommandResultSchema,
@@ -754,5 +754,143 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
     ]) {
       expect(output.includes(value)).toBe(false);
     }
+  });
+
+  test("withdrawal queued ahead of a fresh edit rejects it and hides the retained day", async () => {
+    const { sql } = fixture();
+    const date = "2026-10-27";
+    const settings = await client().settings();
+    const grant = await client().submit(policy(true, settings.revision));
+    await client().submit(createCommand(date, grant.settings.revision));
+
+    const before = await client().day(date);
+    assert.equal(before.day.state, "recorded");
+    const withdrawal = policy(false, before.settings.revision);
+
+    const edit = editCommand(
+      date,
+      before.day.revision,
+      before.settings.revision
+    );
+
+    const storedDay = () =>
+      sql(
+        `SELECT row_to_json(companion_day) FROM companion_day WHERE account_id = '${accountId}' AND date = '${date}'`
+      );
+
+    const persisted = await storedDay();
+
+    const ownerWaiters = `
+      SELECT count(*) FROM pg_locks
+      JOIN pg_stat_activity USING (pid)
+      WHERE datname = current_database() AND wait_event_type = 'Lock'
+        AND relation = 'gloups_account'::regclass AND mode = 'RowShareLock'
+    `;
+
+    const gate = sql(`
+      SET lock_timeout = '3s';
+      DO $race$
+      DECLARE deadline timestamptz := clock_timestamp() + interval '3 seconds';
+      BEGIN
+        PERFORM id FROM gloups_account WHERE id = '${accountId}' FOR UPDATE;
+        PERFORM pg_advisory_xact_lock(1);
+        LOOP
+          PERFORM pg_stat_clear_snapshot();
+          EXIT WHEN (${ownerWaiters}) = 2;
+          IF clock_timestamp() >= deadline THEN
+            RAISE EXCEPTION 'Companion requests did not queue together';
+          END IF;
+          PERFORM pg_sleep(0.02);
+        END LOOP;
+      END;
+      $race$;
+    `);
+
+    const requests = [
+      gate,
+      waitFor(
+        async () =>
+          (await sql("SELECT NOT pg_try_advisory_xact_lock(1)")) === "t",
+        3000
+      ).then(() => client().submit(withdrawal)),
+      waitFor(async () => (await sql(ownerWaiters)) === "1", 3000).then(() =>
+        assert.rejects(client().submit(edit), {
+          code: "REVISION_CONFLICT",
+          status: 409,
+        })
+      ),
+    ] as const;
+
+    const [, withdrawn] = await Promise.all(requests).finally(() =>
+      Promise.allSettled(requests)
+    );
+
+    expect(withdrawn.appliedRevision).toBe(before.settings.revision + 1);
+    expect(withdrawn.settings.revision).toBe(withdrawn.appliedRevision);
+    expect(withdrawn.settings.storage?.granted).toBe(false);
+    expect(await client().result(withdrawal.requestId)).toEqual(withdrawn);
+    expect(await client().day(date)).toEqual({
+      day: {
+        date,
+        retained: true,
+        revision: before.day.revision,
+        state: "restricted",
+      },
+      settings: withdrawn.settings,
+    });
+    expect(await storedDay()).toBe(persisted);
+    await assert.rejects(client().result(edit.requestId), {
+      code: "NOT_FOUND",
+      status: 404,
+    });
+  });
+
+  test("a failed settings receipt rolls back the decision and the same command can retry", async () => {
+    const { sql } = fixture();
+    const before = await client().settings();
+    const command = policy(true, before.revision);
+    const revision = before.revision + 1;
+
+    const persisted = () =>
+      sql(`
+      SELECT
+        (SELECT count(*) FROM companion_purpose_decision
+          WHERE account_id = '${accountId}' AND revision = ${revision}),
+        (SELECT count(*) FROM companion_command_receipt
+          WHERE account_id = '${accountId}' AND request_id = '${command.requestId}')
+    `);
+
+    await sql(`
+      ALTER TABLE companion_command_receipt ADD CONSTRAINT synthetic_receipt_failure
+      CHECK (account_id <> '${accountId}' OR request_id <> '${command.requestId}');
+    `);
+
+    try {
+      const failure = await raw(JSON.stringify(command));
+      expect(failure.status).toBe(503);
+      expect(apiErrorSchema.parse(await failure.json()).error).toEqual({
+        code: "SERVICE_UNAVAILABLE",
+        requestId: failure.headers.get("x-request-id"),
+      });
+      expect(await client().settings()).toEqual(before);
+      expect(await persisted()).toBe("0|0");
+      await assert.rejects(client().result(command.requestId), {
+        code: "NOT_FOUND",
+        status: 404,
+      });
+    } finally {
+      await sql(
+        "ALTER TABLE companion_command_receipt DROP CONSTRAINT synthetic_receipt_failure"
+      );
+    }
+
+    const applied = await client().submit(command);
+    expect(applied.appliedRevision).toBe(revision);
+    expect(applied.settings.revision).toBe(revision);
+    expect(applied.settings.storage?.granted).toBe(true);
+    expect(await client().submit(command)).toEqual(applied);
+    expect(await client().result(command.requestId)).toEqual(applied);
+    expect(await client().settings()).toEqual(applied.settings);
+    expect(await persisted()).toBe("1|1");
   });
 });
