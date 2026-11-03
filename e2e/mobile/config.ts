@@ -41,10 +41,7 @@ export default {
       name: "android",
     },
   ],
-  tests:
-    process.env["GLOUPS_PROVIDER_FIXTURE"] === "1"
-      ? ["providers.e2e.ts"]
-      : ["*.e2e.ts"],
+  tests: ["*.e2e.ts"],
   timeout: 180_000,
   workers: 1,
 } satisfies E2EConfig;

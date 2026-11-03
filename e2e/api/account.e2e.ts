@@ -193,6 +193,8 @@ describe(
         );
         const csp = response.headers.get("content-security-policy") ?? "";
         expect(csp.includes("script-src 'self'"), path).toBe(true);
+        expect(csp.includes("form-action 'self';"), path).toBe(true);
+        expect(csp.includes("gloups-health:"), path).toBe(false);
         expect(csp.includes("upgrade-insecure-requests"), path).toBe(false);
         expect(response.headers.has("strict-transport-security"), path).toBe(
           false

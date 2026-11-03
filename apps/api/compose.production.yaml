@@ -5,7 +5,7 @@ name: gloups-api
 x-api: &api
   image: ${API_IMAGE:?Set API_IMAGE to an immutable release tag}
   network_mode: host
-  environment:
+  environment: &api-environment
     NODE_ENV: production
     API_URL: https://api.gloups.app
     API_HOST: 127.0.0.1
@@ -66,6 +66,12 @@ services:
 
   api:
     <<: *api
+    environment:
+      <<: *api-environment
+      APPLE_CLIENT_ID:
+      APPLE_CLIENT_SECRET:
+      GOOGLE_CLIENT_ID:
+      GOOGLE_CLIENT_SECRET:
     restart: unless-stopped
     init: true
     mem_limit: 768m
