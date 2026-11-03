@@ -188,6 +188,35 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
     });
     expect(await sleep.sleep(timeZone, signal)).toEqual(imported);
 
+    expect(await sleep.status(signal)).toEqual({
+      ...(await sleep.connection(signal)),
+      lastImportedAt: imported.lastImportedAt,
+    });
+
+    const stale = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
+    await harness.sql(
+      `UPDATE apple_health_imports SET imported_at = '${stale}' WHERE stream = 'sleep'`
+    );
+
+    const emptySteps = await sleep.sync(
+      { ...connection, added: [], anchor: "empty-steps", stream: "steps" },
+      signal
+    );
+
+    assert.equal(emptySteps.state, "available");
+    assert.equal(emptySteps.connection?.phase, "active");
+
+    const stepsCursor = emptySteps.connection.cursors.find(
+      (cursor) => cursor.stream === "steps"
+    );
+
+    expect(stepsCursor?.anchor).toBe("empty-steps");
+    assert.ok(Date.parse(stepsCursor?.importedAt ?? "") > Date.parse(stale));
+    expect(await sleep.status(signal)).toEqual({
+      ...emptySteps,
+      lastImportedAt: stale,
+    });
+
     const stored = await harness.sql(
       `SELECT payload->>'startsAt' || ':' || (payload->>'endsAt') FROM apple_health_sleep WHERE sample_id = '${first.id}'`
     );
@@ -207,12 +236,30 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
       state: "ready",
     });
 
+    expect(await otherSleep.status(signal)).toEqual({
+      connection: null,
+      lastImportedAt: null,
+      settingsRevision: 1,
+      state: "available",
+      storageGranted: true,
+    });
+
     const anonymous = await fetch(
       `${harness.url}/api/companion/apple-health/sleep/${encodeURIComponent(timeZone)}`
     );
 
     expect(anonymous.status).toBe(401);
+    expect(
+      (await fetch(`${harness.url}/api/companion/apple-health/status`)).status
+    ).toBe(401);
     await companion.submit(policy(false, 1));
+    expect(await sleep.status(signal)).toEqual({
+      ...emptySteps,
+      connection: { ...emptySteps.connection, cursors: [] },
+      lastImportedAt: null,
+      settingsRevision: 2,
+      storageGranted: false,
+    });
     expect(await sleep.sleep(timeZone, signal)).toEqual({
       state: "storage_required",
     });
@@ -286,6 +333,14 @@ test("movement and workouts preserve measurements and ownership across replay an
     expect(imported.steps?.value).toBe(220);
     expect(imported.activeEnergy).toBeNull();
     expect(imported.incomplete).toBe(false);
+
+    await health.sync(
+      { ...input, added: [], anchor: "empty-steps", expectedRevision: 1 },
+      signal
+    );
+    const afterEmpty = await health.movement(day, signal);
+    assert.equal(afterEmpty.state, "ready");
+    expect(afterEmpty.lastImportedAt).toBe(imported.lastImportedAt);
 
     expect(
       await harness.sql("SELECT count(*) FROM apple_health_movement")
@@ -375,6 +430,82 @@ test("movement and workouts preserve measurements and ownership across replay an
     expect(withWorkout.steps?.value).toBe(220);
     expect(withWorkout.activeEnergy?.value).toBe(25);
 
+    const replaceSince = `${date}T08:00:00Z`;
+    const [keptStep] = input.added;
+    assert.ok(keptStep);
+
+    const replacement = {
+      ...input,
+      added: [keptStep],
+      anchor: "replace-steps",
+      expectedRevision: 2,
+      replaceSince,
+    } satisfies AppleHealthBatch;
+
+    const beforeReplacement = await health.connection(signal);
+    await assert.rejects(
+      health.sync({ ...replacement, stream: "exercise" }, signal),
+      {
+        code: "INVALID_REQUEST",
+      }
+    );
+    await assert.rejects(health.sync({ ...replacement, added: [] }, signal), {
+      code: "INVALID_REQUEST",
+    });
+    await assert.rejects(
+      health.sync({ ...replacement, removed: [keptStep.id] }, signal),
+      { code: "INVALID_REQUEST" }
+    );
+    expect(await health.connection(signal)).toEqual(beforeReplacement);
+    await health.sync(replacement, signal);
+
+    const reconciled = await health.movement(
+      { date, timeZone: "Etc/UTC" },
+      signal
+    );
+
+    assert.equal(reconciled.state, "ready");
+    expect(reconciled.steps?.value).toBe(200);
+    expect(reconciled.activeEnergy?.value).toBe(25);
+    expect(reconciled.workouts).toEqual(withWorkout.workouts);
+
+    const beforeCollision = await health.status(signal);
+    await health.sync(
+      {
+        ...connection,
+        added: [{ ...keptStep, kind: "active_energy", unit: "kcal" }],
+        anchor: "colliding-energy-id",
+        expectedRevision: 1,
+        stream: "active_energy",
+      },
+      signal
+    );
+
+    const afterCollision = await health.status(signal);
+    assert.equal(beforeCollision.state, "available");
+    assert.equal(afterCollision.state, "available");
+    expect(afterCollision.lastImportedAt).toBe(beforeCollision.lastImportedAt);
+
+    await health.sync(
+      {
+        ...workoutInput,
+        added: [],
+        anchor: "empty-workouts",
+        expectedRevision: 1,
+      },
+      signal
+    );
+
+    const afterEmptyWorkout = await health.movement(
+      { date, timeZone: "Etc/UTC" },
+      signal
+    );
+
+    assert.equal(afterEmptyWorkout.state, "ready");
+    expect(afterEmptyWorkout.workoutsImportedAt).toBe(
+      withWorkout.workoutsImportedAt
+    );
+
     const following = await health.movement(
       { date: nextDate, timeZone: "Etc/UTC" },
       signal
@@ -382,6 +513,10 @@ test("movement and workouts preserve measurements and ownership across replay an
 
     assert.equal(following.state, "ready");
     expect(following.workouts).toEqual([]);
+
+    const beforeReconnect = await health.status(signal);
+    assert.equal(beforeReconnect.state, "available");
+    assert.ok(beforeReconnect.lastImportedAt);
 
     const reconnected = await health.changeConnection(
       {
@@ -396,6 +531,11 @@ test("movement and workouts preserve measurements and ownership across replay an
     assert.equal(reconnected.state, "available");
     assert.equal(reconnected.connection?.phase, "active");
     const { deviceId, generation } = reconnected.connection;
+    expect(reconnected.connection.cursors).toEqual([]);
+    expect(await health.status(signal)).toEqual({
+      ...reconnected,
+      lastImportedAt: beforeReconnect.lastImportedAt,
+    });
 
     await health.sync({ ...input, deviceId, generation }, signal);
     await health.sync({ ...workoutInput, deviceId, generation }, signal);
@@ -505,6 +645,7 @@ test("Apple Health cursor commits with changes and retired connections cannot re
     } satisfies AppleHealthBatch;
 
     const initial = await health.sync(batch, signal);
+    const initialStatus = await health.status(signal);
     await assert.rejects(health.sync(batch, signal), {
       code: "REVISION_CONFLICT",
     });
@@ -523,6 +664,7 @@ test("Apple Health cursor commits with changes and retired connections cannot re
       code: "SERVICE_UNAVAILABLE",
     });
     expect(await health.connection(signal)).toEqual(initial);
+    expect(await health.status(signal)).toEqual(initialStatus);
     const unmodified = await health.sleep(timeZone, signal);
     assert.equal(unmodified.state, "ready");
     expect(unmodified.night?.asleepSeconds).toBe(8 * 3600);
@@ -544,7 +686,13 @@ test("Apple Health cursor commits with changes and retired connections cannot re
       removed: [sample.id],
     };
 
-    await health.sync(deletion, signal);
+    const beforeDeletion = await health.status(signal);
+    assert.equal(beforeDeletion.state, "available");
+    const deleteCursor = await health.sync(deletion, signal);
+    expect(await health.status(signal)).toEqual({
+      ...deleteCursor,
+      lastImportedAt: beforeDeletion.lastImportedAt,
+    });
     const deleted = await health.sleep(timeZone, signal);
     assert.equal(deleted.state, "ready");
     expect(deleted.night).toBeNull();
@@ -605,6 +753,10 @@ test("Apple Health cursor commits with changes and retired connections cannot re
     expect(await harness.sql("SELECT count(*) FROM apple_health_sleep")).toBe(
       "0"
     );
+    expect(await health.status(signal)).toEqual({
+      ...removed,
+      lastImportedAt: null,
+    });
     expect((await companion.day(date)).day.state).toBe("recorded");
     expect(harness.diagnostics()).not.toContain("recovered-cursor");
     expect(harness.diagnostics()).not.toContain("test.watch");

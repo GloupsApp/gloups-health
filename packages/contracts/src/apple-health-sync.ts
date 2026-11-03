@@ -16,7 +16,7 @@ const stream = z.enum([
   "workout",
 ]);
 
-const anchor = z
+export const appleHealthAnchorSchema = z
   .string()
   .min(1)
   .max(8192)
@@ -25,7 +25,7 @@ const anchor = z
 const revision = z.number().int().min(0).max(2_147_483_646);
 
 const cursor = z.strictObject({
-  anchor,
+  anchor: appleHealthAnchorSchema,
   importedAt: instant,
   readable: z.boolean(),
   revision,
@@ -44,14 +44,23 @@ export const appleHealthConnectionSchema = z.discriminatedUnion("phase", [
   }),
 ]);
 
+const availableConnection = z.strictObject({
+  connection: appleHealthConnectionSchema.nullable(),
+  settingsRevision: revision,
+  state: z.literal("available"),
+  storageGranted: z.boolean(),
+});
+
+const unavailable = z.strictObject({ state: z.literal("unavailable") });
+
 export const appleHealthConnectionViewSchema = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("unavailable") }),
-  z.strictObject({
-    connection: appleHealthConnectionSchema.nullable(),
-    settingsRevision: revision,
-    state: z.literal("available"),
-    storageGranted: z.boolean(),
-  }),
+  unavailable,
+  availableConnection,
+]);
+
+export const appleHealthStatusViewSchema = z.discriminatedUnion("state", [
+  unavailable,
+  availableConnection.extend({ lastImportedAt: instant.nullable() }),
 ]);
 
 export const appleHealthConnectionChangeSchema = z.discriminatedUnion("kind", [
@@ -66,7 +75,7 @@ export const appleHealthConnectionChangeSchema = z.discriminatedUnion("kind", [
 ]);
 
 const batch = {
-  anchor,
+  anchor: appleHealthAnchorSchema,
   deviceId: z.uuid(),
   expectedRevision: revision,
   expectedSettingsRevision: revision,
@@ -112,3 +121,5 @@ export type AppleHealthConnectionChange = z.infer<
 export type AppleHealthConnectionView = z.infer<
   typeof appleHealthConnectionViewSchema
 >;
+
+export type AppleHealthStatusView = z.infer<typeof appleHealthStatusViewSchema>;

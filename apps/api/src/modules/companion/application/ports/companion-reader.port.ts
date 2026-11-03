@@ -13,6 +13,11 @@ export abstract class CompanionReader {
     connection: HealthConnection | null;
     settings: CompanionSettings;
   }>;
+  abstract healthStatus(owner: AccountOwner): Promise<{
+    connection: HealthConnection | null;
+    lastImportedAt: string | null;
+    settings: CompanionSettings;
+  }>;
   abstract movement(
     owner: AccountOwner,
     bounds: Bounds

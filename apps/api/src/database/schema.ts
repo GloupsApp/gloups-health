@@ -344,3 +344,21 @@ export const appleHealthConnection = pgTable("apple_health_connection", {
     .references(() => gloupsAccount.id, { onDelete: "cascade" }),
   payload: jsonb().notNull(),
 });
+
+export const appleHealthImports = pgTable(
+  "apple_health_imports",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    importedAt: timestamp("imported_at", { withTimezone: true }).notNull(),
+    stream: text({ enum: ["sleep", "movement", "workouts"] }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.stream] }),
+    check(
+      "apple_health_imports_stream_valid",
+      sql`${table.stream} IN ('sleep', 'movement', 'workouts')`
+    ),
+  ]
+);

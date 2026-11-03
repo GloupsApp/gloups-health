@@ -1,4 +1,5 @@
 import type { MovementSample } from "@companion/domain/apple-health-movement";
+import type { HealthObservation } from "@companion/domain/apple-health-observation";
 import type { SleepSample } from "@companion/domain/apple-health-sleep";
 import type { WorkoutSample } from "@companion/domain/apple-health-workouts";
 import type { CompanionSettings } from "@companion/domain/companion";
@@ -100,14 +101,13 @@ export interface CursorChange {
   readonly expectedRevision: number;
   readonly generation: string;
   readonly stream: HealthStream;
-  readonly replaceSince: string | null;
+  readonly operation: HealthOperation<HealthObservation>;
 }
 
 export const advanceHealthCursor = (
   current: HealthConnection | null,
   change: CursorChange,
-  importedAt: string,
-  readRecords: boolean
+  syncedAt: string
 ): ConnectedHealth => {
   if (
     current?.phase !== "active" ||
@@ -123,33 +123,66 @@ export const advanceHealthCursor = (
     throw new CompanionError("REVISION_CONFLICT");
   }
 
+  const { operation } = change;
+
+  const since =
+    operation.kind === "replace_window"
+      ? operation.since
+      : (cursor?.since ?? current.since);
+
+  const readRecords =
+    operation.added.length > 0 ||
+    (operation.kind === "delta" && operation.removed.length > 0);
+
   return {
     ...current,
     cursors: [
       ...current.cursors.filter(({ stream }) => stream !== change.stream),
       {
         anchor: change.anchor,
-        importedAt,
+        importedAt: syncedAt,
         readable: readRecords || (cursor?.readable ?? false),
         revision: change.expectedRevision + 1,
-        since: change.replaceSince ?? cursor?.since ?? current.since,
+        since,
         stream: change.stream,
       },
     ],
   };
 };
 
-export type HealthBatch = CursorChange & {
-  readonly expectedSettingsRevision: number;
-  readonly removed: readonly string[];
-} & (
-    | { readonly stream: "sleep"; readonly added: readonly SleepSample[] }
-    | { readonly stream: "workout"; readonly added: readonly WorkoutSample[] }
-    | {
-        readonly stream: MovementSample["kind"];
-        readonly added: readonly MovementSample[];
-      }
-  );
+export type HealthOperation<Sample> =
+  | {
+      readonly kind: "delta";
+      readonly added: readonly Sample[];
+      readonly removed: readonly string[];
+    }
+  | {
+      readonly kind: "replace_window";
+      readonly added: readonly [Sample, ...Sample[]];
+      readonly since: string;
+    };
+
+type HealthStreamSamples = {
+  readonly sleep: SleepSample;
+  readonly workout: WorkoutSample;
+} & {
+  readonly [Stream in MovementSample["kind"]]: Extract<
+    MovementSample,
+    { kind: Stream }
+  >;
+};
+
+export type HealthRecords = {
+  readonly [Stream in HealthStream]: {
+    readonly stream: Stream;
+    readonly operation: HealthOperation<HealthStreamSamples[Stream]>;
+  };
+}[HealthStream];
+
+export type HealthBatch = Omit<CursorChange, "operation" | "stream"> &
+  HealthRecords & {
+    readonly expectedSettingsRevision: number;
+  };
 
 export type HealthConnectionOperation =
   | (Extract<ConnectionChange, { kind: "connect" }> & {
@@ -162,6 +195,10 @@ export interface HealthConnectionView {
   readonly settingsRevision: number;
   readonly state: "available";
   readonly storageGranted: boolean;
+}
+
+export interface HealthStatusView extends HealthConnectionView {
+  readonly lastImportedAt: string | null;
 }
 
 export const viewHealthConnection = (

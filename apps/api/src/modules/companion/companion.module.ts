@@ -8,18 +8,20 @@ import { CompanionWriter } from "@companion/application/ports/companion-writer.p
 import { GetAppleHealthConnectionHandler } from "@companion/application/queries/get-apple-health-connection.handler";
 import { GetAppleHealthMovementHandler } from "@companion/application/queries/get-apple-health-movement.handler";
 import { GetAppleHealthSleepHandler } from "@companion/application/queries/get-apple-health-sleep.handler";
+import { GetAppleHealthStatusHandler } from "@companion/application/queries/get-apple-health-status.handler";
 import { GetCompanionCommandHandler } from "@companion/application/queries/get-companion-command.handler";
 import { GetCompanionDayHandler } from "@companion/application/queries/get-companion-day.handler";
 import { GetCompanionSettingsHandler } from "@companion/application/queries/get-companion-settings.handler";
 import {
-  CompanionController,
+  AppleHealthController,
   LOCAL_APPLE_HEALTH_IMPORTS,
-} from "@companion/http/companion.controller";
+} from "@companion/http/apple-health.controller";
+import { CompanionController } from "@companion/http/companion.controller";
 import { DrizzleCompanionRepository } from "@companion/persistence/drizzle-companion.repository";
 import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
 
 @Module({
-  controllers: [CompanionController],
+  controllers: [CompanionController, AppleHealthController],
   exports: [],
   imports: [AccountsModule, ApiConfigModule],
   providers: [
@@ -38,6 +40,7 @@ import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
     GetAppleHealthConnectionHandler,
     GetAppleHealthMovementHandler,
     GetAppleHealthSleepHandler,
+    GetAppleHealthStatusHandler,
     GetCompanionSettingsHandler,
     GetCompanionDayHandler,
     GetCompanionCommandHandler,

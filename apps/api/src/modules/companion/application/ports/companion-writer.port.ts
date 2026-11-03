@@ -1,8 +1,8 @@
 import type { AccountOwner } from "@accounts/public";
 import type { CommandReceipt } from "@companion/application/companion-command";
 import type {
-  HealthBatch,
   HealthConnection,
+  HealthRecords,
 } from "@companion/domain/apple-health-sync";
 import type {
   CompanionSettings,
@@ -13,7 +13,7 @@ import type {
 } from "@companion/domain/companion";
 
 export interface CompanionMutation {
-  applyHealthRecords: (batch: HealthBatch, now: Date) => Promise<void>;
+  applyHealthRecords: (records: HealthRecords, now: Date) => Promise<void>;
   healthConnection: () => Promise<HealthConnection | null>;
   removeHealthRecords: () => Promise<void>;
   saveHealthConnection: (next: HealthConnection) => Promise<void>;

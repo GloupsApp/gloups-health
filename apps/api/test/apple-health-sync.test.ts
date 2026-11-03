@@ -22,18 +22,17 @@ const batch: CursorChange = {
   deviceId: "test-phone",
   expectedRevision: 0,
   generation: "generation-1",
-  replaceSince: null,
+  operation: { added: [], kind: "delta", removed: ["read-sample"] },
   stream: "sleep",
 };
 
 test("cursor advancement is isolated per source stream and rejects a replay", () => {
-  const sleep = advanceHealthCursor(initial, batch, importedAt, true);
+  const sleep = advanceHealthCursor(initial, batch, importedAt);
 
   const both = advanceHealthCursor(
     sleep,
     { ...batch, anchor: "after-steps", stream: "steps" },
-    importedAt,
-    true
+    importedAt
   );
 
   assert.deepEqual(both.cursors, [
@@ -54,13 +53,13 @@ test("cursor advancement is isolated per source stream and rejects a replay", ()
       stream: "steps",
     },
   ]);
-  assert.throws(() => advanceHealthCursor(both, batch, importedAt, true), {
+  assert.throws(() => advanceHealthCursor(both, batch, importedAt), {
     code: "REVISION_CONFLICT",
   });
 });
 
 test("pausing preserves the last cursor and resuming retires in-flight work", () => {
-  const active = advanceHealthCursor(initial, batch, importedAt, true);
+  const active = advanceHealthCursor(initial, batch, importedAt);
 
   const paused = changeHealthConnection(
     active,
@@ -87,8 +86,7 @@ test("pausing preserves the last cursor and resuming retires in-flight work", ()
       advanceHealthCursor(
         resumed,
         { ...batch, expectedRevision: 1 },
-        importedAt,
-        true
+        importedAt
       ),
     { code: "REVISION_CONFLICT" }
   );
@@ -115,10 +113,7 @@ test("removal blocks the old generation even after explicit reconnection", () =>
 
   assert.equal(replacement.phase, "active");
   assert.deepEqual(replacement.cursors, []);
-  assert.throws(
-    () => advanceHealthCursor(replacement, batch, importedAt, true),
-    {
-      code: "REVISION_CONFLICT",
-    }
-  );
+  assert.throws(() => advanceHealthCursor(replacement, batch, importedAt), {
+    code: "REVISION_CONFLICT",
+  });
 });
