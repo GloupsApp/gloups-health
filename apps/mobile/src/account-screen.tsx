@@ -1,7 +1,7 @@
 import { Button, colors, gloupsThemes, Host } from "@gloups/ui";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,6 +11,7 @@ import {
   Text,
   View,
 } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 
 import { AuthScreen } from "./auth-screen";
 import { AuthenticatedHome } from "./authenticated-home";
@@ -35,6 +36,7 @@ const styles = StyleSheet.create({
 });
 
 export const AccountScreen = () => {
+  const scrollView = useRef<ScrollViewInstance>(null);
   const { state, refresh, leave } = useAccount();
   const [authRevision, setAuthRevision] = useState(0);
   const [selection, setSelection] = useState(localDay);
@@ -91,7 +93,10 @@ export const AccountScreen = () => {
         account={state.data}
         destination={destination}
         methodMessage={methodMessage}
-        onDestination={setDestination}
+        onDestination={(next) => {
+          setDestination(next);
+          scrollView.current?.scrollTo({ animated: false, y: 0 });
+        }}
         onLeave={async () => {
           setSelection(localDay());
           setDestination("today");
@@ -176,6 +181,7 @@ export const AccountScreen = () => {
       style={styles.root}
     >
       <ScrollView
+        ref={scrollView}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
       >

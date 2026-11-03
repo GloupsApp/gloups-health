@@ -113,6 +113,21 @@ export class DrizzleCompanionRepository
       return { checkIn: null, date, revision: 0 };
     }
 
+    if (row.deleted) {
+      return { checkIn: null, date: row.date, revision: row.revision };
+    }
+
+    if (
+      row.energy === null ||
+      row.mood === null ||
+      row.observedAt === null ||
+      row.recordedAt === null ||
+      row.timeZone === null ||
+      row.updatedAt === null
+    ) {
+      throw new Error("Check-in payload unavailable");
+    }
+
     const checkIn = {
       energy: row.energy,
       mood: row.mood,
@@ -200,18 +215,27 @@ export class DrizzleCompanionRepository
         receipt: (requestId) =>
           DrizzleCompanionRepository.receiptIn(transaction, owner, requestId),
         saveDay: async ({ date, revision, checkIn }) => {
-          await transaction.insert(companionDay).values({
+          const values = {
             accountId: owner.accountId,
             date,
-            energy: checkIn.energy,
-            mood: checkIn.mood,
-            note: checkIn.note ?? null,
-            observedAt: new Date(checkIn.observedAt),
-            recordedAt: new Date(checkIn.recordedAt),
+            deleted: checkIn === null,
+            energy: checkIn?.energy ?? null,
+            mood: checkIn?.mood ?? null,
+            note: checkIn?.note ?? null,
+            observedAt: checkIn === null ? null : new Date(checkIn.observedAt),
+            recordedAt: checkIn === null ? null : new Date(checkIn.recordedAt),
             revision,
-            timeZone: checkIn.timeZone,
-            updatedAt: new Date(checkIn.updatedAt),
-          });
+            timeZone: checkIn?.timeZone ?? null,
+            updatedAt: checkIn === null ? null : new Date(checkIn.updatedAt),
+          };
+
+          await transaction
+            .insert(companionDay)
+            .values(values)
+            .onConflictDoUpdate({
+              set: values,
+              target: [companionDay.accountId, companionDay.date],
+            });
         },
         saveDecision: async ({ decision, revision }) => {
           await transaction.insert(companionPurposeDecision).values({

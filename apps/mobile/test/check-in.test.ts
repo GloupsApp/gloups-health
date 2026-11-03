@@ -20,6 +20,13 @@ type CreateCheckIn = Extract<CompanionCommand, { kind: "create_check_in" }>;
 
 type CheckInClient = Parameters<typeof createCheckInStore>[0]["client"];
 
+type CreationClient = Omit<CheckInClient, "submit"> & {
+  submit: (
+    command: CreateCheckIn,
+    signal?: AbortSignal
+  ) => ReturnType<CheckInClient["submit"]>;
+};
+
 type CheckInStore = ReturnType<typeof createCheckInStore>;
 
 const selection: DaySelection = {
@@ -78,7 +85,7 @@ const commandResult = (
 });
 
 const harness = (
-  overrides: Partial<CheckInClient> = {},
+  overrides: Partial<CreationClient> = {},
   selected = selection
 ) => {
   let view = emptyView(selected);
@@ -91,7 +98,7 @@ const harness = (
   const signals: (AbortSignal | undefined)[] = [];
   const operations: string[] = [];
 
-  const client: CheckInClient = {
+  const client: CreationClient = {
     day: () => Promise.resolve(view),
     result: () => Promise.reject(new AccountApiError("NOT_FOUND", 404)),
     submit: (command) => {
@@ -119,6 +126,7 @@ const harness = (
         return client.result(requestId, signal);
       },
       submit: (command, signal) => {
+        assert.ok(command.kind === "create_check_in");
         submitted.push(command);
         signals.push(signal);
         operations.push("submit");

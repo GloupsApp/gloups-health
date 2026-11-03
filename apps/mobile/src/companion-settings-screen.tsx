@@ -43,8 +43,9 @@ const StorageExplanation = () => (
     </Text>
     <Text style={styles.detail}>
       Withdrawing permission does not erase existing records. It stops new
-      storage and hides retained records. Removal is a separate choice and is
-      not performed by this setting.
+      storage and edits, and hides retained records. To remove a check-in,
+      return to Today, select its day and choose Remove check-in. Removal
+      remains available while storage is off.
     </Text>
   </>
 );

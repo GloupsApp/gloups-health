@@ -56,7 +56,29 @@ export interface CreateCheckInCommand {
   readonly note?: string;
 }
 
-export type CompanionCommand = SettingsCommand | CreateCheckInCommand;
+export interface EditCheckInCommand {
+  readonly kind: "edit_check_in";
+  readonly requestId: string;
+  readonly expectedSettingsRevision: number;
+  readonly expectedDayRevision: number;
+  readonly calendarDate: string;
+  readonly energy: CheckInRating;
+  readonly mood: CheckInRating;
+  readonly note?: string;
+}
+
+export interface DeleteCheckInCommand {
+  readonly kind: "delete_check_in";
+  readonly requestId: string;
+  readonly expectedDayRevision: number;
+  readonly calendarDate: string;
+}
+
+export type CompanionCommand =
+  | SettingsCommand
+  | CreateCheckInCommand
+  | EditCheckInCommand
+  | DeleteCheckInCommand;
 
 export interface StoredDay {
   readonly date: string;
@@ -112,7 +134,10 @@ export type CommandReceipt = {
   readonly revision: number;
 } & (
   | { readonly kind: "settings" }
-  | { readonly kind: "create_check_in"; readonly date: string }
+  | {
+      readonly kind: "create_check_in" | "edit_check_in" | "delete_check_in";
+      readonly date: string;
+    }
 );
 
 export interface SettingsCommandResult {

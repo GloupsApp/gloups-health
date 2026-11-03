@@ -163,9 +163,29 @@ const createCheckInCommandSchema = z
     }
   });
 
+const editCheckInCommandSchema = z.strictObject({
+  calendarDate: z.iso.date(),
+  energy: checkInFields.energy,
+  expectedDayRevision: revisionSchema,
+  expectedSettingsRevision: revisionSchema,
+  kind: z.literal("edit_check_in"),
+  mood: checkInFields.mood,
+  note: checkInFields.note,
+  requestId: z.uuid(),
+});
+
+const deleteCheckInCommandSchema = z.strictObject({
+  calendarDate: z.iso.date(),
+  expectedDayRevision: revisionSchema,
+  kind: z.literal("delete_check_in"),
+  requestId: z.uuid(),
+});
+
 export const companionCommandSchema = z.discriminatedUnion("kind", [
   settingsCommandSchema,
   createCheckInCommandSchema,
+  editCheckInCommandSchema,
+  deleteCheckInCommandSchema,
 ]);
 
 export const checkInSchema = z.strictObject({

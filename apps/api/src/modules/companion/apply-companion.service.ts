@@ -5,6 +5,8 @@ import type {
   CommandResult,
   CompanionSettings,
   CreateCheckInCommand,
+  DeleteCheckInCommand,
+  EditCheckInCommand,
   SettingsCommand,
 } from "@companion/companion";
 import { CompanionError } from "@companion/companion-error";
@@ -50,6 +52,26 @@ export class ApplyCompanionService {
           input.energy,
           input.mood,
           input.note ?? null,
+        ]);
+      }
+
+      case "edit_check_in": {
+        return JSON.stringify([
+          input.kind,
+          input.expectedSettingsRevision,
+          input.expectedDayRevision,
+          input.calendarDate,
+          input.energy,
+          input.mood,
+          input.note ?? null,
+        ]);
+      }
+
+      case "delete_check_in": {
+        return JSON.stringify([
+          input.kind,
+          input.expectedDayRevision,
+          input.calendarDate,
         ]);
       }
 
@@ -136,6 +158,90 @@ export class ApplyCompanionService {
     };
   }
 
+  private async edit(
+    input: EditCheckInCommand,
+    current: CompanionSettings,
+    mutation: CompanionMutation
+  ): Promise<CommandResult> {
+    if (!current.storage?.granted) {
+      throw new CompanionError("STORAGE_REQUIRED");
+    }
+
+    const previous = await mutation.day(input.calendarDate);
+
+    if (
+      previous.revision !== input.expectedDayRevision ||
+      previous.checkIn === null
+    ) {
+      throw new CompanionError("REVISION_CONFLICT");
+    }
+
+    const checkIn = {
+      energy: input.energy,
+      mood: input.mood,
+      observedAt: previous.checkIn.observedAt,
+      recordedAt: previous.checkIn.recordedAt,
+      timeZone: previous.checkIn.timeZone,
+      updatedAt: this.now().toISOString(),
+    };
+
+    const day = {
+      checkIn:
+        input.note === undefined ? checkIn : { ...checkIn, note: input.note },
+      date: input.calendarDate,
+      revision: previous.revision + 1,
+    };
+
+    await mutation.saveDay(day);
+
+    return {
+      appliedRevision: day.revision,
+      day: visibleDay(current, day),
+      requestId: input.requestId,
+      settings: current,
+    };
+  }
+
+  private static async remove(
+    input: DeleteCheckInCommand,
+    current: CompanionSettings,
+    mutation: CompanionMutation
+  ): Promise<CommandResult> {
+    const previous = await mutation.day(input.calendarDate);
+
+    if (previous.revision !== input.expectedDayRevision) {
+      throw new CompanionError("REVISION_CONFLICT");
+    }
+
+    if (previous.revision === 0) {
+      throw new CompanionError("NOT_FOUND");
+    }
+
+    if (previous.checkIn === null) {
+      return {
+        appliedRevision: previous.revision,
+        day: visibleDay(current, previous),
+        requestId: input.requestId,
+        settings: current,
+      };
+    }
+
+    const day = {
+      checkIn: null,
+      date: input.calendarDate,
+      revision: previous.revision + 1,
+    };
+
+    await mutation.saveDay(day);
+
+    return {
+      appliedRevision: day.revision,
+      day: visibleDay(current, day),
+      requestId: input.requestId,
+      settings: current,
+    };
+  }
+
   execute({ owner, input }: ApplyCompanionCommand): Promise<CommandResult> {
     const digest = this.fingerprint(ApplyCompanionService.canonical(input));
 
@@ -164,7 +270,10 @@ export class ApplyCompanionService {
         };
       }
 
-      if (current.revision !== input.expectedSettingsRevision) {
+      if (
+        input.kind !== "delete_check_in" &&
+        current.revision !== input.expectedSettingsRevision
+      ) {
         throw new CompanionError("REVISION_CONFLICT");
       }
 
@@ -173,24 +282,21 @@ export class ApplyCompanionService {
       switch (input.kind) {
         case "settings": {
           result = await this.settings(input, current, mutation);
-          await mutation.saveReceipt({
-            digest,
-            kind: input.kind,
-            requestId: input.requestId,
-            revision: result.appliedRevision,
-          });
           break;
         }
 
         case "create_check_in": {
           result = await this.create(input, current, mutation);
-          await mutation.saveReceipt({
-            date: input.calendarDate,
-            digest,
-            kind: input.kind,
-            requestId: input.requestId,
-            revision: result.appliedRevision,
-          });
+          break;
+        }
+
+        case "edit_check_in": {
+          result = await this.edit(input, current, mutation);
+          break;
+        }
+
+        case "delete_check_in": {
+          result = await ApplyCompanionService.remove(input, current, mutation);
           break;
         }
 
@@ -200,6 +306,18 @@ export class ApplyCompanionService {
           return exhaustive;
         }
       }
+
+      const receiptValues = {
+        digest,
+        requestId: input.requestId,
+        revision: result.appliedRevision,
+      };
+
+      await mutation.saveReceipt(
+        input.kind === "settings"
+          ? { ...receiptValues, kind: input.kind }
+          : { ...receiptValues, date: input.calendarDate, kind: input.kind }
+      );
 
       return result;
     });
