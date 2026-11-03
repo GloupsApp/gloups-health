@@ -1,44 +1,34 @@
 import "./hero-video";
 
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-const revealElements = document.querySelectorAll<HTMLElement>(".reveal");
 
-const revealObserver = new IntersectionObserver(
-  (entries, observer) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("is-visible");
-        observer.unobserve(entry.target);
-      }
-    }
-  },
-  { rootMargin: "0px 0px -6% 0px", threshold: 0.12 }
+const desktopPreview = window.matchMedia(
+  "(min-width: 768px) and (min-height: 620px)"
 );
-
-for (const element of revealElements) {
-  revealObserver.observe(element);
-}
-
-document.documentElement.classList.add("has-motion");
 
 const header = document.querySelector<HTMLElement>(".site-header");
 const heroTrack = document.querySelector<HTMLElement>(".hero-track");
-const hero = document.querySelector<HTMLElement>(".hero");
 const featureTrack = document.querySelector<HTMLElement>(".feature-track");
-const pause = document.querySelector<HTMLElement>(".pause-section");
+const featureStack = featureTrack?.querySelector<HTMLElement>(".feature-stack");
+const chapterCount = featureStack?.children.length ?? 0;
+const collage = document.querySelector<HTMLElement>(".pause-section");
+const habitCount = collage?.querySelector<HTMLElement>("[data-habit-count]");
 const preview = document.querySelector<HTMLElement>(".preview-track");
-const closing = document.querySelector<HTMLElement>(".closing-section");
-
-const chapterCount =
-  featureTrack?.querySelectorAll(".feature-chapter").length ?? 0;
-
 const previewCount = preview?.querySelectorAll(".preview-card").length ?? 0;
-let framePending = false;
+const closing = document.querySelector<HTMLElement>(".closing-section");
 
 const clampProgress = (progress: number) => Math.min(Math.max(progress, 0), 1);
 
-const trackProgress = (bounds: DOMRect, viewport: number) =>
-  clampProgress(-bounds.top / Math.max(bounds.height - viewport, 1));
+const pinnedProgress = (bounds: DOMRect, frameHeight: number, inset = 0) =>
+  clampProgress(
+    (inset - bounds.top) / Math.max(bounds.height - frameHeight, 1)
+  );
+
+const setProgress = (element: HTMLElement, property: string, value: number) => {
+  element.style.setProperty(property, value.toFixed(3));
+};
+
+let framePending = false;
 
 const updateScroll = () => {
   framePending = false;
@@ -49,52 +39,55 @@ const updateScroll = () => {
   }
 
   const viewport = window.innerHeight;
-  const heroBounds = heroTrack?.getBoundingClientRect();
-  const heroHeight = hero?.offsetHeight;
-  const featureBounds = featureTrack?.getBoundingClientRect();
-  const pauseBounds = pause?.getBoundingClientRect();
+  const collageBounds = collage?.getBoundingClientRect();
   const previewBounds = preview?.getBoundingClientRect();
   const closingBounds = closing?.getBoundingClientRect();
 
-  if (heroTrack && heroBounds && heroHeight) {
-    heroTrack.style.setProperty(
+  if (featureTrack && featureStack) {
+    const bounds = featureTrack.getBoundingClientRect();
+
+    const inset =
+      Number(getComputedStyle(featureStack).top.replace(/px$/u, "")) || 0;
+
+    const progress = pinnedProgress(bounds, featureStack.offsetHeight, inset);
+    setProgress(featureTrack, "--feature-progress", progress);
+  }
+
+  if (heroTrack) {
+    setProgress(
+      heroTrack,
       "--hero-progress",
-      clampProgress(-heroBounds.top / (heroHeight * 0.9)).toFixed(3)
+      clampProgress(window.scrollY / (viewport * 0.45))
     );
   }
 
-  if (featureTrack && featureBounds) {
-    const chapter = (-featureBounds.top / viewport - 0.18) / 0.72;
-    featureTrack.style.setProperty(
-      "--chapter-progress",
-      Math.min(Math.max(chapter, 0), chapterCount - 1).toFixed(3)
+  if (collage && collageBounds && habitCount) {
+    const progress = pinnedProgress(collageBounds, viewport);
+    setProgress(collage, "--drift-progress", progress);
+    habitCount.textContent = String(
+      Math.round(clampProgress(progress / 0.62) * chapterCount)
     );
   }
 
-  if (pause && pauseBounds) {
-    pause.style.setProperty(
-      "--drift-progress",
-      trackProgress(pauseBounds, viewport).toFixed(3)
-    );
-  }
+  if (preview && previewBounds && desktopPreview.matches) {
+    const progress = pinnedProgress(previewBounds, viewport);
 
-  if (preview && previewBounds) {
     const position =
-      trackProgress(previewBounds, viewport) * (previewCount + 1) - 1;
+      clampProgress((progress - 0.26) / 0.68) * (previewCount + 1.2) - 1.1;
 
-    preview.style.setProperty(
-      "--preview-position",
-      Math.min(position, previewCount - 1).toFixed(3)
+    setProgress(preview, "--preview-position", position);
+    setProgress(
+      preview,
+      "--pattern-progress",
+      0.2 + clampProgress(progress / 0.28) * 0.8
     );
   }
 
   if (closing && closingBounds) {
-    closing.style.setProperty(
-      "--closing-progress",
-      clampProgress(
-        (viewport - closingBounds.top) / (viewport + closingBounds.height)
-      ).toFixed(3)
-    );
+    const progress =
+      (viewport - closingBounds.top) / (viewport + closingBounds.height);
+
+    setProgress(closing, "--closing-progress", clampProgress(progress));
   }
 };
 
@@ -104,6 +97,8 @@ const scheduleScrollUpdate = () => {
     window.requestAnimationFrame(updateScroll);
   }
 };
+
+document.documentElement.classList.add("has-motion");
 
 window.addEventListener("scroll", scheduleScrollUpdate, { passive: true });
 
@@ -118,16 +113,16 @@ updateScroll();
 const mobileNavigation =
   document.querySelector<HTMLElement>(".mobile-navigation");
 
-const menu = document.querySelector<HTMLDetailsElement>(".mobile-menu");
+const menu =
+  mobileNavigation?.querySelector<HTMLDetailsElement>(".mobile-menu");
 
 if (mobileNavigation && menu) {
   mobileNavigation.addEventListener("click", (event) => {
-    const { target } = event;
-
-    if (target instanceof Element && target.closest("a")) {
+    if (event.target instanceof Element && event.target.closest("a")) {
       menu.open = false;
     }
   });
+
   mobileNavigation.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && menu.open) {
       menu.open = false;

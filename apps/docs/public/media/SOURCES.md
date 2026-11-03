@@ -39,10 +39,19 @@ captures and do not establish public release or download availability.
 
 ## Photo credits
 
-| Asset                    | Photographer | Source                                                    |
-| ------------------------ | ------------ | --------------------------------------------------------- |
-| [water.jpg](water.jpg)   | Lee Jeffs    | [Unsplash photo](https://unsplash.com/photos/60wCqYf7Fg8) |
-| [meadow.jpg](meadow.jpg) | MAK          | [Unsplash photo](https://unsplash.com/photos/1dcIERAjqkU) |
+| Asset                      | Photographer | Source                                                    |
+| -------------------------- | ------------ | --------------------------------------------------------- |
+| [water.jpg](water.jpg)     | Lee Jeffs    | [Unsplash photo](https://unsplash.com/photos/60wCqYf7Fg8) |
+| [meadow.jpg](meadow.jpg)   | MAK          | [Unsplash photo](https://unsplash.com/photos/1dcIERAjqkU) |
+| [poppies.jpg](poppies.jpg) | Jason Leung  | [Unsplash photo](https://unsplash.com/photos/elapTGqojWs) |
+| [salad.jpg](salad.jpg)     | Anna Pelzer  | [Unsplash photo](https://unsplash.com/photos/IGfIGP5ONV0) |
+
+## Fonts
+
+[DM Sans](https://github.com/google/fonts/tree/main/ofl/dmsans) and
+[Source Serif 4](https://github.com/google/fonts/tree/main/ofl/sourceserif4)
+are served locally under the SIL Open Font License. The notices are
+[DM Sans OFL](fonts/dmsans-OFL.txt) and [Source Serif 4 OFL](fonts/sourceserif4-OFL.txt).
 
 ## Hero video
 

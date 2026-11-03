@@ -1,78 +1,40 @@
 ---
+import type { ProductChapters } from "../data/landing";
+import SampleCard from "./sample-card.astro";
+
 interface Props {
-  chapterCount: number;
+  chapters: ProductChapters;
 }
 
-const { chapterCount } = Astro.props;
+const { chapters } = Astro.props;
 ---
 
-<section class="pause-section section-space" aria-labelledby="pause-title">
+<section class="pause-section" aria-labelledby="pause-title">
   <div class="pause-composition">
-    <div class="collage-piece collage-meal" aria-hidden="true">
-      <img
-        src="/media/meadow.jpg"
-        width="1800"
-        height="2700"
-        alt=""
-        loading="lazy"
-      />
-      <div class="collage-note">
-        <span class="status-dot"></span>
-        <div>
-          <strong>Lunch, remembered.</strong>
-          <span>Sample food log</span>
-        </div>
-      </div>
+    <div class="collage-piece collage-meadow" aria-hidden="true">
+      <img src="/media/meadow.jpg" width="1800" height="2700" alt="" loading="lazy" />
     </div>
     <div class="collage-piece collage-water" aria-hidden="true">
-      <img
-        src="/media/water.jpg"
-        width="1600"
-        height="1067"
-        alt=""
-        loading="lazy"
-      />
-      <div class="collage-note">
-        <span class="status-dot"></span>
-        <div>
-          <strong>250 mL</strong>
-          <span>Sample water entry</span>
-        </div>
-      </div>
+      <img src="/media/water.jpg" width="1600" height="1067" alt="" loading="lazy" />
     </div>
+    <div class="collage-piece collage-meal" aria-hidden="true">
+      <img src="/media/salad.jpg" width="1300" height="867" alt="" loading="lazy" />
+    </div>
+    {chapters.map((chapter) => (
+      <div class="collage-note" data-scene={chapter.id}>
+        <SampleCard chapter={chapter} />
+      </div>
+    ))}
     <div class="pause-copy">
-      <p class="pause-count">
-        <strong>{chapterCount}</strong>
-        ways to check in
-      </p>
+      <div class="pause-stat" aria-hidden="true">
+        <strong data-habit-count>{chapters.length}</strong>
+        <p class="display-type">ways to check in<br />with yourself</p>
+      </div>
       <h2 id="pause-title">
         Life’s a little messy.
         <br />
-        Your habits can
-        <br />
-        still feel simple.
+        Your habits can feel simple.
       </h2>
     </div>
-    <div class="collage-piece collage-gloop" aria-hidden="true">
-      <div class="collage-note">
-        <img src="/media/gloup.svg" width="25" height="23" alt="" />
-        <div>
-          <strong>What’s on your mind?</strong>
-          <span>Meet Gloop</span>
-        </div>
-      </div>
-    </div>
-    <div class="collage-piece collage-light" aria-hidden="true">
-      <img
-        src="/media/hero-water-poster.jpg"
-        width="1600"
-        height="900"
-        alt=""
-        loading="lazy"
-      />
-    </div>
-    <span class="pause-spark" aria-hidden="true">
-      ✳
-    </span>
   </div>
 </section>

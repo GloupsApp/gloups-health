@@ -1,0 +1,30 @@
+---
+interface Props {
+  placement: "hero" | "closing";
+}
+
+const { placement } = Astro.props;
+---
+
+<form
+  class:list={["glass-invitation", `${placement}-invitation`]}
+  action="mailto:contact@gloups.app?subject=Gloups%20early%20access"
+  method="post"
+  enctype="text/plain"
+>
+  <label class="visually-hidden" for={`${placement}-email`}>
+    Your email address
+  </label>
+  <input
+    type="email"
+    id={`${placement}-email`}
+    name="Reply email"
+    autocomplete="email"
+    placeholder="Your email"
+    required
+  />
+  <button class="button button-light" type="submit">
+    Get in touch
+    <span class="visually-hidden"> in your email app</span>
+  </button>
+</form>

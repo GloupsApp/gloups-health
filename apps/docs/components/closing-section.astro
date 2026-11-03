@@ -1,40 +1,25 @@
-<section class="closing-section" aria-labelledby="closing-title">
-  <img
-    class="closing-photo"
-    src="/media/meadow.jpg"
-    alt="Sunlight falling through the grass of a quiet meadow"
-    width="1800"
-    height="2700"
-    loading="lazy"
-  />
-  <div class="closing-shade"></div>
-  <div class="closing-content reveal">
-    <img src="/media/gloup.svg" width="56" height="52" alt="" loading="lazy" />
-    <p class="eyebrow">GROWING, A LITTLE EVERY DAY.</p>
-    <h2 id="closing-title">
-      Good things
-      <br />
-      start small.
-    </h2>
-    <p>
-      We’re building Gloups with everyday life in mind.
-      <br />
-      Come help shape what’s next.
-    </p>
-    <div class="glass-invitation closing-invitation">
-      <span>In development</span>
-      <a
-        class="button button-light"
-        href="https://gloups.canny.io"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        View roadmap
-        <span class="circle-plus" aria-hidden="true">
-          +
-        </span>
-      </a>
+---
+import ContactInvitation from "./contact-invitation.astro";
+---
+
+<section class="closing-section" id="contact" aria-labelledby="closing-title">
+  <div class="closing-frame">
+    <img
+      class="closing-photo"
+      src="/media/poppies.jpg"
+      alt=""
+      width="1900"
+      height="2850"
+      loading="lazy"
+    />
+    <div class="closing-content">
+      <img src="/media/gloup.svg" width="112" height="104" alt="" loading="lazy" />
+      <h2 id="closing-title">
+        Good things
+        <br />
+        start small.
+      </h2>
+      <ContactInvitation placement="closing" />
     </div>
   </div>
-  <span class="closing-note">YOUR EVERYDAY HEALTH COACH, IN THE MAKING.</span>
 </section>
