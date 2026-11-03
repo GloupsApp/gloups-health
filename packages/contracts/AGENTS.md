@@ -1,32 +1,21 @@
 # Contracts
 
-`src/index.ts` owns runtime Zod schemas and the shared password policy.
-`src/client.ts` owns the account client boundary. `tools/generate.ts` derives
-OpenAPI and the Hey API SDK from the authored contract.
+Edit Zod schemas and the shared password policy in [`src/index.ts`](src/index.ts).
+Keep account and Companion feature clients in [`src/client.ts`](src/client.ts).
+Run `bun run contracts:generate` after schema changes and commit the generated
+OpenAPI and Hey API SDK. Edit [the generator](tools/generate.ts) for generation
+changes. Keep compiled output ignored.
 
-## Generation and boundaries
+- Use `@gloups/contracts` for schemas and `@gloups/contracts/client` for the
+  client. Keep generator and SDK implementation paths private.
+- Validate every success and error response at the wrapper boundary,
+  including empty or 204 responses. Preserve request IDs for correlation.
+- Send the calling Expo client's session cookie with `credentials: "omit"`.
+  Keep account and Companion retirement behavior in the consuming app.
+- Keep generated code in its own compiler project. Limit the
+  `exactOptionalPropertyTypes` exception to that project.
 
-- Edit the schemas/generator, then regenerate `generated/openapi.json` and
-  `generated/client/`; commit the resulting artifacts. Do not hand-edit them.
-- `dist/` and `generated/dist/` are compiler output.
-- Preserve runtime validation of every successful and error response in the
-  owned wrapper, including empty/204 results that generated validators may skip.
-- Session cookies come from the caller's Better Auth Expo client with
-  `credentials: "omit"`; the wrapper must not rely on a platform cookie jar.
-- Keep generated runtime code in its own compiler project. Its
-  `exactOptionalPropertyTypes` exception does not apply to authored code.
-- Keep the root schema export and `@gloups/contracts/client` export usable by
-  consumers; do not expose generator or generated implementation paths.
-
-## Commands and verification
-
-Run from the repository root:
-
-- `bun run contracts:generate` regenerates checked-in OpenAPI and SDK artifacts.
-- `bun run contracts:check` regenerates and checks for unstaged artifact drift.
-- `bun run contracts:build` checks and compiles the package.
-- `bun run typecheck` checks consumers against changed contracts.
-
-For API contract or client behavior changes, run `bun run test:api`; changes to
-native session handling also need `bun run test:mobile:unit` and the relevant
-native acceptance journeys. See root [verification](../../README.md#verify).
+Run `bun run contracts:build`, `bun run typecheck`, and
+`bun run contracts:check` on a clean artifact diff. Verify API behavior with
+`bun run test:api` and native client behavior with `bun run test:mobile:unit`
+and the relevant [device journeys](../../e2e/AGENTS.md).

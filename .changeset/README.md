@@ -1,9 +1,13 @@
 # Changesets
 
-Use `bun run changeset` for a meaningful change to a shared package. Select the affected packages and write the user-visible change. Configuration packages and UI use the same workflow as contracts.
+Run `bun run changeset` for a meaningful shared-package change. Select
+the affected packages and describe what changes for consumers. Use the
+issue and your change as the source.
 
-`bun run changeset:status` reads the pending release plan. `bun run version-packages` consumes that plan, updates versions/changelogs and internal dependency ranges, and should be committed as a separate version change. Reinstall with the pinned Bun version after changing package manifests. Keep `workspace:*` for internal dependencies.
+Run `bun run changeset:status` to inspect the pending plan. When preparing
+a release, run `bun run version-packages` to update versions, changelogs, and
+internal dependency ranges. Reinstall with the pinned Bun version and
+commit version changes separately. Keep internal dependencies on `workspace:*`.
 
-All Gloups workspaces are currently private. The configuration versions private packages and does not create Git tags for them. This repository has no npm publishing workflow; adding a release entry does not publish code or require registry credentials.
-
-Do not use comparison flags or read Git history to reconstruct changes. Write the Changeset from the issue, current files, and the change being implemented.
+All workspaces are private. The release workflow versions packages without
+publishing to npm or creating Git tags for them.
