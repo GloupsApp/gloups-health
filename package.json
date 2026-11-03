@@ -58,7 +58,7 @@
     "test:mobile:android": "node tools/run-mobile.ts android",
     "lint:frameworks": "eslint apps/mobile/src apps/mobile/.rnstorybook packages/observability/mobile packages/ui/src --max-warnings 0",
     "ui:test:web": "vp run @gloups/ui#check-web",
-    "test:mobile:unit": "vp run @gloups/observability#check-unit && vp run @gloups/mobile#check-unit",
+    "test:mobile:unit": "vp run @gloups/observability#check-unit && vp run @gloups/mobile#check-unit && node --test e2e/mobile/native-buttons.test.ts",
     "test:companion:fixtures": "bun tools/report-companion-fixtures.ts",
     "test:providers:ios": "bun run api:build && bun run --filter @gloups/api build:tests && bun --tsconfig-override tsconfig.paths.json tools/run-provider-mobile.ts ios",
     "test:providers:android": "bun run api:build && bun run --filter @gloups/api build:tests && bun --tsconfig-override tsconfig.paths.json tools/run-provider-mobile.ts android"
