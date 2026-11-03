@@ -322,14 +322,17 @@ export type {
 } from "./apple-health";
 
 export {
+  appleHealthAnchorSchema,
   appleHealthBatchSchema,
   appleHealthConnectionChangeSchema,
   appleHealthConnectionSchema,
   appleHealthConnectionViewSchema,
+  appleHealthStatusViewSchema,
 } from "./apple-health-sync";
 
 export type {
   AppleHealthBatch,
   AppleHealthConnectionChange,
   AppleHealthConnectionView,
+  AppleHealthStatusView,
 } from "./apple-health-sync";

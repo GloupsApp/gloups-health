@@ -4,6 +4,7 @@ import {
   appleHealthConnectionViewSchema,
   appleHealthMovementViewSchema,
   appleHealthSleepViewSchema,
+  appleHealthStatusViewSchema,
   companionCommandResultSchema,
   companionDayViewSchema,
   companionSettingsSchema,
@@ -23,6 +24,7 @@ import {
   getAppleHealthConnection,
   getAppleHealthMovement,
   getAppleHealthSleep,
+  getAppleHealthStatus,
   getCompanionCommand,
   getCompanionDay,
   getCompanionSettings,
@@ -232,6 +234,17 @@ export const createAppleHealthClient = (
       checkCompanionError(result.error, result.response);
 
       return appleHealthSleepViewSchema.parse(result.data);
+    },
+    async status(signal: AbortSignal) {
+      const result = await getAppleHealthStatus({
+        client,
+        headers: { Cookie: await cookie() },
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthStatusViewSchema.parse(result.data);
     },
     async sync(body: AppleHealthBatch, signal: AbortSignal) {
       const result = await syncAppleHealth({

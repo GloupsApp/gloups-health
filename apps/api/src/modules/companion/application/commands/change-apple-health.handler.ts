@@ -63,8 +63,10 @@ export class ChangeAppleHealthHandler implements ICommandHandler<ChangeAppleHeal
       const { input } = change;
       requireStoragePermission(settings, input.expectedSettingsRevision);
 
-      if (input.replaceSince !== null) {
-        const replacement = Date.parse(input.replaceSince);
+      const { operation, stream } = input;
+
+      if (operation.kind === "replace_window") {
+        const replacement = Date.parse(operation.since);
 
         if (
           replacement < Date.parse(since) - 5 * 60 * 1000 ||
@@ -74,20 +76,14 @@ export class ChangeAppleHealthHandler implements ICommandHandler<ChangeAppleHeal
         }
       }
 
-      const next = advanceHealthCursor(
-        current,
-        input,
-        now.toISOString(),
-        input.added.length + input.removed.length > 0
-      );
-
-      const after = next.cursors.find(({ stream }) => stream === input.stream);
+      const next = advanceHealthCursor(current, input, now.toISOString());
+      const after = next.cursors.find((cursor) => cursor.stream === stream);
       const cutoff = Date.parse(after?.since ?? next.since);
 
       if (
-        input.added.some((sample) => {
+        operation.added.some((sample) => {
           const boundary = Date.parse(
-            input.stream === "workout" ? sample.startsAt : sample.endsAt
+            stream === "workout" ? sample.startsAt : sample.endsAt
           );
 
           return (

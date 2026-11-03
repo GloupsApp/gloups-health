@@ -312,6 +312,44 @@ export const zAppleHealthSleepView = z.union([
     })
 ]);
 
+export const zAppleHealthStatusView = z.union([
+    z.object({
+        state: z.literal('unavailable')
+    }),
+    z.object({
+        connection: z.union([
+            z.object({
+                generation: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+                phase: z.literal('disconnected')
+            }),
+            z.object({
+                cursors: z.array(z.object({
+                    anchor: z.string().min(1).max(8192).regex(/^[\w+\/=-]+$/),
+                    importedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+                    readable: z.boolean(),
+                    revision: z.int().gte(0).lte(2147483646),
+                    since: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+                    stream: z.enum([
+                        'active_energy',
+                        'exercise',
+                        'sleep',
+                        'steps',
+                        'workout'
+                    ])
+                })).max(5),
+                deviceId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+                generation: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+                phase: z.enum(['active', 'paused']),
+                since: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+            })
+        ]).nullable(),
+        settingsRevision: z.int().gte(0).lte(2147483646),
+        state: z.literal('available'),
+        storageGranted: z.boolean(),
+        lastImportedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable()
+    })
+]);
+
 export const zCompanionCommand = z.union([
     z.object({
         expectedSettingsRevision: z.int().gte(0).lte(2147483647),
@@ -621,6 +659,11 @@ export const zGetAppleHealthSleepPath = z.object({
  * Latest imported sleep
  */
 export const zGetAppleHealthSleepResponse = zAppleHealthSleepView;
+
+/**
+ * Apple Health connection and most recent record import
+ */
+export const zGetAppleHealthStatusResponse = zAppleHealthStatusView;
 
 export const zSyncAppleHealthBody = zAppleHealthBatch;
 

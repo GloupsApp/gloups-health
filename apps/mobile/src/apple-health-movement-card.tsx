@@ -1,6 +1,5 @@
 import type { AppleHealthMovementView } from "@gloups/contracts";
 import { GloupsCard, gloupsThemes } from "@gloups/ui";
-import { useMemo } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -10,9 +9,7 @@ import {
 } from "react-native";
 
 import { appleHealth } from "./apple-health";
-import type { DaySelection } from "./day-selection";
-import { useAppleHealthImport } from "./use-apple-health-import";
-import type { AppleHealthImportOperations } from "./use-apple-health-import";
+import type { AppleHealthCardState } from "./today-apple-health-store";
 
 type ReadyView = Extract<AppleHealthMovementView, { state: "ready" }>;
 
@@ -100,27 +97,10 @@ const statusText = (
 };
 
 export const AppleHealthMovementCard = ({
-  accountId,
-  onAuthenticationRequired,
-  selection,
+  state: { busy, connectionNotice, failed, importing, onAction, view },
 }: {
-  accountId: string;
-  onAuthenticationRequired: () => void;
-  selection: DaySelection;
+  state: AppleHealthCardState<AppleHealthMovementView>;
 }) => {
-  const operations = useMemo<
-    AppleHealthImportOperations<AppleHealthMovementView>
-  >(
-    () => ({
-      read: ({ client, signal }) => client.movement(selection, signal),
-      streams: ["steps", "active_energy", "exercise"],
-    }),
-    [selection]
-  );
-
-  const { connectionNotice, failed, importing, run, view } =
-    useAppleHealthImport(accountId, onAuthenticationRequired, operations);
-
   const theme = gloupsThemes[useColorScheme() ?? "light"];
   const ready = view?.state === "ready" ? view : null;
   const status = connectionNotice ?? statusText(view, importing, failed);
@@ -155,8 +135,9 @@ export const AppleHealthMovementCard = ({
         (canImport || canRetryRead) && (
           <Pressable
             accessibilityRole="button"
+            disabled={busy}
             onPress={() => {
-              void run(canImport ? "import" : "read");
+              onAction(canImport ? "import" : "read");
             }}
             style={styles.action}
           >

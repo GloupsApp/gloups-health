@@ -242,6 +242,32 @@ export type AppleHealthSleepView = {
     state: 'ready';
 };
 
+export type AppleHealthStatusView = {
+    state: 'unavailable';
+} | {
+    connection: {
+        generation: string;
+        phase: 'disconnected';
+    } | {
+        cursors: Array<{
+            anchor: string;
+            importedAt: string;
+            readable: boolean;
+            revision: number;
+            since: string;
+            stream: 'active_energy' | 'exercise' | 'sleep' | 'steps' | 'workout';
+        }>;
+        deviceId: string;
+        generation: string;
+        phase: 'active' | 'paused';
+        since: string;
+    } | null;
+    settingsRevision: number;
+    state: 'available';
+    storageGranted: boolean;
+    lastImportedAt: string | null;
+};
+
 export type CompanionCommand = {
     expectedSettingsRevision: number;
     focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
@@ -559,6 +585,43 @@ export type GetAppleHealthSleepResponses = {
 };
 
 export type GetAppleHealthSleepResponse = GetAppleHealthSleepResponses[keyof GetAppleHealthSleepResponses];
+
+export type GetAppleHealthStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/companion/apple-health/status';
+};
+
+export type GetAppleHealthStatusErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetAppleHealthStatusError = GetAppleHealthStatusErrors[keyof GetAppleHealthStatusErrors];
+
+export type GetAppleHealthStatusResponses = {
+    /**
+     * Apple Health connection and most recent record import
+     */
+    200: AppleHealthStatusView;
+};
+
+export type GetAppleHealthStatusResponse = GetAppleHealthStatusResponses[keyof GetAppleHealthStatusResponses];
 
 export type SyncAppleHealthData = {
     body: AppleHealthBatch;
