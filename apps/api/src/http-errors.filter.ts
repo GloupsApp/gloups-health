@@ -48,6 +48,12 @@ const normalizeHttpError = (
         break;
       }
 
+      case "STORAGE_REQUIRED": {
+        ({ code } = cause);
+        status = 403;
+        break;
+      }
+
       case "COMMAND_CONFLICT":
       case "REVISION_CONFLICT": {
         ({ code } = cause);

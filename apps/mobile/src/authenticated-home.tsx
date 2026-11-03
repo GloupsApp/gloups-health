@@ -48,7 +48,11 @@ export const AuthenticatedHome = ({
     case "today": {
       content = (
         <>
-          <TodayScreen onSelect={onSelect} selection={selection} />
+          <TodayScreen
+            onAuthenticationRequired={onRefresh}
+            onSelect={onSelect}
+            selection={selection}
+          />
           {settings.state.kind === "ready" &&
             settings.state.settings.storage === null && (
               <Text>

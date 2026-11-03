@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { buttonLabel } from "./button-label";
+import { CheckInSection } from "./check-in-section";
 import { dayLabel, localDay, moveDay, sameDay } from "./day-selection";
 import type { DaySelection } from "./day-selection";
 
@@ -13,10 +14,6 @@ const domains = [
     label: "Movement",
   },
   { description: "No meal data is available for this day.", label: "Meals" },
-  {
-    description: "No check-in is available for this day.",
-    label: "How you feel",
-  },
 ] as const;
 
 const styles = StyleSheet.create({
@@ -37,22 +34,23 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 20, fontWeight: "600" },
 });
 
+const currentInstant = () => new Date();
+
 export const TodayScreen = ({
   selection,
   onSelect,
+  onAuthenticationRequired,
 }: {
   selection: DaySelection;
   onSelect: (selection: DaySelection) => void;
+  onAuthenticationRequired: () => void;
 }) => {
-  const [today, setToday] = useState(localDay);
+  const [now, setNow] = useState(currentInstant);
+  const today = localDay(now);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setToday((current) => {
-        const next = localDay();
-
-        return sameDay(current, next) ? current : next;
-      });
+      setNow(currentInstant());
     }, 30_000);
 
     return () => clearInterval(timer);
@@ -111,6 +109,12 @@ export const TodayScreen = ({
           <Text style={styles.detail}>{domain.description}</Text>
         </View>
       ))}
+      <CheckInSection
+        key={`${selection.date}:${selection.timeZone}`}
+        onAuthenticationRequired={onAuthenticationRequired}
+        selection={selection}
+        today={localDay(now, selection.timeZone)}
+      />
     </View>
   );
 };

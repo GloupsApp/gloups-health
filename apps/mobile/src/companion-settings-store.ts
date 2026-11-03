@@ -3,6 +3,8 @@ import type { CompanionCommand, CompanionSettings } from "@gloups/contracts";
 import { AccountApiError } from "@gloups/contracts/client";
 import type { CompanionClient } from "@gloups/contracts/client";
 
+type SettingsCommand = Extract<CompanionCommand, { kind: "settings" }>;
+
 type Focus = CompanionSettings["focus"];
 
 interface SettingsDraft {
@@ -12,7 +14,7 @@ interface SettingsDraft {
 
 interface PendingSettings {
   settings: CompanionSettings;
-  command: CompanionCommand;
+  command: SettingsCommand;
 }
 
 export type CompanionSettingsState =
@@ -44,7 +46,12 @@ export const createCompanionSettingsStore = ({
   newRequestId,
   onAuthenticationRequired,
 }: {
-  client: Pick<CompanionClient, "settings" | "submit" | "result">;
+  client: Pick<CompanionClient, "settings" | "result"> & {
+    submit: (
+      command: SettingsCommand,
+      signal?: AbortSignal
+    ) => ReturnType<CompanionClient["submit"]>;
+  };
   newRequestId: () => string;
   onAuthenticationRequired: () => void;
 }) => {

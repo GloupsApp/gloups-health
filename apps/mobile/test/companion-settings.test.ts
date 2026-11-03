@@ -10,6 +10,8 @@ import { AccountApiError } from "@gloups/contracts/client";
 
 import { createCompanionSettingsStore } from "../src/companion-settings-store";
 
+type SettingsCommand = Extract<CompanionCommand, { kind: "settings" }>;
+
 type SettingsClient = Parameters<
   typeof createCompanionSettingsStore
 >[0]["client"];
@@ -35,7 +37,7 @@ const decidedSettings = (
 });
 
 const commandResult = (
-  command: CompanionCommand,
+  command: SettingsCommand,
   settings = decidedSettings(command.storage.granted)
 ): CompanionCommandResult => ({
   appliedRevision: settings.revision,
@@ -44,7 +46,7 @@ const commandResult = (
 });
 
 const harness = (overrides: Partial<SettingsClient> = {}) => {
-  const submitted: CompanionCommand[] = [];
+  const submitted: SettingsCommand[] = [];
   const receipts: string[] = [];
   const signals: (AbortSignal | undefined)[] = [];
   let authenticationRequests = 0;

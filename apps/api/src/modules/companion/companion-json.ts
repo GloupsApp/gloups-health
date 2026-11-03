@@ -49,5 +49,13 @@ export const readCompanionCommand = async (request: NodeRequest) => {
     await iterator.return?.();
   }
 
-  return companionCommandSchema.parse(body);
+  const command = companionCommandSchema.parse(body);
+
+  if (command.kind === "settings") {
+    return command;
+  }
+
+  const { note, ...fields } = command;
+
+  return note === undefined ? fields : { ...fields, note };
 };

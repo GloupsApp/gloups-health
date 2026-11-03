@@ -115,6 +115,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
         "companionSettings",
         "companionPurposeDecision",
         "companionCommandReceipt",
+        "companionDay",
       ],
     },
     root: "database",

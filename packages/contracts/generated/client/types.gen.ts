@@ -17,7 +17,7 @@ export type AccountView = {
 
 export type ApiError = {
     error: {
-        code: 'AUTH_REQUIRED' | 'EMAIL_UNVERIFIED' | 'INVALID_REQUEST' | 'NOT_FOUND' | 'RATE_LIMITED' | 'REVISION_CONFLICT' | 'COMMAND_CONFLICT' | 'SERVICE_UNAVAILABLE';
+        code: 'AUTH_REQUIRED' | 'EMAIL_UNVERIFIED' | 'INVALID_REQUEST' | 'NOT_FOUND' | 'RATE_LIMITED' | 'REVISION_CONFLICT' | 'STORAGE_REQUIRED' | 'COMMAND_CONFLICT' | 'SERVICE_UNAVAILABLE';
         requestId: string;
     };
 };
@@ -31,6 +31,17 @@ export type CompanionCommand = {
         granted: boolean;
         wordingVersion: 'health-storage-v1';
     };
+} | {
+    energy: 1 | 2 | 3 | 4 | 5;
+    mood: 1 | 2 | 3 | 4 | 5;
+    note?: string;
+    observedAt: string;
+    timeZone: string;
+    calendarDate: string;
+    expectedDayRevision: number;
+    expectedSettingsRevision: number;
+    kind: 'create_check_in';
+    requestId: string;
 };
 
 export type CompanionCommandResult = {
@@ -46,6 +57,42 @@ export type CompanionCommandResult = {
             wordingVersion: 'health-storage-v1';
         } | null;
     };
+} | {
+    appliedRevision: number;
+    requestId: string;
+    settings: {
+        focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
+        revision: number;
+        storage: {
+            decidedAt: string;
+            granted: boolean;
+            purpose: 'health_record_storage';
+            wordingVersion: 'health-storage-v1';
+        } | null;
+    };
+    day: {
+        date: string;
+        revision: number;
+        state: 'empty';
+    } | {
+        date: string;
+        retained: boolean;
+        revision: number;
+        state: 'restricted';
+    } | {
+        checkIn: {
+            energy: 1 | 2 | 3 | 4 | 5;
+            mood: 1 | 2 | 3 | 4 | 5;
+            note?: string;
+            observedAt: string;
+            timeZone: string;
+            recordedAt: string;
+            updatedAt: string;
+        };
+        date: string;
+        revision: number;
+        state: 'recorded';
+    };
 };
 
 export type CompanionDayView = {
@@ -55,8 +102,22 @@ export type CompanionDayView = {
         state: 'empty';
     } | {
         date: string;
+        retained: boolean;
         revision: number;
         state: 'restricted';
+    } | {
+        checkIn: {
+            energy: 1 | 2 | 3 | 4 | 5;
+            mood: 1 | 2 | 3 | 4 | 5;
+            note?: string;
+            observedAt: string;
+            timeZone: string;
+            recordedAt: string;
+            updatedAt: string;
+        };
+        date: string;
+        revision: number;
+        state: 'recorded';
     };
     settings: {
         focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
@@ -138,7 +199,7 @@ export type ApplyCompanionCommandError = ApplyCompanionCommandErrors[keyof Apply
 
 export type ApplyCompanionCommandResponses = {
     /**
-     * Committed command and current settings
+     * Committed command and current companion state
      */
     201: CompanionCommandResult;
 };
@@ -181,7 +242,7 @@ export type GetCompanionCommandError = GetCompanionCommandErrors[keyof GetCompan
 
 export type GetCompanionCommandResponses = {
     /**
-     * Command receipt and current settings
+     * Command receipt and current companion state
      */
     200: CompanionCommandResult;
 };

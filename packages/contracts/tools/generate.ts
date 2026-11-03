@@ -54,7 +54,7 @@ const document = {
           required: true,
         },
         responses: {
-          "201": jsonResponse("Committed command and current settings", {
+          "201": jsonResponse("Committed command and current companion state", {
             $ref: "#/components/schemas/CompanionCommandResult",
           }),
           "400": errorResponse,
@@ -79,7 +79,7 @@ const document = {
           },
         ],
         responses: {
-          "200": jsonResponse("Command receipt and current settings", {
+          "200": jsonResponse("Command receipt and current companion state", {
             $ref: "#/components/schemas/CompanionCommandResult",
           }),
           "400": errorResponse,
@@ -185,7 +185,7 @@ await createClient({
   plugins: [
     "@hey-api/typescript",
     "@hey-api/client-fetch",
-    { compatibilityVersion: 4, name: "zod" },
+    { compatibilityVersion: 4, dates: { offset: true }, name: "zod" },
     { name: "@hey-api/sdk", validator: { request: true, response: true } },
   ],
 });
