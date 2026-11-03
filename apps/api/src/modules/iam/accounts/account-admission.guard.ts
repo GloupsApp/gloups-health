@@ -1,4 +1,5 @@
 import { AccountAccessError } from "@accounts/account-access-error";
+import type { AdmittedAccount } from "@accounts/admitted-account";
 import { ResolveAccountCommand } from "@accounts/commands/resolve-account.command";
 import type { VerifiedIdentity } from "@authentication/public";
 import { accountQuerySchema } from "@gloups/contracts";
@@ -12,21 +13,27 @@ import type { CanActivate, ExecutionContext } from "@nestjs/common";
 import { CommandBus } from "@nestjs/cqrs";
 import type { NodeRequest } from "@nestjs/platform-node";
 
-const ADMITTED_IDENTITY = Symbol("ADMITTED_IDENTITY");
+const ADMITTED_ACCOUNT = Symbol("ADMITTED_ACCOUNT");
 
 export type AccountRequest = NodeRequest & {
-  [ADMITTED_IDENTITY]?: VerifiedIdentity;
+  [ADMITTED_ACCOUNT]?: AdmittedAccount;
 };
 
-export const accountIdentity = (request: AccountRequest): VerifiedIdentity => {
-  const identity = request[ADMITTED_IDENTITY];
+const admittedAccount = (request: AccountRequest): AdmittedAccount => {
+  const admitted = request[ADMITTED_ACCOUNT];
 
-  if (!identity) {
+  if (!admitted) {
     throw new AccountAccessError("AUTH_REQUIRED");
   }
 
-  return identity;
+  return admitted;
 };
+
+export const accountIdentity = (request: AccountRequest): VerifiedIdentity =>
+  admittedAccount(request).identity;
+
+export const accountOwner = (request: AccountRequest) =>
+  admittedAccount(request).owner;
 
 @Injectable()
 export class AccountAdmissionGuard implements CanActivate {
@@ -58,9 +65,9 @@ export class AccountAdmissionGuard implements CanActivate {
       schema: accountQuerySchema,
       type: "query",
     });
-    request[ADMITTED_IDENTITY] = await this.commands.execute<
+    request[ADMITTED_ACCOUNT] = await this.commands.execute<
       ResolveAccountCommand,
-      VerifiedIdentity
+      AdmittedAccount
     >(new ResolveAccountCommand(request.headers.cookie ?? ""));
 
     return true;

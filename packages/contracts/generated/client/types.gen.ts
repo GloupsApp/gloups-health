@@ -17,9 +17,68 @@ export type AccountView = {
 
 export type ApiError = {
     error: {
-        code: 'AUTH_REQUIRED' | 'EMAIL_UNVERIFIED' | 'INVALID_REQUEST' | 'NOT_FOUND' | 'RATE_LIMITED' | 'SERVICE_UNAVAILABLE';
+        code: 'AUTH_REQUIRED' | 'EMAIL_UNVERIFIED' | 'INVALID_REQUEST' | 'NOT_FOUND' | 'RATE_LIMITED' | 'REVISION_CONFLICT' | 'COMMAND_CONFLICT' | 'SERVICE_UNAVAILABLE';
         requestId: string;
     };
+};
+
+export type CompanionCommand = {
+    expectedSettingsRevision: number;
+    focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
+    kind: 'settings';
+    requestId: string;
+    storage: {
+        granted: boolean;
+        wordingVersion: 'health-storage-v1';
+    };
+};
+
+export type CompanionCommandResult = {
+    appliedRevision: number;
+    requestId: string;
+    settings: {
+        focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
+        revision: number;
+        storage: {
+            decidedAt: string;
+            granted: boolean;
+            purpose: 'health_record_storage';
+            wordingVersion: 'health-storage-v1';
+        } | null;
+    };
+};
+
+export type CompanionDayView = {
+    day: {
+        date: string;
+        revision: number;
+        state: 'empty';
+    } | {
+        date: string;
+        revision: number;
+        state: 'restricted';
+    };
+    settings: {
+        focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
+        revision: number;
+        storage: {
+            decidedAt: string;
+            granted: boolean;
+            purpose: 'health_record_storage';
+            wordingVersion: 'health-storage-v1';
+        } | null;
+    };
+};
+
+export type CompanionSettings = {
+    focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
+    revision: number;
+    storage: {
+        decidedAt: string;
+        granted: boolean;
+        purpose: 'health_record_storage';
+        wordingVersion: 'health-storage-v1';
+    } | null;
 };
 
 export type MobileTelemetryAccepted = {
@@ -40,6 +99,170 @@ export type MobileTelemetryBatch = {
     }>;
     schemaVersion: 1;
 };
+
+export type ApplyCompanionCommandData = {
+    body: CompanionCommand;
+    path?: never;
+    query?: never;
+    url: '/api/companion/commands';
+};
+
+export type ApplyCompanionCommandErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type ApplyCompanionCommandError = ApplyCompanionCommandErrors[keyof ApplyCompanionCommandErrors];
+
+export type ApplyCompanionCommandResponses = {
+    /**
+     * Committed command and current settings
+     */
+    201: CompanionCommandResult;
+};
+
+export type ApplyCompanionCommandResponse = ApplyCompanionCommandResponses[keyof ApplyCompanionCommandResponses];
+
+export type GetCompanionCommandData = {
+    body?: never;
+    path: {
+        commandId: string;
+    };
+    query?: never;
+    url: '/api/companion/commands/{commandId}';
+};
+
+export type GetCompanionCommandErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetCompanionCommandError = GetCompanionCommandErrors[keyof GetCompanionCommandErrors];
+
+export type GetCompanionCommandResponses = {
+    /**
+     * Command receipt and current settings
+     */
+    200: CompanionCommandResult;
+};
+
+export type GetCompanionCommandResponse = GetCompanionCommandResponses[keyof GetCompanionCommandResponses];
+
+export type GetCompanionDayData = {
+    body?: never;
+    path: {
+        date: string;
+    };
+    query?: never;
+    url: '/api/companion/days/{date}';
+};
+
+export type GetCompanionDayErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetCompanionDayError = GetCompanionDayErrors[keyof GetCompanionDayErrors];
+
+export type GetCompanionDayResponses = {
+    /**
+     * Current policy-checked day
+     */
+    200: CompanionDayView;
+};
+
+export type GetCompanionDayResponse = GetCompanionDayResponses[keyof GetCompanionDayResponses];
+
+export type GetCompanionSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/companion/settings';
+};
+
+export type GetCompanionSettingsErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetCompanionSettingsError = GetCompanionSettingsErrors[keyof GetCompanionSettingsErrors];
+
+export type GetCompanionSettingsResponses = {
+    /**
+     * Current companion settings
+     */
+    200: CompanionSettings;
+};
+
+export type GetCompanionSettingsResponse = GetCompanionSettingsResponses[keyof GetCompanionSettingsResponses];
 
 export type GetCurrentAccountData = {
     body?: never;

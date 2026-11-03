@@ -10,7 +10,8 @@
       "@observability/*": ["./apps/api/src/modules/observability/*"],
       "@contracts/*": ["./packages/contracts/src/*"],
       "@tools/*": ["./tools/*"],
-      "@e2e/*": ["./e2e/*"]
+      "@e2e/*": ["./e2e/*"],
+      "@companion/*": ["./apps/api/src/modules/companion/*"]
     }
   }
 }

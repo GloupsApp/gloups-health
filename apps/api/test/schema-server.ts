@@ -1,4 +1,3 @@
-// Disposable response boundary for Army; never imported by the production entry point.
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 
@@ -68,9 +67,6 @@ const responses = {
   number: () => 42,
   stream: () => new StreamableFile(Buffer.from(sensitiveOutput)),
   string: () => sensitiveOutput,
-  undefined: () => {
-    // Deliberately omit the response value to exercise empty-output handling.
-  },
   valid: () => account,
 };
 
@@ -80,6 +76,10 @@ const state = {
   acceptQuery: (query: Record<string, never>) => ({ accepted: true, query }),
   admissions: 0,
   currentAccount() {
+    if (this.mode === "undefined") {
+      return Promise.resolve();
+    }
+
     return Promise.resolve(responses[this.mode]());
   },
   mode: modeSchema.parse("valid"),
@@ -87,8 +87,8 @@ const state = {
     this.admissions += 1;
 
     return Promise.resolve({
-      ...account.user,
-      id: "synthetic-schema-identity",
+      identity: { ...account.user, id: "synthetic-schema-identity" },
+      owner: { accountId: account.account.id },
     });
   },
 };

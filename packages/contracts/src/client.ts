@@ -1,7 +1,20 @@
-import { accountViewSchema, apiErrorSchema } from "@contracts/index";
+import {
+  accountViewSchema,
+  apiErrorSchema,
+  companionCommandResultSchema,
+  companionDayViewSchema,
+  companionSettingsSchema,
+} from "@contracts/index";
+import type { ApiError, CompanionCommand } from "@contracts/index";
 
 import { createClient } from "../generated/dist/client/index";
-import { getCurrentAccount } from "../generated/dist/sdk.gen";
+import {
+  applyCompanionCommand,
+  getCompanionCommand,
+  getCompanionDay,
+  getCompanionSettings,
+  getCurrentAccount,
+} from "../generated/dist/sdk.gen";
 
 export type AccountFetch = (
   ...args: Parameters<typeof fetch>
@@ -55,3 +68,81 @@ export const createAccountClient = (
     },
   };
 };
+
+const checkCompanionError = (
+  error: ApiError | undefined,
+  response: Response | undefined
+) => {
+  if (error !== undefined) {
+    const parsed = apiErrorSchema.parse(error);
+    throw new AccountApiError(
+      parsed.error.code,
+      response?.status ?? 503,
+      parsed.error.requestId
+    );
+  }
+};
+
+export const createCompanionClient = (
+  baseUrl: string,
+  cookie: () => Promise<string>,
+  options: { fetch?: AccountFetch } = {}
+) => {
+  const client = createClient({ baseUrl, credentials: "omit" });
+
+  if (options.fetch) {
+    client.setConfig({ fetch: options.fetch });
+  }
+
+  return {
+    async day(date: string, signal?: AbortSignal) {
+      const result = await getCompanionDay({
+        client,
+        headers: { Cookie: await cookie() },
+        path: { date },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return companionDayViewSchema.parse(result.data);
+    },
+    async result(requestId: string, signal?: AbortSignal) {
+      const result = await getCompanionCommand({
+        client,
+        headers: { Cookie: await cookie() },
+        path: { commandId: requestId },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return companionCommandResultSchema.parse(result.data);
+    },
+    async settings(signal?: AbortSignal) {
+      const result = await getCompanionSettings({
+        client,
+        headers: { Cookie: await cookie() },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return companionSettingsSchema.parse(result.data);
+    },
+    async submit(command: CompanionCommand, signal?: AbortSignal) {
+      const result = await applyCompanionCommand({
+        body: command,
+        client,
+        headers: { Cookie: await cookie() },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return companionCommandResultSchema.parse(result.data);
+    },
+  };
+};
+
+export type CompanionClient = ReturnType<typeof createCompanionClient>;

@@ -14,6 +14,12 @@ export type { Database } from "@database/database";
 
 export { gloupsAccount } from "@database/schema";
 
+export {
+  companionSettings,
+  companionPurposeDecision,
+  companionCommandReceipt,
+} from "@database/schema";
+
 export const authSchema = {
   account,
   gloupsAccount,

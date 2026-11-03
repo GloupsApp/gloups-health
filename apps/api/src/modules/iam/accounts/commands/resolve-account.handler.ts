@@ -1,6 +1,6 @@
+import type { AdmittedAccount } from "@accounts/admitted-account";
 import { ResolveAccountCommand } from "@accounts/commands/resolve-account.command";
 import { ResolveAccountService } from "@accounts/commands/resolve-account.service";
-import type { VerifiedIdentity } from "@authentication/public";
 import { Inject } from "@nestjs/common";
 import { CommandHandler } from "@nestjs/cqrs";
 import type { ICommandHandler } from "@nestjs/cqrs";
@@ -8,7 +8,7 @@ import type { ICommandHandler } from "@nestjs/cqrs";
 @CommandHandler(ResolveAccountCommand)
 export class ResolveAccountHandler implements ICommandHandler<
   ResolveAccountCommand,
-  VerifiedIdentity
+  AdmittedAccount
 > {
   private readonly resolveAccount: ResolveAccountService;
   constructor(

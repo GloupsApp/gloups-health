@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { AccountAccessError } from "@accounts/public";
+import { CompanionError } from "@companion/public";
 import { apiErrorSchema } from "@gloups/contracts";
 import type { ApiErrorCode } from "@gloups/contracts";
 import { BadRequestException, HttpException } from "@nestjs/common";
@@ -39,6 +40,27 @@ const normalizeHttpError = (
   if (cause instanceof AccountAccessError) {
     ({ code } = cause);
     status = code === "AUTH_REQUIRED" ? 401 : 403;
+  } else if (cause instanceof CompanionError) {
+    switch (cause.code) {
+      case "NOT_FOUND": {
+        ({ code } = cause);
+        status = 404;
+        break;
+      }
+
+      case "COMMAND_CONFLICT":
+      case "REVISION_CONFLICT": {
+        ({ code } = cause);
+        status = 409;
+        break;
+      }
+
+      default: {
+        const unhandled: never = cause.code;
+
+        return unhandled;
+      }
+    }
   } else if (
     cause instanceof ZodError ||
     cause instanceof BadRequestException
@@ -48,6 +70,10 @@ const normalizeHttpError = (
   } else if (cause instanceof HttpException && cause.getStatus() === 404) {
     status = 404;
     code = "NOT_FOUND";
+  } else if (cause instanceof HttpException && cause.getStatus() === 413) {
+    status = 413;
+    code = "INVALID_REQUEST";
+    response.setHeader("Connection", "close");
   }
 
   return new HttpException(

@@ -1,6 +1,7 @@
 import { ApiConfigModule } from "@api/api-config.module";
 import { HealthController } from "@api/health.controller";
 import { httpErrors } from "@api/http-errors.filter";
+import { CompanionModule } from "@companion/companion.module";
 import { DatabaseModule } from "@database/database.module";
 import { IamModule } from "@iam/public";
 import {
@@ -22,6 +23,7 @@ import {
     CqrsModule.forRoot(),
     DatabaseModule,
     IamModule,
+    CompanionModule,
     ObservabilityModule,
   ],
   providers: [

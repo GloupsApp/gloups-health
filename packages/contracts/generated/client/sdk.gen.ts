@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, RecordMobileTelemetryData, RecordMobileTelemetryErrors, RecordMobileTelemetryResponses } from './types.gen.js';
-import { zGetCurrentAccountResponse, zRecordMobileTelemetryBody, zRecordMobileTelemetryResponse } from './zod.gen.js';
+import type { ApplyCompanionCommandData, ApplyCompanionCommandErrors, ApplyCompanionCommandResponses, GetCompanionCommandData, GetCompanionCommandErrors, GetCompanionCommandResponses, GetCompanionDayData, GetCompanionDayErrors, GetCompanionDayResponses, GetCompanionSettingsData, GetCompanionSettingsErrors, GetCompanionSettingsResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, RecordMobileTelemetryData, RecordMobileTelemetryErrors, RecordMobileTelemetryResponses } from './types.gen.js';
+import { zApplyCompanionCommandBody, zApplyCompanionCommandResponse, zGetCompanionCommandPath, zGetCompanionCommandResponse, zGetCompanionDayPath, zGetCompanionDayResponse, zGetCompanionSettingsResponse, zGetCurrentAccountResponse, zRecordMobileTelemetryBody, zRecordMobileTelemetryResponse } from './zod.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -20,6 +20,74 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+export const applyCompanionCommand = <ThrowOnError extends boolean = false>(options: Options<ApplyCompanionCommandData, ThrowOnError>): RequestResult<ApplyCompanionCommandResponses, ApplyCompanionCommandErrors, ThrowOnError> => (options.client ?? client).post<ApplyCompanionCommandResponses, ApplyCompanionCommandErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zApplyCompanionCommandBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zApplyCompanionCommandResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'gloups.session_token',
+            type: 'apiKey'
+        }],
+    url: '/api/companion/commands',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const getCompanionCommand = <ThrowOnError extends boolean = false>(options: Options<GetCompanionCommandData, ThrowOnError>): RequestResult<GetCompanionCommandResponses, GetCompanionCommandErrors, ThrowOnError> => (options.client ?? client).get<GetCompanionCommandResponses, GetCompanionCommandErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetCompanionCommandPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetCompanionCommandResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'gloups.session_token',
+            type: 'apiKey'
+        }],
+    url: '/api/companion/commands/{commandId}',
+    ...options
+});
+
+export const getCompanionDay = <ThrowOnError extends boolean = false>(options: Options<GetCompanionDayData, ThrowOnError>): RequestResult<GetCompanionDayResponses, GetCompanionDayErrors, ThrowOnError> => (options.client ?? client).get<GetCompanionDayResponses, GetCompanionDayErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetCompanionDayPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetCompanionDayResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'gloups.session_token',
+            type: 'apiKey'
+        }],
+    url: '/api/companion/days/{date}',
+    ...options
+});
+
+export const getCompanionSettings = <ThrowOnError extends boolean = false>(options?: Options<GetCompanionSettingsData, ThrowOnError>): RequestResult<GetCompanionSettingsResponses, GetCompanionSettingsErrors, ThrowOnError> => (options?.client ?? client).get<GetCompanionSettingsResponses, GetCompanionSettingsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetCompanionSettingsResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'gloups.session_token',
+            type: 'apiKey'
+        }],
+    url: '/api/companion/settings',
+    ...options
+});
 
 /**
  * Retrieve the account owned by the verified session

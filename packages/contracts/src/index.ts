@@ -19,6 +19,8 @@ export const apiErrorSchema = z.strictObject({
       "INVALID_REQUEST",
       "NOT_FOUND",
       "RATE_LIMITED",
+      "REVISION_CONFLICT",
+      "COMMAND_CONFLICT",
       "SERVICE_UNAVAILABLE",
     ]),
     requestId: z.uuid(),
@@ -50,6 +52,91 @@ export const authErrorSchema = z.object({
 });
 
 export type AccountView = z.infer<typeof accountViewSchema>;
+
+export const healthStoragePurpose = {
+  purpose: "health_record_storage",
+  wording:
+    "Allow Gloups to store your health records so you can review them in your diary. You can withdraw this permission in settings. Withdrawal stops new storage and hides retained records. Removal is a separate choice.",
+  wordingVersion: "health-storage-v1",
+} as const;
+
+export const wellnessFocusSchema = z.enum([
+  "sleep_consistency",
+  "everyday_movement",
+  "understanding_meals",
+]);
+
+const revisionSchema = z.number().int().min(0).max(2_147_483_647);
+
+export const companionSettingsSchema = z.strictObject({
+  focus: wellnessFocusSchema.nullable(),
+  revision: revisionSchema,
+  storage: z
+    .strictObject({
+      decidedAt: z.iso.datetime(),
+      granted: z.boolean(),
+      purpose: z.literal(healthStoragePurpose.purpose),
+      wordingVersion: z.literal(healthStoragePurpose.wordingVersion),
+    })
+    .nullable(),
+});
+
+export const companionCommandSchema = z.strictObject({
+  expectedSettingsRevision: revisionSchema,
+  focus: wellnessFocusSchema.nullable(),
+  kind: z.literal("settings"),
+  requestId: z.uuid(),
+  storage: z.strictObject({
+    granted: z.boolean(),
+    wordingVersion: z.literal(healthStoragePurpose.wordingVersion),
+  }),
+});
+
+export const companionCommandResultSchema = z.strictObject({
+  appliedRevision: revisionSchema,
+  requestId: z.uuid(),
+  settings: companionSettingsSchema,
+});
+
+export const companionDayParamsSchema = z.strictObject({ date: z.iso.date() });
+
+export const companionCommandParamsSchema = z.strictObject({
+  commandId: z.uuid(),
+});
+
+export const companionDayViewSchema = z.strictObject({
+  day: z.discriminatedUnion("state", [
+    z.strictObject({
+      date: z.iso.date(),
+      revision: revisionSchema,
+      state: z.literal("empty"),
+    }),
+    z.strictObject({
+      date: z.iso.date(),
+      revision: revisionSchema,
+      state: z.literal("restricted"),
+    }),
+  ]),
+  settings: companionSettingsSchema,
+});
+
+export type CompanionSettings = z.infer<typeof companionSettingsSchema>;
+
+export type CompanionCommand = z.infer<typeof companionCommandSchema>;
+
+export type CompanionCommandResult = z.infer<
+  typeof companionCommandResultSchema
+>;
+
+export type CompanionDayView = z.infer<typeof companionDayViewSchema>;
+
+export type CompanionDayParams = z.infer<typeof companionDayParamsSchema>;
+
+export type CompanionCommandParams = z.infer<
+  typeof companionCommandParamsSchema
+>;
+
+export type ApiError = z.infer<typeof apiErrorSchema>;
 
 export type ApiErrorCode = z.infer<typeof apiErrorSchema>["error"]["code"];
 
