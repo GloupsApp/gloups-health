@@ -71,10 +71,10 @@ export class CompanionController {
   @Post("commands")
   @SerializeOptions({ schema: companionCommandResultSchema })
   async submit(@Req() request: AccountRequest) {
-    const input = await readCompanionCommand(request);
+    const command = await readCompanionCommand(request);
 
     return this.commands.execute(
-      new ApplyCompanionCommand(accountOwner(request), input)
+      new ApplyCompanionCommand(accountOwner(request), command)
     );
   }
 }

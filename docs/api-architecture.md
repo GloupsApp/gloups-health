@@ -60,13 +60,28 @@ day.
 | [`persistence/`](../apps/api/src/modules/companion/persistence)                | Map rows and run owner-scoped transactions in PostgreSQL                            |
 | [`companion.module.ts`](../apps/api/src/modules/companion/companion.module.ts) | Register handlers and bind the reader and writer ports to one repository            |
 
-The controller sends an `ApplyCompanionCommand` through Nest's command bus.
-The [handler](../apps/api/src/modules/companion/application/commands/apply-companion.handler.ts)
-checks for a matching receipt, calls the domain for a fresh command, and saves
-the change and receipt in one transaction through `CompanionWriter`.
-Command replay and receipt lookup share the same projection of the original
-applied revision and current visibility. Nest query handlers use
-`CompanionReader` to get the state for that projection.
+The HTTP adapter separates the client-supplied `requestId` from the business
+payload with `CommandRequest<Payload>`. The controller adds the admitted owner
+and dispatches a typed Nest command. The request ID identifies a logical
+command across retries. The server assigns a separate ID to each HTTP request
+for tracing. See the [command envelope](../apps/api/src/application/command-request.ts),
+[Domain-Driven Hexagon's command base](https://github.com/Sairyss/domain-driven-hexagon/blob/master/src/libs/ddd/command.base.ts),
+and [Nest CQRS](https://docs.nestjs.com/recipes/cqrs).
+
+The handler computes the digest from the payload, then calls
+`executeIdempotentCommand` inside the owner transaction. The executor checks
+the receipt and saves a new one after the mutation succeeds. A feature using
+the executor supplies a transaction that serializes access to the receipt key,
+its own payload digest, and its replay and conflict behavior. See the
+[executor](../apps/api/src/application/execute-idempotent-command.ts) and the
+[Companion handler](../apps/api/src/modules/companion/application/commands/apply-companion.handler.ts).
+
+Companion stores the applied revision and enough information to look up the
+affected state. Submission, replay, and receipt lookup use the same projection.
+That lets a replay return the original revision while reflecting current storage
+permission. The lookup handler gets its state through `CompanionReader`. See
+[Nest's idempotency guide](https://docs.nestjs.com/reliability/idempotency) for
+the key and fingerprint pattern.
 
 ## How Nest composes the onion
 
