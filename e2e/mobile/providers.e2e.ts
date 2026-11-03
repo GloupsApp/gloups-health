@@ -48,10 +48,7 @@ test(
 
       await expect(button(action)).toBeVisible();
       await tap(action);
-
-      if (platform === "ios") {
-        await device.openApp("app.gloups.health", { relaunch: false });
-      }
+      await device.openApp("app.gloups.health", { relaunch: false });
     };
 
     await openProvider(googleSignIn, "Cancel provider");
