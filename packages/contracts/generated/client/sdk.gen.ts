@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { ApplyCompanionCommandData, ApplyCompanionCommandErrors, ApplyCompanionCommandResponses, GetAppleHealthMovementData, GetAppleHealthMovementErrors, GetAppleHealthMovementResponses, GetAppleHealthSleepData, GetAppleHealthSleepErrors, GetAppleHealthSleepResponses, GetCompanionCommandData, GetCompanionCommandErrors, GetCompanionCommandResponses, GetCompanionDayData, GetCompanionDayErrors, GetCompanionDayResponses, GetCompanionSettingsData, GetCompanionSettingsErrors, GetCompanionSettingsResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, ImportAppleHealthMovementData, ImportAppleHealthMovementErrors, ImportAppleHealthMovementResponses, ImportAppleHealthSleepData, ImportAppleHealthSleepErrors, ImportAppleHealthSleepResponses, ImportAppleHealthWorkoutsData, ImportAppleHealthWorkoutsErrors, ImportAppleHealthWorkoutsResponses, RecordMobileTelemetryData, RecordMobileTelemetryErrors, RecordMobileTelemetryResponses } from './types.gen.js';
-import { zApplyCompanionCommandBody, zApplyCompanionCommandResponse, zGetAppleHealthMovementPath, zGetAppleHealthMovementResponse, zGetAppleHealthSleepPath, zGetAppleHealthSleepResponse, zGetCompanionCommandPath, zGetCompanionCommandResponse, zGetCompanionDayPath, zGetCompanionDayResponse, zGetCompanionSettingsResponse, zGetCurrentAccountResponse, zImportAppleHealthMovementBody, zImportAppleHealthMovementResponse, zImportAppleHealthSleepBody, zImportAppleHealthSleepResponse, zImportAppleHealthWorkoutsBody, zImportAppleHealthWorkoutsResponse, zRecordMobileTelemetryBody, zRecordMobileTelemetryResponse } from './zod.gen.js';
+import type { ApplyCompanionCommandData, ApplyCompanionCommandErrors, ApplyCompanionCommandResponses, ChangeAppleHealthConnectionData, ChangeAppleHealthConnectionErrors, ChangeAppleHealthConnectionResponses, GetAppleHealthConnectionData, GetAppleHealthConnectionErrors, GetAppleHealthConnectionResponses, GetAppleHealthMovementData, GetAppleHealthMovementErrors, GetAppleHealthMovementResponses, GetAppleHealthSleepData, GetAppleHealthSleepErrors, GetAppleHealthSleepResponses, GetCompanionCommandData, GetCompanionCommandErrors, GetCompanionCommandResponses, GetCompanionDayData, GetCompanionDayErrors, GetCompanionDayResponses, GetCompanionSettingsData, GetCompanionSettingsErrors, GetCompanionSettingsResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, RecordMobileTelemetryData, RecordMobileTelemetryErrors, RecordMobileTelemetryResponses, SyncAppleHealthData, SyncAppleHealthErrors, SyncAppleHealthResponses } from './types.gen.js';
+import { zApplyCompanionCommandBody, zApplyCompanionCommandResponse, zChangeAppleHealthConnectionBody, zChangeAppleHealthConnectionResponse, zGetAppleHealthConnectionResponse, zGetAppleHealthMovementPath, zGetAppleHealthMovementResponse, zGetAppleHealthSleepPath, zGetAppleHealthSleepResponse, zGetCompanionCommandPath, zGetCompanionCommandResponse, zGetCompanionDayPath, zGetCompanionDayResponse, zGetCompanionSettingsResponse, zGetCurrentAccountResponse, zRecordMobileTelemetryBody, zRecordMobileTelemetryResponse, zSyncAppleHealthBody, zSyncAppleHealthResponse } from './zod.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -21,19 +21,35 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
 
-export const importAppleHealthMovement = <ThrowOnError extends boolean = false>(options: Options<ImportAppleHealthMovementData, ThrowOnError>): RequestResult<ImportAppleHealthMovementResponses, ImportAppleHealthMovementErrors, ThrowOnError> => (options.client ?? client).post<ImportAppleHealthMovementResponses, ImportAppleHealthMovementErrors, ThrowOnError>({
+export const getAppleHealthConnection = <ThrowOnError extends boolean = false>(options?: Options<GetAppleHealthConnectionData, ThrowOnError>): RequestResult<GetAppleHealthConnectionResponses, GetAppleHealthConnectionErrors, ThrowOnError> => (options?.client ?? client).get<GetAppleHealthConnectionResponses, GetAppleHealthConnectionErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({
-        body: zImportAppleHealthMovementBody,
+        body: z.never().optional(),
         path: z.never().optional(),
         query: z.never().optional()
     }).parseAsync(data),
-    responseValidator: async (data) => await zImportAppleHealthMovementResponse.parseAsync(data),
+    responseValidator: async (data) => await zGetAppleHealthConnectionResponse.parseAsync(data),
     security: [{
             in: 'cookie',
             name: 'gloups.session_token',
             type: 'apiKey'
         }],
-    url: '/api/companion/apple-health/movement',
+    url: '/api/companion/apple-health/connection',
+    ...options
+});
+
+export const changeAppleHealthConnection = <ThrowOnError extends boolean = false>(options: Options<ChangeAppleHealthConnectionData, ThrowOnError>): RequestResult<ChangeAppleHealthConnectionResponses, ChangeAppleHealthConnectionErrors, ThrowOnError> => (options.client ?? client).post<ChangeAppleHealthConnectionResponses, ChangeAppleHealthConnectionErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zChangeAppleHealthConnectionBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zChangeAppleHealthConnectionResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'gloups.session_token',
+            type: 'apiKey'
+        }],
+    url: '/api/companion/apple-health/connection',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -57,26 +73,6 @@ export const getAppleHealthMovement = <ThrowOnError extends boolean = false>(opt
     ...options
 });
 
-export const importAppleHealthSleep = <ThrowOnError extends boolean = false>(options: Options<ImportAppleHealthSleepData, ThrowOnError>): RequestResult<ImportAppleHealthSleepResponses, ImportAppleHealthSleepErrors, ThrowOnError> => (options.client ?? client).post<ImportAppleHealthSleepResponses, ImportAppleHealthSleepErrors, ThrowOnError>({
-    requestValidator: async (data) => await z.object({
-        body: zImportAppleHealthSleepBody,
-        path: z.never().optional(),
-        query: z.never().optional()
-    }).parseAsync(data),
-    responseValidator: async (data) => await zImportAppleHealthSleepResponse.parseAsync(data),
-    security: [{
-            in: 'cookie',
-            name: 'gloups.session_token',
-            type: 'apiKey'
-        }],
-    url: '/api/companion/apple-health/sleep',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
 export const getAppleHealthSleep = <ThrowOnError extends boolean = false>(options: Options<GetAppleHealthSleepData, ThrowOnError>): RequestResult<GetAppleHealthSleepResponses, GetAppleHealthSleepErrors, ThrowOnError> => (options.client ?? client).get<GetAppleHealthSleepResponses, GetAppleHealthSleepErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({
         body: z.never().optional(),
@@ -93,19 +89,19 @@ export const getAppleHealthSleep = <ThrowOnError extends boolean = false>(option
     ...options
 });
 
-export const importAppleHealthWorkouts = <ThrowOnError extends boolean = false>(options: Options<ImportAppleHealthWorkoutsData, ThrowOnError>): RequestResult<ImportAppleHealthWorkoutsResponses, ImportAppleHealthWorkoutsErrors, ThrowOnError> => (options.client ?? client).post<ImportAppleHealthWorkoutsResponses, ImportAppleHealthWorkoutsErrors, ThrowOnError>({
+export const syncAppleHealth = <ThrowOnError extends boolean = false>(options: Options<SyncAppleHealthData, ThrowOnError>): RequestResult<SyncAppleHealthResponses, SyncAppleHealthErrors, ThrowOnError> => (options.client ?? client).post<SyncAppleHealthResponses, SyncAppleHealthErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({
-        body: zImportAppleHealthWorkoutsBody,
+        body: zSyncAppleHealthBody,
         path: z.never().optional(),
         query: z.never().optional()
     }).parseAsync(data),
-    responseValidator: async (data) => await zImportAppleHealthWorkoutsResponse.parseAsync(data),
+    responseValidator: async (data) => await zSyncAppleHealthResponse.parseAsync(data),
     security: [{
             in: 'cookie',
             name: 'gloups.session_token',
             type: 'apiKey'
         }],
-    url: '/api/companion/apple-health/workouts',
+    url: '/api/companion/apple-health/sync',
     ...options,
     headers: {
         'Content-Type': 'application/json',

@@ -27,6 +27,7 @@ export interface FeaturePolicy {
 
 const schemaTableOwners = {
   account: "authentication",
+  appleHealthConnection: "companion",
   appleHealthMovement: "companion",
   appleHealthMovementImport: "companion",
   appleHealthSleep: "companion",
@@ -234,18 +235,15 @@ export const apiFeatures: readonly FeaturePolicy[] = [
     files: {
       "application/commands/apply-companion.command.ts": "cqrs-message",
       "application/commands/apply-companion.handler.ts": "handler",
-      "application/commands/import-apple-health-movement.command.ts":
-        "cqrs-message",
-      "application/commands/import-apple-health-movement.handler.ts": "handler",
-      "application/commands/import-apple-health-sleep.command.ts":
-        "cqrs-message",
-      "application/commands/import-apple-health-sleep.handler.ts": "handler",
-      "application/commands/import-apple-health-workouts.command.ts":
-        "cqrs-message",
-      "application/commands/import-apple-health-workouts.handler.ts": "handler",
+      "application/commands/change-apple-health.command.ts": "cqrs-message",
+      "application/commands/change-apple-health.handler.ts": "handler",
       "application/companion-command.ts": "message",
       "application/ports/companion-reader.port.ts": "read-port",
       "application/ports/companion-writer.port.ts": "port",
+      "application/queries/get-apple-health-connection.handler.ts":
+        "query-handler",
+      "application/queries/get-apple-health-connection.query.ts":
+        "cqrs-message",
       "application/queries/get-apple-health-movement.handler.ts":
         "query-handler",
       "application/queries/get-apple-health-movement.query.ts": "cqrs-message",
@@ -261,6 +259,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "domain/apple-health-movement.ts": "model",
       "domain/apple-health-observation.ts": "model",
       "domain/apple-health-sleep.ts": "model",
+      "domain/apple-health-sync.ts": "model",
       "domain/apple-health-workouts.ts": "model",
       "domain/check-in-observation-time.ts": "model",
       "domain/companion-error.ts": "model",

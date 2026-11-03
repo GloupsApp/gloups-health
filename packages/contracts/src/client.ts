@@ -1,6 +1,7 @@
 import {
   accountViewSchema,
   apiErrorSchema,
+  appleHealthConnectionViewSchema,
   appleHealthMovementViewSchema,
   appleHealthSleepViewSchema,
   companionCommandResultSchema,
@@ -9,25 +10,24 @@ import {
 } from "@contracts/index";
 import type {
   ApiError,
+  AppleHealthBatch,
+  AppleHealthConnectionChange,
   AppleHealthDay,
-  AppleHealthMovementImport,
-  AppleHealthSleepImport,
-  AppleHealthWorkoutImport,
   CompanionCommand,
 } from "@contracts/index";
 
 import { createClient } from "../generated/dist/client/index";
 import {
   applyCompanionCommand,
+  changeAppleHealthConnection,
+  getAppleHealthConnection,
   getAppleHealthMovement,
   getAppleHealthSleep,
   getCompanionCommand,
   getCompanionDay,
   getCompanionSettings,
   getCurrentAccount,
-  importAppleHealthMovement,
-  importAppleHealthSleep,
-  importAppleHealthWorkouts,
+  syncAppleHealth,
 } from "../generated/dist/sdk.gen";
 
 export type AccountFetch = (
@@ -183,8 +183,11 @@ export const createAppleHealthClient = (
   }
 
   return {
-    async importMovement(body: AppleHealthMovementImport, signal: AbortSignal) {
-      const result = await importAppleHealthMovement({
+    async changeConnection(
+      body: AppleHealthConnectionChange,
+      signal: AbortSignal
+    ) {
+      const result = await changeAppleHealthConnection({
         body,
         client,
         headers: { Cookie: await cookie() },
@@ -193,11 +196,10 @@ export const createAppleHealthClient = (
 
       checkCompanionError(result.error, result.response);
 
-      return appleHealthMovementViewSchema.parse(result.data);
+      return appleHealthConnectionViewSchema.parse(result.data);
     },
-    async importSleep(body: AppleHealthSleepImport, signal: AbortSignal) {
-      const result = await importAppleHealthSleep({
-        body,
+    async connection(signal: AbortSignal) {
+      const result = await getAppleHealthConnection({
         client,
         headers: { Cookie: await cookie() },
         signal,
@@ -205,19 +207,7 @@ export const createAppleHealthClient = (
 
       checkCompanionError(result.error, result.response);
 
-      return appleHealthSleepViewSchema.parse(result.data);
-    },
-    async importWorkouts(body: AppleHealthWorkoutImport, signal: AbortSignal) {
-      const result = await importAppleHealthWorkouts({
-        body,
-        client,
-        headers: { Cookie: await cookie() },
-        signal,
-      });
-
-      checkCompanionError(result.error, result.response);
-
-      return appleHealthMovementViewSchema.parse(result.data);
+      return appleHealthConnectionViewSchema.parse(result.data);
     },
     async movement(day: AppleHealthDay, signal: AbortSignal) {
       const result = await getAppleHealthMovement({
@@ -242,6 +232,18 @@ export const createAppleHealthClient = (
       checkCompanionError(result.error, result.response);
 
       return appleHealthSleepViewSchema.parse(result.data);
+    },
+    async sync(body: AppleHealthBatch, signal: AbortSignal) {
+      const result = await syncAppleHealth({
+        body,
+        client,
+        headers: { Cookie: await cookie() },
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthConnectionViewSchema.parse(result.data);
     },
   };
 };

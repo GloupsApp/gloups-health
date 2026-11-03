@@ -3,12 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import { startHarness } from "@e2e/api/harness";
 import { healthStoragePurpose } from "@gloups/contracts";
-import type {
-  AppleHealthMovementImport,
-  AppleHealthSleepImport,
-  AppleHealthWorkoutImport,
-  CompanionCommand,
-} from "@gloups/contracts";
+import type { AppleHealthBatch, CompanionCommand } from "@gloups/contracts";
 import {
   createAppleHealthClient,
   createCompanionClient,
@@ -58,6 +53,35 @@ const register = async (
     .join("; ");
 };
 
+const connectionFixture = async (
+  client: ReturnType<typeof createAppleHealthClient>,
+  signal: AbortSignal
+) => {
+  const deviceId = randomUUID();
+
+  const connected = await client.changeConnection(
+    {
+      deviceId,
+      expectedGeneration: null,
+      expectedSettingsRevision: 1,
+      kind: "connect",
+    },
+    signal
+  );
+
+  assert.equal(connected.state, "available");
+  assert.equal(connected.connection?.phase, "active");
+
+  return {
+    deviceId,
+    expectedRevision: 0,
+    expectedSettingsRevision: 1,
+    generation: connected.connection.generation,
+    removed: [],
+    replaceSince: null,
+  };
+};
+
 test("sleep import preserves source intervals, deduplicates replay and isolates accounts", async () => {
   const harness = await startHarness({ localAppleHealthImports: true });
 
@@ -92,7 +116,10 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
     };
 
     const sample = (
-      stage: AppleHealthSleepImport["samples"][number]["stage"],
+      stage: Extract<
+        AppleHealthBatch,
+        { stream: "sleep" }
+      >["added"][number]["stage"],
       start: number,
       end: number
     ) => ({
@@ -123,15 +150,31 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
       state: "storage_required",
     });
     await assert.rejects(
-      sleep.importSleep(
-        { expectedSettingsRevision: 0, samples, timeZone },
+      sleep.changeConnection(
+        {
+          deviceId: randomUUID(),
+          expectedGeneration: null,
+          expectedSettingsRevision: 0,
+          kind: "connect",
+        },
         signal
       ),
       { code: "STORAGE_REQUIRED" }
     );
     await companion.submit(policy(true, 0));
-    const input = { expectedSettingsRevision: 1, samples, timeZone };
-    const imported = await sleep.importSleep(input, signal);
+
+    const connection = await connectionFixture(sleep, signal);
+
+    const input = {
+      ...connection,
+      added: samples,
+      anchor: "sleep-page",
+      stream: "sleep",
+    } satisfies AppleHealthBatch;
+
+    await sleep.sync(input, signal);
+    const imported = await sleep.sleep(timeZone, signal);
+
     assert.equal(imported.state, "ready");
     expect(imported.night).toEqual({
       asleepSeconds: 7 * 3600,
@@ -140,7 +183,9 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
       source: watch,
       timeZone,
     });
-    expect(await sleep.importSleep(input, signal)).toEqual(imported);
+    await assert.rejects(sleep.sync(input, signal), {
+      code: "REVISION_CONFLICT",
+    });
     expect(await sleep.sleep(timeZone, signal)).toEqual(imported);
 
     const stored = await harness.sql(
@@ -158,6 +203,7 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
       lastImportedAt: null,
       night: null,
       settingsRevision: 1,
+      sourceRevision: null,
       state: "ready",
     });
 
@@ -170,7 +216,7 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
     expect(await sleep.sleep(timeZone, signal)).toEqual({
       state: "storage_required",
     });
-    await assert.rejects(sleep.importSleep(input, signal), {
+    await assert.rejects(sleep.sync(input, signal), {
       code: "REVISION_CONFLICT",
     });
   } finally {
@@ -209,7 +255,10 @@ test("movement and workouts keep provider identity, day assignment, and missing 
         timeZone: day.timeZone,
         unit: "count",
         value,
-      }) satisfies AppleHealthMovementImport["samples"][number];
+      }) satisfies Extract<
+        AppleHealthBatch,
+        { stream: "steps" | "exercise" | "active_energy" }
+      >["added"][number];
 
     await companion.submit(policy(true, 0));
 
@@ -218,22 +267,25 @@ test("movement and workouts keep provider identity, day assignment, and missing 
     expect(empty.steps).toBeNull();
     expect(empty.lastImportedAt).toBeNull();
 
+    const connection = await connectionFixture(health, signal);
+
     const input = {
-      ...day,
-      expectedSettingsRevision: 1,
-      samples: [sample("Phone", "08", 200), sample("Watch", "09", 120)],
-    };
+      ...connection,
+      added: [sample("Phone", "08", 200), sample("Watch", "09", 120)],
+      anchor: "steps-page",
+      stream: "steps",
+    } satisfies AppleHealthBatch;
 
-    for (const _attempt of [1, 2]) {
-      const imported = await health.importMovement(input, signal);
-
-      assert.equal(imported.state, "ready");
-      assert.ok(imported.lastImportedAt);
-      expect(imported.steps?.value).toBe(220);
-      expect(imported.activeEnergy).toBeNull();
-      expect(imported.incomplete).toBe(false);
-      expect(await health.movement(day, signal)).toEqual(imported);
-    }
+    await health.sync(input, signal);
+    await assert.rejects(health.sync(input, signal), {
+      code: "REVISION_CONFLICT",
+    });
+    const imported = await health.movement(day, signal);
+    assert.equal(imported.state, "ready");
+    assert.ok(imported.lastImportedAt);
+    expect(imported.steps?.value).toBe(220);
+    expect(imported.activeEnergy).toBeNull();
+    expect(imported.incomplete).toBe(false);
 
     expect(
       await harness.sql("SELECT count(*) FROM apple_health_movement")
@@ -260,23 +312,32 @@ test("movement and workouts keep provider identity, day assignment, and missing 
       },
       startsAt: `${date}T23:30:00Z`,
       timeZone: "Etc/UTC",
-    } satisfies AppleHealthWorkoutImport["samples"][number];
+    } satisfies Extract<
+      AppleHealthBatch,
+      { stream: "workout" }
+    >["added"][number];
 
     const workoutInput = {
-      date,
-      expectedSettingsRevision: 1,
-      samples: [workout],
-      timeZone: "Etc/UTC",
-    };
+      ...connection,
+      added: [workout],
+      anchor: "workout-page",
+      stream: "workout",
+    } satisfies AppleHealthBatch;
 
-    for (const _attempt of [1, 2]) {
-      const imported = await health.importWorkouts(workoutInput, signal);
+    await health.sync(workoutInput, signal);
+    await assert.rejects(health.sync(workoutInput, signal), {
+      code: "REVISION_CONFLICT",
+    });
 
-      assert.equal(imported.state, "ready");
-      expect(imported.workouts).toEqual([workout]);
-      expect(imported.steps?.value).toBe(220);
-      expect(imported.activeEnergy).toBeNull();
-    }
+    const withWorkout = await health.movement(
+      { date, timeZone: "Etc/UTC" },
+      signal
+    );
+
+    assert.equal(withWorkout.state, "ready");
+    expect(withWorkout.workouts).toEqual([workout]);
+    expect(withWorkout.steps?.value).toBe(220);
+    expect(withWorkout.activeEnergy).toBeNull();
 
     const following = await health.movement(
       { date: nextDate, timeZone: "Etc/UTC" },
@@ -288,6 +349,186 @@ test("movement and workouts keep provider identity, day assignment, and missing 
     expect(await harness.sql("SELECT count(*) FROM apple_health_workout")).toBe(
       "1"
     );
+  } finally {
+    await harness.close();
+  }
+});
+
+test("Apple Health cursor commits with changes and retired connections cannot restore records", async () => {
+  const harness = await startHarness({ localAppleHealthImports: true });
+
+  try {
+    const cookie = await register(harness, "Synthetic reconciliation");
+    const readCookie = () => Promise.resolve(cookie);
+    const { signal } = new AbortController();
+    const health = createAppleHealthClient(harness.url, readCookie);
+    const companion = createCompanionClient(harness.url, readCookie);
+
+    const date = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const timeZone = "Etc/UTC";
+    const deviceId = randomUUID();
+
+    await companion.submit(policy(true, 0));
+    await companion.submit({
+      calendarDate: date,
+      energy: 3,
+      expectedDayRevision: 0,
+      expectedSettingsRevision: 1,
+      kind: "create_check_in",
+      mood: 3,
+      observedAt: `${date}T08:00:00Z`,
+      requestId: randomUUID(),
+      timeZone,
+    });
+
+    const connected = await health.changeConnection(
+      {
+        deviceId,
+        expectedGeneration: null,
+        expectedSettingsRevision: 1,
+        kind: "connect",
+      },
+      signal
+    );
+
+    assert.equal(connected.state, "available");
+    assert.equal(connected.connection?.phase, "active");
+    const { generation } = connected.connection;
+
+    const sample = {
+      endsAt: `${date}T08:00:00Z`,
+      id: randomUUID(),
+      recordedAt: null,
+      source: {
+        id: "test.watch",
+        name: "Synthetic watch",
+        productType: "Watch",
+      },
+      stage: "asleep",
+      startsAt: `${date}T00:00:00Z`,
+      timeZone,
+    } satisfies Extract<AppleHealthBatch, { stream: "sleep" }>["added"][number];
+
+    const batch = {
+      added: [sample],
+      anchor: "anchor-one",
+      deviceId,
+      expectedRevision: 0,
+      expectedSettingsRevision: 1,
+      generation,
+      removed: [],
+      replaceSince: null,
+      stream: "sleep",
+    } satisfies AppleHealthBatch;
+
+    const initial = await health.sync(batch, signal);
+    await assert.rejects(health.sync(batch, signal), {
+      code: "REVISION_CONFLICT",
+    });
+
+    const correction = {
+      ...batch,
+      added: [{ ...sample, startsAt: `${date}T01:00:00Z` }],
+      anchor: "anchor-two",
+      expectedRevision: 1,
+    };
+
+    await harness.sql(
+      "CREATE FUNCTION reject_test_cursor() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic cursor failure'; END $$; CREATE TRIGGER reject_test_cursor BEFORE UPDATE ON apple_health_connection FOR EACH ROW EXECUTE FUNCTION reject_test_cursor()"
+    );
+    await assert.rejects(health.sync(correction, signal), {
+      code: "SERVICE_UNAVAILABLE",
+    });
+    expect(await health.connection(signal)).toEqual(initial);
+    const unmodified = await health.sleep(timeZone, signal);
+    assert.equal(unmodified.state, "ready");
+    expect(unmodified.night?.asleepSeconds).toBe(8 * 3600);
+    await harness.sql(
+      "DROP TRIGGER reject_test_cursor ON apple_health_connection; DROP FUNCTION reject_test_cursor()"
+    );
+
+    await health.sync(correction, signal);
+    const corrected = await health.sleep(timeZone, signal);
+    assert.equal(corrected.state, "ready");
+    expect(corrected.night?.asleepSeconds).toBe(7 * 3600);
+    expect(corrected.sourceRevision).not.toBe(unmodified.sourceRevision);
+
+    const deletion = {
+      ...batch,
+      added: [],
+      anchor: "anchor-three",
+      expectedRevision: 2,
+      removed: [sample.id],
+    };
+
+    await health.sync(deletion, signal);
+    const deleted = await health.sleep(timeZone, signal);
+    assert.equal(deleted.state, "ready");
+    expect(deleted.night).toBeNull();
+
+    await health.sync(
+      {
+        ...batch,
+        added: [sample, { ...sample, id: randomUUID() }],
+        anchor: "before-cursor-recovery",
+        expectedRevision: 3,
+      },
+      signal
+    );
+    await health.sync(
+      {
+        ...batch,
+        added: [sample],
+        anchor: "recovered-cursor",
+        expectedRevision: 4,
+        replaceSince: `${date}T00:00:00Z`,
+      },
+      signal
+    );
+    expect(await harness.sql("SELECT count(*) FROM apple_health_sleep")).toBe(
+      "1"
+    );
+
+    const paused = await health.changeConnection(
+      { expectedGeneration: generation, kind: "pause" },
+      signal
+    );
+
+    assert.equal(paused.state, "available");
+    assert.equal(paused.connection?.phase, "paused");
+
+    const retained = await health.sleep(timeZone, signal);
+    assert.equal(retained.state, "ready");
+    expect(retained.night?.asleepSeconds).toBe(8 * 3600);
+    await assert.rejects(
+      health.sync({ ...batch, expectedRevision: 5 }, signal),
+      { code: "REVISION_CONFLICT" }
+    );
+
+    const removed = await health.changeConnection(
+      {
+        expectedGeneration: paused.connection.generation,
+        kind: "remove",
+      },
+      signal
+    );
+
+    assert.equal(removed.state, "available");
+    assert.equal(removed.connection?.phase, "disconnected");
+    await assert.rejects(
+      health.sync({ ...batch, expectedRevision: 3 }, signal),
+      { code: "REVISION_CONFLICT" }
+    );
+    expect(await harness.sql("SELECT count(*) FROM apple_health_sleep")).toBe(
+      "0"
+    );
+    expect((await companion.day(date)).day.state).toBe("recorded");
+    expect(harness.diagnostics()).not.toContain("recovered-cursor");
+    expect(harness.diagnostics()).not.toContain("test.watch");
+    expect(harness.diagnostics()).not.toContain(deviceId);
   } finally {
     await harness.close();
   }

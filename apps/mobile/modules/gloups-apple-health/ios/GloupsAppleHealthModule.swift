@@ -22,22 +22,18 @@ public final class GloupsAppleHealthModule: Module {
     Name("GloupsAppleHealth")
 
     Function("isAvailable") {
-      HKHealthStore.isHealthDataAvailable()
+      HKHealthStore.isHealthDataAvailable() &&
+        Bundle.main.object(forInfoDictionaryKey: "NSHealthShareUsageDescription") is String
     }
 
-    AsyncFunction("requestSleepAccess") { (promise: Promise) in
-      let sleep = HKCategoryType(.sleepAnalysis)
-      self.store.requestAuthorization(toShare: [], read: [sleep]) { completed, _ in
-        if completed {
-          promise.resolve()
-        } else {
-          promise.reject("APPLE_HEALTH_REQUEST_FAILED", "Could not request Apple Health access")
+    AsyncFunction("requestAccess") { (streams: [String], promise: Promise) in
+      let types = Set<HKObjectType>(streams.compactMap { stream in
+        switch stream {
+        case "sleep": return HKCategoryType(.sleepAnalysis)
+        case "workout": return HKObjectType.workoutType()
+        default: return self.movementTypes.first { $0.kind == stream }.map { HKQuantityType($0.identifier) }
         }
-      }
-    }.runOnQueue(.main)
-
-    AsyncFunction("requestMovementAccess") { (promise: Promise) in
-      let types = Set<HKObjectType>(self.movementTypes.map { HKQuantityType($0.identifier) })
+      })
       self.store.requestAuthorization(toShare: [], read: types) { completed, _ in
         if completed {
           promise.resolve()
@@ -47,117 +43,103 @@ public final class GloupsAppleHealthModule: Module {
       }
     }.runOnQueue(.main)
 
-    AsyncFunction("readMovement") { (startIso: String, endIso: String) async throws -> [[String: Any]] in
+    AsyncFunction("readChanges") { (stream: String, since: String, encoded: String?, recovering: Bool) async throws -> [String: Any] in
       let formatter = Self.isoFormatter()
-      guard let start = formatter.date(from: startIso), let end = formatter.date(from: endIso) else {
+      guard let start = formatter.date(from: since) else {
         throw HealthReadError.invalidWindow
       }
 
-      let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
-      var records: [[String: Any]] = []
-
-      for metric in self.movementTypes {
-        let descriptor = HKSampleQueryDescriptor(
-          predicates: [.quantitySample(type: HKQuantityType(metric.identifier), predicate: predicate)],
-          sortDescriptors: [],
-          limit: 4097
-        )
-        let samples: [HKQuantitySample]
-        do {
-          samples = try await descriptor.result(for: self.store)
-        } catch {
-          throw HealthReadError.readFailed
+      let anchor: HKQueryAnchor?
+      if let encoded {
+        guard
+          let data = Data(base64Encoded: encoded),
+          let decoded = try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
+        else {
+          return ["state": "expired"]
         }
-
-        guard records.count + samples.count <= 4096 else {
-          throw HealthReadError.tooManyRecords
-        }
-
-        records += samples.filter { $0.endDate > $0.startDate }.map { sample in
-          var record = Self.observation(sample, formatter: formatter)
-          record["kind"] = metric.kind
-          record["unit"] = metric.unit
-          record["value"] = sample.quantity.doubleValue(for: metric.healthUnit)
-          return record
-        }
+        anchor = decoded
+      } else {
+        anchor = nil
       }
 
-      return records
-    }
-
-    AsyncFunction("requestWorkoutAccess") { (promise: Promise) in
-      self.store.requestAuthorization(toShare: [], read: [HKObjectType.workoutType()]) { completed, _ in
-        if completed {
-          promise.resolve()
-        } else {
-          promise.reject("APPLE_HEALTH_REQUEST_FAILED", "Could not request Apple Health access")
-        }
-      }
-    }.runOnQueue(.main)
-
-    AsyncFunction("readWorkouts") { (startIso: String, endIso: String) async throws -> [[String: Any]] in
-      let formatter = Self.isoFormatter()
-      guard let start = formatter.date(from: startIso), let end = formatter.date(from: endIso) else {
-        throw HealthReadError.invalidWindow
-      }
-
-      let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
-      let descriptor = HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [], limit: 257)
-      let workouts: [HKWorkout]
       do {
-        workouts = try await descriptor.result(for: self.store)
+        switch stream {
+        case "sleep":
+          let predicate = HKQuery.predicateForSamples(withStart: start, end: nil, options: .strictEndDate)
+          return try await self.changes(
+            predicate: .categorySample(type: HKCategoryType(.sleepAnalysis), predicate: predicate),
+            anchor: anchor, limit: recovering ? 1200 : 200, recovering: recovering
+          ) { sample in
+            var record = Self.observation(sample, formatter: formatter)
+            record["stage"] = Self.stage(sample.value)
+            return record
+          }
+        case "workout":
+          let predicate = HKQuery.predicateForSamples(withStart: start, end: nil, options: .strictStartDate)
+          return try await self.changes(
+            predicate: .workout(predicate),
+            anchor: anchor, limit: recovering ? 256 : 200, recovering: recovering
+          ) { workout in
+            var record = Self.observation(workout, formatter: formatter)
+            record["activity"] = Self.activity(workout.workoutActivityType)
+            record["originalType"] = workout.workoutActivityType.rawValue
+            record["distanceMeters"] = workout.totalDistance?.doubleValue(for: .meter()) as Any? ?? NSNull()
+            let energy = workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()
+            record["energyKcal"] = (energy ?? workout.totalEnergyBurned)?.doubleValue(for: .kilocalorie()) as Any? ?? NSNull()
+            return record
+          }
+        default:
+          guard let metric = self.movementTypes.first(where: { $0.kind == stream }) else {
+            throw HealthReadError.readFailed
+          }
+
+          let predicate = HKQuery.predicateForSamples(withStart: start, end: nil, options: [])
+          return try await self.changes(
+            predicate: .quantitySample(type: HKQuantityType(metric.identifier), predicate: predicate),
+            anchor: anchor, limit: recovering ? 4096 : 200, recovering: recovering
+          ) { sample in
+            var record = Self.observation(sample, formatter: formatter)
+            record["kind"] = metric.kind
+            record["unit"] = metric.unit
+            record["value"] = sample.quantity.doubleValue(for: metric.healthUnit)
+            return record
+          }
+        }
+      } catch let error as HKError where anchor != nil && error.code == .errorInvalidArgument {
+        return ["state": "expired"]
       } catch {
         throw HealthReadError.readFailed
       }
-
-      guard workouts.count <= 256 else {
-        throw HealthReadError.tooManyRecords
-      }
-
-      return workouts.filter { $0.endDate > $0.startDate }.map { workout in
-        var record = Self.observation(workout, formatter: formatter)
-        record["activity"] = Self.activity(workout.workoutActivityType)
-        record["originalType"] = workout.workoutActivityType.rawValue
-        record["distanceMeters"] = workout.totalDistance?.doubleValue(for: .meter()) as Any? ?? NSNull()
-        let energy = workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()
-        record["energyKcal"] = (energy ?? workout.totalEnergyBurned)?.doubleValue(for: .kilocalorie()) as Any? ?? NSNull()
-        return record
-      }
-    }
-
-    AsyncFunction("readRecentSleep") { (promise: Promise) in
-      let end = Date()
-      let start = end.addingTimeInterval(-7 * 24 * 60 * 60)
-      let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictEndDate)
-      let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
-      let query = HKSampleQuery(
-        sampleType: HKCategoryType(.sleepAnalysis),
-        predicate: predicate,
-        limit: 1201,
-        sortDescriptors: [sort]
-      ) { _, results, error in
-        guard error == nil, let samples = results as? [HKCategorySample], samples.count <= 1200 else {
-          promise.reject("APPLE_HEALTH_READ_FAILED", "Could not read recent Apple Health sleep")
-          return
-        }
-
-        let formatter = Self.isoFormatter()
-        let records = samples.filter { $0.endDate > $0.startDate }.map { sample in
-          var record = Self.observation(sample, formatter: formatter)
-          record["stage"] = Self.stage(sample.value)
-          return record
-        }
-        promise.resolve(records)
-      }
-
-      self.store.execute(query)
     }
   }
 
   private enum HealthReadError: Error {
     case invalidWindow
     case readFailed
-    case tooManyRecords
+  }
+
+  private func changes<Sample: HKSample>(
+    predicate: HKSamplePredicate<Sample>,
+    anchor: HKQueryAnchor?,
+    limit: Int,
+    recovering: Bool,
+    project: (Sample) -> [String: Any]
+  ) async throws -> [String: Any] {
+    let query = HKAnchoredObjectQueryDescriptor(predicates: [predicate], anchor: anchor, limit: limit)
+    let result = try await query.result(for: store)
+    let hasMore = result.addedSamples.count + result.deletedObjects.count >= limit
+    if recovering && hasMore {
+      throw HealthReadError.readFailed
+    }
+
+    let data = try NSKeyedArchiver.archivedData(withRootObject: result.newAnchor, requiringSecureCoding: true)
+    return [
+      "state": "changes",
+      "anchor": data.base64EncodedString(),
+      "added": result.addedSamples.filter { $0.endDate > $0.startDate }.map(project),
+      "removed": result.deletedObjects.map { $0.uuid.uuidString.lowercased() },
+      "hasMore": hasMore,
+    ]
   }
 
   private static func isoFormatter() -> ISO8601DateFormatter {

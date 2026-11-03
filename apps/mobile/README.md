@@ -45,8 +45,9 @@ medical safety are outside its scope.
 
 Use a dedicated iOS test device or simulator that contains only synthetic
 Apple Health records. Enable `LOCAL_APPLE_HEALTH_IMPORTS=true` on the local
-API and rebuild the app with the HealthKit entitlement. Production ignores
-this setting. Use a synthetic Gloups account, allow health record storage
+API and set `GLOUPS_ENABLE_APPLE_HEALTH=true` when generating the iOS
+project so the build requests the HealthKit entitlement. Production APIs
+ignore the import setting. Use a synthetic Gloups account, allow health record storage
 in Settings, and choose **Connect Apple Health** in Today.
 
 Add a known sleep interval within the previous seven days. The Sleep card
@@ -68,6 +69,12 @@ Choose **Import workouts** and open a row to see its source, duration,
 distance, and energy when recorded. Workouts belong to the day they
 started in the selected timezone. Their values do not add to the
 movement totals.
+
+Open **Settings → Apple Health** to check the connection, retry an import,
+pause while keeping records, or remove the Gloups copy. Reopen Today to
+resume an interrupted import from the last committed position. Removing
+imported data stops the connection and preserves manual check-ins. A later
+connection requires a deliberate action.
 
 An empty read can mean that Apple Health has no records or that they are
 unavailable to Gloups. Android shows that Apple Health is unavailable; manual

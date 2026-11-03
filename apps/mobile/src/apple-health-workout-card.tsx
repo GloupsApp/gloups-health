@@ -96,8 +96,7 @@ const WorkoutRow = ({
 const statusText = (
   view: AppleHealthMovementView | null,
   importing: boolean,
-  failed: boolean,
-  empty: boolean
+  failed: boolean
 ) => {
   if (appleHealth === null || view?.state === "unavailable") {
     return "Apple Health workouts are unavailable.";
@@ -119,7 +118,7 @@ const statusText = (
     return "Checking Apple Health availability…";
   }
 
-  if (empty || view.workouts.length === 0) {
+  if (view.workouts.length === 0) {
     return "No readable workouts for this day.";
   }
 
@@ -139,42 +138,18 @@ export const AppleHealthWorkoutCard = ({
     AppleHealthImportOperations<AppleHealthMovementView>
   >(
     () => ({
-      importRecords: async (current, { assertCurrent, client, signal }) => {
-        if (
-          appleHealth === null ||
-          current.state !== "ready" ||
-          current.importWindow === null
-        ) {
-          return null;
-        }
-
-        await appleHealth.requestWorkoutAccess();
-        await assertCurrent();
-        const samples = await appleHealth.readWorkouts(current.importWindow);
-        await assertCurrent();
-
-        const view = await client.importWorkouts(
-          {
-            ...selection,
-            expectedSettingsRevision: current.settingsRevision,
-            samples,
-          },
-          signal
-        );
-
-        return { empty: samples.length === 0, view };
-      },
       read: ({ client, signal }) => client.movement(selection, signal),
+      streams: ["workout"],
     }),
     [selection]
   );
 
-  const { failed, importing, noReadableRecords, run, view } =
+  const { connectionNotice, failed, importing, run, view } =
     useAppleHealthImport(accountId, onAuthenticationRequired, operations);
 
   const theme = gloupsThemes[useColorScheme() ?? "light"];
   const ready = view?.state === "ready" ? view : null;
-  const status = statusText(view, importing, failed, noReadableRecords);
+  const status = connectionNotice ?? statusText(view, importing, failed);
   const canImport = ready !== null && ready.importWindow !== null;
   const canRetryRead = failed && view === null;
 
@@ -209,19 +184,21 @@ export const AppleHealthWorkoutCard = ({
           {status}
         </Text>
       )}
-      {!importing && (canImport || canRetryRead) && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            void run(canImport ? "import" : "read");
-          }}
-          style={styles.action}
-        >
-          <Text style={{ color: theme.protein }}>
-            {canImport ? "Import workouts" : "Try again"}
-          </Text>
-        </Pressable>
-      )}
+      {!importing &&
+        connectionNotice === null &&
+        (canImport || canRetryRead) && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              void run(canImport ? "import" : "read");
+            }}
+            style={styles.action}
+          >
+            <Text style={{ color: theme.protein }}>
+              {canImport ? "Import workouts" : "Try again"}
+            </Text>
+          </Pressable>
+        )}
     </GloupsCard>
   );
 };

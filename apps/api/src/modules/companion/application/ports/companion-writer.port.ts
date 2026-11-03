@@ -1,15 +1,9 @@
 import type { AccountOwner } from "@accounts/public";
 import type { CommandReceipt } from "@companion/application/companion-command";
 import type {
-  Bounds,
-  MovementSample,
-  MovementSnapshot,
-} from "@companion/domain/apple-health-movement";
-import type {
-  SleepSample,
-  SleepSnapshot,
-} from "@companion/domain/apple-health-sleep";
-import type { WorkoutSample } from "@companion/domain/apple-health-workouts";
+  HealthBatch,
+  HealthConnection,
+} from "@companion/domain/apple-health-sync";
 import type {
   CompanionSettings,
   ConfiguredSettings,
@@ -19,21 +13,10 @@ import type {
 } from "@companion/domain/companion";
 
 export interface CompanionMutation {
-  importMovement: (
-    samples: readonly MovementSample[],
-    bounds: Bounds,
-    now: Date
-  ) => Promise<MovementSnapshot>;
-  importWorkouts: (
-    samples: readonly WorkoutSample[],
-    bounds: Bounds,
-    now: Date
-  ) => Promise<MovementSnapshot>;
-  importSleep: (
-    samples: readonly SleepSample[],
-    cutoff: Date,
-    now: Date
-  ) => Promise<SleepSnapshot>;
+  applyHealthRecords: (batch: HealthBatch, now: Date) => Promise<void>;
+  healthConnection: () => Promise<HealthConnection | null>;
+  removeHealthRecords: () => Promise<void>;
+  saveHealthConnection: (next: HealthConnection) => Promise<void>;
   settings: () => Promise<CompanionSettings>;
   day: (date: string) => Promise<StoredDay>;
   saveDay: (day: PersistedDay) => Promise<void>;

@@ -60,8 +60,7 @@ const MovementTotals = ({ view }: { view: ReadyView }) => {
 const statusText = (
   view: AppleHealthMovementView | null,
   importing: boolean,
-  failed: boolean,
-  noReadableRecords: boolean
+  failed: boolean
 ) => {
   if (appleHealth === null) {
     return "Apple Health is unavailable on this device.";
@@ -87,7 +86,11 @@ const statusText = (
     return "Checking Apple Health availability…";
   }
 
-  if (noReadableRecords) {
+  if (
+    view.steps === null &&
+    view.activeEnergy === null &&
+    view.exercise === null
+  ) {
     return "No readable movement records. This can mean there is no data or Gloups does not have access.";
   }
 
@@ -109,42 +112,18 @@ export const AppleHealthMovementCard = ({
     AppleHealthImportOperations<AppleHealthMovementView>
   >(
     () => ({
-      importRecords: async (current, { assertCurrent, client, signal }) => {
-        if (
-          appleHealth === null ||
-          current.state !== "ready" ||
-          current.importWindow === null
-        ) {
-          return null;
-        }
-
-        await appleHealth.requestMovementAccess();
-        await assertCurrent();
-        const samples = await appleHealth.readMovement(current.importWindow);
-        await assertCurrent();
-
-        const view = await client.importMovement(
-          {
-            ...selection,
-            expectedSettingsRevision: current.settingsRevision,
-            samples,
-          },
-          signal
-        );
-
-        return { empty: samples.length === 0, view };
-      },
       read: ({ client, signal }) => client.movement(selection, signal),
+      streams: ["steps", "active_energy", "exercise"],
     }),
     [selection]
   );
 
-  const { failed, importing, noReadableRecords, run, view } =
+  const { connectionNotice, failed, importing, run, view } =
     useAppleHealthImport(accountId, onAuthenticationRequired, operations);
 
   const theme = gloupsThemes[useColorScheme() ?? "light"];
   const ready = view?.state === "ready" ? view : null;
-  const status = statusText(view, importing, failed, noReadableRecords);
+  const status = connectionNotice ?? statusText(view, importing, failed);
   const canImport = ready !== null && ready.importWindow !== null;
   const canRetryRead = failed && view === null;
 
@@ -171,19 +150,21 @@ export const AppleHealthMovementCard = ({
           {status}
         </Text>
       )}
-      {!importing && (canImport || canRetryRead) && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            void run(canImport ? "import" : "read");
-          }}
-          style={styles.action}
-        >
-          <Text style={{ color: theme.protein }}>
-            {canImport ? "Import movement" : "Try again"}
-          </Text>
-        </Pressable>
-      )}
+      {!importing &&
+        connectionNotice === null &&
+        (canImport || canRetryRead) && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              void run(canImport ? "import" : "read");
+            }}
+            style={styles.action}
+          >
+            <Text style={{ color: theme.protein }}>
+              {canImport ? "Import movement" : "Try again"}
+            </Text>
+          </Pressable>
+        )}
     </GloupsCard>
   );
 };

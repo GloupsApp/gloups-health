@@ -61,12 +61,6 @@ export const appleHealthSleepSamplesSchema = z
   .array(appleHealthSleepSampleSchema)
   .max(1200);
 
-export const appleHealthSleepImportSchema = z.strictObject({
-  expectedSettingsRevision: z.number().int().nonnegative(),
-  samples: appleHealthSleepSamplesSchema,
-  timeZone: appleHealthTimeZoneSchema,
-});
-
 export const appleHealthSleepViewSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("unavailable") }),
   z.strictObject({ state: z.literal("storage_required") }),
@@ -82,13 +76,10 @@ export const appleHealthSleepViewSchema = z.discriminatedUnion("state", [
       })
       .nullable(),
     settingsRevision: z.number().int().nonnegative(),
+    sourceRevision: z.string().nullable(),
     state: z.literal("ready"),
   }),
 ]);
-
-export type AppleHealthSleepImport = z.infer<
-  typeof appleHealthSleepImportSchema
->;
 
 export type AppleHealthSleepView = z.infer<typeof appleHealthSleepViewSchema>;
 
@@ -123,11 +114,6 @@ export const appleHealthDaySchema = z.strictObject({
   timeZone: appleHealthTimeZoneSchema,
 });
 
-export const appleHealthMovementImportSchema = appleHealthDaySchema.extend({
-  expectedSettingsRevision: z.number().int().nonnegative(),
-  samples: appleHealthMovementSamplesSchema,
-});
-
 export const appleHealthWorkoutSampleSchema = z
   .strictObject({
     ...observation,
@@ -151,15 +137,6 @@ export const appleHealthWorkoutSamplesSchema = z
   .array(appleHealthWorkoutSampleSchema)
   .max(256);
 
-export const appleHealthWorkoutImportSchema = appleHealthDaySchema.extend({
-  expectedSettingsRevision: z.number().int().nonnegative(),
-  samples: appleHealthWorkoutSamplesSchema,
-});
-
-export type AppleHealthWorkoutImport = z.infer<
-  typeof appleHealthWorkoutImportSchema
->;
-
 const movementTotal = z
   .strictObject({
     sources: z.array(appleHealthSourceSchema).min(1),
@@ -179,6 +156,7 @@ export const appleHealthMovementViewSchema = z.discriminatedUnion("state", [
     incomplete: z.boolean(),
     lastImportedAt: instant.nullable(),
     settingsRevision: z.number().int().nonnegative(),
+    sourceRevision: z.string().nullable(),
     state: z.literal("ready"),
     steps: movementTotal,
     workouts: appleHealthWorkoutSamplesSchema,
@@ -187,10 +165,6 @@ export const appleHealthMovementViewSchema = z.discriminatedUnion("state", [
 ]);
 
 export type AppleHealthDay = z.infer<typeof appleHealthDaySchema>;
-
-export type AppleHealthMovementImport = z.infer<
-  typeof appleHealthMovementImportSchema
->;
 
 export type AppleHealthMovementView = z.infer<
   typeof appleHealthMovementViewSchema

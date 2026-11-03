@@ -1,34 +1,24 @@
-import {
-  AccountApiError,
-  createAppleHealthClient,
-} from "@gloups/contracts/client";
+import { AccountApiError } from "@gloups/contracts/client";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 
 import { appleHealth } from "./apple-health";
-import {
-  apiUrl,
-  captureAccountSession,
-  SessionRetiredError,
-} from "./auth-client";
-import { observedFetch } from "./telemetry";
+import type { HealthStream } from "./apple-health";
+import { openHealthSession, syncAppleHealth } from "./apple-health-sync";
+import type { ImportContext } from "./apple-health-sync";
+import { SessionRetiredError } from "./auth-client";
 
-type Client = ReturnType<typeof createAppleHealthClient>;
-
-type BoundSession = Awaited<ReturnType<typeof captureAccountSession>>;
-
-interface ImportContext {
-  client: Client;
-  assertCurrent: BoundSession;
-  signal: AbortSignal;
-}
+const connectionNotices = {
+  another_device:
+    "Apple Health is connected to another device. Manage the connection in Settings.",
+  idle: null,
+  paused: "Apple Health imports are paused. Resume in Settings.",
+  synced: null,
+} satisfies Record<Awaited<ReturnType<typeof syncAppleHealth>>, string | null>;
 
 export interface AppleHealthImportOperations<View> {
   read: (context: ImportContext) => Promise<View>;
-  importRecords: (
-    view: View,
-    context: ImportContext
-  ) => Promise<{ view: View; empty: boolean } | null>;
+  streams: readonly HealthStream[];
 }
 
 export const useAppleHealthImport = <View>(
@@ -37,9 +27,9 @@ export const useAppleHealthImport = <View>(
   operations: AppleHealthImportOperations<View>
 ) => {
   const [view, setView] = useState<View | null>(null);
+  const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [noReadableRecords, setNoReadableRecords] = useState(false);
   const active = useRef<AbortController | null>(null);
 
   const run = useCallback(
@@ -52,29 +42,23 @@ export const useAppleHealthImport = <View>(
       const { signal } = request;
       active.current = request;
       setFailed(false);
-      setNoReadableRecords(false);
       setImporting(action === "import");
 
       try {
-        const assertCurrent = await captureAccountSession(accountId, signal);
-
-        const client = createAppleHealthClient(apiUrl, assertCurrent, {
-          fetch: observedFetch,
-        });
-
-        const context = { assertCurrent, client, signal };
+        const context = await openHealthSession(accountId, signal);
+        const { assertCurrent } = context;
         const current = await operations.read(context);
         await assertCurrent();
         setView(current);
 
-        if (action === "import") {
-          const imported = await operations.importRecords(current, context);
-          await assertCurrent();
+        const sync = await syncAppleHealth(context, operations.streams, action);
+        await assertCurrent();
+        setConnectionNotice(connectionNotices[sync]);
 
-          if (imported !== null) {
-            setView(imported.view);
-            setNoReadableRecords(imported.empty);
-          }
+        if (sync === "synced") {
+          const updated = await operations.read(context);
+          await assertCurrent();
+          setView(updated);
         }
       } catch (error) {
         if (!signal.aborted && !(error instanceof SessionRetiredError)) {
@@ -105,5 +89,5 @@ export const useAppleHealthImport = <View>(
     }, [run])
   );
 
-  return { failed, importing, noReadableRecords, run, view };
+  return { connectionNotice, failed, importing, run, view };
 };

@@ -26,6 +26,7 @@ interface SleepNight {
 
 export interface SleepSnapshot {
   readonly lastImportedAt: string | null;
+  readonly sourceRevision: string | null;
   readonly samples: readonly SleepSample[];
 }
 
@@ -33,6 +34,7 @@ export type SleepView =
   | { readonly state: "storage_required" }
   | {
       readonly lastImportedAt: string | null;
+      readonly sourceRevision: string | null;
       readonly night: SleepNight | null;
       readonly settingsRevision: number;
       readonly state: "ready";

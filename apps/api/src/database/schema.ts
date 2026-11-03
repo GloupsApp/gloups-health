@@ -337,3 +337,10 @@ export const appleHealthWorkoutImport = pgTable("apple_health_workout_import", {
     withTimezone: true,
   }).notNull(),
 });
+
+export const appleHealthConnection = pgTable("apple_health_connection", {
+  accountId: uuid("account_id")
+    .primaryKey()
+    .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+  payload: jsonb().notNull(),
+});

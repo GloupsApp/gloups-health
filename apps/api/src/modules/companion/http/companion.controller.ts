@@ -7,9 +7,8 @@ import {
   apiSchemaRef,
 } from "@api/openapi";
 import { ApplyCompanionCommand } from "@companion/application/commands/apply-companion.command";
-import { ImportAppleHealthMovementCommand } from "@companion/application/commands/import-apple-health-movement.command";
-import { ImportAppleHealthSleepCommand } from "@companion/application/commands/import-apple-health-sleep.command";
-import { ImportAppleHealthWorkoutsCommand } from "@companion/application/commands/import-apple-health-workouts.command";
+import { ChangeAppleHealthCommand } from "@companion/application/commands/change-apple-health.command";
+import { GetAppleHealthConnectionQuery } from "@companion/application/queries/get-apple-health-connection.query";
 import { GetAppleHealthMovementQuery } from "@companion/application/queries/get-apple-health-movement.query";
 import { GetAppleHealthSleepQuery } from "@companion/application/queries/get-apple-health-sleep.query";
 import { GetCompanionCommandQuery } from "@companion/application/queries/get-companion-command.query";
@@ -20,13 +19,13 @@ import {
   readCompanionCommand,
 } from "@companion/http/companion-json";
 import {
+  appleHealthBatchSchema,
+  appleHealthConnectionChangeSchema,
+  appleHealthConnectionViewSchema,
   appleHealthDaySchema,
-  appleHealthMovementImportSchema,
   appleHealthMovementViewSchema,
-  appleHealthSleepImportSchema,
   appleHealthSleepViewSchema,
   appleHealthTimeZoneSchema,
-  appleHealthWorkoutImportSchema,
   companionCommandParamsSchema,
   companionCommandResultSchema,
   companionDayParamsSchema,
@@ -97,31 +96,6 @@ export class CompanionController {
     );
   }
 
-  @Post("apple-health/sleep")
-  @ApiContractOperation({ operationId: "importAppleHealthSleep" })
-  @ApiBody({ required: true, schema: apiSchemaRef("AppleHealthSleepImport") })
-  @ApiCreatedResponse({
-    description: "Committed sleep import",
-    schema: apiSchemaRef("AppleHealthSleepView"),
-  })
-  @ApiErrorResponses(404, 409, 413)
-  @SerializeOptions({ schema: appleHealthSleepViewSchema })
-  async importSleep(@Req() request: AccountRequest) {
-    if (!this.appleHealthImportsEnabled) {
-      throw new NotFoundException();
-    }
-
-    const input = await readBoundedJson(
-      request,
-      512 * 1024,
-      appleHealthSleepImportSchema
-    );
-
-    return this.commands.execute(
-      new ImportAppleHealthSleepCommand(accountOwner(request), input)
-    );
-  }
-
   @Get("apple-health/movement/:date/:timeZone")
   @ApiContractOperation({ operationId: "getAppleHealthMovement" })
   @ApiParam({ name: "date", schema: { format: "date", type: "string" } })
@@ -144,19 +118,64 @@ export class CompanionController {
     );
   }
 
-  @Post("apple-health/movement")
-  @ApiContractOperation({ operationId: "importAppleHealthMovement" })
+  @Get("apple-health/connection")
+  @ApiContractOperation({ operationId: "getAppleHealthConnection" })
+  @ApiOkResponse({
+    description: "Apple Health connection and cursors",
+    schema: apiSchemaRef("AppleHealthConnectionView"),
+  })
+  @SerializeOptions({ schema: appleHealthConnectionViewSchema })
+  healthConnection(@Req() request: AccountRequest) {
+    if (!this.appleHealthImportsEnabled) {
+      return { state: "unavailable" };
+    }
+
+    return this.queries.execute(
+      new GetAppleHealthConnectionQuery(accountOwner(request))
+    );
+  }
+
+  @Post("apple-health/connection")
+  @ApiContractOperation({ operationId: "changeAppleHealthConnection" })
   @ApiBody({
     required: true,
-    schema: apiSchemaRef("AppleHealthMovementImport"),
+    schema: apiSchemaRef("AppleHealthConnectionChange"),
   })
   @ApiCreatedResponse({
-    description: "Committed movement import",
-    schema: apiSchemaRef("AppleHealthMovementView"),
+    description: "Committed connection state",
+    schema: apiSchemaRef("AppleHealthConnectionView"),
   })
   @ApiErrorResponses(404, 409, 413)
-  @SerializeOptions({ schema: appleHealthMovementViewSchema })
-  async importMovement(@Req() request: AccountRequest) {
+  @SerializeOptions({ schema: appleHealthConnectionViewSchema })
+  async changeHealthConnection(@Req() request: AccountRequest) {
+    if (!this.appleHealthImportsEnabled) {
+      throw new NotFoundException();
+    }
+
+    const input = await readBoundedJson(
+      request,
+      4096,
+      appleHealthConnectionChangeSchema
+    );
+
+    return this.commands.execute(
+      new ChangeAppleHealthCommand(accountOwner(request), {
+        input,
+        kind: "connection",
+      })
+    );
+  }
+
+  @Post("apple-health/sync")
+  @ApiContractOperation({ operationId: "syncAppleHealth" })
+  @ApiBody({ required: true, schema: apiSchemaRef("AppleHealthBatch") })
+  @ApiCreatedResponse({
+    description: "Applied records and committed cursor",
+    schema: apiSchemaRef("AppleHealthConnectionView"),
+  })
+  @ApiErrorResponses(404, 409, 413)
+  @SerializeOptions({ schema: appleHealthConnectionViewSchema })
+  async syncHealth(@Req() request: AccountRequest) {
     if (!this.appleHealthImportsEnabled) {
       throw new NotFoundException();
     }
@@ -164,36 +183,14 @@ export class CompanionController {
     const input = await readBoundedJson(
       request,
       2 * 1024 * 1024,
-      appleHealthMovementImportSchema
+      appleHealthBatchSchema
     );
 
     return this.commands.execute(
-      new ImportAppleHealthMovementCommand(accountOwner(request), input)
-    );
-  }
-
-  @Post("apple-health/workouts")
-  @ApiContractOperation({ operationId: "importAppleHealthWorkouts" })
-  @ApiBody({ required: true, schema: apiSchemaRef("AppleHealthWorkoutImport") })
-  @ApiCreatedResponse({
-    description: "Committed workout import",
-    schema: apiSchemaRef("AppleHealthMovementView"),
-  })
-  @ApiErrorResponses(404, 409, 413)
-  @SerializeOptions({ schema: appleHealthMovementViewSchema })
-  async importWorkouts(@Req() request: AccountRequest) {
-    if (!this.appleHealthImportsEnabled) {
-      throw new NotFoundException();
-    }
-
-    const input = await readBoundedJson(
-      request,
-      256 * 1024,
-      appleHealthWorkoutImportSchema
-    );
-
-    return this.commands.execute(
-      new ImportAppleHealthWorkoutsCommand(accountOwner(request), input)
+      new ChangeAppleHealthCommand(accountOwner(request), {
+        input,
+        kind: "sync",
+      })
     );
   }
 

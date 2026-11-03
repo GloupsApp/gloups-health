@@ -150,6 +150,7 @@ export const summarizeMovement = (
 
 export interface MovementSnapshot {
   readonly lastImportedAt: string | null;
+  readonly sourceRevision: string | null;
   readonly samples: readonly MovementSample[];
   readonly workouts: WorkoutSample[];
   readonly workoutsImportedAt: string | null;
@@ -164,6 +165,7 @@ export type MovementView =
           readonly endsAt: string;
         } | null;
         readonly lastImportedAt: string | null;
+        readonly sourceRevision: string | null;
         readonly settingsRevision: number;
         readonly state: "ready";
         readonly workouts: WorkoutSample[];
@@ -201,6 +203,7 @@ export const movementView = (
           },
     lastImportedAt: snapshot.lastImportedAt,
     settingsRevision,
+    sourceRevision: snapshot.sourceRevision,
     state: "ready",
     workouts: snapshot.workouts,
     workoutsImportedAt: snapshot.workoutsImportedAt,

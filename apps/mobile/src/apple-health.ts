@@ -1,27 +1,30 @@
-import {
-  appleHealthMovementSamplesSchema,
-  appleHealthSleepSamplesSchema,
-  appleHealthWorkoutSamplesSchema,
-} from "@gloups/contracts";
+import type { AppleHealthBatch } from "@gloups/contracts";
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
+import { z } from "zod";
+
+export type HealthStream = AppleHealthBatch["stream"];
+
+const changes = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("expired") }),
+  z.object({
+    added: z.array(z.unknown()),
+    anchor: z.string(),
+    hasMore: z.boolean(),
+    removed: z.array(z.uuid()),
+    state: z.literal("changes"),
+  }),
+]);
 
 interface AppleHealthNative {
   isAvailable: () => boolean;
-  readMovement: (
-    startsAt: string,
-    endsAt: string
-  ) => Promise<ReturnType<typeof appleHealthMovementSamplesSchema.parse>>;
-  readRecentSleep: () => Promise<
-    ReturnType<typeof appleHealthSleepSamplesSchema.parse>
-  >;
-  readWorkouts: (
-    startsAt: string,
-    endsAt: string
-  ) => Promise<ReturnType<typeof appleHealthWorkoutSamplesSchema.parse>>;
-  requestWorkoutAccess: () => Promise<void>;
-  requestMovementAccess: () => Promise<void>;
-  requestSleepAccess: () => Promise<void>;
+  readChanges: (
+    stream: HealthStream,
+    since: string,
+    anchor: string | null,
+    recovering: boolean
+  ) => Promise<z.input<typeof changes>>;
+  requestAccess: (streams: readonly HealthStream[]) => Promise<void>;
 }
 
 const native =
@@ -31,18 +34,16 @@ const native =
 
 export const appleHealth = native?.isAvailable()
   ? {
-      readMovement: async (window: { startsAt: string; endsAt: string }) =>
-        appleHealthMovementSamplesSchema.parse(
-          await native.readMovement(window.startsAt, window.endsAt)
+      readChanges: async (
+        stream: HealthStream,
+        since: string,
+        anchor: string | null,
+        recovering: boolean
+      ) =>
+        changes.parse(
+          await native.readChanges(stream, since, anchor, recovering)
         ),
-      readSleep: async () =>
-        appleHealthSleepSamplesSchema.parse(await native.readRecentSleep()),
-      readWorkouts: async (window: { startsAt: string; endsAt: string }) =>
-        appleHealthWorkoutSamplesSchema.parse(
-          await native.readWorkouts(window.startsAt, window.endsAt)
-        ),
-      requestMovementAccess: () => native.requestMovementAccess(),
-      requestSleepAccess: () => native.requestSleepAccess(),
-      requestWorkoutAccess: () => native.requestWorkoutAccess(),
+      requestAccess: (streams: readonly HealthStream[]) =>
+        native.requestAccess(streams),
     }
   : null;

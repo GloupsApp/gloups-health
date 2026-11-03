@@ -32,6 +32,7 @@ export class GetAppleHealthSleepHandler implements IQueryHandler<GetAppleHealthS
       lastImportedAt: snapshot.lastImportedAt,
       night: summarizeSleep(snapshot.samples, timeZone),
       settingsRevision: snapshot.settingsRevision,
+      sourceRevision: snapshot.sourceRevision,
       state: "ready",
     };
   }

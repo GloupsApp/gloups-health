@@ -36,12 +36,10 @@ const durationLabel = (seconds: number | null) => {
 const sleepStatus = ({
   failed,
   importing,
-  noReadableRecords,
   view,
 }: {
   failed: boolean;
   importing: boolean;
-  noReadableRecords: boolean;
   view: AppleHealthSleepView | null;
 }) => {
   if (appleHealth === null) {
@@ -68,7 +66,7 @@ const sleepStatus = ({
     return "Checking Apple Health availability…";
   }
 
-  if (noReadableRecords || view.night === null) {
+  if (view.night === null) {
     return "No readable sleep records. This can mean there is no data or Gloups does not have access.";
   }
 
@@ -86,40 +84,20 @@ export const AppleHealthSleepCard = ({
 }) => {
   const operations = useMemo<AppleHealthImportOperations<AppleHealthSleepView>>(
     () => ({
-      importRecords: async (current, { assertCurrent, client, signal }) => {
-        if (appleHealth === null || current.state !== "ready") {
-          return null;
-        }
-
-        await appleHealth.requestSleepAccess();
-        await assertCurrent();
-        const samples = await appleHealth.readSleep();
-        await assertCurrent();
-
-        const view = await client.importSleep(
-          {
-            expectedSettingsRevision: current.settingsRevision,
-            samples,
-            timeZone,
-          },
-          signal
-        );
-
-        return { empty: samples.length === 0, view };
-      },
       read: ({ client, signal }) => client.sleep(timeZone, signal),
+      streams: ["sleep"],
     }),
     [timeZone]
   );
 
-  const { failed, importing, noReadableRecords, run, view } =
+  const { connectionNotice, failed, importing, run, view } =
     useAppleHealthImport(accountId, onAuthenticationRequired, operations);
 
   const theme = gloupsThemes[useColorScheme() ?? "light"];
   const ready = view?.state === "ready" ? view : null;
   const night = ready?.night;
 
-  const status = sleepStatus({ failed, importing, noReadableRecords, view });
+  const status = connectionNotice ?? sleepStatus({ failed, importing, view });
 
   const canRetry =
     appleHealth !== null && (ready !== null || (failed && view === null));
@@ -170,7 +148,7 @@ export const AppleHealthSleepCard = ({
           {status}
         </Text>
       )}
-      {canRetry && !importing && (
+      {canRetry && !importing && connectionNotice === null && (
         <Pressable
           accessibilityRole="button"
           onPress={() => {
