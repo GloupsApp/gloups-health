@@ -8,15 +8,14 @@ interface Props {
 const { chapters } = Astro.props;
 ---
 
-<section
-  class="preview-track"
-  style={`--preview-count: ${chapters.length}`}
-  aria-labelledby="preview-title"
->
-  <div class="preview-section section-space">
-    <h2 class="reveal" id="preview-title">
-      A look inside Gloups.
+<section class="preview-track" id="preview" aria-labelledby="preview-title">
+  <div class="preview-section">
+    <h2 id="preview-title">
+      A look inside
+      <br />
+      Gloups
     </h2>
+    <div class="preview-pattern" aria-hidden="true"></div>
     <ul class="preview-scene">
       {chapters.map((chapter, index) => (
         <li
@@ -40,8 +39,6 @@ const { chapters } = Astro.props;
         </li>
       ))}
     </ul>
-    <a class="button button-dark reveal" href="#everyday">
-      Explore the app
-    </a>
+    <a class="button button-dark preview-link" href="#how-it-works">Explore how it works</a>
   </div>
 </section>

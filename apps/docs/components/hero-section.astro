@@ -1,3 +1,7 @@
+---
+import ContactInvitation from "./contact-invitation.astro";
+---
+
 <section class="hero-track" id="top" aria-labelledby="hero-title">
   <div class="hero">
     <div class="hero-backdrop" aria-hidden="true">
@@ -22,45 +26,22 @@
         tabindex="-1"
       ></video>
     </div>
-    <div class="hero-wash"></div>
     <div class="hero-copy">
-      <p class="eyebrow">
-        <span class="status-dot"></span> YOUR HEALTH COACH, IN THE MAKING
-      </p>
       <h1 id="hero-title">
         Feel a little
         <br />
-        more <span class="serene-word">like you.</span>
+        <em>more like you.</em>
       </h1>
-      <p class="hero-description">
-        Meals, water, and a little perspective.
-        <br />A softer approach to your everyday.
-      </p>
+      <p class="hero-description">A little care for your everyday</p>
       <div class="hero-activity" aria-hidden="true">
-        <span>
-          <i></i> Meals in your diary
-        </span>
-        <span>
-          <i></i> Water throughout the day
-        </span>
-        <span>
-          <i></i> Conversations with Gloop
-        </span>
+        <span><i>✓</i> Lunch in your diary</span>
+        <span><i>+</i> 250 mL of water logged</span>
+        <span><i>↗</i> A conversation with Gloop</span>
       </div>
     </div>
-    <div class="glass-invitation hero-invitation">
-      <span>Small steps. Your own pace.</span>
-      <a class="button button-light" href="#everyday">
-        Discover Gloups
-        <span class="circle-plus" aria-hidden="true">
-          +
-        </span>
-      </a>
-    </div>
-    <a class="scroll-cue" href="#a-little-care">
-      <span class="scroll-line" aria-hidden="true"></span>A LITTLE FURTHER, A
-      LITTLE LIGHTER
-    </a>
+
+    <ContactInvitation placement="hero" />
+
     <button
       class="hero-motion"
       type="button"
@@ -93,7 +74,7 @@
       >
         <path d="m5 3 6 4-6 4V3Z" fill="currentColor" />
       </svg>
-      <span class="hero-motion-label">Play motion</span>
+      <span class="hero-motion-label visually-hidden">Play motion</span>
     </button>
   </div>
 </section>

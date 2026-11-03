@@ -9,21 +9,19 @@ const { questions } = Astro.props;
 ---
 
 <section
-  class="faq-section section-space"
+  class="faq-section"
   id="questions"
   aria-labelledby="faq-title"
 >
-  <h2 class="reveal" id="faq-title">
+  <h2 id="faq-title">
     FAQ
   </h2>
-  <div class="faq-list reveal">
-    {questions.map((item, index) => (
-      <details name="gloups-faq" open={index === 0}>
+  <div class="faq-list">
+    {questions.map((item) => (
+      <details name="gloups-faq">
         <summary>
           {item.question}
-          <span class="faq-plus" aria-hidden="true">
-            +
-          </span>
+          <span class="faq-chevron" aria-hidden="true"></span>
         </summary>
         <p>{item.answer}</p>
       </details>
