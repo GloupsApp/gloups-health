@@ -82,19 +82,26 @@ export const resolveObservationTime = ({
     offsets.add(Date.parse(`${local}.000Z`) - milliseconds);
   }
 
-  const choices = [...offsets]
-    .flatMap((offset) => {
-      const instant = new Date(wallMilliseconds - offset);
+  const choices: ObservationTimeChoice[] = [];
 
-      if (wallClock(formatter, instant) !== target) {
-        return [];
-      }
+  for (const offset of offsets) {
+    const instant = new Date(wallMilliseconds - offset);
 
-      return [
-        { observedAt: instant.toISOString(), offset: offsetLabel(offset) },
-      ];
-    })
-    .toSorted((left, right) => left.observedAt.localeCompare(right.observedAt));
+    if (wallClock(formatter, instant) !== target) {
+      continue;
+    }
+
+    const choice = {
+      observedAt: instant.toISOString(),
+      offset: offsetLabel(offset),
+    };
+
+    const later = choices.findIndex(
+      ({ observedAt }) => observedAt.localeCompare(choice.observedAt) > 0
+    );
+
+    choices.splice(later === -1 ? choices.length : later, 0, choice);
+  }
 
   const [first, second, ...rest] = choices;
 
