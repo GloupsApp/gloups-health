@@ -1,28 +1,19 @@
-# Gloups landing page
+# Blume landing page
 
-This workspace serves the Gloups landing page through Blume's native custom-page
-support. `pages/index.astro` owns the `/` route and document shell and composes
-the sections in `components/`. `data/landing.ts` holds the shared product chapters
-and FAQ entries. Include `scripts/landing.ts` and `styles/landing.css` once in a
-page that uses these sections. Keep the section anchors and motion selectors in
-sync with the page navigation and client script. Static assets live in
-`public/media/`.
+Use Blume's custom Astro pages. Edit [`pages/index.astro`](pages/index.astro)
+for the `/` route and its document shell. Put sections in `components/`,
+product chapters and FAQ data in [`data/landing.ts`](data/landing.ts), and
+static assets in `public/media/`. Record asset sources in
+[media credits](public/media/SOURCES.md).
 
-`blume.config.ts` owns the site configuration, including the intentionally empty
-Markdown collection. `vite.config.ts` owns the workspace tasks. Repository
-runbooks under root `docs/` are separate from this app.
+Load [`landing.ts`](scripts/landing.ts) and [`landing.css`](styles/landing.css)
+once per page. Update navigation anchors and motion selectors together. Keep
+the Markdown collection empty unless adding published content is part of the
+task. Internal runbooks live in the repository's `docs/` directory.
 
-Run commands from the repository root:
-
-- `bun run docs:dev` starts development.
-- `bun run docs:build` builds the site.
-- `bun run docs:preview` previews a built site.
-- `bun run --filter @gloups/docs typecheck` checks configuration, client TypeScript,
-  and Astro pages.
-- `bun run --cwd apps/docs blume check --strict` checks Astro pages and content diagnostics.
-
-Use `--isolated` with `blume check` while the development server is running.
-Static builds write to `apps/docs/dist/`.
-
-Keep the build uncached: Blume preview needs a generated dependency symlink
-that the task cache does not restore.
+Run `bun run docs:dev` to edit locally, `bun run docs:build` to run strict
+checks and build, and `bun run docs:preview` to inspect `apps/docs/dist/`.
+For diagnostics alone, run
+`bun run --cwd apps/docs blume check --strict --isolated`.
+Keep the build uncached so Blume regenerates the dependency symlink that
+preview needs. See the [Blume CLI](https://useblume.dev/docs/cli).

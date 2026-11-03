@@ -1,70 +1,105 @@
-# API domain and dependency boundaries
+# API architecture
 
-The API currently implements identity and access. Its business code stays independent of Nest, Better Auth, HTTP contracts and Drizzle. The architecture review identified sign-in method availability and last-method protection duplicated inside the SQL adapter; these rules belong in the plain authentication model. The rest of the current capability already has explicit inward dependencies.
+NestJS composes the application. Domain-driven design groups code by
+business capability. Onion architecture keeps source dependencies pointing
+inward, from Nest and infrastructure adapters toward business policy.
 
 ## Domain boundaries
 
-Identity and access is the current bounded context. Authentication and accounts are capabilities within it, with different models and narrow contracts. Their vocabulary is recorded in the [glossary](../GLOSSARY.md).
+| Capability     | Owns                                                                     | Start in                                                     |
+| -------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Authentication | Better Auth integration, verified identity, linked sign-in methods       | [Authentication](../apps/api/src/modules/iam/authentication) |
+| Accounts       | The stable Gloups account binding used for data ownership                | [Accounts](../apps/api/src/modules/iam/accounts)             |
+| Companion      | Wellness focus, storage decisions, daily check-ins, and command receipts | [Companion](../apps/api/src/modules/companion)               |
+| Observability  | Request metrics, safe logs and traces, and mobile event ingress          | [Observability](../apps/api/src/modules/observability)       |
 
-```mermaid
-flowchart LR
-    Providers[Apple and Google] --> Authentication
-    BetterAuth[Better Auth] --> Authentication
-    Authentication -->|IdentitySessions and VerifiedIdentity| Accounts
-    Accounts -->|CurrentAccount| HTTP[Account HTTP response]
-```
+Authentication and Accounts share the identity and access context. Accounts
+consumes the owned `IdentitySessions` contract. `BetterAuthSessions` translates
+vendor sessions into `VerifiedIdentity`. The authentication identity holds the
+email, verification status, and linked sign-in methods. A unique database
+constraint and conflict-safe provisioning bind each identity to one Gloups
+account. That account owns the person's data and stays stable when sign-in
+methods change.
 
-The arrows show information flow. Source dependencies are checked separately: accounts imports the owned authentication contract, never its SDK engine, provider profile or database rows. `BetterAuthSessions` translates a vendor session into `VerifiedIdentity`. Provider notification adapters verify and translate provider messages before updating local state.
+The plain sign-in methods model owns availability and last-method protection.
+A password credential is available if it has a password. A linked Apple or
+Google method can stay linked after provider revocation. Restoring access
+requires newer authorization and re-enabling any disabled provider identity.
+Unlinking removes a method and requires another available method. The SQL
+adapter locks the identity row before reading methods and evaluating the rule.
+Removal, session invalidation, and reset-token deletion commit together. That
+lock stops two concurrent requests from each removing the other's fallback
+method.
 
-Authentication is a generic subdomain implemented with Better Auth and small Gloups policies. The Gloups account binding supports data ownership. The health and coaching capabilities discussed in the architecture research are future product domains; their aggregates and events should follow their actual business rules when implemented.
+Companion uses the admitted account owner. One owner-scoped transaction
+serializes mutations, checks revisions, and stores the command receipt with
+the write. Reusing a request ID with the same command reconciles against
+current state and visibility. Reusing it with a different command fails.
+The storage decision records whether the person allowed health record storage
+and which version of the wording they saw. Creating or editing a check-in
+requires storage permission. Turning storage off hides the contents of retained
+check-ins. A separate removal command remains available while storage is off.
+For a daily check-in, `observedAt` records when the ratings describe how the
+person felt, and `recordedAt` records when Gloups first saved the check-in. Read the
+[command service](../apps/api/src/modules/companion/apply-companion.service.ts)
+and [persistence journeys](../e2e/api/check-in.e2e.ts).
 
-## Applying DDD
+## How Nest composes the onion
 
-The [DDD guidance](https://raw.githubusercontent.com/wondelai/skills/refs/heads/main/domain-driven-design/SKILL.md) makes business language, invariants and consistency boundaries the organizing concerns. Applied here:
+| Layer                                                       | Responsibility                                                              |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Models, messages, and ports                                 | Own business language, invariants, and the operations adapters must provide |
+| Plain command and query services                            | Coordinate models and ports. Queries use read ports                         |
+| Nest controllers, guards, pipes, interceptors, and handlers | Admit requests, validate and serialize HTTP data, and dispatch operations   |
+| Repositories and SDK integrations                           | Translate between domain contracts and SQL or provider protocols            |
+| Feature modules and bootstrap                               | Select adapters, construct plain services, and manage runtime lifecycle     |
 
-| Concept                 | Current implementation and rule                                                                                                                                                         |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentication identity | Owns its linked methods; email matching never merges identities.                                                                                                                        |
-| Gloups account          | A small immutable identity binding. References authentication by ID; a unique constraint guarantees one binding per identity.                                                           |
-| Sign-in methods         | A plain model determines availability and whether unlinking leaves another available method. Both listing and removal use that policy.                                                  |
-| Provider access         | Unsupported providers are unavailable. Revoked authorization requires a strictly newer whole-second timestamp; disabled access remains unavailable.                                     |
-| Consistency             | Method removal locks the identity row, rechecks the session, reads methods and revocations, evaluates the policy, and deletes the method, sessions and reset tokens in one transaction. |
-| Repository boundary     | SQL adapters map stored facts to owned models. Ports expose operations and results without query builders or SDK types.                                                                 |
+Feature modules encapsulate their providers. Factory providers construct
+plain services. `useExisting` binds an owned port to an existing adapter.
+The application registers `CqrsModule.forRoot()` once. Command and query
+handlers delegate to plain services. Add domain events or sagas when a real
+workflow needs another capability to react. See the official Nest guides
+for [modules](https://docs.nestjs.com/modules),
+[providers](https://docs.nestjs.com/fundamentals/custom-providers), and
+[CQRS](https://docs.nestjs.com/recipes/cqrs).
 
-The lock must cover the decision as well as the write. Moving the check before the transaction would let simultaneous removals each observe an alternative method and remove both. This is immediate consistency within one identity's access boundary.
+`ApiConfigModule` validates configuration for each application.
+`DrizzleModule.forRootAsync()` owns the named database pool. The
+architecture policy restricts access to the global Drizzle token to
+adapters and approved wiring. The standalone migrator owns a separate
+client. Startup and `/healthz` check database readiness.
 
-The account binding has no mutable lifecycle requiring a richer entity. No current operation needs cross-aggregate event delivery. Introduce events when another capability must react to a business fact, with an explicit delivery/retry guarantee where required.
+## How a protected request runs
 
-## Applying onion architecture through Nest
+1. `AccountAdmissionGuard` rejects reserved own query keys before Nest can
+   sanitize them. It runs the shared query schema before dispatching
+   `ResolveAccountCommand`. Nest guards run before parameter pipes.
+2. The command verifies the session and email and provisions the account
+   binding on first access. The guard attaches the admitted identity and
+   account owner to the request using a private symbol.
+3. The controller uses the admitted context. `GetCurrentAccountQuery`
+   reads through `AccountReader`. Companion takes its owner from
+   `accountOwner`, even when the request supplies a date or command ID.
+4. The global Standard Schema serializer validates the response. The
+   account controller checks the response container first because the
+   native serializer skips some values and treats arrays as collections.
 
-The [clean architecture guidance](https://raw.githubusercontent.com/wondelai/skills/c172996495bed0fcd26896a9416b2093fd7073f0/clean-architecture/SKILL.md) requires source dependencies to point toward business policy. Directory names do not establish that direction; imports and construction do.
+The global pipe, serializer, and error filter run in production and test
+applications. Native validation failures return `400 INVALID_REQUEST`.
+Invalid server output returns a sanitized `503 SERVICE_UNAVAILABLE`.
+Better Auth's middleware owns its HTTP protocol. The public `/healthz`
+route uses a private response schema.
 
-| Responsibility                  | Owns                                                                     | May depend on                                           |
-| ------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------- |
-| Plain models                    | Identity facts, sign-in availability, unlink invariants                  | Owned plain contracts and models                        |
-| Plain operations                | Session admission, account resolution, account reads                     | Models and owned ports; queries receive only read ports |
-| Nest handlers and HTTP adapters | Dispatch, input validation, request identity, response/error translation | Plain messages, operations and contracts                |
-| Repositories and integrations   | SQL, locks, SDK calls, provider protocol translation                     | Inner contracts and models plus external libraries      |
-| Feature modules and bootstrap   | Concrete provider selection and lifecycle                                | All components needed for composition                   |
+The [contracts workspace](../packages/contracts/AGENTS.md) owns shared Zod
+schemas and generates the OpenAPI document and SDK. Its feature clients
+validate success and error responses, including empty results.
 
-Nest [feature modules](https://docs.nestjs.com/modules) encapsulate capabilities. Narrow exports preserve the same boundaries at runtime. [Factory providers](https://docs.nestjs.com/fundamentals/custom-providers) construct plain services, and `useExisting` binds ports to the application's existing adapter instances. Models need no Nest decorators.
+## How the repository checks boundaries
 
-The [CQRS integration](https://docs.nestjs.com/recipes/cqrs) registers once at the root. Thin handlers delegate to plain operations. `ResolveAccountCommand` verifies and provisions; `GetCurrentAccountQuery` only reads. HTTP admission invokes Nest's `StandardSchemaValidationPipe` with the shared account query schema before dispatching the provisioning command, because guards run before parameter pipes. It rejects reserved own query keys before the native pipe's prototype-key sanitization can erase forbidden input. Better Auth retains ownership of its authentication protocol.
-
-`AppModule` registers the built-in Standard Schema validation pipe and serializer as global providers, so normal bootstrap and testing applications use the same transport behavior. The account route declares its query and response Zod schemas through Nest metadata. The controller retains only a response-container check because the native serializer skips primitives, null and streamable files and treats arrays as collections; strict field validation runs through `accountViewSchema` in the interceptor. Readiness has a private response schema. Native request failures map to the existing `400 INVALID_REQUEST` envelope, while invalid server responses map to sanitized `503 SERVICE_UNAVAILABLE`. Direct error responses still validate against `apiErrorSchema`. Shared contracts, generated SDK behavior and vendor-owned validation remain unchanged.
-
-Nest lifecycle hooks await SDK and database initialization before listening. The application owns its connection pool and shutdown hooks; the standalone migration process owns a separate short-lived connection. Readiness remains a live database check.
-
-`AppModule` also registers `HttpErrors` through Nest's `APP_FILTER` token. The shared HTTP setup rejects duplicate controller routes at startup and applies Nest's native security headers before middleware, including Better Auth responses, while preserving `Cache-Control: no-store`. HSTS and CSP request upgrading apply only in production. The default CSP supports the current auth redirects and error-page styles without permitting inline scripts.
-
-Authentication and observability register bound methods on their existing injectable providers directly as middleware. This keeps provider overrides effective and gives each application one authentication engine, metrics registry and private loopback metrics listener, without forwarding wrappers or private callback tokens. Metrics still observe raw response completion, including middleware responses and unmatched routes.
-
-## Review and enforcement
-
-The review covered every API source feature, public contracts, Nest composition, repository transactions and the architecture gate. Its concrete correction centralizes the sign-in method policy while preserving HTTP responses, schema and transaction ordering.
-
-Using the linked guides' diagnostic rubric, the current owned slice rates **8/10 for DDD** and **10/10 for clean architecture**. These are code-review judgments. DDD's six applicable diagnostic rows pass; the cross-aggregate event row has no current flow to evaluate. The two depth points come from invariant ownership and consistent language. The remaining depth point requires an implemented, behavior-rich product core. All seven clean architecture diagnostics apply to the owned business code and pass; vendor authentication mechanics remain intentionally contained in their integration.
-
-`tools/architecture-policy.ts` registers each file's responsibility and allowed public exports. `bun run check:boundaries` rejects framework dependencies in plain models and operations, write dependencies in queries, private feature access, direct adapter access from handlers, and source/Nest cycles. New domain models must be registered as models so these checks apply.
-
-`bun run test:cqrs` exercises real compiled Nest buses and the plain authentication model. `bun run test:api` exercises the HTTP contract against disposable PostgreSQL, including concurrent unlinking, provider revocation and recovery, and verifies native schema validation and serialization through the real application module. Keep these behavioral and dependency checks together: correct import direction alone cannot prove account access is safe under concurrency.
+[The architecture policy](../tools/architecture-policy.ts) assigns each
+source file a feature and a role, including allowed imports and exports.
+`bun run check:boundaries` checks inward dependencies, public contracts,
+read-only query dependencies, and acyclic imports and Nest modules.
+`bun run test:cqrs` exercises compiled Nest buses. `bun run test:api`
+exercises admission, identity isolation, and persistence with disposable
+PostgreSQL. See the [API change guide](../apps/api/AGENTS.md).

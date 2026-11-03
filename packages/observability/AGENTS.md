@@ -1,16 +1,36 @@
 # Observability
 
-This workspace groups observability code by runtime. Keep platform-specific SDK
-initialization behind explicit exports. Shared configuration must stay independent
-of platform SDK imports and have concrete consumers before it is extracted.
-The package has no root runtime export.
+Group integrations by runtime and keep SDK initialization behind explicit
+subpath exports. Keep shared code independent of platform SDKs until
+multiple runtimes need it. The package has no root runtime export.
 
-## Runtime guidance
+Keep the [public export reference](README.md) aligned with `package.json` and
+compiler outputs. Run the affected runtime checks.
 
-- [Mobile](mobile/AGENTS.md): first-party telemetry, PostHog screens, crash
-  privacy, Expo integration and release artifacts.
+## Mobile observability
 
-Use the package's public exports at consumer boundaries. Keep platform source,
-compiler outputs and export conditions aligned when changing its layout.
-Run `bun run typecheck` and `bun run check` from the repository root, plus the
-behavior and build checks in each affected runtime guide.
+- Accept configuration from the app. Keep Expo environment reads, route
+  mapping, and lifecycle composition in app adapters. Use `@gloups/contracts`
+  schemas and allowlists for events and their fields.
+- Keep `/mobile` free of native runtime imports. Initialize SDKs through
+  `/mobile/telemetry`, `/mobile/crashes`, and `/mobile/posthog`. Preserve
+  compiled ESM, declarations, and Metro source conditions. Keep `/mobile/expo`
+  and `/mobile/release` usable from source during Expo prebuild.
+- Preserve bounded queues, retry windows, loss reporting, and cookie omission.
+  Keep reporting failures separate from app outcomes.
+- Rebuild crash events from diagnostic fields in JavaScript, Swift, and
+  Kotlin. Preserve debug IDs and exact-build symbols. Exclude error text,
+  arbitrary context, credentials, and attachments. Android's cached-outbox
+  transport can bypass callbacks for attachments. Keep upload credentials
+  server-side.
+- Rebuild PostHog's final queued envelope after SDK enrichment. Preserve
+  per-event UUID identities, static screen labels, memory-only storage,
+  and disabled optional capture. Keep `MOBILE_EVENT` on the API path.
+- Align SDKs and required direct Expo app dependencies for autolinking.
+  Generate native projects and symbols through the existing build steps.
+
+Run `bun run test:mobile:unit` and `bun run mobile:build`. Test plugin and
+artifact changes with synthetic clean prebuilds. Verify SDK changes with
+real wire output and rebuilt native canaries. See the
+[PostHog checks](../../docs/posthog.md#verify-delivery) and
+[crash release procedure](../../docs/observability.md#mobile-distribution-and-release-artifacts).

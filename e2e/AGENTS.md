@@ -1,45 +1,31 @@
 # Acceptance tests
 
-Run commands from the repository root. API and mobile acceptance tests use
-Army's `e2e` runner; keep Node's test runner for unit and architecture checks.
-Read the [API](../apps/api/AGENTS.md) or
-[mobile](../apps/mobile/AGENTS.md) guidance when changing their behavior.
+Use Army's `e2e` runner for API and mobile acceptance. Use Node's test runner
+for unit and architecture checks.
 
-## API journeys
+## API
 
-- `bun run test:api` builds the API and test fixtures, then runs
-  [`api/config.ts`](api/config.ts). `bun run test:integration` is its alias.
-  Docker must be running.
-- Use the engine-free API target, `fetch`, and schema/value matchers. Keep
-  fixture-sharing journeys in serial groups; the runner uses one worker.
-- Reuse [`api/harness.ts`](api/harness.ts) for disposable PostgreSQL, compiled
-  API processes, the synthetic inbox, and optional provider fixtures. Keep
-  paths independent of the runner's working directory.
-- Clean up only the fixture's own processes, container, and volumes, including
-  after failures. Use synthetic identities and generated credentials.
-- Schema changes need persistence journeys that exercise reviewed migrations
-  against existing rows and verify new writes.
+- Run `bun run test:api` with Docker running. It builds the API and fixtures
+  and uses [`api/config.ts`](api/config.ts). `test:integration` is an alias.
+- Reuse [`api/harness.ts`](api/harness.ts) for disposable PostgreSQL, the compiled
+  API, the synthetic inbox, and provider fixtures. Use the engine-free API target,
+  `fetch`, and schema and value matchers. Run shared fixtures in serial groups.
+- Resolve paths independently of the runner's working directory. Clean up
+  only fixture-owned resources, including after failures.
+- Exercise reviewed migrations against existing rows and verify new writes.
 
-## Native journeys
+## Native
 
-- `bun run test:mobile:ios` and `bun run test:mobile:android` generate synthetic
-  credentials and select a target from [`mobile/config.ts`](mobile/config.ts).
-  They require the local API, inbox, Metro on port 8085, and an installed native
-  debug build configured for that port. See [local setup](../README.md#run-locally)
-  and the [mobile README](../apps/mobile/README.md).
-- Verify Google sign-in on iOS and Android and Apple sign-in on iOS against a
-  registered HTTPS test API. Follow the
-  [provider setup](../README.md#apple-google-and-linked-methods-glo-6) steps and
-  use dedicated test identities.
-- Select devices with `GLO5_IOS_DEVICE` or `GLO5_ANDROID_DEVICE`. Preserve device
-  data and keychains; never erase a simulator or reset its keychain as test
-  preparation. Keep Android forwarding and debug-host changes limited to the
-  selected test device and app.
-- Exercise native callbacks and session persistence through the app. Handle
-  system-browser, permission, and password-manager prompts in the journeys.
+- Start the local API, inbox, and Metro on 8085. Install the matching native
+  debug build, then run `bun run test:mobile:ios` or `bun run test:mobile:android`.
+  See [device setup](../apps/mobile/README.md#run-native-acceptance-tests).
+- Select a device with `GLO5_IOS_DEVICE` or `GLO5_ANDROID_DEVICE`. Preserve
+  device data and keychains. Limit forwarding and debug-host changes to the
+  selected device and app.
+- Exercise callbacks and session persistence through the app. Handle system
+  browser, password-manager, and permission prompts. For provider flows, use
+  dedicated test identities and a registered HTTPS API. See
+  [provider setup](../docs/api-operations.md#apple-google-and-linked-methods-glo-6).
 
-## Artifacts
-
-Keep reports and traces under the ignored `api/.e2e` and `mobile/.e2e`
-directories. Do not commit generated reports, real account credentials, or
-captured personal data. `web/` is a placeholder without a configured runner.
+Keep generated reports and traces in ignored `api/.e2e` and `mobile/.e2e`
+directories. Use synthetic accounts and generated credentials.
