@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { performance } from "node:perf_hooks";
 
-import { ApiConfig } from "@api/config";
+import { API_CONFIG } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import type { MobileTelemetryEvent } from "@gloups/contracts";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
@@ -75,7 +76,7 @@ export class RuntimeTelemetry
   private readonly tracer = trace.getTracer("gloups-api");
 
   constructor(
-    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(API_CONFIG) config: ApiConfig,
     @Inject(ApiMetrics) metrics: ApiMetrics,
     @Inject(ApiLogger) logger: ApiLogger,
     @Optional() @Inject(PostHogTelemetry) posthog?: PostHogTelemetry

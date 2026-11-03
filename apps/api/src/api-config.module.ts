@@ -1,10 +1,7 @@
-import { ApiConfig, readConfig } from "@api/config";
-import { Module } from "@nestjs/common";
+import { readConfig } from "@api/config";
+import { ConfigModule, registerAs } from "@nestjs/config";
 
-@Module({
-  exports: [ApiConfig],
-  providers: [
-    { provide: ApiConfig, useFactory: () => readConfig(process.env) },
-  ],
-})
-export class ApiConfigModule {}
+const apiConfiguration = registerAs("api", () => readConfig(process.env));
+
+export const API_CONFIG = apiConfiguration.KEY;
+export const ApiConfigModule = ConfigModule.forFeature(apiConfiguration);

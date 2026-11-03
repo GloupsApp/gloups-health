@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 
-import { ApiConfig } from "@api/config";
+import { API_CONFIG } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import { BetterAuthService } from "@authentication/integrations/better-auth/better-auth.service";
 import { authErrorSchema } from "@gloups/contracts";
 import { Inject, Injectable } from "@nestjs/common";
@@ -83,7 +84,7 @@ export class BetterAuthHttp {
 
   constructor(
     @Inject(BetterAuthService) auth: BetterAuthService,
-    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(API_CONFIG) config: ApiConfig,
     @Inject(OperationalTelemetry) telemetry: OperationalTelemetry
   ) {
     this.auth = auth;

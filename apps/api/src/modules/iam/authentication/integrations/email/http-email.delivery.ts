@@ -1,7 +1,9 @@
-import { ApiConfig } from "@api/config";
+import { API_CONFIG } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import { emailMessageSchema } from "@authentication/email-message.contract";
 import type { EmailMessage } from "@authentication/email-message.contract";
 import { Inject, Injectable } from "@nestjs/common";
+import { HttpClient } from "@nestjs/http-client";
 import { OperationalTelemetry } from "@observability/public";
 import { z } from "zod";
 
@@ -9,8 +11,25 @@ import { z } from "zod";
 export class HttpEmailDelivery {
   private readonly config: ApiConfig;
   private readonly telemetry: OperationalTelemetry;
+  private readonly client = new HttpClient({
+    interceptors: [
+      async (request, send) => {
+        const response = await send(request);
+
+        if (!response.ok) {
+          throw new Error("Email provider rejected delivery");
+        }
+
+        return response;
+      },
+    ],
+    redirect: "error",
+    retry: false,
+    timeout: 5000,
+  });
+
   constructor(
-    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(API_CONFIG) config: ApiConfig,
     @Inject(OperationalTelemetry) telemetry: OperationalTelemetry
   ) {
     this.config = config;
@@ -44,27 +63,21 @@ export class HttpEmailDelivery {
               }
             : parsed;
 
-          const response = await fetch(this.config.EMAIL_DELIVERY_URL, {
-            body: JSON.stringify(payload),
-            headers: {
-              authorization: `Bearer ${this.config.EMAIL_DELIVERY_TOKEN}`,
-              "content-type": "application/json",
-            },
-            method: "POST",
-            redirect: "error",
-            signal: AbortSignal.timeout(5000),
-          });
-
-          if (!response.ok) {
-            throw new Error("Email delivery unavailable");
-          }
-
-          const result = await response.json();
+          const { data } = await this.client.post<unknown>(
+            this.config.EMAIL_DELIVERY_URL,
+            {
+              headers: {
+                authorization: `Bearer ${this.config.EMAIL_DELIVERY_TOKEN}`,
+              },
+              json: payload,
+              responseType: "json",
+            }
+          );
 
           if (resend) {
-            z.object({ id: z.uuid() }).parse(result);
+            z.object({ id: z.uuid() }).parse(data);
           } else {
-            z.strictObject({ accepted: z.literal(true) }).parse(result);
+            z.strictObject({ accepted: z.literal(true) }).parse(data);
           }
         }
       );

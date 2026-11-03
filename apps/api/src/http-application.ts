@@ -1,4 +1,5 @@
-import { ApiConfig } from "@api/config";
+import { API_CONFIG } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import type { NestApplicationOptions } from "@nestjs/common";
 import { NodeAdapter } from "@nestjs/platform-node";
 import type { NestNodeApplication } from "@nestjs/platform-node";
@@ -11,7 +12,7 @@ export const httpApplicationOptions = {
 } satisfies NestApplicationOptions;
 
 export const configureHttpApplication = (app: NestNodeApplication) => {
-  const config = app.get(ApiConfig);
+  const config = app.get<ApiConfig>(API_CONFIG);
   const production = config.NODE_ENV === "production";
 
   app.useSecurityHeaders({

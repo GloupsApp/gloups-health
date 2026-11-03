@@ -1,4 +1,5 @@
-import { ApiConfig } from "@api/config";
+import { API_CONFIG } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import { DrizzleSecurityRepository } from "@authentication/integrations/better-auth/drizzle-security.repository";
 import { ProviderNotificationVerifier } from "@authentication/integrations/better-auth/provider-notification-verifier";
 import { providerNotifications } from "@authentication/integrations/better-auth/provider-notifications";
@@ -33,7 +34,7 @@ export class BetterAuthService implements OnModuleInit {
 
   constructor(
     @InjectDrizzle(IDENTITY_DATABASE) database: Database,
-    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(API_CONFIG) config: ApiConfig,
     @Inject(HttpEmailDelivery) email: HttpEmailDelivery,
     @Inject(ProviderNotificationVerifier)
     providerVerifier: ProviderNotificationVerifier,

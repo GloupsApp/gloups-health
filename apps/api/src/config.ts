@@ -149,36 +149,4 @@ export const readConfig = (environment: NodeJS.ProcessEnv): ApiConfig => {
   return config;
 };
 
-/** Validated configuration contract and runtime injection token. */
-export abstract class ApiConfig implements z.infer<typeof environmentSchema> {
-  abstract readonly API_HOST: string;
-  abstract readonly API_URL: string;
-  abstract readonly APPLE_CLIENT_ID?: string | undefined;
-  abstract readonly APPLE_CLIENT_SECRET?: string | undefined;
-  abstract readonly AUTH_SECRET: string;
-  abstract readonly DATABASE_URL: string;
-  abstract readonly EMAIL_DELIVERY_PROVIDER: "http" | "resend";
-  abstract readonly EMAIL_DELIVERY_TOKEN: string;
-  abstract readonly EMAIL_DELIVERY_URL: string;
-  abstract readonly EMAIL_FROM?: string | undefined;
-  abstract readonly GOOGLE_CLIENT_ID?: string | undefined;
-  abstract readonly GOOGLE_CLIENT_SECRET?: string | undefined;
-  abstract readonly LOG_LEVEL:
-    | "log"
-    | "warn"
-    | "error"
-    | "fatal"
-    | "debug"
-    | "verbose";
-  abstract readonly LOG_SLOW_REQUEST_MS: number;
-  abstract readonly LOG_SUCCESS_SAMPLE_RATE: number;
-  abstract readonly METRICS_PORT: number;
-  abstract readonly OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?: string | undefined;
-  abstract readonly OTEL_TRACES_SAMPLER_ARG: number;
-  abstract readonly RELEASE_REVISION: string;
-  abstract readonly NODE_ENV: "development" | "test" | "production";
-  abstract readonly PORT: number;
-  abstract readonly POSTHOG_HOST?: string | undefined;
-  abstract readonly POSTHOG_PROJECT_TOKEN?: string | undefined;
-  abstract readonly TRUST_CLOUDFLARE_PROXY: boolean;
-}
+export type ApiConfig = Readonly<z.output<typeof environmentSchema>>;

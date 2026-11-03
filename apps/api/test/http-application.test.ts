@@ -12,8 +12,10 @@ import { promisify } from "node:util";
 
 import { DuplicateFixture } from "@api-test/http/duplicate-fixture";
 import { HttpFixture } from "@api-test/http/http-fixture";
+import { API_CONFIG } from "@api/api-config.module";
 import { AppModule } from "@api/app.module";
-import { ApiConfig, readConfig } from "@api/config";
+import { readConfig } from "@api/config";
+import type { ApiConfig } from "@api/config";
 import {
   configureHttpApplication,
   httpApplicationOptions,
@@ -81,7 +83,7 @@ const createApplication = async (
           } satisfies OperationalTelemetry),
       },
       {
-        provide: ApiConfig,
+        provide: API_CONFIG,
         useValue: readConfig({
           API_URL: "https://api.example.test",
           AUTH_SECRET: "synthetic-http-secret-".repeat(2),

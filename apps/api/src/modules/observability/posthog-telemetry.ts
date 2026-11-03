@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { ApiConfig } from "@api/config";
+import { API_CONFIG } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import { Inject, Injectable } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
 import {
@@ -43,7 +44,7 @@ export class PostHogTelemetry implements OnApplicationShutdown {
   private readonly client?: PostHog;
   private stopping: Promise<void> | undefined;
 
-  constructor(@Inject(ApiConfig) config: ApiConfig) {
+  constructor(@Inject(API_CONFIG) config: ApiConfig) {
     this.config = config;
 
     if (config.POSTHOG_PROJECT_TOKEN && config.POSTHOG_HOST) {

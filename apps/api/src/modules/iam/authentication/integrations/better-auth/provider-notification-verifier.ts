@@ -1,4 +1,5 @@
-import { ApiConfig } from "@api/config";
+import { API_CONFIG } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import { Inject, Injectable } from "@nestjs/common";
 import { APIError } from "better-auth/api";
 import { createRemoteJWKSet, jwtVerify } from "jose";
@@ -30,7 +31,7 @@ export class ProviderNotificationVerifier {
   private readonly keys: ProviderKeys;
 
   constructor(
-    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(API_CONFIG) config: ApiConfig,
     @Inject(PROVIDER_KEYS) keys: ProviderKeys
   ) {
     this.config = config;

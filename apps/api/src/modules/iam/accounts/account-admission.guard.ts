@@ -65,10 +65,9 @@ export class AccountAdmissionGuard implements CanActivate {
       schema: accountQuerySchema,
       type: "query",
     });
-    request[ADMITTED_ACCOUNT] = await this.commands.execute<
-      ResolveAccountCommand,
-      AdmittedAccount
-    >(new ResolveAccountCommand(request.headers.cookie ?? ""));
+    request[ADMITTED_ACCOUNT] = await this.commands.execute(
+      new ResolveAccountCommand(request.headers.cookie ?? "")
+    );
 
     return true;
   }

@@ -1,6 +1,9 @@
 import type { GloupsAccount } from "@accounts/gloups-account";
 
-export interface AccountRepository {
+export abstract class AccountRepository {
   /** Atomically returns the existing binding or creates it, including under concurrent first access. */
-  resolve: (identityId: string, candidateId: string) => Promise<GloupsAccount>;
+  abstract resolve(
+    identityId: string,
+    candidateId: string
+  ): Promise<GloupsAccount>;
 }

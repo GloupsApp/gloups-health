@@ -35,7 +35,7 @@ describe("Resend delivery over HTTP", { serial: true }, () => {
       body: JSON.parse(body),
     });
     response.writeHead(status, {
-      "content-type": "application/json",
+      "content-type": "text/plain",
       location: "/redirected",
     });
     response.end(JSON.stringify(result));
@@ -112,6 +112,8 @@ describe("Resend delivery over HTTP", { serial: true }, () => {
     ]) {
       status = failure.statusCode;
       result = failure.payload;
+      const count = requests.length;
+
       await assert.rejects(
         delivery().deliver({
           kind: "verification",
@@ -120,6 +122,7 @@ describe("Resend delivery over HTTP", { serial: true }, () => {
         }),
         { message: "Email delivery unavailable" }
       );
+      expect(requests.length).toBe(count + 1);
     }
   });
 

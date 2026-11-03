@@ -95,9 +95,9 @@ the key and fingerprint pattern.
 
 Feature modules encapsulate their providers. `useExisting` binds an owned port
 to an existing adapter. The application registers `CqrsModule.forRoot()` once.
-Accounts uses factory providers for its plain services. Add domain events or sagas when a real
-workflow needs another capability to react. See the official Nest guides
-for [modules](https://docs.nestjs.com/modules),
+Accounts and Companion handlers inject their owned ports directly. Add domain
+events or sagas when a real workflow needs another capability to react. See
+the official Nest guides for [modules](https://docs.nestjs.com/modules),
 [providers](https://docs.nestjs.com/fundamentals/custom-providers), and
 [CQRS](https://docs.nestjs.com/recipes/cqrs).
 

@@ -79,6 +79,7 @@ const TRANSPORT_PACKAGES = [
   "@nestjs/common",
   "@nestjs/cqrs",
   "@nestjs/platform-node",
+  "@nestjs/swagger",
   "zod",
 ];
 
@@ -701,7 +702,7 @@ export const checkArchitecture = ({
     if (
       owner.role === "handler" &&
       reference.specifier === "node:crypto" &&
-      importsOnlyNamed(reference, ["createHash"])
+      importsOnlyNamed(reference, ["createHash", "randomUUID"])
     ) {
       return;
     }

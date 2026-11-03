@@ -11,8 +11,9 @@ import {
   jwks,
   privateKey,
 } from "@api-test/synthetic-provider";
+import { API_CONFIG } from "@api/api-config.module";
 import { AppModule } from "@api/app.module";
-import { ApiConfig } from "@api/config";
+import type { ApiConfig } from "@api/config";
 import {
   configureHttpApplication,
   httpApplicationOptions,
@@ -42,7 +43,7 @@ const app = fixture.createNestApplication<NestNodeApplication>(
   httpApplicationOptions
 );
 
-const config = app.get(ApiConfig);
+const config = app.get<ApiConfig>(API_CONFIG);
 
 configureHttpApplication(app);
 

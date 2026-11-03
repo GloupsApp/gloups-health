@@ -2,17 +2,14 @@ import "reflect-metadata";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { AccountReader } from "@accounts/account-reader.port";
-import type { AccountRepository } from "@accounts/account-repository.port";
-import type { AdmittedAccount } from "@accounts/admitted-account";
+import { AccountReader } from "@accounts/account-reader.port";
+import { AccountRepository } from "@accounts/account-repository.port";
 import { ResolveAccountCommand } from "@accounts/commands/resolve-account.command";
 import { ResolveAccountHandler } from "@accounts/commands/resolve-account.handler";
-import { ResolveAccountService } from "@accounts/commands/resolve-account.service";
-import type { CurrentAccount } from "@accounts/current-account";
 import type { GloupsAccount } from "@accounts/gloups-account";
 import { GetCurrentAccountHandler } from "@accounts/queries/get-current-account.handler";
 import { GetCurrentAccountQuery } from "@accounts/queries/get-current-account.query";
-import { GetCurrentAccountService } from "@accounts/queries/get-current-account.service";
+import { IdentitySessions } from "@authentication/public";
 import type { VerifiedIdentity } from "@authentication/public";
 import { CommandBus, CqrsModule, QueryBus } from "@nestjs/cqrs";
 import { Test } from "@nestjs/testing";
@@ -60,20 +57,13 @@ test("CQRS dispatch separates provisioning from read-only account queries", asyn
       ResolveAccountHandler,
       GetCurrentAccountHandler,
       {
-        provide: ResolveAccountService,
-        useFactory: () =>
-          new ResolveAccountService(
-            {
-              verify: (proof) => Promise.resolve(identities.get(proof) ?? null),
-            },
-            repository,
-            () => "stable-account"
-          ),
+        provide: IdentitySessions,
+        useValue: {
+          verify: (proof) => Promise.resolve(identities.get(proof) ?? null),
+        } satisfies IdentitySessions,
       },
-      {
-        provide: GetCurrentAccountService,
-        useFactory: () => new GetCurrentAccountService(reader),
-      },
+      { provide: AccountRepository, useValue: repository },
+      { provide: AccountReader, useValue: reader },
     ],
   }).compile();
 
@@ -99,24 +89,22 @@ test("CQRS dispatch separates provisioning from read-only account queries", asyn
     );
     assert.equal(writes, 0, "Unverified commands must not write");
 
-    const verified = await commands.execute<
-      ResolveAccountCommand,
-      AdmittedAccount
-    >(new ResolveAccountCommand("valid"));
+    const verified = await commands.execute(new ResolveAccountCommand("valid"));
 
     assert.equal(writes, 1);
+    assert.deepEqual(verified.identity, identity);
+    assert.equal(verified.owner.accountId, bindings.get(identity.id)?.id);
     bindings.set("other-identity", {
       id: "other-account",
       identityId: "other-identity",
     });
 
-    const current = await queries.execute<
-      GetCurrentAccountQuery,
-      CurrentAccount
-    >(new GetCurrentAccountQuery(verified.identity));
+    const current = await queries.execute(
+      new GetCurrentAccountQuery(verified.identity)
+    );
 
     assert.deepEqual(current, {
-      account: { id: "stable-account" },
+      account: { id: verified.owner.accountId },
       user: { email: identity.email, emailVerified: true, name: identity.name },
     });
     await queries.execute(new GetCurrentAccountQuery(verified.identity));
