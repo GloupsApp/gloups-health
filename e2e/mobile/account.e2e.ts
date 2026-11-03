@@ -38,7 +38,7 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
 
     if (heading === "Welcome to Gloups") {
       await expect(
-        screen.getByText("Email verified. You can sign in now.")
+        device.locator('role=text label="Email verified. You can sign in now."')
       ).toBeVisible();
       await expect(button(/^Sign in$/iu)).toBeVisible();
     }
