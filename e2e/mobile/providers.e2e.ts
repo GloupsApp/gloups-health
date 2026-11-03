@@ -13,6 +13,7 @@ test(
   async ({ app, device, platform, screen }) => {
     const { button, tap } = nativeButtons(screen, platform);
     const account = nativeAccount({ app, platform, screen });
+    const googleSignIn = /^Continue with Google$/iu;
 
     const input = (name: string) =>
       platform === "ios"
@@ -21,7 +22,7 @@ test(
 
     await account.openSignedOut();
 
-    const openProvider = async (label: string, action: string) => {
+    const openProvider = async (label: RegExp, action: string) => {
       await screen.scrollUntilVisible(button(label), {
         direction: "up",
       });
@@ -53,13 +54,13 @@ test(
       }
     };
 
-    await openProvider("Continue with Google", "Cancel provider");
+    await openProvider(googleSignIn, "Cancel provider");
     await expect(
       screen.getByText(
         "Sign-in was cancelled. Try again or use another linked method."
       )
     ).toBeVisible();
-    await openProvider("Continue with Apple", "Use synthetic Apple");
+    await openProvider(/^Continue with Apple$/iu, "Use synthetic Apple");
     await expect(screen.getByTestId("today-heading")).toBeVisible();
     await screen.scrollUntilVisible(button("Your account"), {
       direction: "up",
@@ -83,7 +84,7 @@ test(
       direction: "up",
     });
     await tap("Keep method");
-    await openProvider("Link Google", "Use synthetic Google");
+    await openProvider(/^Link Google$/iu, "Use synthetic Google");
     await screen.scrollUntilVisible(button("Remove Google"), {
       direction: "up",
     });
@@ -97,8 +98,8 @@ test(
     await tap("Remove Apple");
     await screen.scrollUntilVisible(button("Confirm removal"));
     await tap("Confirm removal");
-    await expect(button("Continue with Google")).toBeVisible();
-    await openProvider("Continue with Google", "Use synthetic Google");
+    await expect(button(googleSignIn)).toBeVisible();
+    await openProvider(googleSignIn, "Use synthetic Google");
     await expect(screen.getByTestId("today-heading")).toBeVisible();
     await screen.scrollUntilVisible(button("Your account"), {
       direction: "up",
