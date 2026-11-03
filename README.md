@@ -1,6 +1,6 @@
 # Gloups
 
-The account slice runs one NestJS API and an Expo iOS/Android client. It supports email/password registration, verification and recovery, Apple and Google sign-in through the native system browser, explicit method linking, a protected account round trip, persisted sessions, and sign-out.
+The account slice runs one NestJS API and an Expo iOS/Android client. It supports email/password registration, verification and recovery, Google sign-in on iOS and Android, and Sign in with Apple on iOS. Provider sign-in uses the native system browser. The app supports explicit method linking, a protected account round trip, persisted sessions, and sign-out.
 
 ## Workspace packages
 
@@ -121,7 +121,7 @@ Configure provider notifications before enabling these methods in production. Ap
 
 `bun run test:api` runs the account journeys and signed provider security tests against compiled Nest, Better Auth, and disposable PostgreSQL. The test-only fixture uses ephemeral signing keys to exercise account isolation, linking, cancellation, expired proofs, callback replay, password and unlink protection, and provider revocation.
 
-To verify real sign-in, point native iOS and Android builds at a registered HTTPS test API with `EXPO_PUBLIC_API_URL`. Use dedicated Apple and Google test identities. For each provider, open the consent page, cancel once, then complete sign-in and relaunch the app to verify the session. Sign in with an existing method before testing explicit linking. Sign out and verify the app returns to the signed-out screen.
+To verify real sign-in, point native iOS and Android builds at a registered HTTPS test API with `EXPO_PUBLIC_API_URL`. Use dedicated test identities. Verify Google on iOS and Android and Apple on iOS. For each supported provider, open the consent page, cancel once, then complete sign-in and relaunch the app to verify the session. Sign in with an existing method before testing explicit linking. Sign out and verify the app returns to the signed-out screen.
 
 ## Production API
 

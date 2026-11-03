@@ -27,9 +27,10 @@ Read the [API](../apps/api/AGENTS.md) or
   They require the local API, inbox, Metro on port 8085, and an installed native
   debug build configured for that port. See [local setup](../README.md#run-locally)
   and the [mobile README](../apps/mobile/README.md).
-- Verify Apple and Google sign-in on native builds against a registered HTTPS
-  test API. Follow the [provider setup](../README.md#apple-google-and-linked-methods-glo-6)
-  steps and use dedicated test identities.
+- Verify Google sign-in on iOS and Android and Apple sign-in on iOS against a
+  registered HTTPS test API. Follow the
+  [provider setup](../README.md#apple-google-and-linked-methods-glo-6) steps and
+  use dedicated test identities.
 - Select devices with `GLO5_IOS_DEVICE` or `GLO5_ANDROID_DEVICE`. Preserve device
   data and keychains; never erase a simulator or reset its keychain as test
   preparation. Keep Android forwarding and debug-host changes limited to the

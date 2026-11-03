@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { z } from "zod";
 
 import { errorMessage } from "./auth-actions";
@@ -25,7 +26,9 @@ export const loadProviders = async () => {
   const providers = providerSchema.array().parse(response.data);
   telemetry("journey", "providers_load", "success");
 
-  return providers;
+  return providers.filter(
+    (provider) => provider !== "apple" || Platform.OS === "ios"
+  );
 };
 
 export const loadMethods = async () => {
