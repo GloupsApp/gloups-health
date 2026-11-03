@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import { test } from "@e2e-dev/mobile";
 import { credentials, expect } from "e2e";
 
@@ -26,6 +28,25 @@ test("focus and storage decisions survive restart and remain isolated across acc
   const press = async (label: string) => {
     await screen.scrollUntilVisible(button(label));
     await tap(label);
+  };
+
+  const continueToStorage = async () => {
+    const label = "Continue to storage";
+
+    if (platform !== "android") {
+      await press(label);
+
+      return;
+    }
+
+    const control = button(label);
+    await screen.scrollUntilVisible(control);
+    const bounds = await control.boundingBox();
+    assert.ok(bounds, "Continue to storage must have a visible touch target");
+    await screen.tapAt({
+      x: bounds.x + bounds.width / 2,
+      y: bounds.y + bounds.height / 2,
+    });
   };
 
   const signIn = async (email: string) => {
@@ -84,7 +105,7 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await expect(screen.getByText("No focus selected.").first()).toBeVisible();
   await press("Change focus and storage");
   await press("Sleep consistency");
-  await press("Continue to storage");
+  await continueToStorage();
   await tab("Today").tap();
   await expect(screen.getByTestId("today-heading")).toBeVisible();
   await tab("Settings").tap();
@@ -98,7 +119,7 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await app.screenshot("storage-granted");
   await press("Change focus and storage");
   await press("Everyday movement");
-  await press("Continue to storage");
+  await continueToStorage();
   await press("Withdraw health-record storage");
   await screen.scrollUntilVisible(screen.getByTestId("storage-decision"), {
     direction: "up",
