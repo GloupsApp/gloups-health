@@ -25,10 +25,14 @@ const header = document.querySelector<HTMLElement>(".site-header");
 const heroTrack = document.querySelector<HTMLElement>(".hero-track");
 const hero = document.querySelector<HTMLElement>(".hero");
 const featureTrack = document.querySelector<HTMLElement>(".feature-track");
-const chapterCount = document.querySelectorAll(".feature-chapter").length;
 const pause = document.querySelector<HTMLElement>(".pause-section");
 const preview = document.querySelector<HTMLElement>(".preview-track");
 const closing = document.querySelector<HTMLElement>(".closing-section");
+
+const chapterCount =
+  featureTrack?.querySelectorAll(".feature-chapter").length ?? 0;
+
+const previewCount = preview?.querySelectorAll(".preview-card").length ?? 0;
 let framePending = false;
 
 const clampProgress = (progress: number) => Math.min(Math.max(progress, 0), 1);
@@ -76,11 +80,11 @@ const updateScroll = () => {
 
   if (preview && previewBounds) {
     const position =
-      trackProgress(previewBounds, viewport) * (chapterCount + 1) - 1;
+      trackProgress(previewBounds, viewport) * (previewCount + 1) - 1;
 
     preview.style.setProperty(
       "--preview-position",
-      Math.min(position, chapterCount - 1).toFixed(3)
+      Math.min(position, previewCount - 1).toFixed(3)
     );
   }
 

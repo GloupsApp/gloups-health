@@ -1,12 +1,16 @@
 # Gloups landing page
 
 This workspace serves the Gloups landing page through Blume's native custom-page
-support. `pages/index.astro` owns the `/` route and document shell;
-`scripts/landing.ts` supplies interactions, `styles/landing.css` supplies styles,
-and `public/media/` holds static assets. `blume.config.ts` owns the site
-configuration, including the intentionally empty Markdown collection;
-`vite.config.ts` owns its tasks. Repository runbooks under root `docs/` are separate
-from this app.
+support. `pages/index.astro` owns the `/` route and document shell and composes
+the sections in `components/`. `data/landing.ts` holds the shared product chapters
+and FAQ entries. Include `scripts/landing.ts` and `styles/landing.css` once in a
+page that uses these sections. Keep the section anchors and motion selectors in
+sync with the page navigation and client script. Static assets live in
+`public/media/`.
+
+`blume.config.ts` owns the site configuration, including the intentionally empty
+Markdown collection. `vite.config.ts` owns the workspace tasks. Repository
+runbooks under root `docs/` are separate from this app.
 
 Run commands from the repository root:
 

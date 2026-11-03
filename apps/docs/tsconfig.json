@@ -8,5 +8,11 @@
     "skipLibCheck": true,
     "types": ["node", "astro/client"]
   },
-  "include": ["blume.config.ts", "pages/**/*.astro", "scripts/**/*.ts"]
+  "include": [
+    "blume.config.ts",
+    "components/**/*.astro",
+    "data/**/*.ts",
+    "pages/**/*.astro",
+    "scripts/**/*.ts"
+  ]
 }
