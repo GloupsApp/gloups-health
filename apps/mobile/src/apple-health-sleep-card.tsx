@@ -1,6 +1,5 @@
 import type { AppleHealthSleepView } from "@gloups/contracts";
 import { GloupsCard, gloupsThemes } from "@gloups/ui";
-import { useMemo } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -10,8 +9,7 @@ import {
 } from "react-native";
 
 import { appleHealth } from "./apple-health";
-import { useAppleHealthImport } from "./use-apple-health-import";
-import type { AppleHealthImportOperations } from "./use-apple-health-import";
+import type { AppleHealthCardState } from "./today-apple-health-store";
 
 const styles = StyleSheet.create({
   action: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44 },
@@ -74,25 +72,10 @@ const sleepStatus = ({
 };
 
 export const AppleHealthSleepCard = ({
-  accountId,
-  onAuthenticationRequired,
-  timeZone,
+  state: { busy, connectionNotice, failed, importing, onAction, view },
 }: {
-  accountId: string;
-  onAuthenticationRequired: () => void;
-  timeZone: string;
+  state: AppleHealthCardState<AppleHealthSleepView>;
 }) => {
-  const operations = useMemo<AppleHealthImportOperations<AppleHealthSleepView>>(
-    () => ({
-      read: ({ client, signal }) => client.sleep(timeZone, signal),
-      streams: ["sleep"],
-    }),
-    [timeZone]
-  );
-
-  const { connectionNotice, failed, importing, run, view } =
-    useAppleHealthImport(accountId, onAuthenticationRequired, operations);
-
   const theme = gloupsThemes[useColorScheme() ?? "light"];
   const ready = view?.state === "ready" ? view : null;
   const night = ready?.night;
@@ -151,8 +134,9 @@ export const AppleHealthSleepCard = ({
       {canRetry && !importing && connectionNotice === null && (
         <Pressable
           accessibilityRole="button"
+          disabled={busy}
           onPress={() => {
-            void run(ready === null ? "read" : "import");
+            onAction(ready === null ? "read" : "import");
           }}
           style={styles.action}
         >

@@ -1,4 +1,3 @@
-import type { AppleHealthConnectionView } from "@gloups/contracts";
 import { GloupsCard, gloupsThemes } from "@gloups/ui";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -13,20 +12,25 @@ import {
 
 import { useAccount } from "./account-context";
 import { appleHealth } from "./apple-health";
+import { appleHealthFreshnessMessage } from "./apple-health-freshness";
 import {
   connectHealthDevice,
   healthDevice,
   healthStreams,
   openHealthSession,
+  streamNeedsRefresh,
   syncAppleHealth,
 } from "./apple-health-sync";
 import type { ImportContext } from "./apple-health-sync";
+import { SessionRetiredError } from "./auth-client";
 import { AccountStatusScreen } from "./auth-route-screen";
 import { CompanionScreenFrame } from "./companion-screen-frame";
 
 type Action = "load" | "connect" | "pause" | "remove" | "retry";
 
-type Available = Extract<AppleHealthConnectionView, { state: "available" }>;
+type Status = Awaited<ReturnType<ImportContext["client"]["status"]>>;
+
+type Available = Extract<Status, { state: "available" }>;
 
 const styles = StyleSheet.create({
   action: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44 },
@@ -37,39 +41,43 @@ const styles = StyleSheet.create({
 const applyAction = async (
   context: ImportContext,
   current: Available,
-  action: Action
+  action: Exclude<Action, "load">
 ) => {
   switch (action) {
-    case "load": {
-      return current;
-    }
-
-    case "connect": {
-      const connected = await connectHealthDevice(context, current);
-      await syncAppleHealth(context, healthStreams, "read");
-
-      return connected;
-    }
-
+    case "connect":
     case "retry": {
-      await syncAppleHealth(context, healthStreams, "read");
+      const status =
+        action === "connect"
+          ? await connectHealthDevice(context, current)
+          : current;
 
-      return current;
+      const sync = await syncAppleHealth(context, status, {
+        action: "read",
+        streams: healthStreams,
+      });
+
+      const results = sync.state === "completed" ? sync.streams : [];
+
+      return {
+        failed: results.some((result) => result.state === "failed"),
+        refresh: action === "connect" || results.some(streamNeedsRefresh),
+      };
     }
 
     case "pause":
     case "remove": {
       const generation = current.connection?.generation;
 
-      return generation === undefined
-        ? current
-        : context.client.changeConnection(
-            {
-              expectedGeneration: generation,
-              kind: action,
-            },
-            context.signal
-          );
+      if (generation === undefined) {
+        return { failed: false, refresh: false };
+      }
+
+      await context.client.changeConnection(
+        { expectedGeneration: generation, kind: action },
+        context.signal
+      );
+
+      return { failed: false, refresh: true };
     }
 
     default: {
@@ -80,25 +88,8 @@ const applyAction = async (
   }
 };
 
-const freshness = (view: Available) => {
-  if (
-    view.connection?.phase !== "active" &&
-    view.connection?.phase !== "paused"
-  ) {
-    return null;
-  }
-
-  let latest = 0;
-
-  for (const cursor of view.connection.cursors) {
-    latest = Math.max(latest, Date.parse(cursor.importedAt));
-  }
-
-  return latest === 0 ? null : new Date(latest);
-};
-
 const connectionMessage = (
-  view: AppleHealthConnectionView | null,
+  view: Status | null,
   action: Action | null,
   failed: boolean
 ) => {
@@ -132,93 +123,112 @@ const connectionMessage = (
     return "Apple Health isn't connected.";
   }
 
-  const last = freshness(view);
-
-  if (
-    last === null ||
-    !view.connection.cursors.some(({ readable }) => readable)
-  ) {
-    return "Connected. No readable records have been imported yet.";
-  }
-
-  return Date.now() - last.getTime() > 24 * 60 * 60 * 1000
-    ? "Last import was over a day ago."
-    : "Apple Health is up to date.";
+  return appleHealthFreshnessMessage(view, Date.now());
 };
 
 const useHealthConnection = (accountId: string) => {
-  const [view, setView] = useState<AppleHealthConnectionView | null>(null);
+  const [view, setView] = useState<Status | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
   const [localDevice, setLocalDevice] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [removed, setRemoved] = useState(false);
-  const active = useRef<AbortController | null>(null);
+  const focus = useRef<AbortController | null>(null);
+  const active = useRef<Promise<void> | null>(null);
 
   const run = useCallback(
     async (action: Action) => {
-      if (active.current !== null) {
+      const request = focus.current;
+
+      if (request === null || active.current !== null) {
         return;
       }
 
-      const request = new AbortController();
-      active.current = request;
-      setPending(action);
-      setFailed(false);
-      setRemoved(false);
+      const { signal } = request;
 
-      try {
-        const context = await openHealthSession(accountId, request.signal);
+      const perform = async () => {
+        try {
+          setPending(action);
+          setFailed(false);
+          setRemoved(false);
 
-        if (appleHealth !== null) {
-          const device = await healthDevice();
-          await context.assertCurrent();
-          setLocalDevice(device);
-        }
+          const context = await openHealthSession(accountId, signal);
+          const { assertCurrent, client } = context;
 
-        const current = await context.client.connection(context.signal);
-        await context.assertCurrent();
-        setView(current);
-
-        if (current.state === "available" && action !== "load") {
-          const updated = await applyAction(context, current, action);
-          await context.assertCurrent();
-          setView(updated);
-
-          if (
-            action === "remove" &&
-            updated.state === "available" &&
-            updated.connection?.phase === "disconnected"
-          ) {
-            setRemoved(true);
+          if (appleHealth !== null) {
+            const device = await healthDevice();
+            await assertCurrent();
+            setLocalDevice(device);
           }
 
-          if (action === "retry" || action === "connect") {
-            const refreshed = await context.client.connection(context.signal);
-            await context.assertCurrent();
-            setView(refreshed);
+          const current = await client.status(signal);
+          await assertCurrent();
+          setView(current);
+
+          if (current.state !== "available" || action === "load") {
+            return;
+          }
+
+          const result = await applyAction(context, current, action).catch(
+            () => ({
+              failed: true,
+              refresh: true,
+            })
+          );
+
+          await assertCurrent();
+
+          if (result.refresh) {
+            const updated = await client.status(signal);
+            await assertCurrent();
+            setView(updated);
+
+            if (
+              !result.failed &&
+              action === "remove" &&
+              updated.state === "available" &&
+              updated.connection?.phase === "disconnected"
+            ) {
+              setRemoved(true);
+            }
+          }
+
+          setFailed(result.failed);
+        } catch (error) {
+          if (!signal.aborted && !(error instanceof SessionRetiredError)) {
+            setFailed(true);
           }
         }
-      } catch {
-        if (!request.signal.aborted) {
-          setFailed(true);
-        }
-      }
+      };
 
-      if (active.current === request) {
-        active.current = null;
-        setPending(null);
-      }
+      const task = perform();
+      active.current = task;
+      await task;
+      active.current = null;
+      setPending(null);
     },
     [accountId]
   );
 
   useFocusEffect(
     useCallback(() => {
-      void run("load");
+      const request = new AbortController();
+      focus.current = request;
+
+      const load = async () => {
+        if (active.current !== null) {
+          await active.current;
+        }
+
+        if (!request.signal.aborted) {
+          await run("load");
+        }
+      };
+
+      void load();
 
       return () => {
-        active.current?.abort();
-        active.current = null;
+        request.abort();
+        focus.current = null;
       };
     }, [run])
   );
@@ -331,7 +341,7 @@ const HealthConnectionScreen = ({ accountId }: { accountId: string }) => {
     useHealthConnection(accountId);
 
   const available = view?.state === "available" ? view : null;
-  const last = available === null ? null : freshness(available);
+  const last = available?.lastImportedAt ?? null;
 
   return (
     <CompanionScreenFrame
@@ -350,7 +360,7 @@ const HealthConnectionScreen = ({ accountId }: { accountId: string }) => {
         </Text>
         {last && (
           <Text style={{ color: theme.muted }}>
-            Last successful import: {last.toLocaleString()}
+            Last successful import: {new Date(last).toLocaleString()}
           </Text>
         )}
         {removed && (

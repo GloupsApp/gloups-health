@@ -20,6 +20,7 @@ import { CheckInSection } from "./check-in-section";
 import { CompanionIcon } from "./companion-icon";
 import { dayLabel, localDay, moveDay, sameDay } from "./day-selection";
 import type { DaySelection } from "./day-selection";
+import type { TodayAppleHealth } from "./today-apple-health-store";
 
 const domains = [
   {
@@ -78,12 +79,12 @@ const styles = StyleSheet.create({
 const currentInstant = () => new Date();
 
 export const TodayScreen = ({
-  accountId,
+  appleHealth,
   selection,
   onSelect,
   onAuthenticationRequired,
 }: {
-  accountId: string;
+  appleHealth: TodayAppleHealth;
   selection: DaySelection;
   onSelect: (selection: DaySelection) => void;
   onAuthenticationRequired: () => void;
@@ -185,23 +186,12 @@ export const TodayScreen = ({
         >
           Your day
         </Text>
-        <AppleHealthSleepCard
-          accountId={accountId}
-          key={`${accountId}:${selection.timeZone}`}
-          onAuthenticationRequired={onAuthenticationRequired}
-          timeZone={selection.timeZone}
-        />
-        <AppleHealthMovementCard
-          accountId={accountId}
-          key={`movement:${accountId}:${selection.date}:${selection.timeZone}`}
-          onAuthenticationRequired={onAuthenticationRequired}
-          selection={selection}
-        />
+        <AppleHealthSleepCard state={appleHealth.sleep} />
+        <AppleHealthMovementCard state={appleHealth.movement} />
         <AppleHealthWorkoutCard
-          accountId={accountId}
-          key={`workouts:${accountId}:${selection.date}:${selection.timeZone}`}
-          onAuthenticationRequired={onAuthenticationRequired}
-          selection={selection}
+          key={`${selection.date}:${selection.timeZone}`}
+          state={appleHealth.workouts}
+          timeZone={selection.timeZone}
         />
         <GloupsCard style={styles.group}>
           {domains.map((domain, index) => (

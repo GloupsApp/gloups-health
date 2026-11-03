@@ -1,8 +1,11 @@
 import { mock, spyOn, test } from "bun:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { setImmediate } from "node:timers/promises";
 
+import { appleHealthBatchSchema } from "@gloups/contracts";
 import type { AppleHealthBatch } from "@gloups/contracts";
+import type { AppleHealthNativePage } from "@mobile/apple-health-pages";
 
 const appRequire = createRequire(import.meta.url);
 
@@ -59,15 +62,43 @@ const healthPage = {
   hasMore: false,
   removed: [],
   state: "changes",
-};
+} satisfies AppleHealthNativePage;
+
+type HealthStream = AppleHealthBatch["stream"];
+
+const fixtureStreams = [
+  "sleep",
+  "steps",
+  "active_energy",
+  "exercise",
+  "workout",
+] as const satisfies readonly HealthStream[];
+
+const unchangedHealthPage = (stream: HealthStream) =>
+  ({
+    added: [],
+    anchor: `synthetic-${stream}`,
+    hasMore: false,
+    removed: [],
+    state: "changes",
+  }) satisfies AppleHealthNativePage;
 
 const healthSyncCookies: string[] = [];
-let readHealth = () => Promise.resolve(healthPage);
+const healthSyncBatches: AppleHealthBatch[] = [];
+const healthPermissionRequests: (readonly HealthStream[])[] = [];
+
+let readHealth: (stream: HealthStream) => Promise<AppleHealthNativePage> = () =>
+  Promise.resolve(healthPage);
 
 mock.module("expo", () => ({
   requireOptionalNativeModule: () => ({
     isAvailable: () => true,
-    readChanges: () => readHealth(),
+    readChanges: (stream: HealthStream) => readHealth(stream),
+    requestAccess: (streams: readonly HealthStream[]) => {
+      healthPermissionRequests.push(streams);
+
+      return Promise.resolve();
+    },
   }),
 }));
 
@@ -175,7 +206,7 @@ interface NativeXhr {
   open: (method: string, url: string) => void;
   setRequestHeader: (name: string, value: string) => void;
   getAllResponseHeaders: () => string;
-  send: () => void;
+  send: (body?: string | null) => void;
   abort: () => void;
 }
 
@@ -213,8 +244,62 @@ const NativeFileReader = function NativeFileReader() {
   return reader;
 };
 
-const nativeResponse = (url: string, token: string, cookie: string) => {
-  if (url.endsWith("/api/me")) {
+const healthPath = "/api/companion/apple-health";
+const todaySelection = { date: "2026-06-02", timeZone: "Etc/UTC" };
+const sleepPath = `${healthPath}/sleep/Etc%2FUTC`;
+const dailyPath = `${healthPath}/movement/${todaySelection.date}/Etc%2FUTC`;
+let todayRequests: string[] | null = null;
+let rejectDailyView = false;
+
+const nativeHealthView = (path: string) => {
+  const summary = {
+    lastImportedAt: null,
+    settingsRevision: 1,
+    sourceRevision: `synthetic:${healthSyncCookies.length}`,
+    state: "ready",
+  };
+
+  if (path === sleepPath) {
+    return { ...summary, night: null };
+  }
+
+  if (rejectDailyView) {
+    return { state: "invalid" };
+  }
+
+  const stepBatch = healthSyncBatches.findLast(
+    ({ stream }) => stream === "steps"
+  );
+
+  const steps =
+    stepBatch?.stream === "steps" ? stepBatch.added.at(-1) : undefined;
+
+  return {
+    ...summary,
+    ...todaySelection,
+    activeEnergy: null,
+    exercise: null,
+    importWindow: null,
+    incomplete: true,
+    steps: steps ? { sources: [steps.source], value: steps.value } : null,
+    workouts: [],
+    workoutsImportedAt: null,
+  };
+};
+
+const nativeResponse = (
+  url: string,
+  token: string,
+  cookie: string,
+  body: string | null | undefined
+) => {
+  const path = new URL(url).pathname;
+
+  if (path === "/api/me" || path.startsWith(healthPath)) {
+    todayRequests?.push(path);
+  }
+
+  if (path === "/api/me") {
     return {
       account: {
         id: token === "health-current" ? secondAccount : firstAccount,
@@ -227,14 +312,30 @@ const nativeResponse = (url: string, token: string, cookie: string) => {
     };
   }
 
-  if (url.includes("/api/companion/apple-health/")) {
-    if (url.endsWith("/sync")) {
+  if (path === sleepPath || path === dailyPath) {
+    return nativeHealthView(path);
+  }
+
+  if (path.startsWith(healthPath)) {
+    if (path.endsWith("/sync")) {
+      assert.ok(body);
+      healthSyncBatches.push(appleHealthBatchSchema.parse(JSON.parse(body)));
       healthSyncCookies.push(cookie);
     }
 
     return {
       connection: {
-        cursors: [],
+        cursors:
+          todayRequests === null
+            ? []
+            : fixtureStreams.map((stream) => ({
+                anchor: unchangedHealthPage(stream).anchor,
+                importedAt: healthSince,
+                readable: true,
+                revision: 1,
+                since: healthSince,
+                stream,
+              })),
         deviceId: healthDevice,
         generation: "00000000-0000-4000-8000-000000000005",
         phase: "active",
@@ -294,11 +395,15 @@ const NativeXMLHttpRequest = function NativeXMLHttpRequest() {
     response: null,
     responseType: "",
     responseURL: "",
-    send: () => {
+    send: (body) => {
       nativeRequests += 1;
 
       const response = new Blob(
-        [JSON.stringify(nativeResponse(xhr.responseURL, token, requestCookie))],
+        [
+          JSON.stringify(
+            nativeResponse(xhr.responseURL, token, requestCookie, body)
+          ),
+        ],
         { type: "application/json" }
       );
 
@@ -360,6 +465,9 @@ const { authClient, completeProviderAuth, SessionRetiredError, signOut } =
 
 const { openHealthSession, syncAppleHealth } =
   await import("@mobile/apple-health-sync");
+
+const { createTodayAppleHealthStore } =
+  await import("@mobile/today-apple-health-store");
 
 const { createAccountStore } = await import("@mobile/use-account");
 
@@ -558,6 +666,8 @@ test("a pending Apple Health read cannot import after switching accounts", async
       new AbortController().signal
     );
 
+    const previousStatus = await previous.client.connection(previous.signal);
+
     readHealth = () => {
       readStarted.resolve(undefined);
 
@@ -565,7 +675,10 @@ test("a pending Apple Health read cannot import after switching accounts", async
     };
 
     const rejected = assert.rejects(
-      syncAppleHealth(previous, ["sleep"], "read"),
+      syncAppleHealth(previous, previousStatus, {
+        action: "read",
+        streams: ["sleep"],
+      }),
       SessionRetiredError
     );
 
@@ -581,17 +694,202 @@ test("a pending Apple Health read cannot import after switching accounts", async
       new AbortController().signal
     );
 
-    assert.equal(await syncAppleHealth(current, ["sleep"], "read"), "synced");
+    const currentStatus = await current.client.connection(current.signal);
+
+    assert.deepEqual(
+      await syncAppleHealth(current, currentStatus, {
+        action: "read",
+        streams: ["sleep"],
+      }),
+      {
+        state: "completed",
+        streams: [{ state: "written", stream: "sleep" }],
+      }
+    );
     assert.deepEqual(healthSyncCookies, [
       "gloups.session_token=health-current",
     ]);
   } finally {
     readResult.resolve(healthPage);
     readHealth = immediateRead;
+    healthSyncBatches.length = 0;
     healthSyncCookies.length = 0;
     await signOut();
     requireSessionCookie = readCookiePolicy;
   }
+});
+
+const withTodayHealth = async (
+  verify: (testCase: {
+    reads: HealthStream[];
+    requests: string[];
+    store: ReturnType<typeof createTodayAppleHealthStore>;
+  }) => Promise<void>
+) => {
+  const store = createTodayAppleHealthStore(firstAccount, () =>
+    assert.fail("Unexpected authentication error")
+  );
+
+  const readCookiePolicy = requireSessionCookie;
+  const immediateRead = readHealth;
+  const reads: HealthStream[] = [];
+  const requests: string[] = [];
+  requireSessionCookie = false;
+  remoteSignOutSucceeds = true;
+  values.set("gloups.apple-health.device", healthDevice);
+
+  try {
+    await signOut();
+    await signIn("health-today");
+    todayRequests = requests;
+    readHealth = (stream) => {
+      reads.push(stream);
+
+      return Promise.resolve(unchangedHealthPage(stream));
+    };
+
+    await verify({ reads, requests, store });
+  } finally {
+    store.retire();
+    todayRequests = null;
+    rejectDailyView = false;
+    readHealth = immediateRead;
+    healthSyncBatches.length = 0;
+    healthSyncCookies.length = 0;
+    healthPermissionRequests.length = 0;
+    await signOut();
+    requireSessionCookie = readCookiePolicy;
+  }
+};
+
+test("one Today focus reads each projection once when all HealthKit anchors are unchanged", async () => {
+  await withTodayHealth(async ({ reads, requests, store }) => {
+    await store.start(todaySelection);
+
+    assert.deepEqual(
+      requests.toSorted(),
+      ["/api/me", `${healthPath}/connection`, dailyPath, sleepPath].toSorted()
+    );
+    assert.deepEqual(reads.toSorted(), fixtureStreams.toSorted());
+    assert.deepEqual(healthPermissionRequests, []);
+    assert.deepEqual(healthSyncCookies, []);
+    assert.equal(store.getSnapshot().sleep?.view.state, "ready");
+    assert.equal(store.getSnapshot().daily?.view.state, "ready");
+    assert.equal(store.getSnapshot().pending, null);
+  });
+});
+
+test("a failed Today stream keeps the action busy until a successful sibling writes and refreshes the daily view", async () => {
+  await withTodayHealth(async ({ requests, store }) => {
+    await store.start(todaySelection);
+    requests.length = 0;
+
+    const exercise = Promise.withResolvers<undefined>();
+
+    const steps = Promise.withResolvers<AppleHealthNativePage>();
+
+    readHealth = (stream) => {
+      if (stream === "exercise") {
+        exercise.resolve(undefined);
+
+        return Promise.reject(new Error("Synthetic HealthKit error"));
+      }
+
+      return stream === "steps"
+        ? steps.promise
+        : Promise.resolve(unchangedHealthPage(stream));
+    };
+
+    const action = store.act("movement", "import");
+
+    try {
+      await exercise.promise;
+      await setImmediate();
+
+      assert.deepEqual(store.getSnapshot().pending, {
+        action: "import",
+        card: "movement",
+        kind: "card",
+      });
+      assert.deepEqual(store.getSnapshot().failed, []);
+      assert.deepEqual(healthSyncCookies, []);
+      const cached = store.getSnapshot().daily?.view;
+      assert.equal(
+        cached?.state === "ready" && cached.sourceRevision,
+        "synthetic:0"
+      );
+
+      await store.act("workouts", "import");
+      assert.deepEqual(healthPermissionRequests, [
+        ["steps", "active_energy", "exercise"],
+      ]);
+
+      steps.resolve({
+        ...unchangedHealthPage("steps"),
+        added: [
+          {
+            endsAt: "2026-06-02T08:01:00Z",
+            id: "00000000-0000-4000-8000-000000000006",
+            kind: "steps",
+            recordedAt: null,
+            source: {
+              id: "test.watch",
+              name: "Synthetic watch",
+              productType: null,
+            },
+            startsAt: "2026-06-02T08:00:00Z",
+            timeZone: "Etc/UTC",
+            unit: "count",
+            value: 36,
+          },
+        ],
+        anchor: "new-steps",
+      });
+      await action;
+
+      assert.deepEqual(healthSyncCookies, [
+        "gloups.session_token=health-today",
+      ]);
+      assert.deepEqual(
+        requests.toSorted(),
+        [
+          "/api/me",
+          `${healthPath}/connection`,
+          `${healthPath}/sync`,
+          dailyPath,
+          dailyPath,
+        ].toSorted()
+      );
+      const updated = store.getSnapshot().daily?.view;
+      assert.equal(
+        updated?.state === "ready" && updated.sourceRevision,
+        "synthetic:1"
+      );
+      assert.equal(updated?.state === "ready" && updated.steps?.value, 36);
+      assert.deepEqual(store.getSnapshot().failed, ["movement"]);
+      assert.equal(store.getSnapshot().pending, null);
+    } finally {
+      steps.resolve(unchangedHealthPage("steps"));
+      await action;
+    }
+  });
+});
+
+test("retrying a failed daily read restores the shared Movement and Workouts view", async () => {
+  await withTodayHealth(async ({ store }) => {
+    rejectDailyView = true;
+    await store.start(todaySelection);
+
+    assert.equal(store.getSnapshot().daily, null);
+    assert.equal(store.getSnapshot().failedViews.daily, true);
+
+    rejectDailyView = false;
+    await store.act("movement", "read");
+
+    assert.equal(store.getSnapshot().daily?.view.state, "ready");
+    assert.equal(store.getSnapshot().failedViews.daily, false);
+    assert.deepEqual(store.getSnapshot().failed, []);
+  });
 });
 
 const waitForAccount = (

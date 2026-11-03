@@ -1,6 +1,9 @@
 import { appleHealthBatchSchema } from "@gloups/contracts";
 import type { AppleHealthConnectionView } from "@gloups/contracts";
-import { createAppleHealthClient } from "@gloups/contracts/client";
+import {
+  AccountApiError,
+  createAppleHealthClient,
+} from "@gloups/contracts/client";
 import { randomUUID } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 
@@ -67,105 +70,138 @@ export const healthDevice = async () => {
 };
 
 const readHealthBatch = async (
+  context: ImportContext,
   source: NonNullable<typeof appleHealth>,
   stream: HealthStream,
   since: string,
   anchor: string | null
 ) => {
-  const batch = await source.readChanges(stream, since, anchor, false);
+  await context.assertCurrent();
+  const changes = await source.readChanges(stream, since, anchor);
 
-  if (batch.state === "changes") {
-    return { batch, replaceSince: null };
+  if (changes.state === "delta") {
+    return { ...changes, replaceSince: null };
   }
+
+  await context.assertCurrent();
 
   const replaceSince = new Date(
     Date.now() - 7 * 24 * 60 * 60 * 1000
   ).toISOString();
 
-  const recovered = await source.readChanges(stream, replaceSince, null, true);
+  const recovered = await source.recoverChanges(stream, replaceSince);
 
-  if (recovered.state === "expired" || recovered.added.length === 0) {
-    throw new Error("Apple Health recovery did not return readable records");
-  }
-
-  return { batch: recovered, replaceSince };
+  return { ...recovered, replaceSince };
 };
+
+const hasNewPage = (
+  batch: Awaited<ReturnType<typeof readHealthBatch>>,
+  anchor: string | undefined
+) =>
+  batch.state === "replacement" ||
+  batch.hasMore ||
+  batch.anchor !== anchor ||
+  batch.added.length > 0 ||
+  batch.removed.length > 0;
+
+const pageLimit = 32;
+
+type StreamResult =
+  | { state: "unchanged" | "written"; stream: HealthStream }
+  | {
+      needsAuthentication: boolean;
+      needsRefresh: boolean;
+      state: "failed";
+      stream: HealthStream;
+    };
+
+export const streamNeedsRefresh = (result: StreamResult) =>
+  result.state === "written" ||
+  (result.state === "failed" && result.needsRefresh);
 
 const pageAnchor = (
   cursor: Connected["cursors"][number] | undefined,
   remaining: number
 ) =>
-  remaining === 32 && cursor?.readable === false
+  remaining === pageLimit && cursor?.readable === false
     ? null
     : (cursor?.anchor ?? null);
 
 const syncStream = async (
   context: ImportContext,
-  current: Connected,
+  source: NonNullable<typeof appleHealth>,
+  connection: Connected,
   settingsRevision: number,
   stream: HealthStream,
-  remaining = 32
-): Promise<void> => {
-  if (appleHealth === null) {
-    return;
-  }
+  remaining = pageLimit,
+  wrotePage = false
+): Promise<StreamResult> => {
+  let writeAttempted = wrotePage;
 
-  if (remaining === 0) {
-    throw new Error("Apple Health import has more records");
-  }
+  try {
+    if (remaining === 0) {
+      throw new Error("Apple Health import has more records");
+    }
 
-  const cursor = current.cursors.find(
-    (candidate) => candidate.stream === stream
-  );
+    const cursor = connection.cursors.find(
+      (candidate) => candidate.stream === stream
+    );
 
-  const since = cursor?.since ?? current.since;
-  await context.assertCurrent();
+    const batch = await readHealthBatch(
+      context,
+      source,
+      stream,
+      cursor?.since ?? connection.since,
+      pageAnchor(cursor, remaining)
+    );
 
-  const { batch, replaceSince } = await readHealthBatch(
-    appleHealth,
-    stream,
-    since,
-    pageAnchor(cursor, remaining)
-  );
+    await context.assertCurrent();
 
-  await context.assertCurrent();
+    if (!hasNewPage(batch, cursor?.anchor)) {
+      return { state: wrotePage ? "written" : "unchanged", stream };
+    }
 
-  if (
-    !batch.hasMore &&
-    cursor?.anchor === batch.anchor &&
-    batch.added.length === 0 &&
-    batch.removed.length === 0
-  ) {
-    return;
-  }
-
-  const next = await context.client.sync(
-    appleHealthBatchSchema.parse({
+    const command = appleHealthBatchSchema.parse({
       added: batch.added,
       anchor: batch.anchor,
-      deviceId: current.deviceId,
+      deviceId: connection.deviceId,
       expectedRevision: cursor?.revision ?? 0,
       expectedSettingsRevision: settingsRevision,
-      generation: current.generation,
-      removed: replaceSince === null ? batch.removed : [],
-      replaceSince,
-      stream,
-    }),
-    context.signal
-  );
+      generation: connection.generation,
+      removed: batch.state === "delta" ? batch.removed : [],
+      replaceSince: batch.replaceSince,
+      stream: batch.stream,
+    });
 
-  if (batch.hasMore) {
+    writeAttempted = true;
+    const next = await context.client.sync(command, context.signal);
+    await context.assertCurrent();
+
+    if (batch.state === "replacement" || !batch.hasMore) {
+      return { state: "written", stream };
+    }
+
     if (next.state !== "available" || next.connection?.phase !== "active") {
       throw new Error("Apple Health connection changed");
     }
 
-    await syncStream(
+    return syncStream(
       context,
+      source,
       next.connection,
       settingsRevision,
       stream,
-      remaining - 1
+      remaining - 1,
+      true
     );
+  } catch (error) {
+    return {
+      needsAuthentication:
+        error instanceof AccountApiError && error.status === 401,
+      needsRefresh: writeAttempted,
+      state: "failed",
+      stream,
+    };
   }
 };
 
@@ -193,57 +229,73 @@ export const connectHealthDevice = async (
   );
 };
 
+type SyncResult =
+  | { state: "idle" | "paused" | "another_device" }
+  | { state: "completed"; streams: StreamResult[] };
+
 export const syncAppleHealth = async (
   context: ImportContext,
-  streams: readonly HealthStream[],
-  action: "import" | "read"
-) => {
-  if (appleHealth === null) {
-    return "idle";
+  current: AppleHealthConnectionView,
+  {
+    streams,
+    action,
+  }: { streams: readonly HealthStream[]; action: "import" | "read" }
+): Promise<SyncResult> => {
+  if (
+    appleHealth === null ||
+    current.state !== "available" ||
+    !current.storageGranted
+  ) {
+    return { state: "idle" };
   }
 
-  let status = await context.client.connection(context.signal);
-  await context.assertCurrent();
-
-  if (status.state !== "available" || !status.storageGranted) {
-    return "idle";
-  }
+  const source = appleHealth;
+  let status = current;
 
   if (status.connection?.phase === "paused") {
-    return "paused";
+    return { state: "paused" };
   }
 
   if (action === "read" && status.connection?.phase !== "active") {
-    return "idle";
+    return { state: "idle" };
   }
 
   const deviceId = await healthDevice();
+  await context.assertCurrent();
 
   if (
     status.connection?.phase === "active" &&
     status.connection.deviceId !== deviceId
   ) {
-    return "another_device";
+    return { state: "another_device" };
   }
 
   if (action === "import" && status.connection?.phase !== "active") {
-    status = await connectHealthDevice(context, status);
+    const connected = await connectHealthDevice(context, status);
+
+    if (connected.state !== "available") {
+      return { state: "idle" };
+    }
+
+    status = connected;
   } else if (action === "import") {
-    await context.assertCurrent();
-    await appleHealth.requestAccess(streams);
+    await source.requestAccess(streams);
     await context.assertCurrent();
   }
 
-  if (status.state !== "available" || status.connection?.phase !== "active") {
-    return "idle";
+  if (status.connection?.phase !== "active") {
+    return { state: "idle" };
   }
 
   const { connection, settingsRevision } = status;
-  await Promise.all(
+
+  const results = await Promise.all(
     streams.map((stream) =>
-      syncStream(context, connection, settingsRevision, stream)
+      syncStream(context, source, connection, settingsRevision, stream)
     )
   );
 
-  return "synced";
+  await context.assertCurrent();
+
+  return { state: "completed", streams: results };
 };

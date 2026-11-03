@@ -1,20 +1,13 @@
-import type { AppleHealthBatch } from "@gloups/contracts";
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
-import { z } from "zod";
 
-export type HealthStream = AppleHealthBatch["stream"];
+import {
+  decodeHealthDelta,
+  decodeHealthReplacement,
+} from "./apple-health-pages";
+import type { AppleHealthNativePage, HealthStream } from "./apple-health-pages";
 
-const changes = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("expired") }),
-  z.object({
-    added: z.array(z.unknown()),
-    anchor: z.string(),
-    hasMore: z.boolean(),
-    removed: z.array(z.uuid()),
-    state: z.literal("changes"),
-  }),
-]);
+export type { HealthStream } from "./apple-health-pages";
 
 interface AppleHealthNative {
   isAvailable: () => boolean;
@@ -23,7 +16,7 @@ interface AppleHealthNative {
     since: string,
     anchor: string | null,
     recovering: boolean
-  ) => Promise<z.input<typeof changes>>;
+  ) => Promise<AppleHealthNativePage>;
   requestAccess: (streams: readonly HealthStream[]) => Promise<void>;
 }
 
@@ -37,11 +30,16 @@ export const appleHealth = native?.isAvailable()
       readChanges: async (
         stream: HealthStream,
         since: string,
-        anchor: string | null,
-        recovering: boolean
+        anchor: string | null
       ) =>
-        changes.parse(
-          await native.readChanges(stream, since, anchor, recovering)
+        decodeHealthDelta(
+          stream,
+          await native.readChanges(stream, since, anchor, false)
+        ),
+      recoverChanges: async (stream: HealthStream, since: string) =>
+        decodeHealthReplacement(
+          stream,
+          await native.readChanges(stream, since, null, true)
         ),
       requestAccess: (streams: readonly HealthStream[]) =>
         native.requestAccess(streams),
