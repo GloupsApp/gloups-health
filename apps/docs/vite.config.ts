@@ -9,7 +9,9 @@ import {
 export default defineConfig({
   run: {
     tasks: {
-      "check-types": typecheckTask("tsc --project tsconfig.json"),
+      "check-types": typecheckTask(
+        "tsc --project tsconfig.json && blume check --strict --isolated"
+      ),
       // Blume preview requires a generated node_modules symlink, which the
       // task cache does not restore. Regenerate the complete project each time.
       compile: uncachedTask("blume build", [

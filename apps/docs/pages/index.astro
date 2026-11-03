@@ -1,0 +1,594 @@
+---
+import "../styles/landing.css";
+
+const productChapters = [
+  {
+    alt: "Nutrition summary and sample meal entries from the Gloups app",
+    backdrop: "meadow.jpg",
+    description:
+      "Take a photo, scan a barcode, or add a meal by hand. Review it in your own time.",
+    detail: "Today’s food log",
+    id: "meals",
+    image: "app-home.png",
+    label: "Meals",
+    sample: "Lunch, remembered.",
+    summary:
+      "Keep your meals and nutrition together in a diary that fits your day.",
+    title: "Record your meals.",
+  },
+  {
+    alt: "Gloups water entry sheet showing a sample amount of 250 millilitres",
+    backdrop: "water.jpg",
+    description:
+      "Record the glasses and refills that add up throughout the day.",
+    detail: "Water entry",
+    id: "water",
+    image: "app-water.png",
+    label: "Water",
+    sample: "250 mL",
+    summary:
+      "From the first glass to the last refill, see how much water you’ve logged.",
+    title: "Keep water in view.",
+  },
+  {
+    alt: "Example questions on the Gloups chat welcome screen",
+    backdrop: "hero-water-poster.jpg",
+    description:
+      "Ask a question and come back to the conversation when you have a moment.",
+    detail: "Suggested question",
+    id: "gloop",
+    image: "app-gloop.png",
+    label: "Gloop",
+    sample: "What could I eat for a balanced lunch?",
+    summary:
+      "Talk through a question with Gloop and pick up your conversation later.",
+    title: "Start a conversation.",
+  },
+];
+
+const questions = [
+  {
+    answer:
+      "Gloups is a health coach in development, starting with the everyday: recording meals, keeping track of water, and chatting with Gloop. We're building a calmer way to pay attention to your daily habits.",
+    question: "What is Gloups?",
+  },
+  {
+    answer:
+      "The development app includes meal photos, barcode scanning, manual food entry and review, nutrition goals, water logging, and saved text conversations with Gloop. The screens on this page are real development captures with sample data.",
+    question: "What can I do in the app?",
+  },
+  {
+    answer:
+      "We're preparing an iPhone beta. Public access isn't open yet. Email contact@gloups.app to express interest, or follow the public roadmap for progress and availability updates.",
+    question: "Can I try Gloups yet?",
+  },
+  {
+    answer:
+      "Not yet. Gloop currently supports text conversations. Coaching informed by your diary is a planned next step; it doesn't currently read your food log or take actions for you.",
+    question: "Does Gloop know about my meals?",
+  },
+  {
+    answer:
+      "Yes, please. Our public roadmap is where you can share a request, vote on an idea, and follow what we're working on. We'd especially love to hear what makes recording meals and water feel like a chore.",
+    question: "Can I help shape what's next?",
+  },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fff9ee" />
+    <title>Gloups — A little care, every day.</title>
+    <meta
+      name="description"
+      content="Meals, water, and a little perspective. Meet Gloups, your everyday health coach in the making."
+    />
+    <link rel="canonical" href="https://gloups.app/" />
+    <link rel="icon" type="image/svg+xml" href="/media/app-icon.svg" />
+    <meta property="og:title" content="Gloups — A little care, every day." />
+    <meta
+      property="og:description"
+      content="A calmer home for meals, water, and your everyday habits. Your health coach in the making."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://gloups.app/" />
+    <meta
+      property="og:image"
+      content="https://gloups.app/media/social-card.png"
+    />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">
+      Skip to content
+    </a>
+    <header class="site-header">
+      <nav class="nav-glass desktop-nav" aria-label="Main navigation">
+        <a class="brand" href="#top" aria-label="Gloups home">
+          <img src="/media/gloup.svg" width="29" height="27" alt="" />
+          <span class="brand-name">gloups</span>
+        </a>
+        <a class="nav-link" href="#everyday">
+          The app
+        </a>
+        <a class="nav-link" href="#questions">
+          Questions
+        </a>
+      </nav>
+      <nav class="nav-glass desktop-actions" aria-label="Gloups links">
+        <a
+          class="nav-link"
+          href="https://gloups.canny.io"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Roadmap
+        </a>
+        <a
+          class="nav-cta"
+          href="mailto:contact@gloups.app?subject=Gloups%20early%20access"
+        >
+          Say hello<span class="button-dot" aria-hidden="true"></span>
+        </a>
+      </nav>
+      <nav class="nav-glass mobile-navigation" aria-label="Main navigation">
+        <a class="brand" href="#top" aria-label="Gloups home">
+          <img src="/media/gloup.svg" width="29" height="27" alt="" />
+          <span class="brand-name">gloups</span>
+        </a>
+        <details class="mobile-menu">
+          <summary>
+            <span class="menu-open">Menu</span>
+            <span class="menu-close">Close</span>
+          </summary>
+          <div class="mobile-menu-panel">
+            <a href="#everyday">The app</a>
+            <a href="#questions">Questions</a>
+            <a
+              href="https://gloups.canny.io"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Roadmap
+            </a>
+            <a
+              class="nav-cta"
+              href="mailto:contact@gloups.app?subject=Gloups%20early%20access"
+            >
+              Say hello
+            </a>
+          </div>
+        </details>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero-track" id="top" aria-labelledby="hero-title">
+        <div class="hero">
+          <div class="hero-backdrop" aria-hidden="true">
+            <img
+              src="/media/hero-water-poster.jpg"
+              alt=""
+              width="1600"
+              height="900"
+              fetchpriority="high"
+            />
+            <video
+              class="hero-video"
+              data-src="/media/hero-water.mp4"
+              poster="/media/hero-water-poster.jpg"
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="none"
+              disablepictureinpicture
+              disableRemotePlayback
+              tabindex="-1"
+            ></video>
+          </div>
+          <div class="hero-wash"></div>
+          <div class="hero-copy">
+            <p class="eyebrow">
+              <span class="status-dot"></span> YOUR HEALTH COACH, IN THE MAKING
+            </p>
+            <h1 id="hero-title">
+              Feel a little
+              <br />
+              more <span class="serene-word">like you.</span>
+            </h1>
+            <p class="hero-description">
+              Meals, water, and a little perspective.
+              <br />A softer approach to your everyday.
+            </p>
+            <div class="hero-activity" aria-hidden="true">
+              <span>
+                <i></i> Meals in your diary
+              </span>
+              <span>
+                <i></i> Water throughout the day
+              </span>
+              <span>
+                <i></i> Conversations with Gloop
+              </span>
+            </div>
+          </div>
+          <div class="glass-invitation hero-invitation">
+            <span>Small steps. Your own pace.</span>
+            <a class="button button-light" href="#everyday">
+              Discover Gloups
+              <span class="circle-plus" aria-hidden="true">
+                +
+              </span>
+            </a>
+          </div>
+          <a class="scroll-cue" href="#a-little-care">
+            <span class="scroll-line" aria-hidden="true"></span>A LITTLE
+            FURTHER, A LITTLE LIGHTER
+          </a>
+          <button
+            class="hero-motion"
+            type="button"
+            aria-label="Play background video"
+            data-playback="paused"
+            hidden
+          >
+            <svg
+              class="motion-pause"
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M4.5 3v8M9.5 3v8"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            <svg
+              class="motion-play"
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="m5 3 6 4-6 4V3Z" fill="currentColor" />
+            </svg>
+            <span class="hero-motion-label">Play motion</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="product-section" aria-labelledby="intro-title">
+        <header class="intro section-space" id="a-little-care">
+          <img
+            class="intro-mark reveal"
+            src="/media/gloup.svg"
+            width="62"
+            height="57"
+            alt=""
+          />
+          <h2 class="reveal" id="intro-title">
+            A little care
+            <br />
+            for your everyday.
+          </h2>
+        </header>
+        <div
+          class="feature-track"
+          id="everyday"
+          style={`--chapter-count: ${productChapters.length}`}
+        >
+          <ol class="feature-stack" aria-label="Explore Gloups">
+            {productChapters.map((chapter, index) => (
+              <li
+                class="feature-chapter"
+                style={`--chapter-index: ${index}; --chapter-layer: ${productChapters.length - index}`}
+              >
+                <div class="feature-copy">
+                  <h3>{chapter.title}</h3>
+                  <p>{chapter.summary}</p>
+                </div>
+                <div
+                  class="feature-scene"
+                  data-scene={chapter.id}
+                  aria-hidden="true"
+                >
+                  <img
+                    class="feature-photo"
+                    src={`/media/${chapter.backdrop}`}
+                    alt=""
+                    loading="lazy"
+                  />
+                  <div class="feature-wash"></div>
+                  <div class="feature-card">
+                    <div class="feature-card-heading">
+                      <img
+                        src="/media/gloup.svg"
+                        width="20"
+                        height="18"
+                        alt=""
+                      />
+                      <span>{chapter.label}</span>
+                      <span class="feature-card-example">Sample</span>
+                    </div>
+                    <div class="feature-card-body">
+                      <span class="feature-card-dot"></span>
+                      <div>
+                        <strong>{chapter.sample}</strong>
+                        <span>{chapter.detail}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section
+        class="pause-section section-space"
+        aria-labelledby="pause-title"
+      >
+        <div class="pause-composition">
+          <div class="collage-piece collage-meal" aria-hidden="true">
+            <img
+              src="/media/meadow.jpg"
+              width="1800"
+              height="2700"
+              alt=""
+              loading="lazy"
+            />
+            <div class="collage-note">
+              <span class="status-dot"></span>
+              <div>
+                <strong>Lunch, remembered.</strong>
+                <span>Sample food log</span>
+              </div>
+            </div>
+          </div>
+          <div class="collage-piece collage-water" aria-hidden="true">
+            <img
+              src="/media/water.jpg"
+              width="1600"
+              height="1067"
+              alt=""
+              loading="lazy"
+            />
+            <div class="collage-note">
+              <span class="status-dot"></span>
+              <div>
+                <strong>250 mL</strong>
+                <span>Sample water entry</span>
+              </div>
+            </div>
+          </div>
+          <div class="pause-copy">
+            <p class="pause-count">
+              <strong>{productChapters.length}</strong>
+              ways to check in
+            </p>
+            <h2 id="pause-title">
+              Life’s a little messy.
+              <br />
+              Your habits can
+              <br />
+              still feel simple.
+            </h2>
+          </div>
+          <div class="collage-piece collage-gloop" aria-hidden="true">
+            <div class="collage-note">
+              <img src="/media/gloup.svg" width="25" height="23" alt="" />
+              <div>
+                <strong>What’s on your mind?</strong>
+                <span>Meet Gloop</span>
+              </div>
+            </div>
+          </div>
+          <div class="collage-piece collage-light" aria-hidden="true">
+            <img
+              src="/media/hero-water-poster.jpg"
+              width="1600"
+              height="900"
+              alt=""
+              loading="lazy"
+            />
+          </div>
+          <span class="pause-spark" aria-hidden="true">
+            ✳
+          </span>
+        </div>
+      </section>
+
+      <section
+        class="preview-track"
+        style={`--preview-count: ${productChapters.length}`}
+        aria-labelledby="preview-title"
+      >
+        <div class="preview-section section-space">
+          <h2 class="reveal" id="preview-title">
+            A look inside Gloups.
+          </h2>
+          <ul class="preview-scene">
+            {productChapters.map((chapter, index) => (
+              <li
+                class="preview-card"
+                data-scene={chapter.id}
+                style={`--preview-index: ${index}`}
+              >
+                <div class="preview-screen">
+                  <img
+                    src={`/media/${chapter.image}`}
+                    width="402"
+                    height="874"
+                    alt={chapter.alt}
+                    loading="lazy"
+                  />
+                </div>
+                <div class="preview-copy">
+                  <p>{chapter.summary}</p>
+                  <span>Development preview · Sample data</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <a class="button button-dark reveal" href="#everyday">
+            Explore the app
+          </a>
+        </div>
+      </section>
+
+      <section
+        class="little-things section-space"
+        aria-labelledby="little-title"
+      >
+        <h2 class="section-heading reveal" id="little-title">
+          How Gloups works
+        </h2>
+        <div class="habit-grid">
+          {productChapters.map((chapter) => (
+            <article class="habit reveal">
+              <div class="habit-art" data-scene={chapter.id}>
+                <div class="habit-capture">
+                  <img
+                    src={`/media/${chapter.image}`}
+                    width="402"
+                    height="874"
+                    loading="lazy"
+                    alt={chapter.alt}
+                  />
+                </div>
+              </div>
+              <h3>{chapter.title}</h3>
+              <p>{chapter.description}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section
+        class="faq-section section-space"
+        id="questions"
+        aria-labelledby="faq-title"
+      >
+        <h2 class="reveal" id="faq-title">
+          FAQ
+        </h2>
+        <div class="faq-list reveal">
+          {questions.map((item, index) => (
+            <details name="gloups-faq" open={index === 0}>
+              <summary>
+                {item.question}
+                <span class="faq-plus" aria-hidden="true">
+                  +
+                </span>
+              </summary>
+              <p>{item.answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section class="closing-section" aria-labelledby="closing-title">
+        <img
+          class="closing-photo"
+          src="/media/meadow.jpg"
+          alt="Sunlight falling through the grass of a quiet meadow"
+          width="1800"
+          height="2700"
+          loading="lazy"
+        />
+        <div class="closing-shade"></div>
+        <div class="closing-content reveal">
+          <img
+            src="/media/gloup.svg"
+            width="56"
+            height="52"
+            alt=""
+            loading="lazy"
+          />
+          <p class="eyebrow">GROWING, A LITTLE EVERY DAY.</p>
+          <h2 id="closing-title">
+            Good things
+            <br />
+            start small.
+          </h2>
+          <p>
+            We’re building Gloups with everyday life in mind.
+            <br />
+            Come help shape what’s next.
+          </p>
+          <div class="glass-invitation closing-invitation">
+            <span>In development</span>
+            <a
+              class="button button-light"
+              href="https://gloups.canny.io"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View roadmap
+              <span class="circle-plus" aria-hidden="true">
+                +
+              </span>
+            </a>
+          </div>
+        </div>
+        <span class="closing-note">
+          YOUR EVERYDAY HEALTH COACH, IN THE MAKING.
+        </span>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-panel">
+        <div class="footer-lead">
+          <p>
+            A little care,
+            <br />
+            every day.
+          </p>
+          <a
+            class="button button-dark"
+            href="mailto:contact@gloups.app?subject=Gloups%20early%20access"
+          >
+            Say hello
+          </a>
+        </div>
+        <nav class="footer-links" aria-label="Footer navigation">
+          <div>
+            <span>Gloups</span>
+            <a href="#everyday">Explore the app</a>
+            <a href="#questions">FAQ</a>
+          </div>
+          <div>
+            <span>Get in touch</span>
+            <a href="mailto:contact@gloups.app">Contact</a>
+            <a
+              href="https://gloups.canny.io"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Roadmap &amp; feedback
+            </a>
+          </div>
+        </nav>
+        <div class="footer-bottom">
+          <img src="/media/gloup.svg" width="34" height="31" alt="" />
+          <span>© {new Date().getFullYear()} Gloups</span>
+          <a href="#top">Back to the top ↑</a>
+        </div>
+      </div>
+      <div class="footer-wordmark" aria-hidden="true">
+        gloups
+      </div>
+    </footer>
+    <script src="../scripts/landing.ts"></script>
+  </body>
+</html>

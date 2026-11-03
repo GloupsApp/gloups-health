@@ -2,7 +2,8 @@
 
 Bun and TypeScript monorepo. The active account slice uses a NestJS API and an
 Expo iOS/Android app. Shared packages provide contracts, UI, and compiler/lint
-configuration. The Blume docs app and web scaffold have their own status below.
+configuration. The Gloups landing page runs in the Blume docs workspace; the web
+scaffold has its own status below.
 
 ## Find the applicable instructions
 
@@ -15,7 +16,7 @@ the links relevant to the task rather than loading every scope.
 | ----------------------------------------------- | ------------------------------------------------------------ |
 | API, authentication, database                   | [apps/api/AGENTS.md](apps/api/AGENTS.md)                     |
 | Mobile app and Storybook                        | [apps/mobile/AGENTS.md](apps/mobile/AGENTS.md)               |
-| Blume documentation app                         | [apps/docs/AGENTS.md](apps/docs/AGENTS.md)                   |
+| Gloups landing page (Blume)                     | [apps/docs/AGENTS.md](apps/docs/AGENTS.md)                   |
 | Web scaffold                                    | [apps/web/AGENTS.md](apps/web/AGENTS.md)                     |
 | Shared packages and configuration               | [packages/AGENTS.md](packages/AGENTS.md)                     |
 | Zod schemas and generated SDK                   | [packages/contracts/AGENTS.md](packages/contracts/AGENTS.md) |
