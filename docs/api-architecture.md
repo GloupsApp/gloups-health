@@ -40,24 +40,47 @@ and which version of the wording they saw. Creating or editing a check-in
 requires storage permission. Turning storage off hides the contents of retained
 check-ins. A separate removal command remains available while storage is off.
 For a daily check-in, `observedAt` records when the ratings describe how the
-person felt, and `recordedAt` records when Gloups first saved the check-in. Read the
-[command service](../apps/api/src/modules/companion/apply-companion.service.ts)
-and [persistence journeys](../e2e/api/check-in.e2e.ts).
+person felt, and `recordedAt` records when Gloups first saved the check-in.
+
+Companion's [domain folder](../apps/api/src/modules/companion/domain) groups
+business rules and values. The HTTP adapter validates the command shape and
+constructs `CheckInObservationTime` before dispatch. The domain factory checks
+that the instant falls on the selected date in the original time zone. The
+repository restores saved observations using their original date, instant, and
+zone, so a change in time zone rules cannot move an existing check-in to another
+day.
+
+## Use Companion as a module example
+
+| Location                                                                       | Responsibility                                                                      |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| [`http/`](../apps/api/src/modules/companion/http)                              | Admit the account, parse requests, dispatch typed messages, and serialize responses |
+| [`application/`](../apps/api/src/modules/companion/application)                | Run commands and queries through Nest handlers that use owned ports                 |
+| [`domain/`](../apps/api/src/modules/companion/domain)                          | Check observation time, revisions, storage permission, and visibility               |
+| [`persistence/`](../apps/api/src/modules/companion/persistence)                | Map rows and run owner-scoped transactions in PostgreSQL                            |
+| [`companion.module.ts`](../apps/api/src/modules/companion/companion.module.ts) | Register handlers and bind the reader and writer ports to one repository            |
+
+The controller sends an `ApplyCompanionCommand` through Nest's command bus.
+The [handler](../apps/api/src/modules/companion/application/commands/apply-companion.handler.ts)
+checks for a matching receipt, calls the domain for a fresh command, and saves
+the change and receipt in one transaction through `CompanionWriter`.
+Command replay and receipt lookup share the same projection of the original
+applied revision and current visibility. Nest query handlers use
+`CompanionReader` to get the state for that projection.
 
 ## How Nest composes the onion
 
-| Layer                                                       | Responsibility                                                              |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Models, messages, and ports                                 | Own business language, invariants, and the operations adapters must provide |
-| Plain command and query services                            | Coordinate models and ports. Queries use read ports                         |
-| Nest controllers, guards, pipes, interceptors, and handlers | Admit requests, validate and serialize HTTP data, and dispatch operations   |
-| Repositories and SDK integrations                           | Translate between domain contracts and SQL or provider protocols            |
-| Feature modules and bootstrap                               | Select adapters, construct plain services, and manage runtime lifecycle     |
+| Layer                                             | Responsibility                                                                |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Domain models and owned ports                     | Define business rules and the operations adapters must provide                |
+| Nest CQRS messages and handlers                   | Type dispatch results and coordinate models and ports. Queries use read ports |
+| Nest controllers, guards, pipes, and interceptors | Admit requests, validate and serialize HTTP data, and dispatch operations     |
+| Repositories and SDK integrations                 | Translate between domain contracts and SQL or provider protocols              |
+| Feature modules and bootstrap                     | Select adapters, construct plain services, and manage runtime lifecycle       |
 
-Feature modules encapsulate their providers. Factory providers construct
-plain services. `useExisting` binds an owned port to an existing adapter.
-The application registers `CqrsModule.forRoot()` once. Command and query
-handlers delegate to plain services. Add domain events or sagas when a real
+Feature modules encapsulate their providers. `useExisting` binds an owned port
+to an existing adapter. The application registers `CqrsModule.forRoot()` once.
+Accounts uses factory providers for its plain services. Add domain events or sagas when a real
 workflow needs another capability to react. See the official Nest guides
 for [modules](https://docs.nestjs.com/modules),
 [providers](https://docs.nestjs.com/fundamentals/custom-providers), and

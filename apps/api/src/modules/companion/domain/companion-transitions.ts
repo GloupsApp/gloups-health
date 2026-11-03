@@ -1,21 +1,21 @@
 import type {
   CheckIn,
+  CheckInChange,
   CompanionSettings,
   ConfiguredSettings,
-  CreateCheckInCommand,
-  DayCommand,
-  DeleteCheckInCommand,
-  EditCheckInCommand,
+  CreateCheckIn,
+  EditCheckIn,
   RecordedDay,
+  RemoveCheckIn,
   RemovedDay,
-  SettingsCommand,
+  SettingsChange,
   StoredDay,
-} from "@companion/companion";
-import { CompanionError } from "@companion/companion-error";
+} from "@companion/domain/companion";
+import { CompanionError } from "@companion/domain/companion-error";
 
-type RecordCommand = CreateCheckInCommand | EditCheckInCommand;
+type RecordCheckIn = CreateCheckIn | EditCheckIn;
 
-type Observation = Pick<CheckIn, "observedAt" | "recordedAt" | "timeZone">;
+type Recording = Pick<CheckIn, "observationTime" | "recordedAt">;
 
 const requireRevision = (current: number, expected: number) => {
   if (current !== expected) {
@@ -25,7 +25,7 @@ const requireRevision = (current: number, expected: number) => {
 
 export const changeSettings = (
   current: CompanionSettings,
-  input: SettingsCommand,
+  input: SettingsChange,
   now: Date
 ): ConfiguredSettings => {
   requireRevision(current.revision, input.expectedSettingsRevision);
@@ -44,7 +44,7 @@ export const changeSettings = (
 
 export const requireDayChangePermission = (
   settings: CompanionSettings,
-  input: DayCommand
+  input: CheckInChange
 ) => {
   if (input.kind === "delete_check_in") {
     return;
@@ -57,23 +57,26 @@ export const requireDayChangePermission = (
   }
 };
 
-const observationFor = (
+const recordingFor = (
   day: StoredDay,
-  input: RecordCommand,
+  input: RecordCheckIn,
   timestamp: string
-): Observation => {
-  if (input.kind === "create_check_in" && day.kind !== "recorded") {
+): Recording => {
+  if (
+    input.kind === "create_check_in" &&
+    day.kind !== "recorded" &&
+    input.observationTime.calendarDate === day.date
+  ) {
     return {
-      observedAt: new Date(input.observedAt).toISOString(),
+      observationTime: input.observationTime,
       recordedAt: timestamp,
-      timeZone: input.timeZone,
     };
   }
 
   if (input.kind === "edit_check_in" && day.kind === "recorded") {
-    const { observedAt, recordedAt, timeZone } = day.checkIn;
+    const { observationTime, recordedAt } = day.checkIn;
 
-    return { observedAt, recordedAt, timeZone };
+    return { observationTime, recordedAt };
   }
 
   throw new CompanionError("REVISION_CONFLICT");
@@ -81,14 +84,14 @@ const observationFor = (
 
 export const recordCheckIn = (
   day: StoredDay,
-  input: RecordCommand,
+  input: RecordCheckIn,
   now: Date
 ): RecordedDay => {
   requireRevision(day.revision, input.expectedDayRevision);
   const timestamp = now.toISOString();
 
   const checkIn = {
-    ...observationFor(day, input, timestamp),
+    ...recordingFor(day, input, timestamp),
     energy: input.energy,
     mood: input.mood,
     updatedAt: timestamp,
@@ -105,7 +108,7 @@ export const recordCheckIn = (
 
 export const removeCheckIn = (
   day: StoredDay,
-  input: DeleteCheckInCommand
+  input: RemoveCheckIn
 ): RemovedDay => {
   requireRevision(day.revision, input.expectedDayRevision);
 

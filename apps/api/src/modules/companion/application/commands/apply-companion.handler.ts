@@ -1,36 +1,37 @@
-import type { ApplyCompanionCommand } from "@companion/apply-companion.command";
-import { visibleDay } from "@companion/companion";
+import { createHash } from "node:crypto";
+
+import { ApplyCompanionCommand } from "@companion/application/commands/apply-companion.command";
+import {
+  commandDate,
+  projectCommandResult,
+} from "@companion/application/companion-command";
 import type {
   CompanionCommand,
   CommandResult,
-  CompanionSettings,
   DayCommand,
   SettingsCommand,
-} from "@companion/companion";
-import { CompanionError } from "@companion/companion-error";
+} from "@companion/application/companion-command";
+import { CompanionWriter } from "@companion/application/ports/companion-writer.port";
+import type { CompanionMutation } from "@companion/application/ports/companion-writer.port";
+import { visibleDay } from "@companion/domain/companion";
+import type { CompanionSettings } from "@companion/domain/companion";
+import { CompanionError } from "@companion/domain/companion-error";
 import {
   changeSettings,
   recordCheckIn,
   removeCheckIn,
   requireDayChangePermission,
-} from "@companion/companion-transitions";
-import type {
-  CompanionMutation,
-  CompanionWriter,
-} from "@companion/companion-writer.port";
+} from "@companion/domain/companion-transitions";
+import { Inject } from "@nestjs/common";
+import { CommandHandler } from "@nestjs/cqrs";
+import type { ICommandHandler } from "@nestjs/cqrs";
 
-export class ApplyCompanionService {
+@CommandHandler(ApplyCompanionCommand)
+export class ApplyCompanionHandler implements ICommandHandler<ApplyCompanionCommand> {
   private readonly writer: CompanionWriter;
-  private readonly now: () => Date;
-  private readonly fingerprint: (value: string) => string;
-  constructor(
-    writer: CompanionWriter,
-    now: () => Date,
-    fingerprint: (value: string) => string
-  ) {
+
+  constructor(@Inject(CompanionWriter) writer: CompanionWriter) {
     this.writer = writer;
-    this.now = now;
-    this.fingerprint = fingerprint;
   }
 
   private static canonical(input: CompanionCommand): string {
@@ -50,9 +51,9 @@ export class ApplyCompanionService {
           input.kind,
           input.expectedSettingsRevision,
           input.expectedDayRevision,
-          input.calendarDate,
-          input.timeZone,
-          new Date(input.observedAt).toISOString(),
+          input.observationTime.calendarDate,
+          input.observationTime.timeZone,
+          input.observationTime.observedAt,
           input.energy,
           input.mood,
           input.note ?? null,
@@ -87,12 +88,12 @@ export class ApplyCompanionService {
     }
   }
 
-  private async settings(
+  private static async settings(
     input: SettingsCommand,
     current: CompanionSettings,
     mutation: CompanionMutation
   ): Promise<CommandResult> {
-    const settings = changeSettings(current, input, this.now());
+    const settings = changeSettings(current, input, new Date());
 
     await mutation.saveSettings(settings);
     await mutation.saveDecision({
@@ -107,18 +108,18 @@ export class ApplyCompanionService {
     };
   }
 
-  private async changeDay(
+  private static async changeDay(
     input: DayCommand,
     current: CompanionSettings,
     mutation: CompanionMutation
   ): Promise<CommandResult> {
     requireDayChangePermission(current, input);
-    const previous = await mutation.day(input.calendarDate);
+    const previous = await mutation.day(commandDate(input));
 
     const day =
       input.kind === "delete_check_in"
         ? removeCheckIn(previous, input)
-        : recordCheckIn(previous, input, this.now());
+        : recordCheckIn(previous, input, new Date());
 
     if (day.revision !== previous.revision) {
       await mutation.saveDay(day);
@@ -133,7 +134,9 @@ export class ApplyCompanionService {
   }
 
   execute({ owner, input }: ApplyCompanionCommand): Promise<CommandResult> {
-    const digest = this.fingerprint(ApplyCompanionService.canonical(input));
+    const digest = createHash("sha256")
+      .update(ApplyCompanionHandler.canonical(input))
+      .digest("hex");
 
     return this.writer.withOwner(owner, async (mutation) => {
       const current = await mutation.settings();
@@ -144,26 +147,20 @@ export class ApplyCompanionService {
           throw new CompanionError("COMMAND_CONFLICT");
         }
 
-        const result = {
-          appliedRevision: receipt.revision,
-          requestId: input.requestId,
+        return projectCommandResult({
+          day:
+            receipt.kind === "settings"
+              ? null
+              : await mutation.day(receipt.date),
+          receipt,
           settings: current,
-        };
-
-        if (receipt.kind === "settings") {
-          return result;
-        }
-
-        return {
-          ...result,
-          day: visibleDay(current, await mutation.day(receipt.date)),
-        };
+        });
       }
 
       const result =
         input.kind === "settings"
-          ? await this.settings(input, current, mutation)
-          : await this.changeDay(input, current, mutation);
+          ? await ApplyCompanionHandler.settings(input, current, mutation)
+          : await ApplyCompanionHandler.changeDay(input, current, mutation);
 
       const receiptValues = {
         digest,
@@ -174,7 +171,7 @@ export class ApplyCompanionService {
       await mutation.saveReceipt(
         input.kind === "settings"
           ? { ...receiptValues, kind: input.kind }
-          : { ...receiptValues, date: input.calendarDate, kind: input.kind }
+          : { ...receiptValues, date: commandDate(input), kind: input.kind }
       );
 
       return result;
