@@ -1,4 +1,3 @@
-import * as schema from "@database/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 export const IDENTITY_DATABASE = "iam";
@@ -10,7 +9,6 @@ export const createDatabase = (url: string) => {
       connectionTimeoutMillis: 5000,
       max: 10,
     },
-    schema,
   });
 
   return {
@@ -20,3 +18,7 @@ export const createDatabase = (url: string) => {
 };
 
 export type Database = ReturnType<typeof createDatabase>["db"];
+
+export type DatabaseTransaction = Parameters<
+  Parameters<Database["transaction"]>[0]
+>[0];

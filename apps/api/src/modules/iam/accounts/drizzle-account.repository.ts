@@ -1,7 +1,8 @@
 import type { AccountReader } from "@accounts/account-reader.port";
 import type { AccountRepository } from "@accounts/account-repository.port";
-import { IDENTITY_DATABASE, gloupsAccount } from "@database/public";
+import { IDENTITY_DATABASE } from "@database/public";
 import type { Database } from "@database/public";
+import { gloupsAccount } from "@database/schema";
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
 import { eq } from "drizzle-orm";

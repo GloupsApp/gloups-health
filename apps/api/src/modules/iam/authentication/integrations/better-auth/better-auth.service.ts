@@ -10,7 +10,14 @@ import { HttpEmailDelivery } from "@authentication/integrations/email/http-email
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { expo } from "@better-auth/expo";
 import type { Database } from "@database/public";
-import { IDENTITY_DATABASE, authSchema as schema } from "@database/public";
+import { IDENTITY_DATABASE } from "@database/public";
+import {
+  account as accountTable,
+  rateLimit,
+  session,
+  user as userTable,
+  verification,
+} from "@database/schema";
 import { passwordPolicy } from "@gloups/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 import type { OnModuleInit } from "@nestjs/common";
@@ -86,7 +93,13 @@ export class BetterAuthService implements OnModuleInit {
       baseURL: config.API_URL,
       database: drizzleAdapter(database, {
         provider: "pg",
-        schema,
+        schema: {
+          account: accountTable,
+          rateLimit,
+          session,
+          user: userTable,
+          verification,
+        },
         transaction: true,
       }),
       databaseHooks: {
