@@ -67,6 +67,12 @@ bun run --cwd apps/docs blume check --strict
 
 Add `--isolated` to `blume check` while the development server is running.
 
+After the `verify` job passes on `main`, the `Deploy landing page` job builds and
+publishes the landing page to the `gloups-landing` Cloudflare Pages project.
+The `landing-production` GitHub environment holds the `CLOUDFLARE_ACCOUNT_ID`
+variable and the `CLOUDFLARE_PAGES_API_TOKEN` secret. The token requires Cloudflare
+Pages Write access for the Gloups account.
+
 ## Dependency maintenance
 
 [Dependabot](.github/dependabot.yml) checks the root Bun workspace and API Docker/Compose images each weekday, and GitHub Actions each Monday. Related minor and patch updates share pull requests; major updates remain separate for review. Version updates wait three days after release, with bounded open PR counts. Keep exact manifest versions, the committed `bun.lock`, Docker image digests, and full GitHub Action commit pins in update PRs. Existing CI installs with `--frozen-lockfile` and tests every dependency PR.
