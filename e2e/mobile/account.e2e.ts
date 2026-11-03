@@ -37,9 +37,10 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
     await expect(destination).toBeVisible();
 
     if (heading === "Welcome to Gloups") {
-      await expect(
-        device.locator('role=text label="Email verified. You can sign in now."')
-      ).toBeVisible();
+      const message = screen.getByTestId("auth-link-message");
+
+      await expect(message).toBeVisible();
+      await expect(message).toHaveText("Email verified. You can sign in now.");
       await expect(button(/^Sign in$/iu)).toBeVisible();
     }
   };

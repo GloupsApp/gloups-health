@@ -153,7 +153,9 @@ export const AccountScreen = () => {
           </Text>
         )}
         {linkMessage !== "" && (
-          <Text accessibilityLiveRegion="polite">{linkMessage}</Text>
+          <Text accessibilityLiveRegion="polite" testID="auth-link-message">
+            {linkMessage}
+          </Text>
         )}
         <AuthScreen
           key={`${pathname}-${resetToken ?? "credentials"}-${error ?? ""}-${authRevision}`}
