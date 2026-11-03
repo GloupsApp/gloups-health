@@ -503,9 +503,12 @@ test("the account subscription owns refresh, background redaction and foreground
 
   try {
     await waitForAccount(store, "authenticated");
+    const account = store.getSnapshot();
+    assert.equal(account.status, "authenticated");
+    const masked = { accountId: account.data.account.id, status: "loading" };
     assert.equal(appStateListeners.size, listenersBefore + 1);
     changeAppState("background");
-    assert.deepEqual(store.getSnapshot(), { status: "loading" });
+    assert.deepEqual(store.getSnapshot(), masked);
 
     changeAppState("active");
     await waitForAccount(store, "authenticated");
@@ -517,7 +520,7 @@ test("the account subscription owns refresh, background redaction and foreground
     changeAppState("background");
     await finish();
     await refresh;
-    assert.deepEqual(store.getSnapshot(), { status: "loading" });
+    assert.deepEqual(store.getSnapshot(), masked);
 
     changeAppState("active");
     await waitForAccount(store, "authenticated");
@@ -589,12 +592,17 @@ test("the account subscription reports a local credential clearing failure as un
   const store = createAccountStore();
   const unsubscribe = store.subscribe(() => {});
   await waitForAccount(store, "authenticated");
+  const account = store.getSnapshot();
+  assert.equal(account.status, "authenticated");
   const errors = spyOn(console, "error").mockImplementation(() => {});
   failWrites = true;
 
   try {
     await store.leave();
-    assert.deepEqual(store.getSnapshot(), { status: "unavailable" });
+    assert.deepEqual(store.getSnapshot(), {
+      accountId: account.data.account.id,
+      status: "unavailable",
+    });
     assert.notEqual(await authClient.getCookie(), "");
   } finally {
     failWrites = false;

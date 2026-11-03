@@ -4,6 +4,7 @@ import { emailMessageSchema } from "@authentication/email-message.contract";
 import { test } from "@e2e-dev/mobile";
 import { credentials, expect } from "e2e";
 
+import { companionTabs } from "./companion-tabs";
 import { nativeButtons } from "./native-buttons";
 import { nativeAccount } from "./synthetic-account";
 
@@ -16,6 +17,7 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   const adult = credentials.user("adult");
   const { button, tap } = nativeButtons(screen, platform);
   const account = nativeAccount({ app, platform, screen });
+  const tab = companionTabs(screen, platform);
 
   const input = (name: string) =>
     platform === "ios"
@@ -123,6 +125,14 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   await app.screenshot("today-previous-day");
   const previousDay = await selected.textContent();
   expect(previousDay).not.toBe(initialDay);
+  await tab("Settings").tap();
+  await expect(screen.getByTestId("settings-heading")).toBeVisible();
+  await tap("Your account");
+  await expect(screen.getByTestId("account-email")).toHaveText(adult.username);
+  await tap("Back");
+  await expect(screen.getByTestId("settings-heading")).toBeVisible();
+  await tab("Today").tap();
+  await expect(selected).toHaveText(previousDay ?? "");
   await tap(/^Next day$/iu);
   await expect(selected).toHaveText(initialDay ?? "");
 

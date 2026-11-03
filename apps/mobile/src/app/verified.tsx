@@ -1,1 +1,1 @@
-export { AccountScreen as default } from "../account-screen";
+export { AuthRouteScreen as default } from "../auth-route-screen";

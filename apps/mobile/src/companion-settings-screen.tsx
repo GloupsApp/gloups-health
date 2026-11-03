@@ -3,6 +3,7 @@ import type { CompanionSettings } from "@gloups/contracts";
 import {
   Button,
   Column,
+  GloupsCard,
   gloupsCardThemes,
   gloupsColors,
   gloupsThemes,
@@ -57,11 +58,7 @@ const createStyles = (colorScheme: GloupsColorScheme) => {
       gap: 16,
       padding: 18,
     },
-    group: {
-      backgroundColor: cardTheme.background,
-      borderRadius: 20,
-      paddingHorizontal: 16,
-    },
+    group: { paddingHorizontal: 16 },
     label: { color: theme.muted, fontSize: 13, lineHeight: 20 },
     privacyAction: {
       alignItems: "center",
@@ -157,7 +154,7 @@ const SettingsSummary = ({
             : "Save confirmed. Current settings are shown below."}
         </Text>
       )}
-      <View style={styles.group}>
+      <GloupsCard style={styles.group}>
         <View style={styles.row}>
           <View
             style={[
@@ -217,7 +214,7 @@ const SettingsSummary = ({
             )}
           </View>
         </View>
-      </View>
+      </GloupsCard>
       <View>
         <Pressable
           accessibilityLabel="About health-record storage"

@@ -1,6 +1,7 @@
 import { test } from "@e2e-dev/mobile";
 import { credentials, expect } from "e2e";
 
+import { companionTabs } from "./companion-tabs";
 import { nativeButtons } from "./native-buttons";
 import { nativeAccount, registerNativeAccount } from "./synthetic-account";
 
@@ -15,6 +16,7 @@ test("focus and storage decisions survive restart and remain isolated across acc
   const bob = await registerNativeAccount("settings-bob");
   const { button, tap } = nativeButtons(screen, platform);
   const account = nativeAccount({ app, platform, screen });
+  const tab = companionTabs(screen, platform);
 
   const input = (name: string) =>
     platform === "ios"
@@ -48,9 +50,7 @@ test("focus and storage decisions survive restart and remain isolated across acc
   };
 
   const settings = async () => {
-    const destination = screen.getByTestId("home-settings-tab");
-    await expect(destination).toHaveAccessibleName("Settings");
-    await destination.tap();
+    await tab("Settings").tap();
     await screen.scrollUntilVisible(screen.getByTestId("storage-decision"));
     await expect(screen.getByTestId("storage-decision")).toBeVisible();
   };
@@ -85,6 +85,9 @@ test("focus and storage decisions survive restart and remain isolated across acc
   await press("Change focus and storage");
   await press("Sleep consistency");
   await press("Continue to storage");
+  await tab("Today").tap();
+  await expect(screen.getByTestId("today-heading")).toBeVisible();
+  await tab("Settings").tap();
   await press("Allow health-record storage");
   await screen.scrollUntilVisible(screen.getByTestId("storage-decision"), {
     direction: "up",

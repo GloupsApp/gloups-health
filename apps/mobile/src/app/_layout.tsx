@@ -3,6 +3,7 @@ import type { ErrorBoundaryProps } from "expo-router";
 import { useEffect } from "react";
 import { Button, StyleSheet, Text, View } from "react-native";
 
+import { AccountProvider, useAccount } from "../account-context";
 import { captureRenderError } from "../crash-reporting";
 import { captureProductScreen } from "../posthog";
 import { productScreenForSegments } from "../product-screen";
@@ -27,7 +28,8 @@ export const ErrorBoundary = ({ error, retry }: ErrorBoundaryProps) => {
   );
 };
 
-const RootLayout = () => {
+const RootStack = () => {
+  const { state } = useAccount();
   const segments = useSegments();
   const screen = productScreenForSegments(segments);
 
@@ -39,7 +41,24 @@ const RootLayout = () => {
     }
   }, [screen]);
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="verified" />
+      <Stack.Screen name="reset-password" />
+      <Stack.Screen name="auth-complete/[attempt]" />
+      <Stack.Protected guard={state.status !== "signed-out"}>
+        <Stack.Screen name="(companion)" />
+      </Stack.Protected>
+      <Stack.Screen name="companion-example" />
+    </Stack>
+  );
 };
+
+const RootLayout = () => (
+  <AccountProvider>
+    <RootStack />
+  </AccountProvider>
+);
 
 export default RootLayout;

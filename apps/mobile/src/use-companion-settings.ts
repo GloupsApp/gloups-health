@@ -1,5 +1,6 @@
 import { randomUUID } from "expo-crypto";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
 import { companionClient } from "./companion-client";
 import { createCompanionSettingsStore } from "./companion-settings-store";
@@ -17,11 +18,13 @@ export const useCompanionSettings = (onAuthenticationRequired: () => void) => {
 
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
-  useEffect(() => {
-    void store.start();
+  useFocusEffect(
+    useCallback(() => {
+      void store.start();
+    }, [store])
+  );
 
-    return store.retire;
-  }, [store]);
+  useEffect(() => store.retire, [store]);
 
   return { ...store, state };
 };

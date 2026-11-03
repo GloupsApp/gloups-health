@@ -1,4 +1,9 @@
-import { gloupsCardThemes, gloupsColors, gloupsThemes } from "@gloups/ui";
+import {
+  GloupsCard,
+  gloupsCardThemes,
+  gloupsColors,
+  gloupsThemes,
+} from "@gloups/ui";
 import { useEffect, useState } from "react";
 import {
   Pressable,
@@ -61,7 +66,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   domainLabel: { flex: 1, fontSize: 15, fontWeight: "500" },
-  group: { borderRadius: 20, paddingHorizontal: 16 },
+  group: { paddingHorizontal: 16 },
   section: { gap: 12 },
   sectionTitle: { fontSize: 19, fontWeight: "600" },
   tile: {
@@ -187,7 +192,7 @@ export const TodayScreen = ({
         >
           Your day
         </Text>
-        <View style={[styles.group, { backgroundColor: cardTheme.background }]}>
+        <GloupsCard style={styles.group}>
           {domains.map((domain, index) => (
             <View
               accessibilityLabel={domain.description}
@@ -222,7 +227,7 @@ export const TodayScreen = ({
               </Text>
             </View>
           ))}
-        </View>
+        </GloupsCard>
       </View>
     </View>
   );

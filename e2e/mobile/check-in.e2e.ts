@@ -4,6 +4,7 @@ import { test } from "@e2e-dev/mobile";
 import { healthStoragePurpose } from "@gloups/contracts";
 import { credentials, expect } from "e2e";
 
+import { companionTabs } from "./companion-tabs";
 import { nativeButtons } from "./native-buttons";
 import {
   nativeAccount,
@@ -103,10 +104,9 @@ test("a note-free check-in persists through restart and new sessions and stays a
   await account.signOut();
   await expect(screen.getByTestId("check-in-record")).toHaveCount(0);
   await signIn(bob);
-  await expect(screen.getByTestId("home-settings-tab")).toBeVisible();
-  await expect(screen.getByTestId("home-settings-tab")).toHaveAccessibleName(
-    "Settings"
-  );
+  await expect(
+    companionTabs(screen, platform)("Settings")
+  ).toHaveAccessibleName("Settings");
   await expect(screen.getByTestId("check-in-record")).toHaveCount(0);
   await expect(screen.getByTestId("check-in-energy")).toHaveCount(0);
   await app.screenshot("check-in-other-account");

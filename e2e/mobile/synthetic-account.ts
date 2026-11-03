@@ -6,6 +6,7 @@ import { createCompanionClient } from "@gloups/contracts/client";
 import { credentials, expect } from "e2e";
 import type { App, Screen } from "e2e";
 
+import { companionTabs } from "./companion-tabs";
 import { nativeButtons } from "./native-buttons";
 
 export const registerNativeAccount = async (prefix: string) => {
@@ -87,11 +88,13 @@ export const nativeAccount = ({
   platform: string;
 }) => {
   const { button, tap } = nativeButtons(screen, platform);
+  const accountScreen = screen.getByTestId("account-screen");
+  const signedIn = companionTabs(screen, platform)("Today").or(accountScreen);
 
   const signOut = async () => {
     if (
       !(await button(/^Sign out$/iu).isVisible()) &&
-      (await screen.getByTestId("account-screen").count()) === 0
+      (await accountScreen.count()) === 0
     ) {
       await screen.scrollUntilVisible(button("Your account"), {
         direction: "up",
@@ -117,13 +120,10 @@ export const nativeAccount = ({
       }
 
       await expect(
-        screen
-          .getByText("Welcome to Gloups")
-          .first()
-          .or(screen.getByTestId("home-today-tab"))
+        screen.getByText("Welcome to Gloups").first().or(signedIn)
       ).toBeVisible();
 
-      if (await screen.getByTestId("home-today-tab").isVisible()) {
+      if (await signedIn.isVisible()) {
         await signOut();
       }
     },
