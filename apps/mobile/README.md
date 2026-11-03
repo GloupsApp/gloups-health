@@ -225,12 +225,11 @@ Basic stories keep controlled values synchronized with Controls and forward
 callbacks to Actions. The saving recipe demonstrates application-owned pending
 state using an unchanged upstream Button.
 
-`@gloups/ui` mirrors Expo UI's universal exports and prop types alongside Gloups
-theme tokens. Stories consume that public API. Add stories for existing upstream
-components under `.rnstorybook/stories/components/<function>` with direct
-`<Function>/<Component>` titles, such as `Inputs/Button` and `Typography/Text`.
-Keep Storybook's helpers and documentation in the mobile catalog rather than
-adding production component wrappers.
+`@gloups/ui` mirrors Expo UI's universal exports and includes shared Gloups
+presentation and theme tokens. Add stories for these public exports under
+`.rnstorybook/stories/components/<function>` with `<Function>/<Component>`
+titles, such as `Inputs/Button` and `Typography/Text`. Keep Storybook helpers
+in the mobile catalog.
 
 Use an explicit `Host` for native Expo UI subtrees and apply appearance there.
 The catalog frame provides appearance context; it does not inject a `colorScheme`

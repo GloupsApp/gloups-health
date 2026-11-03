@@ -1,9 +1,8 @@
 # Universal UI
 
-`@gloups/ui` is the Gloups entry point for Expo UI's universal API and the local
-Gloups theme tokens. It re-exports every component, hook and type from
-`@expo/ui` unchanged. It adds no component wrappers, alternate props or
-platform implementations.
+`@gloups/ui` is the Gloups entry point for Expo UI's universal API, shared
+presentation components, and local theme tokens. It re-exports every component,
+hook, and type from `@expo/ui` unchanged.
 
 ```tsx
 import { Button, gloupsColors, Host } from "@gloups/ui";
@@ -32,9 +31,25 @@ preserves additions in a future pinned Expo version without a second export
 list. Native-only SwiftUI and Compose packages are outside this public surface.
 
 Use the [SDK 58 universal reference](https://docs.expo.dev/versions/v58.0.0/sdk/ui/universal/)
-for the API. A native framework capability that the universal API omits is
-still omitted here. This foundation does not extend the catalog with custom
-components.
+for the upstream API.
+
+### Screen presentation
+
+- `GloupsScreenHeader` renders a scalable accessible heading with optional
+  leading and trailing content. Today, Settings, and Account use it.
+- `GloupsCard` provides the themed background and rounded corners for grouped
+  content. Today, Settings, and Account set their own spacing and children.
+
+Both components use React Native views outside Expo UI's `Host`. They follow
+the device appearance by default and accept a `colorScheme` override for previews.
+
+### Native tabs
+
+`@gloups/ui/native-tabs` re-exports Expo Router's `NativeTabs` and trigger types
+for consumers that supply the optional Expo Router peer. Keep `NativeTabs.Trigger`
+elements directly inside `NativeTabs` in the consuming app's route layout. The
+app provides the route names, labels, icons, and access rules. See the
+[Expo Router native tabs guide](https://docs.expo.dev/router/advanced/native-tabs/).
 
 ## Host and appearance
 
@@ -98,8 +113,8 @@ in Foundations / Colors.
 
 ## Migration from the custom components
 
-The previous Gloups Button and Heading APIs have been removed so this package
-mirrors Expo universal directly.
+Existing consumers use Expo UI's Button props. Use `GloupsScreenHeader` for
+screen titles that share the Gloups layout.
 
 | Previous API                 | Universal foundation                                                          |
 | ---------------------------- | ----------------------------------------------------------------------------- |
@@ -124,7 +139,7 @@ large text, contrast, VoiceOver and TalkBack on each platform before release.
 The [mobile Storybook](../../apps/mobile/README.md) follows Grafana UI's
 organization: documentation first, functional component groups, example
 galleries and controllable basic stories. Stories consume this package's public
-exports and demonstrate Expo's existing catalog, not new Gloups controls.
+exports for Expo UI and Gloups presentation.
 
 React, React Native, Expo and Expo UI are peers supplied by consumers. Web
 consumers also supply the optional React DOM and React Native Web peers and

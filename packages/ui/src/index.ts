@@ -1,5 +1,7 @@
 export * from "@expo/ui";
 
+export { GloupsCard, GloupsScreenHeader } from "./screen-presentation";
+
 export {
   colors,
   gloupsCardThemes,

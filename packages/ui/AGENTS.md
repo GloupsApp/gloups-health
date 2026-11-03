@@ -8,9 +8,12 @@ authentication, navigation, networking, and storage in their owning application.
 - React and React Native remain peers supplied by consumers. Preserve compiled
   ESM/declaration exports and the native source export used by Metro.
 - Mirror Expo UI's universal public API through `export * from "@expo/ui"`.
-  Preserve upstream component identities, props and defaults. Do not add
-  Gloups component wrappers or platform implementations to this foundation.
-  Platform-specific Expo APIs are outside the public package surface.
+  Preserve upstream component identities, props and defaults. Gloups
+  presentation components use Gloups-prefixed names and stay independent of
+  application routes and state.
+- Keep the unmodified Expo Router native tabs export in `@gloups/ui/native-tabs`.
+  Native tab layouts, triggers, icons, and navigation state belong to the
+  consuming application. SwiftUI and Compose APIs stay outside this package.
 - `src/tokens.ts` owns the local Gloups palette and semantic themes. Use semantic
   roles for interface styling and named colors for intentional accents. Keep
   theme seed values derived from these tokens. `Host` owns native appearance;
