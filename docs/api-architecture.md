@@ -41,7 +41,6 @@ requires storage permission. Turning storage off hides the contents of retained
 check-ins. A separate removal command remains available while storage is off.
 For a daily check-in, `observedAt` records when the ratings describe how the
 person felt, and `recordedAt` records when Gloups first saved the check-in.
-The [Companion glossary](../GLOSSARY.md) defines the terms used by the product.
 
 Companion's [domain folder](../apps/api/src/modules/companion/domain) groups
 business rules and values. The HTTP adapter validates the command shape and
