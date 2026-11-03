@@ -8,13 +8,20 @@ import { accountClient, authClient, signOut } from "./auth-client";
 import { telemetry } from "./telemetry";
 
 type AccountState =
-  | { status: "loading" }
+  | { status: "loading" | "unavailable"; accountId: string | null }
   | { status: "signed-out"; remoteSignOutUnconfirmed?: boolean }
-  | { status: "unavailable" }
   | { status: "authenticated"; data: AccountView };
 
+const accountIdFor = (state: AccountState) => {
+  if (state.status === "authenticated") {
+    return state.data.account.id;
+  }
+
+  return state.status === "signed-out" ? null : state.accountId;
+};
+
 export const createAccountStore = () => {
-  let state: AccountState = { status: "loading" };
+  let state: AccountState = { accountId: null, status: "loading" };
   let generation = 0;
   let activeRequest: AbortController | null = null;
   let signingOut = false;
@@ -27,6 +34,10 @@ export const createAccountStore = () => {
     for (const listener of listeners) {
       listener();
     }
+  };
+
+  const suspend = (status: "loading" | "unavailable") => {
+    publish({ accountId: accountIdFor(state), status });
   };
 
   const refresh = async () => {
@@ -42,7 +53,7 @@ export const createAccountStore = () => {
     const started = telemetryNow();
 
     if (state.status !== "signed-out") {
-      publish({ status: "loading" });
+      suspend("loading");
     }
 
     try {
@@ -69,7 +80,7 @@ export const createAccountStore = () => {
             "unavailable",
             telemetryNow() - started
           );
-          publish({ status: "unavailable" });
+          suspend("unavailable");
         }
 
         return;
@@ -109,20 +120,24 @@ export const createAccountStore = () => {
       }
     } catch (error) {
       if (current === generation) {
+        const apiError = error instanceof AccountApiError ? error : null;
+
+        const unauthenticated =
+          apiError !== null && [401, 403].includes(apiError.status);
+
         telemetry(
           "journey",
           "account_refresh",
-          error instanceof AccountApiError && [401, 403].includes(error.status)
-            ? "unauthenticated"
-            : "unavailable",
+          unauthenticated ? "unauthenticated" : "unavailable",
           telemetryNow() - started,
-          error instanceof AccountApiError ? error.requestId : undefined
+          apiError?.requestId
         );
-        publish(
-          error instanceof AccountApiError && [401, 403].includes(error.status)
-            ? { status: "signed-out" }
-            : { status: "unavailable" }
-        );
+
+        if (unauthenticated) {
+          publish({ status: "signed-out" });
+        } else {
+          suspend("unavailable");
+        }
       } else {
         telemetry(
           "journey",
@@ -138,7 +153,7 @@ export const createAccountStore = () => {
     signingOut = true;
     generation += 1;
     activeRequest?.abort();
-    publish({ status: "loading" });
+    suspend("loading");
 
     try {
       const confirmed = await signOut();
@@ -146,7 +161,7 @@ export const createAccountStore = () => {
       publish({ remoteSignOutUnconfirmed: !confirmed, status: "signed-out" });
     } catch {
       signingOut = false;
-      publish({ status: "unavailable" });
+      suspend("unavailable");
     }
   };
 
@@ -162,7 +177,7 @@ export const createAccountStore = () => {
           activeRequest?.abort();
 
           if (state.status === "authenticated") {
-            publish({ status: "loading" });
+            suspend("loading");
           }
         }
       });
@@ -185,9 +200,14 @@ export const createAccountStore = () => {
   return { getSnapshot: () => state, leave, refresh, subscribe };
 };
 
-export const useAccount = () => {
+export const useAccountStore = () => {
   const store = useMemo(() => createAccountStore(), []);
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
-  return { leave: store.leave, refresh: store.refresh, state };
+  return {
+    accountId: accountIdFor(state),
+    leave: store.leave,
+    refresh: store.refresh,
+    state,
+  };
 };

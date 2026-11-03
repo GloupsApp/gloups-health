@@ -4,6 +4,7 @@ import { emailMessageSchema } from "@authentication/email-message.contract";
 import { test } from "@e2e-dev/mobile";
 import { credentials, expect } from "e2e";
 
+import { companionTabs } from "./companion-tabs";
 import { nativeButtons } from "./native-buttons";
 import { nativeAccount } from "./synthetic-account";
 
@@ -16,11 +17,33 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   const adult = credentials.user("adult");
   const { button, tap } = nativeButtons(screen, platform);
   const account = nativeAccount({ app, platform, screen });
+  const tab = companionTabs(screen, platform);
 
   const input = (name: string) =>
     platform === "ios"
       ? screen.getByRole("textbox", name).first()
       : screen.getByRole("textbox", name);
+
+  const fillFreshInput = (name: "Email" | "Password") => {
+    const field = input(name);
+
+    if (platform !== "ios") {
+      return field.fill(name === "Email" ? adult.username : adult.password);
+    }
+
+    // Typing bypasses the iOS select-and-delete step. Army only accepts plain
+    // text here, so use the synthetic fixture.
+    assert.ok(adult.username.endsWith("@example.test"));
+
+    const text =
+      name === "Email"
+        ? adult.username
+        : process.env["E2E_USER_ADULT_PASSWORD"];
+
+    assert.ok(text);
+
+    return field.pressSequentially(text);
+  };
 
   const openAuthLink = async (url: string, heading: string) => {
     await device.openLink(url);
@@ -50,21 +73,30 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   await expect(button(/^Create an account$/iu)).toBeVisible();
   await tap(/^Create an account$/iu);
   await expect(screen.getByText("Create your account")).toBeVisible();
-  await input("Email").fill(adult.username);
+  await fillFreshInput("Email");
 
   if (platform === "ios") {
     await input("Password").tap();
-    await tap("Close");
+
+    if (await button("Close").isVisible()) {
+      await tap("Close");
+    }
   }
 
-  await input("Password").fill(adult.password);
+  await fillFreshInput("Password");
   await (platform === "ios"
     ? input("Password").press("Enter")
     : device.dismissKeyboard());
   await tap(/^Create account$/iu);
 
   if (platform === "ios") {
-    await tap("Not Now");
+    await expect(
+      screen.getByText("Check your email").or(button("Not Now"))
+    ).toBeVisible();
+
+    if (await button("Not Now").isVisible()) {
+      await tap("Not Now");
+    }
   }
 
   await expect(screen.getByText("Check your email")).toBeVisible();
@@ -86,19 +118,10 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   const verification = await fetch(message.url, { redirect: "manual" });
   expect(verification.status).toBe(302);
   expect(verification.headers.get("location")).toBe("gloups-health://verified");
-  await device.openLink("gloups-health://verified");
+  await openAuthLink("gloups-health://verified", "Welcome to Gloups");
 
-  if (platform === "ios") {
-    await expect(button(/^(?:Open|Sign in)$/iu)).toBeVisible();
-  }
-
-  if (platform === "ios" && (await button("Open").isVisible())) {
-    await tap("Open");
-  }
-
-  await expect(button(/^Sign in$/iu)).toBeVisible();
-  await input("Email").fill(adult.username);
-  await input("Password").fill(adult.password);
+  await fillFreshInput("Email");
+  await fillFreshInput("Password");
   await (platform === "ios"
     ? input("Password").press("Enter")
     : device.dismissKeyboard());
@@ -123,6 +146,14 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   await app.screenshot("today-previous-day");
   const previousDay = await selected.textContent();
   expect(previousDay).not.toBe(initialDay);
+  await tab("Settings").tap();
+  await expect(screen.getByTestId("settings-heading")).toBeVisible();
+  await tap("Your account");
+  await expect(screen.getByTestId("account-email")).toHaveText(adult.username);
+  await tap("Back");
+  await expect(screen.getByTestId("settings-heading")).toBeVisible();
+  await tab("Today").tap();
+  await expect(selected).toHaveText(previousDay ?? "");
   await tap(/^Next day$/iu);
   await expect(selected).toHaveText(initialDay ?? "");
 
@@ -161,7 +192,7 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   await expect(button(/^Sign in$/iu)).toBeVisible();
 
   await tap(/^Forgot password\?$/iu);
-  await input("Email").fill(adult.username);
+  await fillFreshInput("Email");
   await (platform === "ios"
     ? input("Email").press("Enter")
     : device.dismissKeyboard());

@@ -8,6 +8,7 @@ import {
 } from "@gloups/contracts";
 import { credentials, expect } from "e2e";
 
+import { companionTabs } from "./companion-tabs";
 import { nativeButtons } from "./native-buttons";
 import {
   nativeAccount,
@@ -44,6 +45,7 @@ test("native check-in corrections, conflicts and removal reflect committed accou
 
   const { button, tap } = nativeButtons(screen, platform);
   const account = nativeAccount({ app, platform, screen });
+  const tab = companionTabs(screen, platform);
 
   const press = async (label: string) => {
     await screen.scrollUntilVisible(button(label));
@@ -166,19 +168,14 @@ test("native check-in corrections, conflicts and removal reflect committed accou
   await app.screenshot("check-in-native-conflict");
   await press("Reload current day");
   await record(5, 1, "Newer synthetic correction");
-  await expect(screen.getByTestId("home-settings-tab")).toHaveAccessibleName(
-    "Settings"
-  );
-  await screen.getByTestId("home-settings-tab").tap();
+  await tab("Settings").tap();
   await screen.scrollUntilVisible(screen.getByTestId("storage-decision"));
   await expect(screen.getByTestId("storage-decision")).toBeVisible();
-  await expect(screen.getByTestId("home-today-tab")).toHaveAccessibleName(
-    "Back to Today"
-  );
-  await screen.getByTestId("home-today-tab").tap();
-  await expect(screen.getByTestId("today-heading")).toBeVisible();
-  await expect(screen.getByTestId("selected-day-context")).toBeVisible();
-  await expect(screen.getByTestId("selected-day-context")).toHaveText(context);
+  await tab("Today").tap();
+  const selectedDay = screen.getByTestId("selected-day-context");
+  await screen.scrollUntilVisible(selectedDay, { direction: "up" });
+  await expect(selectedDay).toHaveText(context);
+  await record(5, 1, "Newer synthetic correction");
   await app.screenshot("today-context-after-settings");
   await account.signOut();
   await expect(screen.getByTestId("check-in-record")).toHaveCount(0);

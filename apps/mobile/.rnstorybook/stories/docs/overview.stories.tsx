@@ -153,7 +153,7 @@ export const Contributing: Story = {
     sections: [
       {
         paragraphs: [
-          "Keep @gloups/ui aligned with Expo's universal API. Add catalog coverage for existing upstream exports instead of introducing custom component wrappers. Import through the public package export.",
+          "Import Expo UI and shared Gloups presentation through @gloups/ui. Preserve Expo UI's component identities and props. Keep production navigation in the app.",
           "Put stories under .rnstorybook/stories/components/<function> with <Function>/<Component> titles, such as Inputs/Button or Typography/Text. Export Examples before Basic, then focused states. Add an Overview first when a component needs usage guidance.",
           "Reuse the catalog Host and appearance helpers. Keep fixtures deterministic and independent of the backend. Add categories only when they have real stories; components sort alphabetically and stories keep source order.",
         ],
