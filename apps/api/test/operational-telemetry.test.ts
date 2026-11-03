@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { mock, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { readConfig } from "@api/config";
@@ -118,6 +119,54 @@ test("tracing initializes before PostgreSQL loads and flushes a safe failure bef
     }
   );
 
+  assertSafeStartupExit(result);
+});
+
+test("a provider factory failure emits only the safe startup failure", () => {
+  const mainUrl = new URL("../src/main.js", import.meta.url);
+  const appModuleUrl = new URL("../src/app.module.js", import.meta.url);
+
+  const failingModuleUrl = new URL(
+    "startup/failing-provider.js",
+    import.meta.url
+  );
+
+  const preload = `
+    import { registerHooks } from "node:module";
+    registerHooks({
+      resolve(specifier, context, nextResolve) {
+        const resolved = nextResolve(specifier, context);
+        return resolved.url === ${JSON.stringify(appModuleUrl.href)}
+          ? nextResolve(${JSON.stringify(failingModuleUrl.href)}, context)
+          : resolved;
+      },
+    });
+  `;
+
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      `data:text/javascript,${encodeURIComponent(preload)}`,
+      fileURLToPath(mainUrl),
+    ],
+    {
+      encoding: "utf-8",
+      env: {
+        API_URL: "https://api.example.test",
+        AUTH_SECRET: "synthetic-authentication-secret-for-testing",
+        DATABASE_URL: "postgresql://synthetic:synthetic@localhost/synthetic",
+        EMAIL_DELIVERY_TOKEN: "synthetic-delivery-token-for-testing",
+        EMAIL_DELIVERY_URL: "https://delivery.example.test/messages",
+        LOG_LEVEL: "debug",
+        NODE_ENV: "test",
+      },
+      stdio: ["ignore", "pipe", "pipe", "pipe"],
+      timeout: 5000,
+    }
+  );
+
+  assert.equal(result.output[3], "provider invoked");
   assertSafeStartupExit(result);
 });
 

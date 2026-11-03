@@ -1,5 +1,5 @@
-import { ApiConfigModule } from "@api/api-config.module";
-import { ApiConfig } from "@api/config";
+import { API_CONFIG, ApiConfigModule } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import {
   DATABASE_POOL_STATS,
   DATABASE_READY,
@@ -15,7 +15,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
   imports: [
     DrizzleModule.forRootAsync({
       imports: [ApiConfigModule],
-      inject: [ApiConfig],
+      inject: [API_CONFIG],
       name: IDENTITY_DATABASE,
       useFactory: (config: ApiConfig) => ({
         autoCloseConnection: true,

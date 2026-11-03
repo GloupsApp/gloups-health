@@ -1,10 +1,12 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
+import { mock } from "node:test";
 
-import { ResolveAccountService } from "@accounts/commands/resolve-account.service";
-import { GetCurrentAccountService } from "@accounts/queries/get-current-account.service";
+import { ResolveAccountHandler } from "@accounts/commands/resolve-account.handler";
+import { GetCurrentAccountHandler } from "@accounts/queries/get-current-account.handler";
+import { API_CONFIG } from "@api/api-config.module";
 import { AppModule } from "@api/app.module";
-import { ApiConfig } from "@api/config";
+import type { ApiConfig } from "@api/config";
 import {
   configureHttpApplication,
   httpApplicationOptions,
@@ -117,19 +119,22 @@ const fixture = await Test.createTestingModule({
   controllers: [SchemaFixtureController],
   imports: [AppModule],
   providers: [{ provide: SCHEMA_FIXTURE, useValue: state }],
-})
-  .overrideProvider(ResolveAccountService)
-  .useValue({ execute: () => state.resolveAccount() })
-  .overrideProvider(GetCurrentAccountService)
-  .useValue({ execute: () => state.currentAccount() })
-  .compile();
+}).compile();
+
+mock.method(fixture.get(ResolveAccountHandler), "execute", () =>
+  state.resolveAccount()
+);
+
+mock.method(fixture.get(GetCurrentAccountHandler), "execute", () =>
+  state.currentAccount()
+);
 
 const app = fixture.createNestApplication<NestNodeApplication>(
   new NodeAdapter(),
   httpApplicationOptions
 );
 
-const config = app.get(ApiConfig);
+const config = app.get<ApiConfig>(API_CONFIG);
 
 configureHttpApplication(app);
 

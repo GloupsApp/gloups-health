@@ -423,6 +423,31 @@ test("transport can import the named Reflector metadata helper with an alias", (
   );
 });
 
+test("keeps Swagger decorators at the HTTP boundary", () => {
+  const violations = analyze({
+    "accounts/controller.ts": {
+      code: "import { ApiOperation } from '@nestjs/swagger'; export const document = ApiOperation;",
+      role: "transport",
+    },
+    "accounts/model.ts": {
+      code: "import { ApiOperation } from '@nestjs/swagger'; export const document = ApiOperation;",
+      role: "model",
+    },
+    "accounts/query-handler.ts": {
+      code: "import { ApiOperation } from '@nestjs/swagger'; export const document = ApiOperation;",
+      role: "query-handler",
+    },
+  });
+
+  assert.deepEqual(
+    violations.map(({ file, rule }) => [file, rule]).toSorted(),
+    [
+      ["accounts/model.ts", "plain-dependency"],
+      ["accounts/query-handler.ts", "adapter-access"],
+    ]
+  );
+});
+
 test("accepts a plain query depending only on a read port", () => {
   assert.deepEqual(
     analyze({
@@ -462,6 +487,10 @@ test("accepts thin Nest CQRS handlers around plain operations", () => {
 test("accepts typed Nest messages and handlers that use owned ports", () => {
   assert.deepEqual(
     analyze({
+      "accounts/command-handler.ts": {
+        code: "import { randomUUID } from 'node:crypto'; export const candidateId = () => randomUUID();",
+        role: "handler",
+      },
       "companion/command-handler.ts": {
         code: "import { createHash } from 'node:crypto'; import { CommandHandler } from '@nestjs/cqrs'; import { Apply } from './command.js'; import { Writer } from './writer.js'; @CommandHandler(Apply) export class Handler { constructor(private writer: Writer) {} execute() { return this.writer.save(createHash('sha256').digest('hex')); } }",
         role: "handler",
@@ -503,7 +532,7 @@ test("keeps typed dispatch outside the domain and query handlers on read ports",
       role: "contract",
     },
     "companion/query-handler.ts": {
-      code: "import { CommandBus as Bus } from '@nestjs/cqrs'; import { WritePort } from './public.js'; import { Writer } from './writer.js'; export const dependencies = [Bus, WritePort, Writer];",
+      code: "import { randomUUID } from 'node:crypto'; import { CommandBus as Bus } from '@nestjs/cqrs'; import { WritePort } from './public.js'; import { Writer } from './writer.js'; export const dependencies = [randomUUID, Bus, WritePort, Writer];",
       role: "query-handler",
     },
     "companion/query.ts": {
@@ -520,6 +549,7 @@ test("keeps typed dispatch outside the domain and query handlers on read ports",
     violations.map(({ file, rule }) => [file, rule]).toSorted(),
     [
       ["companion/domain.ts", "plain-dependency"],
+      ["companion/query-handler.ts", "adapter-access"],
       ["companion/query-handler.ts", "adapter-access"],
       ["companion/query-handler.ts", "plain-dependency"],
       ["companion/query-handler.ts", "plain-dependency"],

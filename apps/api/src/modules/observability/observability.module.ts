@@ -1,5 +1,5 @@
-import { ApiConfigModule } from "@api/api-config.module";
-import { ApiConfig } from "@api/config";
+import { API_CONFIG, ApiConfigModule } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import { DatabaseModule } from "@database/database.module";
 import { Module } from "@nestjs/common";
 import { ApiLogger } from "@observability/api-logger";
@@ -28,7 +28,7 @@ import { RuntimeTelemetry } from "@observability/runtime-telemetry";
         new MobileTelemetry((events) => telemetry.recordMobile(events)),
     },
     {
-      inject: [ApiConfig, MobileTelemetry],
+      inject: [API_CONFIG, MobileTelemetry],
       provide: MobileTelemetryHttp,
       useFactory: (config: ApiConfig, telemetry: MobileTelemetry) =>
         new MobileTelemetryHttp(config, telemetry),

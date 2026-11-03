@@ -46,7 +46,7 @@
     "test:admission": "bun run --filter @gloups/api test:admission",
     "test:http": "bun run --filter @gloups/api test:http",
     "contracts:build": "vp run @gloups/contracts#compile",
-    "contracts:generate": "bun run --filter @gloups/contracts generate",
+    "contracts:generate": "bun run api:build && node apps/api/dist/generate-openapi.js > apps/api/dist/openapi.json && bun run --filter @gloups/contracts generate ../../apps/api/dist/openapi.json",
     "contracts:check": "bun run contracts:generate && git diff --exit-code -- packages/contracts/generated",
     "check:boundaries": "node tools/check-boundaries.ts && node --test tools/architecture-checker.test.ts",
     "test:api": "bun run api:build && bun run --filter @gloups/api build:tests && e2e run --config e2e/api/config.ts",

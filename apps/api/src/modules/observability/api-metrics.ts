@@ -4,7 +4,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { performance } from "node:perf_hooks";
 import { promisify } from "node:util";
 
-import { ApiConfig } from "@api/config";
+import { API_CONFIG } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import {
   DATABASE_POOL_STATS,
   DATABASE_READY,
@@ -115,7 +116,7 @@ export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
   });
 
   constructor(
-    @Inject(ApiConfig) config: ApiConfig,
+    @Inject(API_CONFIG) config: ApiConfig,
     @Inject(DATABASE_READY) ready: () => Promise<void>,
     @Inject(DATABASE_POOL_STATS) poolStats: () => DatabasePoolStats
   ) {

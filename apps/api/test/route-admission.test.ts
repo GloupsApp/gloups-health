@@ -9,8 +9,9 @@ import { MethodFixture } from "@api-test/admission/method-fixture";
 import type { RouteFixture } from "@api-test/admission/route-fixture";
 import { UnguardedFixture } from "@api-test/admission/unguarded-fixture";
 import { UnrelatedGuardFixture } from "@api-test/admission/unrelated-guard-fixture";
+import { API_CONFIG } from "@api/api-config.module";
 import { AppModule } from "@api/app.module";
-import { ApiConfig, readConfig } from "@api/config";
+import { readConfig } from "@api/config";
 import { Public } from "@api/public-route.decorator";
 import { BetterAuthService } from "@authentication/integrations/better-auth/better-auth.service";
 import { DATABASE_READY } from "@database/database-readiness.port";
@@ -100,7 +101,7 @@ test("every registered HTTP controller handler declares account admission or ano
         { provide: DATABASE_READY, useValue: () => Promise.resolve() },
       ],
     })
-    .overrideProvider(ApiConfig)
+    .overrideProvider(API_CONFIG)
     .useValue(config)
     .overrideProvider(BetterAuthService)
     .useValue({})

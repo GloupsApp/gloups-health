@@ -1,4 +1,5 @@
-import { ApiConfig } from "@api/config";
+import { API_CONFIG } from "@api/api-config.module";
+import type { ApiConfig } from "@api/config";
 import { ConsoleLogger, Inject, Injectable } from "@nestjs/common";
 import type { LogLevel } from "@nestjs/common";
 import { failureLocation } from "@observability/failure-location";
@@ -19,7 +20,7 @@ export class ApiLogger extends ConsoleLogger {
   private readonly config: LoggerConfig;
   private requestContext?: () => OperationalLogFields;
 
-  constructor(@Inject(ApiConfig) config: LoggerConfig) {
+  constructor(@Inject(API_CONFIG) config: LoggerConfig) {
     super({ colors: false, json: true, logLevels: [config.LOG_LEVEL] });
     this.config = config;
   }

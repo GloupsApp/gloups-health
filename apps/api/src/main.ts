@@ -1,6 +1,7 @@
 import "reflect-metadata";
+import { API_CONFIG } from "@api/api-config.module";
 import { AppModule } from "@api/app.module";
-import { ApiConfig, readConfig } from "@api/config";
+import type { ApiConfig } from "@api/config";
 import {
   configureHttpApplication,
   httpApplicationOptions,
@@ -20,13 +21,15 @@ try {
     {
       ...httpApplicationOptions,
       abortOnError: false,
-      logger: new ApiLogger(readConfig(process.env)),
+      autoFlushLogs: false,
+      bufferLogs: true,
     }
   );
 
-  const config = app.get(ApiConfig);
+  const config = app.get<ApiConfig>(API_CONFIG);
   const telemetry = app.get(OperationalTelemetry);
   app.useLogger(app.get(ApiLogger));
+  app.flushLogs();
 
   configureHttpApplication(app);
   app.enableShutdownHooks();

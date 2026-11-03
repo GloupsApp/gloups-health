@@ -4,7 +4,9 @@ Edit Zod schemas and the shared password policy in [`src/index.ts`](src/index.ts
 Keep account and Companion feature clients in [`src/client.ts`](src/client.ts).
 Run `bun run contracts:generate` after schema changes and commit the generated
 OpenAPI and Hey API SDK. Edit [the generator](tools/generate.ts) for generation
-changes. Keep compiled output ignored.
+changes. The API emits OpenAPI from its controller metadata in Nest preview
+mode. Contracts uses that document to generate the SDK. Keep compiled output
+ignored.
 
 - Use `@gloups/contracts` for schemas and `@gloups/contracts/client` for the
   client. Keep generator and SDK implementation paths private.
