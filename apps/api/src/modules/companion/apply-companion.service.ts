@@ -1,23 +1,24 @@
 import type { ApplyCompanionCommand } from "@companion/apply-companion.command";
-import { visibleDay } from "@companion/companion";
+import { commandDate } from "@companion/companion-command";
 import type {
   CompanionCommand,
   CommandResult,
-  CompanionSettings,
   DayCommand,
   SettingsCommand,
-} from "@companion/companion";
-import { CompanionError } from "@companion/companion-error";
+} from "@companion/companion-command";
+import type {
+  CompanionMutation,
+  CompanionWriter,
+} from "@companion/companion-writer.port";
+import { visibleDay } from "@companion/domain/companion";
+import type { CompanionSettings } from "@companion/domain/companion";
+import { CompanionError } from "@companion/domain/companion-error";
 import {
   changeSettings,
   recordCheckIn,
   removeCheckIn,
   requireDayChangePermission,
-} from "@companion/companion-transitions";
-import type {
-  CompanionMutation,
-  CompanionWriter,
-} from "@companion/companion-writer.port";
+} from "@companion/domain/companion-transitions";
 
 export class ApplyCompanionService {
   private readonly writer: CompanionWriter;
@@ -50,9 +51,9 @@ export class ApplyCompanionService {
           input.kind,
           input.expectedSettingsRevision,
           input.expectedDayRevision,
-          input.calendarDate,
-          input.timeZone,
-          new Date(input.observedAt).toISOString(),
+          input.observationTime.calendarDate,
+          input.observationTime.timeZone,
+          input.observationTime.observedAt,
           input.energy,
           input.mood,
           input.note ?? null,
@@ -113,7 +114,7 @@ export class ApplyCompanionService {
     mutation: CompanionMutation
   ): Promise<CommandResult> {
     requireDayChangePermission(current, input);
-    const previous = await mutation.day(input.calendarDate);
+    const previous = await mutation.day(commandDate(input));
 
     const day =
       input.kind === "delete_check_in"
@@ -174,7 +175,7 @@ export class ApplyCompanionService {
       await mutation.saveReceipt(
         input.kind === "settings"
           ? { ...receiptValues, kind: input.kind }
-          : { ...receiptValues, date: input.calendarDate, kind: input.kind }
+          : { ...receiptValues, date: commandDate(input), kind: input.kind }
       );
 
       return result;

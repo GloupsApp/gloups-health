@@ -129,39 +129,14 @@ const checkInFields = {
   timeZone: timeZoneSchema,
 };
 
-const createCheckInCommandSchema = z
-  .strictObject({
-    ...checkInFields,
-    calendarDate: z.iso.date(),
-    expectedDayRevision: revisionSchema,
-    expectedSettingsRevision: revisionSchema,
-    kind: z.literal("create_check_in"),
-    requestId: z.uuid(),
-  })
-  .superRefine((input, context) => {
-    try {
-      const date = new Intl.DateTimeFormat("en-CA", {
-        day: "2-digit",
-        month: "2-digit",
-        timeZone: input.timeZone,
-        year: "numeric",
-      }).format(new Date(input.observedAt));
-
-      if (date !== input.calendarDate) {
-        context.addIssue({
-          code: "custom",
-          message: "Observation must fall on the selected day.",
-          path: ["observedAt"],
-        });
-      }
-    } catch {
-      context.addIssue({
-        code: "custom",
-        message: "Invalid observation context.",
-        path: ["observedAt"],
-      });
-    }
-  });
+const createCheckInCommandSchema = z.strictObject({
+  ...checkInFields,
+  calendarDate: z.iso.date(),
+  expectedDayRevision: revisionSchema,
+  expectedSettingsRevision: revisionSchema,
+  kind: z.literal("create_check_in"),
+  requestId: z.uuid(),
+});
 
 const editCheckInCommandSchema = z.strictObject({
   calendarDate: z.iso.date(),

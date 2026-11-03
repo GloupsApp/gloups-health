@@ -1,1 +1,1 @@
-export { CompanionError } from "@companion/companion-error";
+export { CompanionError } from "@companion/domain/companion-error";

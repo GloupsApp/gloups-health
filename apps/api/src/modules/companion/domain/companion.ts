@@ -1,9 +1,11 @@
+import type { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
+
 export type WellnessFocus =
   | "sleep_consistency"
   | "everyday_movement"
   | "understanding_meals";
 
-export interface StorageDecision {
+export interface HealthRecordStorageDecision {
   readonly purpose: "health_record_storage";
   readonly wordingVersion: "health-storage-v1";
   readonly granted: boolean;
@@ -13,16 +15,14 @@ export interface StorageDecision {
 export interface CompanionSettings {
   readonly revision: number;
   readonly focus: WellnessFocus | null;
-  readonly storage: StorageDecision | null;
+  readonly storage: HealthRecordStorageDecision | null;
 }
 
 export type ConfiguredSettings = Omit<CompanionSettings, "storage"> & {
-  readonly storage: StorageDecision;
+  readonly storage: HealthRecordStorageDecision;
 };
 
-export interface SettingsCommand {
-  readonly kind: "settings";
-  readonly requestId: string;
+export interface SettingsChange {
   readonly expectedSettingsRevision: number;
   readonly focus: WellnessFocus | null;
   readonly storage: {
@@ -37,49 +37,36 @@ export interface CheckIn {
   readonly energy: CheckInRating;
   readonly mood: CheckInRating;
   readonly note?: string;
-  readonly observedAt: string;
-  readonly timeZone: string;
+  readonly observationTime: CheckInObservationTime;
   readonly recordedAt: string;
   readonly updatedAt: string;
 }
 
-export interface CreateCheckInCommand {
+export interface CreateCheckIn {
   readonly kind: "create_check_in";
-  readonly requestId: string;
   readonly expectedSettingsRevision: number;
   readonly expectedDayRevision: number;
-  readonly calendarDate: string;
-  readonly timeZone: string;
-  readonly observedAt: string;
+  readonly observationTime: CheckInObservationTime;
   readonly energy: CheckInRating;
   readonly mood: CheckInRating;
   readonly note?: string;
 }
 
-export interface EditCheckInCommand {
+export interface EditCheckIn {
   readonly kind: "edit_check_in";
-  readonly requestId: string;
   readonly expectedSettingsRevision: number;
   readonly expectedDayRevision: number;
-  readonly calendarDate: string;
   readonly energy: CheckInRating;
   readonly mood: CheckInRating;
   readonly note?: string;
 }
 
-export interface DeleteCheckInCommand {
+export interface RemoveCheckIn {
   readonly kind: "delete_check_in";
-  readonly requestId: string;
   readonly expectedDayRevision: number;
-  readonly calendarDate: string;
 }
 
-export type DayCommand =
-  | CreateCheckInCommand
-  | EditCheckInCommand
-  | DeleteCheckInCommand;
-
-export type CompanionCommand = SettingsCommand | DayCommand;
+export type CheckInChange = CreateCheckIn | EditCheckIn | RemoveCheckIn;
 
 export interface RecordedDay {
   readonly kind: "recorded";
@@ -116,7 +103,8 @@ export type CompanionDay =
       readonly date: string;
       readonly revision: number;
       readonly state: "recorded";
-      readonly checkIn: CheckIn;
+      readonly checkIn: Omit<CheckIn, "observationTime"> &
+        Pick<CheckInObservationTime, "observedAt" | "timeZone">;
     };
 
 export const visibleDay = (
@@ -132,42 +120,23 @@ export const visibleDay = (
     };
   }
 
-  return day.kind === "recorded"
-    ? {
-        checkIn: day.checkIn,
-        date: day.date,
-        revision: day.revision,
-        state: "recorded",
-      }
-    : { date: day.date, revision: day.revision, state: "empty" };
+  if (day.kind !== "recorded") {
+    return { date: day.date, revision: day.revision, state: "empty" };
+  }
+
+  const { observationTime, ...checkIn } = day.checkIn;
+
+  return {
+    checkIn: {
+      ...checkIn,
+      observedAt: observationTime.observedAt,
+      timeZone: observationTime.timeZone,
+    },
+    date: day.date,
+    revision: day.revision,
+    state: "recorded",
+  };
 };
-
-export type CommandReceipt = {
-  readonly requestId: string;
-  readonly digest: string;
-  readonly revision: number;
-} & (
-  | { readonly kind: "settings" }
-  | {
-      readonly kind: "create_check_in" | "edit_check_in" | "delete_check_in";
-      readonly date: string;
-    }
-);
-
-export interface SettingsCommandResult {
-  readonly requestId: string;
-  readonly appliedRevision: number;
-  readonly settings: CompanionSettings;
-}
-
-export type CommandResult =
-  | SettingsCommandResult
-  | (SettingsCommandResult & { readonly day: CompanionDay });
-
-export interface CompanionDayView {
-  readonly settings: CompanionSettings;
-  readonly day: CompanionDay;
-}
 
 export const initialSettings: CompanionSettings = {
   focus: null,

@@ -1,8 +1,8 @@
 import type { AccountOwner } from "@accounts/public";
-import { visibleDay } from "@companion/companion";
-import type { CommandResult, CompanionDayView } from "@companion/companion";
-import { CompanionError } from "@companion/companion-error";
+import type { CommandResult } from "@companion/companion-command";
 import type { CompanionReader } from "@companion/companion-reader.port";
+import { visibleDay } from "@companion/domain/companion";
+import { CompanionError } from "@companion/domain/companion-error";
 
 export class CompanionQueryService {
   private readonly reader: CompanionReader;
@@ -12,7 +12,7 @@ export class CompanionQueryService {
   settings(owner: AccountOwner) {
     return this.reader.settings(owner);
   }
-  async day(owner: AccountOwner, date: string): Promise<CompanionDayView> {
+  async day(owner: AccountOwner, date: string) {
     const snapshot = await this.reader.day(owner, date);
 
     return {

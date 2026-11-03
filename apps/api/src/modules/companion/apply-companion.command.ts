@@ -1,5 +1,5 @@
 import type { AccountOwner } from "@accounts/public";
-import type { CompanionCommand } from "@companion/companion";
+import type { CompanionCommand } from "@companion/companion-command";
 
 export class ApplyCompanionCommand {
   readonly owner: AccountOwner;

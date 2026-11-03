@@ -1,17 +1,15 @@
 import { lockAccountOwner } from "@accounts/lock-account-owner";
 import type { AccountOwner } from "@accounts/public";
-import { initialSettings } from "@companion/companion";
-import type {
-  CommandReceipt,
-  CompanionSettings,
-  StoredDay,
-} from "@companion/companion";
-import { CompanionError } from "@companion/companion-error";
+import type { CommandReceipt } from "@companion/companion-command";
 import type { CompanionReader } from "@companion/companion-reader.port";
 import type {
   CompanionMutation,
   CompanionWriter,
 } from "@companion/companion-writer.port";
+import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
+import { initialSettings } from "@companion/domain/companion";
+import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
+import { CompanionError } from "@companion/domain/companion-error";
 import { IDENTITY_DATABASE } from "@database/public";
 import type { Database, DatabaseTransaction } from "@database/public";
 import {
@@ -129,9 +127,12 @@ export class DrizzleCompanionRepository
     const checkIn = {
       energy: row.energy,
       mood: row.mood,
-      observedAt: row.observedAt.toISOString(),
+      observationTime: CheckInObservationTime.fromStored({
+        calendarDate: row.date,
+        observedAt: row.observedAt,
+        timeZone: row.timeZone,
+      }),
       recordedAt: row.recordedAt.toISOString(),
-      timeZone: row.timeZone,
       updatedAt: row.updatedAt.toISOString(),
     };
 
@@ -217,10 +218,13 @@ export class DrizzleCompanionRepository
             energy: checkIn?.energy ?? null,
             mood: checkIn?.mood ?? null,
             note: checkIn?.note ?? null,
-            observedAt: checkIn === null ? null : new Date(checkIn.observedAt),
+            observedAt:
+              checkIn === null
+                ? null
+                : new Date(checkIn.observationTime.observedAt),
             recordedAt: checkIn === null ? null : new Date(checkIn.recordedAt),
             revision: day.revision,
-            timeZone: checkIn?.timeZone ?? null,
+            timeZone: checkIn?.observationTime.timeZone ?? null,
             updatedAt: checkIn === null ? null : new Date(checkIn.updatedAt),
           };
 

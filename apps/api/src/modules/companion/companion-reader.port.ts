@@ -1,9 +1,6 @@
 import type { AccountOwner } from "@accounts/public";
-import type {
-  CommandReceipt,
-  CompanionSettings,
-  StoredDay,
-} from "@companion/companion";
+import type { CommandReceipt } from "@companion/companion-command";
+import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 
 export interface CompanionCommandSnapshot {
   readonly receipt: CommandReceipt;

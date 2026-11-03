@@ -312,6 +312,11 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
     ).toBe(true);
     expect((await client().day(original.calendarDate)).day).toEqual(result.day);
     expect(
+      await fixture().sql(
+        `SELECT digest FROM companion_command_receipt WHERE account_id='${accountId}' AND request_id='${original.requestId}'`
+      )
+    ).toBe("a586efcfffd03f4a21d47f2f1091dad90eac4c7cb6b0ac4e906435332fc9105b");
+    expect(
       await client().submit({
         ...original,
         observedAt: new Date(original.observedAt).toISOString(),
@@ -892,5 +897,50 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
     expect(await client().result(command.requestId)).toEqual(applied);
     expect(await client().settings()).toEqual(applied.settings);
     expect(await persisted()).toBe("1|1");
+  });
+
+  test("a saved check-in keeps its original date if time zone rules place its instant on another day", async () => {
+    const date = "2026-10-23";
+    const settings = await client().settings();
+    const command = createCommand(date, settings.revision);
+
+    const originalResult = checkInCommandResultSchema.parse(
+      await client().submit(command)
+    );
+
+    assert.equal(originalResult.day.state, "recorded");
+
+    const observedAt = "2026-10-23T23:30:00.000Z";
+    await fixture().sql(`
+      UPDATE companion_day SET observed_at = '${observedAt}'
+        WHERE account_id = '${accountId}' AND date = '${date}'
+    `);
+
+    const beforeEdit = await client().day(date);
+    expect(beforeEdit.day).toEqual({
+      ...originalResult.day,
+      checkIn: { ...originalResult.day.checkIn, observedAt },
+    });
+
+    const edited = checkInCommandResultSchema.parse(
+      await client().submit(
+        editCommand(date, originalResult.appliedRevision, settings.revision)
+      )
+    );
+
+    assert.equal(edited.day.state, "recorded");
+    expect(edited.day.date).toBe(date);
+    expect(edited.day.checkIn.observedAt).toBe(observedAt);
+    expect(edited.day.checkIn.recordedAt).toBe(
+      originalResult.day.checkIn.recordedAt
+    );
+    expect(edited.day.checkIn.timeZone).toBe(
+      originalResult.day.checkIn.timeZone
+    );
+    expect(await client().submit(command)).toEqual({
+      ...edited,
+      appliedRevision: originalResult.appliedRevision,
+      requestId: command.requestId,
+    });
   });
 });

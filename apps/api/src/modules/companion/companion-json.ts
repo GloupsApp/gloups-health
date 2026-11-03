@@ -1,10 +1,14 @@
+import type { CompanionCommand } from "@companion/companion-command";
+import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
 import { companionCommandSchema } from "@gloups/contracts";
 import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";
 import type { NodeRequest } from "@nestjs/platform-node";
 
 const BODY_LIMIT = 4096;
 
-export const readCompanionCommand = async (request: NodeRequest) => {
+export const readCompanionCommand = async (
+  request: NodeRequest
+): Promise<CompanionCommand> => {
   if (Number(request.headers["content-length"] ?? 0) > BODY_LIMIT) {
     throw new PayloadTooLargeException();
   }
@@ -56,6 +60,23 @@ export const readCompanionCommand = async (request: NodeRequest) => {
   }
 
   const { note, ...fields } = command;
+  const optionalNote = note === undefined ? {} : { note };
 
-  return note === undefined ? fields : { ...fields, note };
+  if (fields.kind === "edit_check_in") {
+    return { ...fields, ...optionalNote };
+  }
+
+  const { calendarDate, observedAt, timeZone, ...create } = fields;
+
+  const observationTime = CheckInObservationTime.create({
+    calendarDate,
+    observedAt: new Date(observedAt),
+    timeZone,
+  });
+
+  if (observationTime === null) {
+    throw new BadRequestException();
+  }
+
+  return { ...create, ...optionalNote, observationTime };
 };

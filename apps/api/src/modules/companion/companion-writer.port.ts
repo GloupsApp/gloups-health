@@ -1,12 +1,12 @@
 import type { AccountOwner } from "@accounts/public";
+import type { CommandReceipt } from "@companion/companion-command";
 import type {
-  CommandReceipt,
   CompanionSettings,
   ConfiguredSettings,
+  HealthRecordStorageDecision,
   PersistedDay,
-  StorageDecision,
   StoredDay,
-} from "@companion/companion";
+} from "@companion/domain/companion";
 
 export interface CompanionMutation {
   settings: () => Promise<CompanionSettings>;
@@ -16,7 +16,7 @@ export interface CompanionMutation {
   saveSettings: (settings: ConfiguredSettings) => Promise<void>;
   saveDecision: (input: {
     revision: number;
-    decision: StorageDecision;
+    decision: HealthRecordStorageDecision;
   }) => Promise<void>;
   saveReceipt: (receipt: CommandReceipt) => Promise<void>;
 }
