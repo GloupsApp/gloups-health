@@ -1,9 +1,18 @@
 {
-  "extends": "@gloups/typescript-config/react-library.json",
+  "extends": "@gloups/typescript-config/library.json",
   "compilerOptions": {
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"]
+    "jsx": "preserve",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "types": ["node", "astro/client"]
   },
-  "include": ["blume.config.ts"]
+  "include": [
+    "blume.config.ts",
+    "components/**/*.astro",
+    "data/**/*.ts",
+    "pages/**/*.astro",
+    "scripts/**/*.ts"
+  ]
 }

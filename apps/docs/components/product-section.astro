@@ -1,0 +1,68 @@
+---
+import type { ProductChapters } from "../data/landing";
+
+interface Props {
+  chapters: ProductChapters;
+}
+
+const { chapters } = Astro.props;
+---
+
+<section class="product-section" aria-labelledby="intro-title">
+  <header class="intro section-space" id="a-little-care">
+    <img
+      class="intro-mark reveal"
+      src="/media/gloup.svg"
+      width="62"
+      height="57"
+      alt=""
+    />
+    <h2 class="reveal" id="intro-title">
+      A little care
+      <br />
+      for your everyday.
+    </h2>
+  </header>
+  <div
+    class="feature-track"
+    id="everyday"
+    style={`--chapter-count: ${chapters.length}`}
+  >
+    <ol class="feature-stack" aria-label="Explore Gloups">
+      {chapters.map((chapter, index) => (
+        <li
+          class="feature-chapter"
+          style={`--chapter-index: ${index}; --chapter-layer: ${chapters.length - index}`}
+        >
+          <div class="feature-copy">
+            <h3>{chapter.title}</h3>
+            <p>{chapter.summary}</p>
+          </div>
+          <div class="feature-scene" data-scene={chapter.id} aria-hidden="true">
+            <img
+              class="feature-photo"
+              src={`/media/${chapter.backdrop}`}
+              alt=""
+              loading="lazy"
+            />
+            <div class="feature-wash"></div>
+            <div class="feature-card">
+              <div class="feature-card-heading">
+                <img src="/media/gloup.svg" width="20" height="18" alt="" />
+                <span>{chapter.label}</span>
+                <span class="feature-card-example">Sample</span>
+              </div>
+              <div class="feature-card-body">
+                <span class="feature-card-dot"></span>
+                <div>
+                  <strong>{chapter.sample}</strong>
+                  <span>{chapter.detail}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

@@ -1,0 +1,47 @@
+---
+import type { ProductChapters } from "../data/landing";
+
+interface Props {
+  chapters: ProductChapters;
+}
+
+const { chapters } = Astro.props;
+---
+
+<section
+  class="preview-track"
+  style={`--preview-count: ${chapters.length}`}
+  aria-labelledby="preview-title"
+>
+  <div class="preview-section section-space">
+    <h2 class="reveal" id="preview-title">
+      A look inside Gloups.
+    </h2>
+    <ul class="preview-scene">
+      {chapters.map((chapter, index) => (
+        <li
+          class="preview-card"
+          data-scene={chapter.id}
+          style={`--preview-index: ${index}`}
+        >
+          <div class="preview-screen">
+            <img
+              src={`/media/${chapter.image}`}
+              width="402"
+              height="874"
+              alt={chapter.alt}
+              loading="lazy"
+            />
+          </div>
+          <div class="preview-copy">
+            <p>{chapter.summary}</p>
+            <span>Development preview · Sample data</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <a class="button button-dark reveal" href="#everyday">
+      Explore the app
+    </a>
+  </div>
+</section>

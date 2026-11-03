@@ -51,6 +51,22 @@ registration and test-runner conventions. Nest's [default linting workflow](http
 uses Oxlint; the monorepo runs it through Vite+ and keeps its shared Oxfmt formatter.
 There is no Nest-specific community lint plugin in the API checks.
 
+## Gloups landing page
+
+[`apps/docs`](apps/docs/AGENTS.md) serves the Gloups landing page with Blume's native custom-page support. `pages/index.astro` owns the standalone `/` page, with client interactions in `scripts/landing.ts`, styles in `styles/landing.css`, and static media in `public/media/`. The Markdown collection is intentionally empty. Blume builds the site into `apps/docs/dist/`.
+
+Run these commands from the repository root:
+
+```sh
+bun run docs:dev
+bun run docs:build
+bun run docs:preview
+bun run --filter @gloups/docs typecheck
+bun run --cwd apps/docs blume check --strict
+```
+
+Add `--isolated` to `blume check` while the development server is running.
+
 ## Dependency maintenance
 
 [Dependabot](.github/dependabot.yml) checks the root Bun workspace and API Docker/Compose images each weekday, and GitHub Actions each Monday. Related minor and patch updates share pull requests; major updates remain separate for review. Version updates wait three days after release, with bounded open PR counts. Keep exact manifest versions, the committed `bun.lock`, Docker image digests, and full GitHub Action commit pins in update PRs. Existing CI installs with `--frozen-lockfile` and tests every dependency PR.
@@ -279,7 +295,7 @@ bun run test:api
 bun run api:image:check
 ```
 
-CI runs these gates with the pinned Node/Bun versions. Trusted branches use two Linux ARM64 self-hosted runners labeled `gloups-health`, provisioned by [Gloups infra](https://github.com/GloupsApp/infra) inside a dedicated Ubuntu VM on `srv1`. Fork pull requests use `ubuntu-latest`; every external contributor’s workflow also requires maintainer approval. Review workflow changes before approving a fork run, since a fork can change the runner selection. The existing root build also includes Blume, whose content directory is currently absent; this slice leaves that docs workspace unchanged. `test:api` runs Army's engine-free API target with `fetch`, value matchers, and the application's runtime schemas. A serial group starts its own disposable PostgreSQL 18.6 container, applies reviewed Drizzle migrations, and launches the compiled API using Node. Seventeen API specs cover verification, two-account isolation, invalid requests, concurrent provisioning, persistence across API/database restarts, recovery, revocation, sign-out, expiry, delivery failure, throttling, database upgrades, malformed response/error contracts, private metrics, database readiness during outages, Resend delivery, and trusted proxy client isolation. Fixture process paths are independent of Army's working directory, and cleanup removes only its own container and volume. `test:integration` remains an alias for `test:api`.
+CI runs these gates with the pinned Node/Bun versions. Trusted branches use two Linux ARM64 self-hosted runners labeled `gloups-health`, provisioned by [Gloups infra](https://github.com/GloupsApp/infra) inside a dedicated Ubuntu VM on `srv1`. Fork pull requests use `ubuntu-latest`; every external contributor’s workflow also requires maintainer approval. Review workflow changes before approving a fork run, since a fork can change the runner selection. The root build also includes the Gloups landing page in `apps/docs`, rendered through Blume's native custom-page support. `test:api` runs Army's engine-free API target with `fetch`, value matchers, and the application's runtime schemas. A serial group starts its own disposable PostgreSQL 18.6 container, applies reviewed Drizzle migrations, and launches the compiled API using Node. Seventeen API specs cover verification, two-account isolation, invalid requests, concurrent provisioning, persistence across API/database restarts, recovery, revocation, sign-out, expiry, delivery failure, throttling, database upgrades, malformed response/error contracts, private metrics, database readiness during outages, Resend delivery, and trusted proxy client isolation. Fixture process paths are independent of Army's working directory, and cleanup removes only its own container and volume. `test:integration` remains an alias for `test:api`.
 
 CQRS validation includes 37 architecture fixtures, a compiled Nest application-context test, and the Army API specs. The bus test checks handler discovery, rejection of unauthenticated and unverified commands before writes, identity-scoped reads, and read-only queries even when a binding is missing. HTTP acceptance also checks that invalid input is rejected before provisioning. Alias fixtures verify that public contracts remain accessible and private feature imports remain forbidden. `test:cqrs` runs the compiled bus test in CI.
 

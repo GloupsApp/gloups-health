@@ -1,0 +1,34 @@
+---
+import type { ProductChapters } from "../data/landing";
+
+interface Props {
+  chapters: ProductChapters;
+}
+
+const { chapters } = Astro.props;
+---
+
+<section class="little-things section-space" aria-labelledby="little-title">
+  <h2 class="section-heading reveal" id="little-title">
+    How Gloups works
+  </h2>
+  <div class="habit-grid">
+    {chapters.map((chapter) => (
+      <article class="habit reveal">
+        <div class="habit-art" data-scene={chapter.id}>
+          <div class="habit-capture">
+            <img
+              src={`/media/${chapter.image}`}
+              width="402"
+              height="874"
+              loading="lazy"
+              alt={chapter.alt}
+            />
+          </div>
+        </div>
+        <h3>{chapter.title}</h3>
+        <p>{chapter.description}</p>
+      </article>
+    ))}
+  </div>
+</section>
