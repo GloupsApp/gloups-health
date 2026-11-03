@@ -74,17 +74,31 @@ export interface DeleteCheckInCommand {
   readonly calendarDate: string;
 }
 
-export type CompanionCommand =
-  | SettingsCommand
+export type DayCommand =
   | CreateCheckInCommand
   | EditCheckInCommand
   | DeleteCheckInCommand;
 
-export interface StoredDay {
+export type CompanionCommand = SettingsCommand | DayCommand;
+
+export interface RecordedDay {
+  readonly kind: "recorded";
   readonly date: string;
   readonly revision: number;
-  readonly checkIn: CheckIn | null;
+  readonly checkIn: CheckIn;
 }
+
+export interface RemovedDay {
+  readonly kind: "removed";
+  readonly date: string;
+  readonly revision: number;
+}
+
+export type PersistedDay = RecordedDay | RemovedDay;
+
+export type StoredDay =
+  | { readonly kind: "unseen"; readonly date: string; readonly revision: 0 }
+  | PersistedDay;
 
 export type CompanionDay =
   | {
@@ -112,20 +126,20 @@ export const visibleDay = (
   if (!settings.storage?.granted) {
     return {
       date: day.date,
-      retained: day.checkIn !== null,
+      retained: day.kind === "recorded",
       revision: day.revision,
       state: "restricted",
     };
   }
 
-  return day.checkIn === null
-    ? { date: day.date, revision: day.revision, state: "empty" }
-    : {
+  return day.kind === "recorded"
+    ? {
         checkIn: day.checkIn,
         date: day.date,
         revision: day.revision,
         state: "recorded",
-      };
+      }
+    : { date: day.date, revision: day.revision, state: "empty" };
 };
 
 export type CommandReceipt = {

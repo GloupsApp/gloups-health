@@ -3,6 +3,7 @@ import type {
   CommandReceipt,
   CompanionSettings,
   ConfiguredSettings,
+  PersistedDay,
   StorageDecision,
   StoredDay,
 } from "@companion/companion";
@@ -10,7 +11,7 @@ import type {
 export interface CompanionMutation {
   settings: () => Promise<CompanionSettings>;
   day: (date: string) => Promise<StoredDay>;
-  saveDay: (day: StoredDay) => Promise<void>;
+  saveDay: (day: PersistedDay) => Promise<void>;
   receipt: (requestId: string) => Promise<CommandReceipt | null>;
   saveSettings: (settings: ConfiguredSettings) => Promise<void>;
   saveDecision: (input: {
