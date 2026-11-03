@@ -1,5 +1,6 @@
 import type { AppleHealthSleepView } from "@gloups/contracts";
 import { GloupsCard, gloupsThemes } from "@gloups/ui";
+import { useMemo } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -9,7 +10,8 @@ import {
 } from "react-native";
 
 import { appleHealth } from "./apple-health";
-import { useAppleHealthSleep } from "./use-apple-health-sleep";
+import { useAppleHealthImport } from "./use-apple-health-import";
+import type { AppleHealthImportOperations } from "./use-apple-health-import";
 
 const styles = StyleSheet.create({
   action: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44 },
@@ -82,8 +84,36 @@ export const AppleHealthSleepCard = ({
   onAuthenticationRequired: () => void;
   timeZone: string;
 }) => {
+  const operations = useMemo<AppleHealthImportOperations<AppleHealthSleepView>>(
+    () => ({
+      importRecords: async (current, { assertCurrent, client, signal }) => {
+        if (appleHealth === null || current.state !== "ready") {
+          return null;
+        }
+
+        await appleHealth.requestSleepAccess();
+        await assertCurrent();
+        const samples = await appleHealth.readSleep();
+        await assertCurrent();
+
+        const view = await client.importSleep(
+          {
+            expectedSettingsRevision: current.settingsRevision,
+            samples,
+            timeZone,
+          },
+          signal
+        );
+
+        return { empty: samples.length === 0, view };
+      },
+      read: ({ client, signal }) => client.sleep(timeZone, signal),
+    }),
+    [timeZone]
+  );
+
   const { failed, importing, noReadableRecords, run, view } =
-    useAppleHealthSleep(accountId, timeZone, onAuthenticationRequired);
+    useAppleHealthImport(accountId, onAuthenticationRequired, operations);
 
   const theme = gloupsThemes[useColorScheme() ?? "light"];
   const ready = view?.state === "ready" ? view : null;

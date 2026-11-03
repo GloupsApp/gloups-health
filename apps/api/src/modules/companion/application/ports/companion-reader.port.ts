@@ -1,9 +1,17 @@
 import type { AccountOwner } from "@accounts/public";
 import type { CompanionCommandSnapshot } from "@companion/application/companion-command";
+import type {
+  Bounds,
+  MovementSnapshot,
+} from "@companion/domain/apple-health-movement";
 import type { SleepSnapshot } from "@companion/domain/apple-health-sleep";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 
 export abstract class CompanionReader {
+  abstract movement(
+    owner: AccountOwner,
+    bounds: Bounds
+  ): Promise<(MovementSnapshot & { settingsRevision: number }) | null>;
   abstract sleep(
     owner: AccountOwner,
     cutoff: Date

@@ -1,3 +1,8 @@
+import type {
+  HealthObservation,
+  HealthSource,
+} from "@companion/domain/apple-health-observation";
+
 export type SleepStage =
   | "in_bed"
   | "awake"
@@ -7,20 +12,8 @@ export type SleepStage =
   | "rem"
   | "unknown";
 
-interface HealthSource {
-  readonly id: string;
-  readonly name: string;
-  readonly productType: string | null;
-}
-
-export interface SleepSample {
-  readonly id: string;
-  readonly startsAt: string;
-  readonly endsAt: string;
-  readonly source: HealthSource;
+export interface SleepSample extends HealthObservation {
   readonly stage: SleepStage;
-  readonly recordedAt: string | null;
-  readonly timeZone: string | null;
 }
 
 interface SleepNight {
@@ -44,8 +37,6 @@ export type SleepView =
       readonly settingsRevision: number;
       readonly state: "ready";
     };
-
-export const sleepWindowMs = 7 * 24 * 60 * 60 * 1000;
 
 const nightDate = (
   sample: SleepSample,

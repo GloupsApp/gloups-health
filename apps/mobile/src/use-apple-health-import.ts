@@ -1,4 +1,3 @@
-import type { AppleHealthSleepView } from "@gloups/contracts";
 import {
   AccountApiError,
   createAppleHealthClient,
@@ -14,12 +13,30 @@ import {
 } from "./auth-client";
 import { observedFetch } from "./telemetry";
 
-export const useAppleHealthSleep = (
+type Client = ReturnType<typeof createAppleHealthClient>;
+
+type BoundSession = Awaited<ReturnType<typeof captureAccountSession>>;
+
+interface ImportContext {
+  client: Client;
+  assertCurrent: BoundSession;
+  signal: AbortSignal;
+}
+
+export interface AppleHealthImportOperations<View> {
+  read: (context: ImportContext) => Promise<View>;
+  importRecords: (
+    view: View,
+    context: ImportContext
+  ) => Promise<{ view: View; empty: boolean } | null>;
+}
+
+export const useAppleHealthImport = <View>(
   accountId: string,
-  timeZone: string,
-  onAuthenticationRequired: () => void
+  onAuthenticationRequired: () => void,
+  operations: AppleHealthImportOperations<View>
 ) => {
-  const [view, setView] = useState<AppleHealthSleepView | null>(null);
+  const [view, setView] = useState<View | null>(null);
   const [importing, setImporting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [noReadableRecords, setNoReadableRecords] = useState(false);
@@ -45,28 +62,19 @@ export const useAppleHealthSleep = (
           fetch: observedFetch,
         });
 
-        const current = await client.sleep(timeZone, signal);
+        const context = { assertCurrent, client, signal };
+        const current = await operations.read(context);
         await assertCurrent();
         setView(current);
 
-        if (action === "import" && current.state === "ready") {
-          await appleHealth.requestSleepAccess();
-          await assertCurrent();
-          const samples = await appleHealth.readSleep();
+        if (action === "import") {
+          const imported = await operations.importRecords(current, context);
           await assertCurrent();
 
-          const imported = await client.importSleep(
-            {
-              expectedSettingsRevision: current.settingsRevision,
-              samples,
-              timeZone,
-            },
-            signal
-          );
-
-          await assertCurrent();
-          setView(imported);
-          setNoReadableRecords(samples.length === 0);
+          if (imported !== null) {
+            setView(imported.view);
+            setNoReadableRecords(imported.empty);
+          }
         }
       } catch (error) {
         if (!signal.aborted && !(error instanceof SessionRetiredError)) {
@@ -83,7 +91,7 @@ export const useAppleHealthSleep = (
         setImporting(false);
       }
     },
-    [accountId, onAuthenticationRequired, timeZone]
+    [accountId, onAuthenticationRequired, operations]
   );
 
   useFocusEffect(

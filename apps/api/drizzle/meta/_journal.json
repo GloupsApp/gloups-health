@@ -57,6 +57,13 @@
       "when": 1793727187986,
       "tag": "0007_smiling_major_mapleleaf",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793727668008,
+      "tag": "0008_graceful_sheva_callister",
+      "breakpoints": true
     }
   ]
 }

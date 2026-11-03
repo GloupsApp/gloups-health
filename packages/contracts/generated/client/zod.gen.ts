@@ -30,6 +30,104 @@ export const zApiError = z.object({
     })
 });
 
+export const zAppleHealthMovementImport = z.object({
+    date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+    timeZone: z.string().min(1).max(100),
+    expectedSettingsRevision: z.int().gte(0).lte(9007199254740991),
+    samples: z.array(z.union([
+        z.object({
+            endsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+            source: z.object({
+                id: z.string().min(1).max(255),
+                name: z.string().min(1).max(255),
+                productType: z.string().min(1).max(100).nullable()
+            }),
+            startsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            timeZone: z.string().min(1).max(100).nullable(),
+            value: z.number().gte(0),
+            kind: z.literal('steps'),
+            unit: z.literal('count')
+        }),
+        z.object({
+            endsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+            source: z.object({
+                id: z.string().min(1).max(255),
+                name: z.string().min(1).max(255),
+                productType: z.string().min(1).max(100).nullable()
+            }),
+            startsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            timeZone: z.string().min(1).max(100).nullable(),
+            value: z.number().gte(0),
+            kind: z.literal('active_energy'),
+            unit: z.literal('kcal')
+        }),
+        z.object({
+            endsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+            source: z.object({
+                id: z.string().min(1).max(255),
+                name: z.string().min(1).max(255),
+                productType: z.string().min(1).max(100).nullable()
+            }),
+            startsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            timeZone: z.string().min(1).max(100).nullable(),
+            value: z.number().gte(0),
+            kind: z.literal('exercise'),
+            unit: z.literal('minutes')
+        })
+    ])).max(4096)
+});
+
+export const zAppleHealthMovementView = z.union([
+    z.object({
+        state: z.literal('unavailable')
+    }),
+    z.object({
+        state: z.literal('storage_required')
+    }),
+    z.object({
+        date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+        timeZone: z.string().min(1).max(100),
+        activeEnergy: z.object({
+            sources: z.array(z.object({
+                id: z.string().min(1).max(255),
+                name: z.string().min(1).max(255),
+                productType: z.string().min(1).max(100).nullable()
+            })).min(1),
+            value: z.number().gte(0)
+        }).nullable(),
+        exercise: z.object({
+            sources: z.array(z.object({
+                id: z.string().min(1).max(255),
+                name: z.string().min(1).max(255),
+                productType: z.string().min(1).max(100).nullable()
+            })).min(1),
+            value: z.number().gte(0)
+        }).nullable(),
+        importWindow: z.object({
+            endsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            startsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+        }).nullable(),
+        incomplete: z.boolean(),
+        lastImportedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+        settingsRevision: z.int().gte(0).lte(9007199254740991),
+        state: z.literal('ready'),
+        steps: z.object({
+            sources: z.array(z.object({
+                id: z.string().min(1).max(255),
+                name: z.string().min(1).max(255),
+                productType: z.string().min(1).max(100).nullable()
+            })).min(1),
+            value: z.number().gte(0)
+        }).nullable()
+    })
+]);
+
 export const zAppleHealthSleepImport = z.object({
     expectedSettingsRevision: z.int().gte(0).lte(9007199254740991),
     samples: z.array(z.object({
@@ -41,6 +139,8 @@ export const zAppleHealthSleepImport = z.object({
             name: z.string().min(1).max(255),
             productType: z.string().min(1).max(100).nullable()
         }),
+        startsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        timeZone: z.string().min(1).max(100).nullable(),
         stage: z.enum([
             'in_bed',
             'awake',
@@ -49,9 +149,7 @@ export const zAppleHealthSleepImport = z.object({
             'deep',
             'rem',
             'unknown'
-        ]),
-        startsAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
-        timeZone: z.string().min(1).max(100).nullable()
+        ])
     })).max(1200),
     timeZone: z.string().min(1).max(100)
 });
@@ -359,6 +457,23 @@ export const zMobileTelemetryBatch = z.object({
     })).min(1).max(20),
     schemaVersion: z.literal(1)
 });
+
+export const zImportAppleHealthMovementBody = zAppleHealthMovementImport;
+
+/**
+ * Committed movement import
+ */
+export const zImportAppleHealthMovementResponse = zAppleHealthMovementView;
+
+export const zGetAppleHealthMovementPath = z.object({
+    date: z.iso.date(),
+    timeZone: z.string()
+});
+
+/**
+ * Movement for the selected day
+ */
+export const zGetAppleHealthMovementResponse = zAppleHealthMovementView;
 
 export const zImportAppleHealthSleepBody = zAppleHealthSleepImport;
 

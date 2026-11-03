@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { startHarness } from "@e2e/api/harness";
 import { healthStoragePurpose } from "@gloups/contracts";
 import type {
+  AppleHealthMovementImport,
   AppleHealthSleepImport,
   CompanionCommand,
 } from "@gloups/contracts";
@@ -171,6 +172,71 @@ test("sleep import preserves source intervals, deduplicates replay and isolates 
     await assert.rejects(sleep.importSleep(input, signal), {
       code: "REVISION_CONFLICT",
     });
+  } finally {
+    await harness.close();
+  }
+});
+
+test("selected day movement keeps provider identity, overlap, and missing metrics across replay", async () => {
+  const harness = await startHarness({ localAppleHealthImports: true });
+
+  try {
+    const ownerCookie = await register(harness, "Synthetic movement");
+    const currentCookie = () => Promise.resolve(ownerCookie);
+    const { signal } = new AbortController();
+    const health = createAppleHealthClient(harness.url, currentCookie);
+    const companion = createCompanionClient(harness.url, currentCookie);
+
+    const date = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const day = { date, timeZone: "Europe/Helsinki" };
+
+    const sample = (
+      productType: "Phone" | "Watch",
+      hour: string,
+      value: number
+    ) =>
+      ({
+        endsAt: `${date}T10:00:00Z`,
+        id: randomUUID(),
+        kind: "steps",
+        recordedAt: null,
+        source: { id: `test.${productType}`, name: productType, productType },
+        startsAt: `${date}T${hour}:00:00Z`,
+        timeZone: day.timeZone,
+        unit: "count",
+        value,
+      }) satisfies AppleHealthMovementImport["samples"][number];
+
+    await companion.submit(policy(true, 0));
+
+    const empty = await health.movement(day, signal);
+    assert.equal(empty.state, "ready");
+    expect(empty.steps).toBeNull();
+    expect(empty.lastImportedAt).toBeNull();
+
+    const input = {
+      ...day,
+      expectedSettingsRevision: 1,
+      samples: [sample("Phone", "08", 200), sample("Watch", "09", 120)],
+    };
+
+    for (const _attempt of [1, 2]) {
+      const imported = await health.importMovement(input, signal);
+
+      assert.equal(imported.state, "ready");
+      assert.ok(imported.lastImportedAt);
+      expect(imported.steps?.value).toBe(220);
+      expect(imported.activeEnergy).toBeNull();
+      expect(imported.incomplete).toBe(false);
+      expect(await health.movement(day, signal)).toEqual(imported);
+    }
+
+    expect(
+      await harness.sql("SELECT count(*) FROM apple_health_movement")
+    ).toBe("2");
   } finally {
     await harness.close();
   }

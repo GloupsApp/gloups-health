@@ -7,7 +7,7 @@
     "build": "vp run compile",
     "nest": "nest",
     "build:tests": "tsc --project tsconfig.test.json && tsc-alias -p tsconfig.test.json --resolve-full-paths",
-    "test:cqrs": "bun run build:tests && node --test dist/tests/test/account-cqrs.test.js dist/tests/test/companion-transitions.test.js dist/tests/test/sign-in-methods.test.js",
+    "test:cqrs": "bun run build:tests && node --test dist/tests/test/account-cqrs.test.js dist/tests/test/companion-transitions.test.js dist/tests/test/apple-health-movement.test.js dist/tests/test/sign-in-methods.test.js",
     "test:observability": "bun run build:tests && node --test dist/tests/test/operational-telemetry.test.js dist/tests/test/api-logger.test.js dist/tests/test/posthog-telemetry.test.js dist/tests/test/posthog-config.test.js",
     "test:admission": "bun run build:tests && node --test dist/tests/test/route-admission.test.js",
     "test:http": "bun run build:tests && node --test dist/tests/test/http-application.test.js",

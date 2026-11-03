@@ -1,9 +1,7 @@
 import { ImportAppleHealthSleepCommand } from "@companion/application/commands/import-apple-health-sleep.command";
 import { CompanionWriter } from "@companion/application/ports/companion-writer.port";
-import {
-  sleepWindowMs,
-  summarizeSleep,
-} from "@companion/domain/apple-health-sleep";
+import { healthImportWindowMs } from "@companion/domain/apple-health-observation";
+import { summarizeSleep } from "@companion/domain/apple-health-sleep";
 import type { SleepView } from "@companion/domain/apple-health-sleep";
 import { requireStoragePermission } from "@companion/domain/companion-transitions";
 import { Inject } from "@nestjs/common";
@@ -23,7 +21,7 @@ export class ImportAppleHealthSleepHandler implements ICommandHandler<ImportAppl
       const settings = await mutation.settings();
       requireStoragePermission(settings, input.expectedSettingsRevision);
       const now = new Date();
-      const cutoff = new Date(now.getTime() - sleepWindowMs);
+      const cutoff = new Date(now.getTime() - healthImportWindowMs);
 
       const samples = input.samples.filter(({ endsAt }) => {
         const end = Date.parse(endsAt);

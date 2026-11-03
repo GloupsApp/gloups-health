@@ -1,6 +1,11 @@
 import type { AccountOwner } from "@accounts/public";
 import type { CommandReceipt } from "@companion/application/companion-command";
 import type {
+  Bounds,
+  MovementSample,
+  MovementSnapshot,
+} from "@companion/domain/apple-health-movement";
+import type {
   SleepSample,
   SleepSnapshot,
 } from "@companion/domain/apple-health-sleep";
@@ -13,6 +18,11 @@ import type {
 } from "@companion/domain/companion";
 
 export interface CompanionMutation {
+  importMovement: (
+    samples: readonly MovementSample[],
+    bounds: Bounds,
+    now: Date
+  ) => Promise<MovementSnapshot>;
   importSleep: (
     samples: readonly SleepSample[],
     cutoff: Date,

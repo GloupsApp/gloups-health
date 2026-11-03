@@ -303,6 +303,11 @@ export type MobileTelemetryEvent = z.infer<typeof mobileTelemetryEventSchema>;
 export type MobileTelemetryBatch = z.infer<typeof mobileTelemetryBatchSchema>;
 
 export {
+  appleHealthDaySchema,
+  appleHealthMovementImportSchema,
+  appleHealthMovementSampleSchema,
+  appleHealthMovementSamplesSchema,
+  appleHealthMovementViewSchema,
   appleHealthSleepImportSchema,
   appleHealthSleepSampleSchema,
   appleHealthSleepSamplesSchema,
@@ -311,6 +316,9 @@ export {
 } from "./apple-health";
 
 export type {
+  AppleHealthDay,
+  AppleHealthMovementImport,
+  AppleHealthMovementView,
   AppleHealthSleepImport,
   AppleHealthSleepView,
 } from "./apple-health";

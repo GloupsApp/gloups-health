@@ -41,7 +41,7 @@ fails if a valid fixture fails or the evaluator misses a deliberate challenge.
 The evaluator covers deterministic fixture output. Live model behavior and
 medical safety are outside its scope.
 
-## Try Apple Health sleep with synthetic data
+## Try Apple Health with synthetic data
 
 Use a dedicated iOS test device or simulator that contains only synthetic
 Apple Health records. Enable `LOCAL_APPLE_HEALTH_IMPORTS=true` on the local
@@ -56,6 +56,13 @@ sources cover the same night, Gloups uses the one with the most recorded
 sleep and does not add time from other sources. Missing measurements remain
 unavailable. Try the import again to verify that the totals do not change,
 and check that another synthetic Gloups account starts with no records.
+
+Choose **Import movement** on Today to load steps, active energy, and
+exercise time for the selected day. Gloups uses watch measurements when
+they overlap phone measurements and adds phone measurements only for
+time the watch did not cover. An interval that crosses a source or day
+boundary contributes in proportion to the covered time. An empty import
+does not imply zero activity.
 
 An empty read can mean that Apple Health has no records or that they are
 unavailable to Gloups. Android shows that Apple Health is unavailable; manual

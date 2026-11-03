@@ -6,6 +6,10 @@ import type {
   CompanionMutation,
   CompanionWriter,
 } from "@companion/application/ports/companion-writer.port";
+import type {
+  Bounds,
+  MovementSnapshot,
+} from "@companion/domain/apple-health-movement";
 import type { SleepSnapshot } from "@companion/domain/apple-health-sleep";
 import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
 import { initialSettings } from "@companion/domain/companion";
@@ -14,16 +18,21 @@ import { CompanionError } from "@companion/domain/companion-error";
 import { IDENTITY_DATABASE } from "@database/public";
 import type { Database, DatabaseTransaction } from "@database/public";
 import {
+  appleHealthMovement,
+  appleHealthMovementImport,
   appleHealthSleep,
   companionCommandReceipt,
   companionDay,
   companionPurposeDecision,
   companionSettings,
 } from "@database/schema";
-import { appleHealthSleepSampleSchema } from "@gloups/contracts";
+import {
+  appleHealthMovementSampleSchema,
+  appleHealthSleepSampleSchema,
+} from "@gloups/contracts";
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, lt } from "drizzle-orm";
 
 @Injectable()
 export class DrizzleCompanionRepository
@@ -160,6 +169,57 @@ export class DrizzleCompanionRepository
     });
   }
 
+  private static async movementIn(
+    transaction: DatabaseTransaction,
+    owner: AccountOwner,
+    bounds: Bounds
+  ): Promise<MovementSnapshot> {
+    const [sync] = await transaction
+      .select()
+      .from(appleHealthMovementImport)
+      .where(eq(appleHealthMovementImport.accountId, owner.accountId));
+
+    const rows = await transaction
+      .select()
+      .from(appleHealthMovement)
+      .where(
+        and(
+          eq(appleHealthMovement.accountId, owner.accountId),
+          lt(appleHealthMovement.startsAt, new Date(bounds.end)),
+          gt(appleHealthMovement.endsAt, new Date(bounds.start))
+        )
+      );
+
+    return {
+      lastImportedAt: sync?.lastImportedAt.toISOString() ?? null,
+      samples: rows.map((row) =>
+        appleHealthMovementSampleSchema.parse(row.payload)
+      ),
+    };
+  }
+
+  movement(owner: AccountOwner, bounds: Bounds) {
+    return this.locked(owner, async (transaction) => {
+      const settings = await DrizzleCompanionRepository.settingsIn(
+        transaction,
+        owner
+      );
+
+      if (!settings.storage?.granted) {
+        return null;
+      }
+
+      return {
+        ...(await DrizzleCompanionRepository.movementIn(
+          transaction,
+          owner,
+          bounds
+        )),
+        settingsRevision: settings.revision,
+      };
+    });
+  }
+
   private static async sleepIn(
     transaction: DatabaseTransaction,
     owner: AccountOwner,
@@ -261,6 +321,39 @@ export class DrizzleCompanionRepository
       operation({
         day: (date) =>
           DrizzleCompanionRepository.dayIn(transaction, owner, date),
+        importMovement: async (samples, bounds, now) => {
+          if (samples.length > 0) {
+            await transaction
+              .insert(appleHealthMovement)
+              .values(
+                samples.map((sample) => ({
+                  accountId: owner.accountId,
+                  endsAt: new Date(sample.endsAt),
+                  payload: sample,
+                  sampleId: sample.id,
+                  startsAt: new Date(sample.startsAt),
+                }))
+              )
+              .onConflictDoNothing();
+          }
+
+          await transaction
+            .insert(appleHealthMovementImport)
+            .values({
+              accountId: owner.accountId,
+              lastImportedAt: now,
+            })
+            .onConflictDoUpdate({
+              set: { lastImportedAt: now },
+              target: appleHealthMovementImport.accountId,
+            });
+
+          return DrizzleCompanionRepository.movementIn(
+            transaction,
+            owner,
+            bounds
+          );
+        },
         importSleep: async (samples, cutoff, now) => {
           if (samples.length > 0) {
             await transaction

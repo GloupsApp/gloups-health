@@ -1,6 +1,7 @@
 import {
   accountViewSchema,
   apiErrorSchema,
+  appleHealthMovementViewSchema,
   appleHealthSleepViewSchema,
   companionCommandResultSchema,
   companionDayViewSchema,
@@ -8,6 +9,8 @@ import {
 } from "@contracts/index";
 import type {
   ApiError,
+  AppleHealthDay,
+  AppleHealthMovementImport,
   AppleHealthSleepImport,
   CompanionCommand,
 } from "@contracts/index";
@@ -15,11 +18,13 @@ import type {
 import { createClient } from "../generated/dist/client/index";
 import {
   applyCompanionCommand,
+  getAppleHealthMovement,
   getAppleHealthSleep,
   getCompanionCommand,
   getCompanionDay,
   getCompanionSettings,
   getCurrentAccount,
+  importAppleHealthMovement,
   importAppleHealthSleep,
 } from "../generated/dist/sdk.gen";
 
@@ -176,6 +181,18 @@ export const createAppleHealthClient = (
   }
 
   return {
+    async importMovement(body: AppleHealthMovementImport, signal: AbortSignal) {
+      const result = await importAppleHealthMovement({
+        body,
+        client,
+        headers: { Cookie: await cookie() },
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthMovementViewSchema.parse(result.data);
+    },
     async importSleep(body: AppleHealthSleepImport, signal: AbortSignal) {
       const result = await importAppleHealthSleep({
         body,
@@ -187,6 +204,18 @@ export const createAppleHealthClient = (
       checkCompanionError(result.error, result.response);
 
       return appleHealthSleepViewSchema.parse(result.data);
+    },
+    async movement(day: AppleHealthDay, signal: AbortSignal) {
+      const result = await getAppleHealthMovement({
+        client,
+        headers: { Cookie: await cookie() },
+        path: day,
+        signal,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return appleHealthMovementViewSchema.parse(result.data);
     },
     async sleep(timeZone: string, signal: AbortSignal) {
       const result = await getAppleHealthSleep({

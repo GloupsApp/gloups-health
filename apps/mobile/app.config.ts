@@ -32,7 +32,7 @@ const appConfig = ({ config }: ConfigContext): ExpoConfig => {
       infoPlist: {
         ...config.ios?.infoPlist,
         NSHealthShareUsageDescription:
-          "Gloups reads sleep from Apple Health when you choose to import it for Today.",
+          "Gloups reads sleep and movement from Apple Health when you choose to import them for Today.",
       },
     },
     name: "Gloups",

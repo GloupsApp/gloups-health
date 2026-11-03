@@ -27,6 +27,8 @@ export interface FeaturePolicy {
 
 const schemaTableOwners = {
   account: "authentication",
+  appleHealthMovement: "companion",
+  appleHealthMovementImport: "companion",
   appleHealthSleep: "companion",
   companionCommandReceipt: "companion",
   companionDay: "companion",
@@ -230,12 +232,18 @@ export const apiFeatures: readonly FeaturePolicy[] = [
     files: {
       "application/commands/apply-companion.command.ts": "cqrs-message",
       "application/commands/apply-companion.handler.ts": "handler",
+      "application/commands/import-apple-health-movement.command.ts":
+        "cqrs-message",
+      "application/commands/import-apple-health-movement.handler.ts": "handler",
       "application/commands/import-apple-health-sleep.command.ts":
         "cqrs-message",
       "application/commands/import-apple-health-sleep.handler.ts": "handler",
       "application/companion-command.ts": "message",
       "application/ports/companion-reader.port.ts": "read-port",
       "application/ports/companion-writer.port.ts": "port",
+      "application/queries/get-apple-health-movement.handler.ts":
+        "query-handler",
+      "application/queries/get-apple-health-movement.query.ts": "cqrs-message",
       "application/queries/get-apple-health-sleep.handler.ts": "query-handler",
       "application/queries/get-apple-health-sleep.query.ts": "cqrs-message",
       "application/queries/get-companion-command.handler.ts": "query-handler",
@@ -245,6 +253,8 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "application/queries/get-companion-settings.handler.ts": "query-handler",
       "application/queries/get-companion-settings.query.ts": "cqrs-message",
       "companion.module.ts": "wiring",
+      "domain/apple-health-movement.ts": "model",
+      "domain/apple-health-observation.ts": "model",
       "domain/apple-health-sleep.ts": "model",
       "domain/check-in-observation-time.ts": "model",
       "domain/companion-error.ts": "model",

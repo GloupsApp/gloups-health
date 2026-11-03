@@ -7,7 +7,9 @@ import {
   apiSchemaRef,
 } from "@api/openapi";
 import { ApplyCompanionCommand } from "@companion/application/commands/apply-companion.command";
+import { ImportAppleHealthMovementCommand } from "@companion/application/commands/import-apple-health-movement.command";
 import { ImportAppleHealthSleepCommand } from "@companion/application/commands/import-apple-health-sleep.command";
+import { GetAppleHealthMovementQuery } from "@companion/application/queries/get-apple-health-movement.query";
 import { GetAppleHealthSleepQuery } from "@companion/application/queries/get-apple-health-sleep.query";
 import { GetCompanionCommandQuery } from "@companion/application/queries/get-companion-command.query";
 import { GetCompanionDayQuery } from "@companion/application/queries/get-companion-day.query";
@@ -17,6 +19,9 @@ import {
   readCompanionCommand,
 } from "@companion/http/companion-json";
 import {
+  appleHealthDaySchema,
+  appleHealthMovementImportSchema,
+  appleHealthMovementViewSchema,
   appleHealthSleepImportSchema,
   appleHealthSleepViewSchema,
   appleHealthTimeZoneSchema,
@@ -27,6 +32,7 @@ import {
   companionSettingsSchema,
 } from "@gloups/contracts";
 import type {
+  AppleHealthDay,
   CompanionCommandParams,
   CompanionDayParams,
 } from "@gloups/contracts";
@@ -55,16 +61,16 @@ export const LOCAL_APPLE_HEALTH_IMPORTS = Symbol("LOCAL_APPLE_HEALTH_IMPORTS");
 @UseGuards(AccountAdmissionGuard)
 @ApiAccountAccess()
 export class CompanionController {
-  private readonly sleepImportEnabled: boolean;
+  private readonly appleHealthImportsEnabled: boolean;
   private readonly commands: CommandBus;
   private readonly queries: QueryBus;
   constructor(
     @Inject(CommandBus) commands: CommandBus,
     @Inject(QueryBus) queries: QueryBus,
     @Inject(LOCAL_APPLE_HEALTH_IMPORTS)
-    sleepImportEnabled: boolean
+    appleHealthImportsEnabled: boolean
   ) {
-    this.sleepImportEnabled = sleepImportEnabled;
+    this.appleHealthImportsEnabled = appleHealthImportsEnabled;
     this.commands = commands;
     this.queries = queries;
   }
@@ -77,7 +83,7 @@ export class CompanionController {
   })
   @SerializeOptions({ schema: appleHealthSleepViewSchema })
   sleep(@Req() request: AccountRequest, @Param("timeZone") timeZone: string) {
-    if (!this.sleepImportEnabled) {
+    if (!this.appleHealthImportsEnabled) {
       return { state: "unavailable" };
     }
 
@@ -99,7 +105,7 @@ export class CompanionController {
   @ApiErrorResponses(404, 409, 413)
   @SerializeOptions({ schema: appleHealthSleepViewSchema })
   async importSleep(@Req() request: AccountRequest) {
-    if (!this.sleepImportEnabled) {
+    if (!this.appleHealthImportsEnabled) {
       throw new NotFoundException();
     }
 
@@ -111,6 +117,56 @@ export class CompanionController {
 
     return this.commands.execute(
       new ImportAppleHealthSleepCommand(accountOwner(request), input)
+    );
+  }
+
+  @Get("apple-health/movement/:date/:timeZone")
+  @ApiContractOperation({ operationId: "getAppleHealthMovement" })
+  @ApiParam({ name: "date", schema: { format: "date", type: "string" } })
+  @ApiParam({ name: "timeZone", schema: { type: "string" } })
+  @ApiOkResponse({
+    description: "Movement for the selected day",
+    schema: apiSchemaRef("AppleHealthMovementView"),
+  })
+  @SerializeOptions({ schema: appleHealthMovementViewSchema })
+  movement(
+    @Req() request: AccountRequest,
+    @Param({ schema: appleHealthDaySchema }) day: AppleHealthDay
+  ) {
+    if (!this.appleHealthImportsEnabled) {
+      return { state: "unavailable" };
+    }
+
+    return this.queries.execute(
+      new GetAppleHealthMovementQuery(accountOwner(request), day)
+    );
+  }
+
+  @Post("apple-health/movement")
+  @ApiContractOperation({ operationId: "importAppleHealthMovement" })
+  @ApiBody({
+    required: true,
+    schema: apiSchemaRef("AppleHealthMovementImport"),
+  })
+  @ApiCreatedResponse({
+    description: "Committed movement import",
+    schema: apiSchemaRef("AppleHealthMovementView"),
+  })
+  @ApiErrorResponses(404, 409, 413)
+  @SerializeOptions({ schema: appleHealthMovementViewSchema })
+  async importMovement(@Req() request: AccountRequest) {
+    if (!this.appleHealthImportsEnabled) {
+      throw new NotFoundException();
+    }
+
+    const input = await readBoundedJson(
+      request,
+      2 * 1024 * 1024,
+      appleHealthMovementImportSchema
+    );
+
+    return this.commands.execute(
+      new ImportAppleHealthMovementCommand(accountOwner(request), input)
     );
   }
 

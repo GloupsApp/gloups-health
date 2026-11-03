@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { ApplyCompanionCommandData, ApplyCompanionCommandErrors, ApplyCompanionCommandResponses, GetAppleHealthSleepData, GetAppleHealthSleepErrors, GetAppleHealthSleepResponses, GetCompanionCommandData, GetCompanionCommandErrors, GetCompanionCommandResponses, GetCompanionDayData, GetCompanionDayErrors, GetCompanionDayResponses, GetCompanionSettingsData, GetCompanionSettingsErrors, GetCompanionSettingsResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, ImportAppleHealthSleepData, ImportAppleHealthSleepErrors, ImportAppleHealthSleepResponses, RecordMobileTelemetryData, RecordMobileTelemetryErrors, RecordMobileTelemetryResponses } from './types.gen.js';
-import { zApplyCompanionCommandBody, zApplyCompanionCommandResponse, zGetAppleHealthSleepPath, zGetAppleHealthSleepResponse, zGetCompanionCommandPath, zGetCompanionCommandResponse, zGetCompanionDayPath, zGetCompanionDayResponse, zGetCompanionSettingsResponse, zGetCurrentAccountResponse, zImportAppleHealthSleepBody, zImportAppleHealthSleepResponse, zRecordMobileTelemetryBody, zRecordMobileTelemetryResponse } from './zod.gen.js';
+import type { ApplyCompanionCommandData, ApplyCompanionCommandErrors, ApplyCompanionCommandResponses, GetAppleHealthMovementData, GetAppleHealthMovementErrors, GetAppleHealthMovementResponses, GetAppleHealthSleepData, GetAppleHealthSleepErrors, GetAppleHealthSleepResponses, GetCompanionCommandData, GetCompanionCommandErrors, GetCompanionCommandResponses, GetCompanionDayData, GetCompanionDayErrors, GetCompanionDayResponses, GetCompanionSettingsData, GetCompanionSettingsErrors, GetCompanionSettingsResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, ImportAppleHealthMovementData, ImportAppleHealthMovementErrors, ImportAppleHealthMovementResponses, ImportAppleHealthSleepData, ImportAppleHealthSleepErrors, ImportAppleHealthSleepResponses, RecordMobileTelemetryData, RecordMobileTelemetryErrors, RecordMobileTelemetryResponses } from './types.gen.js';
+import { zApplyCompanionCommandBody, zApplyCompanionCommandResponse, zGetAppleHealthMovementPath, zGetAppleHealthMovementResponse, zGetAppleHealthSleepPath, zGetAppleHealthSleepResponse, zGetCompanionCommandPath, zGetCompanionCommandResponse, zGetCompanionDayPath, zGetCompanionDayResponse, zGetCompanionSettingsResponse, zGetCurrentAccountResponse, zImportAppleHealthMovementBody, zImportAppleHealthMovementResponse, zImportAppleHealthSleepBody, zImportAppleHealthSleepResponse, zRecordMobileTelemetryBody, zRecordMobileTelemetryResponse } from './zod.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -20,6 +20,42 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+export const importAppleHealthMovement = <ThrowOnError extends boolean = false>(options: Options<ImportAppleHealthMovementData, ThrowOnError>): RequestResult<ImportAppleHealthMovementResponses, ImportAppleHealthMovementErrors, ThrowOnError> => (options.client ?? client).post<ImportAppleHealthMovementResponses, ImportAppleHealthMovementErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zImportAppleHealthMovementBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zImportAppleHealthMovementResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'gloups.session_token',
+            type: 'apiKey'
+        }],
+    url: '/api/companion/apple-health/movement',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const getAppleHealthMovement = <ThrowOnError extends boolean = false>(options: Options<GetAppleHealthMovementData, ThrowOnError>): RequestResult<GetAppleHealthMovementResponses, GetAppleHealthMovementErrors, ThrowOnError> => (options.client ?? client).get<GetAppleHealthMovementResponses, GetAppleHealthMovementErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetAppleHealthMovementPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetAppleHealthMovementResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'gloups.session_token',
+            type: 'apiKey'
+        }],
+    url: '/api/companion/apple-health/movement/{date}/{timeZone}',
+    ...options
+});
 
 export const importAppleHealthSleep = <ThrowOnError extends boolean = false>(options: Options<ImportAppleHealthSleepData, ThrowOnError>): RequestResult<ImportAppleHealthSleepResponses, ImportAppleHealthSleepErrors, ThrowOnError> => (options.client ?? client).post<ImportAppleHealthSleepResponses, ImportAppleHealthSleepErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({

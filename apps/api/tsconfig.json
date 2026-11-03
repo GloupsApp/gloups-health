@@ -1,6 +1,7 @@
 {
   "extends": "@gloups/typescript-config/nestjs.json",
   "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "ESNext.Temporal"],
     "paths": {
       "@api/*": ["./src/*"],
       "@accounts/*": ["./src/modules/iam/accounts/*"],

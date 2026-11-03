@@ -33,17 +33,29 @@ const appleHealthSleepStageSchema = z.enum([
   "unknown",
 ]);
 
+const observation = {
+  endsAt: instant,
+  id: z.uuid(),
+  recordedAt: instant.nullable(),
+  source: appleHealthSourceSchema,
+  startsAt: instant,
+  timeZone: appleHealthTimeZoneSchema.nullable(),
+};
+
+const hasDuration = ({
+  startsAt,
+  endsAt,
+}: {
+  startsAt: string;
+  endsAt: string;
+}) => Date.parse(endsAt) > Date.parse(startsAt);
+
 export const appleHealthSleepSampleSchema = z
   .strictObject({
-    endsAt: instant,
-    id: z.uuid(),
-    recordedAt: instant.nullable(),
-    source: appleHealthSourceSchema,
+    ...observation,
     stage: appleHealthSleepStageSchema,
-    startsAt: instant,
-    timeZone: appleHealthTimeZoneSchema.nullable(),
   })
-  .refine(({ startsAt, endsAt }) => Date.parse(endsAt) > Date.parse(startsAt));
+  .refine(hasDuration);
 
 export const appleHealthSleepSamplesSchema = z
   .array(appleHealthSleepSampleSchema)
@@ -79,3 +91,73 @@ export type AppleHealthSleepImport = z.infer<
 >;
 
 export type AppleHealthSleepView = z.infer<typeof appleHealthSleepViewSchema>;
+
+const movementObservation = { ...observation, value: z.number().nonnegative() };
+
+export const appleHealthMovementSampleSchema = z
+  .discriminatedUnion("kind", [
+    z.strictObject({
+      ...movementObservation,
+      kind: z.literal("steps"),
+      unit: z.literal("count"),
+    }),
+    z.strictObject({
+      ...movementObservation,
+      kind: z.literal("active_energy"),
+      unit: z.literal("kcal"),
+    }),
+    z.strictObject({
+      ...movementObservation,
+      kind: z.literal("exercise"),
+      unit: z.literal("minutes"),
+    }),
+  ])
+  .refine(hasDuration);
+
+export const appleHealthMovementSamplesSchema = z
+  .array(appleHealthMovementSampleSchema)
+  .max(4096);
+
+export const appleHealthDaySchema = z.strictObject({
+  date: z.iso.date(),
+  timeZone: appleHealthTimeZoneSchema,
+});
+
+export const appleHealthMovementImportSchema = appleHealthDaySchema.extend({
+  expectedSettingsRevision: z.number().int().nonnegative(),
+  samples: appleHealthMovementSamplesSchema,
+});
+
+const movementTotal = z
+  .strictObject({
+    sources: z.array(appleHealthSourceSchema).min(1),
+    value: z.number().nonnegative(),
+  })
+  .nullable();
+
+export const appleHealthMovementViewSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("unavailable") }),
+  z.strictObject({ state: z.literal("storage_required") }),
+  appleHealthDaySchema.extend({
+    activeEnergy: movementTotal,
+    exercise: movementTotal,
+    importWindow: z
+      .strictObject({ endsAt: instant, startsAt: instant })
+      .nullable(),
+    incomplete: z.boolean(),
+    lastImportedAt: instant.nullable(),
+    settingsRevision: z.number().int().nonnegative(),
+    state: z.literal("ready"),
+    steps: movementTotal,
+  }),
+]);
+
+export type AppleHealthDay = z.infer<typeof appleHealthDaySchema>;
+
+export type AppleHealthMovementImport = z.infer<
+  typeof appleHealthMovementImportSchema
+>;
+
+export type AppleHealthMovementView = z.infer<
+  typeof appleHealthMovementViewSchema
+>;
