@@ -56,7 +56,10 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
 
   if (platform === "ios") {
     await input("Password").tap();
-    await tap("Close");
+
+    if (await button("Close").isVisible()) {
+      await tap("Close");
+    }
   }
 
   await input("Password").fill(adult.password);
@@ -66,7 +69,13 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   await tap(/^Create account$/iu);
 
   if (platform === "ios") {
-    await tap("Not Now");
+    await expect(
+      screen.getByText("Check your email").or(button("Not Now"))
+    ).toBeVisible();
+
+    if (await button("Not Now").isVisible()) {
+      await tap("Not Now");
+    }
   }
 
   await expect(screen.getByText("Check your email")).toBeVisible();
