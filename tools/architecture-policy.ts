@@ -201,6 +201,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "companion-json.ts": "transport",
       "companion-query.service.ts": "query",
       "companion-reader.port.ts": "read-port",
+      "companion-transitions.ts": "model",
       "companion-writer.port.ts": "port",
       "companion.controller.ts": "transport",
       "companion.module.ts": "wiring",

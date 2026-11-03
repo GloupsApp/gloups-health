@@ -110,11 +110,11 @@ export class DrizzleCompanionRepository
       );
 
     if (!row) {
-      return { checkIn: null, date, revision: 0 };
+      return { date, kind: "unseen", revision: 0 };
     }
 
     if (row.deleted) {
-      return { checkIn: null, date: row.date, revision: row.revision };
+      return { date: row.date, kind: "removed", revision: row.revision };
     }
 
     if (
@@ -140,6 +140,7 @@ export class DrizzleCompanionRepository
     return {
       checkIn: row.note === null ? checkIn : { ...checkIn, note: row.note },
       date: row.date,
+      kind: "recorded",
       revision: row.revision,
     };
   }
@@ -214,17 +215,19 @@ export class DrizzleCompanionRepository
           DrizzleCompanionRepository.dayIn(transaction, owner, date),
         receipt: (requestId) =>
           DrizzleCompanionRepository.receiptIn(transaction, owner, requestId),
-        saveDay: async ({ date, revision, checkIn }) => {
+        saveDay: async (day) => {
+          const checkIn = day.kind === "recorded" ? day.checkIn : null;
+
           const values = {
             accountId: owner.accountId,
-            date,
+            date: day.date,
             deleted: checkIn === null,
             energy: checkIn?.energy ?? null,
             mood: checkIn?.mood ?? null,
             note: checkIn?.note ?? null,
             observedAt: checkIn === null ? null : new Date(checkIn.observedAt),
             recordedAt: checkIn === null ? null : new Date(checkIn.recordedAt),
-            revision,
+            revision: day.revision,
             timeZone: checkIn?.timeZone ?? null,
             updatedAt: checkIn === null ? null : new Date(checkIn.updatedAt),
           };
