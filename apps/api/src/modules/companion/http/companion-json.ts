@@ -1,3 +1,4 @@
+import type { CommandRequest } from "@api/application/command-request";
 import type { CompanionCommand } from "@companion/application/companion-command";
 import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
 import { companionCommandSchema } from "@gloups/contracts";
@@ -8,7 +9,7 @@ const BODY_LIMIT = 4096;
 
 export const readCompanionCommand = async (
   request: NodeRequest
-): Promise<CompanionCommand> => {
+): Promise<CommandRequest<CompanionCommand>> => {
   if (Number(request.headers["content-length"] ?? 0) > BODY_LIMIT) {
     throw new PayloadTooLargeException();
   }
@@ -53,17 +54,17 @@ export const readCompanionCommand = async (
     await iterator.return?.();
   }
 
-  const command = companionCommandSchema.parse(body);
+  const { requestId, ...payload } = companionCommandSchema.parse(body);
 
-  if (command.kind === "settings" || command.kind === "delete_check_in") {
-    return command;
+  if (payload.kind === "settings" || payload.kind === "delete_check_in") {
+    return { payload, requestId };
   }
 
-  const { note, ...fields } = command;
+  const { note, ...fields } = payload;
   const optionalNote = note === undefined ? {} : { note };
 
   if (fields.kind === "edit_check_in") {
-    return { ...fields, ...optionalNote };
+    return { payload: { ...fields, ...optionalNote }, requestId };
   }
 
   const { calendarDate, observedAt, timeZone, ...create } = fields;
@@ -78,5 +79,8 @@ export const readCompanionCommand = async (
     throw new BadRequestException();
   }
 
-  return { ...create, ...optionalNote, observationTime };
+  return {
+    payload: { ...create, ...optionalNote, observationTime },
+    requestId,
+  };
 };

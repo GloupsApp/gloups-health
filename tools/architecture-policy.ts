@@ -45,6 +45,8 @@ export const apiFeatures: readonly FeaturePolicy[] = [
     files: {
       "api-config.module.ts": "wiring",
       "app.module.ts": "wiring",
+      "application/command-request.ts": "message",
+      "application/execute-idempotent-command.ts": "operation",
       "config.ts": "configuration",
       "health.controller.ts": "transport",
       "http-application.ts": "wiring",
@@ -60,6 +62,11 @@ export const apiFeatures: readonly FeaturePolicy[] = [
     providerExports: { ApiConfigModule: ["ApiConfig"], AppModule: [] },
     publicFiles: {
       "api-config.module.ts": ["ApiConfigModule"],
+      "application/command-request.ts": [
+        "CommandFingerprint",
+        "CommandRequest",
+      ],
+      "application/execute-idempotent-command.ts": ["executeIdempotentCommand"],
       "config.ts": ["ApiConfig", "readConfig"],
       "http-errors.filter.ts": ["httpErrors", "sendError"],
       "public-route.decorator.ts": ["Public"],
