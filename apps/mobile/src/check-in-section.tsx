@@ -47,6 +47,7 @@ import type { DaySelection } from "./day-selection";
 import { useCheckIn } from "./use-check-in";
 
 const ratings = [1, 2, 3, 4, 5] as const;
+const editorBodyBottomGap = 20;
 
 type EditorState = Extract<
   CheckInState,
@@ -118,7 +119,11 @@ const createStyles = (colorScheme: GloupsColorScheme) => {
       flex: 1,
       overflow: "hidden",
     },
-    editorBody: { gap: 20, paddingBottom: 20, paddingHorizontal: 20 },
+    editorBody: {
+      gap: 20,
+      paddingBottom: editorBodyBottomGap,
+      paddingHorizontal: 20,
+    },
     editorHeader: {
       alignItems: "center",
       flexDirection: "row",
@@ -831,11 +836,12 @@ const CheckInEditor = ({
 
       const offset = scrollOffset.current;
       const viewportHeight = bodyHeight.current;
+      const visibleExtent = height + editorBodyBottomGap;
 
       const nextOffset =
-        height > viewportHeight || y < offset
+        visibleExtent > viewportHeight || y < offset
           ? y
-          : Math.max(offset, y + height - viewportHeight);
+          : Math.max(offset, y + visibleExtent - viewportHeight);
 
       if (nextOffset !== offset) {
         scroll.scrollTo({ animated: true, y: nextOffset });
