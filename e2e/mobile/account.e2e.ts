@@ -24,6 +24,27 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
       ? screen.getByRole("textbox", name).first()
       : screen.getByRole("textbox", name);
 
+  const fillFreshInput = (name: "Email" | "Password") => {
+    const field = input(name);
+
+    if (platform !== "ios") {
+      return field.fill(name === "Email" ? adult.username : adult.password);
+    }
+
+    // Typing bypasses the iOS select-and-delete step. Army only accepts plain
+    // text here, so use the synthetic fixture.
+    assert.ok(adult.username.endsWith("@example.test"));
+
+    const text =
+      name === "Email"
+        ? adult.username
+        : process.env["E2E_USER_ADULT_PASSWORD"];
+
+    assert.ok(text);
+
+    return field.pressSequentially(text);
+  };
+
   const openAuthLink = async (url: string, heading: string) => {
     await device.openLink(url);
     const destination = screen.getByText(heading).first();
@@ -52,7 +73,7 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   await expect(button(/^Create an account$/iu)).toBeVisible();
   await tap(/^Create an account$/iu);
   await expect(screen.getByText("Create your account")).toBeVisible();
-  await input("Email").fill(adult.username);
+  await fillFreshInput("Email");
 
   if (platform === "ios") {
     await input("Password").tap();
@@ -62,7 +83,7 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
     }
   }
 
-  await input("Password").fill(adult.password);
+  await fillFreshInput("Password");
   await (platform === "ios"
     ? input("Password").press("Enter")
     : device.dismissKeyboard());
@@ -97,19 +118,10 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   const verification = await fetch(message.url, { redirect: "manual" });
   expect(verification.status).toBe(302);
   expect(verification.headers.get("location")).toBe("gloups-health://verified");
-  await device.openLink("gloups-health://verified");
+  await openAuthLink("gloups-health://verified", "Welcome to Gloups");
 
-  if (platform === "ios") {
-    await expect(button(/^(?:Open|Sign in)$/iu)).toBeVisible();
-  }
-
-  if (platform === "ios" && (await button("Open").isVisible())) {
-    await tap("Open");
-  }
-
-  await expect(button(/^Sign in$/iu)).toBeVisible();
-  await input("Email").fill(adult.username);
-  await input("Password").fill(adult.password);
+  await fillFreshInput("Email");
+  await fillFreshInput("Password");
   await (platform === "ios"
     ? input("Password").press("Enter")
     : device.dismissKeyboard());
@@ -180,7 +192,7 @@ test("adult registers, verifies, signs in, relaunches and signs out", async ({
   await expect(button(/^Sign in$/iu)).toBeVisible();
 
   await tap(/^Forgot password\?$/iu);
-  await input("Email").fill(adult.username);
+  await fillFreshInput("Email");
   await (platform === "ios"
     ? input("Email").press("Enter")
     : device.dismissKeyboard());
