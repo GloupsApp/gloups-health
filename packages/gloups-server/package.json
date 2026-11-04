@@ -18,8 +18,8 @@
     "db:migrate": "node --env-file=.env.local dist/migrate.js"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "1.7.14",
-    "@better-auth/expo": "1.7.14",
+    "@better-auth/drizzle-adapter": "1.7.15",
+    "@better-auth/expo": "1.7.15",
     "@gloups/shared": "workspace:*",
     "@nestjs/common": "12.3.0",
     "@nestjs/config": "12.0.1",
@@ -38,7 +38,7 @@
     "@opentelemetry/resources": "2.12.0",
     "@opentelemetry/sdk-trace-base": "2.12.0",
     "@opentelemetry/sdk-trace-node": "2.12.0",
-    "better-auth": "1.7.14",
+    "better-auth": "1.7.15",
     "drizzle-orm": "0.45.4",
     "jose": "6.2.13",
     "pg": "8.23.1",
