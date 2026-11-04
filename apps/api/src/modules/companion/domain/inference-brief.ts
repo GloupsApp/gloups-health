@@ -32,6 +32,7 @@ export interface BriefAttempt extends BriefRequest {
   readonly createdAt: Date;
   readonly budgetDay: string;
   readonly reservedUnits: number;
+  readonly replacesRequestId: string | null;
   readonly settledUnits: number | null;
   readonly state: "pending" | "completed" | "failed" | "retired" | "disabled";
   readonly result: BriefResult | null;
@@ -119,7 +120,11 @@ export const viewBrief = (
   const { requestId } = attempt;
 
   if (context.state !== "ready") {
-    return { requestId, state: context.state };
+    return {
+      requestId,
+      state:
+        attempt.state === "completed" ? ("outdated" as const) : context.state,
+    };
   }
 
   if (
@@ -141,14 +146,20 @@ export const viewBrief = (
   const result =
     attempt.result === null ? null : explainBrief(context, attempt.result);
 
-  return result === null
-    ? { requestId, state: "failed" as const }
-    : {
-        ...result,
-        contextRevision: context.revision,
-        permissionGeneration: context.permissionGeneration,
-        requestId,
-      };
+  if (result === null) {
+    return { requestId, state: "failed" as const };
+  }
+
+  const view = {
+    ...result,
+    contextRevision: context.revision,
+    permissionGeneration: context.permissionGeneration,
+    requestId,
+  };
+
+  return attempt.replacesRequestId === null
+    ? view
+    : { ...view, replacesRequestId: attempt.replacesRequestId };
 };
 
 export type BriefView =

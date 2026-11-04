@@ -137,6 +137,10 @@ export class ApplyCompanionHandler implements ICommandHandler<ApplyCompanionComm
       revision: settings.revision,
     });
 
+    if (current.storage?.granted === true && !settings.storage.granted) {
+      await mutation.conversation.retireContent();
+    }
+
     return {
       details: { kind: input.kind, revision: settings.revision },
       state: { day: null, settings },

@@ -183,12 +183,17 @@ const ContextPreview = ({
           <Text style={{ color: theme.muted }}>{status[context.state]}</Text>
         )}
       </GloupsCard>
-      {context?.state === "ready" && (
+      {context !== null && (
         <SyntheticBrief
           accountId={accountId}
           context={context}
-          key={context.revision}
+          key={
+            context.state === "ready"
+              ? context.revision
+              : `${date}:${timeZone}:${context.state}`
+          }
           onAuthenticationRequired={refresh}
+          onReloadContext={reload}
         />
       )}
       {context?.state === "ready" &&

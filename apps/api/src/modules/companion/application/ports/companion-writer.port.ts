@@ -32,6 +32,7 @@ export interface CompanionMutation {
     add: (entry: SavedQuestion, generation: number) => Promise<void>;
     stop: (briefRequestId: string, requestId: string) => Promise<void>;
     clear: (briefRequestId: string, generation: number) => Promise<void>;
+    retireContent: (briefRequestId?: string) => Promise<void>;
   };
   inference: {
     inputs: (windows: readonly DailyWindow[]) => Promise<InferenceInputs>;
@@ -39,7 +40,7 @@ export interface CompanionMutation {
     byRequest: (requestId: string) => Promise<BriefAttempt | null>;
     latest: (
       selection: HealthDay,
-      revision: string
+      revision?: string
     ) => Promise<BriefAttempt | null>;
     reserve: (
       attempt: BriefAttempt,

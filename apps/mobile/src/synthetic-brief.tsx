@@ -21,8 +21,6 @@ import {
 import { SyntheticConversation } from "./synthetic-conversation";
 import { useCompanionRead } from "./use-companion-read";
 
-type ReadyContext = Extract<InferenceContext, { state: "ready" }>;
-
 type ReadyBrief = Extract<BriefView, { state: "ready" }>;
 
 type CommandState =
@@ -44,13 +42,18 @@ const messages = {
   insufficient: "There are too few source records for a brief on this date.",
   interrupted: "The previous request was interrupted.",
   outdated:
-    "The records or permission changed. Generate a brief from the current preview.",
+    "This brief is outdated. Its records or sharing permission changed.",
   pending: "Your synthetic brief is being prepared.",
   permission_required:
     "Allow companion data sharing in Settings to generate a brief.",
   storage_required:
     "Allow health record storage in Settings to generate a brief.",
 } satisfies Record<Exclude<BriefView["state"], "ready">, string>;
+
+const generationLabels: Partial<Record<BriefView["state"], string>> = {
+  empty: "Generate synthetic brief",
+  outdated: "Refresh synthetic brief",
+};
 
 const BriefContents = ({ brief }: { brief: ReadyBrief }) => {
   const theme = gloupsThemes[useColorScheme() ?? "light"];
@@ -139,35 +142,57 @@ const useGenerateBrief = (accountId: string, refresh: () => void) => {
 };
 
 const BriefStatus = ({
+  contextNeedsReload,
   view,
   generate,
   reload,
+  reloadContext,
 }: {
+  contextNeedsReload: boolean;
   view: BriefView;
-  generate: () => void;
+  generate: (() => void) | null;
   reload: () => void;
+  reloadContext: () => void;
 }) => {
   const theme = gloupsThemes[useColorScheme() ?? "light"];
 
   if (view.state === "ready") {
-    return <BriefContents brief={view} />;
+    return (
+      <>
+        {view.replacesRequestId !== undefined && (
+          <Text style={{ color: theme.muted }}>
+            Refreshed from an earlier brief for this date.
+          </Text>
+        )}
+        <BriefContents brief={view} />
+      </>
+    );
   }
 
-  const initial = view.state === "empty";
-  const pending = view.state === "pending";
+  if (view.state === "empty" && generate === null) {
+    return null;
+  }
 
   return (
     <>
       <Text accessibilityLiveRegion="polite" style={{ color: theme.muted }}>
         {messages[view.state]}
       </Text>
-      {pending ? (
+      {view.state === "insufficient" &&
+        view.replacesRequestId !== undefined && (
+          <Text style={{ color: theme.muted }}>
+            Refreshed from an earlier brief for this date.
+          </Text>
+        )}
+      {view.state === "pending" && (
         <ContextAction label="Check brief status" onPress={reload} />
-      ) : (
+      )}
+      {contextNeedsReload && (
+        <ContextAction label="Load current context" onPress={reloadContext} />
+      )}
+      {view.state !== "pending" && !contextNeedsReload && generate !== null && (
         <ContextAction
-          label={
-            initial ? "Generate synthetic brief" : "Try synthetic brief again"
-          }
+          label={generationLabels[view.state] ?? "Try synthetic brief again"}
           onPress={generate}
         />
       )}
@@ -183,33 +208,84 @@ const BriefConversation = ({
 }: {
   accountId: string;
   refreshAccount: () => void;
-  revision: string;
+  revision: string | null;
   view: BriefView | null;
 }) => {
   const [open, setOpen] = useState(false);
 
-  if (
-    (view?.state !== "ready" && view?.state !== "insufficient") ||
-    view.contextRevision !== revision
-  ) {
+  const current =
+    (view?.state === "ready" || view?.state === "insufficient") &&
+    view.contextRevision === revision;
+
+  const previous = view?.state === "outdated";
+  const briefRequestId = current || previous ? view.requestId : undefined;
+
+  if (briefRequestId === undefined) {
     return null;
   }
+
+  const openLabel = previous
+    ? "Open prior conversation"
+    : "Open saved conversation";
 
   return (
     <>
       <ContextAction
         expanded={open}
-        label={open ? "Close saved conversation" : "Open saved conversation"}
+        label={open ? "Close saved conversation" : openLabel}
         onPress={() => setOpen(!open)}
       />
       {open && (
         <SyntheticConversation
           accountId={accountId}
-          briefRequestId={view.requestId}
-          key={view.requestId}
+          briefRequestId={briefRequestId}
+          key={briefRequestId}
           refreshAccount={refreshAccount}
         />
       )}
+    </>
+  );
+};
+
+const viewForPreview = (
+  view: BriefView | null,
+  revision: string | null
+): BriefView | null =>
+  (view?.state === "ready" || view?.state === "insufficient") &&
+  view.contextRevision !== revision
+    ? { requestId: view.requestId, state: "outdated" }
+    : view;
+
+const BriefRequestFeedback = ({
+  command,
+  send,
+}: {
+  command: CommandState | undefined;
+  send: (request: BriefRequest) => Promise<void>;
+}) => {
+  const theme = gloupsThemes[useColorScheme() ?? "light"];
+
+  if (command?.kind === "sending") {
+    return (
+      <Text style={{ color: theme.muted }}>Preparing synthetic brief…</Text>
+    );
+  }
+
+  if (command?.kind !== "uncertain") {
+    return null;
+  }
+
+  return (
+    <>
+      <Text style={{ color: theme.muted }}>
+        The brief request could not be confirmed.
+      </Text>
+      <ContextAction
+        label="Retry brief request"
+        onPress={() => {
+          void send(command.request);
+        }}
+      />
     </>
   );
 };
@@ -218,13 +294,16 @@ export const SyntheticBrief = ({
   accountId,
   context,
   onAuthenticationRequired,
+  onReloadContext,
 }: {
   accountId: string;
-  context: ReadyContext;
+  context: InferenceContext;
   onAuthenticationRequired: () => void;
+  onReloadContext: () => void;
 }) => {
   const theme = gloupsThemes[useColorScheme() ?? "light"];
-  const { date, timeZone, revision } = context;
+  const { date, timeZone } = context;
+  const revision = context.state === "ready" ? context.revision : null;
 
   const read = useCallback(
     (client: CompanionClient, signal: AbortSignal) =>
@@ -234,7 +313,7 @@ export const SyntheticBrief = ({
 
   const current = useCompanionRead(
     accountId,
-    revision,
+    revision ?? `${date}:${timeZone}:${context.state}`,
     read,
     onAuthenticationRequired
   );
@@ -245,21 +324,30 @@ export const SyntheticBrief = ({
   );
 
   const loaded = current.state.kind === "ready" ? current.state.value : null;
-  const view = command?.kind === "received" ? command.view : loaded;
+  const result = command?.kind === "received" ? command.view : loaded;
+  const view = viewForPreview(result, revision);
+
+  const contextNeedsReload =
+    revision !== null &&
+    (view !== result ||
+      (command?.kind === "received" && command.view.state === "outdated"));
 
   const reload = () => {
     reset();
     current.reload();
   };
 
-  const generate = () => {
-    void send({
-      contextRevision: revision,
-      date,
-      requestId: randomUUID(),
-      timeZone,
-    });
-  };
+  const generate =
+    revision === null
+      ? null
+      : () => {
+          void send({
+            contextRevision: revision,
+            date,
+            requestId: randomUUID(),
+            timeZone,
+          });
+        };
 
   return (
     <GloupsCard style={styles.card}>
@@ -269,33 +357,16 @@ export const SyntheticBrief = ({
       >
         Synthetic brief
       </Text>
-      {command?.kind === "sending" && (
-        <Text style={{ color: theme.muted }}>Preparing synthetic brief…</Text>
-      )}
-      {command?.kind === "uncertain" && (
-        <>
-          <Text style={{ color: theme.muted }}>
-            The brief request could not be confirmed.
-          </Text>
-          <ContextAction
-            label="Retry brief request"
-            onPress={() => {
-              void send(command.request);
-            }}
-          />
-        </>
-      )}
+      <BriefRequestFeedback command={command} send={send} />
       {view !== null &&
         command?.kind !== "sending" &&
         command?.kind !== "uncertain" && (
           <BriefStatus
-            view={
-              view.state === "ready" && view.contextRevision !== revision
-                ? { state: "outdated" }
-                : view
-            }
+            contextNeedsReload={contextNeedsReload}
             generate={generate}
             reload={reload}
+            reloadContext={onReloadContext}
+            view={view}
           />
         )}
       {command === undefined && current.state.kind === "failed" && (

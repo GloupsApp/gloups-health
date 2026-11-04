@@ -136,6 +136,7 @@ const prepare = async (
     date: brief.date,
     operation: "follow_up",
     permissionGeneration: brief.permissionGeneration,
+    replacesRequestId: null,
     requestId: change.requestId,
     reservedUnits: briefReservationUnits,
     result: null,

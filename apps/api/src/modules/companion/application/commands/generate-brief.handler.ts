@@ -30,7 +30,7 @@ import { CommandHandler } from "@nestjs/cqrs";
 import type { ICommandHandler } from "@nestjs/cqrs";
 import { OperationalTelemetry } from "@observability/public";
 
-type Mutation = CompanionMutation["inference"];
+type Inference = CompanionMutation["inference"];
 
 type Preparation =
   | { attempt: BriefAttempt }
@@ -45,7 +45,7 @@ const matches = (
   context.permissionGeneration === attempt.permissionGeneration;
 
 const readContext = async (
-  mutation: Mutation,
+  mutation: Inference,
   command: GenerateBriefCommand
 ) => {
   const { date, timeZone } = command.request;
@@ -69,18 +69,19 @@ const sameRequest = (
   attempt.timeZone === request.timeZone;
 
 const prepare = async (
-  mutation: Mutation,
+  mutation: CompanionMutation,
   command: GenerateBriefCommand,
   limits: InferenceLimits
 ): Promise<Preparation> => {
+  const { inference } = mutation;
   const { request } = command;
-  const previous = await mutation.byRequest(request.requestId);
+  const previous = await inference.byRequest(request.requestId);
 
   if (previous !== null && !sameRequest(previous, command)) {
     throw new CompanionError("COMMAND_CONFLICT");
   }
 
-  const context = await readContext(mutation, command);
+  const context = await readContext(inference, command);
   const now = new Date();
 
   if (previous !== null) {
@@ -95,7 +96,7 @@ const prepare = async (
     return { replay: false, view: { state: "outdated" } };
   }
 
-  const existing = await mutation.latest(request, context.revision);
+  const existing = await inference.latest(request, context.revision);
 
   if (
     existing !== null &&
@@ -104,27 +105,41 @@ const prepare = async (
     return { replay: true, view: viewBrief(existing, context, now) };
   }
 
+  const latest = await inference.latest(request);
+
+  const replacesRequestId =
+    latest?.contextRevision === context.revision
+      ? latest.replacesRequestId
+      : (latest?.requestId ?? null);
+
   const attempt: BriefAttempt = {
     ...request,
     budgetDay: now.toISOString().slice(0, 10),
     createdAt: now,
     operation: "brief",
     permissionGeneration: context.permissionGeneration,
+    replacesRequestId,
     reservedUnits: briefReservationUnits,
     result: null,
     settledUnits: null,
     state: "pending",
   };
 
-  const outcome = await mutation.reserve(attempt, limits);
+  const outcome = await inference.reserve(attempt, limits);
 
-  return outcome === "reserved"
-    ? { attempt }
-    : { replay: false, view: { state: outcome } };
+  if (outcome !== "reserved") {
+    return { replay: false, view: { state: outcome } };
+  }
+
+  if (replacesRequestId !== null) {
+    await mutation.conversation.retireContent(replacesRequestId);
+  }
+
+  return { attempt };
 };
 
 const retireWithoutDispatch = async (
-  mutation: Mutation,
+  mutation: Inference,
   attempt: BriefAttempt,
   state: "retired" | "disabled"
 ) => {
@@ -140,7 +155,7 @@ const retireWithoutDispatch = async (
 };
 
 const publish = async (
-  mutation: Mutation,
+  mutation: Inference,
   command: GenerateBriefCommand,
   attempt: BriefAttempt,
   outcome: ProviderOutcome
@@ -202,8 +217,8 @@ export class GenerateBriefHandler implements ICommandHandler<GenerateBriefComman
 
     const { owner } = command;
 
-    const prepared = await this.writer.withOwner(owner, ({ inference }) =>
-      prepare(inference, command, this.limits)
+    const prepared = await this.writer.withOwner(owner, (mutation) =>
+      prepare(mutation, command, this.limits)
     );
 
     if ("view" in prepared) {

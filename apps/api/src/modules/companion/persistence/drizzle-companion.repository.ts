@@ -629,6 +629,7 @@ export class DrizzleCompanionRepository
           add: conversation.add.bind(conversation),
           clear: conversation.clear.bind(conversation),
           read: conversation.read.bind(conversation),
+          retireContent: conversation.retireContent.bind(conversation),
           stop: conversation.stop.bind(conversation),
         },
         day: (date) =>

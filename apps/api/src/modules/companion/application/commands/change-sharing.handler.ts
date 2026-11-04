@@ -24,6 +24,10 @@ export class ChangeSharingHandler implements ICommandHandler<ChangeSharingComman
 
       if (decision !== null) {
         await mutation.saveSharingDecision(decision);
+
+        if (current?.granted === true && !decision.granted) {
+          await mutation.conversation.retireContent();
+        }
       }
 
       return viewSharing(decision ?? current);

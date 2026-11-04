@@ -282,11 +282,13 @@ export type BriefView = {
     requestId: string;
     contextRevision: string;
     permissionGeneration: number;
+    replacesRequestId?: string;
     state: 'insufficient';
 } | {
     requestId: string;
     contextRevision: string;
     permissionGeneration: number;
+    replacesRequestId?: string;
     action: 'record_tomorrow_check_in' | null;
     missing: Array<'asleep' | 'steps' | 'meals' | 'energy' | 'mood'>;
     observations: Array<{

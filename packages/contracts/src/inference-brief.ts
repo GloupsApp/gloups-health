@@ -14,6 +14,7 @@ const binding = {
   ...identity,
   contextRevision: inferenceRevisionSchema,
   permissionGeneration: z.number().int().positive(),
+  replacesRequestId: z.uuid().optional(),
 };
 
 export const briefRequestSchema = inferenceContextParamsSchema.extend({

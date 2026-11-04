@@ -93,33 +93,37 @@ export class DrizzleConversationStore {
         target: [conversation.accountId, conversation.briefRequestId],
       });
 
-    const deleted = await this.transaction
-      .delete(question)
-      .where(this.scope(briefRequestId))
-      .returning({ id: question.requestId });
-
-    if (deleted.length > 0) {
-      // In-flight attempts keep their reservation until their provider settles.
-      await this.transaction
-        .update(attempt)
-        .set({ result: null, state: "retired" })
-        .where(
-          and(
-            eq(attempt.accountId, this.accountId),
-            eq(attempt.state, "completed"),
-            inArray(
-              attempt.requestId,
-              deleted.map(({ id }) => id)
-            )
-          )
-        );
-    }
+    await this.retireContent(briefRequestId);
   }
 
-  private scope(briefRequestId: string) {
+  async retireContent(briefRequestId?: string) {
+    const scope = this.scope(briefRequestId);
+
+    const requests = this.transaction
+      .select({ id: question.requestId })
+      .from(question)
+      .where(scope);
+
+    // In-flight attempts keep their reservation until their provider settles.
+    await this.transaction
+      .update(attempt)
+      .set({ result: null, state: "retired" })
+      .where(
+        and(
+          eq(attempt.accountId, this.accountId),
+          eq(attempt.state, "completed"),
+          inArray(attempt.requestId, requests)
+        )
+      );
+    await this.transaction.delete(question).where(scope);
+  }
+
+  private scope(briefRequestId?: string) {
     return and(
       eq(question.accountId, this.accountId),
-      eq(question.briefRequestId, briefRequestId)
+      briefRequestId === undefined
+        ? undefined
+        : eq(question.briefRequestId, briefRequestId)
     );
   }
 }

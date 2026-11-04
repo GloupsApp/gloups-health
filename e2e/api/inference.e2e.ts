@@ -214,6 +214,13 @@ const control = (harness: Harness) => ({
       .parse(await (await fetch(`${harness.url}/__fixture/inference`)).json()),
 });
 
+const question = (text: string, generation = 0) => ({
+  generation,
+  kind: "question" as const,
+  question: text,
+  requestId: randomUUID(),
+});
+
 test("the provider receives the exact authorized preview and retries replay one grounded brief", async () => {
   const harness = await startHarness({
     inferenceFixture: true,
@@ -298,6 +305,32 @@ test("the provider receives the exact authorized preview and retries replay one 
       requestId: request.requestId,
       state: "outdated",
     });
+
+    const movement = await owner.generateBrief(
+      (await preview(owner, day)).request
+    );
+
+    assert.equal(movement.state, "ready");
+    expect(movement.observations).toMatchObject([{ kind: "steps", value: 0 }]);
+    const { signal } = new AbortController();
+    const connection = await health.connection(signal);
+    assert.equal(connection.state, "available");
+    assert.ok(connection.connection);
+    await health.changeConnection(
+      {
+        expectedGeneration: connection.connection.generation,
+        kind: "remove",
+      },
+      signal
+    );
+    expect(await owner.brief(day)).toEqual({
+      requestId: movement.requestId,
+      state: "outdated",
+    });
+    expect(
+      await owner.changeConversation(movement.requestId, question("Show steps"))
+    ).toMatchObject({ state: "outdated" });
+    expect((await provider.read()).followUps).toBe(0);
     expect(
       (await owner.generateBrief((await preview(owner, selection(6))).request))
         .state
@@ -500,13 +533,6 @@ test("a server without the synthetic opt-in cannot dispatch", async () => {
   } finally {
     await harness.close();
   }
-});
-
-const question = (text: string, generation = 0) => ({
-  generation,
-  kind: "question" as const,
-  question: text,
-  requestId: randomUUID(),
 });
 
 test("saved follow-ups retain dated evidence, share the budget, and replay for their owner", async () => {
@@ -763,6 +789,10 @@ test("follow-ups cannot publish or reopen after the originating permission is wi
     };
 
     expect(await pending).toEqual(retired);
+    expect(await owner.brief(selection())).toEqual({
+      requestId: brief.requestId,
+      state: "outdated",
+    });
     expect(await owner.conversation(brief.requestId)).toEqual(retired);
     expect(
       await owner.changeConversation(brief.requestId, question("Show energy"))
@@ -771,10 +801,205 @@ test("follow-ups cannot publish or reopen after the originating permission is wi
     expect(await owner.conversation(brief.requestId)).toEqual(retired);
     expect((await provider.read()).followUps).toBe(1);
     expect(
+      await harness.sql("SELECT count(*) FROM companion_conversation_question")
+    ).toBe("0");
+    expect(
       await harness.sql(
         `SELECT count(*) FROM companion_inference_attempt WHERE request_id = '${ask.requestId}' AND state = 'retired' AND result IS NULL`
       )
     ).toBe("1");
+  } finally {
+    await harness.close();
+  }
+});
+
+test("refresh replaces outdated context once and excludes corrected or removed sources", async () => {
+  const harness = await startHarness({
+    inferenceAccountLimit: 12,
+    inferenceFixture: true,
+    localSyntheticCompanion: true,
+  });
+
+  try {
+    const { client } = await account(harness);
+    const day = selection();
+    const provider = control(harness);
+    await setSharing(client, true);
+    await checkIn(client, day);
+
+    const original = await client.generateBrief(
+      (await preview(client, day)).request
+    );
+
+    assert.equal(original.state, "ready");
+
+    const saved = await client.changeConversation(
+      original.requestId,
+      question("Show energy")
+    );
+
+    expect(saved).toMatchObject({
+      exchanges: [
+        { observations: [{ kind: "energy", value: 4 }], state: "answered" },
+      ],
+    });
+
+    await provider.mode("hold");
+
+    const pending = client.changeConversation(
+      original.requestId,
+      question("Show the evidence")
+    );
+
+    await waitFor(async () => (await provider.read()).followUps === 2);
+    await client.submit({
+      calendarDate: day.date,
+      energy: 1,
+      expectedDayRevision: 1,
+      expectedSettingsRevision: 1,
+      kind: "edit_check_in",
+      mood: 2,
+      note: "Private revised synthetic text",
+      requestId: randomUUID(),
+    });
+    expect(await client.brief(day)).toEqual({
+      requestId: original.requestId,
+      state: "outdated",
+    });
+
+    const retired = {
+      ...day,
+      briefRequestId: original.requestId,
+      generation: 0,
+      state: "outdated",
+    };
+
+    expect(await client.conversation(original.requestId)).toEqual(retired);
+    await provider.mode("normal");
+    expect(await pending).toEqual(retired);
+
+    const { context, request } = await preview(client, day);
+    assert.notEqual(context.revision, original.contextRevision);
+    const refreshed = await client.generateBrief(request);
+    assert.equal(refreshed.state, "ready");
+    expect(refreshed).toMatchObject({
+      observations: [
+        { kind: "energy", value: 1 },
+        { kind: "mood", value: 2 },
+      ],
+      replacesRequestId: original.requestId,
+    });
+    expect(await client.generateBrief(request)).toEqual(refreshed);
+    expect(
+      await client.generateBrief({ ...request, requestId: randomUUID() })
+    ).toEqual(refreshed);
+    expect(await client.brief(day)).toEqual(refreshed);
+    expect((await provider.read()).calls).toBe(2);
+    expect(
+      await harness.sql(
+        `SELECT count(*) FROM companion_conversation_question WHERE brief_request_id = '${original.requestId}'`
+      )
+    ).toBe("0");
+    expect(
+      await client.changeConversation(
+        original.requestId,
+        question("Show energy")
+      )
+    ).toEqual(retired);
+    expect(
+      await client.changeConversation(
+        refreshed.requestId,
+        question("Show energy")
+      )
+    ).toMatchObject({
+      exchanges: [
+        { observations: [{ kind: "energy", value: 1 }], state: "answered" },
+      ],
+    });
+    expect((await provider.read()).lastFollowUp).toMatchObject({
+      context,
+      question: "Show energy",
+    });
+
+    await provider.mode("hold");
+
+    const deleting = client.changeConversation(
+      refreshed.requestId,
+      question("Show mood")
+    );
+
+    await waitFor(async () => (await provider.read()).followUps === 4);
+    await client.submit({
+      calendarDate: day.date,
+      expectedDayRevision: 2,
+      kind: "delete_check_in",
+      requestId: randomUUID(),
+    });
+    await provider.mode("normal");
+    expect(await deleting).toMatchObject({
+      briefRequestId: refreshed.requestId,
+      state: "outdated",
+    });
+    const empty = await preview(client, day);
+    const replacement = await client.generateBrief(empty.request);
+    assert.equal(replacement.state, "insufficient");
+    expect(replacement.replacesRequestId).toBe(refreshed.requestId);
+    expect(
+      await client.changeConversation(
+        replacement.requestId,
+        question("Show energy")
+      )
+    ).toMatchObject({
+      exchanges: [{ state: "insufficient" }],
+    });
+    expect((await provider.read()).lastFollowUp).toEqual({
+      brief: { kind: "insufficient" },
+      context: empty.context,
+      question: "Show energy",
+    });
+
+    for (const [revision, granted] of [
+      [1, false],
+      [2, true],
+    ] as const) {
+      await client.submit({
+        expectedSettingsRevision: revision,
+        focus: null,
+        kind: "settings",
+        requestId: randomUUID(),
+        storage: {
+          granted,
+          wordingVersion: healthStoragePurpose.wordingVersion,
+        },
+      });
+      expect(await client.brief(day)).toEqual({
+        requestId: replacement.requestId,
+        state: "outdated",
+      });
+      expect(await client.conversation(replacement.requestId)).toMatchObject({
+        state: "outdated",
+      });
+    }
+
+    expect(
+      await harness.sql("SELECT count(*) FROM companion_conversation_question")
+    ).toBe("0");
+
+    const allocated = await harness.sql(
+      "SELECT allocated_units FROM companion_inference_budget"
+    );
+
+    await harness.sql(
+      `DELETE FROM gloups_account WHERE id = (SELECT account_id FROM companion_inference_attempt WHERE request_id = '${replacement.requestId}')`
+    );
+    expect(
+      await harness.sql("SELECT count(*) FROM companion_inference_attempt")
+    ).toBe("0");
+    expect(
+      await harness.sql(
+        "SELECT allocated_units FROM companion_inference_budget"
+      )
+    ).toBe(allocated);
   } finally {
     await harness.close();
   }

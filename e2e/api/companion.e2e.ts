@@ -163,6 +163,13 @@ describe(
             VALUES ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 0)`,
           database
         );
+        await apply("0018_brief_replacements.sql");
+        expect(
+          await fixture().sql(
+            "SELECT count(*) FROM companion_inference_attempt WHERE replaces_request_id IS NULL",
+            database
+          )
+        ).toBe("1");
         expect(
           await fixture().sql(
             "SELECT attempt.result ->> 'kind' FROM companion_conversation AS conversation JOIN companion_inference_attempt AS attempt ON attempt.account_id = conversation.account_id AND attempt.request_id = conversation.brief_request_id",

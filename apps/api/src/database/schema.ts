@@ -257,6 +257,7 @@ export const companionInferenceAttempt = pgTable(
       enum: ["brief", "follow_up", "weekly_review"],
     }).notNull(),
     permissionGeneration: integer("permission_generation").notNull(),
+    replacesRequestId: uuid("replaces_request_id"),
     requestId: uuid("request_id").notNull(),
     reservedUnits: integer("reserved_units").notNull(),
     result: jsonb(),
@@ -268,6 +269,11 @@ export const companionInferenceAttempt = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.accountId, table.requestId] }),
+    foreignKey({
+      columns: [table.accountId, table.replacesRequestId],
+      foreignColumns: [table.accountId, table.requestId],
+      name: "companion_inference_replaced_request_fk",
+    }),
     index("companion_inference_account_budget_idx").on(
       table.accountId,
       table.budgetDay
@@ -286,6 +292,10 @@ export const companionInferenceAttempt = pgTable(
     check(
       "companion_inference_revision_valid",
       sql`${table.contextRevision} ~ '^[a-f0-9]{64}$' AND ${table.permissionGeneration} > 0`
+    ),
+    check(
+      "companion_inference_replacement_valid",
+      sql`${table.replacesRequestId} IS NULL OR (${table.operation} = 'brief' AND ${table.replacesRequestId} <> ${table.requestId})`
     ),
     check(
       "companion_inference_units_valid",

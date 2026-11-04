@@ -198,6 +198,57 @@ test("sharing can be declined, granted, and withdrawn independently of the diary
     generation: 1,
     state: "ready",
   });
+  const mealView = await companion.meals(selection.date);
+  const [removedMeal] = mealView.mealDay.meals;
+  assert.ok(removedMeal);
+  await companion.submit({
+    calendarDate: selection.date,
+    expectedMealRevision: removedMeal.revision,
+    kind: "delete_meal",
+    mealId: removedMeal.id,
+    requestId: randomUUID(),
+  });
+  await screen.scrollUntilVisible(contextHeading, { direction: "up" });
+  await tap("Refresh context");
+
+  const outdated = screen
+    .getByText(
+      "This brief is outdated. Its records or sharing permission changed.",
+      { exact: true }
+    )
+    .first();
+
+  await screen.scrollUntilVisible(outdated);
+  await expect(outdated).toBeVisible();
+  await expect(observation).toBeHidden();
+  await press("Open prior conversation");
+
+  const prior = screen
+    .getByText(
+      "This brief is outdated. Refresh the brief to ask about current records.",
+      { exact: true }
+    )
+    .first();
+
+  await screen.scrollUntilVisible(prior);
+  await expect(prior).toBeVisible();
+  await expect(answer).toBeHidden();
+  await app.screenshot("outdated-synthetic-brief");
+  await screen.scrollUntilVisible(contextHeading, { direction: "up" });
+  await press("Refresh synthetic brief");
+
+  const corrected = screen
+    .getByText(`Meals · 4 · ${selection.date}`, { exact: true })
+    .first();
+
+  await screen.scrollUntilVisible(corrected);
+  await expect(corrected).toBeVisible();
+  expect(await companion.brief(selection)).toMatchObject({
+    observations: [{ kind: "meals", value: 4 }],
+    replacesRequestId: brief.requestId,
+    state: "ready",
+  });
+  await app.screenshot("refreshed-synthetic-brief");
   await screen.scrollUntilVisible(contextHeading, { direction: "up" });
   await tap("Back to data sharing");
   await expect(screen.getByTestId("sharing-heading")).toBeVisible();

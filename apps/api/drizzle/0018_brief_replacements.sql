@@ -1,0 +1,3 @@
+ALTER TABLE "companion_inference_attempt" ADD COLUMN "replaces_request_id" uuid;--> statement-breakpoint
+ALTER TABLE "companion_inference_attempt" ADD CONSTRAINT "companion_inference_replaced_request_fk" FOREIGN KEY ("account_id","replaces_request_id") REFERENCES "public"."companion_inference_attempt"("account_id","request_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "companion_inference_attempt" ADD CONSTRAINT "companion_inference_replacement_valid" CHECK ("companion_inference_attempt"."replaces_request_id" IS NULL OR ("companion_inference_attempt"."operation" = 'brief' AND "companion_inference_attempt"."replaces_request_id" <> "companion_inference_attempt"."request_id"));
