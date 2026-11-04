@@ -634,6 +634,72 @@ export type CompanionSettings = {
     } | null;
 };
 
+export type ConversationChange = {
+    generation: number;
+    kind: 'question';
+    question: string;
+    requestId: string;
+} | {
+    generation: number;
+    kind: 'stop';
+    requestId: string;
+} | {
+    generation: number;
+    kind: 'clear';
+};
+
+export type ConversationView = {
+    state: 'disabled';
+} | {
+    state: 'missing';
+} | {
+    date: string;
+    timeZone: string;
+    briefRequestId: string;
+    generation: number;
+    state: 'outdated';
+} | {
+    date: string;
+    timeZone: string;
+    briefRequestId: string;
+    generation: number;
+    exchanges: Array<{
+        question: string;
+        requestId: string;
+        observations: Array<{
+            basis: 'observation' | 'derived';
+            conflicting: boolean;
+            coverage: 'missing' | 'partial' | 'complete';
+            freshness: 'fresh' | 'stale' | 'unknown' | 'manual';
+            kind: 'active_energy' | 'asleep' | 'energy' | 'exercise' | 'in_bed' | 'meal_energy' | 'meals' | 'mood' | 'steps' | 'workouts';
+            sources: Array<{
+                importedAt: string | null;
+                measurement: {
+                    unit: 'steps' | 'kcal' | 'minutes' | 'seconds';
+                    value: number;
+                } | null;
+                observedFrom: string;
+                observedTo: string | null;
+                recordedAt: string | null;
+                reference: string;
+                source: string;
+                timeZone: string | null;
+            }>;
+            truncated: boolean;
+            unit: 'seconds' | 'steps' | 'kcal' | 'minutes' | 'count' | 'rating_out_of_five';
+            value: number;
+            date: string;
+        }>;
+        state: 'answered';
+    } | {
+        question: string;
+        requestId: string;
+        state: 'pending' | 'failed' | 'interrupted' | 'stopped' | 'insufficient';
+    }>;
+    notice: 'account_limit' | 'global_limit' | 'paused' | 'conversation_limit' | 'changed' | null;
+    state: 'ready';
+};
+
 export type DailyContext = {
     date: string;
     timeZone: string;
@@ -1930,6 +1996,100 @@ export type GetCompanionBriefResponses = {
 };
 
 export type GetCompanionBriefResponse = GetCompanionBriefResponses[keyof GetCompanionBriefResponses];
+
+export type GetCompanionConversationData = {
+    body?: never;
+    path: {
+        briefRequestId: string;
+    };
+    query?: never;
+    url: '/api/companion/inference/conversation/{briefRequestId}';
+};
+
+export type GetCompanionConversationErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetCompanionConversationError = GetCompanionConversationErrors[keyof GetCompanionConversationErrors];
+
+export type GetCompanionConversationResponses = {
+    /**
+     * Saved synthetic conversation or its availability
+     */
+    200: ConversationView;
+};
+
+export type GetCompanionConversationResponse = GetCompanionConversationResponses[keyof GetCompanionConversationResponses];
+
+export type ChangeCompanionConversationData = {
+    body: ConversationChange;
+    path: {
+        briefRequestId: string;
+    };
+    query?: never;
+    url: '/api/companion/inference/conversation/{briefRequestId}';
+};
+
+export type ChangeCompanionConversationErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type ChangeCompanionConversationError = ChangeCompanionConversationErrors[keyof ChangeCompanionConversationErrors];
+
+export type ChangeCompanionConversationResponses = {
+    /**
+     * Synthetic conversation after the requested change
+     */
+    201: ConversationView;
+};
+
+export type ChangeCompanionConversationResponse = ChangeCompanionConversationResponses[keyof ChangeCompanionConversationResponses];
 
 export type GetCompanionSettingsData = {
     body?: never;

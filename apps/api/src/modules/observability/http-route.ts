@@ -57,5 +57,9 @@ export const httpRoute = (url: string | undefined) => {
     return "/api/companion/inference/brief/:date/:timeZone";
   }
 
+  if (/^\/api\/companion\/inference\/conversation\/[^/]+$/u.test(path)) {
+    return "/api/companion/inference/conversation/:briefRequestId";
+  }
+
   return "unmatched";
 };

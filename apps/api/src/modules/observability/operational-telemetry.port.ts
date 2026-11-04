@@ -21,6 +21,7 @@ export type InferenceOutcome =
   | "outdated"
   | "pending"
   | "interrupted"
+  | "stopped"
   | "failed"
   | "account_limit"
   | "global_limit"

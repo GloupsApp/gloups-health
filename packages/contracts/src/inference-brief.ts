@@ -30,6 +30,12 @@ export const briefResultSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+export const briefObservationSchema = inferenceFactSchema.extend({
+  date: z.iso.date(),
+  sources: z.array(inferenceSourceSchema).min(1).max(4),
+  value: z.number().nonnegative(),
+});
+
 export const briefViewSchema = z.discriminatedUnion("state", [
   z.strictObject({
     requestId: z.uuid().optional(),
@@ -53,16 +59,7 @@ export const briefViewSchema = z.discriminatedUnion("state", [
     missing: z
       .array(z.enum(["asleep", "steps", "meals", "energy", "mood"]))
       .max(5),
-    observations: z
-      .array(
-        inferenceFactSchema.extend({
-          date: z.iso.date(),
-          sources: z.array(inferenceSourceSchema).min(1).max(4),
-          value: z.number().nonnegative(),
-        })
-      )
-      .min(1)
-      .max(10),
+    observations: z.array(briefObservationSchema).min(1).max(10),
     state: z.literal("ready"),
   }),
 ]);

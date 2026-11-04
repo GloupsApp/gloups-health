@@ -316,12 +316,12 @@ const contextRevision = async (
 };
 
 export const projectInferenceContext = async (
-  selection: HealthDay,
+  { date, timeZone }: HealthDay,
   inputs: InferenceInputs,
   now: Date
 ) => {
   if (inputs.state !== "allowed") {
-    return { ...selection, state: inputs.state };
+    return { date, state: inputs.state, timeZone };
   }
 
   const { permissionGeneration } = inputs;
@@ -331,11 +331,16 @@ export const projectInferenceContext = async (
   );
 
   return {
-    ...selection,
+    date,
     days,
     permissionGeneration,
-    revision: await contextRevision(selection, permissionGeneration, days),
+    revision: await contextRevision(
+      { date, timeZone },
+      permissionGeneration,
+      days
+    ),
     state: "ready" as const,
+    timeZone,
   };
 };
 

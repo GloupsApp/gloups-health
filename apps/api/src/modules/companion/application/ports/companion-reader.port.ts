@@ -13,6 +13,7 @@ import type { DailyInputs, DailyWindow } from "@companion/domain/daily-context";
 import type { HistoryInputs } from "@companion/domain/daily-history";
 import type { BriefAttempt } from "@companion/domain/inference-brief";
 import type { InferenceInputs } from "@companion/domain/inference-context";
+import type { ConversationSnapshot } from "@companion/domain/inference-conversation";
 import type { MealDay } from "@companion/domain/meal";
 
 export abstract class CompanionReader {
@@ -58,6 +59,15 @@ export abstract class CompanionReader {
     selection: HealthDay,
     windows: readonly DailyWindow[]
   ): Promise<{ attempt: BriefAttempt; inputs: InferenceInputs } | null>;
+  abstract conversation(
+    owner: AccountOwner,
+    briefRequestId: string,
+    appleHealthEnabled: boolean
+  ): Promise<{
+    brief: BriefAttempt;
+    inputs: InferenceInputs;
+    snapshot: ConversationSnapshot;
+  } | null>;
   abstract mealDay(
     owner: AccountOwner,
     date: string

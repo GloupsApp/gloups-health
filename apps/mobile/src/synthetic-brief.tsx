@@ -8,7 +8,7 @@ import { GloupsCard, gloupsThemes } from "@gloups/ui";
 import { randomUUID } from "expo-crypto";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { StyleSheet, Text, useColorScheme, View } from "react-native";
+import { StyleSheet, Text, useColorScheme } from "react-native";
 
 import { SessionRetiredError } from "./auth-client";
 import { openCompanionSession } from "./companion-client";
@@ -16,9 +16,9 @@ import type { CompanionClient } from "./companion-client";
 import {
   ContextAction,
   factLabels,
-  SourceDetail,
-  units,
+  InferenceObservation,
 } from "./inference-context-details";
+import { SyntheticConversation } from "./synthetic-conversation";
 import { useCompanionRead } from "./use-companion-read";
 
 type ReadyContext = Extract<InferenceContext, { state: "ready" }>;
@@ -32,7 +32,6 @@ type CommandState =
 const styles = StyleSheet.create({
   card: { gap: 12, padding: 16 },
   heading: { fontSize: 16, fontWeight: "600" },
-  observation: { gap: 4 },
 });
 
 const messages = {
@@ -53,53 +52,17 @@ const messages = {
     "Allow health record storage in Settings to generate a brief.",
 } satisfies Record<Exclude<BriefView["state"], "ready">, string>;
 
-const BriefObservation = ({
-  observation,
-}: {
-  observation: ReadyBrief["observations"][number];
-}) => {
-  const theme = gloupsThemes[useColorScheme() ?? "light"];
-  const [expanded, setExpanded] = useState(false);
-  const label = factLabels[observation.kind];
-
-  const notes = [
-    observation.basis === "observation"
-      ? "Self-reported"
-      : "From recorded data",
-    observation.coverage === "partial" ? "Partial records" : null,
-    observation.freshness === "stale" ? "Older import" : null,
-    observation.freshness === "unknown" ? "Import time unknown" : null,
-    observation.conflicting ? "Sources overlap" : null,
-    observation.truncated ? "Additional source records omitted" : null,
-  ].filter((note) => note !== null);
-
-  return (
-    <View style={styles.observation}>
-      <Text style={{ color: theme.ink }}>
-        {label} · {observation.value}
-        {units[observation.unit]} · {observation.date}
-      </Text>
-      <Text style={{ color: theme.muted }}>{notes.join(" · ")}</Text>
-      <ContextAction
-        expanded={expanded}
-        label={`${expanded ? "Hide" : "Show"} brief sources for ${label.toLowerCase()}`}
-        onPress={() => setExpanded(!expanded)}
-      />
-      {expanded &&
-        observation.sources.map((source) => (
-          <SourceDetail key={source.reference} source={source} />
-        ))}
-    </View>
-  );
-};
-
 const BriefContents = ({ brief }: { brief: ReadyBrief }) => {
   const theme = gloupsThemes[useColorScheme() ?? "light"];
 
   return (
     <>
       {brief.observations.map((observation) => (
-        <BriefObservation key={observation.kind} observation={observation} />
+        <InferenceObservation
+          key={observation.kind}
+          observation={observation}
+          usage="brief"
+        />
       ))}
       {brief.missing.length > 0 && (
         <Text style={{ color: theme.muted }}>
@@ -212,6 +175,45 @@ const BriefStatus = ({
   );
 };
 
+const BriefConversation = ({
+  accountId,
+  refreshAccount,
+  revision,
+  view,
+}: {
+  accountId: string;
+  refreshAccount: () => void;
+  revision: string;
+  view: BriefView | null;
+}) => {
+  const [open, setOpen] = useState(false);
+
+  if (
+    (view?.state !== "ready" && view?.state !== "insufficient") ||
+    view.contextRevision !== revision
+  ) {
+    return null;
+  }
+
+  return (
+    <>
+      <ContextAction
+        expanded={open}
+        label={open ? "Close saved conversation" : "Open saved conversation"}
+        onPress={() => setOpen(!open)}
+      />
+      {open && (
+        <SyntheticConversation
+          accountId={accountId}
+          briefRequestId={view.requestId}
+          key={view.requestId}
+          refreshAccount={refreshAccount}
+        />
+      )}
+    </>
+  );
+};
+
 export const SyntheticBrief = ({
   accountId,
   context,
@@ -299,6 +301,12 @@ export const SyntheticBrief = ({
       {command === undefined && current.state.kind === "failed" && (
         <ContextAction label="Reload brief" onPress={reload} />
       )}
+      <BriefConversation
+        accountId={accountId}
+        refreshAccount={onAuthenticationRequired}
+        revision={revision}
+        view={view}
+      />
     </GloupsCard>
   );
 };

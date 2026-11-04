@@ -1,5 +1,6 @@
-import type { InferenceContext } from "@gloups/contracts";
+import type { BriefView, InferenceContext } from "@gloups/contracts";
 import { gloupsThemes } from "@gloups/ui";
+import { useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -15,6 +16,7 @@ type Fact = Extract<
 
 const styles = StyleSheet.create({
   action: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44 },
+  observation: { gap: 4 },
   source: { gap: 4, paddingLeft: 10 },
 });
 
@@ -100,5 +102,47 @@ export const ContextAction = ({
     >
       <Text style={{ color: theme.protein }}>{label}</Text>
     </Pressable>
+  );
+};
+
+export const InferenceObservation = ({
+  observation,
+  usage,
+}: {
+  observation: Extract<BriefView, { state: "ready" }>["observations"][number];
+  usage: "brief" | "answer";
+}) => {
+  const theme = gloupsThemes[useColorScheme() ?? "light"];
+  const [expanded, setExpanded] = useState(false);
+  const label = factLabels[observation.kind];
+
+  const notes = [
+    observation.basis === "observation"
+      ? "Self-reported"
+      : "From recorded data",
+    observation.coverage === "partial" ? "Partial records" : null,
+    observation.freshness === "stale" ? "Older import" : null,
+    observation.freshness === "unknown" ? "Import time unknown" : null,
+    observation.conflicting ? "Sources overlap" : null,
+    observation.truncated ? "Additional source records omitted" : null,
+  ].filter((note) => note !== null);
+
+  return (
+    <View style={styles.observation}>
+      <Text style={{ color: theme.ink }}>
+        {label} · {observation.value}
+        {units[observation.unit]} · {observation.date}
+      </Text>
+      <Text style={{ color: theme.muted }}>{notes.join(" · ")}</Text>
+      <ContextAction
+        expanded={expanded}
+        label={`${expanded ? "Hide" : "Show"} ${usage} sources for ${label.toLowerCase()}`}
+        onPress={() => setExpanded(!expanded)}
+      />
+      {expanded &&
+        observation.sources.map((source) => (
+          <SourceDetail key={source.reference} source={source} />
+        ))}
+    </View>
   );
 };

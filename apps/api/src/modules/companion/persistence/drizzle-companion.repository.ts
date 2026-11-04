@@ -21,11 +21,13 @@ import type {
 } from "@companion/domain/daily-context";
 import type { HistoryInputs } from "@companion/domain/daily-history";
 import type { InferenceInputs } from "@companion/domain/inference-context";
+import { inferenceWindows } from "@companion/domain/inference-context";
 import { summarizeMeals } from "@companion/domain/meal";
 import type { Meal } from "@companion/domain/meal";
 import { ObservationTime } from "@companion/domain/observation-time";
 import { DrizzleAppleHealthStore } from "@companion/persistence/drizzle-apple-health.store";
 import { DrizzleCompanionSharingStore } from "@companion/persistence/drizzle-companion-sharing.store";
+import { DrizzleConversationStore } from "@companion/persistence/drizzle-conversation.store";
 import { DrizzleInferenceBudgetStore } from "@companion/persistence/drizzle-inference-budget.store";
 import { IDENTITY_DATABASE } from "@database/public";
 import type { Database, DatabaseTransaction } from "@database/public";
@@ -570,6 +572,35 @@ export class DrizzleCompanionRepository
     });
   }
 
+  conversation(
+    owner: AccountOwner,
+    briefRequestId: string,
+    appleHealthEnabled: boolean
+  ) {
+    return this.locked(owner, async (transaction) => {
+      const ledger = new DrizzleInferenceBudgetStore(
+        transaction,
+        owner.accountId
+      );
+
+      const brief = await ledger.byRequest(briefRequestId);
+
+      if (brief?.operation !== "brief" || brief.state !== "completed") {
+        return null;
+      }
+
+      const store = new DrizzleConversationStore(transaction, owner.accountId);
+
+      const inputs = await DrizzleCompanionRepository.inferenceInputsIn(
+        transaction,
+        owner,
+        inferenceWindows(brief, appleHealthEnabled)
+      );
+
+      return { brief, inputs, snapshot: await store.read(briefRequestId) };
+    });
+  }
+
   withOwner<T>(
     owner: AccountOwner,
     operation: (mutation: CompanionMutation) => Promise<T>
@@ -587,8 +618,19 @@ export class DrizzleCompanionRepository
         owner.accountId
       );
 
+      const conversation = new DrizzleConversationStore(
+        transaction,
+        owner.accountId
+      );
+
       return operation({
         applyHealthRecords: (records, now) => store.apply(records, now),
+        conversation: {
+          add: conversation.add.bind(conversation),
+          clear: conversation.clear.bind(conversation),
+          read: conversation.read.bind(conversation),
+          stop: conversation.stop.bind(conversation),
+        },
         day: (date) =>
           DrizzleCompanionRepository.dayIn(transaction, owner, date),
         healthConnection: () => store.connection(),

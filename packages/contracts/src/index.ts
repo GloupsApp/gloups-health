@@ -30,6 +30,17 @@ export {
 
 export type { BriefRequest, BriefView } from "./inference-brief";
 
+export {
+  conversationChangeSchema,
+  conversationParamsSchema,
+  conversationViewSchema,
+} from "./inference-conversation";
+
+export type {
+  ConversationChange,
+  ConversationView,
+} from "./inference-conversation";
+
 export const accountViewSchema = z.strictObject({
   account: z.strictObject({ id: z.uuid() }),
   user: z.strictObject({

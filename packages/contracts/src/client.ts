@@ -9,6 +9,7 @@ import {
   companionCommandResultSchema,
   companionDayViewSchema,
   companionSettingsSchema,
+  conversationViewSchema,
   dailyContextSchema,
   dailyHistorySchema,
   inferenceContextSchema,
@@ -24,12 +25,15 @@ import type {
   AppleHealthDay,
   BriefRequest,
   CompanionCommand,
+  ConversationChange,
+  ConversationView,
 } from "@contracts/index";
 
 import { createClient } from "../generated/dist/client/index";
 import {
   applyCompanionCommand,
   changeAppleHealthConnection,
+  changeCompanionConversation,
   changeCompanionSharing,
   generateCompanionBrief,
   getAppleHealthConnection,
@@ -39,6 +43,7 @@ import {
   getCompanionCommand,
   getCompanionBrief,
   getCompanionDay,
+  getCompanionConversation,
   getCompanionSettings,
   getCompanionSharing,
   getCurrentAccount,
@@ -132,6 +137,14 @@ const companionBody = (command: CompanionCommand) => {
   return note === undefined ? fields : { ...fields, note };
 };
 
+const readConversation = (view: ConversationView, briefRequestId: string) => {
+  if ("briefRequestId" in view && view.briefRequestId !== briefRequestId) {
+    throw new Error("Unexpected conversation selection");
+  }
+
+  return view;
+};
+
 export const createCompanionClient = (
   baseUrl: string,
   cookie: () => Promise<string>,
@@ -156,6 +169,26 @@ export const createCompanionClient = (
 
       return briefViewSchema.parse(result.data);
     },
+    async changeConversation(
+      briefRequestId: string,
+      body: ConversationChange,
+      signal?: AbortSignal
+    ) {
+      const result = await changeCompanionConversation({
+        body,
+        client,
+        headers: { Cookie: await cookie() },
+        path: { briefRequestId },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return readConversation(
+        conversationViewSchema.parse(result.data),
+        briefRequestId
+      );
+    },
     async changeSharing(body: SharingChange, signal?: AbortSignal) {
       const result = await changeCompanionSharing({
         body,
@@ -167,6 +200,21 @@ export const createCompanionClient = (
       checkCompanionError(result.error, result.response);
 
       return sharingViewSchema.parse(result.data);
+    },
+    async conversation(briefRequestId: string, signal?: AbortSignal) {
+      const result = await getCompanionConversation({
+        client,
+        headers: { Cookie: await cookie() },
+        path: { briefRequestId },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return readConversation(
+        conversationViewSchema.parse(result.data),
+        briefRequestId
+      );
     },
     async daily(selection: AppleHealthDay, signal?: AbortSignal) {
       const result = await getDailyContext({

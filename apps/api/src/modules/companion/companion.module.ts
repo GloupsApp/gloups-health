@@ -3,11 +3,9 @@ import { API_CONFIG, ApiConfigModule } from "@api/api-config.module";
 import type { ApiConfig } from "@api/config";
 import { ApplyCompanionHandler } from "@companion/application/commands/apply-companion.handler";
 import { ChangeAppleHealthHandler } from "@companion/application/commands/change-apple-health.handler";
+import { ChangeConversationHandler } from "@companion/application/commands/change-conversation.handler";
 import { ChangeSharingHandler } from "@companion/application/commands/change-sharing.handler";
-import {
-  GenerateBriefHandler,
-  INFERENCE_LIMITS,
-} from "@companion/application/commands/generate-brief.handler";
+import { GenerateBriefHandler } from "@companion/application/commands/generate-brief.handler";
 import { BriefProvider } from "@companion/application/ports/brief-provider.port";
 import { CompanionReader } from "@companion/application/ports/companion-reader.port";
 import { CompanionWriter } from "@companion/application/ports/companion-writer.port";
@@ -19,11 +17,13 @@ import { GetBriefHandler } from "@companion/application/queries/get-brief.handle
 import { GetCompanionCommandHandler } from "@companion/application/queries/get-companion-command.handler";
 import { GetCompanionDayHandler } from "@companion/application/queries/get-companion-day.handler";
 import { GetCompanionSettingsHandler } from "@companion/application/queries/get-companion-settings.handler";
+import { GetConversationHandler } from "@companion/application/queries/get-conversation.handler";
 import { GetDailyContextHandler } from "@companion/application/queries/get-daily-context.handler";
 import { GetDailyHistoryHandler } from "@companion/application/queries/get-daily-history.handler";
 import { GetInferenceContextHandler } from "@companion/application/queries/get-inference-context.handler";
 import { GetMealDayHandler } from "@companion/application/queries/get-meal-day.handler";
 import { GetSharingHandler } from "@companion/application/queries/get-sharing.handler";
+import { INFERENCE_LIMITS } from "@companion/application/run-inference-provider";
 import {
   AppleHealthController,
   LOCAL_APPLE_HEALTH_IMPORTS,
@@ -78,6 +78,7 @@ import { ObservabilityModule } from "@observability/public";
     { provide: CompanionWriter, useExisting: DrizzleCompanionRepository },
     ApplyCompanionHandler,
     ChangeAppleHealthHandler,
+    ChangeConversationHandler,
     ChangeSharingHandler,
     GenerateBriefHandler,
     GetBriefHandler,
@@ -88,6 +89,7 @@ import { ObservabilityModule } from "@observability/public";
     GetCompanionSettingsHandler,
     GetCompanionDayHandler,
     GetCompanionCommandHandler,
+    GetConversationHandler,
     GetDailyContextHandler,
     GetDailyHistoryHandler,
     GetInferenceContextHandler,

@@ -17,7 +17,7 @@ const attempt = companionInferenceAttempt;
 const budget = companionInferenceBudget;
 const control = companionInferenceControl;
 
-const restore = (
+export const restoreInferenceAttempt = (
   row: typeof attempt.$inferSelect | undefined
 ): BriefAttempt | null =>
   row === undefined
@@ -58,7 +58,7 @@ export class DrizzleInferenceBudgetStore {
         )
       );
 
-    return restore(row);
+    return restoreInferenceAttempt(row);
   }
 
   async latest(selection: HealthDay, revision?: string) {
@@ -82,7 +82,7 @@ export class DrizzleInferenceBudgetStore {
       .orderBy(desc(attempt.createdAt), desc(attempt.requestId))
       .limit(1);
 
-    return restore(row);
+    return restoreInferenceAttempt(row);
   }
 
   async reserve(input: BriefAttempt, limits: InferenceLimits) {
@@ -155,6 +155,6 @@ export class DrizzleInferenceBudgetStore {
         .where(eq(budget.singleton, true));
     }
 
-    return restore(row);
+    return restoreInferenceAttempt(row);
   }
 }

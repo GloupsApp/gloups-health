@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -297,6 +298,68 @@ export const companionInferenceAttempt = pgTable(
       OR (${table.state} = 'pending' AND ${table.result} IS NULL AND ${table.settledUnits} IS NULL)
       OR (${table.state} IN ('failed', 'retired', 'disabled') AND ${table.result} IS NULL)
     `
+    ),
+  ]
+);
+
+export const companionConversation = pgTable(
+  "companion_conversation",
+  {
+    accountId: uuid("account_id").notNull(),
+    briefRequestId: uuid("brief_request_id").notNull(),
+    generation: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.briefRequestId] }),
+    foreignKey({
+      columns: [table.accountId, table.briefRequestId],
+      foreignColumns: [
+        companionInferenceAttempt.accountId,
+        companionInferenceAttempt.requestId,
+      ],
+      name: "companion_conversation_brief_fk",
+    }).onDelete("cascade"),
+    check(
+      "companion_conversation_generation_valid",
+      sql`${table.generation} >= 0`
+    ),
+  ]
+);
+
+export const companionConversationQuestion = pgTable(
+  "companion_conversation_question",
+  {
+    accountId: uuid("account_id").notNull(),
+    briefRequestId: uuid("brief_request_id").notNull(),
+    question: text().notNull(),
+    requestId: uuid("request_id").notNull(),
+    stopped: boolean().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.requestId] }),
+    foreignKey({
+      columns: [table.accountId, table.briefRequestId],
+      foreignColumns: [
+        companionConversation.accountId,
+        companionConversation.briefRequestId,
+      ],
+      name: "companion_conversation_question_conversation_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.accountId, table.requestId],
+      foreignColumns: [
+        companionInferenceAttempt.accountId,
+        companionInferenceAttempt.requestId,
+      ],
+      name: "companion_conversation_question_attempt_fk",
+    }).onDelete("cascade"),
+    index("companion_conversation_question_brief_idx").on(
+      table.accountId,
+      table.briefRequestId
+    ),
+    check(
+      "companion_conversation_question_bounded",
+      sql`length(${table.question}) BETWEEN 1 AND 500`
     ),
   ]
 );

@@ -22,21 +22,55 @@ const modes = z.enum(["normal", "hold", "failure", "invalid"]);
 
 interface InferenceFixtureState {
   calls: number;
+  followUps: number;
   last: ReadyContext | null;
+  lastFollowUp: Parameters<BriefProvider["followUp"]>[0] | null;
   mode: z.infer<typeof modes>;
   release: EventTarget;
 }
 
 const state: InferenceFixtureState = {
   calls: 0,
+  followUps: 0,
   last: null,
+  lastFollowUp: null,
   mode: modes.parse("normal"),
   release: new EventTarget(),
 };
 
 const synthetic = new SyntheticBriefProvider();
 
+const invalid = {
+  result: {
+    action: null,
+    kind: "observations" as const,
+    references: ["foreign-reference"],
+  },
+  units: 2,
+};
+
 const provider: BriefProvider = {
+  async followUp(input, signal) {
+    state.lastFollowUp = input;
+    state.followUps += 1;
+    const currentMode = state.mode;
+
+    if (currentMode === "hold") {
+      // Simulate a provider that can still deliver a result after a stop.
+      const releaseSignal = AbortSignal.timeout(7500);
+      await once(state.release, "release", { signal: releaseSignal });
+
+      return synthetic.followUp(input, releaseSignal);
+    }
+
+    if (currentMode === "failure") {
+      throw new Error("Synthetic follow-up failure");
+    }
+
+    return currentMode === "invalid"
+      ? invalid
+      : synthetic.followUp(input, signal);
+  },
   async generate(context, signal) {
     state.last = context;
     state.calls += 1;
@@ -51,14 +85,7 @@ const provider: BriefProvider = {
     }
 
     if (currentMode === "invalid") {
-      return {
-        result: {
-          action: null,
-          kind: "observations",
-          references: ["foreign-reference"],
-        },
-        units: 2,
-      };
+      return invalid;
     }
 
     return synthetic.generate(context, signal);
@@ -72,9 +99,9 @@ class InferenceFixtureController {
 
   @Get()
   read() {
-    const { calls, last } = this.state;
+    const { calls, followUps, last, lastFollowUp } = this.state;
 
-    return { calls, last };
+    return { calls, followUps, last, lastFollowUp };
   }
 
   @Post(":mode")

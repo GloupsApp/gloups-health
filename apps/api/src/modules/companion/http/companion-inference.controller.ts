@@ -10,14 +10,19 @@ import {
   ApiErrorResponses,
   apiSchemaRef,
 } from "@api/openapi";
+import { ChangeConversationCommand } from "@companion/application/commands/change-conversation.command";
 import { GenerateBriefCommand } from "@companion/application/commands/generate-brief.command";
 import { GetBriefQuery } from "@companion/application/queries/get-brief.query";
+import { GetConversationQuery } from "@companion/application/queries/get-conversation.query";
 import { LOCAL_APPLE_HEALTH_IMPORTS } from "@companion/http/apple-health.controller";
 import { readBoundedJson } from "@companion/http/companion-json";
 import { LOCAL_SYNTHETIC_COMPANION } from "@companion/http/companion-sharing.controller";
 import {
   briefRequestSchema,
   briefViewSchema,
+  conversationChangeSchema,
+  conversationParamsSchema,
+  conversationViewSchema,
   inferenceContextParamsSchema,
 } from "@gloups/contracts";
 import type { AppleHealthDay } from "@gloups/contracts";
@@ -105,6 +110,74 @@ export class CompanionInferenceController {
       new GenerateBriefCommand(
         accountOwner(request),
         input,
+        this.appleHealthEnabled
+      )
+    );
+  }
+
+  @Get("conversation/:briefRequestId")
+  @ExistingAccountOnly()
+  @ApiContractOperation({ operationId: "getCompanionConversation" })
+  @ApiParam({
+    name: "briefRequestId",
+    schema: { format: "uuid", type: "string" },
+  })
+  @ApiOkResponse({
+    description: "Saved synthetic conversation or its availability",
+    schema: apiSchemaRef("ConversationView"),
+  })
+  @ApiErrorResponses(404)
+  @SerializeOptions({ schema: conversationViewSchema })
+  conversation(
+    @Req() request: AccountRequest,
+    @Param({ schema: conversationParamsSchema }) {
+      briefRequestId,
+    }: { briefRequestId: string }
+  ) {
+    if (!this.enabled) {
+      return { state: "disabled" };
+    }
+
+    return this.queries.execute(
+      new GetConversationQuery(
+        accountOwner(request),
+        briefRequestId,
+        this.appleHealthEnabled
+      )
+    );
+  }
+
+  @Post("conversation/:briefRequestId")
+  @ExistingAccountOnly()
+  @ApiContractOperation({ operationId: "changeCompanionConversation" })
+  @ApiParam({
+    name: "briefRequestId",
+    schema: { format: "uuid", type: "string" },
+  })
+  @ApiBody({ schema: apiSchemaRef("ConversationChange") })
+  @ApiCreatedResponse({
+    description: "Synthetic conversation after the requested change",
+    schema: apiSchemaRef("ConversationView"),
+  })
+  @ApiErrorResponses(404, 409, 413)
+  @SerializeOptions({ schema: conversationViewSchema })
+  async changeConversation(
+    @Req() request: AccountRequest,
+    @Param({ schema: conversationParamsSchema }) {
+      briefRequestId,
+    }: { briefRequestId: string }
+  ) {
+    const change = await readBoundedJson(
+      request,
+      4096,
+      conversationChangeSchema
+    );
+
+    return this.commands.execute(
+      new ChangeConversationCommand(
+        accountOwner(request),
+        briefRequestId,
+        change,
         this.appleHealthEnabled
       )
     );

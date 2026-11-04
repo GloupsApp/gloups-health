@@ -151,6 +151,24 @@ describe(
           database
         );
         await apply("0016_synthetic_inference_budget.sql");
+        await fixture().sql(
+          `INSERT INTO companion_inference_attempt
+            (account_id, budget_day, context_revision, created_at, date, operation, permission_generation, request_id, reserved_units, result, settled_units, state, time_zone)
+            VALUES ('11111111-1111-4111-8111-111111111111', current_date, repeat('a', 64), now(), current_date, 'brief', 1, '22222222-2222-4222-8222-222222222222', 3, '{"kind":"insufficient"}', 1, 'completed', 'Etc/UTC')`,
+          database
+        );
+        await apply("0017_synthetic_conversations.sql");
+        await fixture().sql(
+          `INSERT INTO companion_conversation (account_id, brief_request_id, generation)
+            VALUES ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 0)`,
+          database
+        );
+        expect(
+          await fixture().sql(
+            "SELECT attempt.result ->> 'kind' FROM companion_conversation AS conversation JOIN companion_inference_attempt AS attempt ON attempt.account_id = conversation.account_id AND attempt.request_id = conversation.brief_request_id",
+            database
+          )
+        ).toBe("insufficient");
         expect(
           await fixture().sql(
             "SELECT revision FROM companion_settings",

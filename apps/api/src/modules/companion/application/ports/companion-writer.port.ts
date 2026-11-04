@@ -20,9 +20,19 @@ import type {
   InferenceLimits,
 } from "@companion/domain/inference-brief";
 import type { InferenceInputs } from "@companion/domain/inference-context";
+import type {
+  ConversationSnapshot,
+  SavedQuestion,
+} from "@companion/domain/inference-conversation";
 import type { Meal } from "@companion/domain/meal";
 
 export interface CompanionMutation {
+  conversation: {
+    read: (briefRequestId: string) => Promise<ConversationSnapshot>;
+    add: (entry: SavedQuestion, generation: number) => Promise<void>;
+    stop: (briefRequestId: string, requestId: string) => Promise<void>;
+    clear: (briefRequestId: string, generation: number) => Promise<void>;
+  };
   inference: {
     inputs: (windows: readonly DailyWindow[]) => Promise<InferenceInputs>;
     running: () => Promise<boolean>;

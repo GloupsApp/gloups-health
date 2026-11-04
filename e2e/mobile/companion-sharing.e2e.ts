@@ -154,6 +154,50 @@ test("sharing can be declined, granted, and withdrawn independently of the diary
     },
   ]);
   await app.screenshot("synthetic-brief-sources");
+  await press("Open saved conversation");
+  await press("Show the evidence");
+
+  const answer = screen
+    .getByText("Here are the dated records that support the answer.", {
+      exact: true,
+    })
+    .first();
+
+  await screen.scrollUntilVisible(answer);
+  await expect(answer).toBeVisible();
+  await press("Show answer sources for meals");
+  expect(await companion.conversation(brief.requestId)).toMatchObject({
+    ...selection,
+    briefRequestId: brief.requestId,
+    exchanges: [
+      {
+        observations: [{ date: selection.date, kind: "meals", value: 5 }],
+        question: "Show the evidence",
+        state: "answered",
+      },
+    ],
+    state: "ready",
+  });
+  await app.screenshot("saved-synthetic-conversation");
+
+  await app.restart();
+  await expect(today).toBeVisible();
+  await tab("Settings").tap();
+  await press(/^Companion data sharing\b/u);
+  await press("Preview companion context");
+  await expect(contextHeading).toBeVisible();
+  await tap("Previous context date");
+  await press("Open saved conversation");
+  await screen.scrollUntilVisible(answer);
+  await expect(answer).toBeVisible();
+  await press("Clear conversation");
+  await press("Confirm clear conversation");
+  await expect(answer).toBeHidden();
+  expect(await companion.conversation(brief.requestId)).toMatchObject({
+    exchanges: [],
+    generation: 1,
+    state: "ready",
+  });
   await screen.scrollUntilVisible(contextHeading, { direction: "up" });
   await tap("Back to data sharing");
   await expect(screen.getByTestId("sharing-heading")).toBeVisible();

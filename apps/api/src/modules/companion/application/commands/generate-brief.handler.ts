@@ -2,17 +2,20 @@ import { GenerateBriefCommand } from "@companion/application/commands/generate-b
 import { BriefProvider } from "@companion/application/ports/brief-provider.port";
 import { CompanionWriter } from "@companion/application/ports/companion-writer.port";
 import type { CompanionMutation } from "@companion/application/ports/companion-writer.port";
+import {
+  INFERENCE_LIMITS,
+  runInferenceProvider,
+} from "@companion/application/run-inference-provider";
+import type { ProviderOutcome } from "@companion/application/run-inference-provider";
 import { CompanionError } from "@companion/domain/companion-error";
 import {
   briefReservationUnits,
   explainBrief,
   pendingExpired,
-  providerTimeoutMs,
   viewBrief,
 } from "@companion/domain/inference-brief";
 import type {
   BriefAttempt,
-  BriefResult,
   BriefView,
   InferenceLimits,
   ReadyContext,
@@ -27,18 +30,11 @@ import { CommandHandler } from "@nestjs/cqrs";
 import type { ICommandHandler } from "@nestjs/cqrs";
 import { OperationalTelemetry } from "@observability/public";
 
-export const INFERENCE_LIMITS = Symbol("INFERENCE_LIMITS");
-
 type Mutation = CompanionMutation["inference"];
 
 type Preparation =
   | { attempt: BriefAttempt }
   | { view: BriefView; replay: boolean };
-
-interface ProviderOutcome {
-  units: number | null;
-  result: BriefResult | null;
-}
 
 const matches = (
   attempt: BriefAttempt,
@@ -125,30 +121,6 @@ const prepare = async (
   return outcome === "reserved"
     ? { attempt }
     : { replay: false, view: { state: outcome } };
-};
-
-const runProvider = async (
-  provider: BriefProvider,
-  context: ReadyContext
-): Promise<ProviderOutcome> => {
-  const signal = AbortSignal.timeout(providerTimeoutMs);
-
-  try {
-    const output = await provider.generate(context, signal);
-    signal.throwIfAborted();
-
-    if (
-      !Number.isSafeInteger(output.units) ||
-      output.units < 0 ||
-      output.units > briefReservationUnits
-    ) {
-      return { result: null, units: null };
-    }
-
-    return { result: output.result, units: output.units };
-  } catch {
-    return { result: null, units: null };
-  }
 };
 
 const retireWithoutDispatch = async (
@@ -258,7 +230,12 @@ export class GenerateBriefHandler implements ICommandHandler<GenerateBriefComman
           return retireWithoutDispatch(inference, attempt, "disabled");
         }
 
-        return { pending: runProvider(this.provider, context) };
+        return {
+          pending: runInferenceProvider(
+            (signal) => this.provider.generate(context, signal),
+            attempt.reservedUnits
+          ),
+        };
       }
     );
 

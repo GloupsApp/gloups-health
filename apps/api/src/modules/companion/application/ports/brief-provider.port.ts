@@ -9,4 +9,8 @@ export abstract class BriefProvider {
     context: ReadyContext,
     signal: AbortSignal
   ): Promise<{ readonly units: number; readonly result: BriefResult }>;
+  abstract followUp(
+    input: { brief: BriefResult; context: ReadyContext; question: string },
+    signal: AbortSignal
+  ): Promise<{ readonly units: number; readonly result: BriefResult }>;
 }
