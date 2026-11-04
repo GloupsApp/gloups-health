@@ -13,6 +13,21 @@ export interface FailureObservation {
   error_kind: "timeout" | "type_error" | "range_error" | "unexpected";
 }
 
+export type InferenceOutcome =
+  | "empty"
+  | "disabled"
+  | "permission_required"
+  | "storage_required"
+  | "outdated"
+  | "pending"
+  | "interrupted"
+  | "failed"
+  | "account_limit"
+  | "global_limit"
+  | "insufficient"
+  | "ready"
+  | "replay";
+
 export abstract class OperationalTelemetry {
   abstract observe(
     request: IncomingMessage,
@@ -30,4 +45,7 @@ export abstract class OperationalTelemetry {
     action: () => Promise<T>
   ): Promise<T>;
   abstract recordMobile(events: readonly MobileTelemetryEvent[]): void;
+  abstract recordInference(outcome: InferenceOutcome): void;
+  abstract reserveInference(units: number): void;
+  abstract settleInference(reserved: number, actual: number | null): void;
 }

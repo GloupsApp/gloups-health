@@ -53,6 +53,9 @@ interface HarnessOptions {
   schemas?: boolean;
   localAppleHealthImports?: boolean;
   localSyntheticCompanion?: boolean;
+  inferenceFixture?: boolean;
+  inferenceAccountLimit?: number;
+  inferenceGlobalUnits?: number;
   apiPort?: number;
   mailPort?: number;
   trustCloudflareProxy?: boolean;
@@ -61,11 +64,36 @@ interface HarnessOptions {
   posthogProjectToken?: string;
 }
 
+const apiFixture = ({
+  providers,
+  schemas,
+  inferenceFixture,
+}: HarnessOptions) => {
+  const fixtures = [
+    providers ? "provider-server" : null,
+    schemas ? "schema-server" : null,
+    inferenceFixture ? "inference-server" : null,
+  ].filter((entry) => entry !== null);
+
+  if (fixtures.length > 1) {
+    throw new Error("Choose one compiled API fixture");
+  }
+
+  const [name] = fixtures;
+
+  return name === undefined
+    ? "apps/api/dist/main.js"
+    : `apps/api/dist/tests/test/${name}.js`;
+};
+
 export const startHarness = async ({
   providers = false,
   schemas = false,
   localAppleHealthImports = false,
   localSyntheticCompanion,
+  inferenceFixture,
+  inferenceAccountLimit,
+  inferenceGlobalUnits,
   apiPort = 0,
   mailPort = 0,
   trustCloudflareProxy = false,
@@ -73,9 +101,11 @@ export const startHarness = async ({
   posthogHost = "",
   posthogProjectToken = "",
 }: HarnessOptions = {}) => {
-  if (providers && schemas) {
-    throw new Error("Choose one compiled API fixture");
-  }
+  const entryPoint = apiFixture({
+    inferenceFixture: Boolean(inferenceFixture),
+    providers,
+    schemas,
+  });
 
   const name = `gloups-glo5-integration-${randomUUID()}`;
   const password = randomBytes(24).toString("hex");
@@ -204,6 +234,8 @@ export const startHarness = async ({
       PORT: String(port),
       POSTHOG_HOST: posthogHost || undefined,
       POSTHOG_PROJECT_TOKEN: posthogProjectToken || undefined,
+      SYNTHETIC_INFERENCE_ACCOUNT_LIMIT: inferenceAccountLimit?.toString(),
+      SYNTHETIC_INFERENCE_GLOBAL_UNITS: inferenceGlobalUnits?.toString(),
       TRUST_CLOUDFLARE_PROXY: String(trustCloudflareProxy ?? false),
     };
 
@@ -220,14 +252,6 @@ export const startHarness = async ({
     });
 
     const startApi = async () => {
-      let entryPoint = "apps/api/dist/main.js";
-
-      if (providers) {
-        entryPoint = "apps/api/dist/tests/test/provider-server.js";
-      } else if (schemas) {
-        entryPoint = "apps/api/dist/tests/test/schema-server.js";
-      }
-
       child = spawn(
         process.execPath,
         ["--import", "./apps/api/dist/instrumentation.js", entryPoint],

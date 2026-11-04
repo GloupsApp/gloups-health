@@ -44,6 +44,18 @@ const environmentSchema = z.object({
     .string()
     .regex(/^(?:[a-f\d]{40}|unknown)$/u)
     .default("unknown"),
+  SYNTHETIC_INFERENCE_ACCOUNT_LIMIT: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(1000)
+    .default(4),
+  SYNTHETIC_INFERENCE_GLOBAL_UNITS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000)
+    .default(30),
   TRUST_CLOUDFLARE_PROXY: z
     .enum(["true", "false"])
     .default("false")

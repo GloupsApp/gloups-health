@@ -1,5 +1,6 @@
 import type { AccountOwner } from "@accounts/public";
 import type { CommandReceipt } from "@companion/application/companion-command";
+import type { HealthDay } from "@companion/domain/apple-health-movement";
 import type {
   HealthConnection,
   HealthRecords,
@@ -12,9 +13,35 @@ import type {
   StoredDay,
 } from "@companion/domain/companion";
 import type { SharingDecision } from "@companion/domain/companion-sharing";
+import type { DailyWindow } from "@companion/domain/daily-context";
+import type {
+  BriefAttempt,
+  BriefResult,
+  InferenceLimits,
+} from "@companion/domain/inference-brief";
+import type { InferenceInputs } from "@companion/domain/inference-context";
 import type { Meal } from "@companion/domain/meal";
 
 export interface CompanionMutation {
+  inference: {
+    inputs: (windows: readonly DailyWindow[]) => Promise<InferenceInputs>;
+    running: () => Promise<boolean>;
+    byRequest: (requestId: string) => Promise<BriefAttempt | null>;
+    latest: (
+      selection: HealthDay,
+      revision: string
+    ) => Promise<BriefAttempt | null>;
+    reserve: (
+      attempt: BriefAttempt,
+      limits: InferenceLimits
+    ) => Promise<"reserved" | "disabled" | "account_limit" | "global_limit">;
+    settle: (
+      requestId: string,
+      state: Exclude<BriefAttempt["state"], "pending">,
+      units: number | null,
+      result: BriefResult | null
+    ) => Promise<BriefAttempt | null>;
+  };
   applyHealthRecords: (records: HealthRecords, now: Date) => Promise<void>;
   healthConnection: () => Promise<HealthConnection | null>;
   removeHealthRecords: () => Promise<void>;

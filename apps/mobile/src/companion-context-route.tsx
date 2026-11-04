@@ -2,13 +2,7 @@ import type { InferenceContext } from "@gloups/contracts";
 import { GloupsCard, gloupsThemes } from "@gloups/ui";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  View,
-} from "react-native";
+import { StyleSheet, Text, useColorScheme, View } from "react-native";
 
 import { useAccount } from "./account-context";
 import { AccountStatusScreen } from "./auth-route-screen";
@@ -18,6 +12,13 @@ import {
   CompanionScreenFrame,
 } from "./companion-screen-frame";
 import { dayLabel, localDay, moveDay } from "./day-selection";
+import {
+  ContextAction,
+  factLabels,
+  SourceDetail,
+  units,
+} from "./inference-context-details";
+import { SyntheticBrief } from "./synthetic-brief";
 import { useCompanionRead } from "./use-companion-read";
 
 type Ready = Extract<InferenceContext, { state: "ready" }>;
@@ -27,35 +28,11 @@ type PreviewDay = Ready["days"][number];
 type Fact = PreviewDay["facts"][number];
 
 const styles = StyleSheet.create({
-  action: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
   card: { gap: 14, padding: 16 },
   fact: { gap: 4 },
   heading: { fontSize: 16, fontWeight: "600" },
-  source: { gap: 4, paddingLeft: 10 },
 });
-
-const factLabels = {
-  active_energy: "Active energy",
-  asleep: "Time asleep",
-  energy: "Check-in energy",
-  exercise: "Exercise",
-  in_bed: "Time in bed",
-  meal_energy: "Recorded meal energy",
-  meals: "Meals",
-  mood: "Mood",
-  steps: "Steps",
-  workouts: "Workouts",
-} satisfies Record<Fact["kind"], string>;
-
-const units = {
-  count: "",
-  kcal: " kcal",
-  minutes: " min",
-  rating_out_of_five: "/5",
-  seconds: " s",
-  steps: " steps",
-} satisfies Record<Fact["unit"], string>;
 
 const status = {
   permission_required:
@@ -64,65 +41,6 @@ const status = {
     "Allow health record storage in Settings to see the context.",
   unavailable: "Companion processing is unavailable on this server.",
 } satisfies Record<Exclude<InferenceContext["state"], "ready">, string>;
-
-const SourceDetail = ({ source }: { source: Fact["sources"][number] }) => {
-  const theme = gloupsThemes[useColorScheme() ?? "light"];
-  const timeZone = source.timeZone ?? "UTC";
-
-  const time = (instant: string | null) =>
-    instant === null
-      ? "unknown"
-      : new Date(instant).toLocaleString(undefined, { timeZone });
-
-  return (
-    <View style={styles.source}>
-      <Text style={{ color: theme.ink }}>
-        {source.source} · {source.reference}
-      </Text>
-      <Text style={{ color: theme.muted }}>
-        Observed {time(source.observedFrom)}
-        {source.observedTo === null ? "" : ` to ${time(source.observedTo)}`}
-        {" · "}
-        {source.timeZone ?? "UTC (source timezone unknown)"}
-      </Text>
-      <Text style={{ color: theme.muted }}>
-        Recorded {time(source.recordedAt)}
-        {source.importedAt === null
-          ? ""
-          : ` · Imported ${time(source.importedAt)}`}
-      </Text>
-      {source.measurement !== null && (
-        <Text style={{ color: theme.muted }}>
-          Source measurement · {source.measurement.value}
-          {units[source.measurement.unit]}
-        </Text>
-      )}
-    </View>
-  );
-};
-
-const ContextAction = ({
-  label,
-  onPress,
-  expanded,
-}: {
-  label: string;
-  onPress: () => void;
-  expanded?: boolean;
-}) => {
-  const theme = gloupsThemes[useColorScheme() ?? "light"];
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={expanded === undefined ? {} : { expanded }}
-      onPress={onPress}
-      style={styles.action}
-    >
-      <Text style={{ color: theme.protein }}>{label}</Text>
-    </Pressable>
-  );
-};
 
 const PreviewFact = ({ fact }: { fact: Fact }) => {
   const theme = gloupsThemes[useColorScheme() ?? "light"];
@@ -265,6 +183,14 @@ const ContextPreview = ({
           <Text style={{ color: theme.muted }}>{status[context.state]}</Text>
         )}
       </GloupsCard>
+      {context?.state === "ready" && (
+        <SyntheticBrief
+          accountId={accountId}
+          context={context}
+          key={context.revision}
+          onAuthenticationRequired={refresh}
+        />
+      )}
       {context?.state === "ready" &&
         context.days.map((day) => (
           <PreviewDate

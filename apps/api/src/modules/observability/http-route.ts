@@ -2,6 +2,7 @@ const routes = new Set([
   "/healthz",
   "/api/me",
   "/api/telemetry/mobile",
+  "/api/companion/inference/brief",
   "/api/auth/ok",
   "/api/auth/get-session",
   "/api/auth/providers",
@@ -50,6 +51,10 @@ export const httpRoute = (url: string | undefined) => {
 
   if (/^\/api\/auth\/callback\/(?:apple|google)$/u.test(path)) {
     return "/api/auth/callback/:provider";
+  }
+
+  if (/^\/api\/companion\/inference\/brief\/[^/]+\/[^/]+$/u.test(path)) {
+    return "/api/companion/inference/brief/:date/:timeZone";
   }
 
   return "unmatched";

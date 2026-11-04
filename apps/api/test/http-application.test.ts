@@ -75,9 +75,15 @@ const createApplication = async (
               response.setHeader("x-request-id", randomUUID());
               next();
             },
+            recordInference: () =>
+              assert.fail("Unexpected inference event in HTTP fixture"),
             recordMobile: () =>
               assert.fail("Unexpected mobile telemetry in HTTP fixture"),
             requestId: randomUUID,
+            reserveInference: () =>
+              assert.fail("Unexpected inference reservation in HTTP fixture"),
+            settleInference: () =>
+              assert.fail("Unexpected inference settlement in HTTP fixture"),
             started: () =>
               assert.fail("Unexpected startup event in HTTP fixture"),
           } satisfies OperationalTelemetry),

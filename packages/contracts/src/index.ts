@@ -22,6 +22,14 @@ export {
 
 export type { InferenceContext } from "./inference-context";
 
+export {
+  briefRequestSchema,
+  briefResultSchema,
+  briefViewSchema,
+} from "./inference-brief";
+
+export type { BriefRequest, BriefView } from "./inference-brief";
+
 export const accountViewSchema = z.strictObject({
   account: z.strictObject({ id: z.uuid() }),
   user: z.strictObject({

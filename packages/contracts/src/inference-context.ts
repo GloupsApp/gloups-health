@@ -5,9 +5,9 @@ import {
   appleHealthTimeZoneSchema,
 } from "./apple-health";
 
-const revision = z.string().regex(/^[a-f0-9]{64}$/u);
+export const inferenceRevisionSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 
-const source = z.strictObject({
+export const inferenceSourceSchema = z.strictObject({
   importedAt: z.iso.datetime().nullable(),
   measurement: z
     .strictObject({
@@ -23,7 +23,7 @@ const source = z.strictObject({
   timeZone: appleHealthTimeZoneSchema.nullable(),
 });
 
-const fact = z.strictObject({
+export const inferenceFactSchema = z.strictObject({
   basis: z.enum(["observation", "derived"]),
   conflicting: z.boolean(),
   coverage: z.enum(["missing", "partial", "complete"]),
@@ -40,7 +40,7 @@ const fact = z.strictObject({
     "steps",
     "workouts",
   ]),
-  sources: z.array(source).max(4),
+  sources: z.array(inferenceSourceSchema).max(4),
   truncated: z.boolean(),
   unit: z.enum([
     "seconds",
@@ -66,14 +66,14 @@ export const inferenceContextSchema = z.discriminatedUnion("state", [
       .array(
         z.strictObject({
           date: z.iso.date(),
-          facts: z.array(fact).min(4).max(10),
+          facts: z.array(inferenceFactSchema).min(4).max(10),
           health: z.enum(["available", "unavailable"]),
-          revision,
+          revision: inferenceRevisionSchema,
         })
       )
       .length(3),
     permissionGeneration: z.number().int().positive(),
-    revision,
+    revision: inferenceRevisionSchema,
     state: z.literal("ready"),
   }),
 ]);

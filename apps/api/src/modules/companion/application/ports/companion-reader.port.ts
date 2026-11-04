@@ -2,6 +2,7 @@ import type { AccountOwner } from "@accounts/public";
 import type { CompanionCommandSnapshot } from "@companion/application/companion-command";
 import type {
   Bounds,
+  HealthDay,
   MovementSnapshot,
 } from "@companion/domain/apple-health-movement";
 import type { SleepSnapshot } from "@companion/domain/apple-health-sleep";
@@ -10,6 +11,7 @@ import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 import type { SharingDecision } from "@companion/domain/companion-sharing";
 import type { DailyInputs, DailyWindow } from "@companion/domain/daily-context";
 import type { HistoryInputs } from "@companion/domain/daily-history";
+import type { BriefAttempt } from "@companion/domain/inference-brief";
 import type { InferenceInputs } from "@companion/domain/inference-context";
 import type { MealDay } from "@companion/domain/meal";
 
@@ -51,6 +53,11 @@ export abstract class CompanionReader {
     owner: AccountOwner,
     windows: readonly DailyWindow[]
   ): Promise<InferenceInputs>;
+  abstract brief(
+    owner: AccountOwner,
+    selection: HealthDay,
+    windows: readonly DailyWindow[]
+  ): Promise<{ attempt: BriefAttempt; inputs: InferenceInputs } | null>;
   abstract mealDay(
     owner: AccountOwner,
     date: string

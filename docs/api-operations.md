@@ -116,3 +116,38 @@ previous app image, use `previous-release.env` in place of `release.env`
 and run `up -d --no-deps --wait api`. Store PostgreSQL backups from
 `/var/backups/gloups-api` off-host before replacing the machine or VM.
 The public `/healthz` checks the database.
+
+## Synthetic companion inference
+
+The test runtime can generate briefs with `LOCAL_SYNTHETIC_COMPANION=true`.
+Set `SYNTHETIC_INFERENCE_ACCOUNT_LIMIT` for the number of accepted requests
+per account per UTC day and `SYNTHETIC_INFERENCE_GLOBAL_UNITS` for the total
+test allocation. The defaults are four requests and 30 test units. The units
+exercise budget accounting and have no currency value. Live inference requires
+the approved route, evaluated provider, and approved spending policy.
+
+Use the disposable test database to pause new dispatch without restarting
+the API or changing the app.
+
+```sql
+UPDATE companion_inference_control SET paused = true WHERE singleton;
+SELECT paused FROM companion_inference_control WHERE singleton;
+SELECT allocated_units FROM companion_inference_budget WHERE singleton;
+```
+
+Submit a request with a fresh preview revision and verify that the response
+reports `disabled`. Check that history and a manual check-in still work.
+Set `paused = false` in the same row to resume test dispatch. The pause and
+resume operations leave the existing allocation in place.
+
+A brief reserves three units. When the synthetic provider reports one unit,
+settlement releases two and leaves one allocated. A retry with the same
+request ID replays the stored outcome. If the provider exits before reporting
+usage, the three reserved units stay allocated. The global counter survives
+API restarts and account deletion.
+
+The Grafana full-stack dashboard uses the synthetic inference outcome and
+budget-unit counters. In the test environment, look for `account_limit`,
+`global_limit`, or `disabled` outcomes to confirm a rejected request. Compare
+the reserved, settled, released, and unconfirmed stages with the current
+database allocation. The counters use outcome and stage labels.

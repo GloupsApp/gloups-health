@@ -21,6 +21,7 @@ import { OperationalTelemetry } from "@observability/operational-telemetry.port"
 import type {
   DependencyObservation,
   FailureObservation,
+  InferenceOutcome,
 } from "@observability/operational-telemetry.port";
 import { PostHogTelemetry } from "@observability/posthog-telemetry";
 import { shutdownTracing } from "@observability/tracing";
@@ -324,6 +325,25 @@ export class RuntimeTelemetry
         related_request_id: event.requestId,
       });
     }
+  }
+
+  recordInference(outcome: InferenceOutcome) {
+    this.metrics.recordInference(outcome);
+  }
+
+  reserveInference(units: number) {
+    this.metrics.inferenceUnits("reserved", units);
+  }
+
+  settleInference(reserved: number, actual: number | null) {
+    if (actual === null) {
+      this.metrics.inferenceUnits("unconfirmed", reserved);
+
+      return;
+    }
+
+    this.metrics.inferenceUnits("settled", actual);
+    this.metrics.inferenceUnits("released", reserved - actual);
   }
 
   private log(event: OperationalEvent) {

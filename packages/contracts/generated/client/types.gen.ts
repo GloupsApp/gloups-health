@@ -268,6 +268,54 @@ export type AppleHealthStatusView = {
     lastImportedAt: string | null;
 };
 
+export type BriefRequest = {
+    date: string;
+    timeZone: string;
+    requestId: string;
+    contextRevision: string;
+};
+
+export type BriefView = {
+    requestId?: string;
+    state: 'empty' | 'disabled' | 'permission_required' | 'storage_required' | 'outdated' | 'pending' | 'interrupted' | 'failed' | 'account_limit' | 'global_limit';
+} | {
+    requestId: string;
+    contextRevision: string;
+    permissionGeneration: number;
+    state: 'insufficient';
+} | {
+    requestId: string;
+    contextRevision: string;
+    permissionGeneration: number;
+    action: 'record_tomorrow_check_in' | null;
+    missing: Array<'asleep' | 'steps' | 'meals' | 'energy' | 'mood'>;
+    observations: Array<{
+        basis: 'observation' | 'derived';
+        conflicting: boolean;
+        coverage: 'missing' | 'partial' | 'complete';
+        freshness: 'fresh' | 'stale' | 'unknown' | 'manual';
+        kind: 'active_energy' | 'asleep' | 'energy' | 'exercise' | 'in_bed' | 'meal_energy' | 'meals' | 'mood' | 'steps' | 'workouts';
+        sources: Array<{
+            importedAt: string | null;
+            measurement: {
+                unit: 'steps' | 'kcal' | 'minutes' | 'seconds';
+                value: number;
+            } | null;
+            observedFrom: string;
+            observedTo: string | null;
+            recordedAt: string | null;
+            reference: string;
+            source: string;
+            timeZone: string | null;
+        }>;
+        truncated: boolean;
+        unit: 'seconds' | 'steps' | 'kcal' | 'minutes' | 'count' | 'rating_out_of_five';
+        value: number;
+        date: string;
+    }>;
+    state: 'ready';
+};
+
 export type CompanionCommand = {
     expectedSettingsRevision: number;
     focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
@@ -1789,6 +1837,99 @@ export type GetDailyHistoryResponses = {
 };
 
 export type GetDailyHistoryResponse = GetDailyHistoryResponses[keyof GetDailyHistoryResponses];
+
+export type GenerateCompanionBriefData = {
+    body: BriefRequest;
+    path?: never;
+    query?: never;
+    url: '/api/companion/inference/brief';
+};
+
+export type GenerateCompanionBriefErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GenerateCompanionBriefError = GenerateCompanionBriefErrors[keyof GenerateCompanionBriefErrors];
+
+export type GenerateCompanionBriefResponses = {
+    /**
+     * Synthetic brief or request state
+     */
+    201: BriefView;
+};
+
+export type GenerateCompanionBriefResponse = GenerateCompanionBriefResponses[keyof GenerateCompanionBriefResponses];
+
+export type GetCompanionBriefData = {
+    body?: never;
+    path: {
+        date: string;
+        timeZone: string;
+    };
+    query?: never;
+    url: '/api/companion/inference/brief/{date}/{timeZone}';
+};
+
+export type GetCompanionBriefErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetCompanionBriefError = GetCompanionBriefErrors[keyof GetCompanionBriefErrors];
+
+export type GetCompanionBriefResponses = {
+    /**
+     * Current synthetic brief or request state
+     */
+    200: BriefView;
+};
+
+export type GetCompanionBriefResponse = GetCompanionBriefResponses[keyof GetCompanionBriefResponses];
 
 export type GetCompanionSettingsData = {
     body?: never;

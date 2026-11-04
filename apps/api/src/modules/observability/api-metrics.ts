@@ -18,6 +18,7 @@ import { httpMethod, httpRoute } from "@observability/http-route";
 import type {
   DependencyObservation,
   FailureObservation,
+  InferenceOutcome,
 } from "@observability/operational-telemetry.port";
 import {
   collectDefaultMetrics,
@@ -79,6 +80,18 @@ export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
     help: "Validated client-reported mobile events; delivery is best effort.",
     labelNames: ["platform", "name", "operation", "outcome"] as const,
     name: "gloups_mobile_events_total",
+    registers: [this.registry],
+  });
+  private readonly inferenceOutcomes = new Counter({
+    help: "Synthetic companion inference outcomes without account or context labels.",
+    labelNames: ["outcome"] as const,
+    name: "gloups_api_synthetic_inference_outcomes_total",
+    registers: [this.registry],
+  });
+  private readonly inferenceBudgetUnits = new Counter({
+    help: "Synthetic budget accounting units without account or context labels.",
+    labelNames: ["stage"] as const,
+    name: "gloups_api_synthetic_inference_budget_units_total",
     registers: [this.registry],
   });
   private readonly mobileDuration = new Histogram({
@@ -252,6 +265,17 @@ export class ApiMetrics implements OnApplicationBootstrap, OnModuleDestroy {
 
   recordFailure(observation: FailureObservation) {
     this.failures.inc(observation);
+  }
+
+  recordInference(outcome: InferenceOutcome) {
+    this.inferenceOutcomes.inc({ outcome });
+  }
+
+  inferenceUnits(
+    stage: "reserved" | "settled" | "released" | "unconfirmed",
+    units: number
+  ) {
+    this.inferenceBudgetUnits.inc({ stage }, units);
   }
 
   observeDependency(

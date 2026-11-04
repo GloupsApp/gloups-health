@@ -350,6 +350,107 @@ export const zAppleHealthStatusView = z.union([
     })
 ]);
 
+export const zBriefRequest = z.object({
+    date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+    timeZone: z.string().min(1).max(100),
+    requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    contextRevision: z.string().regex(/^[a-f0-9]{64}$/)
+});
+
+export const zBriefView = z.union([
+    z.object({
+        requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).optional(),
+        state: z.enum([
+            'empty',
+            'disabled',
+            'permission_required',
+            'storage_required',
+            'outdated',
+            'pending',
+            'interrupted',
+            'failed',
+            'account_limit',
+            'global_limit'
+        ])
+    }),
+    z.object({
+        requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        contextRevision: z.string().regex(/^[a-f0-9]{64}$/),
+        permissionGeneration: z.int().gt(0).lte(9007199254740991),
+        state: z.literal('insufficient')
+    }),
+    z.object({
+        requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        contextRevision: z.string().regex(/^[a-f0-9]{64}$/),
+        permissionGeneration: z.int().gt(0).lte(9007199254740991),
+        action: z.literal('record_tomorrow_check_in').nullable(),
+        missing: z.array(z.enum([
+            'asleep',
+            'steps',
+            'meals',
+            'energy',
+            'mood'
+        ])).max(5),
+        observations: z.array(z.object({
+            basis: z.enum(['observation', 'derived']),
+            conflicting: z.boolean(),
+            coverage: z.enum([
+                'missing',
+                'partial',
+                'complete'
+            ]),
+            freshness: z.enum([
+                'fresh',
+                'stale',
+                'unknown',
+                'manual'
+            ]),
+            kind: z.enum([
+                'active_energy',
+                'asleep',
+                'energy',
+                'exercise',
+                'in_bed',
+                'meal_energy',
+                'meals',
+                'mood',
+                'steps',
+                'workouts'
+            ]),
+            sources: z.array(z.object({
+                importedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                measurement: z.object({
+                    unit: z.enum([
+                        'steps',
+                        'kcal',
+                        'minutes',
+                        'seconds'
+                    ]),
+                    value: z.number().gte(0)
+                }).nullable(),
+                observedFrom: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+                observedTo: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                reference: z.string().max(48),
+                source: z.string().min(1).max(255),
+                timeZone: z.string().min(1).max(100).nullable()
+            })).min(1).max(4),
+            truncated: z.boolean(),
+            unit: z.enum([
+                'seconds',
+                'steps',
+                'kcal',
+                'minutes',
+                'count',
+                'rating_out_of_five'
+            ]),
+            value: z.number().gte(0),
+            date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/)
+        })).min(1).max(10),
+        state: z.literal('ready')
+    })
+]);
+
 export const zCompanionCommand = z.union([
     z.object({
         expectedSettingsRevision: z.int().gte(0).lte(2147483647),
@@ -1957,6 +2058,23 @@ export const zGetDailyHistoryPath = z.object({
  * Policy-checked recent daily observations, newest first
  */
 export const zGetDailyHistoryResponse = zDailyHistory;
+
+export const zGenerateCompanionBriefBody = zBriefRequest;
+
+/**
+ * Synthetic brief or request state
+ */
+export const zGenerateCompanionBriefResponse = zBriefView;
+
+export const zGetCompanionBriefPath = z.object({
+    date: z.iso.date(),
+    timeZone: z.string()
+});
+
+/**
+ * Current synthetic brief or request state
+ */
+export const zGetCompanionBriefResponse = zBriefView;
 
 /**
  * Current companion settings

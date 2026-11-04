@@ -219,6 +219,88 @@ export const companionSharingDecision = pgTable(
   ]
 );
 
+export const companionInferenceControl = pgTable(
+  "companion_inference_control",
+  { paused: boolean().notNull(), singleton: boolean().primaryKey() },
+  (table) => [
+    check("companion_inference_control_singleton", sql`${table.singleton}`),
+  ]
+);
+
+export const companionInferenceBudget = pgTable(
+  "companion_inference_budget",
+  {
+    allocatedUnits: integer("allocated_units").notNull(),
+    singleton: boolean().primaryKey(),
+  },
+  (table) => [
+    check("companion_inference_budget_singleton", sql`${table.singleton}`),
+    check(
+      "companion_inference_allocated_nonnegative",
+      sql`${table.allocatedUnits} >= 0`
+    ),
+  ]
+);
+
+export const companionInferenceAttempt = pgTable(
+  "companion_inference_attempt",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    budgetDay: date("budget_day").notNull(),
+    contextRevision: text("context_revision").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    date: date().notNull(),
+    operation: text({
+      enum: ["brief", "follow_up", "weekly_review"],
+    }).notNull(),
+    permissionGeneration: integer("permission_generation").notNull(),
+    requestId: uuid("request_id").notNull(),
+    reservedUnits: integer("reserved_units").notNull(),
+    result: jsonb(),
+    settledUnits: integer("settled_units"),
+    state: text({
+      enum: ["pending", "completed", "failed", "retired", "disabled"],
+    }).notNull(),
+    timeZone: text("time_zone").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.requestId] }),
+    index("companion_inference_account_budget_idx").on(
+      table.accountId,
+      table.budgetDay
+    ),
+    index("companion_inference_account_selection_idx").on(
+      table.accountId,
+      table.operation,
+      table.date,
+      table.timeZone,
+      table.createdAt
+    ),
+    check(
+      "companion_inference_operation_valid",
+      sql`${table.operation} IN ('brief', 'follow_up', 'weekly_review')`
+    ),
+    check(
+      "companion_inference_revision_valid",
+      sql`${table.contextRevision} ~ '^[a-f0-9]{64}$' AND ${table.permissionGeneration} > 0`
+    ),
+    check(
+      "companion_inference_units_valid",
+      sql`${table.reservedUnits} > 0 AND ${table.settledUnits} BETWEEN 0 AND ${table.reservedUnits}`
+    ),
+    check(
+      "companion_inference_result_valid",
+      sql`
+      (${table.state} = 'completed' AND ${table.result} IS NOT NULL AND ${table.settledUnits} IS NOT NULL)
+      OR (${table.state} = 'pending' AND ${table.result} IS NULL AND ${table.settledUnits} IS NULL)
+      OR (${table.state} IN ('failed', 'retired', 'disabled') AND ${table.result} IS NULL)
+    `
+    ),
+  ]
+);
+
 export const companionCommandReceipt = pgTable(
   "companion_command_receipt",
   {

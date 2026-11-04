@@ -131,6 +131,30 @@ test("sharing can be declined, granted, and withdrawn independently of the diary
   await expect(reference).toBeVisible();
   await app.screenshot("synthetic-preview-sources");
   await screen.scrollUntilVisible(contextHeading, { direction: "up" });
+  await press("Generate synthetic brief");
+
+  const observation = screen
+    .getByText(`Meals · 5 · ${selection.date}`, { exact: true })
+    .first();
+
+  await screen.scrollUntilVisible(observation);
+  await expect(observation).toBeVisible();
+  await press("Show brief sources for meals");
+  await expect(button("Hide brief sources for meals")).toBeVisible();
+  await expect(reference).toBeVisible();
+  const brief = await companion.brief(selection);
+  assert.equal(brief.state, "ready");
+  expect(brief.contextRevision).toBe(preview.revision);
+  expect(brief.observations).toMatchObject([
+    {
+      date: selection.date,
+      kind: "meals",
+      truncated: true,
+      value: 5,
+    },
+  ]);
+  await app.screenshot("synthetic-brief-sources");
+  await screen.scrollUntilVisible(contextHeading, { direction: "up" });
   await tap("Back to data sharing");
   await expect(screen.getByTestId("sharing-heading")).toBeVisible();
   await press("Withdraw permission");

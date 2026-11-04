@@ -150,12 +150,25 @@ describe(
           "INSERT INTO companion_settings (account_id, decided_at, revision, storage_granted, wording_version) VALUES ('11111111-1111-4111-8111-111111111111', now(), 1, false, 'health-storage-v1')",
           database
         );
+        await apply("0016_synthetic_inference_budget.sql");
         expect(
           await fixture().sql(
             "SELECT revision FROM companion_settings",
             database
           )
         ).toBe("1");
+        expect(
+          await fixture().sql(
+            "SELECT allocated_units FROM companion_inference_budget",
+            database
+          )
+        ).toBe("0");
+        expect(
+          await fixture().sql(
+            "SELECT paused FROM companion_inference_control",
+            database
+          )
+        ).toBe("f");
       } finally {
         await fixture().sql(`DROP DATABASE IF EXISTS ${database}`);
       }

@@ -5,6 +5,7 @@ import {
   appleHealthMovementViewSchema,
   appleHealthSleepViewSchema,
   appleHealthStatusViewSchema,
+  briefViewSchema,
   companionCommandResultSchema,
   companionDayViewSchema,
   companionSettingsSchema,
@@ -21,6 +22,7 @@ import type {
   AppleHealthBatch,
   AppleHealthConnectionChange,
   AppleHealthDay,
+  BriefRequest,
   CompanionCommand,
 } from "@contracts/index";
 
@@ -29,11 +31,13 @@ import {
   applyCompanionCommand,
   changeAppleHealthConnection,
   changeCompanionSharing,
+  generateCompanionBrief,
   getAppleHealthConnection,
   getAppleHealthMovement,
   getAppleHealthSleep,
   getAppleHealthStatus,
   getCompanionCommand,
+  getCompanionBrief,
   getCompanionDay,
   getCompanionSettings,
   getCompanionSharing,
@@ -140,6 +144,18 @@ export const createCompanionClient = (
   }
 
   return {
+    async brief(selection: AppleHealthDay, signal?: AbortSignal) {
+      const result = await getCompanionBrief({
+        client,
+        headers: { Cookie: await cookie() },
+        path: selection,
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return briefViewSchema.parse(result.data);
+    },
     async changeSharing(body: SharingChange, signal?: AbortSignal) {
       const result = await changeCompanionSharing({
         body,
@@ -184,6 +200,18 @@ export const createCompanionClient = (
       checkCompanionError(result.error, result.response);
 
       return companionDayViewSchema.parse(result.data);
+    },
+    async generateBrief(body: BriefRequest, signal?: AbortSignal) {
+      const result = await generateCompanionBrief({
+        body,
+        client,
+        headers: { Cookie: await cookie() },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return briefViewSchema.parse(result.data);
     },
     async history(
       selection: Pick<DailyHistory, "date" | "period" | "timeZone">,

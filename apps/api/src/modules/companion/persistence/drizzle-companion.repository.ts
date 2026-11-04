@@ -6,7 +6,10 @@ import type {
   CompanionMutation,
   CompanionWriter,
 } from "@companion/application/ports/companion-writer.port";
-import type { Bounds } from "@companion/domain/apple-health-movement";
+import type {
+  Bounds,
+  HealthDay,
+} from "@companion/domain/apple-health-movement";
 import { initialSettings } from "@companion/domain/companion";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 import { CompanionError } from "@companion/domain/companion-error";
@@ -23,6 +26,7 @@ import type { Meal } from "@companion/domain/meal";
 import { ObservationTime } from "@companion/domain/observation-time";
 import { DrizzleAppleHealthStore } from "@companion/persistence/drizzle-apple-health.store";
 import { DrizzleCompanionSharingStore } from "@companion/persistence/drizzle-companion-sharing.store";
+import { DrizzleInferenceBudgetStore } from "@companion/persistence/drizzle-inference-budget.store";
 import { IDENTITY_DATABASE } from "@database/public";
 import type { Database, DatabaseTransaction } from "@database/public";
 import {
@@ -365,38 +369,74 @@ export class DrizzleCompanionRepository
     owner: AccountOwner,
     windows: readonly DailyWindow[]
   ): Promise<InferenceInputs> {
+    return this.locked(owner, (transaction) =>
+      DrizzleCompanionRepository.inferenceInputsIn(transaction, owner, windows)
+    );
+  }
+
+  brief(
+    owner: AccountOwner,
+    selection: HealthDay,
+    windows: readonly DailyWindow[]
+  ) {
     return this.locked(owner, async (transaction) => {
-      const sharing = new DrizzleCompanionSharingStore(
+      const attempts = new DrizzleInferenceBudgetStore(
         transaction,
         owner.accountId
       );
 
-      const permission = viewSharing(await sharing.decision());
+      const attempt = await attempts.latest(selection);
 
-      if (permission.state !== "granted") {
-        return { state: "permission_required" };
-      }
-
-      const settings = await DrizzleCompanionRepository.settingsIn(
-        transaction,
-        owner
-      );
-
-      if (settings.storage?.granted !== true) {
-        return { state: "storage_required" };
+      if (attempt === null) {
+        return null;
       }
 
       return {
-        days: await DrizzleCompanionRepository.dailyPeriodIn(
+        attempt,
+        inputs: await DrizzleCompanionRepository.inferenceInputsIn(
           transaction,
           owner,
-          windows,
-          settings
+          windows
         ),
-        permissionGeneration: permission.generation,
-        state: "allowed",
       };
     });
+  }
+
+  private static async inferenceInputsIn(
+    transaction: DatabaseTransaction,
+    owner: AccountOwner,
+    windows: readonly DailyWindow[]
+  ): Promise<InferenceInputs> {
+    const sharing = new DrizzleCompanionSharingStore(
+      transaction,
+      owner.accountId
+    );
+
+    const permission = viewSharing(await sharing.decision());
+
+    if (permission.state !== "granted") {
+      return { state: "permission_required" };
+    }
+
+    const settings = await DrizzleCompanionRepository.settingsIn(
+      transaction,
+      owner
+    );
+
+    if (settings.storage?.granted !== true) {
+      return { state: "storage_required" };
+    }
+
+    return {
+      days: await DrizzleCompanionRepository.dailyPeriodIn(
+        transaction,
+        owner,
+        windows,
+        settings
+      ),
+      permissionGeneration: permission.generation,
+      state: "allowed",
+    };
   }
 
   private static dailyPeriodIn(
@@ -542,11 +582,29 @@ export class DrizzleCompanionRepository
         owner.accountId
       );
 
+      const inference = new DrizzleInferenceBudgetStore(
+        transaction,
+        owner.accountId
+      );
+
       return operation({
         applyHealthRecords: (records, now) => store.apply(records, now),
         day: (date) =>
           DrizzleCompanionRepository.dayIn(transaction, owner, date),
         healthConnection: () => store.connection(),
+        inference: {
+          byRequest: inference.byRequest.bind(inference),
+          inputs: (windows) =>
+            DrizzleCompanionRepository.inferenceInputsIn(
+              transaction,
+              owner,
+              windows
+            ),
+          latest: inference.latest.bind(inference),
+          reserve: inference.reserve.bind(inference),
+          running: inference.running.bind(inference),
+          settle: inference.settle.bind(inference),
+        },
         meal: async (date, id) => {
           const [row] = await transaction
             .select()
