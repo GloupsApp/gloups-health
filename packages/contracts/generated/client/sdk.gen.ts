@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { ApplyCompanionCommandData, ApplyCompanionCommandErrors, ApplyCompanionCommandResponses, ChangeAppleHealthConnectionData, ChangeAppleHealthConnectionErrors, ChangeAppleHealthConnectionResponses, GetAppleHealthConnectionData, GetAppleHealthConnectionErrors, GetAppleHealthConnectionResponses, GetAppleHealthMovementData, GetAppleHealthMovementErrors, GetAppleHealthMovementResponses, GetAppleHealthSleepData, GetAppleHealthSleepErrors, GetAppleHealthSleepResponses, GetAppleHealthStatusData, GetAppleHealthStatusErrors, GetAppleHealthStatusResponses, GetCompanionCommandData, GetCompanionCommandErrors, GetCompanionCommandResponses, GetCompanionDayData, GetCompanionDayErrors, GetCompanionDayResponses, GetCompanionSettingsData, GetCompanionSettingsErrors, GetCompanionSettingsResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, GetMealDayData, GetMealDayErrors, GetMealDayResponses, RecordMobileTelemetryData, RecordMobileTelemetryErrors, RecordMobileTelemetryResponses, SyncAppleHealthData, SyncAppleHealthErrors, SyncAppleHealthResponses } from './types.gen.js';
-import { zApplyCompanionCommandBody, zApplyCompanionCommandResponse, zChangeAppleHealthConnectionBody, zChangeAppleHealthConnectionResponse, zGetAppleHealthConnectionResponse, zGetAppleHealthMovementPath, zGetAppleHealthMovementResponse, zGetAppleHealthSleepPath, zGetAppleHealthSleepResponse, zGetAppleHealthStatusResponse, zGetCompanionCommandPath, zGetCompanionCommandResponse, zGetCompanionDayPath, zGetCompanionDayResponse, zGetCompanionSettingsResponse, zGetCurrentAccountResponse, zGetMealDayPath, zGetMealDayResponse, zRecordMobileTelemetryBody, zRecordMobileTelemetryResponse, zSyncAppleHealthBody, zSyncAppleHealthResponse } from './zod.gen.js';
+import type { ApplyCompanionCommandData, ApplyCompanionCommandErrors, ApplyCompanionCommandResponses, ChangeAppleHealthConnectionData, ChangeAppleHealthConnectionErrors, ChangeAppleHealthConnectionResponses, GetAppleHealthConnectionData, GetAppleHealthConnectionErrors, GetAppleHealthConnectionResponses, GetAppleHealthMovementData, GetAppleHealthMovementErrors, GetAppleHealthMovementResponses, GetAppleHealthSleepData, GetAppleHealthSleepErrors, GetAppleHealthSleepResponses, GetAppleHealthStatusData, GetAppleHealthStatusErrors, GetAppleHealthStatusResponses, GetCompanionCommandData, GetCompanionCommandErrors, GetCompanionCommandResponses, GetCompanionDayData, GetCompanionDayErrors, GetCompanionDayResponses, GetCompanionSettingsData, GetCompanionSettingsErrors, GetCompanionSettingsResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, GetDailyContextData, GetDailyContextErrors, GetDailyContextResponses, GetMealDayData, GetMealDayErrors, GetMealDayResponses, RecordMobileTelemetryData, RecordMobileTelemetryErrors, RecordMobileTelemetryResponses, SyncAppleHealthData, SyncAppleHealthErrors, SyncAppleHealthResponses } from './types.gen.js';
+import { zApplyCompanionCommandBody, zApplyCompanionCommandResponse, zChangeAppleHealthConnectionBody, zChangeAppleHealthConnectionResponse, zGetAppleHealthConnectionResponse, zGetAppleHealthMovementPath, zGetAppleHealthMovementResponse, zGetAppleHealthSleepPath, zGetAppleHealthSleepResponse, zGetAppleHealthStatusResponse, zGetCompanionCommandPath, zGetCompanionCommandResponse, zGetCompanionDayPath, zGetCompanionDayResponse, zGetCompanionSettingsResponse, zGetCurrentAccountResponse, zGetDailyContextPath, zGetDailyContextResponse, zGetMealDayPath, zGetMealDayResponse, zRecordMobileTelemetryBody, zRecordMobileTelemetryResponse, zSyncAppleHealthBody, zSyncAppleHealthResponse } from './zod.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -174,6 +174,22 @@ export const getCompanionDay = <ThrowOnError extends boolean = false>(options: O
             type: 'apiKey'
         }],
     url: '/api/companion/days/{date}',
+    ...options
+});
+
+export const getDailyContext = <ThrowOnError extends boolean = false>(options: Options<GetDailyContextData, ThrowOnError>): RequestResult<GetDailyContextResponses, GetDailyContextErrors, ThrowOnError> => (options.client ?? client).get<GetDailyContextResponses, GetDailyContextErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetDailyContextPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetDailyContextResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'gloups.session_token',
+            type: 'apiKey'
+        }],
+    url: '/api/companion/days/{date}/context/{timeZone}',
     ...options
 });
 

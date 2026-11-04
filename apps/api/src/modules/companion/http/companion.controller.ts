@@ -1,4 +1,8 @@
-import { AccountAdmissionGuard, accountOwner } from "@accounts/public";
+import {
+  AccountAdmissionGuard,
+  accountOwner,
+  ExistingAccountOnly,
+} from "@accounts/public";
 import type { AccountRequest } from "@accounts/public";
 import {
   ApiAccountAccess,
@@ -10,17 +14,22 @@ import { ApplyCompanionCommand } from "@companion/application/commands/apply-com
 import { GetCompanionCommandQuery } from "@companion/application/queries/get-companion-command.query";
 import { GetCompanionDayQuery } from "@companion/application/queries/get-companion-day.query";
 import { GetCompanionSettingsQuery } from "@companion/application/queries/get-companion-settings.query";
+import { GetDailyContextQuery } from "@companion/application/queries/get-daily-context.query";
 import { GetMealDayQuery } from "@companion/application/queries/get-meal-day.query";
+import { LOCAL_APPLE_HEALTH_IMPORTS } from "@companion/http/apple-health.controller";
 import { readCompanionCommand } from "@companion/http/companion-json";
 import {
+  appleHealthDaySchema,
   companionCommandParamsSchema,
   companionCommandResultSchema,
   companionDayParamsSchema,
   companionDayViewSchema,
   companionSettingsSchema,
+  dailyContextSchema,
   mealDayViewSchema,
 } from "@gloups/contracts";
 import type {
+  AppleHealthDay,
   CompanionCommandParams,
   CompanionDayParams,
 } from "@gloups/contracts";
@@ -48,12 +57,15 @@ import {
 export class CompanionController {
   private readonly commands: CommandBus;
   private readonly queries: QueryBus;
+  private readonly appleHealthEnabled: boolean;
   constructor(
     @Inject(CommandBus) commands: CommandBus,
-    @Inject(QueryBus) queries: QueryBus
+    @Inject(QueryBus) queries: QueryBus,
+    @Inject(LOCAL_APPLE_HEALTH_IMPORTS) appleHealthEnabled: boolean
   ) {
     this.commands = commands;
     this.queries = queries;
+    this.appleHealthEnabled = appleHealthEnabled;
   }
   @Get("settings")
   @ApiContractOperation({ operationId: "getCompanionSettings" })
@@ -83,6 +95,30 @@ export class CompanionController {
       new GetCompanionDayQuery(accountOwner(request), params.date)
     );
   }
+  @Get("days/:date/context/:timeZone")
+  @ExistingAccountOnly()
+  @ApiContractOperation({ operationId: "getDailyContext" })
+  @ApiParam({ name: "date", schema: { format: "date", type: "string" } })
+  @ApiParam({ name: "timeZone", schema: { type: "string" } })
+  @ApiOkResponse({
+    description: "Policy-checked daily facts and source records",
+    schema: apiSchemaRef("DailyContext"),
+  })
+  @ApiErrorResponses(404)
+  @SerializeOptions({ schema: dailyContextSchema })
+  context(
+    @Req() request: AccountRequest,
+    @Param({ schema: appleHealthDaySchema }) selection: AppleHealthDay
+  ) {
+    return this.queries.execute(
+      new GetDailyContextQuery(
+        accountOwner(request),
+        selection,
+        this.appleHealthEnabled
+      )
+    );
+  }
+
   @Get("days/:date/meals")
   @ApiContractOperation({ operationId: "getMealDay" })
   @ApiParam({ name: "date", schema: { format: "date", type: "string" } })

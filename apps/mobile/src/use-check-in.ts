@@ -11,7 +11,8 @@ const currentInstant = () => new Date();
 
 export const useCheckIn = (
   selection: DaySelection,
-  onAuthenticationRequired: () => void
+  onAuthenticationRequired: () => void,
+  onChanged: () => void
 ) => {
   const store = useMemo(
     () =>
@@ -20,9 +21,10 @@ export const useCheckIn = (
         newRequestId: randomUUID,
         now: currentInstant,
         onAuthenticationRequired,
+        onChanged,
         selection,
       }),
-    [onAuthenticationRequired, selection]
+    [onAuthenticationRequired, onChanged, selection]
   );
 
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);

@@ -510,12 +510,20 @@ export const MealSection = ({
   accountId,
   selection,
   onAuthenticationRequired,
+  onChanged,
 }: {
   selection: DaySelection;
   accountId: string;
   onAuthenticationRequired: () => void;
+  onChanged: () => void;
 }) => {
-  const diary = useMealDay(accountId, selection.date, onAuthenticationRequired);
+  const diary = useMealDay(
+    accountId,
+    selection.date,
+    onAuthenticationRequired,
+    onChanged
+  );
+
   const [editor, setEditor] = useState<{ meal: Meal | null } | null>(null);
   const theme = gloupsThemes[useColorScheme() ?? "light"];
   const { loadFailed, pending, view } = diary;

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { appleHealthDaySchema } from "./apple-health";
+import { dailyHealthSchema } from "./daily-health";
 import {
   mealNutritionSchema,
   mealNutritionSummarySchema,
@@ -286,6 +288,22 @@ export const companionDayViewSchema = z.strictObject({
   day: companionDaySchema,
   settings: companionSettingsSchema,
 });
+
+const dailyContextBase = appleHealthDaySchema.extend({
+  revision: z.string().regex(/^[a-f0-9]{64}$/u),
+});
+
+export const dailyContextSchema = z.discriminatedUnion("state", [
+  dailyContextBase.extend({ state: z.literal("storage_required") }),
+  dailyContextBase.extend({
+    checkIn: companionDaySchema,
+    health: dailyHealthSchema,
+    mealDay: mealDaySchema,
+    state: z.literal("ready"),
+  }),
+]);
+
+export type DailyContext = z.infer<typeof dailyContextSchema>;
 
 export type CompanionSettings = z.infer<typeof companionSettingsSchema>;
 

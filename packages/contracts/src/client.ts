@@ -8,6 +8,7 @@ import {
   companionCommandResultSchema,
   companionDayViewSchema,
   companionSettingsSchema,
+  dailyContextSchema,
   mealDayViewSchema,
 } from "@contracts/index";
 import type {
@@ -30,6 +31,7 @@ import {
   getCompanionDay,
   getCompanionSettings,
   getCurrentAccount,
+  getDailyContext,
   getMealDay,
   syncAppleHealth,
 } from "../generated/dist/sdk.gen";
@@ -129,6 +131,18 @@ export const createCompanionClient = (
   }
 
   return {
+    async daily(selection: AppleHealthDay, signal?: AbortSignal) {
+      const result = await getDailyContext({
+        client,
+        headers: { Cookie: await cookie() },
+        path: selection,
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return dailyContextSchema.parse(result.data);
+    },
     async day(date: string, signal?: AbortSignal) {
       const result = await getCompanionDay({
         client,

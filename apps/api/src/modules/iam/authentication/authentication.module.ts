@@ -1,4 +1,5 @@
 import { ApiConfigModule } from "@api/api-config.module";
+import { IdentitySessionReader } from "@authentication/identity-session-reader.port";
 import { IdentitySessions } from "@authentication/identity-sessions.port";
 import { BetterAuthHttp } from "@authentication/integrations/better-auth/auth-http";
 import { BetterAuthService } from "@authentication/integrations/better-auth/better-auth.service";
@@ -15,10 +16,11 @@ import type { MiddlewareConsumer, NestModule } from "@nestjs/common";
 import { ObservabilityModule } from "@observability/public";
 
 @Module({
-  exports: [IdentitySessions],
+  exports: [IdentitySessions, IdentitySessionReader],
   imports: [ApiConfigModule, ObservabilityModule],
   providers: [
     { provide: IdentitySessions, useExisting: BetterAuthSessions },
+    { provide: IdentitySessionReader, useExisting: BetterAuthSessions },
     { provide: PROVIDER_KEYS, useFactory: createProviderKeys },
     BetterAuthHttp,
     BetterAuthService,

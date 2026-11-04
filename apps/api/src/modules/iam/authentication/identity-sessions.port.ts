@@ -1,9 +1,4 @@
-export interface VerifiedIdentity {
-  readonly id: string;
-  readonly email: string;
-  readonly name: string;
-  readonly emailVerified: boolean;
-}
+import type { VerifiedIdentity } from "@authentication/identity-session-reader.port";
 
 /** Framework-independent session contract, also used as the Nest provider token. */
 export abstract class IdentitySessions {

@@ -196,7 +196,12 @@ export class BetterAuthService implements OnModuleInit {
     return this.engine.handler(request);
   }
 
-  getSession(headers: Headers) {
-    return this.engine.api.getSession({ headers });
+  getSession(headers: Headers, renew: boolean) {
+    return renew
+      ? this.engine.api.getSession({ headers })
+      : this.engine.api.getSession({
+          headers,
+          query: { disableRefresh: true },
+        });
   }
 }

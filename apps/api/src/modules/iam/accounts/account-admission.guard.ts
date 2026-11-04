@@ -1,17 +1,25 @@
 import { AccountAccessError } from "@accounts/account-access-error";
 import type { AdmittedAccount } from "@accounts/admitted-account";
 import { ResolveAccountCommand } from "@accounts/commands/resolve-account.command";
+import { GetExistingAccountQuery } from "@accounts/queries/get-existing-account.query";
 import type { VerifiedIdentity } from "@authentication/public";
 import { accountQuerySchema } from "@gloups/contracts";
 import {
   BadRequestException,
   Inject,
   Injectable,
+  SetMetadata,
   StandardSchemaValidationPipe,
 } from "@nestjs/common";
 import type { CanActivate, ExecutionContext } from "@nestjs/common";
-import { CommandBus } from "@nestjs/cqrs";
+import { Reflector } from "@nestjs/core";
+import { CommandBus, QueryBus } from "@nestjs/cqrs";
 import type { NodeRequest } from "@nestjs/platform-node";
+
+const EXISTING_ACCOUNT_ONLY = Symbol("EXISTING_ACCOUNT_ONLY");
+
+export const ExistingAccountOnly = () =>
+  SetMetadata(EXISTING_ACCOUNT_ONLY, true);
 
 const ADMITTED_ACCOUNT = Symbol("ADMITTED_ACCOUNT");
 
@@ -38,13 +46,19 @@ export const accountOwner = (request: AccountRequest) =>
 @Injectable()
 export class AccountAdmissionGuard implements CanActivate {
   private readonly commands: CommandBus;
+  private readonly queries: QueryBus;
+  private readonly reflector: Reflector;
   private readonly validation: StandardSchemaValidationPipe;
   constructor(
     @Inject(CommandBus) commands: CommandBus,
+    @Inject(QueryBus) queries: QueryBus,
+    @Inject(Reflector) reflector: Reflector,
     @Inject(StandardSchemaValidationPipe)
     validation: StandardSchemaValidationPipe
   ) {
     this.commands = commands;
+    this.queries = queries;
+    this.reflector = reflector;
     this.validation = validation;
   }
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -65,9 +79,16 @@ export class AccountAdmissionGuard implements CanActivate {
       schema: accountQuerySchema,
       type: "query",
     });
-    request[ADMITTED_ACCOUNT] = await this.commands.execute(
-      new ResolveAccountCommand(request.headers.cookie ?? "")
+    const proof = request.headers.cookie ?? "";
+
+    const existingOnly = this.reflector.get<boolean>(
+      EXISTING_ACCOUNT_ONLY,
+      context.getHandler()
     );
+
+    request[ADMITTED_ACCOUNT] = existingOnly
+      ? await this.queries.execute(new GetExistingAccountQuery(proof))
+      : await this.commands.execute(new ResolveAccountCommand(proof));
 
     return true;
   }

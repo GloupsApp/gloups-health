@@ -586,6 +586,397 @@ export type CompanionSettings = {
     } | null;
 };
 
+export type DailyContext = {
+    date: string;
+    timeZone: string;
+    revision: string;
+    state: 'storage_required';
+} | {
+    date: string;
+    timeZone: string;
+    revision: string;
+    checkIn: {
+        date: string;
+        revision: number;
+        state: 'empty';
+    } | {
+        date: string;
+        retained: boolean;
+        revision: number;
+        state: 'restricted';
+    } | {
+        checkIn: {
+            energy: 1 | 2 | 3 | 4 | 5;
+            mood: 1 | 2 | 3 | 4 | 5;
+            note?: string;
+            observedAt: string;
+            timeZone: string;
+            recordedAt: string;
+            updatedAt: string;
+        };
+        date: string;
+        revision: number;
+        state: 'recorded';
+    };
+    health: {
+        state: 'unavailable';
+    } | {
+        movement: {
+            activeEnergy: {
+                coverage: 'missing' | 'partial' | 'complete';
+                evidence: Array<{
+                    conflict: boolean;
+                    creditedMilliseconds: number;
+                    importedAt: string | null;
+                    sample: {
+                        endsAt: string;
+                        id: string;
+                        recordedAt: string | null;
+                        source: {
+                            id: string;
+                            name: string;
+                            productType: string | null;
+                        };
+                        startsAt: string;
+                        timeZone: string | null;
+                        value: number;
+                        kind: 'steps';
+                        unit: 'count';
+                    } | {
+                        endsAt: string;
+                        id: string;
+                        recordedAt: string | null;
+                        source: {
+                            id: string;
+                            name: string;
+                            productType: string | null;
+                        };
+                        startsAt: string;
+                        timeZone: string | null;
+                        value: number;
+                        kind: 'active_energy';
+                        unit: 'kcal';
+                    } | {
+                        endsAt: string;
+                        id: string;
+                        recordedAt: string | null;
+                        source: {
+                            id: string;
+                            name: string;
+                            productType: string | null;
+                        };
+                        startsAt: string;
+                        timeZone: string | null;
+                        value: number;
+                        kind: 'exercise';
+                        unit: 'minutes';
+                    };
+                }>;
+                freshness: {
+                    state: 'unknown';
+                } | {
+                    importedAt: string;
+                    state: 'fresh';
+                } | {
+                    importedAt: string;
+                    state: 'stale';
+                };
+                value: number | null;
+            };
+            exercise: {
+                coverage: 'missing' | 'partial' | 'complete';
+                evidence: Array<{
+                    conflict: boolean;
+                    creditedMilliseconds: number;
+                    importedAt: string | null;
+                    sample: {
+                        endsAt: string;
+                        id: string;
+                        recordedAt: string | null;
+                        source: {
+                            id: string;
+                            name: string;
+                            productType: string | null;
+                        };
+                        startsAt: string;
+                        timeZone: string | null;
+                        value: number;
+                        kind: 'steps';
+                        unit: 'count';
+                    } | {
+                        endsAt: string;
+                        id: string;
+                        recordedAt: string | null;
+                        source: {
+                            id: string;
+                            name: string;
+                            productType: string | null;
+                        };
+                        startsAt: string;
+                        timeZone: string | null;
+                        value: number;
+                        kind: 'active_energy';
+                        unit: 'kcal';
+                    } | {
+                        endsAt: string;
+                        id: string;
+                        recordedAt: string | null;
+                        source: {
+                            id: string;
+                            name: string;
+                            productType: string | null;
+                        };
+                        startsAt: string;
+                        timeZone: string | null;
+                        value: number;
+                        kind: 'exercise';
+                        unit: 'minutes';
+                    };
+                }>;
+                freshness: {
+                    state: 'unknown';
+                } | {
+                    importedAt: string;
+                    state: 'fresh';
+                } | {
+                    importedAt: string;
+                    state: 'stale';
+                };
+                value: number | null;
+            };
+            steps: {
+                coverage: 'missing' | 'partial' | 'complete';
+                evidence: Array<{
+                    conflict: boolean;
+                    creditedMilliseconds: number;
+                    importedAt: string | null;
+                    sample: {
+                        endsAt: string;
+                        id: string;
+                        recordedAt: string | null;
+                        source: {
+                            id: string;
+                            name: string;
+                            productType: string | null;
+                        };
+                        startsAt: string;
+                        timeZone: string | null;
+                        value: number;
+                        kind: 'steps';
+                        unit: 'count';
+                    } | {
+                        endsAt: string;
+                        id: string;
+                        recordedAt: string | null;
+                        source: {
+                            id: string;
+                            name: string;
+                            productType: string | null;
+                        };
+                        startsAt: string;
+                        timeZone: string | null;
+                        value: number;
+                        kind: 'active_energy';
+                        unit: 'kcal';
+                    } | {
+                        endsAt: string;
+                        id: string;
+                        recordedAt: string | null;
+                        source: {
+                            id: string;
+                            name: string;
+                            productType: string | null;
+                        };
+                        startsAt: string;
+                        timeZone: string | null;
+                        value: number;
+                        kind: 'exercise';
+                        unit: 'minutes';
+                    };
+                }>;
+                freshness: {
+                    state: 'unknown';
+                } | {
+                    importedAt: string;
+                    state: 'fresh';
+                } | {
+                    importedAt: string;
+                    state: 'stale';
+                };
+                value: number | null;
+            };
+        };
+        sleep: {
+            conflicting: boolean;
+            coverage: 'missing' | 'partial' | 'complete';
+            evidence: Array<{
+                contributed: boolean;
+                importedAt: string | null;
+                sample: {
+                    endsAt: string;
+                    id: string;
+                    recordedAt: string | null;
+                    source: {
+                        id: string;
+                        name: string;
+                        productType: string | null;
+                    };
+                    startsAt: string;
+                    timeZone: string | null;
+                    stage: 'in_bed' | 'awake' | 'asleep' | 'core' | 'deep' | 'rem' | 'unknown';
+                };
+            }>;
+            freshness: {
+                state: 'unknown';
+            } | {
+                importedAt: string;
+                state: 'fresh';
+            } | {
+                importedAt: string;
+                state: 'stale';
+            };
+            night: {
+                asleepSeconds: number | null;
+                date: string;
+                inBedSeconds: number | null;
+                source: {
+                    id: string;
+                    name: string;
+                    productType: string | null;
+                };
+                timeZone: string;
+            } | null;
+        };
+        state: 'available';
+        workouts: {
+            coverage: 'missing' | 'partial' | 'complete';
+            freshness: {
+                state: 'unknown';
+            } | {
+                importedAt: string;
+                state: 'fresh';
+            } | {
+                importedAt: string;
+                state: 'stale';
+            };
+            records: Array<{
+                importedAt: string | null;
+                sample: {
+                    endsAt: string;
+                    id: string;
+                    recordedAt: string | null;
+                    source: {
+                        id: string;
+                        name: string;
+                        productType: string | null;
+                    };
+                    startsAt: string;
+                    timeZone: string | null;
+                    activity: 'cycling' | 'hiking' | 'other' | 'running' | 'strength' | 'swimming' | 'walking' | 'yoga';
+                    distanceMeters: number | null;
+                    energyKcal: number | null;
+                    originalType: number;
+                };
+            }>;
+            truncated: boolean;
+        };
+    };
+    mealDay: {
+        date: string;
+        meals: Array<{
+            consumedAt: string;
+            details: string | null;
+            name: string;
+            nutrition?: {
+                basis: 'whole_meal';
+                portion: {
+                    amount: number;
+                    unit: 'serving' | 'g' | 'ml';
+                } | null;
+                values: {
+                    carbohydrateGrams: number | null;
+                    energyKcal: number | null;
+                    fatGrams: number | null;
+                    proteinGrams: number | null;
+                };
+            } | {
+                basis: 'per_portion';
+                labelAmount: number;
+                portion: {
+                    amount: number;
+                    unit: 'serving' | 'g' | 'ml';
+                };
+                values: {
+                    carbohydrateGrams: number | null;
+                    energyKcal: number | null;
+                    fatGrams: number | null;
+                    proteinGrams: number | null;
+                };
+            };
+            timeZone: string;
+            id: string;
+            recordedAt: string;
+            revision: number;
+            source: 'manual';
+            updatedAt: string;
+        }>;
+        nutrition?: {
+            contributions: Array<{
+                mealId: string;
+                values: {
+                    carbohydrateGrams: number | null;
+                    energyKcal: number | null;
+                    fatGrams: number | null;
+                    proteinGrams: number | null;
+                };
+            }>;
+            totals: {
+                carbohydrateGrams: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+                energyKcal: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+                fatGrams: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+                proteinGrams: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+            };
+        };
+    };
+    state: 'ready';
+};
+
 export type MealDayView = {
     mealDay: {
         date: string;
@@ -1092,6 +1483,50 @@ export type GetCompanionDayResponses = {
 };
 
 export type GetCompanionDayResponse = GetCompanionDayResponses[keyof GetCompanionDayResponses];
+
+export type GetDailyContextData = {
+    body?: never;
+    path: {
+        date: string;
+        timeZone: string;
+    };
+    query?: never;
+    url: '/api/companion/days/{date}/context/{timeZone}';
+};
+
+export type GetDailyContextErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetDailyContextError = GetDailyContextErrors[keyof GetDailyContextErrors];
+
+export type GetDailyContextResponses = {
+    /**
+     * Policy-checked daily facts and source records
+     */
+    200: DailyContext;
+};
+
+export type GetDailyContextResponse = GetDailyContextResponses[keyof GetDailyContextResponses];
 
 export type GetMealDayData = {
     body?: never;

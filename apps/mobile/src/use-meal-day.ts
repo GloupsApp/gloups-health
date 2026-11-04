@@ -1,37 +1,24 @@
 import type { CompanionCommand, MealDayView } from "@gloups/contracts";
-import {
-  AccountApiError,
-  createCompanionClient,
-} from "@gloups/contracts/client";
+import { AccountApiError } from "@gloups/contracts/client";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { AppState } from "react-native";
 
-import {
-  apiUrl,
-  captureAccountSession,
-  SessionRetiredError,
-} from "./auth-client";
-import { observedFetch } from "./telemetry";
+import { SessionRetiredError } from "./auth-client";
+import { openCompanionSession } from "./companion-client";
 
 type MealCommand = Extract<CompanionCommand, { kind: `${string}_meal` }>;
-
-const mealSession = async (accountId: string, signal: AbortSignal) => {
-  const assertCurrent = await captureAccountSession(accountId, signal);
-
-  const client = createCompanionClient(apiUrl, assertCurrent, {
-    fetch: observedFetch,
-  });
-
-  return { assertCurrent, client };
-};
 
 const readMealDay = async (
   accountId: string,
   date: string,
   signal: AbortSignal
 ) => {
-  const { assertCurrent, client } = await mealSession(accountId, signal);
+  const { assertCurrent, client } = await openCompanionSession(
+    accountId,
+    signal
+  );
+
   const next = await client.meals(date, signal);
   await assertCurrent();
 
@@ -48,7 +35,11 @@ const submitMeal = async (
   command: MealCommand,
   signal: AbortSignal
 ) => {
-  const { assertCurrent, client } = await mealSession(accountId, signal);
+  const { assertCurrent, client } = await openCompanionSession(
+    accountId,
+    signal
+  );
+
   const result = await client.submit(command, signal);
   await assertCurrent();
 
@@ -67,7 +58,8 @@ const authenticationRequired = (failure: Error) =>
 export const useMealDay = (
   accountId: string,
   date: string,
-  onAuthenticationRequired: () => void
+  onAuthenticationRequired: () => void,
+  onChanged: () => void
 ) => {
   const lifetime = useRef<AbortController | null>(null);
   const inFlight = useRef(false);
@@ -169,6 +161,7 @@ export const useMealDay = (
       if (!signal.aborted) {
         setView(next);
         setPending(null);
+        onChanged();
         saved = true;
       }
     } catch (error_) {

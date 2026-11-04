@@ -343,8 +343,10 @@ test("movement and workouts preserve measurements and ownership across replay an
     expect(afterEmpty.lastImportedAt).toBe(imported.lastImportedAt);
 
     expect(
-      await harness.sql("SELECT count(*) FROM apple_health_movement")
-    ).toBe("2");
+      await harness.sql(
+        "SELECT count(*) || ':' || count(imported_at) FROM apple_health_movement"
+      )
+    ).toBe("2:2");
 
     const nextDate = new Date(
       Date.parse(`${date}T00:00:00Z`) + 24 * 60 * 60 * 1000
@@ -427,6 +429,11 @@ test("movement and workouts preserve measurements and ownership across replay an
 
     assert.equal(withWorkout.state, "ready");
     expect(withWorkout.workouts).toEqual([workout, measuredWorkout]);
+    expect(
+      await harness.sql(
+        "SELECT count(*) || ':' || count(imported_at) FROM apple_health_workout"
+      )
+    ).toBe("2:2");
     expect(withWorkout.steps?.value).toBe(220);
     expect(withWorkout.activeEnergy?.value).toBe(25);
 
@@ -761,6 +768,242 @@ test("Apple Health cursor commits with changes and retired connections cannot re
     expect(harness.diagnostics()).not.toContain("recovered-cursor");
     expect(harness.diagnostics()).not.toContain("test.watch");
     expect(harness.diagnostics()).not.toContain(deviceId);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("a daily snapshot composes the admitted account's dated records and tracks cross-midnight corrections", async () => {
+  const harness = await startHarness({ localAppleHealthImports: true });
+
+  try {
+    const ownerCookie = await register(harness, "Synthetic daily context");
+    const owner = () => Promise.resolve(ownerCookie);
+    const companion = createCompanionClient(harness.url, owner);
+    const apple = createAppleHealthClient(harness.url, owner);
+    const { signal } = new AbortController();
+    const instant = new Date();
+    instant.setUTCDate(instant.getUTCDate() - 2);
+    const date = instant.toISOString().slice(0, 10);
+    instant.setUTCDate(instant.getUTCDate() + 1);
+    const nextDate = instant.toISOString().slice(0, 10);
+    const timeZone = "Etc/UTC";
+    const selection = { date, timeZone };
+    const nextSelection = { date: nextDate, timeZone };
+
+    await assert.rejects(companion.daily(selection), { code: "AUTH_REQUIRED" });
+    expect(await harness.sql("SELECT count(*) FROM gloups_account")).toBe("0");
+
+    await companion.submit(policy(true, 0));
+    const connection = await connectionFixture(apple, signal);
+
+    const watch = {
+      id: "fixture.watch",
+      name: "Synthetic watch",
+      productType: "Watch",
+    };
+
+    const phone = {
+      id: "fixture.phone",
+      name: "Synthetic phone",
+      productType: "Phone",
+    };
+
+    const observation = {
+      id: randomUUID(),
+      recordedAt: null,
+      source: watch,
+      timeZone,
+    };
+
+    const sleep = {
+      ...observation,
+      endsAt: `${date}T08:00:00Z`,
+      stage: "asleep",
+      startsAt: `${date}T01:00:00Z`,
+    } as const;
+
+    await apple.sync(
+      { ...connection, added: [sleep], anchor: "daily-sleep", stream: "sleep" },
+      signal
+    );
+
+    const phoneSteps = {
+      ...observation,
+      endsAt: `${nextDate}T00:30:00Z`,
+      id: randomUUID(),
+      kind: "steps",
+      source: phone,
+      startsAt: `${date}T23:30:00Z`,
+      unit: "count",
+      value: 60,
+    } as const;
+
+    const watchSteps = {
+      ...phoneSteps,
+      endsAt: `${nextDate}T00:15:00Z`,
+      id: randomUUID(),
+      source: watch,
+      startsAt: `${date}T23:45:00Z`,
+    };
+
+    await apple.sync(
+      {
+        ...connection,
+        added: [phoneSteps, watchSteps],
+        anchor: "daily-steps",
+        stream: "steps",
+      },
+      signal
+    );
+
+    const workout = {
+      ...observation,
+      activity: "running",
+      distanceMeters: null,
+      endsAt: `${date}T17:30:00Z`,
+      energyKcal: null,
+      id: randomUUID(),
+      originalType: 37,
+      startsAt: `${date}T17:00:00Z`,
+    } as const;
+
+    await apple.sync(
+      {
+        ...connection,
+        added: [workout],
+        anchor: "daily-workout",
+        stream: "workout",
+      },
+      signal
+    );
+
+    const exercise = {
+      ...observation,
+      endsAt: workout.endsAt,
+      id: randomUUID(),
+      kind: "exercise",
+      startsAt: workout.startsAt,
+      unit: "minutes",
+      value: 0,
+    } as const;
+
+    await apple.sync(
+      {
+        ...connection,
+        added: [exercise],
+        anchor: "daily-exercise",
+        stream: "exercise",
+      },
+      signal
+    );
+
+    await companion.submit({
+      calendarDate: date,
+      energy: 4,
+      expectedDayRevision: 0,
+      expectedSettingsRevision: 1,
+      kind: "create_check_in",
+      mood: 3,
+      observedAt: `${date}T17:00:00Z`,
+      requestId: randomUUID(),
+      timeZone,
+    });
+    await companion.submit({
+      calendarDate: date,
+      consumedAt: `${date}T17:00:00Z`,
+      details: null,
+      expectedSettingsRevision: 1,
+      kind: "create_meal",
+      name: "Synthetic daily meal",
+      requestId: randomUUID(),
+      timeZone,
+    });
+
+    const context = await companion.daily(selection);
+    const next = await companion.daily(nextSelection);
+    assert.equal(context.state, "ready");
+    assert.equal(context.health.state, "available");
+    assert.equal(next.state, "ready");
+    assert.equal(next.health.state, "available");
+    const existingDay = await companion.day(date);
+    const existingMeals = await companion.meals(date);
+    const existingSleep = await apple.sleep(timeZone, signal);
+    const existingMovement = await apple.movement(selection, signal);
+    assert.equal(existingSleep.state, "ready");
+    assert.equal(existingMovement.state, "ready");
+    expect(context.checkIn).toEqual(existingDay.day);
+    expect(context.mealDay).toEqual(existingMeals.mealDay);
+    expect(context.health.sleep.night).toEqual(existingSleep.night);
+    expect(context.health.movement.steps.value).toBe(
+      existingMovement.steps?.value ?? null
+    );
+    expect(context.health.movement.steps.value).toBe(45);
+    expect(next.health.movement.steps.value).toBe(45);
+    expect(context.health.movement.exercise.value).toBe(0);
+    expect(context.health.movement.activeEnergy.coverage).toBe("missing");
+    expect(
+      context.health.movement.steps.evidence.map(({ conflict }) => conflict)
+    ).toEqual([true, true]);
+    expect(
+      context.health.movement.steps.evidence.map(
+        ({ creditedMilliseconds }) => creditedMilliseconds
+      )
+    ).toEqual([900_000, 900_000]);
+    expect(context.health.workouts.records.map(({ sample }) => sample)).toEqual(
+      existingMovement.workouts
+    );
+    const [workoutRecord] = context.health.workouts.records;
+    assert.ok(workoutRecord?.importedAt);
+    expect((await companion.daily(selection)).revision).toBe(context.revision);
+
+    await apple.sync(
+      {
+        ...connection,
+        added: [],
+        anchor: "daily-step-correction",
+        expectedRevision: 1,
+        removed: [watchSteps.id],
+        stream: "steps",
+      },
+      signal
+    );
+    const corrected = await companion.daily(selection);
+    const correctedNext = await companion.daily(nextSelection);
+    assert.equal(corrected.state, "ready");
+    assert.equal(corrected.health.state, "available");
+    assert.equal(correctedNext.state, "ready");
+    assert.equal(correctedNext.health.state, "available");
+    expect(corrected.health.movement.steps.value).toBe(30);
+    expect(correctedNext.health.movement.steps.value).toBe(30);
+    assert.notEqual(corrected.revision, context.revision);
+    assert.notEqual(correctedNext.revision, next.revision);
+
+    const otherCookie = await register(
+      harness,
+      "Different synthetic daily account"
+    );
+
+    const other = createCompanionClient(harness.url, () =>
+      Promise.resolve(otherCookie)
+    );
+
+    await other.submit(policy(true, 0));
+    const isolated = await other.daily(selection);
+    assert.equal(isolated.state, "ready");
+    assert.equal(isolated.health.state, "available");
+    expect(isolated.checkIn.state).toBe("empty");
+    expect(isolated.mealDay.meals).toEqual([]);
+    expect(isolated.health.sleep.night).toBeNull();
+    expect(isolated.health.movement.steps.value).toBeNull();
+    expect(isolated.health.workouts.records).toEqual([]);
+
+    await companion.submit(policy(false, 1));
+    const restricted = await companion.daily(selection);
+    assert.equal(restricted.state, "storage_required");
+    expect(restricted).not.toHaveProperty("mealDay");
+    expect(restricted).not.toHaveProperty("health");
+    assert.doesNotMatch(harness.diagnostics(), /Synthetic daily meal/u);
   } finally {
     await harness.close();
   }

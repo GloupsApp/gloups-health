@@ -1123,13 +1123,15 @@ const editorStatuses = {
 export const CheckInSection = ({
   selection,
   onAuthenticationRequired,
+  onChanged,
   today,
 }: {
   selection: DaySelection;
   onAuthenticationRequired: () => void;
+  onChanged: () => void;
   today: DaySelection;
 }) => {
-  const checkIn = useCheckIn(selection, onAuthenticationRequired);
+  const checkIn = useCheckIn(selection, onAuthenticationRequired, onChanged);
   const { state } = checkIn;
   const colorScheme = useColorScheme() ?? "light";
   const styles = appearanceStyles[colorScheme];

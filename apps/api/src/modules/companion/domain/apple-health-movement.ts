@@ -95,13 +95,21 @@ const selectSample = (active: ReadonlySet<ActiveSample>) => {
   return selected;
 };
 
+interface MovementCalculation {
+  readonly measurement: MovementTotal | null;
+  readonly credited: ReadonlyMap<string, number>;
+  readonly conflicts: ReadonlySet<string>;
+}
+
 const total = (
   samples: MovementSample[],
   bounds: Bounds
-): MovementTotal | null => {
+): MovementCalculation => {
   const boundaries = sampleBoundaries(samples, bounds);
   const active = new Set<ActiveSample>();
   const sources = new Map<string, HealthSource>();
+  const credited = new Map<string, number>();
+  const conflicts = new Set<string>();
   let previous = bounds.start;
   let value = 0;
 
@@ -110,9 +118,20 @@ const total = (
       const best = selectSample(active);
 
       if (best) {
-        value +=
-          best.sample.value * ((boundary.time - previous) / best.duration);
-        sources.set(sourceKey(best.sample.source), best.sample.source);
+        const elapsed = boundary.time - previous;
+        const winner = best.sample;
+        const source = sourceKey(winner.source);
+
+        value += winner.value * (elapsed / best.duration);
+        sources.set(source, winner.source);
+        credited.set(winner.id, (credited.get(winner.id) ?? 0) + elapsed);
+
+        for (const contender of active) {
+          if (sourceKey(contender.sample.source) !== source) {
+            conflicts.add(contender.sample.id);
+            conflicts.add(winner.id);
+          }
+        }
       }
 
       previous = boundary.time;
@@ -125,10 +144,15 @@ const total = (
     }
   }
 
-  return sources.size === 0 ? null : { sources: [...sources.values()], value };
+  return {
+    conflicts,
+    credited,
+    measurement:
+      sources.size === 0 ? null : { sources: [...sources.values()], value },
+  };
 };
 
-export const summarizeMovement = (
+export const calculateMovement = (
   samples: readonly MovementSample[],
   bounds: Bounds,
   now: Date
@@ -147,6 +171,25 @@ export const summarizeMovement = (
     bounds
   ),
 });
+
+export const summarizeMovement = (
+  samples: readonly MovementSample[],
+  bounds: Bounds,
+  now: Date
+) => {
+  const { activeEnergy, exercise, incomplete, steps } = calculateMovement(
+    samples,
+    bounds,
+    now
+  );
+
+  return {
+    activeEnergy: activeEnergy.measurement,
+    exercise: exercise.measurement,
+    incomplete,
+    steps: steps.measurement,
+  };
+};
 
 export interface MovementSnapshot {
   readonly lastImportedAt: string | null;

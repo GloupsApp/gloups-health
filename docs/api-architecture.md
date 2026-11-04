@@ -50,6 +50,24 @@ repository restores saved observations using their original date, instant, and
 zone, so a change in time zone rules cannot move an existing check-in to another
 day.
 
+The daily context reads the admitted account's check-in, meals, and imported
+Apple Health records under the same owner lock. It does not provision an
+account or write Companion records. Check-ins and meals use their saved
+calendar date and display the original observation or consumption time zone.
+Movement totals use midnight to midnight in the selected time zone. An
+interval can contribute to two days, with its value allocated in proportion
+to the elapsed time on each day. Workouts appear on each selected day they
+overlap. Changing the selected time zone can change those windows.
+
+Sleep uses noon to noon and labels a night by the date of its closing noon.
+Each sample is assigned using the last instant inside its interval in the
+sample's time zone, with the selected time zone as a fallback when no source
+zone was supplied. The daily context applies the existing sleep source ranking
+within that night. Freshness describes the most recent known import among
+contributing records. After 24 hours it is stale. An unknown import time stays
+unknown. The daily revision changes with the underlying records and their
+provenance. It is independent of the freshness clock.
+
 ## Use Companion as a module example
 
 | Location                                                                       | Responsibility                                                                      |

@@ -61,20 +61,20 @@ export const appleHealthSleepSamplesSchema = z
   .array(appleHealthSleepSampleSchema)
   .max(1200);
 
+export const appleHealthSleepNightSchema = z.strictObject({
+  asleepSeconds: z.number().nonnegative().nullable(),
+  date: z.iso.date(),
+  inBedSeconds: z.number().nonnegative().nullable(),
+  source: appleHealthSourceSchema,
+  timeZone: appleHealthTimeZoneSchema,
+});
+
 export const appleHealthSleepViewSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("unavailable") }),
   z.strictObject({ state: z.literal("storage_required") }),
   z.strictObject({
     lastImportedAt: instant.nullable(),
-    night: z
-      .strictObject({
-        asleepSeconds: z.number().nonnegative().nullable(),
-        date: z.iso.date(),
-        inBedSeconds: z.number().nonnegative().nullable(),
-        source: appleHealthSourceSchema,
-        timeZone: appleHealthTimeZoneSchema,
-      })
-      .nullable(),
+    night: appleHealthSleepNightSchema.nullable(),
     settingsRevision: z.number().int().nonnegative(),
     sourceRevision: z.string().nullable(),
     state: z.literal("ready"),

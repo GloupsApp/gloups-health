@@ -1,5 +1,5 @@
 import { gloupsCardThemes, gloupsThemes } from "@gloups/ui";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -13,6 +13,7 @@ import { AppleHealthSleepCard } from "./apple-health-sleep-card";
 import { AppleHealthWorkoutCard } from "./apple-health-workout-card";
 import { CheckInSection } from "./check-in-section";
 import { CompanionIcon } from "./companion-icon";
+import { DailyContextCard } from "./daily-context-card";
 import { dayLabel, localDay, moveDay, sameDay } from "./day-selection";
 import type { DaySelection } from "./day-selection";
 import { MealSection } from "./meal-section";
@@ -63,6 +64,20 @@ export const TodayScreen = ({
   onAuthenticationRequired: () => void;
 }) => {
   const [now, setNow] = useState(currentInstant);
+  const [revision, setRevision] = useState(0);
+
+  const handleChanged = useCallback(
+    () => setRevision((current) => current + 1),
+    []
+  );
+
+  const sleep = appleHealth.sleep.view;
+  const movement = appleHealth.movement.view;
+  const sleepRevision = sleep?.state === "ready" ? sleep.sourceRevision : null;
+
+  const movementRevision =
+    movement?.state === "ready" ? movement.sourceRevision : null;
+
   const colorScheme = useColorScheme() ?? "light";
   const theme = gloupsThemes[colorScheme];
   const cardTheme = gloupsCardThemes[colorScheme];
@@ -146,9 +161,17 @@ export const TodayScreen = ({
           </Text>
         )}
       </View>
+      <DailyContextCard
+        accountId={accountId}
+        key={`context:${selection.date}:${selection.timeZone}`}
+        onAuthenticationRequired={onAuthenticationRequired}
+        refresh={`${revision}:${sleepRevision ?? ""}:${movementRevision ?? ""}`}
+        selection={selection}
+      />
       <CheckInSection
         key={`${selection.date}:${selection.timeZone}`}
         onAuthenticationRequired={onAuthenticationRequired}
+        onChanged={handleChanged}
         selection={selection}
         today={localDay(now, selection.timeZone)}
       />
@@ -170,6 +193,7 @@ export const TodayScreen = ({
           accountId={accountId}
           key={`meals:${selection.date}:${selection.timeZone}`}
           onAuthenticationRequired={onAuthenticationRequired}
+          onChanged={handleChanged}
           selection={selection}
         />
       </View>

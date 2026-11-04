@@ -230,6 +230,7 @@ export const createCheckInStore = ({
   newRequestId,
   now,
   onAuthenticationRequired,
+  onChanged,
   selection,
 }: {
   client: Pick<CompanionClient, "day" | "result"> & {
@@ -241,6 +242,7 @@ export const createCheckInStore = ({
   newRequestId: () => string;
   now: () => Date;
   onAuthenticationRequired: () => void;
+  onChanged?: () => void;
   selection: DaySelection;
 }) => {
   let state: CheckInState = { kind: "loading" };
@@ -373,6 +375,7 @@ export const createCheckInStore = ({
     confirmation: CheckInConfirmation
   ) => {
     publish({ command, kind: "submitting", phase: "refresh" });
+    onChanged?.();
 
     try {
       const view = await client.day(selection.date, request.signal);

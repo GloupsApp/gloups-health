@@ -10,6 +10,7 @@ import type { Bounds } from "@companion/domain/apple-health-movement";
 import { initialSettings } from "@companion/domain/companion";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 import { CompanionError } from "@companion/domain/companion-error";
+import type { DailyInputs, DailyWindow } from "@companion/domain/daily-context";
 import { summarizeMeals } from "@companion/domain/meal";
 import type { Meal } from "@companion/domain/meal";
 import { ObservationTime } from "@companion/domain/observation-time";
@@ -295,6 +296,63 @@ export class DrizzleCompanionRepository
       : [];
 
     return summarizeMeals(date, meals);
+  }
+
+  daily(owner: AccountOwner, window: DailyWindow): Promise<DailyInputs> {
+    return this.locked(owner, async (transaction) => {
+      const settings = await DrizzleCompanionRepository.settingsIn(
+        transaction,
+        owner
+      );
+
+      if (settings.storage?.granted !== true) {
+        return {
+          kind: "storage_required",
+          settingsRevision: settings.revision,
+        };
+      }
+
+      const { date } = window.selection;
+
+      const day = await DrizzleCompanionRepository.dayIn(
+        transaction,
+        owner,
+        date
+      );
+
+      const meals = await DrizzleCompanionRepository.mealsIn(
+        transaction,
+        owner,
+        date
+      );
+
+      if (!window.appleHealthEnabled) {
+        return { day, health: null, kind: "readable", meals, settings };
+      }
+
+      const store = new DrizzleAppleHealthStore(transaction, owner.accountId);
+
+      const { sleepRecords } = await store.sleep(
+        new Date(window.sleepBounds.start),
+        new Date(window.sleepBounds.end)
+      );
+
+      const { movementRecords, workoutRecords, workoutsTruncated } =
+        await store.movement(window.movementBounds, true);
+
+      return {
+        day,
+        health: {
+          movement: movementRecords,
+          sleep: sleepRecords,
+          workouts: workoutRecords,
+          workoutsTruncated,
+        },
+        kind: "readable",
+        meals,
+        settings,
+      };
+    });
   }
 
   mealDay(owner: AccountOwner, date: string) {

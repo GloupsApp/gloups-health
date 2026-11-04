@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 
 import { emailMessageSchema } from "@authentication/email-message.contract";
 import { registrationSchema } from "@gloups/contracts";
-import { createCompanionClient } from "@gloups/contracts/client";
+import {
+  createAppleHealthClient,
+  createCompanionClient,
+} from "@gloups/contracts/client";
 import { credentials, expect } from "e2e";
 import type { App, Screen } from "e2e";
 
@@ -51,7 +54,7 @@ export const registerNativeAccount = async (prefix: string) => {
   return input.email;
 };
 
-export const nativeCompanion = async (email: string) => {
+const nativeSession = async (email: string) => {
   assert.ok(email.endsWith("@example.test"));
 
   const response = await fetch("http://127.0.0.1:4345/api/auth/sign-in/email", {
@@ -73,10 +76,14 @@ export const nativeCompanion = async (email: string) => {
     .map((value) => value.split(";")[0])
     .join("; ");
 
-  return createCompanionClient("http://127.0.0.1:4345", () =>
-    Promise.resolve(cookie)
-  );
+  return () => Promise.resolve(cookie);
 };
+
+export const nativeCompanion = async (email: string) =>
+  createCompanionClient("http://127.0.0.1:4345", await nativeSession(email));
+
+export const nativeAppleHealth = async (email: string) =>
+  createAppleHealthClient("http://127.0.0.1:4345", await nativeSession(email));
 
 export const nativeAccount = ({
   app,

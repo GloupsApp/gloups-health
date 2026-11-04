@@ -15,6 +15,7 @@ import type {
   HealthRecords,
 } from "@companion/domain/apple-health-sync";
 import type { WorkoutSample } from "@companion/domain/apple-health-workouts";
+import type { Imported } from "@companion/domain/daily-context";
 import type { DatabaseTransaction } from "@database/public";
 import {
   appleHealthConnection,
@@ -75,10 +76,10 @@ export class DrizzleAppleHealthStore {
       await this.applySleep(records.operation, now);
     } else if (records.stream === "workout") {
       stream = "workouts";
-      await this.applyWorkout(records.operation);
+      await this.applyWorkout(records.operation, now);
     } else {
       stream = "movement";
-      imported = await this.applyMovement(records);
+      imported = await this.applyMovement(records, now);
     }
 
     if (imported) {
@@ -139,7 +140,10 @@ export class DrizzleAppleHealthStore {
     }
   }
 
-  private async applyWorkout(operation: HealthOperation<WorkoutSample>) {
+  private async applyWorkout(
+    operation: HealthOperation<WorkoutSample>,
+    now: Date
+  ) {
     const account = eq(appleHealthWorkout.accountId, this.accountId);
 
     if (operation.kind === "replace_window") {
@@ -161,6 +165,7 @@ export class DrizzleAppleHealthStore {
         .values(
           operation.added.map((sample) => ({
             accountId: this.accountId,
+            importedAt: now,
             payload: sample,
             sampleId: sample.id,
             startsAt: new Date(sample.startsAt),
@@ -168,6 +173,7 @@ export class DrizzleAppleHealthStore {
         )
         .onConflictDoUpdate({
           set: {
+            importedAt: now,
             payload: sql`excluded.payload`,
             startsAt: sql`excluded.starts_at`,
           },
@@ -184,10 +190,13 @@ export class DrizzleAppleHealthStore {
     }
   }
 
-  private async applyMovement({
-    operation,
-    stream,
-  }: Extract<HealthRecords, { stream: MovementSample["kind"] }>) {
+  private async applyMovement(
+    {
+      operation,
+      stream,
+    }: Extract<HealthRecords, { stream: MovementSample["kind"] }>,
+    now: Date
+  ) {
     const measurement = and(
       eq(appleHealthMovement.accountId, this.accountId),
       sql`${appleHealthMovement.payload}->>'kind' = ${stream}`
@@ -215,6 +224,7 @@ export class DrizzleAppleHealthStore {
           operation.added.map((sample) => ({
             accountId: this.accountId,
             endsAt: new Date(sample.endsAt),
+            importedAt: now,
             payload: sample,
             sampleId: sample.id,
             startsAt: new Date(sample.startsAt),
@@ -223,6 +233,7 @@ export class DrizzleAppleHealthStore {
         .onConflictDoUpdate({
           set: {
             endsAt: sql`excluded.ends_at`,
+            importedAt: now,
             payload: sql`excluded.payload`,
             startsAt: sql`excluded.starts_at`,
           },
@@ -264,7 +275,16 @@ export class DrizzleAppleHealthStore {
     return latest?.importedAt.toISOString() ?? null;
   }
 
-  async movement(bounds: Bounds): Promise<MovementSnapshot> {
+  async movement(
+    bounds: Bounds,
+    checkTruncation = false
+  ): Promise<
+    MovementSnapshot & {
+      movementRecords: readonly Imported<MovementSample>[];
+      workoutRecords: readonly Imported<WorkoutSample>[];
+      workoutsTruncated: boolean;
+    }
+  > {
     const imports = await this.imports();
 
     const rows = await this.transaction
@@ -289,37 +309,54 @@ export class DrizzleAppleHealthStore {
         )
       )
       .orderBy(desc(appleHealthWorkout.startsAt), appleHealthWorkout.sampleId)
-      .limit(256);
+      .limit(checkTruncation ? 257 : 256);
 
     const connection = await this.connection();
+
+    const movementRecords = rows.map((row) => ({
+      importedAt: row.importedAt?.toISOString() ?? null,
+      sample: appleHealthMovementSampleSchema.parse(row.payload),
+    }));
+
+    const workoutRecords = workoutRows.slice(0, 256).map((row) => ({
+      importedAt: row.importedAt?.toISOString() ?? null,
+      sample: appleHealthWorkoutSampleSchema.parse(row.payload),
+    }));
 
     return {
       lastImportedAt:
         imports
           .find(({ stream }) => stream === "movement")
           ?.importedAt.toISOString() ?? null,
-      samples: rows.map((row) =>
-        appleHealthMovementSampleSchema.parse(row.payload)
-      ),
+      movementRecords,
+      samples: movementRecords.map(({ sample }) => sample),
       sourceRevision: appleHealthSourceRevision(connection),
-      workouts: workoutRows.map((row) =>
-        appleHealthWorkoutSampleSchema.parse(row.payload)
-      ),
+      workoutRecords,
+      workouts: workoutRecords.map(({ sample }) => sample),
       workoutsImportedAt:
         imports
           .find(({ stream }) => stream === "workouts")
           ?.importedAt.toISOString() ?? null,
+      workoutsTruncated: workoutRows.length > 256,
     };
   }
 
-  async sleep(cutoff: Date): Promise<SleepSnapshot> {
+  async sleep(
+    cutoff: Date,
+    end?: Date
+  ): Promise<
+    SleepSnapshot & {
+      sleepRecords: readonly Imported<SleepSample>[];
+    }
+  > {
     const rows = await this.transaction
       .select()
       .from(appleHealthSleep)
       .where(
         and(
           eq(appleHealthSleep.accountId, this.accountId),
-          gt(appleHealthSleep.endsAt, cutoff)
+          gt(appleHealthSleep.endsAt, cutoff),
+          end === undefined ? undefined : lt(appleHealthSleep.endsAt, end)
         )
       );
 
@@ -331,12 +368,16 @@ export class DrizzleAppleHealthStore {
 
     const connection = await this.connection();
 
+    const sleepRecords = rows.map((row) => ({
+      importedAt: row.importedAt.toISOString(),
+      sample: appleHealthSleepSampleSchema.parse(row.payload),
+    }));
+
     return {
       lastImportedAt:
         importedAt === 0 ? null : new Date(importedAt).toISOString(),
-      samples: rows.map((row) =>
-        appleHealthSleepSampleSchema.parse(row.payload)
-      ),
+      samples: sleepRecords.map(({ sample }) => sample),
+      sleepRecords,
       sourceRevision: appleHealthSourceRevision(connection),
     };
   }

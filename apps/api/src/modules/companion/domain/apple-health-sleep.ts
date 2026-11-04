@@ -16,7 +16,7 @@ export interface SleepSample extends HealthObservation {
   readonly stage: SleepStage;
 }
 
-interface SleepNight {
+export interface SleepNight {
   readonly asleepSeconds: number | null;
   readonly date: string;
   readonly inBedSeconds: number | null;
@@ -89,27 +89,11 @@ const duration = (samples: SleepSample[]): number | null => {
 const isAsleep = ({ stage }: SleepSample) =>
   stage === "asleep" || stage === "core" || stage === "deep" || stage === "rem";
 
-export const summarizeSleep = (
-  samples: readonly SleepSample[],
-  fallbackTimeZone: string
-): SleepNight | null => {
-  const newestFirst = samples.toSorted(
-    (left, right) =>
-      Date.parse(right.endsAt) - Date.parse(left.endsAt) ||
-      left.id.localeCompare(right.id)
-  );
+const sleepSourceKey = (source: HealthSource) =>
+  JSON.stringify([source.id, source.productType]);
 
-  const latest = newestFirst.find(
-    (sample) => isAsleep(sample) || sample.stage === "in_bed"
-  );
-
-  if (latest === undefined) {
-    return null;
-  }
-
-  const timeZone = latest.timeZone ?? fallbackTimeZone;
-
-  const formatter = new Intl.DateTimeFormat("en-CA", {
+const formatterFor = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-CA", {
     day: "2-digit",
     hour: "2-digit",
     hourCycle: "h23",
@@ -118,19 +102,31 @@ export const summarizeSleep = (
     year: "numeric",
   });
 
-  const date = nightDate(latest, formatter);
+const newestFirst = (samples: readonly SleepSample[]) =>
+  samples.toSorted(
+    (left, right) =>
+      Date.parse(right.endsAt) - Date.parse(left.endsAt) ||
+      left.id.localeCompare(right.id)
+  );
+
+const isMeasured = (sample: SleepSample) =>
+  isAsleep(sample) || sample.stage === "in_bed";
+
+const selectNight = (
+  samples: readonly SleepSample[],
+  date: string,
+  timeZone: string
+): SleepNight | null => {
   const bySource = new Map<string, SleepSample[]>();
 
-  for (const sample of newestFirst) {
-    if (nightDate(sample, formatter) === date) {
-      const key = JSON.stringify([sample.source.id, sample.source.productType]);
-      const records = bySource.get(key);
+  for (const sample of samples) {
+    const key = sleepSourceKey(sample.source);
+    const records = bySource.get(key);
 
-      if (records === undefined) {
-        bySource.set(key, [sample]);
-      } else {
-        records.push(sample);
-      }
+    if (records === undefined) {
+      bySource.set(key, [sample]);
+    } else {
+      records.push(sample);
     }
   }
 
@@ -163,4 +159,63 @@ export const summarizeSleep = (
   const { key: _key, ...night } = preferred;
 
   return night;
+};
+
+export const summarizeSleep = (
+  samples: readonly SleepSample[],
+  fallbackTimeZone: string
+): SleepNight | null => {
+  const ordered = newestFirst(samples);
+  const anchor = ordered.find(isMeasured);
+
+  if (anchor === undefined) {
+    return null;
+  }
+
+  const timeZone = anchor.timeZone ?? fallbackTimeZone;
+  const formatter = formatterFor(timeZone);
+  const date = nightDate(anchor, formatter);
+
+  const night = ordered.filter(
+    (sample) => nightDate(sample, formatter) === date
+  );
+
+  return selectNight(night, date, timeZone);
+};
+
+export const sleepForDate = (
+  samples: readonly SleepSample[],
+  date: string,
+  fallbackTimeZone: string
+) => {
+  const formatters = new Map<string, Intl.DateTimeFormat>();
+
+  const records = newestFirst(samples).filter((sample) => {
+    const timeZone = sample.timeZone ?? fallbackTimeZone;
+    const formatter = formatters.get(timeZone) ?? formatterFor(timeZone);
+    formatters.set(timeZone, formatter);
+
+    return nightDate(sample, formatter) === date;
+  });
+
+  const anchor = records.find(isMeasured);
+
+  const night = anchor
+    ? selectNight(records, date, anchor.timeZone ?? fallbackTimeZone)
+    : null;
+
+  const chosenSource = night === null ? null : sleepSourceKey(night.source);
+
+  const evidence = records.map((sample) => ({
+    contributed:
+      isMeasured(sample) && sleepSourceKey(sample.source) === chosenSource,
+    sample,
+  }));
+
+  const conflicting =
+    new Set(
+      records.filter(isMeasured).map(({ source }) => sleepSourceKey(source))
+    ).size > 1;
+
+  return { conflicting, evidence, night };
 };

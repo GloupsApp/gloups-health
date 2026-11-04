@@ -327,6 +327,7 @@ export const appleHealthMovement = pgTable(
       .notNull()
       .references(() => gloupsAccount.id, { onDelete: "cascade" }),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    importedAt: timestamp("imported_at", { withTimezone: true }),
     payload: jsonb().notNull(),
     sampleId: uuid("sample_id").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
@@ -358,6 +359,7 @@ export const appleHealthWorkout = pgTable(
     accountId: uuid("account_id")
       .notNull()
       .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    importedAt: timestamp("imported_at", { withTimezone: true }),
     payload: jsonb().notNull(),
     sampleId: uuid("sample_id").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),

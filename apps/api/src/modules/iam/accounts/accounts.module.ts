@@ -5,6 +5,7 @@ import { AccountController } from "@accounts/accounts.controller";
 import { ResolveAccountHandler } from "@accounts/commands/resolve-account.handler";
 import { DrizzleAccountRepository } from "@accounts/drizzle-account.repository";
 import { GetCurrentAccountHandler } from "@accounts/queries/get-current-account.handler";
+import { GetExistingAccountHandler } from "@accounts/queries/get-existing-account.handler";
 import { AuthenticationModule } from "@authentication/authentication.module";
 import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
 
@@ -19,6 +20,7 @@ import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
     { provide: AccountRepository, useExisting: DrizzleAccountRepository },
     { provide: AccountReader, useExisting: DrizzleAccountRepository },
     GetCurrentAccountHandler,
+    GetExistingAccountHandler,
     ResolveAccountHandler,
   ],
 })
