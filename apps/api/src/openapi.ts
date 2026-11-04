@@ -11,6 +11,7 @@ import {
   companionCommandResultSchema,
   companionDayViewSchema,
   companionSettingsSchema,
+  mealDayViewSchema,
   mobileTelemetryAcceptedSchema,
   mobileTelemetryBatchSchema,
 } from "@gloups/contracts";
@@ -36,6 +37,7 @@ export const openApiSchemas = {
   CompanionCommandResult: companionCommandResultSchema,
   CompanionDayView: companionDayViewSchema,
   CompanionSettings: companionSettingsSchema,
+  MealDayView: mealDayViewSchema,
   MobileTelemetryAccepted: mobileTelemetryAcceptedSchema,
   MobileTelemetryBatch: mobileTelemetryBatchSchema,
 };

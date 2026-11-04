@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
 import { initialSettings, visibleDay } from "@companion/domain/companion";
 import type {
   CreateCheckIn,
@@ -16,12 +15,13 @@ import {
   removeCheckIn,
   requireDayChangePermission,
 } from "@companion/domain/companion-transitions";
+import { ObservationTime } from "@companion/domain/observation-time";
 
 const date = "2026-10-30";
 const recordedAt = new Date("2026-10-30T18:30:00.000Z");
 const editedAt = new Date("2026-10-30T19:30:00.000Z");
 
-const observationTime = CheckInObservationTime.create({
+const observationTime = ObservationTime.create({
   calendarDate: date,
   observedAt: new Date("2026-10-30T20:15:00+02:00"),
   timeZone: "Europe/Helsinki",
@@ -49,7 +49,7 @@ test("an observation belongs to its local check-in date across midnight", () => 
   const timeZone = "Europe/Helsinki";
   const nextDate = "2026-10-31";
 
-  const observation = CheckInObservationTime.create({
+  const observation = ObservationTime.create({
     calendarDate: nextDate,
     observedAt,
     timeZone,
@@ -60,7 +60,7 @@ test("an observation belongs to its local check-in date across midnight", () => 
   assert.equal(observation.observedAt, "2026-10-30T23:30:00.000Z");
   assert.equal(observation.timeZone, timeZone);
   assert.equal(
-    CheckInObservationTime.create({ calendarDate: date, observedAt, timeZone }),
+    ObservationTime.create({ calendarDate: date, observedAt, timeZone }),
     null
   );
   assert.throws(

@@ -156,11 +156,66 @@ const deleteCheckInCommandSchema = z.strictObject({
   requestId: z.uuid(),
 });
 
+const mealEntryFields = {
+  consumedAt: z.iso.datetime({ offset: true }),
+  details: z.string().trim().min(1).max(500).nullable(),
+  name: z.string().trim().min(1).max(100),
+  timeZone: timeZoneSchema,
+};
+
+const createMealCommandSchema = z.strictObject({
+  ...mealEntryFields,
+  calendarDate: z.iso.date(),
+  expectedSettingsRevision: revisionSchema,
+  kind: z.literal("create_meal"),
+  requestId: z.uuid(),
+});
+
+const editMealCommandSchema = createMealCommandSchema.extend({
+  expectedMealRevision: revisionSchema,
+  kind: z.literal("edit_meal"),
+  mealId: z.uuid(),
+});
+
+const deleteMealCommandSchema = z.strictObject({
+  calendarDate: z.iso.date(),
+  expectedMealRevision: revisionSchema,
+  kind: z.literal("delete_meal"),
+  mealId: z.uuid(),
+  requestId: z.uuid(),
+});
+
+export const mealSchema = z.strictObject({
+  ...mealEntryFields,
+  id: z.uuid(),
+  recordedAt: z.iso.datetime(),
+  revision: revisionSchema,
+  source: z.literal("manual"),
+  updatedAt: z.iso.datetime(),
+});
+
+const mealDaySchema = z.strictObject({
+  date: z.iso.date(),
+  meals: z.array(mealSchema),
+});
+
+export const mealDayViewSchema = z.strictObject({
+  mealDay: mealDaySchema,
+  settings: companionSettingsSchema,
+});
+
+export type Meal = z.infer<typeof mealSchema>;
+
+export type MealDayView = z.infer<typeof mealDayViewSchema>;
+
 export const companionCommandSchema = z.discriminatedUnion("kind", [
   settingsCommandSchema,
   createCheckInCommandSchema,
   editCheckInCommandSchema,
   deleteCheckInCommandSchema,
+  createMealCommandSchema,
+  editMealCommandSchema,
+  deleteMealCommandSchema,
 ]);
 
 export const checkInSchema = z.strictObject({
@@ -199,9 +254,14 @@ export const checkInCommandResultSchema = settingsCommandResultSchema.extend({
   day: companionDaySchema,
 });
 
+export const mealCommandResultSchema = settingsCommandResultSchema.extend({
+  mealDay: mealDaySchema,
+});
+
 export const companionCommandResultSchema = z.union([
   settingsCommandResultSchema,
   checkInCommandResultSchema,
+  mealCommandResultSchema,
 ]);
 
 export const companionDayParamsSchema = z.strictObject({ date: z.iso.date() });

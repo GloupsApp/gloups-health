@@ -199,7 +199,13 @@ export const companionCommandReceipt = pgTable(
     date: date(),
     digest: text().notNull(),
     kind: text({
-      enum: ["settings", "create_check_in", "edit_check_in", "delete_check_in"],
+      enum: [
+        "settings",
+        "create_check_in",
+        "edit_check_in",
+        "delete_check_in",
+        "meal",
+      ],
     }).notNull(),
     requestId: uuid("request_id").notNull(),
     revision: integer().notNull(),
@@ -209,11 +215,11 @@ export const companionCommandReceipt = pgTable(
     check("companion_receipt_revision_positive", sql`${table.revision} > 0`),
     check(
       "companion_receipt_target_valid",
-      sql`(${table.kind} = 'settings' AND ${table.date} IS NULL) OR (${table.kind} IN ('create_check_in', 'edit_check_in', 'delete_check_in') AND ${table.date} IS NOT NULL)`
+      sql`(${table.kind} = 'settings' AND ${table.date} IS NULL) OR (${table.kind} IN ('create_check_in', 'edit_check_in', 'delete_check_in', 'meal') AND ${table.date} IS NOT NULL)`
     ),
     check(
       "companion_receipt_kind_valid",
-      sql`${table.kind} IN ('settings', 'create_check_in', 'edit_check_in', 'delete_check_in')`
+      sql`${table.kind} IN ('settings', 'create_check_in', 'edit_check_in', 'delete_check_in', 'meal')`
     ),
     check(
       "companion_receipt_digest_valid",
@@ -254,6 +260,41 @@ export const companionDay = pgTable(
     check(
       "companion_day_note_bounded",
       sql`${table.note} IS NULL OR (length(${table.note}) BETWEEN 1 AND 500 AND length(btrim(${table.note})) > 0)`
+    ),
+  ]
+);
+
+export const companionMeal = pgTable(
+  "companion_meal",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }).notNull(),
+    date: date().notNull(),
+    details: text(),
+    id: uuid().notNull(),
+    name: text().notNull(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
+    revision: integer().notNull(),
+    timeZone: text("time_zone").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.id] }),
+    index("companion_meal_day_idx").on(
+      table.accountId,
+      table.date,
+      table.consumedAt
+    ),
+    check("companion_meal_revision_positive", sql`${table.revision} > 0`),
+    check(
+      "companion_meal_name_bounded",
+      sql`length(btrim(${table.name})) BETWEEN 1 AND 100`
+    ),
+    check(
+      "companion_meal_details_bounded",
+      sql`${table.details} IS NULL OR length(btrim(${table.details})) BETWEEN 1 AND 500`
     ),
   ]
 );

@@ -16,7 +16,7 @@ import {
 } from "../src/check-in-store";
 import type { DaySelection } from "../src/day-selection";
 
-type Mutation = Exclude<CompanionCommand, { kind: "settings" }>;
+type Mutation = Extract<CompanionCommand, { kind: `${string}_check_in` }>;
 
 type CheckInClient = Parameters<typeof createCheckInStore>[0]["client"];
 

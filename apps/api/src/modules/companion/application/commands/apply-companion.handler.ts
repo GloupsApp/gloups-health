@@ -23,7 +23,10 @@ import {
   recordCheckIn,
   removeCheckIn,
   requireDayChangePermission,
+  requireStoragePermission,
 } from "@companion/domain/companion-transitions";
+import { recordMeal } from "@companion/domain/meal";
+import type { MealCommand } from "@companion/domain/meal";
 import { Inject } from "@nestjs/common";
 import { CommandHandler } from "@nestjs/cqrs";
 import type { ICommandHandler } from "@nestjs/cqrs";
@@ -87,6 +90,31 @@ export class ApplyCompanionHandler implements ICommandHandler<ApplyCompanionComm
         ]);
       }
 
+      case "create_meal":
+      case "edit_meal": {
+        return JSON.stringify([
+          input.kind,
+          input.expectedSettingsRevision,
+          input.kind === "edit_meal"
+            ? [input.mealId, input.expectedMealRevision]
+            : null,
+          input.observationTime.calendarDate,
+          input.observationTime.observedAt,
+          input.observationTime.timeZone,
+          input.name,
+          input.details,
+        ]);
+      }
+
+      case "delete_meal": {
+        return JSON.stringify([
+          input.kind,
+          input.calendarDate,
+          input.mealId,
+          input.expectedMealRevision,
+        ]);
+      }
+
       default: {
         const exhaustive: never = input;
 
@@ -138,6 +166,90 @@ export class ApplyCompanionHandler implements ICommandHandler<ApplyCompanionComm
     };
   }
 
+  private static async changeMeal(
+    input: MealCommand,
+    requestId: string,
+    current: CompanionSettings,
+    mutation: CompanionMutation
+  ): Promise<AppliedCommand> {
+    if (input.kind !== "delete_meal") {
+      requireStoragePermission(current, input.expectedSettingsRevision);
+    }
+
+    const date =
+      input.kind === "delete_meal"
+        ? input.calendarDate
+        : input.observationTime.calendarDate;
+
+    const id = input.kind === "create_meal" ? requestId : input.mealId;
+    const previous = await mutation.meal(date, id);
+
+    if (input.kind === "create_meal") {
+      if (previous !== null) {
+        throw new CompanionError("COMMAND_CONFLICT");
+      }
+    } else {
+      if (previous === null) {
+        throw new CompanionError("NOT_FOUND");
+      }
+
+      if (previous.revision !== input.expectedMealRevision) {
+        throw new CompanionError("REVISION_CONFLICT");
+      }
+    }
+
+    await (input.kind === "delete_meal"
+      ? mutation.removeMeal(id)
+      : mutation.saveMeal(date, recordMeal(previous, input, id, new Date())));
+
+    return {
+      details: { date, kind: "meal", revision: (previous?.revision ?? 0) + 1 },
+      state: {
+        mealDay: {
+          date,
+          meals: current.storage?.granted ? await mutation.meals(date) : [],
+        },
+        settings: current,
+      },
+    };
+  }
+
+  private static applyCommand(
+    input: CompanionCommand,
+    requestId: string,
+    current: CompanionSettings,
+    mutation: CompanionMutation
+  ): Promise<AppliedCommand> {
+    switch (input.kind) {
+      case "settings": {
+        return ApplyCompanionHandler.settings(input, current, mutation);
+      }
+
+      case "create_check_in":
+      case "edit_check_in":
+      case "delete_check_in": {
+        return ApplyCompanionHandler.changeDay(input, current, mutation);
+      }
+
+      case "create_meal":
+      case "edit_meal":
+      case "delete_meal": {
+        return ApplyCompanionHandler.changeMeal(
+          input,
+          requestId,
+          current,
+          mutation
+        );
+      }
+
+      default: {
+        const exhaustive: never = input;
+
+        return exhaustive;
+      }
+    }
+  }
+
   execute({
     owner,
     request: { payload, requestId },
@@ -154,17 +266,31 @@ export class ApplyCompanionHandler implements ICommandHandler<ApplyCompanionComm
         { digest, requestId },
         {
           apply: () =>
-            payload.kind === "settings"
-              ? ApplyCompanionHandler.settings(payload, current, mutation)
-              : ApplyCompanionHandler.changeDay(payload, current, mutation),
+            ApplyCompanionHandler.applyCommand(
+              payload,
+              requestId,
+              current,
+              mutation
+            ),
           conflict: () => new CompanionError("COMMAND_CONFLICT"),
-          replay: async (previous) => ({
-            day:
-              previous.kind === "settings"
-                ? null
-                : await mutation.day(previous.date),
-            settings: current,
-          }),
+          replay: async (previous) =>
+            previous.kind === "meal"
+              ? {
+                  mealDay: {
+                    date: previous.date,
+                    meals: current.storage?.granted
+                      ? await mutation.meals(previous.date)
+                      : [],
+                  },
+                  settings: current,
+                }
+              : {
+                  day:
+                    previous.kind === "settings"
+                      ? null
+                      : await mutation.day(previous.date),
+                  settings: current,
+                },
         }
       );
 

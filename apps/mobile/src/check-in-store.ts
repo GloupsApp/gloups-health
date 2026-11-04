@@ -19,7 +19,10 @@ type CreateCheckIn = Extract<CompanionCommand, { kind: "create_check_in" }>;
 
 type EditCheckIn = Extract<CompanionCommand, { kind: "edit_check_in" }>;
 
-type CheckInMutation = Exclude<CompanionCommand, { kind: "settings" }>;
+type CheckInMutation = Extract<
+  CompanionCommand,
+  { kind: `${string}_check_in` }
+>;
 
 type EmptyDay = Extract<CompanionDayView["day"], { state: "empty" }>;
 

@@ -302,6 +302,32 @@ export type CompanionCommand = {
     expectedDayRevision: number;
     kind: 'delete_check_in';
     requestId: string;
+} | {
+    consumedAt: string;
+    details: string | null;
+    name: string;
+    timeZone: string;
+    calendarDate: string;
+    expectedSettingsRevision: number;
+    kind: 'create_meal';
+    requestId: string;
+} | {
+    consumedAt: string;
+    details: string | null;
+    name: string;
+    timeZone: string;
+    calendarDate: string;
+    expectedSettingsRevision: number;
+    kind: 'edit_meal';
+    requestId: string;
+    expectedMealRevision: number;
+    mealId: string;
+} | {
+    calendarDate: string;
+    expectedMealRevision: number;
+    kind: 'delete_meal';
+    mealId: string;
+    requestId: string;
 };
 
 export type CompanionCommandResult = {
@@ -353,6 +379,33 @@ export type CompanionCommandResult = {
         revision: number;
         state: 'recorded';
     };
+} | {
+    appliedRevision: number;
+    requestId: string;
+    settings: {
+        focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
+        revision: number;
+        storage: {
+            decidedAt: string;
+            granted: boolean;
+            purpose: 'health_record_storage';
+            wordingVersion: 'health-storage-v1';
+        } | null;
+    };
+    mealDay: {
+        date: string;
+        meals: Array<{
+            consumedAt: string;
+            details: string | null;
+            name: string;
+            timeZone: string;
+            id: string;
+            recordedAt: string;
+            revision: number;
+            source: 'manual';
+            updatedAt: string;
+        }>;
+    };
 };
 
 export type CompanionDayView = {
@@ -400,6 +453,33 @@ export type CompanionSettings = {
         purpose: 'health_record_storage';
         wordingVersion: 'health-storage-v1';
     } | null;
+};
+
+export type MealDayView = {
+    mealDay: {
+        date: string;
+        meals: Array<{
+            consumedAt: string;
+            details: string | null;
+            name: string;
+            timeZone: string;
+            id: string;
+            recordedAt: string;
+            revision: number;
+            source: 'manual';
+            updatedAt: string;
+        }>;
+    };
+    settings: {
+        focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
+        revision: number;
+        storage: {
+            decidedAt: string;
+            granted: boolean;
+            purpose: 'health_record_storage';
+            wordingVersion: 'health-storage-v1';
+        } | null;
+    };
 };
 
 export type MobileTelemetryAccepted = {
@@ -802,6 +882,45 @@ export type GetCompanionDayResponses = {
 };
 
 export type GetCompanionDayResponse = GetCompanionDayResponses[keyof GetCompanionDayResponses];
+
+export type GetMealDayData = {
+    body?: never;
+    path: {
+        date: string;
+    };
+    query?: never;
+    url: '/api/companion/days/{date}/meals';
+};
+
+export type GetMealDayErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetMealDayError = GetMealDayErrors[keyof GetMealDayErrors];
+
+export type GetMealDayResponses = {
+    /**
+     * Current policy-checked meal diary for the date
+     */
+    200: MealDayView;
+};
+
+export type GetMealDayResponse = GetMealDayResponses[keyof GetMealDayResponses];
 
 export type GetCompanionSettingsData = {
     body?: never;

@@ -7,6 +7,7 @@ import type {
 import type { SleepSnapshot } from "@companion/domain/apple-health-sleep";
 import type { HealthConnection } from "@companion/domain/apple-health-sync";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
+import type { MealDay } from "@companion/domain/meal";
 
 export abstract class CompanionReader {
   abstract healthConnection(owner: AccountOwner): Promise<{
@@ -31,6 +32,10 @@ export abstract class CompanionReader {
     owner: AccountOwner,
     date: string
   ): Promise<{ settings: CompanionSettings; day: StoredDay }>;
+  abstract mealDay(
+    owner: AccountOwner,
+    date: string
+  ): Promise<{ mealDay: MealDay; settings: CompanionSettings }>;
   abstract command(
     owner: AccountOwner,
     requestId: string

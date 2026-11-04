@@ -1,9 +1,4 @@
-import {
-  GloupsCard,
-  gloupsCardThemes,
-  gloupsColors,
-  gloupsThemes,
-} from "@gloups/ui";
+import { gloupsCardThemes, gloupsThemes } from "@gloups/ui";
 import { useEffect, useState } from "react";
 import {
   Pressable,
@@ -20,16 +15,8 @@ import { CheckInSection } from "./check-in-section";
 import { CompanionIcon } from "./companion-icon";
 import { dayLabel, localDay, moveDay, sameDay } from "./day-selection";
 import type { DaySelection } from "./day-selection";
+import { MealSection } from "./meal-section";
 import type { TodayAppleHealth } from "./today-apple-health-store";
-
-const domains = [
-  {
-    color: gloupsColors.paperWarm,
-    description: "No meal data is available for this day.",
-    icon: "meals",
-    label: "Meals",
-  },
-] as const;
 
 const styles = StyleSheet.create({
   arrow: {
@@ -50,24 +37,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   detail: { fontSize: 13, lineHeight: 20 },
-  domain: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 12,
-    minHeight: 60,
-    paddingVertical: 12,
-  },
-  domainLabel: { flex: 1, fontSize: 15, fontWeight: "500" },
-  group: { paddingHorizontal: 16 },
   section: { gap: 12 },
   sectionTitle: { fontSize: 19, fontWeight: "600" },
-  tile: {
-    alignItems: "center",
-    borderRadius: 11,
-    height: 34,
-    justifyContent: "center",
-    width: 34,
-  },
   todayAction: {
     justifyContent: "center",
     minHeight: 44,
@@ -79,11 +50,13 @@ const styles = StyleSheet.create({
 const currentInstant = () => new Date();
 
 export const TodayScreen = ({
+  accountId,
   appleHealth,
   selection,
   onSelect,
   onAuthenticationRequired,
 }: {
+  accountId: string;
   appleHealth: TodayAppleHealth;
   selection: DaySelection;
   onSelect: (selection: DaySelection) => void;
@@ -193,42 +166,12 @@ export const TodayScreen = ({
           state={appleHealth.workouts}
           timeZone={selection.timeZone}
         />
-        <GloupsCard style={styles.group}>
-          {domains.map((domain, index) => (
-            <View
-              accessibilityLabel={domain.description}
-              accessible
-              key={domain.label}
-              style={[
-                styles.domain,
-                index > 0 && {
-                  borderTopColor: theme.border,
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.tile,
-                  {
-                    backgroundColor:
-                      colorScheme === "light"
-                        ? `${domain.color}60`
-                        : theme.accentSurface,
-                  },
-                ]}
-              >
-                <CompanionIcon color={theme.ink} name={domain.icon} size={19} />
-              </View>
-              <Text style={[styles.domainLabel, { color: theme.ink }]}>
-                {domain.label}
-              </Text>
-              <Text style={[styles.detail, { color: theme.muted }]}>
-                No data available
-              </Text>
-            </View>
-          ))}
-        </GloupsCard>
+        <MealSection
+          accountId={accountId}
+          key={`meals:${selection.date}:${selection.timeZone}`}
+          onAuthenticationRequired={onAuthenticationRequired}
+          selection={selection}
+        />
       </View>
     </View>
   );

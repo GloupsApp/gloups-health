@@ -10,6 +10,7 @@ import { ApplyCompanionCommand } from "@companion/application/commands/apply-com
 import { GetCompanionCommandQuery } from "@companion/application/queries/get-companion-command.query";
 import { GetCompanionDayQuery } from "@companion/application/queries/get-companion-day.query";
 import { GetCompanionSettingsQuery } from "@companion/application/queries/get-companion-settings.query";
+import { GetMealDayQuery } from "@companion/application/queries/get-meal-day.query";
 import { readCompanionCommand } from "@companion/http/companion-json";
 import {
   companionCommandParamsSchema,
@@ -17,6 +18,7 @@ import {
   companionDayParamsSchema,
   companionDayViewSchema,
   companionSettingsSchema,
+  mealDayViewSchema,
 } from "@gloups/contracts";
 import type {
   CompanionCommandParams,
@@ -81,6 +83,23 @@ export class CompanionController {
       new GetCompanionDayQuery(accountOwner(request), params.date)
     );
   }
+  @Get("days/:date/meals")
+  @ApiContractOperation({ operationId: "getMealDay" })
+  @ApiParam({ name: "date", schema: { format: "date", type: "string" } })
+  @ApiOkResponse({
+    description: "Current policy-checked meal diary for the date",
+    schema: apiSchemaRef("MealDayView"),
+  })
+  @SerializeOptions({ schema: mealDayViewSchema })
+  meals(
+    @Req() request: AccountRequest,
+    @Param({ schema: companionDayParamsSchema }) params: CompanionDayParams
+  ) {
+    return this.queries.execute(
+      new GetMealDayQuery(accountOwner(request), params.date)
+    );
+  }
+
   @Get("commands/:commandId")
   @ApiContractOperation({ operationId: "getCompanionCommand" })
   @ApiParam({ name: "commandId", schema: { format: "uuid", type: "string" } })

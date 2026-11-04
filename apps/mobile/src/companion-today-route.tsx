@@ -62,6 +62,7 @@ const Today = ({
   return (
     <CompanionScreenFrame testID="today-heading" title="Today" withinTabs>
       <TodayScreen
+        accountId={accountId}
         appleHealth={{
           movement: card("movement", daily),
           sleep: card("sleep", sleep),

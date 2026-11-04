@@ -12,6 +12,7 @@ import { GetAppleHealthStatusHandler } from "@companion/application/queries/get-
 import { GetCompanionCommandHandler } from "@companion/application/queries/get-companion-command.handler";
 import { GetCompanionDayHandler } from "@companion/application/queries/get-companion-day.handler";
 import { GetCompanionSettingsHandler } from "@companion/application/queries/get-companion-settings.handler";
+import { GetMealDayHandler } from "@companion/application/queries/get-meal-day.handler";
 import {
   AppleHealthController,
   LOCAL_APPLE_HEALTH_IMPORTS,
@@ -44,6 +45,7 @@ import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
     GetCompanionSettingsHandler,
     GetCompanionDayHandler,
     GetCompanionCommandHandler,
+    GetMealDayHandler,
   ],
 })
 export class CompanionModule {}

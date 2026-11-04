@@ -242,6 +242,32 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
           database
         )
       ).toBe("2:true");
+
+      for (const file of [
+        "0008_graceful_sheva_callister.sql",
+        "0009_watery_the_captain.sql",
+        "0010_salty_rick_jones.sql",
+        "0011_apple_health_imports.sql",
+        "0012_companion_meals.sql",
+      ]) {
+        await apply(file);
+      }
+
+      expect(
+        await fixture().sql(
+          "SELECT kind || ':' || revision FROM companion_command_receipt",
+          database
+        )
+      ).toBe("settings:1");
+      expect(
+        await fixture().sql(
+          "SELECT revision || ':' || deleted FROM companion_day",
+          database
+        )
+      ).toBe("2:true");
+      expect(
+        await fixture().sql("SELECT count(*) FROM companion_meal", database)
+      ).toBe("0");
     } finally {
       await fixture().sql(`DROP DATABASE IF EXISTS ${database}`);
     }

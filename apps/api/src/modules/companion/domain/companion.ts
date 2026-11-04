@@ -1,4 +1,4 @@
-import type { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
+import type { ObservationTime } from "@companion/domain/observation-time";
 
 export type WellnessFocus =
   | "sleep_consistency"
@@ -37,7 +37,7 @@ export interface CheckIn {
   readonly energy: CheckInRating;
   readonly mood: CheckInRating;
   readonly note?: string;
-  readonly observationTime: CheckInObservationTime;
+  readonly observationTime: ObservationTime;
   readonly recordedAt: string;
   readonly updatedAt: string;
 }
@@ -46,7 +46,7 @@ export interface CreateCheckIn {
   readonly kind: "create_check_in";
   readonly expectedSettingsRevision: number;
   readonly expectedDayRevision: number;
-  readonly observationTime: CheckInObservationTime;
+  readonly observationTime: ObservationTime;
   readonly energy: CheckInRating;
   readonly mood: CheckInRating;
   readonly note?: string;
@@ -104,7 +104,7 @@ export type CompanionDay =
       readonly revision: number;
       readonly state: "recorded";
       readonly checkIn: Omit<CheckIn, "observationTime"> &
-        Pick<CheckInObservationTime, "observedAt" | "timeZone">;
+        Pick<ObservationTime, "observedAt" | "timeZone">;
     };
 
 export const visibleDay = (

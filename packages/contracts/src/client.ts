@@ -8,6 +8,7 @@ import {
   companionCommandResultSchema,
   companionDayViewSchema,
   companionSettingsSchema,
+  mealDayViewSchema,
 } from "@contracts/index";
 import type {
   ApiError,
@@ -29,6 +30,7 @@ import {
   getCompanionDay,
   getCompanionSettings,
   getCurrentAccount,
+  getMealDay,
   syncAppleHealth,
 } from "../generated/dist/sdk.gen";
 
@@ -100,7 +102,7 @@ const checkCompanionError = (
 };
 
 const companionBody = (command: CompanionCommand) => {
-  if (command.kind === "settings" || command.kind === "delete_check_in") {
+  if (command.kind !== "create_check_in" && command.kind !== "edit_check_in") {
     return command;
   }
 
@@ -132,6 +134,18 @@ export const createCompanionClient = (
       checkCompanionError(result.error, result.response);
 
       return companionDayViewSchema.parse(result.data);
+    },
+    async meals(date: string, signal?: AbortSignal) {
+      const result = await getMealDay({
+        client,
+        headers: { Cookie: await cookie() },
+        path: { date },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return mealDayViewSchema.parse(result.data);
     },
     async result(requestId: string, signal?: AbortSignal) {
       const result = await getCompanionCommand({

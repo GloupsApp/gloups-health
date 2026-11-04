@@ -1,6 +1,6 @@
 import type { CommandRequest } from "@api/application/command-request";
 import type { CompanionCommand } from "@companion/application/companion-command";
-import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
+import { ObservationTime } from "@companion/domain/observation-time";
 import { companionCommandSchema } from "@gloups/contracts";
 import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";
 import type { NodeRequest } from "@nestjs/platform-node";
@@ -67,8 +67,28 @@ export const readCompanionCommand = async (
     companionCommandSchema
   );
 
-  if (payload.kind === "settings" || payload.kind === "delete_check_in") {
+  if (
+    payload.kind === "settings" ||
+    payload.kind === "delete_check_in" ||
+    payload.kind === "delete_meal"
+  ) {
     return { payload, requestId };
+  }
+
+  if (payload.kind === "create_meal" || payload.kind === "edit_meal") {
+    const { calendarDate, consumedAt, timeZone, ...fields } = payload;
+
+    const observationTime = ObservationTime.create({
+      calendarDate,
+      observedAt: new Date(consumedAt),
+      timeZone,
+    });
+
+    if (observationTime === null) {
+      throw new BadRequestException();
+    }
+
+    return { payload: { ...fields, observationTime }, requestId };
   }
 
   const { note, ...fields } = payload;
@@ -80,7 +100,7 @@ export const readCompanionCommand = async (
 
   const { calendarDate, observedAt, timeZone, ...create } = fields;
 
-  const observationTime = CheckInObservationTime.create({
+  const observationTime = ObservationTime.create({
     calendarDate,
     observedAt: new Date(observedAt),
     timeZone,

@@ -11,6 +11,7 @@ import type {
   PersistedDay,
   StoredDay,
 } from "@companion/domain/companion";
+import type { Meal } from "@companion/domain/meal";
 
 export interface CompanionMutation {
   applyHealthRecords: (records: HealthRecords, now: Date) => Promise<void>;
@@ -19,6 +20,10 @@ export interface CompanionMutation {
   saveHealthConnection: (next: HealthConnection) => Promise<void>;
   settings: () => Promise<CompanionSettings>;
   day: (date: string) => Promise<StoredDay>;
+  meal: (date: string, id: string) => Promise<Meal | null>;
+  meals: (date: string) => Promise<readonly Meal[]>;
+  removeMeal: (id: string) => Promise<void>;
+  saveMeal: (date: string, meal: Meal) => Promise<void>;
   saveDay: (day: PersistedDay) => Promise<void>;
   receipt: (requestId: string) => Promise<CommandReceipt | null>;
   saveSettings: (settings: ConfiguredSettings) => Promise<void>;

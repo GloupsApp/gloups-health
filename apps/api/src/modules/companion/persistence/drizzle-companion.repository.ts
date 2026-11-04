@@ -7,22 +7,36 @@ import type {
   CompanionWriter,
 } from "@companion/application/ports/companion-writer.port";
 import type { Bounds } from "@companion/domain/apple-health-movement";
-import { CheckInObservationTime } from "@companion/domain/check-in-observation-time";
 import { initialSettings } from "@companion/domain/companion";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 import { CompanionError } from "@companion/domain/companion-error";
+import type { Meal } from "@companion/domain/meal";
+import { ObservationTime } from "@companion/domain/observation-time";
 import { DrizzleAppleHealthStore } from "@companion/persistence/drizzle-apple-health.store";
 import { IDENTITY_DATABASE } from "@database/public";
 import type { Database, DatabaseTransaction } from "@database/public";
 import {
   companionCommandReceipt,
   companionDay,
+  companionMeal,
   companionPurposeDecision,
   companionSettings,
 } from "@database/schema";
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
+
+const mealFromRow = (row: typeof companionMeal.$inferSelect): Meal => ({
+  consumedAt: row.consumedAt.toISOString(),
+  details: row.details,
+  id: row.id,
+  name: row.name,
+  recordedAt: row.recordedAt.toISOString(),
+  revision: row.revision,
+  source: "manual",
+  timeZone: row.timeZone,
+  updatedAt: row.updatedAt.toISOString(),
+});
 
 @Injectable()
 export class DrizzleCompanionRepository
@@ -129,7 +143,7 @@ export class DrizzleCompanionRepository
     const checkIn = {
       energy: row.energy,
       mood: row.mood,
-      observationTime: CheckInObservationTime.fromStored({
+      observationTime: ObservationTime.fromStored({
         calendarDate: row.date,
         observedAt: row.observedAt,
         timeZone: row.timeZone,
@@ -243,6 +257,58 @@ export class DrizzleCompanionRepository
     }));
   }
 
+  private static async mealsIn(
+    transaction: DatabaseTransaction,
+    owner: AccountOwner,
+    date: string
+  ) {
+    const rows = await transaction
+      .select()
+      .from(companionMeal)
+      .where(
+        and(
+          eq(companionMeal.accountId, owner.accountId),
+          eq(companionMeal.date, date)
+        )
+      )
+      .orderBy(asc(companionMeal.consumedAt), asc(companionMeal.id));
+
+    return rows.map(mealFromRow);
+  }
+
+  private static async mealDayIn(
+    transaction: DatabaseTransaction,
+    owner: AccountOwner,
+    date: string,
+    settings: CompanionSettings
+  ) {
+    return {
+      date,
+      meals: settings.storage?.granted
+        ? await DrizzleCompanionRepository.mealsIn(transaction, owner, date)
+        : [],
+    };
+  }
+
+  mealDay(owner: AccountOwner, date: string) {
+    return this.locked(owner, async (transaction) => {
+      const settings = await DrizzleCompanionRepository.settingsIn(
+        transaction,
+        owner
+      );
+
+      return {
+        mealDay: await DrizzleCompanionRepository.mealDayIn(
+          transaction,
+          owner,
+          date,
+          settings
+        ),
+        settings,
+      };
+    });
+  }
+
   command(owner: AccountOwner, requestId: string) {
     return this.locked(owner, async (transaction) => {
       const receipt = await DrizzleCompanionRepository.receiptIn(
@@ -251,23 +317,40 @@ export class DrizzleCompanionRepository
         requestId
       );
 
-      return receipt
-        ? {
-            day:
-              receipt.kind === "settings"
-                ? null
-                : await DrizzleCompanionRepository.dayIn(
-                    transaction,
-                    owner,
-                    receipt.date
-                  ),
-            receipt,
-            settings: await DrizzleCompanionRepository.settingsIn(
-              transaction,
-              owner
-            ),
-          }
-        : null;
+      if (receipt === null) {
+        return null;
+      }
+
+      const settings = await DrizzleCompanionRepository.settingsIn(
+        transaction,
+        owner
+      );
+
+      if (receipt.kind === "meal") {
+        return {
+          mealDay: await DrizzleCompanionRepository.mealDayIn(
+            transaction,
+            owner,
+            receipt.date,
+            settings
+          ),
+          receipt,
+          settings,
+        };
+      }
+
+      return {
+        day:
+          receipt.kind === "settings"
+            ? null
+            : await DrizzleCompanionRepository.dayIn(
+                transaction,
+                owner,
+                receipt.date
+              ),
+        receipt,
+        settings,
+      };
     });
   }
 
@@ -283,9 +366,35 @@ export class DrizzleCompanionRepository
         day: (date) =>
           DrizzleCompanionRepository.dayIn(transaction, owner, date),
         healthConnection: () => store.connection(),
+        meal: async (date, id) => {
+          const [row] = await transaction
+            .select()
+            .from(companionMeal)
+            .where(
+              and(
+                eq(companionMeal.accountId, owner.accountId),
+                eq(companionMeal.id, id),
+                eq(companionMeal.date, date)
+              )
+            );
+
+          return row ? mealFromRow(row) : null;
+        },
+        meals: (date) =>
+          DrizzleCompanionRepository.mealsIn(transaction, owner, date),
         receipt: (requestId) =>
           DrizzleCompanionRepository.receiptIn(transaction, owner, requestId),
         removeHealthRecords: () => store.remove(),
+        removeMeal: async (id) => {
+          await transaction
+            .delete(companionMeal)
+            .where(
+              and(
+                eq(companionMeal.accountId, owner.accountId),
+                eq(companionMeal.id, id)
+              )
+            );
+        },
         saveDay: async (day) => {
           const checkIn = day.kind === "recorded" ? day.checkIn : null;
 
@@ -323,6 +432,30 @@ export class DrizzleCompanionRepository
           });
         },
         saveHealthConnection: (next) => store.saveConnection(next),
+        saveMeal: async (date, meal) => {
+          const values = {
+            consumedAt: new Date(meal.consumedAt),
+            details: meal.details,
+            name: meal.name,
+            revision: meal.revision,
+            timeZone: meal.timeZone,
+            updatedAt: new Date(meal.updatedAt),
+          };
+
+          await transaction
+            .insert(companionMeal)
+            .values({
+              ...values,
+              accountId: owner.accountId,
+              date,
+              id: meal.id,
+              recordedAt: new Date(meal.recordedAt),
+            })
+            .onConflictDoUpdate({
+              set: values,
+              target: [companionMeal.accountId, companionMeal.id],
+            });
+        },
         saveReceipt: async (receipt) => {
           await transaction
             .insert(companionCommandReceipt)
