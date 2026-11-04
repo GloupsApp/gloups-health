@@ -3,7 +3,6 @@ import type { EffectDrizzleQueryError } from 'drizzle-orm/effect-core';
 import { NotFoundException } from '../http/errors';
 import { Logger } from '../logger';
 import type { CatalogConfig } from '../config';
-import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Database } from '../db/database';
@@ -42,12 +41,12 @@ export class CatalogImagesService {
   }
 
   /** The packaging shot, kept here after the first person asks for it. */
-  stream = Effect.fn('CatalogImagesService.stream')(
+  storedPath = Effect.fn('CatalogImagesService.storedPath')(
     { self: this },
     function* (this: CatalogImagesService, barcode: string, full: boolean = false) {
       const stored = yield* this.fetchOnce(barcode, full);
       if (stored === null) return yield* Effect.fail(new NotFoundException('image_not_found'));
-      return createReadStream(stored);
+      return stored;
     },
   );
 

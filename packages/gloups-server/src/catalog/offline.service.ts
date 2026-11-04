@@ -1,7 +1,6 @@
 import { Effect } from 'effect';
 import { z } from 'zod';
 import { NotFoundException } from '../http/errors';
-import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -41,19 +40,19 @@ export class OfflineCatalogService {
     });
   }
 
-  stream() {
-    return this.open(FILE, 'catalog_not_built');
+  catalogPath() {
+    return this.existingPath(FILE, 'catalog_not_built');
   }
 
-  streamDelta() {
-    return this.open(DELTA, 'delta_not_built');
+  deltaPath() {
+    return this.existingPath(DELTA, 'delta_not_built');
   }
 
-  private open(name: string, error: 'catalog_not_built' | 'delta_not_built') {
+  private existingPath(name: string, error: 'catalog_not_built' | 'delta_not_built') {
     const path = resolve(this.directory, name);
     return Effect.tryPromise({
       try: () => stat(path),
       catch: () => new NotFoundException(error),
-    }).pipe(Effect.map(() => createReadStream(path)));
+    }).pipe(Effect.as(path));
   }
 }

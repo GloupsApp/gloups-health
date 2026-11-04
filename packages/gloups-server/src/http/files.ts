@@ -1,13 +1,16 @@
-import type { Readable } from 'node:stream';
-import { Stream } from 'effect';
+import { BunStream } from '@effect/platform-bun';
+import { createReadStream } from 'node:fs';
 import { HttpServerResponse } from 'effect/http';
 
 export function streamFile(
-  stream: Readable,
+  path: string,
   headers: Record<string, string>,
 ): HttpServerResponse.HttpServerResponse {
   return HttpServerResponse.stream(
-    Stream.fromAsyncIterable<Uint8Array, Error>(stream, () => new Error('Unable to stream file')),
+    BunStream.fromReadable({
+      evaluate: () => createReadStream(path),
+      onError: () => new Error('Unable to stream file'),
+    }),
     { headers },
   );
 }

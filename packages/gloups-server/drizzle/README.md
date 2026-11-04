@@ -6,6 +6,9 @@ Run these commands from the repository root with the API database's
 The API uses the `public` schema. If the URL includes a `schema` parameter,
 it must be `schema=public`.
 
+When the URL omits `sslmode`, the API and migration commands use
+`sslmode=prefer`. For TLS connections, Bun must trust the server's certificate.
+
 ## New database
 
 Run `bun run --filter @mioum/api db:migrate`. The baseline creates the schema

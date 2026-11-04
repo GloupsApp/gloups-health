@@ -1,4 +1,5 @@
 import { PgClient } from '@effect/sql-pg';
+import { sql } from 'drizzle-orm';
 import { makeWithDefaults } from 'drizzle-orm/effect-postgres';
 import { Context, Data, Effect, Layer, Redacted } from 'effect';
 import { databaseUrl } from '../config';
@@ -26,10 +27,15 @@ export function databaseLayer(url: Redacted.Redacted<string>) {
       if (schemas.some((schema) => schema !== 'public')) {
         return yield* new DatabaseUrlError({ message: 'DATABASE_URL must use the public schema' });
       }
-      return PgClient.layer({ url, startupParameters: { timezone: 'UTC', search_path: 'public' } });
+      if (!parsed.searchParams.has('sslmode')) parsed.searchParams.set('sslmode', 'prefer');
+      return PgClient.layer({
+        url: Redacted.make(parsed.href),
+        startupParameters: { timezone: 'UTC', search_path: 'public' },
+      });
     }),
   );
-  return Layer.effect(Database, makeDatabase).pipe(Layer.provide(client));
+  const connectedDatabase = Effect.tap(makeDatabase, (db) => db.execute(sql`select 1`));
+  return Layer.effect(Database, connectedDatabase).pipe(Layer.provide(client));
 }
 
 export function withDatabase<A>(use: (database: Database) => Promise<A>): Promise<A> {

@@ -1,7 +1,6 @@
 import { Effect } from 'effect';
 import { BadRequestException, NotFoundException } from '../http/errors';
 import { randomBytes } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { rename, rm, stat } from 'node:fs/promises';
 import { streamFile } from '../http/files';
 import sharp from 'sharp';
@@ -102,7 +101,7 @@ export function registerMealsRoutes(
       );
     }
 
-    return streamFile(createReadStream(path), {
+    return streamFile(path, {
       'content-type': 'image/jpeg',
       'cache-control':
         width === undefined ? 'private, max-age=86400' : 'private, max-age=31536000, immutable',

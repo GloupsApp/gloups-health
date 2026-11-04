@@ -38,7 +38,7 @@ export function registerCatalogRoutes(
       const manifest = yield* offline.manifest();
       // Stored gzipped and declared as such, so the phone's HTTP stack inflates
       // it and no gzip implementation has to ship in the app.
-      return streamFile(yield* offline.stream(), {
+      return streamFile(yield* offline.catalogPath(), {
         'content-type': 'application/vnd.sqlite3',
         'content-encoding': 'gzip',
         'content-length': String(manifest.bytes),
@@ -54,7 +54,7 @@ export function registerCatalogRoutes(
     Effect.fn('/catalog/offline/delta.json')(function* () {
       const manifest = yield* offline.manifest();
       if (manifest.delta === null) return yield* Effect.fail(new NotFoundException('delta_not_built'));
-      return streamFile(yield* offline.streamDelta(), {
+      return streamFile(yield* offline.deltaPath(), {
         'content-type': 'application/json',
         'content-encoding': 'gzip',
         'content-length': String(manifest.delta.bytes),
@@ -91,7 +91,7 @@ export function registerCatalogRoutes(
       const size = searchParam('size');
       if (!isValidBarcode(code)) return yield* Effect.fail(new BadRequestException('invalid_barcode'));
 
-      return streamFile(yield* images.stream(code, size === 'full'), {
+      return streamFile(yield* images.storedPath(code, size === 'full'), {
         'content-type': 'image/jpeg',
         'cache-control': 'public, max-age=2592000, immutable',
       });

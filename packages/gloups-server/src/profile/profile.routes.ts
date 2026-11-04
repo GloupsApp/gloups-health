@@ -108,7 +108,7 @@ export function registerProfileRoutes(
       Effect.gen(function* () {
         yield* photos.removeAll(userId);
         yield* profile.forget(userId);
-      }),
+      }).pipe(Effect.uninterruptible),
     { status: 204 },
   );
 
