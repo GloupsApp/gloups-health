@@ -1,0 +1,79 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { apiFetch } from '@/api/client';
+import { getHealthBridge } from './bridge';
+import { readPreferences } from './preferences';
+import { healthConnected, pullFromHealth, type SyncOutcome } from './sync';
+
+const LAST_SYNC_KEY = 'mioum.health.lastSync';
+/** Set once the scale's past has been read, whenever the app was installed. */
+const WEIGHTS_BACKFILLED_KEY = 'mioum.health.weightsBackfilled';
+
+/** Reading HealthKit costs battery, so a foreground return does not re-read. */
+const QUIET_PERIOD_MS = 5 * 60 * 1000;
+
+export async function lastSyncedAt(): Promise<Date | null> {
+  const stored = await AsyncStorage.getItem(LAST_SYNC_KEY);
+  return stored === null ? null : new Date(stored);
+}
+
+/** The read in progress: launch, the foreground return and the observer often fire together. */
+let syncInFlight: Promise<SyncOutcome | null> | null = null;
+
+/**
+ * Reads Apple Santé and pushes it up, without ever surfacing a failure: this
+ * runs behind the day screen, and a watch that says nothing must not produce
+ * an error the person did not ask for. A caller arriving mid-read joins it.
+ */
+export async function syncHealth(options: { force?: boolean } = {}): Promise<SyncOutcome | null> {
+  if (syncInFlight !== null) return syncInFlight;
+  syncInFlight = runSync(options.force === true);
+  try {
+    return await syncInFlight;
+  } finally {
+    syncInFlight = null;
+  }
+}
+
+async function runSync(force: boolean): Promise<SyncOutcome | null> {
+  // Never connected means never asked: the sheet only rises from a tap.
+  if (!(await healthConnected())) return { status: 'denied', daysWritten: 0, weightsWritten: 0 };
+
+  const last = await lastSyncedAt();
+  if (
+    !force &&
+    last !== null &&
+    Date.now() - last.getTime() < QUIET_PERIOD_MS
+  ) {
+    return null;
+  }
+
+  const [preferences, backfilled] = await Promise.all([
+    readPreferences(),
+    AsyncStorage.getItem(WEIGHTS_BACKFILLED_KEY),
+  ]);
+  const backfill = preferences.weight && backfilled === null;
+
+  const outcome = await pullFromHealth(
+    getHealthBridge(),
+    {
+      sync: (payload) =>
+        apiFetch('/health/sync', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
+    },
+    new Date(),
+    preferences,
+    backfill,
+  );
+
+  // Only a real read moves the clock: a denied or absent store would otherwise
+  // hold the quiet period open forever.
+  if (outcome.status === 'synced') {
+    await AsyncStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
+    if (backfill) await AsyncStorage.setItem(WEIGHTS_BACKFILLED_KEY, 'true');
+  }
+
+  return outcome;
+}

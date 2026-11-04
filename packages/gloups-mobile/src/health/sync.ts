@@ -1,0 +1,210 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { Meal } from '@mioum/contracts';
+import { getHealthBridge, type HealthBridge, type MealExport, type WeightReading } from './bridge';
+import { DEFAULT_PREFERENCES, readPreferences, type HealthPreferences } from './preferences';
+
+export interface HealthApi {
+  sync: (payload: {
+    activity: { date: string; activeKcal: number; steps: number }[];
+    weights: { measuredAt: string; kg: number }[];
+  }) => Promise<{ daysWritten: number; weightsWritten: number; weightsSkipped: number }>;
+}
+
+export interface SyncOutcome {
+  status: 'synced' | 'unavailable' | 'denied' | 'failed';
+  daysWritten: number;
+  weightsWritten: number;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const LOOKBACK_DAYS = 14;
+/** How far back the scale is read once, so the curve starts before the app did. */
+const WEIGHT_BACKFILL_DAYS = 730;
+
+const EMPTY: Omit<SyncOutcome, 'status'> = { daysWritten: 0, weightsWritten: 0 };
+
+const CONNECTED_KEY = 'mioum.health.connected';
+/** Written by every sync that read something, before connecting was remembered. */
+const LAST_SYNC_KEY = 'mioum.health.lastSync';
+
+/**
+ * Shows the Health sheet, from a tap that asked for it (onboarding, settings),
+ * and remembers the answer: a background sync must never raise the sheet.
+ */
+export async function connectHealth(bridge: HealthBridge | null): Promise<boolean> {
+  if (!bridge || !(await bridge.isAvailable())) return false;
+  const granted = await bridge.requestPermissions();
+  if (granted) await AsyncStorage.setItem(CONNECTED_KEY, 'true');
+  return granted;
+}
+
+/** Whether the person ever said yes; a sync from earlier versions counts as one. */
+export async function healthConnected(): Promise<boolean> {
+  const [connected, synced] = await AsyncStorage.multiGet([CONNECTED_KEY, LAST_SYNC_KEY]);
+  return connected[1] !== null || synced[1] !== null;
+}
+
+/**
+ * Reads the last two weeks and pushes them up. Short window on purpose: the
+ * point is today's budget, not rebuilding a year of history on every launch.
+ * Weights alone go back two years when `backfill` asks for it, once. Reads
+ * only what was granted: asking is connectHealth's job.
+ */
+export async function pullFromHealth(
+  bridge: HealthBridge | null,
+  api: HealthApi,
+  now: Date = new Date(),
+  preferences: HealthPreferences = DEFAULT_PREFERENCES,
+  backfill = false,
+): Promise<SyncOutcome> {
+  if (!bridge || !(await bridge.isAvailable())) {
+    return { status: 'unavailable', ...EMPTY };
+  }
+
+  const since = new Date(now.getTime() - LOOKBACK_DAYS * DAY_MS).toISOString();
+  const weightsSince = backfill
+    ? new Date(now.getTime() - WEIGHT_BACKFILL_DAYS * DAY_MS).toISOString()
+    : since;
+
+  try {
+    // A preference that is off means the data never leaves the phone.
+    const [activity, weights] = await Promise.all([
+      preferences.activity || preferences.steps ? bridge.readActivity(since) : [],
+      preferences.weight ? bridge.readWeights(weightsSince) : [],
+    ]);
+
+    if (activity.length === 0 && weights.length === 0) {
+      return { status: 'synced', ...EMPTY };
+    }
+
+    const written = await api.sync({
+      activity: activity.map((day) => ({
+        date: day.date,
+        activeKcal: preferences.activity ? day.activeKcal : 0,
+        steps: preferences.steps ? day.steps : 0,
+      })),
+      weights,
+    });
+    return {
+      status: 'synced',
+      daysWritten: written.daysWritten,
+      weightsWritten: written.weightsWritten,
+    };
+  } catch {
+    return { status: 'failed', ...EMPTY };
+  }
+}
+
+/** What Health is told about a meal: the totals, under the meal's own id. */
+export function exportOf(meal: Meal): MealExport {
+  return {
+    id: meal.id,
+    eatenAt: new Date(meal.eatenAt).toISOString(),
+    title: meal.title,
+    kcal: meal.totalKcal,
+    proteinG: meal.proteinG,
+    carbG: meal.carbG,
+    fatG: meal.fatG,
+  };
+}
+
+/**
+ * Writes to one meal run one after the other: a rewrite deletes then saves,
+ * and two of them interleaved would leave the calories twice. Only the latest
+ * figures are written once the previous write is through.
+ */
+const mealChains = new Map<string, Promise<boolean>>();
+const latestExport = new Map<string, MealExport | null>();
+/** What Health holds for each meal written this session, to skip a rewrite of the same. */
+const written = new Map<string, string>();
+
+function onMealChain(mealId: string, step: () => Promise<boolean>): Promise<boolean> {
+  const run = (mealChains.get(mealId) ?? Promise.resolve(true)).then(step, step);
+  mealChains.set(mealId, run);
+  void run.finally(() => {
+    if (mealChains.get(mealId) === run) mealChains.delete(mealId);
+  });
+  return run;
+}
+
+/** A meal that is gone must not keep counting in Health. */
+export async function forgetMealInHealth(bridge: HealthBridge | null, mealId: string): Promise<void> {
+  if (!bridge || !(await bridge.isAvailable())) return;
+  if (!(await readPreferences()).writeMeals) return;
+  latestExport.set(mealId, null);
+  await onMealChain(mealId, async () => {
+    // A write asked after this forget stays asked.
+    if (latestExport.get(mealId) === null) latestExport.delete(mealId);
+    written.delete(mealId);
+    try {
+      await bridge.forgetMeal(mealId);
+    } catch {
+      // Best effort, like the write.
+    }
+    return true;
+  });
+}
+
+/** Writing back is best effort: a failure must never block adding a meal. */
+export async function pushMealToHealth(
+  bridge: HealthBridge | null,
+  meal: MealExport,
+): Promise<boolean> {
+  if (!bridge || !(await bridge.isAvailable())) return false;
+  if (!(await readPreferences()).writeMeals) return false;
+
+  latestExport.set(meal.id, meal);
+  return onMealChain(meal.id, async () => {
+    const latest = latestExport.get(meal.id);
+    // A later call already wrote the latest figures, or the meal was forgotten since.
+    if (latest === undefined || latest === null) return latest === undefined;
+    latestExport.delete(meal.id);
+
+    const signature = JSON.stringify(latest);
+    if (written.get(latest.id) === signature) return true;
+    try {
+      await bridge.writeMeal(latest);
+      written.set(latest.id, signature);
+      return true;
+    } catch {
+      written.delete(latest.id);
+      return false;
+    }
+  });
+}
+
+/** Every path that makes or changes a meal hands it here, so Health hears of all of them. */
+export function mirrorMealToHealth(meal: Meal): void {
+  void pushMealToHealth(getHealthBridge(), exportOf(meal));
+}
+
+/** Everything Mioum ever wrote, for an account being erased. */
+export async function forgetAllMealsInHealth(): Promise<void> {
+  const bridge = getHealthBridge();
+  if (!bridge || !(await bridge.isAvailable())) return;
+  written.clear();
+  try {
+    await bridge.forgetAllMeals();
+  } catch {
+    // Not granted, or nothing there: nothing to undo.
+  }
+}
+
+/**
+ * Best effort too. The reading comes back on the next sync under the same
+ * instant, where the server keeps the typed value rather than adding a second.
+ */
+export async function pushWeightToHealth(
+  bridge: HealthBridge | null,
+  reading: WeightReading,
+): Promise<boolean> {
+  if (!bridge || !(await bridge.isAvailable())) return false;
+  if (!(await readPreferences()).writeWeights) return false;
+
+  try {
+    await bridge.writeWeight(reading);
+    return true;
+  } catch {
+    return false;
+  }
+}

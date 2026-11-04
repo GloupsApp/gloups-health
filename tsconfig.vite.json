@@ -6,7 +6,6 @@
   "include": [
     "vite.config.ts",
     "packages/gloups-shared/config/ultracite/*.ts",
-    "packages/gloups-shared/observability/eslint.config.ts",
     "packages/gloups-ui/eslint.config.ts"
   ]
 }

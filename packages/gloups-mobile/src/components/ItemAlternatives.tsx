@@ -1,0 +1,68 @@
+import { Tap } from '@/components/Tap';
+import { Text, View } from 'react-native';
+import type { MealItem } from '@mioum/contracts';
+import { useTheme } from '@/theme/useTheme';
+
+/**
+ * A photo cannot always tell an apple from a nectarine. Rather than pick one
+ * silently, the model names the other candidate and the person settles it in
+ * one tap. While it is unsettled the line counts at its estimate and stays
+ * flagged; the first chip is the one that settles it.
+ */
+export function ItemAlternatives({
+  item,
+  onPick,
+  onConfirm,
+  onRemove,
+}: {
+  item: MealItem;
+  onPick: (name: string) => void;
+  /** Offered when the model was unsure: says the first reading was right. */
+  onConfirm?: () => void;
+  /** Offered when the model was unsure: the plate may simply not have had it. */
+  onRemove?: () => void;
+}) {
+  const theme = useTheme();
+  if (item.alternatives.length === 0 && onRemove === undefined && onConfirm === undefined) {
+    return null;
+  }
+
+  // 32 pt chips keep a 44 pt target through their hit slop.
+  const chip = {
+    minHeight: 32,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 12,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.color.surface,
+  };
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+      {onConfirm !== undefined ? (
+        <Tap onPress={onConfirm} hitSlop={6} accessibilityLabel={`Oui, c'était bien ${item.name}`} style={chip}>
+          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>C&apos;est bien ça</Text>
+        </Tap>
+      ) : (
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Ou plutôt</Text>
+      )}
+      {item.alternatives.map((alternative) => (
+        <Tap
+          key={alternative.name}
+          onPress={() => onPick(alternative.name)}
+          hitSlop={6}
+          accessibilityLabel={`Remplacer ${item.name} par ${alternative.name}`}
+          style={chip}
+        >
+          <Text style={[theme.text.meta, { color: theme.color.inkOnSurface }]}>
+            {`${alternative.name} · ${alternative.kcal}\u00a0cal`}
+          </Text>
+        </Tap>
+      ))}
+      {onRemove !== undefined && (
+        <Tap onPress={onRemove} hitSlop={6} accessibilityLabel={`${item.name}, ce n'était rien`} style={chip}>
+          <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>Ce n&apos;était rien</Text>
+        </Tap>
+      )}
+    </View>
+  );
+}

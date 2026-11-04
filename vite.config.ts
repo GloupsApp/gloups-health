@@ -21,10 +21,7 @@ export default defineConfig({
       {
         ...react,
         env: { browser: true, node: false },
-        files: [
-          "packages/gloups-shared/observability/mobile/**",
-          "packages/gloups-ui/**",
-        ],
+        files: ["packages/gloups-ui/**"],
       },
     ],
     settings: base.settings,

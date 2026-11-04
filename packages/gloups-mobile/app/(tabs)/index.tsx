@@ -1,0 +1,840 @@
+import { Tap } from '@/components/Tap';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, useFocusEffect } from 'expo-router';
+import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
+import Svg, { Circle } from 'react-native-svg';
+import { useTheme } from '@/theme/useTheme';
+import { formatCalories, formatKcal, formatMealType } from '@/lib/format';
+import { useDayStore, todayKey, type Trouble } from '@/store/day';
+import { useHistoryStore, groupByDay, type DayGroup } from '@/store/history';
+import { groupByMoment, type Meal, type MealType, type MomentGroup, type PlannedMeal } from '@mioum/contracts';
+import { quotaLabel, useMeStore } from '@/store/me';
+import { sendOrQueue, useAnalysisStore } from '@/store/analysis';
+import { announceLogged } from '@/lib/logged';
+import { CalorieRing } from '@/components/CalorieRing';
+import { MealCard, ROW_INSET } from '@/components/MealCard';
+import { AbsentMoment, DUE_HOUR } from '@/components/AbsentMoment';
+import Animated, {
+  FadeOut,
+  LinearTransition,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  ZoomIn,
+} from 'react-native-reanimated';
+import { AnimatedNumber } from '@/components/AnimatedNumber';
+import { arrive, settle, STAGGER_MS } from '@/theme/motion';
+import { EmptyJournal } from '@/components/EmptyJournal';
+import { DayTotal } from '@/components/DayTotal';
+import { BudgetNotice } from '@/components/BudgetNotice';
+import { CoachButton } from '@/components/CoachButton';
+import { PlannedCard } from '@/components/PlannedCard';
+import { PlannedSheet } from '@/components/PlannedSheet';
+import { RemindersOffer } from '@/components/RemindersOffer';
+import { Button } from '@/components/Button';
+import { Eyebrow } from '@/components/Eyebrow';
+import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Icon';
+import { showToast } from '@/components/Toast';
+import { usePlannedStore } from '@/store/planned';
+import { useHealthSync } from '@/health/useHealthSync';
+import { useShoppingStore } from '@/store/shopping';
+import { syncReminders } from '@/notify/reminders';
+
+const FRENCH_DATE = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+const MOMENT_ORDER: Record<MealType, number> = { breakfast: 0, lunch: 1, snack: 2, dinner: 3 };
+/** Days a breakfast has to come back on, among the recent ones, to be the usual one. */
+const USUAL_DAYS = 3;
+/** How far the large title scrolls before the compact bar takes its place. */
+const TITLE_GONE = 64;
+/** The compact bar's height, which "Mangé" scrolls the meals clear of. */
+const BAR = 52;
+
+/** A meal noted once the day has already arrived pops in rather than rising. */
+const POP_IN = ZoomIn.withInitialValues({ transform: [{ scale: 0.96 }] })
+  .springify()
+  .duration(520)
+  .dampingRatio(0.8)
+  .reduceMotion(ReduceMotion.System);
+const FADE_OUT = FadeOut.reduceMotion(ReduceMotion.System);
+const REFLOW = LinearTransition.springify().duration(520).dampingRatio(0.8).reduceMotion(ReduceMotion.System);
+
+type EarlierDay = DayGroup & { data: Meal[] };
+
+const NO_DAYS: EarlierDay[] = [];
+
+const openMeal = (id: string) => router.push({ pathname: '/meal/[id]', params: { id } });
+const openJournal = () => router.push('/history');
+
+const reloadToday = () => void useDayStore.getState().load(todayKey());
+
+/** Whether the large title has scrolled away; only the compact bar listens, so the list never redraws for it. */
+const useCompact = create(() => false);
+
+/** The journal, as a glass circle beside the coach. */
+function JournalButton() {
+  const theme = useTheme();
+
+  return (
+    <Tap onPress={openJournal} accessibilityLabel="Journal" accessibilityHint="Ouvre tes jours passés, pour y chercher un repas">
+      <Glass interactive fallback={theme.color.card} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="book" size={19} color={theme.color.ink} />
+      </Glass>
+    </Tap>
+  );
+}
+
+/**
+ * Where the large title was, once it has scrolled away: the journal, what is
+ * left of the day in a capsule that brings the top back, and the coach.
+ */
+const CompactBar = memo(function CompactBar({ remaining, ratio, onTop }: { remaining: number; ratio: number; onTop: () => void }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const compact = useCompact();
+  // Glass mounted at opacity 0 never draws, so the bar slides rather than fades.
+  const hidden = -(insets.top + BAR + 1);
+  const shift = useSharedValue(hidden);
+  useEffect(() => {
+    shift.value = withSpring(compact ? 0 : hidden, settle);
+  }, [compact, hidden, shift]);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: shift.value }] }));
+  const size = 26;
+  const radius = (size - 5) / 2;
+  const circumference = 2 * Math.PI * radius;
+
+  return (
+    <Animated.View
+      pointerEvents={compact ? 'box-none' : 'none'}
+      accessibilityElementsHidden={!compact}
+      importantForAccessibility={compact ? 'auto' : 'no-hide-descendants'}
+      style={[
+        {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: insets.top + BAR,
+          paddingTop: insets.top,
+          paddingHorizontal: theme.space.screen,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          // Opaque: glass controls over glass turn muddy, and the day must never read through.
+          backgroundColor: theme.color.background,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.color.line,
+        },
+        slide,
+      ]}
+    >
+      <JournalButton />
+      <Tap onPress={onTop} accessibilityLabel={`${formatKcal(Math.abs(remaining))}\u00a0${remaining < 0 ? 'de trop' : 'restantes'}`} accessibilityHint="Remonte en haut de ta journée">
+        <Glass
+          interactive
+          fallback={theme.color.card}
+          style={{ height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 9, paddingRight: 16 }}
+        >
+          <Svg width={size} height={size}>
+            <Circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={theme.color.accent} strokeOpacity={0.18} strokeWidth={5} />
+            {ratio > 0 && (
+              <Circle
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                fill="none"
+                stroke={theme.color.accent}
+                strokeWidth={5}
+                strokeLinecap="round"
+                strokeDasharray={[circumference * ratio, circumference]}
+                originX={size / 2}
+                originY={size / 2}
+                rotation={-90}
+              />
+            )}
+          </Svg>
+          <Text maxFontSizeMultiplier={1.3} style={[theme.text.label, { color: theme.color.ink }]}>
+            {`${formatKcal(Math.abs(remaining))}\u00a0${remaining < 0 ? 'de trop' : 'restantes'}`}
+          </Text>
+        </Glass>
+      </Tap>
+      <CoachButton />
+    </Animated.View>
+  );
+});
+
+/** Between two meals of a past day, inset past the thumbnails like the rows above. */
+function EarlierSeparator() {
+  const theme = useTheme();
+
+  return (
+    <View style={{ marginHorizontal: theme.space.screen, backgroundColor: theme.color.card }}>
+      <View style={{ marginLeft: ROW_INSET, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.line }} />
+    </View>
+  );
+}
+
+/** The shape of the day while it is read for the first time: the title, the ring card, then a group of meals. */
+function TodaySkeleton() {
+  const theme = useTheme();
+
+  return (
+    <View accessibilityLabel="Ta journée se charge" style={{ paddingTop: theme.space.sm }}>
+      <TodayTitle />
+      <View style={{ marginTop: theme.space.md, marginHorizontal: theme.space.screen, height: 264, borderRadius: theme.radius.card, backgroundColor: theme.color.card }} />
+      <View style={{ marginTop: 28, marginHorizontal: 2 * theme.space.screen, width: 90, height: 12, borderRadius: 6, backgroundColor: theme.color.track }} />
+      <View style={{ marginTop: theme.space.sm, marginHorizontal: theme.space.screen, height: 128, borderRadius: theme.radius.card, backgroundColor: theme.color.card }} />
+    </View>
+  );
+}
+
+/** The date, then the large title with the journal and the coach on its row, as on every tab. */
+function TodayTitle() {
+  const theme = useTheme();
+
+  return (
+    <View style={{ paddingHorizontal: theme.space.screen }}>
+      <Eyebrow>{FRENCH_DATE.format(new Date())}</Eyebrow>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
+        <Text accessibilityRole="header" style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
+          Aujourd&apos;hui
+        </Text>
+        <JournalButton />
+        <CoachButton />
+      </View>
+    </View>
+  );
+}
+
+/** The day could not be read and nothing was kept of it: why, and a way to try again. */
+function TodayTrouble({ trouble }: { trouble: Trouble | null }) {
+  const theme = useTheme();
+
+  return (
+    <View style={{ paddingTop: 120, paddingHorizontal: 30, alignItems: 'center', gap: 16 }}>
+      <Text style={[theme.text.heading, { textAlign: 'center', color: theme.color.ink }]}>
+        Ta journée n&apos;est pas arrivée
+      </Text>
+      {/* Which of the three it is decides what the person can do about it. */}
+      <Text style={[theme.text.bodyStrong, { textAlign: 'center', color: theme.color.inkSecondary }]}>
+        {trouble === 'network'
+          ? "Pas de connexion. Tes repas partiront dès qu'elle revient."
+          : trouble === 'session'
+            ? 'Ta session a expiré. Réessaie, je me reconnecte.'
+            : trouble === 'server'
+              ? "Le serveur n'a pas répondu. Réessaie dans un instant."
+              : 'Quelque chose a coincé. Réessaie dans un instant.'}
+      </Text>
+      <Button label="Réessayer" variant="secondary" onPress={reloadToday} />
+    </View>
+  );
+}
+
+export default function TodayScreen() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const list = useRef<SectionList<Meal, EarlierDay>>(null);
+  const summary = useDayStore((state) => state.summary);
+  const status = useDayStore((state) => state.status);
+  const trouble = useDayStore((state) => state.trouble);
+  const { seenAdjustment, undoAdjustment, answerHunger, setFasted } = useDayStore.getState();
+
+  // The first meals of the day rise in turn; one noted later just appears.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (summary !== null && summary.meals.length > 0) arrived.current = true;
+  }, [summary]);
+  let order = 0;
+
+  const { meStatus, profile, tier, analyses } = useMeStore(
+    useShallow((state) => ({ meStatus: state.status, profile: state.profile, tier: state.tier, analyses: state.analyses })),
+  );
+  const { past, objectives, nextBefore, loadingMore } = useHistoryStore(
+    useShallow((state) => ({
+      past: state.meals,
+      objectives: state.objectives,
+      nextBefore: state.nextBefore,
+      loadingMore: state.loadingMore,
+    })),
+  );
+  const loadMore = useHistoryStore.getState().loadMore;
+
+  // The breakfast or the dessert eaten the same way day after day waits in
+  // dashes, one tap from the journal. The breakfast is not asked once the day
+  // has moved on to lunch, the dessert only once dinner is in.
+  const usual = useMemo(() => {
+    if (summary === null) return [];
+    const dinners = summary.meals.filter((meal) => meal.mealType === 'dinner');
+    const dinnerAt = Math.min(...dinners.map((meal) => meal.eatenAt.getTime()));
+    const open = {
+      breakfast:
+        summary.meals.every((meal) => meal.mealType === 'snack') &&
+        !summary.planned.some((meal) => meal.mealType === 'breakfast') &&
+        // Only today's word counts: a breakfast logged day after day beats a
+        // profile that says it is usually skipped.
+        !summary.fasted.includes('breakfast'),
+      snack:
+        dinners.length > 0 &&
+        !summary.meals.some((meal) => meal.mealType === 'snack' && meal.eatenAt.getTime() >= dinnerAt) &&
+        !summary.planned.some((meal) => meal.mealType === 'snack'),
+    };
+    if (!open.breakfast && !open.snack) return [];
+
+    const today = todayKey();
+    // Newest first, so the first meal of each title is the one to copy.
+    const byTitle = new Map<string, { meal: Meal; days: Set<string> }>();
+    for (const meal of past) {
+      if ((meal.mealType !== 'breakfast' && meal.mealType !== 'snack') || !open[meal.mealType]) continue;
+      if (meal.status !== 'analyzed') continue;
+      const day = todayKey(meal.eatenAt);
+      if (day === today) continue;
+      const key = `${meal.mealType}:${meal.title.toLowerCase().replace(/[^a-z0-9]+/g, '')}`;
+      const seen = byTitle.get(key);
+      if (seen === undefined) byTitle.set(key, { meal, days: new Set([day]) });
+      else seen.days.add(day);
+    }
+    return [...byTitle.values()].filter((entry) => entry.days.size >= USUAL_DAYS).map((entry) => entry.meal);
+  }, [summary, past]);
+
+  // Today comes from the summary, which carries its objective and its ring.
+  // Everything below is what came before, so today's own group is dropped.
+  const earlier = useMemo<EarlierDay[]>(() => {
+    const today = todayKey();
+    return groupByDay(past)
+      .filter((group) => group.date !== today)
+      .map((group) => ({ ...group, data: group.meals }));
+  }, [past]);
+
+  const hour = new Date().getHours();
+  const skipped = profile?.skippedMoments;
+  const returning = earlier.length > 0;
+
+  // A planned meal sits in its own moment, above what is already eaten when
+  // that moment is still ahead: the journal reads latest first.
+  const moments = useMemo(() => {
+    if (summary === null) return [];
+    type Group = MomentGroup & { planned: PlannedMeal[]; usual: Meal[]; absent: 'fasted' | 'missing' | null };
+    const eaten: Group[] = groupByMoment(summary.meals).map((group) => ({
+      ...group,
+      planned: [],
+      usual: [],
+      absent: null,
+    }));
+    const ahead: Group[] = [];
+    for (const meal of summary.planned) {
+      const group =
+        eaten.find((candidate) => candidate.mealType === meal.mealType) ??
+        ahead.find((candidate) => candidate.mealType === meal.mealType);
+      if (group !== undefined) group.planned.push(meal);
+      else ahead.push({ mealType: meal.mealType, meals: [], totalKcal: 0, planned: [meal], usual: [], absent: null });
+    }
+    // Never into an eaten section: the dessert goes above dinner, not into the afternoon's snacks.
+    for (const meal of usual) {
+      const group = ahead.find((candidate) => candidate.mealType === meal.mealType);
+      if (group !== undefined) group.usual.push(meal);
+      else ahead.push({ mealType: meal.mealType, meals: [], totalKcal: 0, planned: [], usual: [meal], absent: null });
+    }
+    ahead.sort((left, right) => MOMENT_ORDER[right.mealType] - MOMENT_ORDER[left.mealType]);
+    const all = [...ahead, ...eaten];
+
+    // A meal that did not happen takes the place its moment has in the day,
+    // under the ones that come after it, since the journal reads latest first.
+    // Someone with no day before this one may not have had the app at breakfast.
+    const missing = (Object.keys(DUE_HOUR) as MealType[]).filter(
+      (moment) =>
+        returning &&
+        hour >= (DUE_HOUR[moment] ?? 24) &&
+        !summary.meals.some((meal) => meal.mealType === moment) &&
+        !summary.fasted.includes(moment) &&
+        !(skipped ?? []).some((usually) => usually === moment),
+    );
+    for (const [moment, absent] of [
+      ...summary.fasted.map((moment) => [moment, 'fasted'] as const),
+      ...missing.map((moment) => [moment, 'missing'] as const),
+    ]) {
+      const group = all.find((candidate) => candidate.mealType === moment && candidate.meals.length === 0);
+      if (group !== undefined) {
+        group.absent = absent;
+        continue;
+      }
+      const at = all.findIndex((candidate) => MOMENT_ORDER[candidate.mealType] < MOMENT_ORDER[moment]);
+      const made: Group = { mealType: moment, meals: [], totalKcal: 0, planned: [], usual: [], absent };
+      if (at === -1) all.push(made);
+      else all.splice(at, 0, made);
+    }
+    return all;
+  }, [summary, usual, hour, skipped, returning]);
+
+  const adding = useRef(false);
+  const addUsual = useCallback(async (meal: Meal) => {
+    if (adding.current) return;
+    adding.current = true;
+    try {
+      const result = await sendOrQueue(`/meals/${meal.id}/repeat`, { mealType: meal.mealType });
+      if (result.status === 'error') {
+        showToast(`${meal.title} n'est pas parti. Réessaie dans un instant.`);
+        return;
+      }
+      announceLogged(result);
+    } finally {
+      adding.current = false;
+    }
+  }, []);
+
+  const [openPlanned, setOpenPlanned] = useState<string | null>(null);
+  const shopping = useShoppingStore((state) => state.items);
+  const [refreshing, setRefreshing] = useState(false);
+  const pendingCount = useAnalysisStore((state) => state.pendingCount);
+  const dropped = useAnalysisStore((state) => state.dropped);
+  const { flushQueue, countPending, forgetPending, dismissDropped } = useAnalysisStore.getState();
+
+  // The day itself is read by the focus effect below, which also runs on mount.
+  useEffect(() => {
+    void useMeStore.getState().load();
+    void useHistoryStore.getState().load();
+    void useShoppingStore.getState().load();
+    // Anything logged while offline goes out now, and the day is refreshed if
+    // something actually landed. The count is read first, so a queue nobody
+    // has flushed yet is still announced.
+    void useAnalysisStore.getState().countPending();
+    void useAnalysisStore
+      .getState()
+      .flushQueue()
+      .then((sent) => {
+        if (sent > 0) reloadToday();
+      });
+  }, []);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await Promise.all([useDayStore.getState().load(todayKey()), useHistoryStore.getState().load(), countPending()]);
+    setRefreshing(false);
+  };
+
+  const readAt = useHealthSync(reloadToday);
+
+  // Where the meals start in the list, so "Mangé" on the card can bring them
+  // up. The tabs inset the list by the status bar, and the compact bar covers what is below it.
+  const mealsAt = useRef(0);
+  const showMeals = useCallback(() => {
+    list.current
+      ?.getScrollResponder()
+      ?.scrollTo({ y: Math.max(-insets.top, mealsAt.current - insets.top - BAR - theme.space.sm), animated: true });
+  }, [insets.top, theme]);
+  const showTop = useCallback(() => {
+    list.current?.getScrollResponder()?.scrollTo({ y: -insets.top, animated: true });
+  }, [insets.top]);
+
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const compact = event.nativeEvent.contentOffset.y + insets.top > TITLE_GONE;
+      if (compact !== useCompact.getState()) useCompact.setState(compact, true);
+    },
+    [insets.top],
+  );
+
+  // Coming back from a meal screen, whichever way it was left: a moment moved
+  // from snack to dinner has to move its section too, and a swipe back never
+  // told anyone.
+  useFocusEffect(reloadToday);
+
+  // Meals logged today live in the summary only, never in the history. When the
+  // app wakes up on another day, yesterday's would be in neither until both are read again.
+  const loadedOn = useRef(todayKey());
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      // A photo sent just before the app went to the background lost its stream
+      // and waits in the queue, while the server often finished it: the replay
+      // finds it by its request id and clears the waiting banner without a second analysis.
+      void useAnalysisStore
+        .getState()
+        .flushQueue()
+        .then((sent) => {
+          if (sent > 0) reloadToday();
+        });
+      const today = todayKey();
+      if (today === loadedOn.current) return;
+      loadedOn.current = today;
+      void useDayStore.getState().load(today);
+      void useHistoryStore.getState().load();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  // Local reminders can only know what the app knew when it was last opened,
+  // so they are rewritten whenever what they say could change.
+  const emptyDay = summary === null ? null : summary.meals.length === 0;
+  const dinnerPlanned = summary?.planned.find((meal) => meal.mealType === 'dinner')?.title ?? null;
+  useEffect(() => {
+    const day = useDayStore.getState().summary;
+    if (day !== null) void syncReminders(day, shopping, todayKey());
+  }, [emptyDay, dinnerPlanned, shopping]);
+
+  useEffect(() => {
+    // No profile means the person never finished onboarding, and every number
+    // on this screen would be a default rather than theirs.
+    if (meStatus === 'ready' && profile === null) router.replace('/welcome');
+  }, [meStatus, profile]);
+
+  const renderDay = useCallback(
+    ({ section }: { section: EarlierDay }) => (
+      <Tap
+        onPress={() => router.push({ pathname: '/day/[date]', params: { date: section.date } })}
+        accessibilityLabel={`${section.label}, ${formatKcal(section.totalKcal)} calories${objectives[section.date] === undefined ? '' : ` sur ${formatKcal(objectives[section.date])}`}`}
+        accessibilityHint="Ouvre cette journée"
+        style={{
+          marginTop: 28,
+          marginBottom: theme.space.xs,
+          minHeight: 44,
+          paddingLeft: 2 * theme.space.screen,
+          paddingRight: theme.space.xl,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: theme.space.sm,
+        }}
+      >
+        <Text style={[theme.text.heading, { flex: 1, color: theme.color.ink }]}>{section.label}</Text>
+        <DayTotal total={section.totalKcal} objective={objectives[section.date]} />
+        <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
+      </Tap>
+    ),
+    [theme, objectives],
+  );
+
+  const renderEarlierMeal = useCallback(
+    ({ item, index }: { item: Meal; index: number }) => (
+      <View
+        style={{
+          marginHorizontal: theme.space.screen,
+          borderTopLeftRadius: index === 0 ? theme.radius.card : 0,
+          borderTopRightRadius: index === 0 ? theme.radius.card : 0,
+          overflow: 'hidden',
+          backgroundColor: theme.color.card,
+        }}
+      >
+        <MealCard meal={item} onOpen={openMeal} />
+      </View>
+    ),
+    [theme],
+  );
+
+  // A past day ends on a way to add to it, as the last row of its group.
+  const renderDayEnd = useCallback(
+    ({ section }: { section: EarlierDay }) => (
+      <View
+        style={{
+          marginHorizontal: theme.space.screen,
+          borderBottomLeftRadius: theme.radius.card,
+          borderBottomRightRadius: theme.radius.card,
+          backgroundColor: theme.color.card,
+        }}
+      >
+        <View style={{ marginLeft: ROW_INSET, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.line }} />
+        <Tap
+          onPress={() => router.push({ pathname: '/camera', params: { date: section.date } })}
+          accessibilityLabel={`Ajouter un repas, ${section.label.toLowerCase()}`}
+          style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: theme.space.lg }}
+        >
+          <View style={{ width: 44, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="plus" size={17} weight="bold" color={theme.color.accentText} />
+          </View>
+          <Text style={[theme.text.body, { color: theme.color.accentText }]}>Ajouter à ce jour</Text>
+        </Tap>
+      </View>
+    ),
+    [theme],
+  );
+
+  const line = { marginLeft: ROW_INSET, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.line };
+  const banner = {
+    marginTop: theme.space.md,
+    marginHorizontal: theme.space.screen,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.md,
+    backgroundColor: theme.color.card,
+    borderRadius: theme.radius.card,
+    paddingVertical: theme.space.md,
+    paddingLeft: theme.space.lg,
+    paddingRight: theme.space.sm,
+  } as const;
+  const quota = tier === 'free' && analyses !== null && (analyses.remaining ?? 3) <= 1 ? quotaLabel(analyses) : null;
+
+  // One list from the first frame: the tab bar minimises on the scroll view it found first.
+  const header =
+    summary === null ? (
+      status === 'error' ? (
+        <TodayTrouble trouble={trouble} />
+      ) : (
+        <TodaySkeleton />
+      )
+    ) : (
+      <View style={{ paddingTop: theme.space.sm }}>
+        <TodayTitle />
+
+        {status === 'error' && (
+          <View style={banner}>
+            <Icon name="offline" size={20} color={theme.color.inkSecondary} />
+            <View style={{ flex: 1, gap: 1, paddingRight: theme.space.sm }}>
+              <Text style={[theme.text.label, { color: theme.color.ink }]}>
+                {trouble === 'network' ? 'Hors ligne' : "Le serveur n'a pas répondu"}
+              </Text>
+              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+                {trouble === 'network'
+                  ? 'Elle se met à jour au retour du réseau.'
+                  : 'Voici ta journée à ta dernière ouverture.'}
+              </Text>
+            </View>
+          </View>
+        )}
+        {pendingCount > 0 && (
+          <View style={banner}>
+            <Icon name="clock" size={20} color={theme.color.inkSecondary} />
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={[theme.text.label, { color: theme.color.ink }]}>{`${pendingCount} repas en attente`}</Text>
+              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+                {pendingCount === 1 ? 'Il partira au retour du réseau.' : 'Ils partiront au retour du réseau.'}
+              </Text>
+            </View>
+            {/* A banner that only waits is a banner nobody can do anything
+                about: sending again, or giving up, are both a tap away. */}
+            <Tap
+              onPress={() => void flushQueue().then((sent) => { if (sent > 0) reloadToday(); })}
+              accessibilityLabel="Envoyer maintenant"
+              style={{ minHeight: 44, paddingHorizontal: theme.space.sm, justifyContent: 'center' }}
+            >
+              <Text style={[theme.text.meta, { color: theme.color.accentText }]}>Envoyer</Text>
+            </Tap>
+            <Tap
+              onPress={() =>
+                Alert.alert('Oublier ce repas\u202f?', 'Il ne partira jamais et disparaîtra de ta journée.', [
+                  { text: 'Annuler', style: 'cancel' },
+                  { text: 'Oublier', style: 'destructive', onPress: () => void forgetPending() },
+                ])
+              }
+              accessibilityLabel="Oublier ce repas"
+              style={{ minHeight: 44, paddingHorizontal: theme.space.sm, justifyContent: 'center' }}
+            >
+              <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>Oublier</Text>
+            </Tap>
+          </View>
+        )}
+        {dropped.length > 0 && (
+          <View style={banner}>
+            <Icon name="warning" size={20} color={theme.color.inkSecondary} />
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={[theme.text.label, { color: theme.color.ink }]}>
+                {dropped.length === 1 ? "Un repas n'a pas pu partir" : `${dropped.length} repas n'ont pas pu partir`}
+              </Text>
+              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+                {dropped.length === 1
+                  ? `${dropped[0].reason === 'expired' ? 'Resté trop longtemps hors ligne.' : 'Refusé par le serveur.'} Note-le à nouveau.`
+                  : 'Note-les à nouveau s\'ils comptent encore.'}
+              </Text>
+            </View>
+            <Tap onPress={dismissDropped} style={{ minHeight: 44, paddingHorizontal: theme.space.sm, justifyContent: 'center' }}>
+              <Text style={[theme.text.meta, { color: theme.color.accentText }]}>Compris</Text>
+            </Tap>
+          </View>
+        )}
+
+        <View style={{ marginTop: theme.space.md }}>
+          <CalorieRing summary={summary} readAt={readAt} onMeals={showMeals} onHunger={answerHunger} />
+        </View>
+
+        {/*
+          Late enough for the evening to be a question, with room left to
+          answer it and nothing decided: one row, and only then.
+        */}
+        {hour >= 16 &&
+          summary.meals.length > 0 &&
+          summary.remainingKcal >= 150 &&
+          !summary.planned.some((meal) => meal.mealType === 'dinner') &&
+          summary.meals.every((meal) => meal.mealType !== 'dinner') && (
+            <Tap
+              onPress={() => router.push('/cuisine')}
+              accessibilityLabel="Rien de prévu ce soir, voir des idées"
+              style={[banner, { minHeight: 64 }]}
+            >
+              <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: theme.color.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="forkKnife" size={16} color={theme.color.onPrimary} />
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={[theme.text.label, { color: theme.color.ink }]}>Rien de prévu ce soir</Text>
+                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+                  {`Il te reste ${formatKcal(summary.remainingKcal)}\u00a0cal, Mioum a trois idées`}
+                </Text>
+              </View>
+              <Text style={[theme.text.meta, { color: theme.color.accentText }]}>Voir</Text>
+              <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
+            </Tap>
+          )}
+
+        <View onLayout={(event) => (mealsAt.current = event.nativeEvent.layout.y)} />
+        {moments.length === 0 ? (
+          <EmptyJournal />
+        ) : (
+          // One grouped section per moment of the day, in the order it was eaten:
+          // a breakfast logged at noon goes back where it belongs.
+          moments.map((group, index) => {
+            const rows = [
+              ...group.planned.map((meal) => (
+                <PlannedCard key={meal.id} meal={meal} onPress={() => setOpenPlanned(meal.id)} />
+              )),
+              ...group.usual.map((meal) => (
+                <PlannedCard key={`usual-${meal.id}`} meal={meal} usual onPress={() => void addUsual(meal)} />
+              )),
+              ...(group.absent === null
+                ? []
+                : [<AbsentMoment key="absent" moment={group.mealType} fasted={group.absent === 'fasted'} onFasted={setFasted} />]),
+              ...group.meals.map((meal) => {
+                order += 1;
+                return (
+                  <Animated.View
+                    key={meal.id}
+                    entering={arrived.current ? POP_IN : arrive(order * STAGGER_MS)}
+                    exiting={FADE_OUT}
+                    layout={REFLOW}
+                  >
+                    <MealCard meal={meal} moment={false} onOpen={openMeal} />
+                  </Animated.View>
+                );
+              }),
+            ];
+            return (
+              <View key={`${group.mealType}-${index}`} style={{ marginTop: index === 0 ? 28 : 22 }}>
+                <View
+                  style={{
+                    paddingHorizontal: 2 * theme.space.screen,
+                    paddingBottom: 6,
+                    flexDirection: 'row',
+                    alignItems: 'baseline',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Eyebrow>{formatMealType(group.mealType)}</Eyebrow>
+                  {group.meals.length > 0 && (
+                    <AnimatedNumber
+                      value={group.totalKcal}
+                      format={formatCalories}
+                      style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+                    />
+                  )}
+                </View>
+                <View style={{ marginHorizontal: theme.space.screen, borderRadius: theme.radius.card, overflow: 'hidden', backgroundColor: theme.color.card }}>
+                  {rows.map((row, at) => (
+                    <Fragment key={row.key}>
+                      {at > 0 && <View style={line} />}
+                      {row}
+                    </Fragment>
+                  ))}
+                </View>
+              </View>
+            );
+          })
+        )}
+
+        {/* A counter that talks every day is noise; it matters at the end. */}
+        {quota !== null && (
+          <Tap
+            onPress={() => router.push({ pathname: '/paywall', params: { reason: 'low' } })}
+            accessibilityLabel={`${quota}. Voir l'abonnement`}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 2 * theme.space.screen }}
+          >
+            <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+              {`${quota}. `}
+              <Text style={[theme.text.meta, { color: theme.color.accentText }]}>Voir l&apos;abonnement</Text>
+            </Text>
+          </Tap>
+        )}
+
+        {summary.meals.length > 0 && <RemindersOffer />}
+
+        {summary.adjustment !== null && (
+          <BudgetNotice adjustment={summary.adjustment} onSeen={seenAdjustment} onUndo={undoAdjustment} />
+        )}
+      </View>
+    );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+      {/* The journal has no bottom: the days before simply keep coming. */}
+      <SectionList
+        ref={list}
+        contentInsetAdjustmentBehavior="automatic"
+        scrollEnabled={summary !== null}
+        sections={summary === null ? NO_DAYS : earlier}
+        keyExtractor={(meal) => meal.id}
+        renderItem={renderEarlierMeal}
+        renderSectionHeader={renderDay}
+        renderSectionFooter={renderDayEnd}
+        ItemSeparatorComponent={EarlierSeparator}
+        stickySectionHeadersEnabled={false}
+        ListHeaderComponent={header}
+        ListFooterComponent={
+          loadingMore ? (
+            <ActivityIndicator color={theme.color.accent} style={{ marginTop: theme.space.xl }} />
+          ) : summary !== null && nextBefore === null && earlier.length > 0 ? (
+            <Text style={[theme.text.caption, { marginTop: theme.space.xl, textAlign: 'center', color: theme.color.inkSecondary }]}>
+              C&apos;est tout ton journal.
+            </Text>
+          ) : null
+        }
+        contentContainerStyle={{ paddingBottom: theme.space.xl }}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        onEndReached={() => void loadMore()}
+        onEndReachedThreshold={1}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.color.accent} />
+        }
+      />
+
+      {summary !== null && (
+        <CompactBar
+          remaining={summary.remainingKcal}
+          ratio={summary.budgetKcal > 0 ? Math.min(1, summary.consumedKcal / summary.budgetKcal) : 0}
+          onTop={showTop}
+        />
+      )}
+
+      <PlannedSheet
+        meal={summary?.planned.find((meal) => meal.id === openPlanned) ?? null}
+        onClose={() => setOpenPlanned(null)}
+        onEaten={() => {
+          const id = openPlanned;
+          setOpenPlanned(null);
+          if (id === null) return;
+          void usePlannedStore.getState().eaten(id).then(reloadToday);
+        }}
+        onRemove={() => {
+          const id = openPlanned;
+          setOpenPlanned(null);
+          if (id === null) return;
+          void usePlannedStore.getState().remove(id).then(reloadToday);
+        }}
+      />
+    </View>
+  );
+}

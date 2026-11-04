@@ -1,0 +1,622 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Tier {
+  FREE
+  PAID
+}
+enum Sex {
+  MALE
+  FEMALE
+}
+enum ActivityLevel {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  ACTIVE
+  ATHLETE
+}
+enum Goal {
+  LOSE
+  MAINTAIN
+  GAIN
+}
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+enum MealSource {
+  PHOTO
+  VOICE
+  TEXT
+  BARCODE
+  MANUAL
+}
+enum MealStatus {
+  PENDING
+  ANALYZED
+  FAILED
+}
+enum DataSource {
+  MANUAL
+  HEALTH
+}
+enum FavoriteKind {
+  MEAL
+  FOOD
+}
+
+model User {
+  id             String    @id @default(cuid())
+  installationId String    @unique
+  appleSub       String?   @unique
+  googleSub      String?   @unique
+  tier           Tier      @default(FREE)
+  quotaDate      DateTime? @db.Date
+  quotaUsed      Int       @default(0)
+  coachWeek      DateTime? @db.Date
+  coachUsed      Int       @default(0)
+  /// What the scale has taught us about this person, on top of the formula.
+  budgetAdjustKcal Int     @default(0)
+  /// The fortnight review stays quiet until then: most reads of the day cost it one query.
+  reviewAfter    DateTime?
+  /// The appliances recipes may call for, as named in the contracts.
+  equipment      String[]  @default(["oven", "hob", "microwave"])
+  /// How many eat at the table; calories stay one share.
+  household      Int       @default(1)
+  diet           String    @default("omnivore")
+  /// Allergens and intolerances, as named in the contracts; never in a recipe.
+  allergies      String[]  @default([])
+  dislikes       String    @default("")
+  /// Always at home: never put on the shopping list.
+  pantry         String[]  @default([])
+  /// express, easy or keen, as named in the contracts: how much cooking a recipe asks for.
+  cookingLevel   String    @default("easy")
+  /// Now and then a dish from elsewhere, rather than only the classics.
+  novelty        Boolean   @default(false)
+  /// A sha256 of the code that moves this account to a new phone; the code itself is never kept.
+  recoveryCodeHash String? @unique
+  recoveryCodeAt   DateTime?
+  createdAt      DateTime  @default(now())
+
+  profile       Profile?
+  refreshTokens RefreshToken[]
+  meals         Meal[]
+  coachMessages CoachMessage[]
+  coachLevers   CoachLever[]
+  weightEntries WeightEntry[]
+  weightTombstones WeightTombstone[]
+  activityDays  ActivityDay[]
+  corrections   Correction[]
+  favorites     Favorite[]
+  portionFixes  PortionFix[]
+  adjustments   BudgetAdjustment[]
+  hungerDays    HungerDay[]
+  fastedMoments FastedMoment[]
+  plannedMeals  PlannedMeal[]
+  shoppingItems ShoppingItem[]
+  batches       BatchCook[]
+}
+
+/// One line of the shopping list: what a planned meal needs, or what was added
+/// by hand. Ticking it is what tells Mioum the ingredient is in the kitchen.
+model ShoppingItem {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  /// "300 g", "2 filets", or nothing when the quantity goes without saying.
+  quantity  String?
+  checked   Boolean  @default(false)
+  /// The meal it was added for; null when it was typed in.
+  plannedMealId String?
+  /// The batch session it is bought for.
+  batchId   String?
+  /// The dishes it goes into, when a batch bought it: "Chili, Curry".
+  usedFor   String?
+  /// What to take instead if the shelf is empty.
+  alternative String?
+  createdAt DateTime @default(now())
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planned PlannedMeal? @relation(fields: [plannedMealId], references: [id], onDelete: SetNull)
+  batch   BatchCook?   @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([userId, checked])
+}
+
+/// A meal decided before it is eaten: one per slot of a day. It becomes a real
+/// meal when it is cooked, and the shopping list is built from its ingredients.
+model PlannedMeal {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  mealType  MealType
+  title     String
+  totalKcal Int      @default(0)
+  proteinG  Float    @default(0)
+  carbG     Float    @default(0)
+  fatG      Float    @default(0)
+  fiberG    Float    @default(0)
+  /// Cooking time in minutes, when the idea came with one.
+  minutes   Int?
+  /// [{ name, quantity }], which is what the shopping list is made of.
+  ingredients Json   @default("[]")
+  /// What makes it good to eat, in one line.
+  description String?
+  /// How to cook it: ["Fais dorer le poulet 6 min", ...].
+  steps     Json     @default("[]")
+  /// The meal it became, once eaten.
+  doneMealId String? @unique
+  /// The batch session it is a box of.
+  batchId   String?
+  /// Where it waits and how it is reheated.
+  note      String?
+  createdAt DateTime @default(now())
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batch    BatchCook?     @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  shopping ShoppingItem[]
+
+  @@unique([userId, date, mealType])
+  @@index([userId, date])
+}
+
+/// One evening's answer to the only question the scale cannot answer: whether
+/// the day was liveable. Kept by date, one per day.
+/// A meal said to have been skipped that day, so the day still reads as written through.
+model FastedMoment {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  mealType  MealType
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, mealType])
+}
+
+model HungerDay {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  /// 0 fine, 1 hungry, 2 very hungry.
+  level     Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+/// One fortnight's verdict: what the scale measured against what was asked,
+/// and the calories added or removed because of it. Kept so the objective can
+/// be explained months later, and so the last one can be undone.
+model BudgetAdjustment {
+  id                String   @id @default(cuid())
+  userId            String
+  createdAt         DateTime @default(now())
+  /// Signed: negative takes calories off the day.
+  deltaKcal         Int
+  /// The objective after this adjustment, for the record.
+  budgetKcal        Int
+  observedKgPerWeek Float
+  askedKgPerWeek    Float
+  daysLogged        Int
+  weighIns          Int
+  /// How many of the fortnight's evenings were hungry ones.
+  hungryDays        Int      @default(0)
+  /// adjusted when the calories moved, held when hunger said not to,
+  /// strained when the rate itself is what needs to give.
+  verdict           String   @default("adjusted")
+  /// Null until the person has seen the notice; undoing sets it too.
+  acknowledgedAt    DateTime?
+  undoneAt          DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Profile {
+  userId         String        @id
+  sex            Sex
+  birthYear      Int
+  heightCm       Int
+  weightKg       Float
+  activityLevel  ActivityLevel
+  goal           Goal
+  rateKgPerWeek  Float
+  targetWeightKg Float?
+  /// Where the person lives, so a day starts at their midnight and not at UTC's.
+  timeZone       String        @default("Europe/Paris")
+  /// Pregnant or breastfeeding: no deficit is computed, whatever the goal says.
+  expecting      Boolean       @default(false)
+  /// The meals the person usually goes without, a fasted morning for one: a day without them is whole.
+  skippedMoments MealType[]    @default([])
+  updatedAt      DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Meal {
+  id        String     @id @default(cuid())
+  userId    String
+  eatenAt   DateTime
+  mealType  MealType
+  source    MealSource
+  status    MealStatus @default(PENDING)
+  title     String
+  totalKcal Int        @default(0)
+  kcalLow   Int        @default(0)
+  kcalHigh  Int        @default(0)
+  proteinG  Float      @default(0)
+  carbG     Float      @default(0)
+  fatG      Float      @default(0)
+  fiberG    Float      @default(0)
+  alcoholG  Float      @default(0)
+  /// Which model estimated it; null for a barcode, which is declared not guessed.
+  model     String?
+  /// What a photo's portions were judged against, in the model's own words.
+  scale       String?
+  /// Where that reference has been taken since; 1 while it stands unchallenged.
+  scaleFactor Float   @default(1)
+  /// How much of it was eaten; 1 until told otherwise.
+  eatenShare  Float   @default(1)
+  createdAt DateTime   @default(now())
+  /// What the phone called this creation. A send that never got its answer
+  /// comes back with the same name, and gets the same meal rather than a twin.
+  requestId String?
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  MealItem[]
+  photos MealPhoto[]
+
+  @@unique([userId, requestId])
+  @@index([userId, eatenAt])
+}
+
+/// A meal noted in several goes has several photos: the plate, then the
+/// dessert. Each keeps the hour it was taken, and the lines it brought.
+model MealPhoto {
+  id      String   @id @default(cuid())
+  mealId  String
+  key     String
+  takenAt DateTime @default(now())
+  /// Oldest first, which is the order the occasion happened in.
+  position Int     @default(0)
+
+  meal  Meal       @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  items MealItem[]
+
+  @@index([mealId, position])
+}
+
+model MealItem {
+  id         String @id @default(cuid())
+  mealId     String
+  name       String
+  quantity   Float
+  unit       String
+  /// The same portion in grams; null when nothing weighed it.
+  grams      Float?
+  /// Fat, oil or butter assumed from the cooking rather than seen.
+  hidden     Boolean @default(false)
+  kcal       Int
+  proteinG   Float
+  carbG      Float
+  fatG       Float
+  fiberG     Float  @default(0)
+  alcoholG   Float  @default(0)
+  /// What this food might be instead, kept so a photo can be corrected later.
+  alternatives Json?
+  confidence Float  @default(0.5)
+  position   Int    @default(0)
+  /// The photo this food was read from; null when it came from words.
+  photoId    String?
+
+  meal  Meal       @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  photo MealPhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+
+  @@index([mealId])
+}
+
+/// A meal or a food kept on hand, as a snapshot: it outlives what it was
+/// pinned from, and reusing it never calls the model.
+model Favorite {
+  id           String       @id @default(cuid())
+  userId       String
+  kind         FavoriteKind
+  title        String
+  items        Json
+  totalKcal    Int
+  /// Where it was pinned from, so a screen can show the star already filled.
+  sourceMealId String?
+  sourceItemId String?
+  uses         Int          @default(0)
+  createdAt    DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}
+
+/// A portion the person put right by hand: what the model said, what they
+/// said. The cheapest ground truth there is, since it costs them nothing they
+/// were not already doing.
+model PortionFix {
+  id        String     @id @default(cuid())
+  userId    String
+  source    MealSource
+  name      String
+  unit      String
+  /// What the estimate claimed, and what it was corrected to; 0 when the food
+  /// was taken out of the meal altogether.
+  saidQuantity Float
+  realQuantity Float
+  saidKcal     Int
+  realKcal     Int
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model WeightEntry {
+  id         String     @id @default(cuid())
+  userId     String
+  measuredAt DateTime
+  kg         Float
+  source     DataSource @default(MANUAL)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, measuredAt])
+}
+
+/// A weigh-in deleted here. The phone syncs Santé's readings, not its deletions,
+/// and copies typed weigh-ins into Santé, so the next sync would bring it back.
+model WeightTombstone {
+  userId     String
+  measuredAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, measuredAt])
+}
+
+model ActivityDay {
+  userId     String
+  date       DateTime   @db.Date
+  activeKcal Int        @default(0)
+  steps      Int        @default(0)
+  source     DataSource @default(HEALTH)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, date])
+}
+
+/// Cached estimations, keyed by a hash of the input. Repeat meals cost nothing.
+/// What one call to the model cost. Kept per call so the price of a photo, of
+/// a coach answer, of a person's month can be read before the app is opened to
+/// people who have not agreed to pay for it.
+model AiSpend {
+  id        String   @id @default(cuid())
+  userId    String?
+  /// photo, text, coach, ideas, macros, correction, portion.
+  purpose   String
+  model     String
+  costUsd   Float
+  inputTokens  Int @default(0)
+  outputTokens Int @default(0)
+  cachedTokens Int @default(0)
+  durationMs   Int @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([purpose, createdAt])
+}
+
+model AnalysisCache {
+  hash      String   @id
+  result    Json
+  model     String
+  hits      Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+/// The single OAuth credential the server uses to reach Claude, when it runs
+/// on a subscription rather than an API key.
+model AiCredential {
+  id           String   @id @default("singleton")
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  updatedAt    DateTime @updatedAt
+}
+
+/// What the user said to fix an estimation. Fed back into later prompts so the
+/// model learns this person's portions.
+model Correction {
+  id        String   @id @default(cuid())
+  userId    String
+  mealId    String?
+  text      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+/// Packaged products, cached from Open Food Facts. Exact values, zero tokens.
+model Product {
+  barcode     String   @id
+  name        String
+  brand       String?
+  kcalPer100  Float
+  proteinPer100 Float
+  carbPer100  Float
+  fatPer100   Float
+  fiberPer100 Float    @default(0)
+  /// Grams of ethanol, from the label's percent by volume.
+  alcoholPer100 Float  @default(0)
+  sugarsPer100 Float?
+  satFatPer100 Float?
+  saltPer100   Float?
+  nutriscoreGrade  String?
+  nutriscorePoints Int?
+  novaGroup        Int?
+  additives        String[]
+  organic          Boolean  @default(false)
+  allergens        String[]
+  ingredients      String?
+  categories       String[]
+  beverage         Boolean  @default(false)
+  servingG    Float?
+  packageG    Float?
+  imageUrl    String?
+  /// Set when the model filled in what the label left out, so it is asked once.
+  macrosFilled Boolean @default(false)
+  /// Which set of fields this row was written with; a lower one is refetched.
+  version     Int      @default(0)
+  fetchedAt   DateTime @default(now())
+}
+
+/// EFSA's reading of one additive, cached from the Open Food Facts taxonomy.
+/// The risk is theirs, not ours: the fiche cites it rather than judging.
+/// The French Open Food Facts export, kept here so a scan never depends on
+/// their rate limiter and so a product can be found by its name. Written by
+/// scripts/import-catalog, rebuilt when a new export is downloaded.
+model CatalogEntry {
+  barcode   String  @id
+  name      String
+  brand     String?
+  kcal      Float
+  protein   Float?
+  carb      Float?
+  fat       Float?
+  fiber     Float?
+  sugars    Float?
+  satFat    Float?
+  salt      Float?
+  grade     String?
+  nova      Int?
+  /// Comma separated, as the export writes them.
+  additives String?
+  allergens String?
+  organic   Boolean @default(false)
+  servingG  Float?
+  packageG  Float?
+  /** The packaging shot, as the export gives it. */
+  imageUrl  String?
+  /// Scans Open Food Facts has recorded: what a shelf actually sells.
+  scans     Int?
+  /// The barcode of the fiche that stands for this product, itself included.
+  /// Written by the nightly grouping, read by every search.
+  canonicalId String?
+
+  @@index([canonicalId])
+}
+
+model Additive {
+  code      String   @id
+  name      String
+  risk      String
+  adi       String?
+  sourceUrl String?
+  fetchedAt DateTime @default(now())
+}
+
+/// The coach conversation, kept so context survives closing the app.
+model CoachMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  role      String
+  content   String
+  /// The meals an answer added, put right or took out, so the thread can show them.
+  meals     Json?
+  /// A plate the answer portioned out, and the meal it became once noted.
+  plate     Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+/// The one habit worked on for a week, chosen with the coach.
+model CoachLever {
+  id        String   @id @default(cuid())
+  userId    String
+  /// Its Monday, YYYY-MM-DD on her own calendar.
+  weekOf    String
+  title     String
+  /// protein, fiber, budget or logged, as named in the contracts.
+  kind      String
+  target    Float
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekOf])
+}
+
+/// Mirrors what the store says about this user's subscription.
+model Subscription {
+  userId    String    @id
+  provider  String
+  status    String
+  expiresAt DateTime?
+  updatedAt DateTime  @updatedAt
+}
+
+/// One cooking session that fills boxes for the days after it.
+model BatchCook {
+  id        String   @id @default(cuid())
+  userId    String
+  cookDate  DateTime @db.Date
+  minutes   Int
+  people    Int      @default(1)
+  /// Boxes filled raw or half done, cooked in the box on the day.
+  inBox     Boolean  @default(false)
+  /// [{ date, mealType }] as asked, so a swapped dish is dealt over the same week.
+  slots     Json     @default("[]")
+  /// The model's answer as the contracts describe it: recipes, steps, shopping.
+  plan      Json
+  /// [{ date, mealType, recipe, storage }], dealt out by the server.
+  boxes     Json
+  confirmed Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planned  PlannedMeal[]
+  shopping ShoppingItem[]
+
+  @@index([userId, cookDate])
+}

@@ -1,0 +1,590 @@
+import { create } from 'zustand';
+import { useHistoryStore } from './history';
+import { useMeStore } from './me';
+import {
+  estimationItemSchema,
+  mealSchema,
+  mealTipSchema,
+  type EstimationItem,
+  type FavoriteLine,
+  type MealType,
+  type Meal,
+  type MealTip,
+  type ScaleSize,
+} from '@mioum/contracts';
+import { apiFetch, streamPath, authHeaders, newRequestId, renewSession } from '@/api/client';
+import {
+  addMealItems,
+  removeMealItem,
+  resizeMealItem,
+  confirmCooking,
+  rescaleMeal,
+  setMealMoment,
+  setMealTime,
+  splitMeal,
+  confirmMealItem,
+  swapMealItem,
+} from '@/api/meals';
+import { streamSse } from '@/api/sse';
+import { mirrorMealToHealth } from '@/health/sync';
+import { enqueue, flush, forget, makeEntry, pending, type DroppedEntry } from '@/queue/pending';
+import { asyncStorageQueue, keepPhoto, readPhoto } from '@/queue/store';
+
+export type AnalysisPhase =
+  | 'idle'
+  | 'analysing'
+  | 'done'
+  | 'correcting'
+  | 'quota'
+  | 'unavailable'
+  | 'queued'
+  | 'unreadable'
+  | 'nofood'
+  | 'error';
+
+export interface QuotaState {
+  /** Null on the paid tier: nothing to count down. */
+  remaining: number | null;
+  limit: number | null;
+}
+
+/** What became of a meal sent now, or kept to be sent once the network is back. */
+export type LogResult = { status: 'logged'; meal: Meal } | { status: 'queued' } | { status: 'error' };
+
+interface AnalysisStore {
+  phase: AnalysisPhase;
+  meal: Meal | null;
+  /** Set when what was just logged joined a meal that was already open. */
+  quota: QuotaState | null;
+  resetsAt: string | null;
+  /** Foods recognised so far, filled in while the photo is being read. */
+  streamedItems: EstimationItem[];
+  /** The shot being analysed, kept so the wait can happen on top of it. */
+  photo: string | null;
+  /** Ways to lighten the meal just scanned; empty until, and unless, any are worth it. */
+  tips: MealTip[];
+  applyTip: (tip: MealTip) => Promise<void>;
+  /** `eatenAt` files the meal on a past day; without it the meal is eaten now. */
+  analyseText: (text: string, source: 'text' | 'voice', eatenAt?: Date) => Promise<void>;
+  analysePhoto: (
+    base64: string,
+    note?: string,
+    depth?: { distanceCm: number; frameWidthCm: number },
+    eatenAt?: Date,
+  ) => Promise<void>;
+  /** Sends the last text or photo again, under the same name, after an error. */
+  retry: () => Promise<void>;
+  startCorrection: () => void;
+  correct: (text: string) => Promise<void>;
+  swapItem: (itemId: string, name: string) => Promise<void>;
+  /** Vouches for a line the model could not name, so its calories count. */
+  confirmItem: (itemId: string) => Promise<void>;
+  resizeItem: (itemId: string, quantity: number, unit?: string) => Promise<void>;
+  setTime: (eatenAt: Date) => Promise<void>;
+  /** Files the meal under another moment; the hour follows it. */
+  setMoment: (mealType: MealType) => Promise<void>;
+  /** Says the reference the photo used was smaller or larger than assumed. */
+  rescale: (size: ScaleSize) => Promise<void>;
+  /** Confirms or denies the cooking fat the estimate assumed. */
+  answerCooking: (fat: boolean) => Promise<void>;
+  addItems: (input: { text: string } | { items: FavoriteLine[] }) => Promise<boolean>;
+  removeItem: (itemId: string) => Promise<void>;
+  /** Replays what could not be sent; returns how many landed. */
+  flushQueue: () => Promise<number>;
+  /** How many entries are waiting, read from the queue rather than guessed. */
+  countPending: () => Promise<void>;
+  /** Throws one away: an entry nobody wants sent any more. */
+  forgetPending: () => Promise<void>;
+  pendingCount: number;
+  /** Waiting meals the queue had to give up on, refused or a week old, until the person has seen them. */
+  dropped: DroppedEntry[];
+  dismissDropped: () => void;
+  reset: () => void;
+}
+
+interface AnalysisResponse {
+  meal: unknown;
+  quota: QuotaState;
+  cached: boolean;
+}
+
+/** The replay in progress, so a second caller joins it rather than doubling it. */
+let flushInFlight: Promise<number> | null = null;
+
+/**
+ * Bumped by every analysis and by reset: a stream still running for a screen
+ * that was closed, or for a photo since replaced, no longer writes here.
+ */
+let run = 0;
+/** Cuts the stream of the analysis in progress. */
+let abortStream: (() => void) | null = null;
+
+type Attempt =
+  | { kind: 'text'; requestId: string; text: string; source: 'text' | 'voice'; eatenAt?: Date }
+  | {
+      kind: 'photo';
+      requestId: string;
+      base64: string;
+      note?: string;
+      depth?: { distanceCm: number; frameWidthCm: number };
+      eatenAt?: Date;
+    };
+
+/** The last thing analysed, kept for retry: an error must not cost a new photo. */
+let lastAttempt: Attempt | null = null;
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : '';
+}
+
+/** The meal in a server answer: some endpoints wrap it, some send it bare. */
+function mealIn(answer: unknown): Meal | null {
+  const wrapped = (answer as { meal?: unknown } | null)?.meal;
+  const parsed = mealSchema.safeParse(wrapped ?? answer);
+  return parsed.success ? parsed.data : null;
+}
+
+async function queue(entry: ReturnType<typeof makeEntry>): Promise<void> {
+  useAnalysisStore.setState({ pendingCount: await enqueue(asyncStorageQueue, entry) });
+}
+
+/**
+ * Logs a meal made without a model (written by hand, repeated, scanned) and
+ * keeps it to send later when the network is away. The request id is the
+ * entry's name, so a send whose answer was lost lands once.
+ */
+export async function sendOrQueue(path: string, body: Record<string, unknown>): Promise<LogResult> {
+  const requestId = newRequestId();
+  const payload = { ...body, requestId };
+  try {
+    const answer = await apiFetch<unknown>(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const meal = mealIn(answer);
+    if (meal === null) return { status: 'error' };
+    mirrorMealToHealth(meal);
+    return { status: 'logged', meal };
+  } catch (error) {
+    if (messageOf(error) !== 'network_error') return { status: 'error' };
+    await queue(makeEntry('post', JSON.stringify(payload), new Date(), { id: requestId, path }));
+    return { status: 'queued' };
+  }
+}
+
+export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
+  phase: 'idle',
+  meal: null,
+  quota: null,
+  resetsAt: null,
+  streamedItems: [],
+  photo: null,
+  tips: [],
+  pendingCount: 0,
+  dropped: [],
+
+  analyseText: (text, source, eatenAt) => {
+    lastAttempt = { kind: 'text', requestId: newRequestId(), text, source, eatenAt };
+    return sendText(lastAttempt);
+  },
+
+  analysePhoto: (base64, note, depth, eatenAt) => {
+    lastAttempt = { kind: 'photo', requestId: newRequestId(), base64, note, depth, eatenAt };
+    return sendPhoto(lastAttempt);
+  },
+
+  retry: async () => {
+    if (lastAttempt === null) return;
+    await (lastAttempt.kind === 'text' ? sendText(lastAttempt) : sendPhoto(lastAttempt));
+  },
+
+  countPending: async () => {
+    set({ pendingCount: await pending(asyncStorageQueue) });
+  },
+
+  forgetPending: async () => {
+    set({ pendingCount: await forget(asyncStorageQueue) });
+  },
+
+  dismissDropped: () => set({ dropped: [] }),
+
+  flushQueue: async () => {
+    // The home screen flushes as it mounts and the waiting banner has a button
+    // of its own. Two runs would both send every entry, and a replayed photo
+    // costs a full analysis.
+    if (flushInFlight !== null) return flushInFlight;
+
+    flushInFlight = (async () => {
+      const post = (path: string, body: unknown) =>
+        apiFetch<unknown>(path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      const result = await flush(asyncStorageQueue, {
+        // Eaten when it was logged, not when the network came back: a lunch
+        // replayed at dinner time would otherwise land in the dinner. The
+        // queue entry's own name: replaying it is exactly the case it guards against.
+        sendText: (entry) =>
+          post('/analysis/text', { requestId: entry.id, text: entry.payload, source: 'text', eatenAt: entry.createdAt }),
+        sendPhoto: async (entry) =>
+          post('/analysis/photo-blocking', {
+            requestId: entry.id,
+            image: await readPhoto(entry),
+            mediaType: 'image/jpeg',
+            eatenAt: entry.createdAt,
+            note: entry.note,
+            depth: entry.depth,
+          }),
+        sendPost: (entry) => post(entry.path ?? '/meals', JSON.parse(entry.payload)),
+      });
+      for (const answer of result.answers) {
+        const meal = mealIn(answer);
+        if (meal !== null) mirrorMealToHealth(meal);
+      }
+      set((state) => ({
+        pendingCount: result.kept,
+        dropped: result.dropped.length === 0 ? state.dropped : [...state.dropped, ...result.dropped],
+      }));
+      return result.sent;
+    })();
+
+    try {
+      return await flushInFlight;
+    } finally {
+      flushInFlight = null;
+    }
+  },
+
+  applyTip: async (tip) => {
+    const current = get().meal;
+    if (!current) return;
+
+    // Gone at once, with any other proposal on the same line: it would no longer hold.
+    set((state) => ({ tips: state.tips.filter((other) => other.action.itemId !== tip.action.itemId) }));
+    try {
+      const updated = await apiFetch<unknown>(`/meals/${current.id}/tips/apply`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(tip.action),
+      });
+      set({ meal: kept(mealSchema.parse(updated)) });
+    } catch {
+      // The meal stays as it was; the proposal is not offered twice.
+    }
+  },
+
+  startCorrection: () => set({ phase: 'correcting' }),
+
+  swapItem: async (itemId, name) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: kept(await swapMealItem(current.id, itemId, name)) });
+    } catch {
+      // The meal keeps the food the model picked; the chip stays offered.
+    }
+  },
+
+  confirmItem: async (itemId) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: kept(await confirmMealItem(current.id, itemId)) });
+    } catch {
+      // The line stays uncounted; the chip stays offered.
+    }
+  },
+
+  /**
+   * The meal is already in the journal by the time it is shown, so fixing one
+   * line here is the same write as fixing it later, and never a new analysis.
+   */
+  resizeItem: async (itemId, quantity, unit) => {
+    const current = get().meal;
+    if (!current || quantity <= 0) return;
+
+    try {
+      set({ meal: kept(await resizeMealItem(current.id, itemId, quantity, unit)) });
+    } catch {
+      // The line keeps the portion it had.
+    }
+  },
+
+  addItems: async (input) => {
+    const current = get().meal;
+    if (!current) return false;
+
+    try {
+      const { meal, quota } = await addMealItems(current.id, input);
+      set({ meal: kept(meal), quota });
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (message === 'api_error_403') set({ phase: 'quota' });
+      return false;
+    }
+  },
+
+  removeItem: async (itemId) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: kept(await removeMealItem(current.id, itemId)) });
+    } catch {
+      // The line stays; the meal is never left without one.
+    }
+  },
+
+  correct: async (text) => {
+    const current = useAnalysisStore.getState().meal;
+    if (!current) return;
+
+    set({ phase: 'analysing', streamedItems: [] });
+    try {
+      const payload = await apiFetch<{ meal: unknown; quota: QuotaState }>(
+        `/meals/${current.id}/correct`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text }),
+        },
+      );
+      set({ phase: 'done', meal: kept(mealSchema.parse(payload.meal)), quota: payload.quota });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      set(message === 'api_error_403' ? { phase: 'quota' } : { phase: 'error' });
+    }
+  },
+
+  answerCooking: async (fat) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: kept(await confirmCooking(current.id, fat)) });
+    } catch {
+      // The question stays asked.
+    }
+  },
+
+  rescale: async (size) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: kept(await rescaleMeal(current.id, size)) });
+    } catch {
+      // The meal keeps the portions it had.
+    }
+  },
+
+  setMoment: async (mealType) => {
+    const current = get().meal;
+    if (!current || current.mealType === mealType) return;
+
+    try {
+      set({ meal: kept(await setMealMoment(current.id, mealType)) });
+    } catch {
+      // The meal keeps the moment the model gave it.
+    }
+  },
+
+  setTime: async (eatenAt) => {
+    const current = get().meal;
+    if (current === null) return;
+
+    try {
+      set({ meal: kept(await setMealTime(current.id, eatenAt)) });
+      // The journal groups by day: a meal moved to another one has to change group.
+      if (new Date(current.eatenAt).toDateString() !== eatenAt.toDateString()) {
+        void useHistoryStore.getState().load();
+      }
+    } catch {
+      // The meal keeps the hour it had.
+    }
+  },
+
+  reset: () => {
+    run += 1;
+    abortStream?.();
+    abortStream = null;
+    set({ phase: 'idle', meal: null, streamedItems: [], photo: null, tips: [] });
+  },
+}));
+
+/** Health hears of every change made to the meal on screen. */
+function kept(meal: Meal): Meal {
+  mirrorMealToHealth(meal);
+  return meal;
+}
+
+type SetAnalysis = (partial: Partial<AnalysisStore>) => void;
+
+/** Writes only while the analysis that asked is still the one on screen. */
+function writerFor(mine: number): SetAnalysis {
+  return (partial) => {
+    if (mine === run) useAnalysisStore.setState(partial);
+  };
+}
+
+/** The plate is on screen; the tips are asked then, so the wait hides behind it. */
+function landed(set: SetAnalysis, meal: Meal, quota: QuotaState): void {
+  set({ phase: 'done', meal, quota });
+  mirrorMealToHealth(meal);
+  // Most answers are empty, and a failure just means nothing to propose.
+  void apiFetch<{ tips: unknown[] }>(`/meals/${meal.id}/tips`, { method: 'POST' })
+    .then((answer) => {
+      if (useAnalysisStore.getState().meal?.id !== meal.id) return;
+      const tips = mealTipSchema.array().safeParse(answer.tips);
+      if (tips.success) useAnalysisStore.setState({ tips: tips.data });
+    })
+    .catch(() => undefined);
+  // The analyses left are read from the profile everywhere else (camera, settings).
+  void useMeStore.getState().load();
+}
+
+async function sendText(attempt: Extract<Attempt, { kind: 'text' }>): Promise<void> {
+  abortStream?.();
+  const mine = ++run;
+  const set = writerFor(mine);
+  set({ phase: 'analysing', meal: null, streamedItems: [], photo: null, tips: [] });
+
+  try {
+    const payload = await apiFetch<AnalysisResponse>('/analysis/text', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        requestId: attempt.requestId,
+        text: attempt.text,
+        source: attempt.source,
+        eatenAt: (attempt.eatenAt ?? new Date()).toISOString(),
+      }),
+    });
+    const meal = mealIn(payload);
+    if (meal === null) set({ phase: 'error' });
+    else landed(set, meal, payload.quota);
+  } catch (error) {
+    const message = messageOf(error);
+    if (message === 'api_error_403') set({ phase: 'quota' });
+    // The model itself is out of reach: queueing would just fail again.
+    else if (message === 'api_error_503') set({ phase: 'unavailable' });
+    // The sentence had no food in it: nothing to queue, nothing spent.
+    else if (message === 'api_error_400') set({ phase: 'nofood' });
+    // Only a network that answered nothing is worth keeping for later, under
+    // the same name, since the server may have logged it before the answer was lost.
+    // A past day is not queued: the queue replays at the hour the entry was made.
+    else if (message !== 'network_error' || attempt.eatenAt !== undefined) set({ phase: 'error' });
+    else {
+      await queue(makeEntry('text', attempt.text, new Date(), { id: attempt.requestId }));
+      set({ phase: 'queued' });
+    }
+  }
+}
+
+async function sendPhoto(attempt: Extract<Attempt, { kind: 'photo' }>): Promise<void> {
+  abortStream?.();
+  const mine = ++run;
+  const set = writerFor(mine);
+  set({ phase: 'analysing', meal: null, streamedItems: [], photo: attempt.base64, tips: [] });
+
+  // Whether this run heard the end, plate or refusal: anything short of that
+  // is kept for the replay, even once the screen is gone.
+  let finished = false;
+  const signal = {
+    aborted: false,
+    onAbort: (cancel: () => void) => {
+      abortStream = () => {
+        signal.aborted = true;
+        cancel();
+      };
+    },
+  };
+
+  const onMessage: Parameters<typeof streamSse>[0]['onMessage'] = (message) => {
+    const payload = JSON.parse(message.data) as Record<string, unknown>;
+
+    if (message.event === 'item') {
+      const parsed = estimationItemSchema.safeParse(payload.item);
+      if (parsed.success && mine === run) {
+        useAnalysisStore.setState((state) => ({ streamedItems: [...state.streamedItems, parsed.data] }));
+      }
+      return;
+    }
+
+    if (message.event === 'done') {
+      const meal = mealIn(payload);
+      if (meal === null) return;
+      finished = true;
+      if (mine === run) landed(set, meal, payload.quota as QuotaState);
+      else mirrorMealToHealth(meal);
+      return;
+    }
+
+    if (message.event === 'error') {
+      finished = true;
+      if (payload.code === 'quota_exhausted') set({ phase: 'quota' });
+      else if (payload.code === 'no_food') set({ phase: 'nofood' });
+      else set({ phase: 'unreadable' });
+    }
+  };
+
+  const send = async () =>
+    streamSse({
+      url: streamPath('/analysis/photo'),
+      body: {
+        requestId: attempt.requestId,
+        image: attempt.base64,
+        mediaType: 'image/jpeg',
+        eatenAt: (attempt.eatenAt ?? new Date()).toISOString(),
+        note: attempt.note,
+        depth: attempt.depth,
+      },
+      headers: await authHeaders(),
+      onMessage,
+      signal,
+    });
+
+  let failure = '';
+  try {
+    try {
+      await send();
+    } catch (error) {
+      // A token past its fifteen minutes is refused before anything streams,
+      // so the same photo goes again once the session is renewed.
+      if (messageOf(error) !== 'api_error_401') throw error;
+      await renewSession();
+      if (!signal.aborted) await send();
+    }
+  } catch (error) {
+    failure = messageOf(error);
+  }
+  if (mine === run) abortStream = null;
+  if (finished) return;
+
+  // A refusal from the server would fail again just the same on the next attempt.
+  if ((failure !== '' && failure !== 'network_error') || attempt.eatenAt !== undefined) {
+    set({ phase: failure === 'api_error_403' ? 'quota' : 'error' });
+    return;
+  }
+
+  // No answer, or a stream that ended without its last word: the server often
+  // finished anyway, so the replay keeps the same name and gets that meal
+  // back instead of a twin.
+  try {
+    await queue(
+      makeEntry('photo', await keepPhoto(attempt.requestId, attempt.base64), new Date(), {
+        id: attempt.requestId,
+        note: attempt.note,
+        depth: attempt.depth,
+      }),
+    );
+    set({ phase: 'queued' });
+  } catch {
+    set({ phase: 'error' });
+  }
+}

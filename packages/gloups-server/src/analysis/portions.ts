@@ -1,0 +1,85 @@
+/**
+ * What this person keeps putting right. A correction made by hand is the only
+ * ground truth the app ever gets for free, and a food corrected the same way
+ * twice is no longer an accident: it is how much they actually serve.
+ */
+export interface PortionFix {
+  name: string;
+  unit: string;
+  saidQuantity: number;
+  realQuantity: number;
+}
+
+export interface LearnedPortion {
+  name: string;
+  unit: string;
+  quantity: number;
+  /** How many corrections agree on it. */
+  times: number;
+  /** What the model tends to say instead, as a ratio: 1.3 means it overshoots. */
+  drift: number;
+}
+
+/** Below this, one stray correction would speak for a food. */
+const MIN_AGREEING = 2;
+/**
+ * Past this, it was not a portion being put right. Somebody typed into the
+ * wrong unit, or meant to type at all: a plate is not five times another
+ * plate, and teaching that would poison every estimate after it.
+ */
+const PLAUSIBLE = { min: 0.2, max: 5 };
+
+export function learnedPortions(fixes: PortionFix[], limit = 8): LearnedPortion[] {
+  const byFood = new Map<string, PortionFix[]>();
+  for (const fix of fixes) {
+    // A food taken out says nothing about how much of it is served.
+    if (fix.realQuantity <= 0) continue;
+
+    const ratio = fix.saidQuantity / fix.realQuantity;
+    if (ratio < PLAUSIBLE.min || ratio > PLAUSIBLE.max) continue;
+    const key = `${fix.name.toLowerCase()}|${fix.unit}`;
+    byFood.set(key, [...(byFood.get(key) ?? []), fix]);
+  }
+
+  const learned: LearnedPortion[] = [];
+  for (const group of byFood.values()) {
+    if (group.length < MIN_AGREEING) continue;
+
+    const real = median(group.map((fix) => fix.realQuantity));
+    const said = median(group.map((fix) => fix.saidQuantity));
+    learned.push({
+      name: group[0].name,
+      unit: group[0].unit,
+      quantity: Math.round(real * 10) / 10,
+      times: group.length,
+      drift: said === 0 ? 1 : Math.round((said / real) * 100) / 100,
+    });
+  }
+
+  return learned.sort((a, b) => b.times - a.times).slice(0, limit);
+}
+
+export function describePortions(portions: LearnedPortion[]): string {
+  return portions
+    .map((portion) => {
+      const off =
+        portion.drift >= 1.2
+          ? `, tu la surestimes d'environ ${Math.round((portion.drift - 1) * 100)} %`
+          : portion.drift <= 0.83
+            ? `, tu la sous-estimes d'environ ${Math.round((1 / portion.drift - 1) * 100)} %`
+            : '';
+
+      return (
+        `- ${portion.name}: ${portion.quantity} ${portion.unit} chez elle${off}` +
+        `${portion.times > 2 ? ` (rectifié ${portion.times} fois)` : ''}`
+      );
+    })
+    .join('\n');
+}
+
+/** The middle of what was said, which one wild correction cannot move. */
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
+}

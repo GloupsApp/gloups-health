@@ -1,0 +1,291 @@
+/**
+ * The slice of the Open Food Facts payload Mioum reads. Everything is optional
+ * there: the database is crowd-sourced and half the products are incomplete.
+ */
+interface OffNutriments {
+  'energy-kcal_100g'?: number;
+  proteins_100g?: number;
+  carbohydrates_100g?: number;
+  fat_100g?: number;
+  fiber_100g?: number;
+  /** Percent by volume, as the label prints it. */
+  alcohol_100g?: number;
+  sugars_100g?: number;
+  'saturated-fat_100g'?: number;
+  salt_100g?: number;
+}
+
+interface OffProduct {
+  product_name?: string;
+  product_name_fr?: string;
+  brands?: string;
+  nutriments?: OffNutriments;
+  nutriscore_grade?: string;
+  nutriscore_score?: number;
+  nova_group?: number;
+  additives_tags?: string[];
+  labels_tags?: string[];
+  allergens_tags?: string[];
+  ingredients_text_fr?: string;
+  ingredients_text?: string;
+  categories_tags?: string[];
+  serving_quantity?: number | string;
+  product_quantity?: number | string;
+  image_front_small_url?: string;
+  image_front_url?: string;
+  image_url?: string;
+}
+
+interface OffResponse {
+  status?: number;
+  product?: OffProduct;
+}
+
+export interface CatalogProduct {
+  barcode: string;
+  name: string;
+  brand: string | null;
+  kcalPer100: number;
+  proteinPer100: number;
+  carbPer100: number;
+  fatPer100: number;
+  fiberPer100: number;
+  /** Grams of ethanol; the label's calories already count them. */
+  alcoholPer100: number;
+  sugarsPer100: number | null;
+  satFatPer100: number | null;
+  saltPer100: number | null;
+  nutriscoreGrade: string | null;
+  /** The official points behind the letter, the finer of the two. */
+  nutriscorePoints: number | null;
+  novaGroup: number | null;
+  additives: string[];
+  organic: boolean;
+  allergens: string[];
+  ingredients: string | null;
+  /** Open Food Facts shelves, narrowest first; alternatives walk outwards. */
+  categories: string[];
+  beverage: boolean;
+  servingG: number | null;
+  packageG: number | null;
+  imageUrl: string | null;
+}
+
+const BASE_URL = 'https://world.openfoodfacts.org/api/v2/product';
+const SEARCH_URL = 'https://world.openfoodfacts.org/api/v2/search';
+
+/** The FSA scale judges drinks on half the thresholds, so they must be told apart. */
+const BEVERAGE_TAGS = new Set([
+  'en:beverages',
+  'en:drinks',
+  'en:waters',
+  'en:sodas',
+  'en:fruit-juices',
+  'en:juices-and-nectars',
+  'en:plant-based-beverages',
+  'en:hot-beverages',
+  'en:alcoholic-beverages',
+]);
+const FIELDS = [
+  'product_name',
+  'product_name_fr',
+  'brands',
+  'nutriments',
+  'nutriscore_grade',
+  'nutriscore_score',
+  'nova_group',
+  'additives_tags',
+  'labels_tags',
+  'allergens_tags',
+  'ingredients_text_fr',
+  'ingredients_text',
+  'categories_tags',
+  'serving_quantity',
+  'product_quantity',
+  'image_front_small_url',
+  'image_front_url',
+  'image_url',
+].join(',');
+
+export async function fetchProduct(
+  barcode: string,
+  userAgent: string,
+): Promise<CatalogProduct | null> {
+  const response = await fetch(`${BASE_URL}/${barcode}.json?fields=${FIELDS}`, {
+    headers: { 'user-agent': userAgent },
+  });
+  if (!response.ok) return null;
+
+  const body = (await response.json()) as OffResponse;
+  if (body.status !== 1 || !body.product) return null;
+
+  return toCatalogProduct(barcode, body.product);
+}
+
+export function toCatalogProduct(barcode: string, product: OffProduct): CatalogProduct | null {
+  const name = product.product_name_fr?.trim() || product.product_name?.trim();
+  const kcal = product.nutriments?.['energy-kcal_100g'];
+
+  // A product without a name or without calories is useless to us: better to
+  // fall back on the AI path than to log a nameless zero.
+  if (!name || typeof kcal !== 'number') return null;
+
+  return {
+    barcode,
+    name,
+    brand: firstBrand(product.brands),
+    kcalPer100: kcal,
+    proteinPer100: product.nutriments?.proteins_100g ?? 0,
+    carbPer100: product.nutriments?.carbohydrates_100g ?? 0,
+    fatPer100: product.nutriments?.fat_100g ?? 0,
+    fiberPer100: product.nutriments?.fiber_100g ?? 0,
+    // Percent by volume into grams: ethanol weighs 0.789 g a millilitre.
+    alcoholPer100: Math.round((product.nutriments?.alcohol_100g ?? 0) * 0.789 * 10) / 10,
+    sugarsPer100: product.nutriments?.sugars_100g ?? null,
+    satFatPer100: product.nutriments?.['saturated-fat_100g'] ?? null,
+    saltPer100: product.nutriments?.salt_100g ?? null,
+    nutriscoreGrade: grade_(product.nutriscore_grade),
+    nutriscorePoints: typeof product.nutriscore_score === 'number' ? product.nutriscore_score : null,
+    novaGroup: typeof product.nova_group === 'number' ? product.nova_group : null,
+    additives: (product.additives_tags ?? []).map((tag) => tag.replace('en:', '')),
+    organic: (product.labels_tags ?? []).some((tag) => tag.includes('organic')),
+    allergens: (product.allergens_tags ?? []).map((tag) => tag.replace(/^[a-z]{2}:/, '')),
+    ingredients: product.ingredients_text_fr?.trim() || product.ingredients_text?.trim() || null,
+    categories: shelvesOf(product.categories_tags),
+    beverage: (product.categories_tags ?? []).some((tag) => BEVERAGE_TAGS.has(tag)),
+    servingG: toGrams(product.serving_quantity),
+    packageG: toGrams(product.product_quantity),
+    // The small front image is enough for a thumbnail and a tenth of the weight.
+    imageUrl:
+      product.image_front_small_url ?? product.image_front_url ?? product.image_url ?? null,
+  };
+}
+
+/**
+ * The shelves this product sits on, narrowest first. Only canonical slugs
+ * count: a tag still carrying its French words is untranslated, and the
+ * search cannot match it.
+ */
+export function shelvesOf(tags?: string[]): string[] {
+  return (tags ?? []).filter((tag) => /^en:[a-z0-9-]+$/.test(tag)).reverse();
+}
+
+/** Anything but the five letters means the rating could not be computed. */
+function grade_(value?: string): string | null {
+  return value !== undefined && /^[a-e]$/.test(value) ? value : null;
+}
+
+function firstBrand(brands?: string): string | null {
+  const first = brands?.split(',')[0]?.trim();
+  return first && first.length > 0 ? first : null;
+}
+
+function toGrams(value: number | string | undefined): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : null;
+  if (typeof value !== 'string') return null;
+
+  const parsed = Number.parseFloat(value.replace(',', '.'));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+/** A barcode is 8, 12, 13 or 14 digits depending on the standard. */
+export function isValidBarcode(code: string): boolean {
+  return /^\d{8}$|^\d{12,14}$/.test(code);
+}
+
+export interface Alternative {
+  barcode: string;
+  name: string;
+  brand: string | null;
+  nutriscoreGrade: string;
+  novaGroup: number | null;
+  kcalPer100: number;
+  imageUrl: string | null;
+}
+
+/**
+ * Better-rated products off the same shelf. Open Food Facts accepts a grade
+ * filter and then ignores it, so the whole shelf is fetched once and sorted
+ * here: one request, and a rule we can test.
+ */
+export async function fetchAlternatives(
+  shelves: string[],
+  betterThan: string,
+  userAgent: string,
+  limit = 3,
+): Promise<Alternative[]> {
+  // Outwards from the narrowest shelf: "confectionary-based-spreads" holds
+  // nothing but Nutella, and one step out is where the answers are.
+  for (const shelf of shelves.slice(0, 3)) {
+    const found = await searchShelf(shelf, betterThan, userAgent, limit);
+    if (found.length > 0) return found;
+  }
+  return [];
+}
+
+async function searchShelf(
+  shelf: string,
+  betterThan: string,
+  userAgent: string,
+  limit: number,
+): Promise<Alternative[]> {
+  const query = new URLSearchParams({
+    categories_tags: shelf,
+    fields:
+      'code,product_name,product_name_fr,brands,nutriscore_grade,nova_group,nutriments,image_front_small_url',
+    sort_by: 'popularity_key',
+    page_size: '100',
+  });
+
+  const response = await fetch(`${SEARCH_URL}?${query.toString()}`, {
+    headers: { 'user-agent': userAgent },
+  });
+  if (!response.ok) return [];
+
+  const body = (await response.json()) as { products?: (OffProduct & { code?: string })[] };
+  return pickAlternatives(body.products ?? [], betterThan, limit);
+}
+
+/**
+ * The shelf keeps its popularity order within a grade: a better rating first,
+ * then what people actually buy. One line per product, whatever the number of
+ * barcodes the same jar is sold under.
+ */
+export function pickAlternatives(
+  products: (OffProduct & { code?: string })[],
+  betterThan: string,
+  limit = 3,
+): Alternative[] {
+  const seen = new Set<string>();
+  const found: Alternative[] = [];
+
+  for (const product of products) {
+    const alternative = toAlternative(product);
+    if (alternative === null || alternative.nutriscoreGrade >= betterThan) continue;
+
+    // One line per brand: three sugar-free colas are one suggestion, not three.
+    const key = (alternative.brand ?? alternative.name).toLowerCase().replace(/[^a-z0-9]+/g, '');
+    if (seen.has(key)) continue;
+
+    seen.add(key);
+    found.push(alternative);
+  }
+
+  return found.sort((a, b) => a.nutriscoreGrade.localeCompare(b.nutriscoreGrade)).slice(0, limit);
+}
+
+export function toAlternative(product: OffProduct & { code?: string }): Alternative | null {
+  const name = product.product_name_fr?.trim() || product.product_name?.trim();
+  const grade = grade_(product.nutriscore_grade);
+  if (!product.code || !name || grade === null) return null;
+
+  return {
+    barcode: product.code,
+    name,
+    brand: firstBrand(product.brands),
+    nutriscoreGrade: grade,
+    novaGroup: typeof product.nova_group === 'number' ? product.nova_group : null,
+    kcalPer100: product.nutriments?.['energy-kcal_100g'] ?? 0,
+    imageUrl: product.image_front_small_url ?? null,
+  };
+}

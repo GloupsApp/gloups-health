@@ -1,11 +1,11 @@
 # Ultracite profiles
 
-| File              | Use                                                       |
-| ----------------- | --------------------------------------------------------- |
-| `base.ts`         | Shared lint rules for the API and tooling                 |
-| `react.ts`        | Base rules plus React and hooks rules                     |
-| `format.ts`       | Shared formatting                                         |
-| `react-native.ts` | Framework checks for mobile, mobile observability, and UI |
+| File              | Use                                       |
+| ----------------- | ----------------------------------------- |
+| `base.ts`         | Shared lint rules for the API and tooling |
+| `react.ts`        | Base rules plus React and hooks rules     |
+| `format.ts`       | Shared formatting                         |
+| `react-native.ts` | Framework checks for React Native         |
 
 The [root Vite+ config](../../../../vite.config.ts) scopes the profiles, owns
 local overrides, and defines staged checks. Keep Nest decorator and

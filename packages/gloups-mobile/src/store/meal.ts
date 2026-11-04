@@ -1,0 +1,256 @@
+import { create } from 'zustand';
+import { useDayStore } from './day';
+import { useHistoryStore } from './history';
+import {
+  mealSchema,
+  type FavoriteLine,
+  type Meal,
+  type MealType,
+  type ScaleSize,
+} from '@mioum/contracts';
+import { apiFetch } from '@/api/client';
+import { getHealthBridge } from '@/health/bridge';
+import { forgetMealInHealth, mirrorMealToHealth } from '@/health/sync';
+import {
+  addMealItems,
+  removeMealItem,
+  resizeMealItem,
+  confirmCooking,
+  rescaleMeal,
+  setMealMoment,
+  setMealTime,
+  splitMeal,
+  confirmMealItem,
+  swapMealItem,
+} from '@/api/meals';
+
+type Status = 'idle' | 'loading' | 'ready' | 'saving' | 'gone' | 'error';
+
+interface MealStore {
+  status: Status;
+  meal: Meal | null;
+  load: (id: string) => Promise<void>;
+  setMealType: (type: MealType) => Promise<void>;
+  correct: (text: string) => Promise<void>;
+  swapItem: (itemId: string, name: string) => Promise<void>;
+  /** Vouches for a line the model could not name, so its calories count. */
+  confirmItem: (itemId: string) => Promise<void>;
+  resizeItem: (itemId: string, quantity: number, unit?: string) => Promise<void>;
+  addItems: (input: { text: string } | { items: FavoriteLine[] }) => Promise<boolean>;
+  removeItem: (itemId: string) => Promise<void>;
+  /** Moves one food out into a meal of its own. */
+  detachItem: (itemId: string) => Promise<void>;
+  /** Pulls a whole step of the occasion out into a meal of its own. */
+  detachStep: (itemIds: string[]) => Promise<void>;
+  setTime: (eatenAt: Date) => Promise<void>;
+  /** Says the reference the photo used was smaller or larger than assumed. */
+  rescale: (size: ScaleSize) => Promise<void>;
+  /** Confirms or denies the cooking fat the estimate assumed. */
+  answerCooking: (fat: boolean) => Promise<void>;
+  remove: (id: string) => Promise<boolean>;
+  reset: () => void;
+}
+
+/**
+ * Health and the journal hear about every edit: a portion or an hour put right
+ * here would otherwise stay wrong in Santé and in the days listed below today.
+ */
+function mirrored(meal: Meal): Meal {
+  mirrorMealToHealth(meal);
+  useHistoryStore.getState().put(meal);
+  return meal;
+}
+
+export const useMealStore = create<MealStore>((set, get) => ({
+  status: 'idle',
+  meal: null,
+
+  load: async (id) => {
+    set({ status: 'loading', meal: null });
+    try {
+      set({ status: 'ready', meal: mealSchema.parse(await apiFetch<unknown>(`/meals/${id}`)) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      set({ status: message === 'api_error_404' ? 'gone' : 'error' });
+    }
+  },
+
+  setMealType: async (mealType) => {
+    const current = get().meal;
+    if (!current || current.mealType === mealType) return;
+
+    // Shown straight away: moving a meal between slots is a plain database
+    // write and never fails on its own.
+    set({ meal: { ...current, mealType } });
+    try {
+      set({ meal: mirrored(await setMealMoment(current.id, mealType)) });
+    } catch {
+      set({ meal: current, status: 'error' });
+    }
+  },
+
+  resizeItem: async (itemId, quantity, unit) => {
+    const current = get().meal;
+    if (!current || quantity <= 0) return;
+
+    try {
+      set({ meal: mirrored(await resizeMealItem(current.id, itemId, quantity, unit)) });
+    } catch {
+      set({ status: 'error' });
+    }
+  },
+
+  addItems: async (input) => {
+    const current = get().meal;
+    if (!current) return false;
+
+    set({ status: 'saving' });
+    try {
+      const { meal } = await addMealItems(current.id, input);
+      set({ status: 'ready', meal: mirrored(meal) });
+      return true;
+    } catch {
+      set({ status: 'error', meal: current });
+      return false;
+    }
+  },
+
+  removeItem: async (itemId) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: mirrored(await removeMealItem(current.id, itemId)) });
+    } catch {
+      set({ status: 'error' });
+    }
+  },
+
+  swapItem: async (itemId, name) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: mirrored(await swapMealItem(current.id, itemId, name)) });
+    } catch {
+      set({ status: 'error' });
+    }
+  },
+
+  confirmItem: async (itemId) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: mirrored(await confirmMealItem(current.id, itemId)) });
+    } catch {
+      set({ status: 'error' });
+    }
+  },
+
+  detachItem: async (itemId) => {
+    const current = get().meal;
+    if (!current || current.items.length < 2) return;
+
+    try {
+      const { left, taken } = await splitMeal(current.id, [itemId]);
+      mirrored(taken);
+      set({ meal: mirrored(left) });
+    } catch {
+      set({ status: 'error' });
+    }
+  },
+
+  detachStep: async (itemIds) => {
+    const current = get().meal;
+    if (!current || itemIds.length === 0 || itemIds.length >= current.items.length) return;
+
+    try {
+      const { left, taken } = await splitMeal(current.id, itemIds);
+      mirrored(taken);
+      set({ meal: mirrored(left) });
+    } catch {
+      set({ status: 'error' });
+    }
+  },
+
+  answerCooking: async (fat) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: mirrored(await confirmCooking(current.id, fat)) });
+    } catch {
+      // The question stays asked.
+    }
+  },
+
+  rescale: async (size) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: mirrored(await rescaleMeal(current.id, size)) });
+    } catch {
+      // The meal keeps the portions it had.
+    }
+  },
+
+  setTime: async (eatenAt) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: mirrored(await setMealTime(current.id, eatenAt)) });
+      // The journal groups by day: a meal moved to another one has to change group.
+      if (new Date(current.eatenAt).toDateString() !== eatenAt.toDateString()) {
+        void useHistoryStore.getState().load();
+      }
+    } catch {
+      set({ status: 'error' });
+    }
+  },
+
+  correct: async (text) => {
+    const current = get().meal;
+    if (!current) return;
+
+    set({ status: 'saving' });
+    try {
+      const payload = await apiFetch<{ meal: unknown }>(`/meals/${current.id}/correct`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      set({ status: 'ready', meal: mirrored(mealSchema.parse(payload.meal)) });
+    } catch {
+      set({ status: 'error', meal: current });
+    }
+  },
+
+  /**
+   * Takes the id rather than reading state: the screen closes first, which
+   * clears the store, and the deletion still has to know what to delete.
+   */
+  remove: async (id) => {
+    // Out of the journal at once, today or further down: the list should not
+    // wait for the next read to agree with what was just asked.
+    useDayStore.getState().invalidate();
+    useDayStore.setState((state) =>
+      state.summary === null
+        ? {}
+        : { summary: { ...state.summary, meals: state.summary.meals.filter((meal) => meal.id !== id) } },
+    );
+    useHistoryStore.setState((state) => ({ meals: state.meals.filter((meal) => meal.id !== id) }));
+    try {
+      await apiFetch<unknown>(`/meals/${id}`, { method: 'DELETE' });
+      void forgetMealInHealth(getHealthBridge(), id);
+      return true;
+    } catch {
+      void useHistoryStore.getState().load();
+      return false;
+    }
+  },
+
+  reset: () => set({ status: 'idle', meal: null }),
+}));
