@@ -49,6 +49,11 @@ Start with the relevant section of `LLMS.md` in the checkout. Look in
 Treat the checkout as read-only reference material. Keep imports pointed at the
 installed packages.
 
+## Typecheck the API
+
+`bun install --frozen-lockfile` patches the API's TypeScript compiler with
+`@effect/tsgo`. `bun run typecheck` uses that compiler for the API.
+
 ## Lint the API
 
 `bun run check` includes the API's type-aware Effect rules. To run only the API lint,
