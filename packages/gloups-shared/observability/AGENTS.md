@@ -29,8 +29,6 @@ compiler outputs. Run the affected runtime checks.
 - Align SDKs and required direct Expo app dependencies for autolinking.
   Generate native projects and symbols through the existing build steps.
 
-Run `bun run test:mobile:unit` and `bun run mobile:build`. Test plugin and
-artifact changes with synthetic clean prebuilds. Verify SDK changes with
-real wire output and rebuilt native canaries. See the
-[PostHog checks](../../../docs/posthog.md#verify-delivery) and
-[crash release procedure](../../../docs/observability.md#mobile-distribution-and-release-artifacts).
+Run `bun run nx run gloups-shared:test:unit`. Test plugin and artifact changes
+with synthetic clean prebuilds. Verify SDK changes with real wire output and
+rebuilt native canaries.

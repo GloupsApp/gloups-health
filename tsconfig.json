@@ -1,8 +1,5 @@
 {
-  "extends": [
-    "./packages/gloups-shared/config/typescript/node.json",
-    "./tsconfig.paths.json"
-  ],
+  "extends": "./packages/gloups-shared/config/typescript/node.json",
   "include": ["*.ts"],
   "exclude": ["vite.config.ts"]
 }

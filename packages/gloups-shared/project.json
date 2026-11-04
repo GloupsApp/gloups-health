@@ -11,9 +11,6 @@
         "{projectRoot}/observability/dist"
       ]
     },
-    "generate": {
-      "dependsOn": ["gloups-server:build"]
-    },
     "test:unit": {
       "dependsOn": ["build"]
     },

@@ -1,8 +1,5 @@
 ---
-"@gloups/api": patch
 "@gloups/shared": patch
-"@gloups/docs": patch
-"@gloups/mobile": patch
 "@gloups/ui": patch
 ---
 

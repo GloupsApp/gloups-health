@@ -11,8 +11,7 @@
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/bun.lock",
-      "{workspaceRoot}/packages/gloups-shared/config/typescript/**/*",
-      "{workspaceRoot}/tsconfig.paths.json"
+      "{workspaceRoot}/packages/gloups-shared/config/typescript/**/*"
     ]
   },
   "targetDefaults": {

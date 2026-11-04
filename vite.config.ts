@@ -10,8 +10,7 @@ export default defineConfig({
     env: base.env,
     extends: [base],
     ignorePatterns: base.ignorePatterns,
-    // Keep compiler checks in `bun run typecheck`, including every workspace's
-    // source, test, generated-code, and Storybook projects.
+    // Keep compiler checks in `bun run typecheck`.
     options: {
       ...base.options,
       denyWarnings: true,
@@ -23,29 +22,9 @@ export default defineConfig({
         ...react,
         env: { browser: true, node: false },
         files: [
-          "packages/gloups-mobile/**",
           "packages/gloups-shared/observability/mobile/**",
           "packages/gloups-ui/**",
         ],
-      },
-      {
-        files: [
-          "packages/gloups-server/src/main.ts",
-          "packages/gloups-server/src/**/*.module.ts",
-        ],
-        rules: {
-          "typescript/no-extraneous-class": [
-            "error",
-            { allowWithDecorator: true },
-          ],
-        },
-      },
-      {
-        files: ["packages/gloups-e2e/api/**/*.ts"],
-        rules: {
-          "eslint/no-await-in-loop": "off",
-          "unicorn/no-await-expression-member": "off",
-        },
       },
     ],
     settings: base.settings,
