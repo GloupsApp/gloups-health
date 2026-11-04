@@ -1,0 +1,29 @@
+{
+  "name": "@gloups/server-v2",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build ./src/main.ts --target=bun --packages=external --outdir=dist",
+    "start": "bun ./src/main.ts",
+    "typecheck": "tsc --project tsconfig.json",
+    "lint": "effect-tsgo oxlint --config .oxlintrc.json --deny-warnings api core persistence src test",
+    "test:e2e": "bun test ./test",
+    "prepare": "effect-tsgo patch --typescript --no-oxlint"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.1.2",
+    "@effect/sql-pg": "4.1.2",
+    "effect": "4.1.2",
+    "jsonwebtoken": "9.0.3"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.67.1",
+    "@mioum/contracts": "workspace:*",
+    "@types/bun": "1.4.4",
+    "@types/jsonwebtoken": "9.0.10",
+    "oxlint": "1.89.0",
+    "oxlint-tsgolint": "7.0.2004",
+    "typescript": "7.0.2"
+  }
+}

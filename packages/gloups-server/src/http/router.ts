@@ -104,21 +104,10 @@ function toResponse(value: unknown, status: number) {
   return HttpServerResponse.json(value, { status });
 }
 
-export function routeFailure(cause: Cause.Cause<unknown>, method: string, path: string) {
-  if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
-  const error = Cause.squash(cause);
-  if (error instanceof HttpException) {
-    return Effect.succeed(HttpServerResponse.jsonUnsafe(error.getResponse(), { status: error.getStatus() }));
-  }
-  return Effect.logError('Unhandled HTTP request failure').pipe(
-    Effect.annotateLogs({ method, route: path }),
-    Effect.as(
-      HttpServerResponse.jsonUnsafe({ statusCode: 500, message: 'Internal server error' }, { status: 500 }),
-    ),
-  );
-}
-
-export function routeRegistrar(auth: Authenticator, producerScope: Scope.Scope, throttleRequests: boolean) {
+export function routeRegistrar(auth: Authenticator, producerScope: Scope.Scope, throttleRequests: boolean): {
+  readonly registrar: RouteRegistrar;
+  readonly routes: readonly HttpRouter.Route[];
+} {
   const routes: HttpRouter.Route[] = [];
   const limiter = throttleRequests ? new RateLimiter() : undefined;
 
@@ -136,59 +125,6 @@ export function routeRegistrar(auth: Authenticator, producerScope: Scope.Scope, 
     });
   }
 
-  function withRequest<E, R>(
-    method: string,
-    path: string,
-    handle: (
-      request: HttpServerRequest.HttpServerRequest,
-      body: unknown,
-      limit: (userId?: string) => void,
-    ) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-    throttle?: Throttle,
-  ) {
-    return Effect.gen(function* () {
-      const responseHeaders: Record<string, string> = {};
-      const result = yield* Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const body = yield* parseBody(request);
-        const peer = Option.getOrElse(request.peerAddress, () => 'unknown');
-        return yield* handle(request, body, (userId) =>
-          limiter?.check(
-            `${method} ${path}`,
-            clientIp(peer, request.headers['x-forwarded-for']),
-            userId,
-            responseHeaders,
-            throttle,
-          ),
-        );
-      }).pipe(Effect.catchCause((cause) => routeFailure(cause, method, path)));
-      return HttpServerResponse.setHeaders(result, responseHeaders);
-    });
-  }
-
-  function withAuthenticatedRequest<E, R>(
-    method: string,
-    path: string,
-    handle: (userId: string, body: unknown) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-  ) {
-    return withRequest(method, path, (request, body, limit) =>
-      withUser(request.headers, limit, (userId) => handle(userId, body)),
-    );
-  }
-
-  function withUser<A, E, R>(
-    headers: RouteRequest['headers'],
-    limit: (userId: string) => void,
-    handle: (userId: string) => Effect.Effect<A, E, R>,
-  ) {
-    return authenticate(headers).pipe(
-      Effect.flatMap((userId) => {
-        limit(userId);
-        return handle(userId);
-      }),
-    );
-  }
-
   function add(
     method: Method,
     path: Path,
@@ -196,54 +132,91 @@ export function routeRegistrar(auth: Authenticator, producerScope: Scope.Scope, 
     options: RouteOptions = {},
   ): void {
     const status = options.status ?? (method === 'POST' ? 201 : 200);
-    const handle = withRequest(
-      method,
-      path,
-      (request, body, limit) =>
+    routes.push(
+      HttpRouter.route(method, path, (request) =>
         Effect.gen(function* () {
-          const params = yield* HttpRouter.params;
-          const query = new URL(request.url, 'http://localhost').searchParams;
-          const value = yield* dispatch(
-            {
-              body: options.body ? body : undefined,
-              headers: request.headers,
-              param: (key) => {
-                const value = params[key];
-                if (value === undefined) throw new BadRequestException('invalid_parameter');
-                return value;
+          const responseHeaders: Record<string, string> = {};
+          const result = yield* Effect.gen(function* () {
+            const body = yield* parseBody(request);
+            const params = yield* HttpRouter.params;
+            const query = new URL(request.url, 'http://localhost').searchParams;
+            const peer = Option.getOrElse(request.peerAddress, () => 'unknown');
+            const value = yield* dispatch(
+              {
+                body: options.body ? body : undefined,
+                headers: request.headers,
+                param: (key) => {
+                  const value = params[key];
+                  if (value === undefined) throw new BadRequestException('invalid_parameter');
+                  return value;
+                },
+                query: (key) => query.get(key) ?? undefined,
               },
-              query: (key) => query.get(key) ?? undefined,
-            },
-            limit,
+              (userId) =>
+                limiter?.check(
+                  `${method} ${path}`,
+                  clientIp(peer, request.headers['x-forwarded-for']),
+                  userId,
+                  responseHeaders,
+                  options.throttle,
+                ),
+            );
+            return yield* toResponse(value, status);
+          }).pipe(
+            Effect.provideService(EventProducerScope, producerScope),
+            Effect.catchCause((cause) => {
+              if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
+              const error = Cause.squash(cause);
+              if (error instanceof HttpException) {
+                return Effect.succeed(
+                  HttpServerResponse.jsonUnsafe(error.getResponse(), { status: error.getStatus() }),
+                );
+              }
+              return Effect.logError('Unhandled HTTP request failure').pipe(
+                Effect.annotateLogs({ method, route: path }),
+                Effect.as(
+                  HttpServerResponse.jsonUnsafe(
+                    { statusCode: 500, message: 'Internal server error' },
+                    { status: 500 },
+                  ),
+                ),
+              );
+            }),
           );
-          return yield* toResponse(value, status);
-        }).pipe(Effect.provideService(EventProducerScope, producerScope)),
-      options.throttle,
+          return HttpServerResponse.setHeaders(result, responseHeaders);
+        }),
+      ),
     );
-    routes.push(HttpRouter.route(method, path, handle));
   }
 
-  const registrar: RouteRegistrar = {
-    authenticated(method, path, handle, options) {
-      add(
-        method,
-        path,
-        (request, limit) => withUser(request.headers, limit, (userId) => handle({ ...request, userId })),
-        options,
-      );
-    },
-    public(method, path, handle, options) {
-      add(
-        method,
-        path,
-        (request, limit) =>
-          Effect.suspend(() => {
-            limit();
-            return handle(request);
-          }),
-        options,
-      );
+  return {
+    routes,
+    registrar: {
+      authenticated(method, path, handle, options) {
+        add(
+          method,
+          path,
+          (request, limit) =>
+            Effect.gen(function* () {
+              const userId = yield* authenticate(request.headers);
+              limit(userId);
+              return yield* handle({ ...request, userId });
+            }),
+          options,
+        );
+      },
+      public(method, path, handle, options) {
+        add(
+          method,
+          path,
+          (request, limit) =>
+            Effect.suspend(() => {
+              limit();
+              return handle(request);
+            }),
+          options,
+        );
+      },
     },
   };
-  return { routes, registrar, withAuthenticatedRequest };
 }

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@gloups/server-v2",
+  "projectType": "application",
+  "targets": {
+    "lint": { "dependsOn": ["^build"] },
+    "test:e2e": { "dependsOn": ["^build"], "cache": false }
+  }
+}

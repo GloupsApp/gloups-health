@@ -19,7 +19,12 @@ export default defineConfig({
   lint: {
     env: base.env,
     extends: [base],
-    ignorePatterns: [...base.ignorePatterns, ...importedPackages],
+    // Server v2 uses the Effect-aware lint target. The workspace formatter still checks it.
+    ignorePatterns: [
+      ...base.ignorePatterns,
+      ...importedPackages,
+      "packages/gloups-server-v2/**",
+    ],
     // Keep compiler checks in `bun run typecheck`.
     options: {
       ...base.options,
