@@ -87,6 +87,16 @@ according to the change.
 The [CI workflow](.github/workflows/ci.yml) lists all checks. For test
 prerequisites, see the [acceptance guide](packages/gloups-e2e/AGENTS.md).
 
+The Prose lint job reports advisory `write-good` findings on changed
+Markdown and MDX lines in pull requests. To check a file locally, install
+[Vale 3.26.0](https://github.com/vale-cli/vale/releases/tag/v3.26.0) and run
+these commands from the repository root.
+
+```sh
+vale --no-global sync
+vale --no-global README.md
+```
+
 ## Operate the project
 
 - Configure providers, deploy the API, or roll back an image using the
