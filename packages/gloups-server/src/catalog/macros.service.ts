@@ -1,6 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Logger } from '../logger';
 import { z } from 'zod';
-import { AgentService } from '../ai/agent.service';
+import type { Agent } from '../ai/agent.service';
 import type { CatalogProduct } from './openfoodfacts';
 
 const SYSTEM_PROMPT = `Tu complètes la composition d'un produit alimentaire français dont l'étiquette est incomplète.
@@ -24,21 +24,17 @@ let cachedSchema: Record<string, unknown> | null = null;
 
 function jsonSchema(): Record<string, unknown> {
   if (cachedSchema === null) {
-    const { $schema, ...rest } = z.toJSONSchema(answerSchema, { io: 'input' }) as Record<
-      string,
-      unknown
-    >;
+    const { $schema, ...rest } = z.toJSONSchema(answerSchema, { io: 'input' }) as Record<string, unknown>;
     void $schema;
     cachedSchema = rest;
   }
   return cachedSchema;
 }
 
-@Injectable()
 export class ProductMacrosService {
   private readonly logger = new Logger(ProductMacrosService.name);
 
-  constructor(private readonly agent: AgentService) {}
+  constructor(private readonly agent: Agent) {}
 
   /**
    * Open Food Facts carries what someone typed off a packet, and fibre is the

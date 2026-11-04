@@ -1,25 +1,23 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { readdirSync } from 'node:fs';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '../config';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { AgentService } from './agent.service';
-import type { PrismaService } from '../prisma/prisma.service';
 
 const TOKEN = 'sk-ant-oat-test';
 
 function setup() {
   const seen: Options[] = [];
-  const query = jest.fn(({ options }: { options: Options }) => {
+  const query = mock(({ options }: { options: Options }) => {
     seen.push(options);
     return (async function* () {
       yield { type: 'result', subtype: 'success', result: '{"ok":true}' };
     })();
   });
-  const config = {
-    get: (key: string, fallback?: string) => (key === 'CLAUDE_CODE_OAUTH_TOKEN' ? TOKEN : fallback),
-  } as unknown as ConfigService;
-  const agent = new AgentService(config, {} as PrismaService);
-  agent.onModuleInit();
-  jest.spyOn(agent as unknown as { sdk: () => Promise<unknown> }, 'sdk').mockResolvedValue({
+  const config = new ConfigService({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN });
+  const agent = new AgentService(config);
+  agent.initialize();
+  spyOn(agent as unknown as { sdk: () => Promise<unknown> }, 'sdk').mockResolvedValue({
     query,
     createSdkMcpServer: (server: unknown) => server,
     tool: (name: string) => ({ name }),
@@ -30,13 +28,28 @@ function setup() {
 describe('AgentService', () => {
   const secrets = { DATABASE_URL: 'postgres://secret', JWT_SECRET: 'jwt-secret', ANTHROPIC_API_KEY: 'sk-ant-api' };
 
-  beforeAll(() => Object.assign(process.env, secrets));
-  afterAll(() => {
-    for (const key of Object.keys(secrets)) delete process.env[key];
+  const previous = new Map<string, string | undefined>();
+  let fixture: ReturnType<typeof setup>;
+
+  beforeAll(() => {
+    for (const [key, value] of Object.entries(secrets)) {
+      previous.set(key, process.env[key]);
+      process.env[key] = value;
+    }
   });
+  afterAll(() => {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  beforeEach(() => {
+    fixture = setup();
+  });
+  afterEach(() => fixture.agent.close());
 
   it('offers no built-in tool and hands the subprocess no secret', async () => {
-    const { agent, seen } = setup();
+    const { agent, seen } = fixture;
 
     const answer = await agent.run<{ ok: boolean }>({ system: 's', text: 't', schema: {}, effort: 'low' });
 
@@ -49,11 +62,12 @@ describe('AgentService', () => {
     expect(options.env?.CLAUDE_CODE_OAUTH_TOKEN).toBe(TOKEN);
     expect(JSON.stringify(options.env)).not.toMatch(/secret|sk-ant-api/);
     expect(options.cwd).not.toBe(process.cwd());
-    expect(readdirSync(options.cwd as string)).toEqual([]);
+    if (options.cwd === undefined) throw new Error('Agent sandbox is missing');
+    expect(readdirSync(options.cwd)).toEqual([]);
   });
 
   it('allows only its own tools when it has some', async () => {
-    const { agent, seen } = setup();
+    const { agent, seen } = fixture;
 
     await agent.run({
       system: 's',

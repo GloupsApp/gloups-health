@@ -1,5 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService } from '../config';
 import { randomBytes } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -11,12 +10,11 @@ export const THUMBNAIL_WIDTHS = ['160', '480'];
  * Photos live behind an opaque key. Locally that is a file on disk; in
  * production the same key addresses an S3 object, and only this class changes.
  */
-@Injectable()
 export class PhotoStorageService {
   constructor(private readonly config: ConfigService) {}
 
   private root(): string {
-    return resolve(this.config.get<string>('MIOUM_PHOTO_DIR', '.photos'));
+    return resolve(this.config.get('MIOUM_PHOTO_DIR', '.photos'));
   }
 
   async save(userId: string, image: Buffer, extension = 'jpg'): Promise<string> {
@@ -35,7 +33,9 @@ export class PhotoStorageService {
   async remove(key: string): Promise<void> {
     const path = this.pathFor(key);
     await Promise.all(
-      [path, ...THUMBNAIL_WIDTHS.map((width) => `${path}.w${width}.jpg`)].map((one) => rm(one, { force: true })),
+      [path, ...THUMBNAIL_WIDTHS.map((width) => `${path}.w${width}.jpg`)].map((one) =>
+        rm(one, { force: true }),
+      ),
     );
   }
 

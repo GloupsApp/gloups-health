@@ -9,12 +9,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService } from '../src/config';
 import { estimationSchema, totalsFromEstimation } from '@mioum/contracts';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../src/analysis/prompt';
 import { estimationJsonSchema } from '../src/analysis/schema';
 import { AgentService } from '../src/ai/agent.service';
-import { PrismaService } from '../src/prisma/prisma.service';
 import { localMoment } from '../src/analysis/clock';
 
 interface EvalCase {
@@ -66,40 +65,43 @@ async function scoreCase(agent: AgentService, testCase: EvalCase) {
 }
 
 async function main(): Promise<void> {
-  const dataset = JSON.parse(
-    readFileSync(resolve(__dirname, 'dataset.json'), 'utf8'),
-  ) as { cases: EvalCase[] };
+  const dataset = JSON.parse(readFileSync(resolve(__dirname, 'dataset.json'), 'utf8')) as {
+    cases: EvalCase[];
+  };
 
-  // Nothing here is priced, so the database client is never connected.
-  const agent = new AgentService(new ConfigService(process.env), new PrismaService());
-  agent.onModuleInit();
-  const results = [];
+  const agent = new AgentService(new ConfigService());
+  agent.initialize();
+  try {
+    const results = [];
 
-  for (const testCase of dataset.cases) {
-    const result = await scoreCase(agent, testCase);
-    results.push(result);
-    if (result.failed) {
-      console.log(`${result.id.padEnd(20)} UNPARSEABLE`);
-      continue;
+    for (const testCase of dataset.cases) {
+      const result = await scoreCase(agent, testCase);
+      results.push(result);
+      if (result.failed) {
+        console.log(`${result.id.padEnd(20)} UNPARSEABLE`);
+        continue;
+      }
+      console.log(
+        `${result.id.padEnd(20)} ${String(result.predictedKcal).padStart(5)} vs ${String(
+          result.expectedKcal,
+        ).padStart(5)}  ${(result.kcalError * 100).toFixed(1).padStart(5)}%`,
+      );
     }
-    console.log(
-      `${result.id.padEnd(20)} ${String(result.predictedKcal).padStart(5)} vs ${String(
-        result.expectedKcal,
-      ).padStart(5)}  ${(result.kcalError * 100).toFixed(1).padStart(5)}%`,
-    );
+
+    const scored = results.filter((result) => !result.failed);
+    const mean = (pick: (r: (typeof scored)[number]) => number) =>
+      scored.reduce((total, r) => total + pick(r), 0) / scored.length;
+
+    console.log('\n--- summary ---');
+    console.log(`cases scored     ${scored.length}/${results.length}`);
+    console.log(`kcal MAPE        ${(mean((r) => r.kcalError) * 100).toFixed(1)}%`);
+    console.log(`protein MAPE     ${(mean((r) => r.proteinError) * 100).toFixed(1)}%`);
+    console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
+    console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
+    console.log(`model            ${scored[0]?.model ?? 'none'}`);
+  } finally {
+    agent.close();
   }
-
-  const scored = results.filter((result) => !result.failed);
-  const mean = (pick: (r: (typeof scored)[number]) => number) =>
-    scored.reduce((total, r) => total + pick(r), 0) / scored.length;
-
-  console.log('\n--- summary ---');
-  console.log(`cases scored     ${scored.length}/${results.length}`);
-  console.log(`kcal MAPE        ${(mean((r) => r.kcalError) * 100).toFixed(1)}%`);
-  console.log(`protein MAPE     ${(mean((r) => r.proteinError) * 100).toFixed(1)}%`);
-  console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
-  console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
-  console.log(`model            ${scored[0]?.model ?? 'none'}`);
 }
 
 void main();

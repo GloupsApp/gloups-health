@@ -3,20 +3,21 @@
  * the app to people who have not agreed to pay for it can be read rather than
  * guessed.
  *
- *   pnpm --filter @mioum/api spend -- 30
+ *   bun run --filter @mioum/api spend -- 30
  */
-import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
 
-async function main(): Promise<void> {
+import { Effect } from 'effect';
+import { withDatabase, type Database } from '../src/db/database';
+import { ConfigService } from '../src/config';
+async function main(db: Database): Promise<void> {
   const days = Number(process.argv[2] ?? '30');
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  const prisma = new PrismaClient();
 
-  const calls = await prisma.aiSpend.findMany({ where: { createdAt: { gte: since } } });
+  const calls = await Effect.runPromise(
+    db.query.aiSpend.findMany({ where: { createdAt: { gte: since } } }),
+  );
   if (calls.length === 0) {
     console.log(`Rien depuis ${days} jours.`);
-    await prisma.$disconnect();
     return;
   }
 
@@ -58,8 +59,6 @@ async function main(): Promise<void> {
         `${line.usd.toFixed(2)} $  ${(perDay * 30).toFixed(2)} $ par mois à ce rythme`,
     );
   }
-
-  await prisma.$disconnect();
 }
 
-void main();
+void withDatabase(new ConfigService().getOrThrow('DATABASE_URL'), main);

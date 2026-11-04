@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { buildPhotoMessage } from './photo-prompt';
 
 const base = { eatenAtLabel: 'mardi 19h40', recentCorrections: [], habits: '', portions: '' };

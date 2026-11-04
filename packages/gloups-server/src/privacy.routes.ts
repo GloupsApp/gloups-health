@@ -1,0 +1,92 @@
+import { HttpServerResponse } from 'effect/http';
+import type { RouteRegistrar } from './http/router';
+
+/**
+ * The privacy page, served by the API itself. The App Store asks for a URL
+ * before it will take a build, and a page that lives with the code cannot
+ * drift from what the code does.
+ */
+const PAGE = `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mioum, confidentialité</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; padding: 40px 22px 80px; max-width: 40rem;
+         font: 17px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+         color: #2E1F16; background: #FBF4EA; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 8px; }
+  p, li { color: #4A3A2C; }
+  .date { color: #7F6C5A; font-size: 15px; margin: 0 0 10px; }
+  a { color: #B0561F; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #17110D; color: #F6EDE1; }
+    p, li { color: #D8C8B6; }
+    .date { color: #A08B76; }
+  }
+</style>
+</head>
+<body>
+<h1>Mioum, et tes données</h1>
+<p class="date">Dernière mise à jour: 12 septembre 2026</p>
+
+<p>Mioum est une application de suivi alimentaire éditée par un particulier. Elle
+n'a ni compte, ni email, ni mot de passe: ton téléphone est identifié par un
+numéro tiré au hasard à la première ouverture.</p>
+
+<h2>Ce qui est enregistré</h2>
+<ul>
+  <li>Ton profil: sexe, taille, poids, année de naissance, niveau d'activité,
+  objectif. Ils servent à calculer ton objectif de calories, rien d'autre.</li>
+  <li>Tes repas: le texte ou la photo, les aliments reconnus, leurs quantités et
+  leurs valeurs nutritionnelles.</li>
+  <li>Les données de santé que tu autorises: calories dépensées, pas, poids,
+  lues dans Apple Santé pour ajuster ton objectif du jour. Mioum y écrit aussi
+  les calories de tes repas si tu l'acceptes.</li>
+  <li>Tes conversations avec le coach, que tu peux effacer à tout moment depuis
+  l'écran du coach.</li>
+</ul>
+
+<h2>Où c'est enregistré</h2>
+<p>Sur un serveur privé en France, tenu par l'éditeur de l'application. Rien
+n'est vendu, loué, ni transmis à des annonceurs. Aucune donnée de santé n'est
+utilisée à des fins publicitaires, jamais.</p>
+
+<h2>Qui d'autre y touche</h2>
+<ul>
+  <li><strong>Anthropic</strong>, pour l'estimation: la photo ou la phrase de ton
+  repas est envoyée au modèle Claude, qui nomme les aliments et leurs quantités.
+  Elle n'est pas utilisée pour entraîner le modèle.</li>
+  <li><strong>ANSES/CIQUAL</strong> et <strong>Open Food Facts</strong>, d'où
+  viennent les valeurs nutritionnelles. Ce sont des bases publiques consultées
+  côté serveur: rien de personnel ne leur est envoyé.</li>
+  <li><strong>Apple</strong>, si tu prends un abonnement: le paiement passe par
+  l'App Store, l'application ne voit jamais ton moyen de paiement.</li>
+</ul>
+
+<h2>Combien de temps</h2>
+<p>Tant que tu gardes l'application. Une photo vit le temps de son repas:
+supprime le repas et la photo part avec lui, du serveur comme du téléphone.</p>
+
+<h2>Tout effacer</h2>
+<p>Réglages, puis « Effacer toutes mes données ». Profil, repas, photos, poids et
+conversations partent immédiatement et définitivement, du téléphone comme du
+serveur. Tu n'as personne à contacter pour ça.</p>
+
+<h2>Nous écrire</h2>
+<p>Une question, une demande d'accès ou de suppression:
+<a href="mailto:mioum@arouillard.fr">mioum@arouillard.fr</a>.</p>
+</body>
+</html>`;
+
+export function registerPrivacyRoutes(routes: RouteRegistrar): void {
+  routes.public('GET', '/privacy', () =>
+    HttpServerResponse.text(PAGE, {
+      contentType: 'text/html; charset=utf-8',
+      headers: { 'cache-control': 'public, max-age=3600' },
+    }),
+  );
+}

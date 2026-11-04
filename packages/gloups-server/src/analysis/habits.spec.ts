@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { describeHabits, matchingHabits, type PastMeal } from './habits';
 
 const item = (name: string, kcal: number) => ({

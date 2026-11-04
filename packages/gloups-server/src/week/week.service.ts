@@ -1,4 +1,7 @@
-import { Injectable, Logger, UnprocessableEntityException } from '@nestjs/common';
+import { Effect } from 'effect';
+import * as tables from '../db/schema';
+import { UnprocessableEntityException } from '../http/errors';
+import { Logger } from '../logger';
 import {
   inPantry,
   weekAnswerSchema,
@@ -8,11 +11,11 @@ import {
   type WeekRequest,
 } from '@mioum/contracts';
 import { z } from 'zod';
-import { AgentService } from '../ai/agent.service';
+import type { Agent } from '../ai/agent.service';
 import { IncrementalItemParser } from '../analysis/item-stream';
 import { DaysService } from '../days/days.service';
 import { PlannedService } from '../planned/planned.service';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 import { QuotaService, type QuotaState } from '../quota/quota.service';
 import { readKitchen } from '../profile/kitchen';
 import { slotTarget } from '../ideas/slot-target';
@@ -29,25 +32,21 @@ let cachedSchema: Record<string, unknown> | null = null;
 
 function answerJsonSchema(): Record<string, unknown> {
   if (cachedSchema === null) {
-    const { $schema, ...rest } = z.toJSONSchema(weekAnswerSchema, { io: 'input' }) as Record<
-      string,
-      unknown
-    >;
+    const { $schema, ...rest } = z.toJSONSchema(weekAnswerSchema, { io: 'input' }) as Record<string, unknown>;
     void $schema;
     cachedSchema = rest;
   }
   return cachedSchema;
 }
 
-@Injectable()
 export class WeekService {
   private readonly logger = new Logger(WeekService.name);
 
   constructor(
-    private readonly agent: AgentService,
+    private readonly agent: Agent,
     private readonly days: DaysService,
     private readonly planned: PlannedService,
-    private readonly prisma: PrismaService,
+    private readonly db: Database,
     private readonly quota: QuotaService,
   ) {}
 
@@ -63,19 +62,31 @@ export class WeekService {
   ): AsyncGenerator<
     { type: 'started' } | { type: 'meal'; meal: PlannedMeal } | { type: 'done'; quota: QuotaState }
   > {
-    const unique = [...new Map(request.slots.map((slot) => [`${slot.date}:${slot.mealType}`, slot])).values()];
+    const unique = [
+      ...new Map(request.slots.map((slot) => [`${slot.date}:${slot.mealType}`, slot])).values(),
+    ];
     const dates = [...new Set(unique.map((slot) => slot.date))];
 
     const [summaries, profile, kitchen, recent, waiting] = await Promise.all([
       Promise.all(dates.map((date) => this.days.getDay(userId, date, now))),
-      this.prisma.profile.findUnique({ where: { userId }, select: { skippedMoments: true, timeZone: true } }),
-      readKitchen(this.prisma, userId),
-      recentTitles(this.prisma, userId, now),
-      this.prisma.shoppingItem.findMany({ where: { userId, checked: false }, select: { name: true } }),
+      Effect.runPromise(
+        Effect.map(
+          this.db.query.profile.findFirst({
+            where: { userId },
+            columns: { skippedMoments: true, timeZone: true },
+          }),
+          (row) => row ?? null,
+        ),
+      ),
+      readKitchen(this.db, userId),
+      recentTitles(this.db, userId, now),
+      Effect.runPromise(
+        this.db.query.shoppingItem.findMany({ where: { userId, checked: false }, columns: { name: true } }),
+      ),
     ]);
 
     const timeZone = profile?.timeZone ?? 'Europe/Paris';
-    const skipped = profile?.skippedMoments.map((one) => one.toLowerCase() as MealType) ?? [];
+    const skipped = profile?.skippedMoments?.map((one) => one.toLowerCase() as MealType) ?? [];
     const slots = unique
       .map((slot) => ({
         ...slot,
@@ -138,15 +149,23 @@ export class WeekService {
         (line) => !known.has(line.name.toLowerCase()) && !inPantry(line.name, kitchen.pantry),
       );
       if (lines.length > 0) {
-        await this.prisma.shoppingItem.createMany({
-          data: lines.map((line) => ({
-            userId,
-            plannedMealId: planned.id,
-            name: line.name,
-            quantity: line.quantity,
-            alternative: line.alternative,
-          })),
-        });
+        await Effect.runPromise(
+          Effect.map(
+            this.db
+              .insert(tables.shoppingItem)
+              .values(
+                lines.map((line) => ({
+                  userId,
+                  plannedMealId: planned.id,
+                  name: line.name,
+                  quantity: line.quantity,
+                  alternative: line.alternative,
+                })),
+              )
+              .returning(),
+            (rows) => ({ count: rows.length }),
+          ),
+        );
       }
       return planned;
     };

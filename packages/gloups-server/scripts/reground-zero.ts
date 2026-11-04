@@ -3,11 +3,14 @@
  * no calories is a food the table said was empty. Each is matched again by
  * name, refigured from the mended table, and its meal summed again.
  *
- *   pnpm --filter @mioum/api reground:zero            (reads and reports)
- *   pnpm --filter @mioum/api reground:zero -- --apply
+ *   bun run --filter @mioum/api reground:zero            (reads and reports)
+ *   bun run --filter @mioum/api reground:zero -- --apply
  */
-import 'dotenv/config';
-import { PrismaService } from '../src/prisma/prisma.service';
+import { eq } from 'drizzle-orm';
+import { meal, mealItem } from '../src/db/schema';
+import { Effect } from 'effect';
+import { withDatabase, type Database } from '../src/db/database';
+import { ConfigService } from '../src/config';
 import { search } from '../src/analysis/ciqual';
 
 const apply = process.argv.includes('--apply');
@@ -16,12 +19,12 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-async function main(): Promise<void> {
-  const prisma = new PrismaService();
-  const empty = await prisma.mealItem.findMany({
-    where: { kcal: 0, grams: { gt: 0 } },
-    include: { meal: { include: { items: true } } },
-  });
+async function main(db: Database): Promise<void> {
+  const empty = await Effect.runPromise(
+    db.query.mealItem.findMany({
+      where: { kcal: 0, grams: { gt: 0 } },
+    }),
+  );
 
   let mended = 0;
   for (const item of empty) {
@@ -41,32 +44,43 @@ async function main(): Promise<void> {
     mended += 1;
     if (!apply) continue;
 
-    const lines = item.meal.items.map((line) => (line.id === item.id ? { ...line, ...figures } : line));
-    const sum = (pick: (line: (typeof lines)[number]) => number) =>
-      lines.reduce((total, line) => total + pick(line), 0);
-    const totalKcal = Math.round(sum((line) => line.kcal));
-    const ratio = item.meal.totalKcal === 0 ? 1 : totalKcal / item.meal.totalKcal;
+    await Effect.runPromise(
+      db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* tx.select({ id: meal.id }).from(meal).where(eq(meal.id, item.mealId)).for('update');
+          const current = yield* tx.query.meal.findFirst({
+            where: { id: item.mealId },
+            with: { items: true },
+          });
+          if (!current || !current.items.some((line) => line.id === item.id && line.kcal === 0)) return;
 
-    await prisma.$transaction([
-      prisma.mealItem.update({ where: { id: item.id }, data: figures }),
-      prisma.meal.update({
-        where: { id: item.meal.id },
-        data: {
-          totalKcal,
-          kcalLow: Math.round(item.meal.kcalLow * ratio),
-          kcalHigh: Math.round(item.meal.kcalHigh * ratio),
-          proteinG: round1(sum((line) => line.proteinG)),
-          carbG: round1(sum((line) => line.carbG)),
-          fatG: round1(sum((line) => line.fatG)),
-          fiberG: round1(sum((line) => line.fiberG)),
-          alcoholG: round1(sum((line) => line.alcoholG)),
-        },
-      }),
-    ]);
+          yield* tx.update(mealItem).set(figures).where(eq(mealItem.id, item.id));
+          const lines = current.items.map((line) =>
+            line.id === item.id ? { ...line, ...figures } : line,
+          );
+          const sum = (pick: (line: (typeof lines)[number]) => number) =>
+            lines.reduce((total, line) => total + pick(line), 0);
+          const totalKcal = Math.round(sum((line) => line.kcal));
+          const ratio = current.totalKcal === 0 ? 1 : totalKcal / current.totalKcal;
+          yield* tx
+            .update(meal)
+            .set({
+              totalKcal,
+              kcalLow: Math.round(current.kcalLow * ratio),
+              kcalHigh: Math.round(current.kcalHigh * ratio),
+              proteinG: round1(sum((line) => line.proteinG)),
+              carbG: round1(sum((line) => line.carbG)),
+              fatG: round1(sum((line) => line.fatG)),
+              fiberG: round1(sum((line) => line.fiberG)),
+              alcoholG: round1(sum((line) => line.alcoholG)),
+            })
+            .where(eq(meal.id, item.mealId));
+        }),
+      ),
+    );
   }
 
   console.log(`${mended} lignes ${apply ? 'réparées' : 'à réparer, relance avec --apply'}.`);
-  await prisma.$disconnect();
 }
 
-void main();
+void withDatabase(new ConfigService().getOrThrow('DATABASE_URL'), main);

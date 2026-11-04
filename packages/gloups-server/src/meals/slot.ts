@@ -1,5 +1,6 @@
+import { Effect } from 'effect';
 import { mealTypeForHour, type MealType } from '@mioum/contracts';
-import type { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 
 /** Where a named meal lands when nothing is known about this person's hours. */
 const DEFAULT_MINUTES: Record<string, number> = {
@@ -29,7 +30,7 @@ function atMinutes(day: Date, minutes: number): Date {
  * to a sensible one. Only ever earlier: nothing gets moved into the future.
  */
 export async function placeInSlot(
-  prisma: PrismaService,
+  db: Database,
   userId: string,
   mealType: MealType,
   loggedAt: Date,
@@ -40,11 +41,16 @@ export async function placeInSlot(
   const dayStart = atMinutes(loggedAt, 0);
   const row = mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER';
 
-  const today = await prisma.meal.findFirst({
-    where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { gte: dayStart, lte: loggedAt } },
-    orderBy: { eatenAt: 'asc' },
-    select: { eatenAt: true },
-  });
+  const today = await Effect.runPromise(
+    Effect.map(
+      db.query.meal.findFirst({
+        where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { gte: dayStart, lte: loggedAt } },
+        orderBy: { eatenAt: 'asc' },
+        columns: { eatenAt: true },
+      }),
+      (row) => row ?? null,
+    ),
+  );
   if (today !== null) return today.eatenAt;
 
   // The clock agrees with the moment, so it was eaten about now: a dinner
@@ -52,12 +58,14 @@ export async function placeInSlot(
   // dinners usually start.
   if (mealTypeForHour(loggedAt.getHours()) === mealType) return loggedAt;
 
-  const before = await prisma.meal.findMany({
-    where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { lt: dayStart } },
-    orderBy: { eatenAt: 'desc' },
-    take: LEARN_FROM,
-    select: { eatenAt: true },
-  });
+  const before = await Effect.runPromise(
+    db.query.meal.findMany({
+      where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { lt: dayStart } },
+      orderBy: { eatenAt: 'desc' },
+      limit: LEARN_FROM,
+      columns: { eatenAt: true },
+    }),
+  );
 
   const minutes =
     before.length >= 3

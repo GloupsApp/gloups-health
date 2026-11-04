@@ -4,7 +4,7 @@ Gloups is a wellness companion for iOS and Android.
 
 | Package         | Contents                                         |
 | --------------- | ------------------------------------------------ |
-| `gloups-server` | API placeholder                                  |
+| `gloups-server` | Effect HTTP API and PostgreSQL persistence       |
 | `gloups-mobile` | Mobile app placeholder                           |
 | `gloups-e2e`    | Acceptance test placeholder                      |
 | `gloups-docker` | Docker configuration placeholder                 |
@@ -16,6 +16,8 @@ Gloups is a wellness companion for iOS and Android.
 Nx projects live under `packages/`. Run `bun run nx show projects` to list
 them or `bun run nx graph` to see their dependencies. See [AGENTS.md](AGENTS.md)
 for repository conventions.
+
+See [Run the API locally](packages/gloups-server/README.md) for the server setup.
 
 ## Install and verify
 

@@ -45,8 +45,6 @@
     "@expo/plist>@xmldom/xmldom": "0.8.15",
     "@mioum/api>sharp": "0.35.5",
     "@mioum/mobile>react": "19.2.3",
-    "@nestjs/platform-express>multer": "2.5.0",
-    "@prisma/config>deepmerge-ts": "8.0.0",
     "deepmerge": "npm:@stackline/deepmerge@1.1.0",
     "glob": "14.0.3",
     "minimatch": "11.0.3",

@@ -1,10 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Effect } from 'effect';
+import { Logger } from '../logger';
 import { mealIdeaSchema, mealIdeasSchema, type MealIdea, type MealType } from '@mioum/contracts';
 import { z } from 'zod';
-import { AgentService } from '../ai/agent.service';
+import type { Agent } from '../ai/agent.service';
 import { IncrementalItemParser } from '../analysis/item-stream';
 import { DaysService } from '../days/days.service';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 import { QuotaService, type QuotaState } from '../quota/quota.service';
 import { readKitchen } from '../profile/kitchen';
 import { buildIdeasMessage, IDEAS_SYSTEM_PROMPT } from './ideas.prompt';
@@ -20,24 +21,20 @@ let cachedSchema: Record<string, unknown> | null = null;
 
 function ideasJsonSchema(): Record<string, unknown> {
   if (cachedSchema === null) {
-    const { $schema, ...rest } = z.toJSONSchema(mealIdeasSchema, { io: 'input' }) as Record<
-      string,
-      unknown
-    >;
+    const { $schema, ...rest } = z.toJSONSchema(mealIdeasSchema, { io: 'input' }) as Record<string, unknown>;
     void $schema;
     cachedSchema = rest;
   }
   return cachedSchema;
 }
 
-@Injectable()
 export class IdeasService {
   private readonly logger = new Logger(IdeasService.name);
 
   constructor(
-    private readonly agent: AgentService,
+    private readonly agent: Agent,
     private readonly days: DaysService,
-    private readonly prisma: PrismaService,
+    private readonly db: Database,
     private readonly quota: QuotaService,
   ) {}
 
@@ -57,14 +54,22 @@ export class IdeasService {
   > {
     const [summary, profile] = await Promise.all([
       this.days.getDay(userId, date, now),
-      this.prisma.profile.findUnique({ where: { userId }, select: { skippedMoments: true, timeZone: true } }),
+      Effect.runPromise(
+        Effect.map(
+          this.db.query.profile.findFirst({
+            where: { userId },
+            columns: { skippedMoments: true, timeZone: true },
+          }),
+          (row) => row ?? null,
+        ),
+      ),
     ]);
     const target = slotTarget(summary, {
       date,
       mealType,
       now,
       timeZone: profile?.timeZone ?? 'Europe/Paris',
-      skipped: profile?.skippedMoments.map((one) => one.toLowerCase() as MealType) ?? [],
+      skipped: profile?.skippedMoments?.map((one) => one.toLowerCase() as MealType) ?? [],
     });
     if (target.kcal < MIN_KCAL) {
       yield { type: 'full' };
@@ -75,8 +80,8 @@ export class IdeasService {
     const quota = await this.quota.consumeCoach(userId, now);
 
     const [recent, kitchen] = await Promise.all([
-      recentTitles(this.prisma, userId, now),
-      readKitchen(this.prisma, userId),
+      recentTitles(this.db, userId, now),
+      readKitchen(this.db, userId),
     ]);
 
     const run = this.agent.stream<unknown>({

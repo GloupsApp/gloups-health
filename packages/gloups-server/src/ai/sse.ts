@@ -1,39 +1,93 @@
-import type { Logger } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Logger } from '../logger';
 
-/**
- * Writes a generator out as server-sent events. Its first step, the quota
- * check, runs before the headers, so a refusal there is a plain HTTP error
- * rather than one buried in the stream.
- */
-export async function pipeEvents(
-  run: AsyncGenerator<{ type: string }>,
-  response: Response,
-  logger: Logger,
-): Promise<void> {
-  await run.next();
+const encoder = new TextEncoder();
 
-  response.writeHead(200, {
-    'content-type': 'text/event-stream',
-    'cache-control': 'no-cache, no-transform',
-    connection: 'keep-alive',
-  });
-  response.flushHeaders();
-  // The model may think for up to a minute before its first word, and iOS
-  // drops a request that has heard nothing for sixty seconds.
-  const heartbeat = setInterval(() => response.write(': still cooking\n\n'), 15_000);
+export function event(name: string, data: unknown): string {
+  return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+}
 
-  try {
-    let step = await run.next();
-    while (step.done !== true) {
-      response.write(`event: ${step.value.type}\ndata: ${JSON.stringify(step.value)}\n\n`);
-      step = await run.next();
-    }
-  } catch (error) {
-    logger.error(`Stream failed: ${String(error)}`);
-    response.write(`event: error\ndata: ${JSON.stringify({ code: 'stream_failed' })}\n\n`);
-  } finally {
+export function typedEvent(value: { type: string }): string {
+  return event(value.type, value);
+}
+
+interface EventStreamOptions<Value, Done> {
+  readonly event: (value: Value) => string;
+  readonly done?: (value: Done) => string;
+  readonly first?: IteratorResult<Value, Done>;
+  readonly heartbeat?: string;
+  readonly onError?: (error: unknown) => string;
+}
+
+export function eventStream<Value, Done>(
+  run: AsyncIterator<Value, Done, void>,
+  options: EventStreamOptions<Value, Done>,
+): Response {
+  let first = options.first;
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let closed = false;
+
+  function stop() {
+    closed = true;
     clearInterval(heartbeat);
-    response.end();
   }
+
+  function release() {
+    void run.return?.().catch(() => {});
+  }
+
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (options.heartbeat === undefined) return;
+      const pulse = encoder.encode(`: ${options.heartbeat}\n\n`);
+      heartbeat = setInterval(() => {
+        if (!closed && (controller.desiredSize ?? 0) > 0) controller.enqueue(pulse);
+      }, 15_000);
+    },
+    async pull(controller) {
+      try {
+        const step = first ?? (await run.next());
+        first = undefined;
+        if (closed) return;
+        if (!step.done) {
+          controller.enqueue(encoder.encode(options.event(step.value)));
+          return;
+        }
+        if (options.done) controller.enqueue(encoder.encode(options.done(step.value)));
+      } catch (error) {
+        if (closed) return;
+        const code = options.onError?.(error) ?? 'stream_failed';
+        controller.enqueue(encoder.encode(event('error', { code })));
+        release();
+      }
+      stop();
+      controller.close();
+    },
+    cancel() {
+      stop();
+      release();
+    },
+  });
+
+  return new Response(body, {
+    headers: {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+    },
+  });
+}
+
+export async function preflightEvents(
+  run: AsyncGenerator<{ type: string }>,
+  logger: Logger,
+): Promise<Response> {
+  await run.next();
+  return eventStream(run, {
+    event: typedEvent,
+    heartbeat: 'still cooking',
+    onError(error) {
+      logger.error(`Stream failed: ${String(error)}`);
+      return 'stream_failed';
+    },
+  });
 }

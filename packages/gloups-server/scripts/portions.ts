@@ -3,26 +3,30 @@
  * by hand. No kitchen scale, no reference set: the journal already holds the
  * only ground truth this app gets for free.
  *
- *   pnpm --filter @mioum/api portions
+ *   bun run --filter @mioum/api portions
  */
-import 'dotenv/config';
-import { PrismaService } from '../src/prisma/prisma.service';
+import { Effect } from 'effect';
+import { withDatabase, type Database } from '../src/db/database';
+import { ConfigService } from '../src/config';
 import { learnedPortions } from '../src/analysis/portions';
 
 function percent(value: number): string {
   return `${value > 0 ? '+' : ''}${Math.round(value * 100)}%`;
 }
 
-async function main(): Promise<void> {
-  const prisma = new PrismaService();
-  const users = await prisma.user.findMany({ select: { id: true, installationId: true } });
+async function main(db: Database): Promise<void> {
+  const users = await Effect.runPromise(
+    db.query.user.findMany({ columns: { id: true, installationId: true } }),
+  );
 
   for (const user of users) {
-    const fixes = await prisma.portionFix.findMany({
-      where: { userId: user.id },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    });
+    const fixes = await Effect.runPromise(
+      db.query.portionFix.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: 'desc' },
+        limit: 200,
+      }),
+    );
     if (fixes.length === 0) continue;
 
     const resized = fixes.filter((fix) => fix.realQuantity > 0);
@@ -53,7 +57,7 @@ async function main(): Promise<void> {
 
     const learned = learnedPortions(resized, 20);
     if (learned.length > 0) {
-      console.log('  ce qu\'elle sert vraiment:');
+      console.log("  ce qu'elle sert vraiment:");
       for (const portion of learned) {
         console.log(
           `    ${portion.name}: ${portion.quantity} ${portion.unit}` +
@@ -62,8 +66,6 @@ async function main(): Promise<void> {
       }
     }
   }
-
-  await prisma.$disconnect();
 }
 
-void main();
+void withDatabase(new ConfigService().getOrThrow('DATABASE_URL'), main);

@@ -1,13 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Logger } from '../logger';
 import { createHash } from 'node:crypto';
-import {
-  type Estimation,
-  type EstimationItem,
-  type Meal,
-} from '@mioum/contracts';
-import { PrismaService } from '../prisma/prisma.service';
+import { type Estimation, type EstimationItem, type Meal } from '@mioum/contracts';
+import type { Database } from '../db/database';
 import { readCachedEstimation, writeCachedEstimation } from './cache';
-import { AgentService, type AgentAnswer } from '../ai/agent.service';
+import type { Agent, AgentAnswer } from '../ai/agent.service';
 import { photoEstimationItemSchema, photoEstimationJsonSchema, photoEstimationSchema } from './schema';
 import { HouseFullException, QuotaService, type QuotaState } from '../quota/quota.service';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from './photo-prompt';
@@ -42,13 +38,12 @@ export interface AnalysePhotoInput {
 
 const MAX_OUTPUT_TOKENS = 2000;
 
-@Injectable()
 export class PhotoAnalysisService {
   private readonly logger = new Logger(PhotoAnalysisService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly agent: AgentService,
+    private readonly db: Database,
+    private readonly agent: Agent,
     private readonly quota: QuotaService,
     private readonly photos: PhotoStorageService,
   ) {}
@@ -58,7 +53,7 @@ export class PhotoAnalysisService {
     // was already paid to read it. The estimation cache is only written once
     // an answer lands, so replays that left before it did find nothing there:
     // the name of the send is what stops one lost answer costing six.
-    const logged = await alreadyLogged(this.prisma, input.userId, input.requestId);
+    const logged = await alreadyLogged(this.db, input.userId, input.requestId);
     if (logged !== null) {
       yield { type: 'done', meal: logged, quota: await this.quota.peek(input.userId), cached: true };
       return;
@@ -66,12 +61,18 @@ export class PhotoAnalysisService {
 
     const hash = createHash('sha256')
       .update(input.image)
-      .update(JSON.stringify([input.note ?? '', input.depth?.distanceCm ?? null, input.depth?.frameWidthCm ?? null]))
+      .update(
+        JSON.stringify([
+          input.note ?? '',
+          input.depth?.distanceCm ?? null,
+          input.depth?.frameWidthCm ?? null,
+        ]),
+      )
       .digest('hex');
     // Read alongside the cache: a new photo, which is nearly every photo, misses it.
     const [cached, context] = await Promise.all([
-      readCachedEstimation(this.prisma, hash),
-      personalContext(this.prisma, input.userId),
+      readCachedEstimation(this.db, hash),
+      personalContext(this.db, input.userId),
     ]);
 
     if (cached !== null && !cached.estimation.notFood) {
@@ -124,7 +125,7 @@ export class PhotoAnalysisService {
     }
 
     const [, saved] = await Promise.all([
-      writeCachedEstimation(this.prisma, hash, estimation, answered),
+      writeCachedEstimation(this.db, hash, estimation, answered),
       this.persist(input, estimation, answered),
     ]);
 
@@ -186,7 +187,7 @@ export class PhotoAnalysisService {
     model: string | null,
   ): Promise<PersistResult> {
     const photoKey = await this.photos.save(input.userId, input.image);
-    return persistEstimation(this.prisma, {
+    return persistEstimation(this.db, {
       model,
       userId: input.userId,
       eatenAt: input.eatenAt,

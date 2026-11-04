@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { ServiceUnavailableException } from '../http/errors';
 
 /**
  * The model refused for a reason the user can act on, or at least understand.
@@ -28,10 +28,7 @@ export function describeAiError(error: unknown): string {
   const read = (name: string): string | undefined =>
     headers instanceof Headers ? (headers.get(name) ?? undefined) : headers?.[name];
 
-  const parts = [
-    `status=${candidate.status ?? '?'}`,
-    `type=${candidate.error?.error?.type ?? '?'}`,
-  ];
+  const parts = [`status=${candidate.status ?? '?'}`, `type=${candidate.error?.error?.type ?? '?'}`];
 
   for (const name of [
     'retry-after',

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Effect } from 'effect';
 import {
   ageFromBirthYear,
   averageOfLogged,
@@ -28,7 +28,7 @@ import {
   usualActivity,
   USUAL_WINDOW_DAYS,
 } from '@mioum/contracts';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 import { adjustAt, weightAt } from '../objective/history';
 import { MIN_LOGGED_SHARE, MIN_WEIGH_INS, WINDOW_DAYS } from '../objective/adapt.service';
 
@@ -52,9 +52,8 @@ const TREND_POINTS_NEEDED = 3;
 /** Stored as a number: 0 is a quiet evening, anything above a hungry one. */
 type Evening = { date: Date; level: number };
 
-@Injectable()
 export class ProgressService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly db: Database) {}
 
   /** The days alone, for the coach, which asks for any window up to three months. */
   async days(userId: string, count: number, now: Date = new Date()): Promise<DayPoint[]> {
@@ -156,37 +155,62 @@ export class ProgressService {
     const from = new Date(startOfDay(now).getTime() - (lookbackDays + 1) * DAY_MS);
 
     const [profile, meals, activity, weights, evenings, adjustments, fasts] = await Promise.all([
-      this.prisma.profile.findUnique({
-        where: { userId },
-        include: { user: { select: { budgetAdjustKcal: true, reviewAfter: true, createdAt: true } } },
-      }),
-      this.prisma.meal.findMany({
-        where: { userId, eatenAt: { gte: from }, status: 'ANALYZED' },
-        select: { eatenAt: true, mealType: true, totalKcal: true, proteinG: true, carbG: true, fatG: true, fiberG: true },
-      }),
+      Effect.runPromise(
+        Effect.map(
+          this.db.query.profile.findFirst({
+            where: { userId },
+            with: { user: { columns: { budgetAdjustKcal: true, reviewAfter: true, createdAt: true } } },
+          }),
+          (row) => row ?? null,
+        ),
+      ),
+      Effect.runPromise(
+        this.db.query.meal.findMany({
+          where: { userId, eatenAt: { gte: from }, status: 'ANALYZED' },
+          columns: {
+            eatenAt: true,
+            mealType: true,
+            totalKcal: true,
+            proteinG: true,
+            carbG: true,
+            fatG: true,
+            fiberG: true,
+          },
+        }),
+      ),
       // The fortnight before the first day too, for its usual day.
-      this.prisma.activityDay.findMany({
-        where: { userId, date: { gte: new Date(from.getTime() - USUAL_WINDOW_DAYS * DAY_MS) } },
-      }),
+      Effect.runPromise(
+        this.db.query.activityDay.findMany({
+          where: { userId, date: { gte: new Date(from.getTime() - USUAL_WINDOW_DAYS * DAY_MS) } },
+        }),
+      ),
       // The whole history: the trend and each day's body read readings from before the install too.
-      this.prisma.weightEntry.findMany({
-        where: { userId },
-        orderBy: { measuredAt: 'asc' },
-        select: { measuredAt: true, kg: true },
-      }),
-      this.prisma.hungerDay.findMany({
-        where: { userId, date: { gte: from } },
-        orderBy: { date: 'asc' },
-        select: { date: true, level: true },
-      }),
-      this.prisma.budgetAdjustment.findMany({
-        where: { userId },
-        select: { createdAt: true, deltaKcal: true, undoneAt: true },
-      }),
-      this.prisma.fastedMoment.findMany({
-        where: { userId, date: { gte: from } },
-        select: { date: true, mealType: true },
-      }),
+      Effect.runPromise(
+        this.db.query.weightEntry.findMany({
+          where: { userId },
+          orderBy: { measuredAt: 'asc' },
+          columns: { measuredAt: true, kg: true },
+        }),
+      ),
+      Effect.runPromise(
+        this.db.query.hungerDay.findMany({
+          where: { userId, date: { gte: from } },
+          orderBy: { date: 'asc' },
+          columns: { date: true, level: true },
+        }),
+      ),
+      Effect.runPromise(
+        this.db.query.budgetAdjustment.findMany({
+          where: { userId },
+          columns: { createdAt: true, deltaKcal: true, undoneAt: true },
+        }),
+      ),
+      Effect.runPromise(
+        this.db.query.fastedMoment.findMany({
+          where: { userId, date: { gte: from } },
+          columns: { date: true, mealType: true },
+        }),
+      ),
     ]);
 
     const timeZone = profile?.timeZone ?? 'Europe/Paris';
@@ -215,7 +239,8 @@ export class ProgressService {
           ageYears: ageFromBirthYear(profile.birthYear, now),
           heightCm: profile.heightCm,
           // Today and the days ahead read the profile, as the day screen does.
-          weightKg: date >= today ? profile.weightKg : (weightAt(weights, end) ?? weights[0]?.kg ?? profile.weightKg),
+          weightKg:
+            date >= today ? profile.weightKg : (weightAt(weights, end) ?? weights[0]?.kg ?? profile.weightKg),
         }),
         activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
         goal: profile.goal.toLowerCase() as Goal,
@@ -232,7 +257,14 @@ export class ProgressService {
       return objective === null ? DEFAULT_BUDGET_KCAL : objective.baseKcal + objective.activeKcal;
     };
 
-    type Eaten = { kcal: number; protein: number; carb: number; fat: number; fiber: number; byMoment: Map<MealType, number> };
+    type Eaten = {
+      kcal: number;
+      protein: number;
+      carb: number;
+      fat: number;
+      fiber: number;
+      byMoment: Map<MealType, number>;
+    };
     const consumed = new Map<string, Eaten>();
     // The meals each day holds, eaten or said to be skipped, so a fast is not read as a gap.
     const covered = new Map<string, MealType[]>();
@@ -246,7 +278,14 @@ export class ProgressService {
       const moment = meal.mealType.toLowerCase() as MealType;
       cover(key, meal.mealType);
       eatenMoments.set(key, [...(eatenMoments.get(key) ?? []), moment]);
-      const day = consumed.get(key) ?? { kcal: 0, protein: 0, carb: 0, fat: 0, fiber: 0, byMoment: new Map() };
+      const day = consumed.get(key) ?? {
+        kcal: 0,
+        protein: 0,
+        carb: 0,
+        fat: 0,
+        fiber: 0,
+        byMoment: new Map(),
+      };
       day.kcal += meal.totalKcal;
       day.protein += meal.proteinG;
       day.carb += meal.carbG;
@@ -280,7 +319,9 @@ export class ProgressService {
           skipped,
         }),
         movedBonusKcal:
-          objective?.source === 'measured' ? Math.max(0, objective.movingKcal - objective.usualMovingKcal) : 0,
+          objective?.source === 'measured'
+            ? Math.max(0, objective.movingKcal - objective.usualMovingKcal)
+            : 0,
       };
       points.set(date, made);
       return made;
@@ -359,7 +400,9 @@ export class ProgressService {
       ),
     );
     const windowFrom = read.shift(read.today, -WINDOW_DAYS);
-    const weighIns = read.weights.filter((entry) => dayKey(entry.measuredAt, read.timeZone) >= windowFrom).length;
+    const weighIns = read.weights.filter(
+      (entry) => dayKey(entry.measuredAt, read.timeZone) >= windowFrom,
+    ).length;
     const thick = window.length >= WINDOW_DAYS * MIN_LOGGED_SHARE && weighIns >= MIN_WEIGH_INS;
 
     return {
@@ -379,7 +422,8 @@ export class ProgressService {
     goal: Goal,
     factor: 'snack' | 'protein' | null,
   ): WeekRecap | null {
-    const weekOf = (weeksBack: number) => range(7).map((offset) => read.point(read.shift(monday, offset - 7 * weeksBack)));
+    const weekOf = (weeksBack: number) =>
+      range(7).map((offset) => read.point(read.shift(monday, offset - 7 * weeksBack)));
     const last = weekOf(1);
     const loggedDays = last.filter((day) => day.logged).length;
     if (loggedDays === 0) return null;
@@ -390,7 +434,8 @@ export class ProgressService {
       return counted.length === 0 ? null : mean(counted.map((day) => day.proteinG));
     };
     // The trend on the last reading at or before a day.
-    const trendOn = (date: string) => smoothed.filter((point) => point.date <= date).at(-1)?.smoothedKg ?? null;
+    const trendOn = (date: string) =>
+      smoothed.filter((point) => point.date <= date).at(-1)?.smoothedKg ?? null;
     const deltaOf = (weeksBack: number) => {
       const end = trendOn(read.shift(monday, -1 - 7 * (weeksBack - 1)));
       const start = trendOn(read.shift(monday, -1 - 7 * weeksBack));
@@ -448,7 +493,16 @@ export class ProgressService {
   }
 
   private proteinTarget(
-    profile: { sex: string; birthYear: number; heightCm: number; weightKg: number; activityLevel: string; goal: string; rateKgPerWeek: number; targetWeightKg: number | null },
+    profile: {
+      sex: string;
+      birthYear: number;
+      heightCm: number;
+      weightKg: number;
+      activityLevel: string;
+      goal: string;
+      rateKgPerWeek: number;
+      targetWeightKg: number | null;
+    },
     now: Date,
   ): number {
     return computeDailyBudget({
@@ -466,15 +520,15 @@ export class ProgressService {
   }
 
   /** Ten corrections is where a pattern starts to show through the noise. */
-  private async corrections(
-    userId: string,
-  ): Promise<{ count: number; bias: number; spread: number } | null> {
-    const fixes = await this.prisma.portionFix.findMany({
-      where: { userId, realQuantity: { gt: 0 } },
-      orderBy: { createdAt: 'desc' },
-      take: 60,
-      select: { saidQuantity: true, realQuantity: true },
-    });
+  private async corrections(userId: string): Promise<{ count: number; bias: number; spread: number } | null> {
+    const fixes = await Effect.runPromise(
+      this.db.query.portionFix.findMany({
+        where: { userId, realQuantity: { gt: 0 } },
+        orderBy: { createdAt: 'desc' },
+        limit: 60,
+        columns: { saidQuantity: true, realQuantity: true },
+      }),
+    );
     const ratios = fixes
       .map((fix) => fix.saidQuantity / fix.realQuantity - 1)
       // A fix nobody could have meant says nothing about the model.
@@ -493,7 +547,11 @@ export class ProgressService {
  * The target the person set. Without one, aim two kilos along the way the goal
  * points, which is enough to draw a curve that means something.
  */
-function targetWeight(profile: { targetWeightKg: number | null; weightKg: number; goal: string }): number | null {
+function targetWeight(profile: {
+  targetWeightKg: number | null;
+  weightKg: number;
+  goal: string;
+}): number | null {
   if (profile.targetWeightKg !== null) return profile.targetWeightKg;
   if (profile.goal === 'LOSE') return profile.weightKg - 2;
   if (profile.goal === 'GAIN') return profile.weightKg + 2;

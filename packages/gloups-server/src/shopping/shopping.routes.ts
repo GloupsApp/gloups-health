@@ -1,0 +1,63 @@
+import { BadRequestException } from '../http/errors';
+import { shoppingInputSchema } from '@mioum/contracts';
+import { z } from 'zod';
+import type { ShoppingService } from './shopping.service';
+import type { RouteRegistrar } from '../http/router';
+
+const checkSchema = z.object({ checked: z.boolean() });
+
+export function registerShoppingRoutes(routes: RouteRegistrar, shopping: ShoppingService): void {
+  routes.authenticated('GET', '/shopping', async ({ userId }) => {
+    return { items: await shopping.list(userId) };
+  });
+
+  routes.authenticated(
+    'POST',
+    '/shopping',
+    ({ userId, body }) => {
+      const parsed = shoppingInputSchema.safeParse(body);
+      if (!parsed.success) throw new BadRequestException('invalid_body');
+      return shopping.add(userId, parsed.data);
+    },
+    { body: true },
+  );
+
+  /** Everything a planned meal needs, in one gesture. */
+  routes.authenticated('POST', '/shopping/planned/:id', async ({ userId, param }) => {
+    const id = param('id');
+    return { items: await shopping.addFromPlanned(userId, id) };
+  });
+
+  routes.authenticated(
+    'PATCH',
+    '/shopping/:id',
+    ({ userId, param, body }) => {
+      const id = param('id');
+      const parsed = checkSchema.safeParse(body);
+      if (!parsed.success) throw new BadRequestException('invalid_body');
+      return shopping.check(userId, id, parsed.data.checked);
+    },
+    { body: true },
+  );
+
+  routes.authenticated(
+    'DELETE',
+    '/shopping/:id',
+    async ({ userId, param }) => {
+      const id = param('id');
+      await shopping.remove(userId, id);
+    },
+    { status: 204 },
+  );
+
+  /** The whole list, or only what has been ticked. */
+  routes.authenticated(
+    'DELETE',
+    '/shopping',
+    async ({ userId, query: searchParam }) => {
+      const only = searchParam('only');
+      await shopping.clear(userId, only === 'checked');
+    },
+    { status: 204 },
+  );
+}

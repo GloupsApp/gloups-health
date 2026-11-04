@@ -1,9 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Effect } from 'effect';
+import { eq } from 'drizzle-orm';
+import * as tables from '../db/schema';
+import { requireRow } from '../db/rows';
+import { insertMeal } from '../meals/records';
+import { NotFoundException } from '../http/errors';
+import { ConfigService } from '../config';
 import type { AdditiveRisk, Meal, MealType, NutrientFinding, ProductScore } from '@mioum/contracts';
 import { groupProducts } from './grouping';
 import { assessNutrients, mealTypeForHour, scoreProduct } from '@mioum/contracts';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 import { PhotoStorageService } from '../analysis/photo-storage.service';
 import { toDomainMeal } from '../days/mappers';
 import { fetchAlternatives, fetchProduct, type Alternative, type CatalogProduct } from './openfoodfacts';
@@ -37,10 +42,9 @@ export interface ProductView extends PortionedProduct {
   nutrients: NutrientFinding[];
 }
 
-@Injectable()
 export class CatalogService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly db: Database,
     private readonly config: ConfigService,
     private readonly photos: PhotoStorageService,
     private readonly macros: ProductMacrosService,
@@ -48,7 +52,9 @@ export class CatalogService {
   ) {}
 
   async lookup(barcode: string): Promise<ProductView> {
-    const cached = await this.prisma.product.findUnique({ where: { barcode } });
+    const cached = await Effect.runPromise(
+      Effect.map(this.db.query.product.findFirst({ where: { barcode } }), (row) => row ?? null),
+    );
     const usable = cached !== null && cached.version >= PRODUCT_VERSION;
     if (usable && Date.now() - cached.fetchedAt.getTime() < CACHE_TTL_MS) {
       return this.rate(await this.fill(toView(cached), cached.macrosFilled));
@@ -63,18 +69,28 @@ export class CatalogService {
       // Open Food Facts throttles hard, and a throttled request looks exactly
       // like an unknown barcode. The French export sits in our own database
       // for precisely this: it has the name, the calories and the macros.
-      const local = await this.prisma.catalogEntry.findUnique({ where: { barcode } });
+      const local = await Effect.runPromise(
+        Effect.map(this.db.query.catalogEntry.findFirst({ where: { barcode } }), (row) => row ?? null),
+      );
       if (local !== null) return this.rate(fromEntry(local));
 
       throw new NotFoundException('product_not_found');
     }
 
     const complete = await this.fill(fresh, false);
-    await this.prisma.product.upsert({
-      where: { barcode },
-      update: { ...toRow(complete), macrosFilled: complete !== fresh, fetchedAt: new Date() },
-      create: { barcode, ...toRow(complete), macrosFilled: complete !== fresh },
-    });
+    await Effect.runPromise(
+      Effect.map(
+        this.db
+          .insert(tables.product)
+          .values({ barcode, ...toRow(complete), macrosFilled: complete !== fresh })
+          .onConflictDoUpdate({
+            target: tables.product.barcode,
+            set: { ...toRow(complete), macrosFilled: complete !== fresh, fetchedAt: new Date() },
+          })
+          .returning(),
+        (rows) => requireRow(rows[0]),
+      ),
+    );
 
     return this.rate(complete);
   }
@@ -89,16 +105,22 @@ export class CatalogService {
     const completed = await this.macros.complete(product).catch(() => null);
     if (completed === null) return product;
 
-    await this.prisma.product.updateMany({
-      where: { barcode: product.barcode },
-      data: {
-        proteinPer100: completed.proteinPer100,
-        carbPer100: completed.carbPer100,
-        fatPer100: completed.fatPer100,
-        fiberPer100: completed.fiberPer100,
-        macrosFilled: true,
-      },
-    });
+    await Effect.runPromise(
+      Effect.map(
+        this.db
+          .update(tables.product)
+          .set({
+            proteinPer100: completed.proteinPer100,
+            carbPer100: completed.carbPer100,
+            fatPer100: completed.fatPer100,
+            fiberPer100: completed.fiberPer100,
+            macrosFilled: true,
+          })
+          .where(eq(tables.product.barcode, product.barcode))
+          .returning(),
+        (rows) => ({ count: rows.length }),
+      ),
+    );
     return completed;
   }
 
@@ -107,12 +129,12 @@ export class CatalogService {
    * for "nutella" wants the jar, not "Nutella biscuits sachet de 10".
    */
   async search(query: string, limit = 20): Promise<ProductView[]> {
-    const rows = await this.prisma.catalogEntry.findMany({
-      // The export carries rows with no energy at all, which are of no use to
-      // anyone counting calories.
-      where: { name: { contains: query, mode: 'insensitive' }, kcal: { gt: 0 } },
-      take: 300,
-    });
+    const rows = await Effect.runPromise(
+      this.db.query.catalogEntry.findMany({
+        where: { name: { ilike: `%${query}%` }, kcal: { gt: 0 } },
+        limit: 300,
+      }),
+    );
 
     // The nightly grouping has already settled which fiche stands for which
     // product; what it has not seen yet is compared here, on the handful of
@@ -186,24 +208,27 @@ export class CatalogService {
     const product = await this.lookup(barcode);
     if (product.categories.length === 0 || product.nutriscoreGrade === null) return [];
 
-    const better = await fetchAlternatives(
-      product.categories,
-      product.nutriscoreGrade,
-      this.userAgent(),
-    );
+    const better = await fetchAlternatives(product.categories, product.nutriscoreGrade, this.userAgent());
     return better.filter((candidate) => candidate.barcode !== barcode);
   }
 
   private async additiveFacts(codes: string[]): Promise<AdditiveFacts[]> {
     if (codes.length === 0) return [];
 
-    const known = await this.prisma.additive.findMany({ where: { code: { in: codes } } });
+    const known = await Effect.runPromise(
+      this.db.query.additive.findMany({ where: { code: { in: codes } } }),
+    );
     const missing = codes.filter((code) => !known.some((row) => row.code === code));
 
     if (missing.length > 0) {
       const fetched = await fetchAdditives(missing, this.userAgent());
       if (fetched.length > 0) {
-        await this.prisma.additive.createMany({ data: fetched, skipDuplicates: true });
+        await Effect.runPromise(
+          Effect.map(
+            this.db.insert(tables.additive).values(fetched).onConflictDoNothing().returning(),
+            (rows) => ({ count: rows.length }),
+          ),
+        );
       }
       known.push(...fetched.map((fact) => ({ ...fact, fetchedAt: new Date() })));
     }
@@ -218,7 +243,7 @@ export class CatalogService {
   }
 
   private userAgent(): string {
-    return this.config.get<string>('MIOUM_OFF_USER_AGENT', 'Mioum/0.1 (contact@mioum.app)');
+    return this.config.get('MIOUM_OFF_USER_AGENT', 'Mioum/0.1 (contact@mioum.app)');
   }
 
   async logProduct(input: {
@@ -229,7 +254,7 @@ export class CatalogService {
     mealType?: MealType;
     requestId?: string;
   }): Promise<{ meal: Meal }> {
-    const already = await alreadyLogged(this.prisma, input.userId, input.requestId);
+    const already = await alreadyLogged(this.db, input.userId, input.requestId);
     if (already !== null) return { meal: already };
 
     const product = await this.lookup(input.barcode);
@@ -260,27 +285,31 @@ export class CatalogService {
       position: 0,
     };
 
-    const meal = await this.prisma.meal.create({
-      data: {
-        userId: input.userId,
-        requestId: input.requestId ?? null,
-        eatenAt: input.eatenAt,
-        mealType: mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK',
-        source: 'BARCODE',
-        status: 'ANALYZED',
-        title: product.name,
-        photos: photoKey === undefined ? undefined : { create: { key: photoKey, position: 0 } },
-        totalKcal: kcal,
-        kcalLow: kcal,
-        kcalHigh: kcal,
-        proteinG,
-        carbG,
-        fatG,
-        fiberG,
-        items: { create: [line] },
-      },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        insertMeal(
+          tx,
+          {
+            userId: input.userId,
+            requestId: input.requestId ?? null,
+            eatenAt: input.eatenAt,
+            mealType: mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK',
+            source: 'BARCODE',
+            status: 'ANALYZED',
+            title: product.name,
+            totalKcal: kcal,
+            kcalLow: kcal,
+            kcalHigh: kcal,
+            proteinG,
+            carbG,
+            fatG,
+            fiberG,
+          },
+          [line],
+          photoKey === undefined ? undefined : { key: photoKey, position: 0 },
+        ),
+      ),
+    );
 
     return { meal: toDomainMeal(meal) };
   }
@@ -341,8 +370,13 @@ function rank(row: { grade: string | null; nova: number | null; brand: string | 
   return (row.grade === null ? 0 : 2) + (row.nova === null ? 0 : 1) + (row.brand === null ? 0 : 1);
 }
 
-function toView(row: CatalogProduct): CatalogProduct {
-  return row;
+function toView(row: typeof tables.product.$inferSelect): CatalogProduct {
+  return {
+    ...row,
+    additives: row.additives ?? [],
+    allergens: row.allergens ?? [],
+    categories: row.categories ?? [],
+  };
 }
 
 /**

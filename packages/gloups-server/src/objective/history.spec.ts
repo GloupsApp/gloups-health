@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { adjustAt, weightAt } from './history';
 
 const at = (day: number) => new Date(Date.UTC(2026, 8, day, 12));

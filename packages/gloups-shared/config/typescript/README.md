@@ -6,7 +6,6 @@ Extend the appropriate preset by its path from the consuming `tsconfig.json`.
 | --------------------------- | ----------------------------------------- |
 | `base.json`                 | Strict defaults                           |
 | `node.json`                 | Node scripts and tooling                  |
-| `nestjs.json`               | Nest API with decorator metadata          |
 | `expo.json`                 | Expo app with the strict baseline         |
 | `library.json`              | ESM and declarations for shared libraries |
 | `react-library.json`        | Libraries with JSX and React types        |

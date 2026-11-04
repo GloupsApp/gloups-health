@@ -1,6 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { DataSource } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { Effect } from 'effect';
+import type { Database } from '../db/database';
+import { activityDay, profile, weightEntry, weightTombstone } from '../db/schema';
+import { NotFoundException } from '../http/errors';
+import { lockWeightHistory } from './weight-lock';
 
 export interface DailyActivity {
   date: string;
@@ -13,14 +16,14 @@ export interface WeightReading {
   kg: number;
 }
 
-export interface WeighIn {
-  id: string;
-  measuredAt: Date;
-  kg: number;
-  source: DataSource;
-}
+const weighInColumns = {
+  id: weightEntry.id,
+  measuredAt: weightEntry.measuredAt,
+  kg: weightEntry.kg,
+  source: weightEntry.source,
+};
 
-const weighInColumns = { id: true, measuredAt: true, kg: true, source: true } as const;
+export type WeighIn = Pick<typeof weightEntry.$inferSelect, keyof typeof weighInColumns>;
 
 export interface SyncSummary {
   daysWritten: number;
@@ -28,116 +31,100 @@ export interface SyncSummary {
   weightsSkipped: number;
 }
 
-@Injectable()
 export class HealthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly db: Database) {}
 
   /**
    * Apple only lets HealthKit be read on the device, so the phone pushes a
    * digest and the server never talks to the health store itself.
    */
-  async sync(
-    userId: string,
-    input: { activity: DailyActivity[]; weights: WeightReading[] },
-  ): Promise<SyncSummary> {
-    for (const day of input.activity) {
-      const date = new Date(`${day.date}T00:00:00.000Z`);
-      await this.prisma.activityDay.upsert({
-        where: { userId_date: { userId, date } },
-        update: {
-          activeKcal: day.activeKcal,
-          steps: day.steps,
-          source: 'HEALTH',
-        },
-        create: {
-          userId,
-          date,
-          activeKcal: day.activeKcal,
-          steps: day.steps,
-          source: 'HEALTH',
-        },
-      });
-    }
+  async sync(userId: string, input: { activity: DailyActivity[]; weights: WeightReading[] }): Promise<SyncSummary> {
+    return Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* lockWeightHistory(tx, userId);
 
-    // A first sync can carry two years of readings, so they are compared and
-    // written in bulk rather than one round trip each.
-    const instants = { in: input.weights.map((reading) => reading.measuredAt) };
-    const [existing, tombstones] =
-      input.weights.length === 0
-        ? [[], []]
-        : await Promise.all([
-            this.prisma.weightEntry.findMany({
-              where: { userId, measuredAt: instants },
-              select: { measuredAt: true, kg: true, source: true },
-            }),
-            this.prisma.weightTombstone.findMany({
-              where: { userId, measuredAt: instants },
-              select: { measuredAt: true },
-            }),
-          ]);
-    const stored = new Map(existing.map((entry) => [entry.measuredAt.getTime(), entry]));
-    const deleted = new Set(tombstones.map((tombstone) => tombstone.measuredAt.getTime()));
+          const activityByDate = new Map(input.activity.map((day) => [day.date, day]));
+          if (activityByDate.size > 0) {
+            yield* tx
+              .insert(activityDay)
+              .values(
+                Array.from(activityByDate.values(), (day): typeof activityDay.$inferInsert => ({
+                  userId,
+                  date: new Date(`${day.date}T00:00:00.000Z`),
+                  activeKcal: day.activeKcal,
+                  steps: day.steps,
+                  source: 'HEALTH',
+                })),
+              )
+              .onConflictDoUpdate({
+                target: [activityDay.userId, activityDay.date],
+                set: {
+                  activeKcal: sql`excluded.${sql.identifier(activityDay.activeKcal.name)}`,
+                  steps: sql`excluded.${sql.identifier(activityDay.steps.name)}`,
+                  source: 'HEALTH',
+                },
+              });
+          }
 
-    let weightsSkipped = 0;
-    const fresh: WeightReading[] = [];
-    const changed: WeightReading[] = [];
-    for (const reading of input.weights) {
-      const entry = stored.get(reading.measuredAt.getTime());
-      // A value the user typed in wins over the same instant coming back from
-      // the health store, and one they deleted stays deleted.
-      if (entry?.source === 'MANUAL' || deleted.has(reading.measuredAt.getTime())) weightsSkipped += 1;
-      else if (entry === undefined) fresh.push(reading);
-      else if (entry.kg !== reading.kg) changed.push(reading);
-    }
-
-    if (fresh.length > 0 || changed.length > 0) {
-      await this.prisma.$transaction([
-        this.prisma.weightEntry.createMany({
-          data: fresh.map((reading) => ({ userId, ...reading, source: 'HEALTH' as const })),
-          skipDuplicates: true,
+          const weightsSkipped = yield* syncWeights(tx, userId, input.weights);
+          yield* refreshProfileWeight(tx, userId);
+          return {
+            daysWritten: input.activity.length,
+            weightsWritten: input.weights.length - weightsSkipped,
+            weightsSkipped,
+          };
         }),
-        ...changed.map((reading) =>
-          this.prisma.weightEntry.update({
-            where: { userId_measuredAt: { userId, measuredAt: reading.measuredAt } },
-            data: { kg: reading.kg, source: 'HEALTH' },
-          }),
-        ),
-      ]);
-    }
-
-    const weightsWritten = input.weights.length - weightsSkipped;
-
-    await this.refreshProfileWeight(userId);
-    return { daysWritten: input.activity.length, weightsWritten, weightsSkipped };
+      ),
+    );
   }
 
   async recordWeight(userId: string, kg: number, measuredAt: Date): Promise<void> {
-    await this.prisma.weightEntry.upsert({
-      where: { userId_measuredAt: { userId, measuredAt } },
-      update: { kg, source: 'MANUAL' },
-      create: { userId, measuredAt, kg, source: 'MANUAL' },
-    });
-    await this.refreshProfileWeight(userId);
+    await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* lockWeightHistory(tx, userId);
+          yield* tx
+            .insert(weightEntry)
+            .values({ userId, measuredAt, kg, source: 'MANUAL' })
+            .onConflictDoUpdate({
+              target: [weightEntry.userId, weightEntry.measuredAt],
+              set: { kg, source: 'MANUAL' },
+            });
+          yield* refreshProfileWeight(tx, userId);
+        }),
+      ),
+    );
   }
 
   async history(userId: string, days: number): Promise<WeighIn[]> {
-    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-    return this.prisma.weightEntry.findMany({
-      where: { userId, measuredAt: { gte: since } },
-      orderBy: { measuredAt: 'desc' },
-      select: weighInColumns,
-    });
+    const since = new Date(Date.now() - days * 86_400_000);
+    return Effect.runPromise(
+      this.db
+        .select(weighInColumns)
+        .from(weightEntry)
+        .where(and(eq(weightEntry.userId, userId), gte(weightEntry.measuredAt, since)))
+        .orderBy(desc(weightEntry.measuredAt)),
+    );
   }
 
   /** A reading put right is the person's word from then on, so a sync no longer overwrites it. */
   async editWeight(userId: string, id: string, kg: number): Promise<WeighIn> {
-    const { count } = await this.prisma.weightEntry.updateMany({
-      where: { id, userId },
-      data: { kg, source: 'MANUAL' },
-    });
-    if (count === 0) throw new NotFoundException('weight_not_found');
-    await this.refreshProfileWeight(userId);
-    return this.prisma.weightEntry.findUniqueOrThrow({ where: { id }, select: weighInColumns });
+    return Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* lockWeightHistory(tx, userId);
+          const [entry] = yield* tx
+            .update(weightEntry)
+            .set({ kg, source: 'MANUAL' })
+            .where(and(eq(weightEntry.userId, userId), eq(weightEntry.id, id)))
+            .returning(weighInColumns);
+          if (!entry) return yield* Effect.fail(new NotFoundException('weight_not_found'));
+          yield* refreshProfileWeight(tx, userId);
+          return entry;
+        }),
+      ),
+    );
   }
 
   /**
@@ -145,32 +132,80 @@ export class HealthService {
    * into Santé at the same second, would otherwise come back with the next sync.
    */
   async deleteWeight(userId: string, id: string): Promise<void> {
-    const entry = await this.prisma.weightEntry.findFirst({ where: { id, userId }, select: { measuredAt: true } });
-    if (entry === null) throw new NotFoundException('weight_not_found');
-
-    await this.prisma.$transaction([
-      this.prisma.weightEntry.delete({ where: { id } }),
-      this.prisma.weightTombstone.upsert({
-        where: { userId_measuredAt: { userId, measuredAt: entry.measuredAt } },
-        update: {},
-        create: { userId, measuredAt: entry.measuredAt },
-      }),
-    ]);
-    await this.refreshProfileWeight(userId);
+    await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* lockWeightHistory(tx, userId);
+          const [entry] = yield* tx
+            .delete(weightEntry)
+            .where(and(eq(weightEntry.userId, userId), eq(weightEntry.id, id)))
+            .returning({ measuredAt: weightEntry.measuredAt });
+          if (!entry) return yield* Effect.fail(new NotFoundException('weight_not_found'));
+          yield* tx.insert(weightTombstone).values({ userId, measuredAt: entry.measuredAt }).onConflictDoNothing();
+          yield* refreshProfileWeight(tx, userId);
+        }),
+      ),
+    );
   }
+}
 
-  /** The budget is computed from the profile, so it has to follow the scale. */
-  private async refreshProfileWeight(userId: string): Promise<void> {
-    const latest = await this.prisma.weightEntry.findFirst({
-      where: { userId },
-      orderBy: { measuredAt: 'desc' },
-      select: { kg: true },
-    });
-    if (!latest) return;
+/** A first sync can carry two years of readings, so compare and write them in bulk. */
+function syncWeights(db: Pick<Database, 'select' | 'insert'>, userId: string, weights: WeightReading[]) {
+  return Effect.gen(function* () {
+    if (weights.length === 0) return 0;
 
-    await this.prisma.profile.updateMany({
-      where: { userId },
-      data: { weightKg: latest.kg },
-    });
-  }
+    const instants = weights.map((reading) => reading.measuredAt);
+    const existing = yield* db
+      .select({ measuredAt: weightEntry.measuredAt, kg: weightEntry.kg, source: weightEntry.source })
+      .from(weightEntry)
+      .where(and(eq(weightEntry.userId, userId), inArray(weightEntry.measuredAt, instants)));
+    const tombstones = yield* db
+      .select({ measuredAt: weightTombstone.measuredAt })
+      .from(weightTombstone)
+      .where(and(eq(weightTombstone.userId, userId), inArray(weightTombstone.measuredAt, instants)));
+    const stored = new Map(existing.map((entry) => [entry.measuredAt.getTime(), entry]));
+    const deleted = new Set(tombstones.map((tombstone) => tombstone.measuredAt.getTime()));
+
+    let skipped = 0;
+    const writes = new Map<number, WeightReading>();
+    for (const reading of weights) {
+      const instant = reading.measuredAt.getTime();
+      const entry = stored.get(instant);
+      if (entry?.source === 'MANUAL' || deleted.has(instant)) {
+        skipped += 1;
+      } else if (entry ? entry.kg !== reading.kg : !writes.has(instant)) {
+        writes.set(instant, reading);
+      }
+    }
+
+    if (writes.size > 0) {
+      yield* db
+        .insert(weightEntry)
+        .values(
+          Array.from(writes.values(), (reading): typeof weightEntry.$inferInsert => ({
+            userId,
+            ...reading,
+            source: 'HEALTH',
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [weightEntry.userId, weightEntry.measuredAt],
+          set: { kg: sql`excluded.${sql.identifier(weightEntry.kg.name)}` },
+        });
+    }
+    return skipped;
+  });
+}
+
+/** The budget is computed from the profile, so it has to follow the scale. */
+function refreshProfileWeight(db: Pick<Database, 'select' | 'update'>, userId: string) {
+  return Effect.gen(function* () {
+    const [latest] = yield* db
+      .select({ kg: weightEntry.kg })
+      .from(weightEntry)
+      .where(eq(weightEntry.userId, userId))
+      .orderBy(desc(weightEntry.measuredAt))
+      .limit(1);
+    if (latest) yield* db.update(profile).set({ weightKg: latest.kg }).where(eq(profile.userId, userId));
+  });
 }

@@ -1,26 +1,22 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import {
-  favoriteLineSchema,
-  type Favorite,
-  type FavoriteLine,
-  type FoodSuggestion,
-} from '@mioum/contracts';
-import type { Favorite as FavoriteRow } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { Effect } from 'effect';
+import { and, eq, sql } from 'drizzle-orm';
+import * as tables from '../db/schema';
+import { requireRow } from '../db/rows';
+import { NotFoundException } from '../http/errors';
+import { favoriteLineSchema, type Favorite, type FavoriteLine, type FoodSuggestion } from '@mioum/contracts';
+import type { Database } from '../db/database';
 
 /** Enough recent lines to cover what someone eats in a fortnight. */
 const RECENT_ITEMS = 300;
 const SUGGESTIONS = 24;
 
-@Injectable()
 export class FavoritesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly db: Database) {}
 
   async list(userId: string): Promise<Favorite[]> {
-    const rows = await this.prisma.favorite.findMany({
-      where: { userId },
-      orderBy: [{ uses: 'desc' }, { createdAt: 'desc' }],
-    });
+    const rows = await Effect.runPromise(
+      this.db.query.favorite.findMany({ where: { userId }, orderBy: { uses: 'desc', createdAt: 'desc' } }),
+    );
     return rows.map(toDomainFavorite);
   }
 
@@ -29,16 +25,19 @@ export class FavoritesService {
    * meal can be edited or deleted afterwards without touching the favourite.
    */
   async pin(userId: string, input: { mealId: string; itemId?: string }): Promise<Favorite> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: input.mealId, userId },
-      include: { items: { orderBy: { position: 'asc' } } },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({
+          where: { id: input.mealId, userId },
+          with: { items: { orderBy: { position: 'asc' } } },
+        }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
     const lines =
-      input.itemId === undefined
-        ? meal.items
-        : meal.items.filter((item) => item.id === input.itemId);
+      input.itemId === undefined ? meal.items : meal.items.filter((item) => item.id === input.itemId);
     if (lines.length === 0) throw new NotFoundException('item_not_found');
 
     const items: FavoriteLine[] = lines.map((item) => ({
@@ -55,17 +54,23 @@ export class FavoritesService {
       alcoholG: item.alcoholG,
     }));
 
-    const row = await this.prisma.favorite.create({
-      data: {
-        userId,
-        kind: input.itemId === undefined ? 'MEAL' : 'FOOD',
-        title: input.itemId === undefined ? meal.title : items[0].name,
-        items,
-        totalKcal: Math.round(items.reduce((total, item) => total + item.kcal, 0)),
-        sourceMealId: meal.id,
-        sourceItemId: input.itemId ?? null,
-      },
-    });
+    const row = await Effect.runPromise(
+      Effect.map(
+        this.db
+          .insert(tables.favorite)
+          .values({
+            userId,
+            kind: input.itemId === undefined ? 'MEAL' : 'FOOD',
+            title: input.itemId === undefined ? meal.title : items[0].name,
+            items,
+            totalKcal: Math.round(items.reduce((total, item) => total + item.kcal, 0)),
+            sourceMealId: meal.id,
+            sourceItemId: input.itemId ?? null,
+          })
+          .returning(),
+        (rows) => requireRow(rows[0]),
+      ),
+    );
 
     return toDomainFavorite(row);
   }
@@ -76,32 +81,54 @@ export class FavoritesService {
     id: string,
     patch: { title?: string; items?: FavoriteLine[] },
   ): Promise<Favorite> {
-    const existing = await this.prisma.favorite.findFirst({ where: { id, userId } });
+    const existing = await Effect.runPromise(
+      Effect.map(this.db.query.favorite.findFirst({ where: { id, userId } }), (row) => row ?? null),
+    );
     if (!existing) throw new NotFoundException('favorite_not_found');
 
     const items = patch.items ?? readLines(existing.items);
-    const row = await this.prisma.favorite.update({
-      where: { id },
-      data: {
-        title: patch.title ?? existing.title,
-        items,
-        totalKcal: Math.round(items.reduce((total, item) => total + item.kcal, 0)),
-      },
-    });
+    const row = await Effect.runPromise(
+      Effect.map(
+        this.db
+          .update(tables.favorite)
+          .set({
+            title: patch.title ?? existing.title,
+            items,
+            totalKcal: Math.round(items.reduce((total, item) => total + item.kcal, 0)),
+          })
+          .where(eq(tables.favorite.id, id))
+          .returning(),
+        (rows) => requireRow(rows[0]),
+      ),
+    );
     return toDomainFavorite(row);
   }
 
   async unpin(userId: string, id: string): Promise<void> {
-    const deleted = await this.prisma.favorite.deleteMany({ where: { id, userId } });
+    const deleted = await Effect.runPromise(
+      Effect.map(
+        this.db
+          .delete(tables.favorite)
+          .where(and(eq(tables.favorite.id, id), eq(tables.favorite.userId, userId)))
+          .returning(),
+        (rows) => ({ count: rows.length }),
+      ),
+    );
     if (deleted.count === 0) throw new NotFoundException('favorite_not_found');
   }
 
   /** Counts one use, so what someone reaches for most rises to the top. */
   async used(userId: string, id: string): Promise<void> {
-    const updated = await this.prisma.favorite.updateMany({
-      where: { id, userId },
-      data: { uses: { increment: 1 } },
-    });
+    const updated = await Effect.runPromise(
+      Effect.map(
+        this.db
+          .update(tables.favorite)
+          .set({ uses: sql`${tables.favorite.uses} + ${1}` })
+          .where(and(eq(tables.favorite.id, id), eq(tables.favorite.userId, userId)))
+          .returning(),
+        (rows) => ({ count: rows.length }),
+      ),
+    );
     if (updated.count === 0) throw new NotFoundException('favorite_not_found');
   }
 
@@ -111,18 +138,19 @@ export class FavoritesService {
    */
   async foods(userId: string, query?: string): Promise<FoodSuggestion[]> {
     const [pinned, recent] = await Promise.all([
-      this.prisma.favorite.findMany({
-        where: { userId, kind: 'FOOD' },
-        orderBy: [{ uses: 'desc' }, { createdAt: 'desc' }],
-      }),
-      this.prisma.mealItem.findMany({
-        where: {
-          meal: { userId },
-          ...(query === undefined ? {} : { name: { contains: query, mode: 'insensitive' } }),
-        },
-        orderBy: { meal: { eatenAt: 'desc' } },
-        take: RECENT_ITEMS,
-      }),
+      Effect.runPromise(
+        this.db.query.favorite.findMany({
+          where: { userId, kind: 'FOOD' },
+          orderBy: { uses: 'desc', createdAt: 'desc' },
+        }),
+      ),
+      Effect.runPromise(
+        this.db.query.mealItem.findMany({
+          where: { meal: { userId }, ...(query === undefined ? {} : { name: { ilike: `%${query}%` } }) },
+          orderBy: { meal: { eatenAt: 'desc' } },
+          limit: RECENT_ITEMS,
+        }),
+      ),
     ]);
 
     const needle = query?.toLowerCase() ?? '';
@@ -159,7 +187,7 @@ export class FavoritesService {
   }
 }
 
-function toDomainFavorite(row: FavoriteRow): Favorite {
+function toDomainFavorite(row: typeof tables.favorite.$inferSelect): Favorite {
   return {
     id: row.id,
     kind: row.kind === 'MEAL' ? 'meal' : 'food',

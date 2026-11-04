@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { groupProducts, sameProduct, tokensOf, type Entry } from './grouping';
 
 function entry(name: string, extra: Partial<Entry> = {}): Entry {

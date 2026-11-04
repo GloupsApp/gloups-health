@@ -1,125 +1,144 @@
-import type { PrismaService } from '../prisma/prisma.service';
+import { eq } from 'drizzle-orm';
+import { Effect } from 'effect';
+import type { Database } from '../db/database';
+import { activityDay, coachMessage, favorite, plannedMeal, profile, user, weightEntry } from '../db/schema';
+import { UnauthorizedException } from '../http/errors';
+import { kitchenColumns } from './kitchen';
 
-/**
- * Everything kept about one person, as they would carry it elsewhere: one
- * query per table, only the columns that mean something outside this server.
- */
-export async function readExport(prisma: PrismaService, userId: string) {
-  const [user, meals, weighIns, activityDays, plannedMeals, favorites, coachMessages] = await Promise.all([
-    prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: {
-        createdAt: true,
-        tier: true,
-        equipment: true,
-        household: true,
-        diet: true,
-        allergies: true,
-        dislikes: true,
-        pantry: true,
-        cookingLevel: true,
-        novelty: true,
-        profile: {
-          select: {
-            sex: true,
-            birthYear: true,
-            heightCm: true,
-            weightKg: true,
-            activityLevel: true,
-            goal: true,
-            rateKgPerWeek: true,
-            targetWeightKg: true,
-            timeZone: true,
-            expecting: true,
-            skippedMoments: true,
-          },
-        },
-      },
-    }),
-    prisma.meal.findMany({
-      where: { userId },
-      orderBy: { eatenAt: 'asc' },
-      select: {
-        eatenAt: true,
-        mealType: true,
-        source: true,
-        status: true,
-        title: true,
-        totalKcal: true,
-        proteinG: true,
-        carbG: true,
-        fatG: true,
-        fiberG: true,
-        alcoholG: true,
-        eatenShare: true,
-        items: {
-          orderBy: { position: 'asc' },
-          select: {
-            name: true,
-            quantity: true,
-            unit: true,
-            grams: true,
-            kcal: true,
-            proteinG: true,
-            carbG: true,
-            fatG: true,
-            fiberG: true,
-            alcoholG: true,
-          },
-        },
-      },
-    }),
-    prisma.weightEntry.findMany({
-      where: { userId },
-      orderBy: { measuredAt: 'asc' },
-      select: { measuredAt: true, kg: true, source: true },
-    }),
-    prisma.activityDay.findMany({
-      where: { userId },
-      orderBy: { date: 'asc' },
-      select: { date: true, activeKcal: true, steps: true, source: true },
-    }),
-    prisma.plannedMeal.findMany({
-      where: { userId },
-      orderBy: [{ date: 'asc' }, { mealType: 'asc' }],
-      select: {
-        date: true,
-        mealType: true,
-        title: true,
-        totalKcal: true,
-        proteinG: true,
-        carbG: true,
-        fatG: true,
-        fiberG: true,
-        minutes: true,
-        ingredients: true,
-        description: true,
-        steps: true,
-      },
-    }),
-    prisma.favorite.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'asc' },
-      select: { kind: true, title: true, totalKcal: true, items: true, createdAt: true },
-    }),
-    prisma.coachMessage.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'asc' },
-      select: { role: true, content: true, createdAt: true },
-    }),
-  ]);
+/** Exports the fields a person can take with them from a single database snapshot. */
+export async function readExport(db: Database, userId: string) {
+  return Effect.runPromise(
+    db.transaction(
+      (tx) =>
+        Effect.gen(function* () {
+          const [account] = yield* tx
+            .select({
+              createdAt: user.createdAt,
+              tier: user.tier,
+              kitchen: kitchenColumns,
+              profile: {
+                sex: profile.sex,
+                birthYear: profile.birthYear,
+                heightCm: profile.heightCm,
+                weightKg: profile.weightKg,
+                activityLevel: profile.activityLevel,
+                goal: profile.goal,
+                rateKgPerWeek: profile.rateKgPerWeek,
+                targetWeightKg: profile.targetWeightKg,
+                timeZone: profile.timeZone,
+                expecting: profile.expecting,
+                skippedMoments: profile.skippedMoments,
+              },
+            })
+            .from(user)
+            .leftJoin(profile, eq(profile.userId, user.id))
+            .where(eq(user.id, userId));
+          if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
 
-  const { profile, createdAt, tier, ...kitchen } = user;
-  return {
-    exportedAt: new Date(),
-    account: { createdAt, tier },
-    profile,
-    kitchen,
-    meals,
-    weighIns,
-    activityDays: activityDays.map((day) => ({ ...day, date: day.date.toISOString().slice(0, 10) })),
-    plannedMeals: plannedMeals.map((meal) => ({ ...meal, date: meal.date.toISOString().slice(0, 10) })),
-    favorites,
-    coachMessages,
-  };
+          const meals = yield* tx.query.meal.findMany({
+            where: { userId },
+            orderBy: { eatenAt: 'asc' },
+            columns: {
+              eatenAt: true,
+              mealType: true,
+              source: true,
+              status: true,
+              title: true,
+              totalKcal: true,
+              proteinG: true,
+              carbG: true,
+              fatG: true,
+              fiberG: true,
+              alcoholG: true,
+              eatenShare: true,
+            },
+            with: {
+              items: {
+                orderBy: { position: 'asc' },
+                columns: {
+                  name: true,
+                  quantity: true,
+                  unit: true,
+                  grams: true,
+                  kcal: true,
+                  proteinG: true,
+                  carbG: true,
+                  fatG: true,
+                  fiberG: true,
+                  alcoholG: true,
+                },
+              },
+            },
+          });
+          const weighIns = yield* tx
+            .select({ measuredAt: weightEntry.measuredAt, kg: weightEntry.kg, source: weightEntry.source })
+            .from(weightEntry)
+            .where(eq(weightEntry.userId, userId))
+            .orderBy(weightEntry.measuredAt);
+          const activityDays = yield* tx
+            .select({
+              date: activityDay.date,
+              activeKcal: activityDay.activeKcal,
+              steps: activityDay.steps,
+              source: activityDay.source,
+            })
+            .from(activityDay)
+            .where(eq(activityDay.userId, userId))
+            .orderBy(activityDay.date);
+          const plannedMeals = yield* tx
+            .select({
+              date: plannedMeal.date,
+              mealType: plannedMeal.mealType,
+              title: plannedMeal.title,
+              totalKcal: plannedMeal.totalKcal,
+              proteinG: plannedMeal.proteinG,
+              carbG: plannedMeal.carbG,
+              fatG: plannedMeal.fatG,
+              fiberG: plannedMeal.fiberG,
+              minutes: plannedMeal.minutes,
+              ingredients: plannedMeal.ingredients,
+              description: plannedMeal.description,
+              steps: plannedMeal.steps,
+            })
+            .from(plannedMeal)
+            .where(eq(plannedMeal.userId, userId))
+            .orderBy(plannedMeal.date, plannedMeal.mealType);
+          const favorites = yield* tx
+            .select({
+              kind: favorite.kind,
+              title: favorite.title,
+              totalKcal: favorite.totalKcal,
+              items: favorite.items,
+              createdAt: favorite.createdAt,
+            })
+            .from(favorite)
+            .where(eq(favorite.userId, userId))
+            .orderBy(favorite.createdAt);
+          const coachMessages = yield* tx
+            .select({ role: coachMessage.role, content: coachMessage.content, createdAt: coachMessage.createdAt })
+            .from(coachMessage)
+            .where(eq(coachMessage.userId, userId))
+            .orderBy(coachMessage.createdAt);
+
+          return {
+            exportedAt: new Date(),
+            account: { createdAt: account.createdAt, tier: account.tier },
+            profile: account.profile && { ...account.profile, skippedMoments: account.profile.skippedMoments ?? [] },
+            kitchen: {
+              ...account.kitchen,
+              equipment: account.kitchen.equipment ?? [],
+              allergies: account.kitchen.allergies ?? [],
+              pantry: account.kitchen.pantry ?? [],
+            },
+            meals,
+            weighIns,
+            activityDays: activityDays.map((day) => ({ ...day, date: day.date.toISOString().slice(0, 10) })),
+            plannedMeals: plannedMeals.map((meal) => ({ ...meal, date: meal.date.toISOString().slice(0, 10) })),
+            favorites,
+            coachMessages,
+          };
+        }),
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    ),
+  );
 }

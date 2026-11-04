@@ -1,5 +1,10 @@
+import { Effect } from 'effect';
+import { eq, inArray } from 'drizzle-orm';
+import * as tables from '../db/schema';
+import { requireRow } from '../db/rows';
+import { insertMeal, updateMeal } from './records';
 import { readFile } from 'node:fs/promises';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '../http/errors';
 import {
   COUNTED_CONFIDENCE,
   estimationSchema,
@@ -14,17 +19,13 @@ import {
   type MealType,
   type ScaleSize,
 } from '@mioum/contracts';
-import type { MealSource } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
-import { AgentService } from '../ai/agent.service';
+import type { Database } from '../db/database';
+import type { Agent } from '../ai/agent.service';
 import { estimationJsonSchema } from '../analysis/schema';
 import { QuotaService, type QuotaState } from '../quota/quota.service';
 import { PhotoStorageService } from '../analysis/photo-storage.service';
 import { alreadyLogged } from '../analysis/persist';
-import {
-  CORRECTION_SYSTEM_PROMPT,
-  buildCorrectionMessage,
-} from '../analysis/correction-prompt';
+import { CORRECTION_SYSTEM_PROMPT, buildCorrectionMessage } from '../analysis/correction-prompt';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../analysis/prompt';
 import { personalContext } from '../analysis/context';
 import { CIQUAL_TOOL, ground } from '../analysis/ciqual';
@@ -68,11 +69,10 @@ export interface AddItemsResult {
   quota: QuotaState;
 }
 
-@Injectable()
 export class MealsService {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly agent: AgentService,
+    private readonly db: Database,
+    private readonly agent: Agent,
     private readonly quota: QuotaService,
     private readonly photos: PhotoStorageService,
   ) {}
@@ -83,12 +83,14 @@ export class MealsService {
    * thing people give up on, and a repeat needs no model at all.
    */
   async frequent(userId: string, limit = 4): Promise<FrequentMeal[]> {
-    const recent = await this.prisma.meal.findMany({
-      where: { userId, status: 'ANALYZED' },
-      orderBy: { eatenAt: 'desc' },
-      take: FREQUENT_LOOKBACK,
-      select: { id: true, title: true, totalKcal: true, eatenAt: true },
-    });
+    const recent = await Effect.runPromise(
+      this.db.query.meal.findMany({
+        where: { userId, status: 'ANALYZED' },
+        orderBy: { eatenAt: 'desc' },
+        limit: FREQUENT_LOOKBACK,
+        columns: { id: true, title: true, totalKcal: true, eatenAt: true },
+      }),
+    );
 
     const byTitle = new Map<string, FrequentMeal>();
     for (const meal of recent) {
@@ -119,34 +121,42 @@ export class MealsService {
     requestId?: string,
     mealType: MealType = mealTypeForHour(now.getHours()),
   ): Promise<Meal> {
-    const already = await alreadyLogged(this.prisma, userId, requestId);
+    const already = await alreadyLogged(this.db, userId, requestId);
     if (already !== null) return already;
 
-    const source = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: { orderBy: { position: 'asc' } } },
-    });
+    const source = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({
+          where: { id: mealId, userId },
+          with: { items: { orderBy: { position: 'asc' } } },
+        }),
+        (row) => row ?? null,
+      ),
+    );
     if (!source) throw new NotFoundException('meal_not_found');
 
-    const copy = await this.prisma.meal.create({
-      data: {
-        userId,
-        requestId: requestId ?? null,
-        eatenAt: now,
-        mealType: mealType.toUpperCase() as MealTypeRow,
-        source: source.source,
-        status: 'ANALYZED',
-        title: source.title,
-        totalKcal: source.totalKcal,
-        kcalLow: source.kcalLow,
-        kcalHigh: source.kcalHigh,
-        proteinG: source.proteinG,
-        carbG: source.carbG,
-        fatG: source.fatG,
-        fiberG: source.fiberG,
-        alcoholG: source.alcoholG,
-        items: {
-          create: source.items.map((item, position) => ({
+    const copy = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        insertMeal(
+          tx,
+          {
+            userId,
+            requestId: requestId ?? null,
+            eatenAt: now,
+            mealType: mealType.toUpperCase() as MealTypeRow,
+            source: source.source,
+            status: 'ANALYZED',
+            title: source.title,
+            totalKcal: source.totalKcal,
+            kcalLow: source.kcalLow,
+            kcalHigh: source.kcalHigh,
+            proteinG: source.proteinG,
+            carbG: source.carbG,
+            fatG: source.fatG,
+            fiberG: source.fiberG,
+            alcoholG: source.alcoholG,
+          },
+          source.items.map((item, position) => ({
             name: item.name,
             quantity: item.quantity,
             unit: item.unit,
@@ -162,48 +172,62 @@ export class MealsService {
             confidence: item.confidence,
             position,
           })),
-        },
-      },
-      include: { items: true, photos: true },
-    });
+        ),
+      ),
+    );
 
     return toDomainMeal(copy);
   }
 
   async get(userId: string, mealId: string): Promise<Meal> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
     return toDomainMeal(meal);
   }
 
   /** The first photo, which is the one a thumbnail wants. */
   async photoKey(userId: string, mealId: string, photoId?: string): Promise<string | null> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      select: {
-        photos: {
-          where: photoId === undefined ? undefined : { id: photoId },
-          orderBy: { position: 'asc' },
-          take: 1,
-          select: { key: true },
+    const meal = await Effect.runPromise(
+      this.db.query.meal.findFirst({
+        where: { id: mealId, userId },
+        columns: { id: true },
+        with: {
+          photos: {
+            ...(photoId === undefined ? {} : { where: { id: photoId } }),
+            orderBy: { position: 'asc' },
+            limit: 1,
+            columns: { key: true },
+          },
         },
-      },
-    });
+      }),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
     return meal.photos.at(0)?.key ?? null;
   }
 
   async remove(userId: string, mealId: string): Promise<void> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      select: { id: true, photos: { select: { key: true } } },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({
+          where: { id: mealId, userId },
+          columns: { id: true },
+          with: { photos: { columns: { key: true } } },
+        }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
-    await this.prisma.meal.delete({ where: { id: meal.id } });
+    await Effect.runPromise(
+      Effect.map(this.db.delete(tables.meal).where(eq(tables.meal.id, meal.id)).returning(), (rows) =>
+        requireRow(rows[0]),
+      ),
+    );
     // The rows are gone; no picture of it must outlive them on disk.
     for (const photo of meal.photos) await this.photos.remove(photo.key);
   }
@@ -214,27 +238,31 @@ export class MealsService {
     mealId: string,
     patch: { mealType?: MealType; title?: string; eatenAt?: Date },
   ): Promise<Meal> {
-    const existing = await this.prisma.meal.findFirst({ where: { id: mealId, userId } });
+    const existing = await Effect.runPromise(
+      Effect.map(this.db.query.meal.findFirst({ where: { id: mealId, userId } }), (row) => row ?? null),
+    );
     if (!existing) throw new NotFoundException('meal_not_found');
 
     // Correcting the moment is how a meal noted late is put right, so the hour
     // follows it into that slot. An hour asked for by name always wins.
     const moved =
-      patch.eatenAt === undefined && patch.mealType !== undefined && patch.mealType !== existing.mealType.toLowerCase()
-        ? await placeInSlot(this.prisma, userId, patch.mealType, existing.eatenAt)
+      patch.eatenAt === undefined &&
+      patch.mealType !== undefined &&
+      patch.mealType !== existing.mealType.toLowerCase()
+        ? await placeInSlot(this.db, userId, patch.mealType, existing.eatenAt)
         : patch.eatenAt;
 
-    const meal = await this.prisma.meal.update({
-      where: { id: mealId },
-      data: {
-        title: patch.title,
-        eatenAt: moved,
-        mealType: patch.mealType
-          ? (patch.mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK')
-          : undefined,
-      },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        updateMeal(tx, mealId, {
+          title: patch.title,
+          eatenAt: moved,
+          mealType: patch.mealType
+            ? (patch.mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK')
+            : undefined,
+        }),
+      ),
+    );
 
     return toDomainMeal(meal);
   }
@@ -244,17 +272,13 @@ export class MealsService {
    * the swap carries its own values, and the line it replaces becomes the way
    * back, so the choice stays reversible.
    */
-  async swapItem(
-    userId: string,
-    mealId: string,
-    itemId: string,
-    name: string,
-    learn = true,
-  ): Promise<Meal> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+  async swapItem(userId: string, mealId: string, itemId: string, name: string, learn = true): Promise<Meal> {
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
     const item = meal.items.find((candidate) => candidate.id === itemId);
@@ -278,32 +302,41 @@ export class MealsService {
       candidate.id === itemId ? { ...candidate, ...chosen, confidence: 1 } : candidate,
     );
 
-    const [, updated] = await this.prisma.$transaction([
-      this.prisma.mealItem.update({
-        where: { id: itemId },
-        data: {
-          ...chosen,
-          // Picking is the answer to "what was this": the line now counts.
-          confidence: 1,
-          alternatives: [...alternatives.filter((one) => one.name !== name), wasHere],
-        },
-      }),
-      this.prisma.meal.update({
-        where: { id: mealId },
-        data: totalsFor(meal, swapped),
-        include: { items: true, photos: true },
-      }),
-    ]);
+    const [, updated] = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.all([
+          Effect.map(
+            tx
+              .update(tables.mealItem)
+              .set({
+                ...chosen,
+                confidence: 1,
+                alternatives: [...alternatives.filter((one) => one.name !== name), wasHere],
+              })
+              .where(eq(tables.mealItem.id, itemId))
+              .returning(),
+            (rows) => requireRow(rows[0]),
+          ),
+          updateMeal(tx, mealId, totalsFor(meal, swapped)),
+        ]),
+      ),
+    );
 
     // The next photo of the same glass should not have to be told twice.
     if (learn) {
-      await this.prisma.correction.create({
-        data: {
-          userId,
-          mealId,
-          text: `Ce qui ressemblait à « ${item.name} » était en fait « ${chosen.name} ».`,
-        },
-      });
+      await Effect.runPromise(
+        Effect.map(
+          this.db
+            .insert(tables.correction)
+            .values({
+              userId,
+              mealId,
+              text: `Ce qui ressemblait à « ${item.name} » était en fait « ${chosen.name} ».`,
+            })
+            .returning(),
+          (rows) => requireRow(rows[0]),
+        ),
+      );
     }
 
     return toDomainMeal(updated);
@@ -314,10 +347,12 @@ export class MealsService {
    * already counted at the estimate: this only takes the flag off.
    */
   async confirmItem(userId: string, mealId: string, itemId: string): Promise<Meal> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
     const item = meal.items.find((candidate) => candidate.id === itemId);
@@ -327,14 +362,21 @@ export class MealsService {
       candidate.id === itemId ? { ...candidate, confidence: 1 } : candidate,
     );
 
-    const [, updated] = await this.prisma.$transaction([
-      this.prisma.mealItem.update({ where: { id: itemId }, data: { confidence: 1 } }),
-      this.prisma.meal.update({
-        where: { id: mealId },
-        data: totalsFor(meal, settled),
-        include: { items: true, photos: true },
-      }),
-    ]);
+    const [, updated] = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.all([
+          Effect.map(
+            tx
+              .update(tables.mealItem)
+              .set({ confidence: 1 })
+              .where(eq(tables.mealItem.id, itemId))
+              .returning(),
+            (rows) => requireRow(rows[0]),
+          ),
+          updateMeal(tx, mealId, totalsFor(meal, settled)),
+        ]),
+      ),
+    );
 
     return toDomainMeal(updated);
   }
@@ -356,10 +398,12 @@ export class MealsService {
     unit?: string,
     learn = true,
   ): Promise<Meal> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
     const item = meal.items.find((candidate) => candidate.id === itemId);
@@ -381,14 +425,17 @@ export class MealsService {
 
     const lines = meal.items.map((line) => (line.id === itemId ? { ...line, ...scaled } : line));
 
-    const [, updated] = await this.prisma.$transaction([
-      this.prisma.mealItem.update({ where: { id: itemId }, data: scaled }),
-      this.prisma.meal.update({
-        where: { id: mealId },
-        data: totalsFor(meal, lines),
-        include: { items: true, photos: true },
-      }),
-    ]);
+    const [, updated] = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.all([
+          Effect.map(
+            tx.update(tables.mealItem).set(scaled).where(eq(tables.mealItem.id, itemId)).returning(),
+            (rows) => requireRow(rows[0]),
+          ),
+          updateMeal(tx, mealId, totalsFor(meal, lines)),
+        ]),
+      ),
+    );
 
     // Saying the same portion in other words is not a correction; saying there
     // was more of it is, and it is the only ground truth this app ever gets
@@ -403,23 +450,29 @@ export class MealsService {
   /** What the estimate claimed against what the person said it was. */
   private async notePortionFix(
     userId: string,
-    source: MealSource,
+    source: typeof tables.meal.$inferSelect.source,
     item: { name: string; unit: string; quantity: number; kcal: number },
     realQuantity: number,
     realKcal: number,
   ): Promise<void> {
-    await this.prisma.portionFix.create({
-      data: {
-        userId,
-        source,
-        name: item.name,
-        unit: item.unit,
-        saidQuantity: item.quantity,
-        realQuantity,
-        saidKcal: item.kcal,
-        realKcal,
-      },
-    });
+    await Effect.runPromise(
+      Effect.map(
+        this.db
+          .insert(tables.portionFix)
+          .values({
+            userId,
+            source,
+            name: item.name,
+            unit: item.unit,
+            saidQuantity: item.quantity,
+            realQuantity,
+            saidKcal: item.kcal,
+            realKcal,
+          })
+          .returning(),
+        (rows) => requireRow(rows[0]),
+      ),
+    );
   }
 
   /**
@@ -437,7 +490,7 @@ export class MealsService {
     },
     now = new Date(),
   ): Promise<{ meal: Meal }> {
-    const already = await alreadyLogged(this.prisma, userId, input.requestId);
+    const already = await alreadyLogged(this.db, userId, input.requestId);
     if (already !== null) return { meal: already };
 
     const eatenAt = input.eatenAt ?? now;
@@ -454,22 +507,24 @@ export class MealsService {
       alcoholG: round1(input.items.reduce((total, item) => total + item.alcoholG, 0)),
     };
 
-    const meal = await this.prisma.meal.create({
-      data: {
-        userId,
-        requestId: input.requestId ?? null,
-        eatenAt,
-        mealType: mealType.toUpperCase() as MealTypeRow,
-        source: 'MANUAL',
-        status: 'ANALYZED',
-        title: input.title ?? input.items[0].name,
-        ...totals,
-        items: {
-          create: input.items.map((item, position) => ({ ...item, confidence: 1, position })),
-        },
-      },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        insertMeal(
+          tx,
+          {
+            userId,
+            requestId: input.requestId ?? null,
+            eatenAt,
+            mealType: mealType.toUpperCase() as MealTypeRow,
+            source: 'MANUAL',
+            status: 'ANALYZED',
+            title: input.title ?? input.items[0].name,
+            ...totals,
+          },
+          input.items.map((item, position) => ({ ...item, confidence: 1, position })),
+        ),
+      ),
+    );
 
     return { meal: toDomainMeal(meal) };
   }
@@ -484,10 +539,12 @@ export class MealsService {
     mealId: string,
     input: { text: string } | { items: FavoriteLine[] },
   ): Promise<AddItemsResult> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
     let quota = await this.quota.peek(userId);
@@ -509,26 +566,34 @@ export class MealsService {
     const lines = [...meal.items, ...added.map((item) => ({ ...item, confidence: 1 }))];
     const start = meal.items.length;
 
-    const [, updated] = await this.prisma.$transaction([
-      this.prisma.mealItem.createMany({
-        data: added.map((item, index) => ({ ...item, mealId, confidence: 1, position: start + index })),
-      }),
-      this.prisma.meal.update({
-        where: { id: mealId },
-        data: totalsFor(meal, lines),
-        include: { items: true, photos: true },
-      }),
-    ]);
+    const [, updated] = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.all([
+          Effect.map(
+            tx
+              .insert(tables.mealItem)
+              .values(
+                added.map((item, index) => ({ ...item, mealId, confidence: 1, position: start + index })),
+              )
+              .returning(),
+            (rows) => ({ count: rows.length }),
+          ),
+          updateMeal(tx, mealId, totalsFor(meal, lines)),
+        ]),
+      ),
+    );
 
     return { meal: toDomainMeal(updated), quota };
   }
 
   /** Drops a food the estimation invented. The meal keeps at least one line. */
   async removeItem(userId: string, mealId: string, itemId: string, learn = true): Promise<Meal> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
     const item = meal.items.find((candidate) => candidate.id === itemId);
@@ -537,14 +602,16 @@ export class MealsService {
 
     const lines = meal.items.filter((line) => line.id !== itemId);
 
-    const [, updated] = await this.prisma.$transaction([
-      this.prisma.mealItem.delete({ where: { id: itemId } }),
-      this.prisma.meal.update({
-        where: { id: mealId },
-        data: totalsFor(meal, lines),
-        include: { items: true, photos: true },
-      }),
-    ]);
+    const [, updated] = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.all([
+          Effect.map(tx.delete(tables.mealItem).where(eq(tables.mealItem.id, itemId)).returning(), (rows) =>
+            requireRow(rows[0]),
+          ),
+          updateMeal(tx, mealId, totalsFor(meal, lines)),
+        ]),
+      ),
+    );
 
     if (!learn) return toDomainMeal(updated);
 
@@ -554,9 +621,15 @@ export class MealsService {
     // same table does not invent it again.
     await this.notePortionFix(userId, meal.source, item, 0, 0);
     if (item.confidence < COUNTED_CONFIDENCE) {
-      await this.prisma.correction.create({
-        data: { userId, mealId, text: `Il n'y avait pas de « ${item.name} », ne le compte pas.` },
-      });
+      await Effect.runPromise(
+        Effect.map(
+          this.db
+            .insert(tables.correction)
+            .values({ userId, mealId, text: `Il n'y avait pas de « ${item.name} », ne le compte pas.` })
+            .returning(),
+          (rows) => requireRow(rows[0]),
+        ),
+      );
     }
 
     return toDomainMeal(updated);
@@ -566,15 +639,16 @@ export class MealsService {
    * Pulls lines out into a meal of their own, which is how a merge is undone:
    * the occasion guessed wrong, and what was added was really its own meal.
    */
-  async split(
-    userId: string,
-    mealId: string,
-    itemIds: string[],
-  ): Promise<{ left: Meal; taken: Meal }> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: { orderBy: { position: 'asc' } } },
-    });
+  async split(userId: string, mealId: string, itemIds: string[]): Promise<{ left: Meal; taken: Meal }> {
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({
+          where: { id: mealId, userId },
+          with: { items: { orderBy: { position: 'asc' } } },
+        }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
     const taken = meal.items.filter((item) => itemIds.includes(item.id));
@@ -582,28 +656,35 @@ export class MealsService {
     if (taken.length === 0) throw new NotFoundException('item_not_found');
     if (kept.length === 0) throw new BadRequestException('whole_meal');
 
-    const [, left, split] = await this.prisma.$transaction([
-      this.prisma.mealItem.deleteMany({ where: { id: { in: taken.map((item) => item.id) } } }),
-      this.prisma.meal.update({
-        where: { id: mealId },
-        data: totalsFor(meal, kept),
-        include: { items: true, photos: true },
-      }),
-      this.prisma.meal.create({
-        data: {
-          userId,
-          // A minute later rather than the same instant: two meals sharing one
-          // timestamp come back from the journal in no particular order.
-          eatenAt: new Date(meal.eatenAt.getTime() + 60_000),
-          mealType: meal.mealType,
-          source: meal.source,
-          status: 'ANALYZED',
-          title: taken[0].name,
-          model: meal.model,
-          // Each half keeps the share of the range its calories represent.
-          ...totalsFor(meal, taken),
-          items: {
-            create: taken.map((item, position) => ({
+    const [, left, split] = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.all([
+          Effect.map(
+            tx
+              .delete(tables.mealItem)
+              .where(
+                inArray(
+                  tables.mealItem.id,
+                  taken.map((item) => item.id),
+                ),
+              )
+              .returning(),
+            (rows) => ({ count: rows.length }),
+          ),
+          updateMeal(tx, mealId, totalsFor(meal, kept)),
+          insertMeal(
+            tx,
+            {
+              userId,
+              eatenAt: new Date(meal.eatenAt.getTime() + 60_000),
+              mealType: meal.mealType,
+              source: meal.source,
+              status: 'ANALYZED',
+              title: taken[0].name,
+              model: meal.model,
+              ...totalsFor(meal, taken),
+            },
+            taken.map((item, position) => ({
               name: item.name,
               quantity: item.quantity,
               unit: item.unit,
@@ -619,11 +700,10 @@ export class MealsService {
               confidence: item.confidence,
               position,
             })),
-          },
-        },
-        include: { items: true, photos: true },
-      }),
-    ]);
+          ),
+        ]),
+      ),
+    );
 
     return { left: toDomainMeal(left), taken: toDomainMeal(split) };
   }
@@ -639,10 +719,12 @@ export class MealsService {
    * calories costs anything on the way back, and it costs a calorie or two.
    */
   async rescale(userId: string, mealId: string, size: ScaleSize): Promise<Meal> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
     if (meal.scale === null) throw new BadRequestException('nothing_measured');
 
@@ -659,25 +741,37 @@ export class MealsService {
       alcoholG: round1(item.alcoholG * factor),
     }));
 
-    const [updated] = await this.prisma.$transaction([
-      this.prisma.meal.update({
-        where: { id: mealId },
-        data: { ...totalsFor(meal, scaled), scaleFactor: scaleSizes[size] },
-      }),
-      ...scaled.map((item) =>
-        this.prisma.mealItem.update({
-          where: { id: item.id },
-          data: {
-            kcal: item.kcal,
-            proteinG: item.proteinG,
-            carbG: item.carbG,
-            fatG: item.fatG,
-            fiberG: item.fiberG,
-            alcoholG: item.alcoholG,
-          },
-        }),
+    const [updated] = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.all([
+          Effect.map(
+            tx
+              .update(tables.meal)
+              .set({ ...totalsFor(meal, scaled), scaleFactor: scaleSizes[size] })
+              .where(eq(tables.meal.id, mealId))
+              .returning(),
+            (rows) => requireRow(rows[0]),
+          ),
+          ...scaled.map((item) =>
+            Effect.map(
+              tx
+                .update(tables.mealItem)
+                .set({
+                  kcal: item.kcal,
+                  proteinG: item.proteinG,
+                  carbG: item.carbG,
+                  fatG: item.fatG,
+                  fiberG: item.fiberG,
+                  alcoholG: item.alcoholG,
+                })
+                .where(eq(tables.mealItem.id, item.id))
+                .returning(),
+              (rows) => requireRow(rows[0]),
+            ),
+          ),
+        ]),
       ),
-    ]);
+    );
 
     return toDomainMeal({ ...updated, items: scaled });
   }
@@ -688,37 +782,66 @@ export class MealsService {
    * never there, and the lines go with what was learned from them.
    */
   async confirmCooking(userId: string, mealId: string, fat: boolean): Promise<Meal> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
     const assumed = meal.items.filter((item) => item.hidden);
     if (assumed.length === 0) return toDomainMeal(meal);
 
     if (fat) {
-      const [, updated] = await this.prisma.$transaction([
-        this.prisma.mealItem.updateMany({
-          where: { id: { in: assumed.map((item) => item.id) } },
-          data: { hidden: false },
-        }),
-        this.prisma.meal.findFirstOrThrow({ where: { id: mealId }, include: { items: true, photos: true } }),
-      ]);
+      const [, updated] = await Effect.runPromise(
+        this.db.transaction((tx) =>
+          Effect.all([
+            Effect.map(
+              tx
+                .update(tables.mealItem)
+                .set({ hidden: false })
+                .where(
+                  inArray(
+                    tables.mealItem.id,
+                    assumed.map((item) => item.id),
+                  ),
+                )
+                .returning(),
+              (rows) => ({ count: rows.length }),
+            ),
+            Effect.map(
+              tx.query.meal.findFirst({ where: { id: mealId }, with: { items: true, photos: true } }),
+              requireRow,
+            ),
+          ]),
+        ),
+      );
       return toDomainMeal(updated);
     }
 
     const kept = meal.items.filter((item) => !item.hidden);
     if (kept.length === 0) throw new BadRequestException('last_item');
 
-    const [, updated] = await this.prisma.$transaction([
-      this.prisma.mealItem.deleteMany({ where: { id: { in: assumed.map((item) => item.id) } } }),
-      this.prisma.meal.update({
-        where: { id: mealId },
-        data: totalsFor(meal, kept),
-        include: { items: true, photos: true },
-      }),
-    ]);
+    const [, updated] = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.all([
+          Effect.map(
+            tx
+              .delete(tables.mealItem)
+              .where(
+                inArray(
+                  tables.mealItem.id,
+                  assumed.map((item) => item.id),
+                ),
+              )
+              .returning(),
+            (rows) => ({ count: rows.length }),
+          ),
+          updateMeal(tx, mealId, totalsFor(meal, kept)),
+        ]),
+      ),
+    );
 
     for (const item of assumed) await this.notePortionFix(userId, meal.source, item, 0, 0);
 
@@ -730,10 +853,12 @@ export class MealsService {
    * empty, which is where a good part of the day's error hides.
    */
   async setEatenShare(userId: string, mealId: string, share: EatenShare): Promise<Meal> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+    const meal = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!meal) throw new NotFoundException('meal_not_found');
 
     // Absolute rather than compounding, like the scale: "half left" means half
@@ -753,36 +878,50 @@ export class MealsService {
       alcoholG: round1(item.alcoholG * factor),
     }));
 
-    const [updated] = await this.prisma.$transaction([
-      this.prisma.meal.update({
-        where: { id: mealId },
-        data: { ...totalsFor(meal, scaled), eatenShare: eatenShares[share] },
-      }),
-      ...scaled.map((item) =>
-        this.prisma.mealItem.update({
-          where: { id: item.id },
-          data: {
-            quantity: item.quantity,
-            grams: item.grams,
-            kcal: item.kcal,
-            proteinG: item.proteinG,
-            carbG: item.carbG,
-            fatG: item.fatG,
-            fiberG: item.fiberG,
-            alcoholG: item.alcoholG,
-          },
-        }),
+    const [updated] = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.all([
+          Effect.map(
+            tx
+              .update(tables.meal)
+              .set({ ...totalsFor(meal, scaled), eatenShare: eatenShares[share] })
+              .where(eq(tables.meal.id, mealId))
+              .returning(),
+            (rows) => requireRow(rows[0]),
+          ),
+          ...scaled.map((item) =>
+            Effect.map(
+              tx
+                .update(tables.mealItem)
+                .set({
+                  quantity: item.quantity,
+                  grams: item.grams,
+                  kcal: item.kcal,
+                  proteinG: item.proteinG,
+                  carbG: item.carbG,
+                  fatG: item.fatG,
+                  fiberG: item.fiberG,
+                  alcoholG: item.alcoholG,
+                })
+                .where(eq(tables.mealItem.id, item.id))
+                .returning(),
+              (rows) => requireRow(rows[0]),
+            ),
+          ),
+        ]),
       ),
-    ]);
+    );
 
     return toDomainMeal({ ...updated, items: scaled });
   }
 
   async correct(userId: string, mealId: string, text: string): Promise<CorrectionResult> {
-    const existing = await this.prisma.meal.findFirst({
-      where: { id: mealId, userId },
-      include: { items: true, photos: true },
-    });
+    const existing = await Effect.runPromise(
+      Effect.map(
+        this.db.query.meal.findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } }),
+        (row) => row ?? null,
+      ),
+    );
     if (!existing) throw new NotFoundException('meal_not_found');
 
     // The plate itself, so what the estimate missed can be seen rather than guessed.
@@ -805,46 +944,25 @@ export class MealsService {
       throw error;
     }
 
-    await this.prisma.correction.create({ data: { userId, mealId, text } });
-
     const totals = totalsFromEstimation(corrected);
-    const meal = await this.prisma.$transaction(async (tx) => {
-      await tx.mealItem.deleteMany({ where: { mealId } });
-      return tx.meal.update({
-        where: { id: mealId },
-        data: {
-          title: corrected.title,
-          mealType: corrected.mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK',
-          totalKcal: totals.totalKcal,
-          kcalLow: totals.kcalLow,
-          kcalHigh: totals.kcalHigh,
-          proteinG: totals.proteinG,
-          carbG: totals.carbG,
-          fatG: totals.fatG,
-          fiberG: totals.fiberG,
-          alcoholG: totals.alcoholG,
-          items: {
-            create: corrected.items.map((item, position) => ({
-              name: item.name,
-              quantity: item.quantity,
-              unit: item.unit,
-              grams: item.grams,
-              hidden: item.hidden,
-              kcal: item.kcal,
-              proteinG: item.proteinG,
-              carbG: item.carbG,
-              fatG: item.fatG,
-              fiberG: item.fiberG,
-              alcoholG: item.alcoholG,
-              alternatives: item.alternatives,
-              confidence: item.confidence,
-              position,
-            })),
-          },
-        },
-        include: { items: true, photos: true },
-      });
-    });
+    const meal = await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* tx.insert(tables.correction).values({ userId, mealId, text });
+          yield* tx.delete(tables.mealItem).where(eq(tables.mealItem.mealId, mealId));
+          return yield* updateMeal(
+            tx,
+            mealId,
+            {
+              ...totals,
+              title: corrected.title,
+              mealType: corrected.mealType.toUpperCase() as MealTypeRow,
+            },
+            corrected.items.map((item, position) => ({ ...item, position })),
+          );
+        }),
+      ),
+    );
 
     return { meal: toDomainMeal(meal), quota };
   }
@@ -854,12 +972,8 @@ export class MealsService {
    * answer with two lines for "un naan et un lassi", which is what was asked.
    * Its title and meal type are ignored, the lines are what matters.
    */
-  private async estimateFoods(
-    userId: string,
-    text: string,
-    eatenAt: Date,
-  ): Promise<FavoriteLine[]> {
-    const context = await personalContext(this.prisma, userId, text);
+  private async estimateFoods(userId: string, text: string, eatenAt: Date): Promise<FavoriteLine[]> {
+    const context = await personalContext(this.db, userId, text);
 
     const answer = await this.agent.run<unknown>({
       system: ESTIMATION_SYSTEM_PROMPT,
@@ -959,11 +1073,7 @@ interface StoredItem {
   position: number;
 }
 
-function toEstimation(meal: {
-  title: string;
-  mealType: string;
-  items: unknown[];
-}): Estimation {
+function toEstimation(meal: { title: string; mealType: string; items: unknown[] }): Estimation {
   const items = (meal.items as StoredItem[])
     .slice()
     .sort((a, b) => a.position - b.position)
@@ -1012,8 +1122,7 @@ function totalsFor(
   fiberG: number;
   alcoholG: number;
 } {
-  const sum = (pick: (line: MacroLine) => number) =>
-    all.reduce((total, line) => total + pick(line), 0);
+  const sum = (pick: (line: MacroLine) => number) => all.reduce((total, line) => total + pick(line), 0);
 
   const totalKcal = Math.round(sum((line) => line.kcal));
   const ratio = meal.totalKcal === 0 ? 1 : totalKcal / meal.totalKcal;

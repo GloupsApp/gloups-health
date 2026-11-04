@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { toFacts } from './additives';
 
 describe('toFacts', () => {

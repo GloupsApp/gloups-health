@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { pickAlternatives } from './openfoodfacts';
 
 const shelf = (grade: string, name: string, code: string, brands?: string) => ({

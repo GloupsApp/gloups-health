@@ -1,5 +1,8 @@
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Effect } from 'effect';
+import * as tables from '../db/schema';
+import { requireRow } from '../db/rows';
+import { Logger } from '../logger';
+import { ConfigService } from '../config';
 import type {
   EffortLevel,
   Options,
@@ -8,12 +11,12 @@ import type {
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import type Anthropic from '@anthropic-ai/sdk';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { z } from 'zod';
 import { ConcurrencyLimiter } from './concurrency';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 
 export interface AgentRequest {
   system: string;
@@ -71,15 +74,6 @@ export interface AgentTool {
   handler: (input: any) => Promise<string>;
 }
 
-/**
- * The SDK ships as ESM only and this service is built to CommonJS, so a plain
- * dynamic import would be downlevelled to require and fail. Going through
- * Function keeps a real import in the output.
- */
-const importEsm = new Function('specifier', 'return import(specifier)') as (
-  specifier: string,
-) => Promise<unknown>;
-
 let sdk: Promise<AgentSdk> | null = null;
 
 /** What a subscription says once its usage limit is reached; another token may still have room. */
@@ -87,8 +81,7 @@ const SPENT: SDKAssistantMessageError[] = ['rate_limit', 'billing_error'];
 /** How long a spent token is set aside when the refusal gives no reset time. */
 const SPENT_MS = 60 * 60 * 1000;
 
-@Injectable()
-export class AgentService implements OnModuleInit {
+export class AgentService {
   private readonly logger = new Logger(AgentService.name);
 
   private limiter!: ConcurrencyLimiter;
@@ -99,7 +92,7 @@ export class AgentService implements OnModuleInit {
 
   constructor(
     private readonly config: ConfigService,
-    private readonly prisma: PrismaService,
+    private readonly db?: Database,
   ) {}
 
   /**
@@ -107,7 +100,7 @@ export class AgentService implements OnModuleInit {
    * know the price of a photo before it promises anything.
    */
   private async record(spend: Spend | undefined, model: string, message: unknown): Promise<void> {
-    if (spend === undefined) return;
+    if (spend === undefined || this.db === undefined) return;
 
     const result = message as {
       total_cost_usd?: number;
@@ -116,30 +109,38 @@ export class AgentService implements OnModuleInit {
     };
 
     try {
-      await this.prisma.aiSpend.create({
-        data: {
-          userId: spend.userId,
-          purpose: spend.purpose,
-          model,
-          costUsd: result.total_cost_usd ?? 0,
-          inputTokens: result.usage?.input_tokens ?? 0,
-          outputTokens: result.usage?.output_tokens ?? 0,
-          cachedTokens: result.usage?.cache_read_input_tokens ?? 0,
-          durationMs: Math.round(result.duration_ms ?? 0),
-        },
-      });
+      await Effect.runPromise(
+        Effect.map(
+          this.db
+            .insert(tables.aiSpend)
+            .values({
+              userId: spend.userId,
+              purpose: spend.purpose,
+              model,
+              costUsd: result.total_cost_usd ?? 0,
+              inputTokens: result.usage?.input_tokens ?? 0,
+              outputTokens: result.usage?.output_tokens ?? 0,
+              cachedTokens: result.usage?.cache_read_input_tokens ?? 0,
+              durationMs: Math.round(result.duration_ms ?? 0),
+            })
+            .returning(),
+          (rows) => requireRow(rows[0]),
+        ),
+      );
     } catch {
       // Accounting must never be what breaks an answer.
     }
   }
 
-  onModuleInit(): void {
+  initialize(): void {
     // Each call is a process of its own, so the ceiling matters more here than
     // it did against a plain HTTP client.
-    this.limiter = new ConcurrencyLimiter(
-      Number(this.config.get<string>('MIOUM_AI_CONCURRENCY', '4')),
-    );
+    this.limiter = new ConcurrencyLimiter(Number(this.config.get('MIOUM_AI_CONCURRENCY', '4')));
     this.cwd = mkdtempSync(join(tmpdir(), 'mioum-agent-'));
+  }
+
+  close(): void {
+    rmSync(this.cwd, { recursive: true, force: true });
   }
 
   /** Set when a subscription token is configured; the raw path stays for an API key. */
@@ -148,15 +149,12 @@ export class AgentService implements OnModuleInit {
   }
 
   private sdk(): Promise<AgentSdk> {
-    sdk ??= importEsm('@anthropic-ai/claude-agent-sdk') as Promise<AgentSdk>;
+    sdk ??= import('@anthropic-ai/claude-agent-sdk');
     return sdk;
   }
 
   private token(): string {
-    return (
-      this.config.get<string>('CLAUDE_CODE_OAUTH_TOKEN', '') ||
-      this.config.get<string>('ANTHROPIC_ACCESS_TOKEN', '')
-    );
+    return this.config.get('CLAUDE_CODE_OAUTH_TOKEN', '') || this.config.get('ANTHROPIC_ACCESS_TOKEN', '');
   }
 
   /**
@@ -170,7 +168,7 @@ export class AgentService implements OnModuleInit {
   ): AsyncGenerator<SDKMessage> {
     const { query } = await this.sdk();
     const now = Date.now();
-    const fallback = this.config.get<string>('CLAUDE_CODE_OAUTH_TOKEN_FALLBACK', '');
+    const fallback = this.config.get('CLAUDE_CODE_OAUTH_TOKEN_FALLBACK', '');
     const tokens = [this.token(), fallback].filter(
       (token) => token !== '' && (this.spentUntil.get(token) ?? 0) <= now,
     );
@@ -232,7 +230,7 @@ export class AgentService implements OnModuleInit {
     effort: EffortLevel;
     spend?: Spend;
   }): AsyncGenerator<string | null | { tool: string }, { text: string; model: string }> {
-    const model = this.config.get<string>('MIOUM_AI_MODEL', 'claude-opus-5-5');
+    const model = this.config.get('MIOUM_AI_MODEL', 'claude-opus-5-5');
     // The slot is handed back while a tool runs: a tool that asks the model in
     // turn needs a slot of its own, and holding both would let a few
     // simultaneous turns take every slot and wait on each other forever.
@@ -328,7 +326,7 @@ export class AgentService implements OnModuleInit {
   }
 
   private async *ask<T>(request: AgentRequest): AsyncGenerator<string, AgentAnswer<T>> {
-    const model = this.config.get<string>('MIOUM_AI_MODEL', 'claude-opus-5-5');
+    const model = this.config.get('MIOUM_AI_MODEL', 'claude-opus-5-5');
 
     const { createSdkMcpServer, tool } = await this.sdk();
     const tools = request.tools ?? [];
@@ -427,10 +425,15 @@ export class AgentService implements OnModuleInit {
 
 /** The model answers with the schema, but sometimes wrapped in a fenced block. */
 function parse<T>(text: string): T | null {
-  const body = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const body = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
   try {
     return JSON.parse(body) as T;
   } catch {
     return null;
   }
 }
+
+export type Agent = Pick<AgentService, 'available' | 'run' | 'stream' | 'converse'>;

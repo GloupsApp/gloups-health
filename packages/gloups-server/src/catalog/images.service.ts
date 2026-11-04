@@ -1,10 +1,12 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Effect } from 'effect';
+import { NotFoundException } from '../http/errors';
+import { Logger } from '../logger';
+import { ConfigService } from '../config';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Readable } from 'node:stream';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 
 const FETCH_TIMEOUT_MS = 20_000;
 /**
@@ -17,19 +19,18 @@ const FAST_HOST = 'https://static.openfoodfacts.org/';
 /** Enough to fill a screen of results while the names are still being read. */
 const WARM_AT_ONCE = 8;
 
-@Injectable()
 export class CatalogImagesService {
   private readonly logger = new Logger(CatalogImagesService.name);
   private readonly pending = new Map<string, Promise<string | null>>();
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly db: Database,
     private readonly config: ConfigService,
   ) {}
 
   private path(barcode: string, full: boolean): string {
     const name = full ? `${barcode}.full.jpg` : `${barcode}.jpg`;
-    return resolve(this.config.get<string>('MIOUM_CATALOG_DIR', '.catalog'), 'images', name);
+    return resolve(this.config.get('MIOUM_CATALOG_DIR', '.catalog'), 'images', name);
   }
 
   /**
@@ -96,10 +97,12 @@ export class CatalogImagesService {
       // Still missing, which is why we are here.
     }
 
-    const entry = await this.prisma.catalogEntry.findUnique({
-      where: { barcode },
-      select: { imageUrl: true },
-    });
+    const entry = await Effect.runPromise(
+      Effect.map(
+        this.db.query.catalogEntry.findFirst({ where: { barcode }, columns: { imageUrl: true } }),
+        (row) => row ?? null,
+      ),
+    );
     const thumbnail = entry?.imageUrl ?? (await this.fromProduct(barcode));
     if (!thumbnail) return null;
     // Open Food Facts names every cut of a shot alike and ends it with its size.
@@ -107,7 +110,7 @@ export class CatalogImagesService {
 
     try {
       const response = await fetch(source.replace(SLOW_HOST, FAST_HOST), {
-        headers: { 'user-agent': this.config.get<string>('MIOUM_OFF_USER_AGENT', 'Mioum/0.1') },
+        headers: { 'user-agent': this.config.get('MIOUM_OFF_USER_AGENT', 'Mioum/0.1') },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
       if (!response.ok) return null;
@@ -127,10 +130,12 @@ export class CatalogImagesService {
   }
 
   private async fromProduct(barcode: string): Promise<string | null> {
-    const product = await this.prisma.product.findUnique({
-      where: { barcode },
-      select: { imageUrl: true },
-    });
+    const product = await Effect.runPromise(
+      Effect.map(
+        this.db.query.product.findFirst({ where: { barcode }, columns: { imageUrl: true } }),
+        (row) => row ?? null,
+      ),
+    );
     return product?.imageUrl ?? null;
   }
 }

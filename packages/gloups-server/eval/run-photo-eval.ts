@@ -11,10 +11,9 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService } from '../src/config';
 import { totalsFromEstimation } from '@mioum/contracts';
 import { AgentService } from '../src/ai/agent.service';
-import { PrismaService } from '../src/prisma/prisma.service';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/analysis/photo-prompt';
 import { IncrementalItemParser } from '../src/analysis/item-stream';
 import { CIQUAL_TOOL, ground } from '../src/analysis/ciqual';
@@ -112,49 +111,56 @@ async function main(): Promise<void> {
     cases: PhotoCase[];
   };
 
-  // Nothing here is priced, so the database client is never connected.
-  const agent = new AgentService(new ConfigService(process.env), new PrismaService());
-  agent.onModuleInit();
-  // Without a token every call ends before any answer, and each dish would read as a failure.
-  if (!agent.available()) {
-    throw new Error('no model token: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_ACCESS_TOKEN in services/api/.env');
-  }
-  const results = [];
-
-  for (let run = 1; run <= runs; run += 1) {
-    for (const testCase of dataset.cases) {
-      const result = await scoreCase(agent, testCase);
-      results.push(result);
-      if (result.failed) {
-        console.log(`${run} ${result.id.padEnd(18)} ${result.reason.toUpperCase()}`);
-        continue;
-      }
-      console.log(
-        `${run} ${result.id.padEnd(18)} ${String(result.predictedKcal).padStart(5)} vs ${String(
-          Math.round(result.expectedKcal),
-        ).padStart(5)}  ${(result.kcalError * 100).toFixed(1).padStart(5)}%  first ${
-          result.firstItemMs ?? '-'
-        } ms  total ${result.totalMs} ms  mass ${result.predictedMassG} vs ${Math.round(testCase.massG)} g`,
+  const agent = new AgentService(new ConfigService());
+  agent.initialize();
+  try {
+    // Without a token every call ends before any answer, and each dish would read as a failure.
+    if (!agent.available()) {
+      throw new Error(
+        'no model token: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_ACCESS_TOKEN in packages/gloups-server/.env',
       );
     }
+    const results = [];
+
+    for (let run = 1; run <= runs; run += 1) {
+      for (const testCase of dataset.cases) {
+        const result = await scoreCase(agent, testCase);
+        results.push(result);
+        if (result.failed) {
+          console.log(`${run} ${result.id.padEnd(18)} ${result.reason.toUpperCase()}`);
+          continue;
+        }
+        console.log(
+          `${run} ${result.id.padEnd(18)} ${String(result.predictedKcal).padStart(5)} vs ${String(
+            Math.round(result.expectedKcal),
+          ).padStart(5)}  ${(result.kcalError * 100).toFixed(1).padStart(5)}%  first ${
+            result.firstItemMs ?? '-'
+          } ms  total ${result.totalMs} ms  mass ${result.predictedMassG} vs ${Math.round(testCase.massG)} g`,
+        );
+      }
+    }
+
+    const scored = results.filter((result) => !result.failed);
+    const mean = (pick: (r: (typeof scored)[number]) => number) =>
+      scored.reduce((total, r) => total + pick(r), 0) / scored.length;
+
+    console.log('\n--- summary ---');
+    console.log(`runs             ${runs}`);
+    console.log(`cases scored     ${scored.length}/${results.length}`);
+    console.log(`kcal MAPE        ${(mean((r) => r.kcalError) * 100).toFixed(1)}%`);
+    console.log(`protein MAPE     ${(mean((r) => r.proteinError) * 100).toFixed(1)}%`);
+    console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
+    console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
+    console.log(`mass MAPE        ${(mean((r) => r.massError) * 100).toFixed(1)}%`);
+    console.log(`mass bias        ${(mean((r) => r.massBias) * 100).toFixed(1)}%`);
+    console.log(
+      `first item p50   ${median(scored.flatMap((r) => (r.firstItemMs === null ? [] : [r.firstItemMs])))} ms`,
+    );
+    console.log(`total p50        ${median(scored.map((r) => r.totalMs))} ms`);
+    console.log(`model            ${scored[0]?.model ?? 'none'}`);
+  } finally {
+    agent.close();
   }
-
-  const scored = results.filter((result) => !result.failed);
-  const mean = (pick: (r: (typeof scored)[number]) => number) =>
-    scored.reduce((total, r) => total + pick(r), 0) / scored.length;
-
-  console.log('\n--- summary ---');
-  console.log(`runs             ${runs}`);
-  console.log(`cases scored     ${scored.length}/${results.length}`);
-  console.log(`kcal MAPE        ${(mean((r) => r.kcalError) * 100).toFixed(1)}%`);
-  console.log(`protein MAPE     ${(mean((r) => r.proteinError) * 100).toFixed(1)}%`);
-  console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
-  console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
-  console.log(`mass MAPE        ${(mean((r) => r.massError) * 100).toFixed(1)}%`);
-  console.log(`mass bias        ${(mean((r) => r.massBias) * 100).toFixed(1)}%`);
-  console.log(`first item p50   ${median(scored.flatMap((r) => (r.firstItemMs === null ? [] : [r.firstItemMs])))} ms`);
-  console.log(`total p50        ${median(scored.map((r) => r.totalMs))} ms`);
-  console.log(`model            ${scored[0]?.model ?? 'none'}`);
 }
 
 void main();

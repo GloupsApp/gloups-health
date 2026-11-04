@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { IncrementalItemParser } from './item-stream';
 
 describe('IncrementalItemParser', () => {

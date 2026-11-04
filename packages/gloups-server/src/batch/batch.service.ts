@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Effect } from 'effect';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import * as tables from '../db/schema';
+import { requireRow } from '../db/rows';
+import { NotFoundException } from '../http/errors';
+import { Logger } from '../logger';
 import {
   batchAnswerSchema,
   batchBoxSchema,
@@ -18,11 +23,11 @@ import {
   type MealType,
 } from '@mioum/contracts';
 import { z } from 'zod';
-import { AgentService } from '../ai/agent.service';
+import type { Agent } from '../ai/agent.service';
 import { IncrementalItemParser } from '../analysis/item-stream';
-import { DaysService } from '../days/days.service';
-import { PrismaService } from '../prisma/prisma.service';
-import { QuotaService, type QuotaState } from '../quota/quota.service';
+import type { DaysService } from '../days/days.service';
+import type { Database } from '../db/database';
+import type { QuotaService, QuotaState } from '../quota/quota.service';
 import { dateColumn } from '../planned/planned.service';
 import { readKitchen } from '../profile/kitchen';
 import { inspiration, recentTitles } from '../ai/variety';
@@ -89,8 +94,7 @@ function usedFor(batch: Batch, recipes: number[]): string | null {
 
 /** What a box says on its lid: where it waits and how it comes back. */
 function boxNote(recipe: BatchRecipe, storage: 'fridge' | 'freezer'): string {
-  const where =
-    storage === 'freezer' ? 'Au congélateur, à passer au frigo la veille au soir.' : 'Au frigo.';
+  const where = storage === 'freezer' ? 'Au congélateur, à passer au frigo la veille au soir.' : 'Au frigo.';
   const finish = recipe.finish === null ? '' : ` Au moment de manger: ${recipe.finish.replace(/\.$/, '')}.`;
   return `${where} ${recipe.reheat.replace(/\.$/, '')}.${finish}`;
 }
@@ -129,14 +133,13 @@ function replaceDish(plan: BatchAnswer, index: number, dish: BatchAnswer): Batch
   return { recipes, steps, shopping };
 }
 
-@Injectable()
 export class BatchService {
   private readonly logger = new Logger(BatchService.name);
 
   constructor(
-    private readonly agent: AgentService,
+    private readonly agent: Agent,
     private readonly days: DaysService,
-    private readonly prisma: PrismaService,
+    private readonly db: Database,
     private readonly quota: QuotaService,
   ) {}
 
@@ -157,10 +160,18 @@ export class BatchService {
     | { type: 'done'; batch: Batch; quota: QuotaState }
   > {
     const [kitchen, profile] = await Promise.all([
-      readKitchen(this.prisma, userId),
-      this.prisma.profile.findUnique({ where: { userId }, select: { timeZone: true, skippedMoments: true } }),
+      readKitchen(this.db, userId),
+      Effect.runPromise(
+        Effect.map(
+          this.db.query.profile.findFirst({
+            where: { userId },
+            columns: { timeZone: true, skippedMoments: true },
+          }),
+          (row) => row ?? null,
+        ),
+      ),
     ]);
-    const skipped = profile?.skippedMoments.map((one) => one.toLowerCase() as MealType) ?? [];
+    const skipped = (profile?.skippedMoments ?? []).map((one) => one.toLowerCase() as MealType);
     const today = dayKey(now, profile?.timeZone ?? 'Europe/Paris');
     const summary = await this.days.getDay(userId, today, now);
     const quota = await this.quota.consumeCoach(userId, now);
@@ -196,7 +207,7 @@ export class BatchService {
           (request.inBox ? MINUTES_PER_DISH_IN_BOX : MINUTES_PER_DISH),
     );
 
-    const recent = await recentTitles(this.prisma, userId, now);
+    const recent = await recentTitles(this.db, userId, now);
 
     const message = buildBatchMessage({
       cookDate: request.cookDate,
@@ -218,8 +229,13 @@ export class BatchService {
         swap === undefined || old === undefined
           ? message
           : `${message}\n\nPlats déjà retenus, que tu gardes tels quels:\n${swap.plan.recipes
-              .map((recipe, index) => `${index}. ${recipe.title} (${recipe.mealType ?? 'lunch ou dinner'}), ${recipe.portions} portions`)
-              .join('\n')}\nÉcris un seul plat, qui remplace le plat ${swap.index} sans lui ressembler: mealType ${old.mealType ?? 'lunch'}, ${old.portions} portions, et il cuit à côté des autres avec les appareils qui restent libres. recipes ne contient que lui; steps ne donne que ses étapes, sans la mise en boîtes, qui existe déjà; shopping ne liste que ses ingrédients.`,
+              .map(
+                (recipe, index) =>
+                  `${index}. ${recipe.title} (${recipe.mealType ?? 'lunch ou dinner'}), ${recipe.portions} portions`,
+              )
+              .join(
+                '\n',
+              )}\nÉcris un seul plat, qui remplace le plat ${swap.index} sans lui ressembler: mealType ${old.mealType ?? 'lunch'}, ${old.portions} portions, et il cuit à côté des autres avec les appareils qui restent libres. recipes ne contient que lui; steps ne donne que ses étapes, sans la mise en boîtes, qui existe déjà; shopping ne liste que ses ingrédients.`,
       schema: answerJsonSchema(),
       spend: { userId, purpose: swap === undefined ? 'batch' : 'batch-swap' },
     });
@@ -252,26 +268,45 @@ export class BatchService {
     const boxes = dealBoxes(answer.recipes, request.slots, request.cookDate);
     // A new proposal replaces the one before it: left behind, an old one came
     // back on the next visit instead of the choices.
-    const row =
-      swap === undefined
-        ? (
-            await this.prisma.$transaction([
-              this.prisma.batchCook.deleteMany({ where: { userId, confirmed: false } }),
-              this.prisma.batchCook.create({
-                data: {
-                  userId,
-                  cookDate: dateColumn(request.cookDate),
-                  minutes,
-                  people: request.people,
-                  inBox: request.inBox,
-                  slots: request.slots,
-                  plan: answer,
-                  boxes,
-                },
-              }),
-            ])
-          )[1]
-        : await this.prisma.batchCook.update({ where: { id: swap.id }, data: { plan: answer, boxes } });
+    const { batchCook } = tables;
+    const db = this.db;
+    const row = await Effect.runPromise(
+      Effect.gen(function* () {
+        if (swap !== undefined) {
+          const [updated] = yield* db
+            .update(batchCook)
+            .set({ plan: answer, boxes })
+            .where(
+              and(eq(batchCook.id, swap.id), eq(batchCook.userId, userId), eq(batchCook.confirmed, false)),
+            )
+            .returning();
+          if (!updated) return yield* Effect.fail(new NotFoundException('batch_not_found'));
+          return updated;
+        }
+
+        return yield* db.transaction((tx) =>
+          Effect.gen(function* () {
+            yield* tx
+              .delete(batchCook)
+              .where(and(eq(batchCook.userId, userId), eq(batchCook.confirmed, false)));
+            const [draft] = yield* tx
+              .insert(batchCook)
+              .values({
+                userId,
+                cookDate: dateColumn(request.cookDate),
+                minutes,
+                people: request.people,
+                inBox: request.inBox,
+                slots: request.slots,
+                plan: answer,
+                boxes,
+              })
+              .returning();
+            return requireRow(draft);
+          }),
+        );
+      }),
+    );
 
     yield { type: 'done', batch: toBatch(row), quota };
   }
@@ -283,7 +318,12 @@ export class BatchService {
     index: number,
     now = new Date(),
   ): ReturnType<BatchService['compose']> {
-    const row = await this.prisma.batchCook.findFirst({ where: { id, userId, confirmed: false } });
+    const row = await Effect.runPromise(
+      Effect.map(
+        this.db.query.batchCook.findFirst({ where: { id, userId, confirmed: false } }),
+        (row) => row ?? null,
+      ),
+    );
     if (row === null) throw new NotFoundException('batch_not_found');
     const batch = toBatch(row);
     if (index >= batch.recipes.length) throw new NotFoundException('recipe_not_found');
@@ -308,10 +348,15 @@ export class BatchService {
    * stream cut on the way still leaves its answer here, already paid for.
    */
   async draft(userId: string, now = new Date()): Promise<Batch | null> {
-    const row = await this.prisma.batchCook.findFirst({
-      where: { userId, confirmed: false, createdAt: { gte: new Date(now.getTime() - DRAFT_MS) } },
-      orderBy: { createdAt: 'desc' },
-    });
+    const row = await Effect.runPromise(
+      Effect.map(
+        this.db.query.batchCook.findFirst({
+          where: { userId, confirmed: false, createdAt: { gte: new Date(now.getTime() - DRAFT_MS) } },
+          orderBy: { createdAt: 'desc' },
+        }),
+        (row) => row ?? null,
+      ),
+    );
     return row === null ? null : toBatch(row);
   }
 
@@ -320,92 +365,130 @@ export class BatchService {
    * whatever was planned there, and what the dishes need goes on the list.
    */
   async confirm(userId: string, id: string): Promise<Batch> {
-    const row = await this.prisma.batchCook.findFirst({ where: { id, userId } });
-    if (row === null) throw new NotFoundException('batch_not_found');
-    const batch = toBatch(row);
+    const kitchen = await readKitchen(this.db, userId);
+    const { batchCook, plannedMeal, shoppingItem } = tables;
 
-    const [waiting, kitchen] = await Promise.all([
-      this.prisma.shoppingItem.findMany({ where: { userId, checked: false }, select: { name: true } }),
-      readKitchen(this.prisma, userId),
-    ]);
-    const known = new Set(waiting.map((item) => item.name.toLowerCase()));
-    // What is always at home is not bought for a session either.
-    const shopping = batch.shopping.filter((line) => !inPantry(line.name, kitchen.pantry));
+    return Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          const [row] = yield* tx
+            .select()
+            .from(batchCook)
+            .where(and(eq(batchCook.id, id), eq(batchCook.userId, userId)))
+            .for('update');
+          if (!row) return yield* Effect.fail(new NotFoundException('batch_not_found'));
+          const batch = toBatch(row);
+          if (batch.confirmed) return batch;
 
-    await this.prisma.$transaction([
-      ...batch.boxes.map((box) => {
-        const recipe = batch.recipes[box.recipe];
-        const slot = {
-          userId,
-          date: dateColumn(box.date),
-          mealType: box.mealType.toUpperCase() as 'LUNCH',
-        };
-        const values = {
-          title: recipe.title,
-          totalKcal: recipe.totalKcal,
-          proteinG: recipe.proteinG,
-          carbG: recipe.carbG,
-          fatG: recipe.fatG,
-          fiberG: recipe.fiberG,
-          minutes: null,
-          // Bought once for the session, not once per box.
-          ingredients: [],
-          doneMealId: null,
-          batchId: batch.id,
-          note: boxNote(recipe, box.storage),
-        };
-        return this.prisma.plannedMeal.upsert({
-          where: { userId_date_mealType: slot },
-          update: values,
-          create: { ...slot, ...values },
-        });
-      }),
-      this.prisma.shoppingItem.createMany({
-        data: shopping
-          .filter((line) => !known.has(line.name.toLowerCase()))
-          .map((line) => ({
-            userId,
-            name: line.name,
-            quantity: line.quantity,
-            alternative: line.alternative,
-            batchId: batch.id,
-            usedFor: usedFor(batch, line.recipes),
-          })),
-      }),
-      // A line already waiting on the list joins the session rather than
-      // being bought twice.
-      ...shopping
-        .filter((line) => known.has(line.name.toLowerCase()))
-        .map((line) =>
-          this.prisma.shoppingItem.updateMany({
-            where: { userId, checked: false, name: { equals: line.name, mode: 'insensitive' } },
-            data: { batchId: batch.id, usedFor: usedFor(batch, line.recipes) },
-          }),
-        ),
-      this.prisma.batchCook.update({ where: { id }, data: { confirmed: true } }),
-      // The other proposals of the day are answered by this one.
-      this.prisma.batchCook.deleteMany({ where: { userId, confirmed: false, id: { not: id } } }),
-    ]);
+          const waiting = yield* tx.query.shoppingItem.findMany({
+            where: { userId, checked: false },
+            columns: { name: true },
+          });
+          const known = new Set(waiting.map((item) => item.name.toLowerCase()));
+          const shopping = batch.shopping.filter((line) => !inPantry(line.name, kitchen.pantry));
 
-    return { ...batch, confirmed: true };
+          for (const box of batch.boxes) {
+            const recipe = batch.recipes[box.recipe];
+            const slot = {
+              userId,
+              date: dateColumn(box.date),
+              mealType: box.mealType.toUpperCase() as Uppercase<BatchMoment>,
+            };
+            const values = {
+              title: recipe.title,
+              totalKcal: recipe.totalKcal,
+              proteinG: recipe.proteinG,
+              carbG: recipe.carbG,
+              fatG: recipe.fatG,
+              fiberG: recipe.fiberG,
+              minutes: null,
+              // Bought once for the session, not once per box.
+              ingredients: [],
+              doneMealId: null,
+              batchId: batch.id,
+              note: boxNote(recipe, box.storage),
+            };
+            yield* tx
+              .insert(plannedMeal)
+              .values({ ...slot, ...values })
+              .onConflictDoUpdate({
+                target: [plannedMeal.userId, plannedMeal.date, plannedMeal.mealType],
+                set: values,
+              });
+          }
+
+          const fresh = shopping
+            .filter((line) => !known.has(line.name.toLowerCase()))
+            .map((line) => ({
+              userId,
+              name: line.name,
+              quantity: line.quantity,
+              alternative: line.alternative,
+              batchId: batch.id,
+              usedFor: usedFor(batch, line.recipes),
+            }));
+          if (fresh.length > 0) yield* tx.insert(shoppingItem).values(fresh);
+
+          // A line already waiting on the list joins the session rather than being bought twice.
+          for (const line of shopping.filter((line) => known.has(line.name.toLowerCase()))) {
+            yield* tx
+              .update(shoppingItem)
+              .set({ batchId: batch.id, usedFor: usedFor(batch, line.recipes) })
+              .where(
+                and(
+                  eq(shoppingItem.userId, userId),
+                  eq(shoppingItem.checked, false),
+                  sql`lower(${shoppingItem.name}) = lower(${line.name})`,
+                ),
+              );
+          }
+
+          yield* tx.update(batchCook).set({ confirmed: true }).where(eq(batchCook.id, id));
+          // The other proposals of the day are answered by this one.
+          yield* tx
+            .delete(batchCook)
+            .where(and(eq(batchCook.userId, userId), eq(batchCook.confirmed, false), ne(batchCook.id, id)));
+          return { ...batch, confirmed: true };
+        }),
+      ),
+    );
   }
 
   /** The session being cooked or eaten through: the latest one said yes to, for a week. */
   async current(userId: string, now = new Date()): Promise<Batch | null> {
-    const row = await this.prisma.batchCook.findFirst({
-      where: { userId, confirmed: true, cookDate: { gte: new Date(now.getTime() - 7 * DAY_MS) } },
-      orderBy: { createdAt: 'desc' },
-    });
+    const row = await Effect.runPromise(
+      Effect.map(
+        this.db.query.batchCook.findFirst({
+          where: { userId, confirmed: true, cookDate: { gte: new Date(now.getTime() - 7 * DAY_MS) } },
+          orderBy: { createdAt: 'desc' },
+        }),
+        (row) => row ?? null,
+      ),
+    );
     return row === null ? null : toBatch(row);
   }
 
   /** Called off: the boxes not yet eaten leave the week, the shopping stays. */
   async remove(userId: string, id: string): Promise<void> {
-    const row = await this.prisma.batchCook.findFirst({ where: { id, userId }, select: { id: true } });
-    if (row === null) throw new NotFoundException('batch_not_found');
-    await this.prisma.$transaction([
-      this.prisma.plannedMeal.deleteMany({ where: { userId, batchId: id, doneMealId: null } }),
-      this.prisma.batchCook.delete({ where: { id } }),
-    ]);
+    const { batchCook, plannedMeal } = tables;
+    const owned = and(eq(batchCook.id, id), eq(batchCook.userId, userId));
+    await Effect.runPromise(
+      this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          const [row] = yield* tx.select({ id: batchCook.id }).from(batchCook).where(owned).for('update');
+          if (!row) return yield* Effect.fail(new NotFoundException('batch_not_found'));
+          yield* tx
+            .delete(plannedMeal)
+            .where(
+              and(
+                eq(plannedMeal.userId, userId),
+                eq(plannedMeal.batchId, id),
+                isNull(plannedMeal.doneMealId),
+              ),
+            );
+          yield* tx.delete(batchCook).where(owned);
+        }),
+      ),
+    );
   }
 }

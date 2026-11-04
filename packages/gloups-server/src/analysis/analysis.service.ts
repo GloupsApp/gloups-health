@@ -1,9 +1,10 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException } from '../http/errors';
+import { Logger } from '../logger';
 import { createHash } from 'node:crypto';
 import { estimationSchema, type Estimation, type Meal } from '@mioum/contracts';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 import { readCachedEstimation, writeCachedEstimation } from './cache';
-import { AgentService } from '../ai/agent.service';
+import type { Agent } from '../ai/agent.service';
 import { estimationJsonSchema } from './schema';
 import { QuotaService, type QuotaState } from '../quota/quota.service';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from './prompt';
@@ -28,20 +29,19 @@ export interface AnalysisResult {
   /** Set when the lines joined a meal already open, so it can be undone. */
 }
 
-@Injectable()
 export class AnalysisService {
   private readonly logger = new Logger(AnalysisService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly agent: AgentService,
+    private readonly db: Database,
+    private readonly agent: Agent,
     private readonly quota: QuotaService,
   ) {}
 
   async analyseText(input: AnalyseTextInput): Promise<AnalysisResult> {
-    const context = await personalContext(this.prisma, input.userId, input.text);
+    const context = await personalContext(this.db, input.userId, input.text);
     const cacheKey = hashInput(input.text, input.eatenAt.getUTCHours(), context);
-    const cached = await readCachedEstimation(this.prisma, cacheKey);
+    const cached = await readCachedEstimation(this.db, cacheKey);
 
     if (cached !== null) {
       const saved = await this.persistMeal(input, cached.estimation, cached.model);
@@ -67,7 +67,7 @@ export class AnalysisService {
     }
     // The model recorded is the one that actually answered, which is not always
     // the configured one once a fallback kicks in.
-    await writeCachedEstimation(this.prisma, cacheKey, estimation, model);
+    await writeCachedEstimation(this.db, cacheKey, estimation, model);
 
     return { ...(await this.persistMeal(input, estimation, model)), quota, cached: false };
   }
@@ -108,7 +108,7 @@ export class AnalysisService {
     estimation: Estimation,
     model: string | null,
   ): Promise<PersistResult> {
-    return persistEstimation(this.prisma, {
+    return persistEstimation(this.db, {
       model,
       userId: input.userId,
       eatenAt: input.eatenAt,

@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Effect } from 'effect';
+import { BadRequestException, NotFoundException } from '../http/errors';
 import {
   dayKey,
   tipAnswerSchema,
@@ -8,11 +9,11 @@ import {
   type TipAnswer,
 } from '@mioum/contracts';
 import { z } from 'zod';
-import { AgentService } from '../ai/agent.service';
+import type { Agent } from '../ai/agent.service';
 import { DaysService } from '../days/days.service';
 import { readAlternatives } from '../days/mappers';
 import { MealsService } from '../meals/meals.service';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 import { buildTipsMessage, TIPS_SYSTEM_PROMPT } from './tips.prompt';
 
 /** Below both of these, a proposal moves nothing anyone would notice. */
@@ -44,11 +45,10 @@ interface Line {
   alternatives: unknown;
 }
 
-@Injectable()
 export class TipsService {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly agent: AgentService,
+    private readonly db: Database,
+    private readonly agent: Agent,
     private readonly days: DaysService,
     private readonly meals: MealsService,
   ) {}
@@ -60,11 +60,21 @@ export class TipsService {
    */
   async suggest(userId: string, mealId: string, now: Date = new Date()): Promise<MealTip[]> {
     const [meal, profile] = await Promise.all([
-      this.prisma.meal.findFirst({
-        where: { id: mealId, userId },
-        include: { items: { orderBy: { position: 'asc' } } },
-      }),
-      this.prisma.profile.findUnique({ where: { userId }, select: { goal: true, timeZone: true } }),
+      Effect.runPromise(
+        Effect.map(
+          this.db.query.meal.findFirst({
+            where: { id: mealId, userId },
+            with: { items: { orderBy: { position: 'asc' } } },
+          }),
+          (row) => row ?? null,
+        ),
+      ),
+      Effect.runPromise(
+        Effect.map(
+          this.db.query.profile.findFirst({ where: { userId }, columns: { goal: true, timeZone: true } }),
+          (row) => row ?? null,
+        ),
+      ),
     ]);
     if (!meal) throw new NotFoundException('meal_not_found');
 
@@ -73,7 +83,11 @@ export class TipsService {
     const lines = meal.items.filter((item) => !item.hidden);
     if (meal.status !== 'ANALYZED' || lines.length === 0) return [];
 
-    const day = await this.days.getDay(userId, dayKey(meal.eatenAt, profile?.timeZone ?? 'Europe/Paris'), now);
+    const day = await this.days.getDay(
+      userId,
+      dayKey(meal.eatenAt, profile?.timeZone ?? 'Europe/Paris'),
+      now,
+    );
     const answer = await this.agent.run<unknown>({
       system: TIPS_SYSTEM_PROMPT,
       effort: 'low',
