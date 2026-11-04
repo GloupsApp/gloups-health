@@ -8,6 +8,7 @@ import { plannedIngredientSchema } from '@mioum/contracts';
 import { z } from 'zod';
 import type { Database } from '../db/database';
 import type { MealsService } from '../meals/meals.service';
+import { lockPlannedMeals } from './planned-lock';
 
 type Row = {
   id: string;
@@ -63,42 +64,43 @@ export class PlannedService {
     private readonly meals: MealsService,
   ) {}
 
-  async list(userId: string, from: string, to: string): Promise<PlannedMeal[]> {
-    const rows = await Effect.runPromise(
-      this.db.query.plannedMeal.findMany({
+  list(userId: string, from: string, to: string) {
+    return Effect.gen({ self: this }, function* () {
+      const rows = yield* this.db.query.plannedMeal.findMany({
         where: { userId, date: { gte: dateColumn(from), lte: dateColumn(to) } },
         orderBy: { date: 'asc', mealType: 'asc' },
-      }),
-    );
-    return rows.map(toDomain);
+      });
+      return rows.map(toDomain);
+    });
   }
 
   /** One meal per slot: planning a second dinner replaces the first. */
-  async plan(userId: string, input: PlannedMealInput): Promise<PlannedMeal> {
-    const values = {
-      title: input.title,
-      totalKcal: input.totalKcal,
-      proteinG: input.proteinG ?? 0,
-      carbG: input.carbG ?? 0,
-      fatG: input.fatG ?? 0,
-      fiberG: input.fiberG ?? 0,
-      minutes: input.minutes,
-      ingredients: input.ingredients,
-      description: input.description ?? null,
-      steps: input.steps ?? [],
-      doneMealId: null,
-      batchId: null,
-      note: null,
-    };
+  plan(userId: string, input: PlannedMealInput) {
+    return Effect.gen({ self: this }, function* () {
+      const values = {
+        title: input.title,
+        totalKcal: input.totalKcal,
+        proteinG: input.proteinG ?? 0,
+        carbG: input.carbG ?? 0,
+        fatG: input.fatG ?? 0,
+        fiberG: input.fiberG ?? 0,
+        minutes: input.minutes,
+        ingredients: input.ingredients,
+        description: input.description ?? null,
+        steps: input.steps ?? [],
+        doneMealId: null,
+        batchId: null,
+        note: null,
+      };
 
-    const slot = {
-      userId,
-      date: dateColumn(input.date),
-      mealType: input.mealType.toUpperCase() as Uppercase<MealType>,
-    };
-    const row = await Effect.runPromise(
-      this.db.transaction((tx) =>
+      const slot = {
+        userId,
+        date: dateColumn(input.date),
+        mealType: input.mealType.toUpperCase() as Uppercase<MealType>,
+      };
+      const row = yield* this.db.transaction((tx) =>
         Effect.gen(function* () {
+          yield* lockPlannedMeals(tx, userId);
           // A meal replaced takes the lines not yet bought for it off the list.
           const previous = tx
             .select({ id: plannedMeal.id })
@@ -130,38 +132,32 @@ export class PlannedService {
             .returning();
           return requireRow(saved);
         }),
-      ),
-    );
-    return toDomain(row);
+      );
+      return toDomain(row);
+    });
   }
 
   /** The same slot, filled from a meal already eaten: its figures are known. */
-  async planFromMeal(
-    userId: string,
-    input: { date: string; mealType: MealType; mealId: string },
-  ): Promise<PlannedMeal> {
-    const meal = await Effect.runPromise(
-      Effect.map(
-        this.db.query.meal.findFirst({
-          where: { id: input.mealId, userId },
-          columns: { title: true, totalKcal: true, proteinG: true, carbG: true, fatG: true, fiberG: true },
-        }),
-        (row) => row ?? null,
-      ),
-    );
-    if (meal === null) throw new NotFoundException('meal_not_found');
+  planFromMeal(userId: string, input: { date: string; mealType: MealType; mealId: string }) {
+    return Effect.gen({ self: this }, function* () {
+      const meal = yield* this.db.query.meal.findFirst({
+        where: { id: input.mealId, userId },
+        columns: { title: true, totalKcal: true, proteinG: true, carbG: true, fatG: true, fiberG: true },
+      });
+      if (meal === undefined) return yield* Effect.fail(new NotFoundException('meal_not_found'));
 
-    return this.plan(userId, {
-      date: input.date,
-      mealType: input.mealType,
-      title: meal.title,
-      totalKcal: meal.totalKcal,
-      proteinG: meal.proteinG,
-      carbG: meal.carbG,
-      fatG: meal.fatG,
-      fiberG: meal.fiberG,
-      minutes: null,
-      ingredients: [],
+      return yield* this.plan(userId, {
+        date: input.date,
+        mealType: input.mealType,
+        title: meal.title,
+        totalKcal: meal.totalKcal,
+        proteinG: meal.proteinG,
+        carbG: meal.carbG,
+        fatG: meal.fatG,
+        fiberG: meal.fiberG,
+        minutes: null,
+        ingredients: [],
+      });
     });
   }
 
@@ -169,16 +165,17 @@ export class PlannedService {
    * The week back to empty: every meal not yet eaten leaves it, with the lines
    * not yet bought for it, and a batch session left without a box goes too.
    */
-  async clear(userId: string, from: string, to: string): Promise<void> {
-    const uneaten = and(
-      eq(plannedMeal.userId, userId),
-      isNull(plannedMeal.doneMealId),
-      between(plannedMeal.date, dateColumn(from), dateColumn(to)),
-    );
+  clear(userId: string, from: string, to: string) {
+    return Effect.gen({ self: this }, function* () {
+      const uneaten = and(
+        eq(plannedMeal.userId, userId),
+        isNull(plannedMeal.doneMealId),
+        between(plannedMeal.date, dateColumn(from), dateColumn(to)),
+      );
 
-    await Effect.runPromise(
-      this.db.transaction((tx) =>
+      yield* this.db.transaction((tx) =>
         Effect.gen(function* () {
+          yield* lockPlannedMeals(tx, userId);
           const rows = yield* tx
             .selectDistinct({ batchId: plannedMeal.batchId })
             .from(plannedMeal)
@@ -211,61 +208,77 @@ export class PlannedService {
               ),
             );
         }),
-      ),
-    );
+      );
+    });
   }
 
-  async remove(userId: string, id: string): Promise<void> {
-    const [removed] = await Effect.runPromise(
-      this.db
-        .delete(plannedMeal)
-        .where(and(eq(plannedMeal.id, id), eq(plannedMeal.userId, userId)))
-        .returning({ id: plannedMeal.id }),
+  remove(userId: string, id: string) {
+    return this.db.transaction((tx) =>
+      Effect.gen(function* () {
+        yield* lockPlannedMeals(tx, userId);
+        const [removed] = yield* tx
+          .delete(plannedMeal)
+          .where(and(eq(plannedMeal.id, id), eq(plannedMeal.userId, userId)))
+          .returning({ id: plannedMeal.id });
+        if (!removed) return yield* Effect.fail(new NotFoundException('planned_not_found'));
+      }),
     );
-    if (!removed) throw new NotFoundException('planned_not_found');
   }
 
   /**
    * The plan becomes the meal. Its own figures are declared, not guessed, so
    * the day counts it the moment it is cooked, photo or no photo.
    */
-  async eaten(userId: string, id: string, now = new Date()): Promise<Meal> {
-    const row = await Effect.runPromise(
-      Effect.map(this.db.query.plannedMeal.findFirst({ where: { id, userId } }), (row) => row ?? null),
-    );
-    if (row === null) throw new NotFoundException('planned_not_found');
+  eaten(userId: string, id: string, now = new Date()) {
+    return this.db.transaction((tx) =>
+      Effect.gen({ self: this }, function* () {
+        yield* lockPlannedMeals(tx, userId);
+        const row = yield* tx.query.plannedMeal.findFirst({ where: { id, userId } });
+        if (!row) return yield* Effect.fail(new NotFoundException('planned_not_found'));
 
-    const planned = toDomain(row);
-    const { meal } = await this.meals.create(
-      userId,
-      {
-        title: planned.title,
-        mealType: planned.mealType,
-        items: [
+        if (row.doneMealId !== null) {
+          const existing = yield* this.meals.get(userId, row.doneMealId).pipe(
+            Effect.catchIf(
+              (error) => error instanceof NotFoundException,
+              () => Effect.undefined,
+            ),
+          );
+          if (existing) return existing;
+        }
+
+        const planned = toDomain(row);
+        const { meal } = yield* this.meals.create(
+          userId,
           {
-            name: planned.title,
-            quantity: 1,
-            unit: 'portion',
-            grams: null,
-            hidden: false,
-            kcal: planned.totalKcal,
-            proteinG: planned.proteinG,
-            carbG: planned.carbG,
-            fatG: planned.fatG,
-            fiberG: planned.fiberG,
-            alcoholG: 0,
+            title: planned.title,
+            mealType: planned.mealType,
+            items: [
+              {
+                name: planned.title,
+                quantity: 1,
+                unit: 'portion',
+                grams: null,
+                hidden: false,
+                kcal: planned.totalKcal,
+                proteinG: planned.proteinG,
+                carbG: planned.carbG,
+                fatG: planned.fatG,
+                fiberG: planned.fiberG,
+                alcoholG: 0,
+              },
+            ],
           },
-        ],
-      },
-      now,
-    );
+          now,
+        );
 
-    await Effect.runPromise(
-      Effect.map(
-        this.db.update(plannedMeal).set({ doneMealId: meal.id }).where(eq(plannedMeal.id, id)).returning(),
-        (rows) => requireRow(rows[0]),
-      ),
+        const [updated] = yield* tx
+          .update(plannedMeal)
+          .set({ doneMealId: meal.id })
+          .where(and(eq(plannedMeal.id, id), eq(plannedMeal.userId, userId)))
+          .returning({ id: plannedMeal.id });
+        if (!updated) return yield* Effect.fail(new NotFoundException('planned_not_found'));
+        return meal satisfies Meal;
+      }),
     );
-    return meal;
   }
 }

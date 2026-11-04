@@ -1,27 +1,28 @@
-import { Effect } from 'effect';
+import { Data, Deferred, Effect, Option, Queue, Redacted, Semaphore } from 'effect';
+import { z } from 'zod';
 import * as tables from '../db/schema';
-import { requireRow } from '../db/rows';
 import { Logger } from '../logger';
-import { ConfigService } from '../config';
+import type { AgentConfig } from '../config';
 import type {
   EffortLevel,
   Options,
   SDKAssistantMessageError,
   SDKMessage,
+  SDKResultSuccess,
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import type Anthropic from '@anthropic-ai/sdk';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ConcurrencyLimiter } from './concurrency';
+import { AiProviderError, AiUnavailableException, translateAiError, type AgentError } from './errors';
 import type { Database } from '../db/database';
 
 export interface AgentRequest {
   system: string;
   text: string;
   /** A photo to read, when the question is about one. */
-  image?: { base64: string; mediaType: string };
+  image?: { base64: string; mediaType: Anthropic.Base64ImageSource['media_type'] };
   schema: Record<string, unknown>;
   /** Set when the caller reads the answer as it is written. */
   streaming?: boolean;
@@ -36,6 +37,17 @@ export interface AgentRequest {
   /** Who it is for and what it is for, so the call can be priced afterwards. */
   spend?: Spend;
 }
+
+export interface AgentConversation {
+  system: string;
+  text: string;
+  tools: AgentTool[];
+  maxTurns: number;
+  effort: EffortLevel;
+  spend?: Spend;
+}
+
+export type AgentConversationEvent = string | null | { tool: string };
 
 export interface Spend {
   userId?: string;
@@ -66,11 +78,25 @@ type AgentSdk = typeof import('@anthropic-ai/claude-agent-sdk');
 export interface AgentTool {
   name: string;
   description: string;
-  /** A zod shape; the handler receives whatever it describes. */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  input: Record<string, any>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  handler: (input: any) => Promise<string>;
+  input: z.ZodRawShape;
+  handler: (input: unknown) => Effect.Effect<string, Error>;
+}
+
+export function defineAgentTool<Shape extends z.ZodRawShape>(spec: {
+  name: string;
+  description: string;
+  input: Shape;
+  handler: (input: z.output<z.ZodObject<Shape>>) => Effect.Effect<string, Error>;
+}): AgentTool {
+  const schema = z.object(spec.input);
+  return {
+    ...spec,
+    handler: (input) =>
+      Effect.suspend(() => {
+        const parsed = schema.safeParse(input);
+        return parsed.success ? spec.handler(parsed.data) : Effect.fail(parsed.error);
+      }),
+  };
 }
 
 let sdk: Promise<AgentSdk> | null = null;
@@ -80,66 +106,59 @@ const SPENT: SDKAssistantMessageError[] = ['rate_limit', 'billing_error'];
 /** How long a spent token is set aside when the refusal gives no reset time. */
 const SPENT_MS = 60 * 60 * 1000;
 
+export class AgentDirectoryError extends Data.TaggedError('AgentDirectoryError')<{ readonly cause: unknown }> {}
+
 export class AgentService {
   private readonly logger = new Logger(AgentService.name);
 
-  private limiter!: ConcurrencyLimiter;
-  /** An empty folder to run in, so the subprocess never starts beside the .env. */
-  private cwd!: string;
+  private readonly limiter: Semaphore.Semaphore;
   /** When each token that hit its usage limit may be tried again. */
   private readonly spentUntil = new Map<string, number>();
 
-  constructor(
-    private readonly config: ConfigService,
+  private constructor(
+    private readonly config: AgentConfig,
+    private readonly cwd: string,
     private readonly db?: Database,
-  ) {}
+  ) {
+    this.limiter = Semaphore.makeUnsafe(config.concurrency);
+  }
+
+  static make(config: AgentConfig, db?: Database) {
+    return Effect.map(
+      Effect.acquireRelease(
+        Effect.tryPromise({
+          try: () => mkdtemp(join(tmpdir(), 'mioum-agent-')),
+          catch: (cause) => new AgentDirectoryError({ cause }),
+        }),
+        (cwd) =>
+          Effect.tryPromise({
+            try: () => rm(cwd, { recursive: true, force: true }),
+            catch: (cause) => new AgentDirectoryError({ cause }),
+          }).pipe(Effect.ignore),
+      ),
+      (cwd) => new AgentService(config, cwd, db),
+    );
+  }
 
   /**
    * What the call cost, kept as it is reported. An app open to everyone has to
    * know the price of a photo before it promises anything.
    */
-  private async record(spend: Spend | undefined, model: string, message: unknown): Promise<void> {
-    if (spend === undefined || this.db === undefined) return;
-
-    const result = message as {
-      total_cost_usd?: number;
-      duration_ms?: number;
-      usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number };
-    };
-
-    try {
-      await Effect.runPromise(
-        Effect.map(
-          this.db
-            .insert(tables.aiSpend)
-            .values({
-              userId: spend.userId,
-              purpose: spend.purpose,
-              model,
-              costUsd: result.total_cost_usd ?? 0,
-              inputTokens: result.usage?.input_tokens ?? 0,
-              outputTokens: result.usage?.output_tokens ?? 0,
-              cachedTokens: result.usage?.cache_read_input_tokens ?? 0,
-              durationMs: Math.round(result.duration_ms ?? 0),
-            })
-            .returning(),
-          (rows) => requireRow(rows[0]),
-        ),
-      );
-    } catch {
-      // Accounting must never be what breaks an answer.
-    }
-  }
-
-  initialize(): void {
-    // Each call is a process of its own, so the ceiling matters more here than
-    // it did against a plain HTTP client.
-    this.limiter = new ConcurrencyLimiter(Number(this.config.get('MIOUM_AI_CONCURRENCY', '4')));
-    this.cwd = mkdtempSync(join(tmpdir(), 'mioum-agent-'));
-  }
-
-  close(): void {
-    rmSync(this.cwd, { recursive: true, force: true });
+  private record(spend: Spend | undefined, model: string, result: SDKResultSuccess) {
+    if (spend === undefined || this.db === undefined) return Effect.void;
+    return this.db
+      .insert(tables.aiSpend)
+      .values({
+        userId: spend.userId,
+        purpose: spend.purpose,
+        model,
+        costUsd: result.total_cost_usd ?? 0,
+        inputTokens: result.usage?.input_tokens ?? 0,
+        outputTokens: result.usage?.output_tokens ?? 0,
+        cachedTokens: result.usage?.cache_read_input_tokens ?? 0,
+        durationMs: Math.round(result.duration_ms ?? 0),
+      })
+      .pipe(Effect.ignore);
   }
 
   /** Set when a subscription token is configured; the raw path stays for an API key. */
@@ -153,7 +172,7 @@ export class AgentService {
   }
 
   private token(): string {
-    return this.config.get('CLAUDE_CODE_OAUTH_TOKEN', '') || this.config.get('ANTHROPIC_ACCESS_TOKEN', '');
+    return Redacted.value(this.config.oauthToken) || Redacted.value(this.config.accessToken);
   }
 
   /**
@@ -161,233 +180,278 @@ export class AgentService {
    * usage limit before a word is written is set aside until its reset, and the
    * same call starts over on the fallback token.
    */
-  private async *query(
+  private query<A, E, R>(
+    sdk: AgentSdk,
     prompt: () => string | AsyncIterable<SDKUserMessage>,
     options: Options,
-  ): AsyncGenerator<SDKMessage> {
-    const { query } = await this.sdk();
-    const now = Date.now();
-    const fallback = this.config.get('CLAUDE_CODE_OAUTH_TOKEN_FALLBACK', '');
-    const tokens = [this.token(), fallback].filter(
-      (token) => token !== '' && (this.spentUntil.get(token) ?? 0) <= now,
-    );
-    // Every token set aside: the main one is tried anyway, a limit can lift early.
-    if (tokens.length === 0) tokens.push(this.token());
+    consume: (message: SDKMessage) => Effect.Effect<A | undefined, E, R>,
+    empty: A,
+  ) {
+    return Effect.gen({ self: this }, function* () {
+      const now = Date.now();
+      const fallback = Redacted.value(this.config.fallbackToken);
+      const tokens = [this.token(), fallback].filter(
+        (token) => token !== '' && (this.spentUntil.get(token) ?? 0) <= now,
+      );
+      // Every token set aside: the main one is tried anyway, a limit can lift early.
+      if (tokens.length === 0) tokens.push(this.token());
 
-    for (const [index, token] of tokens.entries()) {
-      const run = query({
-        prompt: prompt(),
-        options: {
-          ...options,
-          cwd: this.cwd,
-          // Anything not allowed by name is refused rather than asked about.
-          permissionMode: 'dontAsk',
-          // The env replaces the subprocess's own: no database URL, JWT secret
-          // or API key from this process ever reaches it.
-          env: {
-            PATH: process.env.PATH,
-            HOME: process.env.HOME,
-            TMPDIR: process.env.TMPDIR,
-            CLAUDE_CODE_OAUTH_TOKEN: token,
-          },
-        },
-      });
-      let spoken = false;
-      let resetsAt: number | undefined;
-      let refused = false;
-
-      for await (const message of run) {
-        if (message.type === 'rate_limit_event' && message.rate_limit_info.status === 'rejected') {
-          resetsAt = message.rate_limit_info.resetsAt;
-        }
-        if (message.type === 'assistant' && message.error !== undefined && SPENT.includes(message.error)) {
-          // The reset time comes in seconds, like the API's own headers.
-          this.spentUntil.set(token, resetsAt === undefined ? Date.now() + SPENT_MS : resetsAt * 1000);
-          this.logger.warn(`token ${index} hit its usage limit (${message.error})`);
-          refused = !spoken && index < tokens.length - 1;
-          if (refused) break;
-        }
-        if (message.type === 'stream_event') spoken = true;
-        yield message;
-      }
-      if (!refused) return;
-    }
-  }
-
-  /**
-   * A conversation rather than one question: the model may call the tools it
-   * is given and answer in plain words. The loop belongs to the SDK now, so
-   * the tool results never travel back through here by hand. A null in the
-   * stream means the words written so far were said on the way to a tool and
-   * are not part of the answer; a { tool } names the tool the model just reached for.
-   */
-  async *converse(request: {
-    system: string;
-    text: string;
-    tools: AgentTool[];
-    maxTurns: number;
-    effort: EffortLevel;
-    spend?: Spend;
-  }): AsyncGenerator<string | null | { tool: string }, { text: string; model: string }> {
-    const model = this.config.get('MIOUM_AI_MODEL', 'claude-opus-5-5');
-    // The slot is handed back while a tool runs: a tool that asks the model in
-    // turn needs a slot of its own, and holding both would let a few
-    // simultaneous turns take every slot and wait on each other forever.
-    let slot = this.limiter.acquire();
-    let running = 0;
-    await slot;
-
-    try {
-      const { createSdkMcpServer, tool } = await this.sdk();
-
-      // Callers describe their tools as plain data; only this file knows what
-      // the SDK wants them to look like.
-      const server = createSdkMcpServer({
-        name: 'mioum',
-        tools: request.tools.map((one) =>
-          tool(one.name, one.description, one.input, async (input) => {
-            if (running++ === 0) (await slot)();
-            try {
-              return { content: [{ type: 'text' as const, text: await one.handler(input) }] };
-            } finally {
-              if (--running === 0) slot = this.limiter.acquire();
+      for (const [index, token] of tokens.entries()) {
+        const attempt = yield* Effect.scoped(
+          Effect.gen({ self: this }, function* () {
+            const run = yield* Effect.acquireRelease(
+              Effect.try({
+                try: () =>
+                  sdk.query({
+                    prompt: prompt(),
+                    options: {
+                      ...options,
+                      cwd: this.cwd,
+                      permissionMode: 'dontAsk',
+                      // The subprocess receives only these variables.
+                      env: {
+                        PATH: process.env.PATH,
+                        HOME: process.env.HOME,
+                        TMPDIR: process.env.TMPDIR,
+                        CLAUDE_CODE_OAUTH_TOKEN: token,
+                      },
+                    },
+                  }),
+                catch: providerError,
+              }),
+              (query) => Effect.try({ try: () => query.close(), catch: providerError }).pipe(Effect.ignore),
+            );
+            let spoken = false;
+            let resetsAt: number | undefined;
+            while (true) {
+              const step = yield* Effect.tryPromise({ try: () => run.next(), catch: providerError });
+              if (step.done) return Option.some(empty);
+              const message = step.value;
+              if (message.type === 'rate_limit_event' && message.rate_limit_info.status === 'rejected') {
+                resetsAt = message.rate_limit_info.resetsAt;
+              }
+              if (
+                message.type === 'assistant' &&
+                message.error !== undefined &&
+                SPENT.includes(message.error)
+              ) {
+                this.spentUntil.set(token, resetsAt === undefined ? Date.now() + SPENT_MS : resetsAt * 1000);
+                yield* this.logger.warn(`token ${index} hit its usage limit (${message.error})`);
+                if (!spoken && index < tokens.length - 1) return Option.none<A>();
+              }
+              if (message.type === 'stream_event') spoken = true;
+              const answer = yield* consume(message);
+              if (answer !== undefined) return Option.some(answer);
             }
           }),
-        ),
-      });
-      const run = this.query(() => request.text, {
-        model,
-        effort: request.effort,
-        systemPrompt: request.system,
-        mcpServers: { mioum: server },
-        // No built-in tool: they would cost thousands of tokens of definitions
-        // per call and give the model ways to wander off.
-        tools: [],
-        allowedTools: request.tools.map((one) => `mcp__mioum__${one.name}`),
-        maxTurns: request.maxTurns,
-        settingSources: [],
-        includePartialMessages: true,
-      });
-
-      let spoken = false;
-      for await (const message of run) {
-        if (message.type === 'stream_event') {
-          const event = message.event;
-          if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-            spoken = true;
-            yield event.delta.text;
-          } else if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
-            if (spoken) {
-              spoken = false;
-              yield null;
-            }
-            yield { tool: event.content_block.name.replace('mcp__mioum__', '') };
-          }
-          continue;
-        }
-
-        if (message.type !== 'result') continue;
-        if (message.subtype !== 'success') {
-          this.logger.warn(`coach run ended as ${message.subtype}`);
-          return { text: '', model };
-        }
-        await this.record(request.spend, model, message);
-        return { text: 'result' in message ? String(message.result) : '', model };
+        );
+        if (Option.isSome(attempt)) return attempt.value;
       }
-
-      return { text: '', model };
-    } finally {
-      (await slot)();
-    }
-  }
-
-  async run<T>(request: AgentRequest): Promise<AgentAnswer<T>> {
-    return this.limiter.run(async () => {
-      const run = this.ask<T>(request);
-      let step = await run.next();
-      while (step.done !== true) step = await run.next();
-      return step.value;
+      return empty;
     });
   }
 
   /**
-   * The same call, read as it is written. The caller holds the slot for as
-   * long as it reads, which is why the limiter is taken here rather than
-   * around a promise.
+   * A conversation can use tools and answer in plain words. A null withdraws
+   * the words said before a tool call, and a { tool } names the tool.
    */
-  async *stream<T>(request: AgentRequest): AsyncGenerator<string, AgentAnswer<T>> {
-    const release = await this.limiter.acquire();
-    try {
-      return yield* this.ask<T>({ ...request, streaming: true });
-    } finally {
-      release();
-    }
+  converse<E, R>(
+    request: AgentConversation,
+    emit: (event: AgentConversationEvent) => Effect.Effect<void, E, R>,
+  ): Effect.Effect<{ text: string; model: string }, AgentError | E, R> {
+    return Effect.scoped(
+      Effect.gen({ self: this }, function* () {
+        const model = this.config.model;
+        const sdk = yield* this.loadSdk();
+        const withTool = yield* this.conversationPermit();
+        const server = yield* this.toolServer(sdk, request.tools, withTool);
+        let spoken = false;
+
+        return yield* this.query(
+          sdk,
+          () => request.text,
+          {
+            model,
+            effort: request.effort,
+            systemPrompt: request.system,
+            mcpServers: { mioum: server },
+            tools: [],
+            allowedTools: request.tools.map((one) => `mcp__mioum__${one.name}`),
+            maxTurns: request.maxTurns,
+            settingSources: [],
+            includePartialMessages: true,
+          },
+          (message) =>
+            Effect.gen({ self: this }, function* () {
+              if (message.type === 'stream_event') {
+                const event = message.event;
+                if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+                  spoken = true;
+                  yield* emit(event.delta.text);
+                } else if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
+                  if (spoken) {
+                    spoken = false;
+                    yield* emit(null);
+                  }
+                  yield* emit({ tool: event.content_block.name.replace('mcp__mioum__', '') });
+                }
+              }
+              if (message.type !== 'result') return;
+              if (message.subtype !== 'success') {
+                yield* this.logger.warn(`coach run ended as ${message.subtype}`);
+                return { text: '', model };
+              }
+              yield* this.record(request.spend, model, message);
+              return { text: message.result, model };
+            }),
+          { text: '', model },
+        );
+      }),
+    );
   }
 
-  private async *ask<T>(request: AgentRequest): AsyncGenerator<string, AgentAnswer<T>> {
-    const model = this.config.get('MIOUM_AI_MODEL', 'claude-opus-5-5');
-
-    const { createSdkMcpServer, tool } = await this.sdk();
-    const tools = request.tools ?? [];
-
-    const options: Options = {
-      model,
-      systemPrompt: request.system,
-      effort: request.effort,
-      settingSources: [],
-      outputFormat: { type: 'json_schema', schema: request.schema },
-      includePartialMessages: request.streaming === true,
-      // One question, one answer, unless there is something to look up on the
-      // way: then one round of lookups, and the answer.
-      // No built-in tool, ever: the model reads a photo, not this server.
-      tools: [],
-      ...(tools.length === 0
-        ? { allowedTools: [], maxTurns: 1 }
-        : {
-            allowedTools: tools.map((one) => `mcp__mioum__${one.name}`),
-            maxTurns: 3,
-            mcpServers: {
-              mioum: createSdkMcpServer({
-                name: 'mioum',
-                tools: tools.map((one) =>
-                  tool(one.name, one.description, one.input, async (input) => ({
-                    content: [{ type: 'text' as const, text: await one.handler(input) }],
-                  })),
-                ),
-              }),
-            },
+  /**
+   * A coach tool may start another agent query. Hand back the permit while
+   * tools run, or concurrent coach turns could deadlock waiting for analysis.
+   */
+  private conversationPermit() {
+    return Effect.gen({ self: this }, function* () {
+      const queue = yield* Queue.unbounded<Deferred.Deferred<void>>();
+      const acquired = yield* Deferred.make<void>();
+      let release = yield* Deferred.make<void>();
+      let running = 0;
+      yield* Effect.forkScoped(
+        Effect.forever(
+          Effect.gen({ self: this }, function* () {
+            const gate = yield* Queue.take(queue);
+            yield* this.limiter.withPermit(
+              Deferred.succeed(acquired, undefined).pipe(Effect.andThen(Deferred.await(gate))),
+            );
           }),
-    };
+        ),
+      );
+      yield* Queue.offer(queue, release);
+      yield* Deferred.await(acquired);
 
-    const run = this.query(() => this.prompt(request), options);
+      return (effect: Effect.Effect<string, Error>) =>
+        Effect.acquireUseRelease(
+          Effect.sync(() => {
+            if (running++ === 0) Deferred.doneUnsafe(release, Effect.void);
+          }),
+          () => effect,
+          () =>
+            Effect.sync(() => {
+              if (--running !== 0) return;
+              release = Deferred.makeUnsafe<void>();
+              Queue.offerUnsafe(queue, release);
+            }),
+        );
+    });
+  }
 
-    for await (const message of run) {
-      if (message.type === 'stream_event') {
-        const event = message.event;
-        if (event.type === 'content_block_delta') {
-          // A schema-bound answer never comes as text: the SDK collects it
-          // through a tool call of its own, whose input arrives one fragment
-          // at a time. Tools the model calls on the way stream the same way,
-          // which is harmless here since readers wait for their own key.
-          if (event.delta.type === 'text_delta') yield event.delta.text;
-          else if (event.delta.type === 'input_json_delta') yield event.delta.partial_json;
-        }
-        continue;
-      }
+  run<T>(request: AgentRequest): Effect.Effect<AgentAnswer<T>, AgentError> {
+    return this.ask<T, never, never>(request, () => Effect.void);
+  }
 
-      if (message.type !== 'result') continue;
+  stream<T, E = never, R = never>(
+    request: AgentRequest,
+    emit: (delta: string) => Effect.Effect<void, E, R>,
+  ): Effect.Effect<AgentAnswer<T>, AgentError | E, R> {
+    return this.ask<T, E, R>({ ...request, streaming: true }, emit);
+  }
 
-      if (message.subtype !== 'success') {
-        this.logger.warn(`agent run ended as ${message.subtype}`);
-        return { parsed: null, model };
-      }
+  private ask<T, E, R>(request: AgentRequest, emit: (delta: string) => Effect.Effect<void, E, R>) {
+    return Effect.suspend(() =>
+      this.limiter.withPermit(
+        Effect.scoped(
+          Effect.gen({ self: this }, function* () {
+            const model = this.config.model;
+            const sdk = yield* this.loadSdk();
+            const tools = request.tools ?? [];
+            const toolOptions =
+              tools.length === 0
+                ? { allowedTools: [], maxTurns: 1 }
+                : {
+                    allowedTools: tools.map((one) => `mcp__mioum__${one.name}`),
+                    maxTurns: 3,
+                    mcpServers: { mioum: yield* this.toolServer(sdk, tools) },
+                  };
+            const empty: AgentAnswer<T> = { parsed: null, model };
 
-      await this.record(request.spend, model, message);
-      const text = 'result' in message ? String(message.result) : '';
-      return { parsed: parse<T>(text), model };
-    }
+            return yield* this.query(
+              sdk,
+              () => this.prompt(request),
+              {
+                model,
+                systemPrompt: request.system,
+                effort: request.effort,
+                settingSources: [],
+                outputFormat: { type: 'json_schema', schema: request.schema },
+                includePartialMessages: request.streaming === true,
+                tools: [],
+                ...toolOptions,
+              },
+              (message) =>
+                Effect.gen({ self: this }, function* () {
+                  if (message.type === 'stream_event') {
+                    const event = message.event;
+                    if (event.type === 'content_block_delta') {
+                      if (event.delta.type === 'text_delta') yield* emit(event.delta.text);
+                      else if (event.delta.type === 'input_json_delta') yield* emit(event.delta.partial_json);
+                    }
+                  }
+                  if (message.type !== 'result') return;
+                  if (message.subtype !== 'success') {
+                    yield* this.logger.warn(`agent run ended as ${message.subtype}`);
+                    return empty;
+                  }
+                  yield* this.record(request.spend, model, message);
+                  return { parsed: parse<T>(message.result), model };
+                }),
+              empty,
+            );
+          }),
+        ),
+      ),
+    );
+  }
 
-    return { parsed: null, model };
+  private loadSdk() {
+    return Effect.tryPromise({ try: () => this.sdk(), catch: providerError });
+  }
+
+  private toolServer(
+    sdk: AgentSdk,
+    tools: AgentTool[],
+    withTool: (effect: Effect.Effect<string, Error>) => Effect.Effect<string, Error> = (effect) => effect,
+  ) {
+    return Effect.gen(function* () {
+      const context = yield* Effect.context();
+      const controller = yield* Effect.acquireRelease(
+        Effect.sync(() => new AbortController()),
+        (controller) => Effect.sync(() => controller.abort()),
+      );
+      const runTool = Effect.runPromiseWith(context);
+      return yield* Effect.try({
+        try: () =>
+          sdk.createSdkMcpServer({
+            name: 'mioum',
+            tools: tools.map((one) =>
+              sdk.tool(one.name, one.description, one.input, async (input) => ({
+                content: [
+                  {
+                    type: 'text',
+                    text: await runTool(withTool(Effect.suspend(() => one.handler(input))), {
+                      signal: controller.signal,
+                    }),
+                  },
+                ],
+              })),
+            ),
+          }),
+        catch: providerError,
+      });
+    });
   }
 
   /**
@@ -402,23 +466,23 @@ export class AgentService {
         type: 'image',
         source: {
           type: 'base64',
-          media_type: request.image.mediaType as 'image/jpeg',
+          media_type: request.image.mediaType,
           data: request.image.base64,
         },
       },
       { type: 'text', text: request.text },
     ];
 
-    async function* once() {
+    async function* once(): AsyncGenerator<SDKUserMessage> {
       yield {
-        type: 'user' as const,
-        message: { role: 'user' as const, content },
+        type: 'user',
+        message: { role: 'user', content },
         parent_tool_use_id: null,
         session_id: '',
       };
     }
 
-    return once() as unknown as AsyncIterable<SDKUserMessage>;
+    return once();
   }
 }
 
@@ -433,6 +497,13 @@ function parse<T>(text: string): T | null {
   } catch {
     return null;
   }
+}
+
+function providerError(cause: unknown): AgentError {
+  const mapped = translateAiError(cause);
+  return mapped instanceof AiUnavailableException
+    ? mapped
+    : new AiProviderError({ cause, message: 'Claude SDK call failed' });
 }
 
 export type Agent = Pick<AgentService, 'available' | 'run' | 'stream' | 'converse'>;

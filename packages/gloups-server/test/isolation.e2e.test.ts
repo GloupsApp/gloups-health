@@ -170,11 +170,9 @@ describe('tenant isolation', () => {
   });
 
   it('refuses an unsigned webhook when it runs in production', async () => {
-    const previous = app.env.NODE_ENV;
-    app.env.NODE_ENV = 'production';
-
+    const production = await startTestApi(undefined, { NODE_ENV: 'production' });
     try {
-      await request(app.url)
+      await request(production.url)
         .post('/billing/webhook')
         .send({ event: { type: 'INITIAL_PURCHASE', app_user_id: mallory.userId } })
         .expect(401);
@@ -184,7 +182,7 @@ describe('tenant isolation', () => {
       );
       expect(user.tier).toBe('FREE');
     } finally {
-      app.env.NODE_ENV = previous;
+      await production.close();
     }
   });
 

@@ -1,3 +1,4 @@
+import { Data } from 'effect';
 import { ServiceUnavailableException } from '../http/errors';
 
 /**
@@ -9,6 +10,17 @@ export class AiUnavailableException extends ServiceUnavailableException {
     super({ code });
   }
 }
+
+export class AiProviderError extends Data.TaggedError('AiProviderError')<{
+  readonly cause: unknown;
+  readonly message: string;
+}> {}
+
+export class AiAnswerError extends Data.TaggedError('AiAnswerError')<{
+  readonly workflow: 'batch' | 'ideas' | 'week';
+}> {}
+
+export type AgentError = AiProviderError | AiUnavailableException;
 
 interface AnthropicLikeError {
   status?: number;
@@ -23,7 +35,7 @@ interface AnthropicLikeError {
  * whether it was a limit at all.
  */
 export function describeAiError(error: unknown): string {
-  const candidate = error as AnthropicLikeError;
+  const candidate = (error ?? {}) as AnthropicLikeError;
   const headers = candidate.headers;
   const read = (name: string): string | undefined =>
     headers instanceof Headers ? (headers.get(name) ?? undefined) : headers?.[name];
@@ -49,7 +61,7 @@ export function describeAiError(error: unknown): string {
 }
 
 export function translateAiError(error: unknown): Error {
-  const candidate = error as AnthropicLikeError;
+  const candidate = (error ?? {}) as AnthropicLikeError;
   const type = candidate.error?.error?.type;
 
   if (type === 'rate_limit_error' || candidate.status === 429) {

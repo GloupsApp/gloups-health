@@ -1,12 +1,23 @@
+import { AiProviderError, type AgentError } from '../src/ai/errors';
+import { Effect } from 'effect';
+import type {
+  Agent,
+  AgentAnswer,
+  AgentConversation,
+  AgentConversationEvent,
+  AgentRequest,
+} from '../src/ai/agent.service';
 import type { Estimation } from '@mioum/contracts';
 
 /**
  * Stands in for Claude Code in the end to end runs: the same three methods,
  * answering from a script rather than from a subprocess.
  */
-export class AgentStub {
+export class AgentStub implements Agent {
   calls = 0;
   failNext = false;
+  streamDelayMs = 0;
+  beforeConversation: Effect.Effect<void> = Effect.void;
   lastPrompt = '';
   lastImage: { base64: string; mediaType: string } | undefined = undefined;
   /** What the next estimation should return; the coach reads its own script. */
@@ -24,63 +35,75 @@ export class AgentStub {
     return true;
   }
 
-  async run<T>(request: {
-    text: string;
-    image?: { base64: string; mediaType: string };
-  }): Promise<{ parsed: T | null; model: string }> {
-    this.calls += 1;
-    this.lastPrompt = request.text;
-    this.lastImage = request.image;
+  run<T>(request: AgentRequest): Effect.Effect<AgentAnswer<T>, AgentError> {
+    return Effect.gen({ self: this }, function* () {
+      this.calls += 1;
+      this.lastPrompt = request.text;
+      this.lastImage = request.image;
 
-    if (this.failNext) {
-      this.failNext = false;
-      throw new Error('model_unavailable');
-    }
+      if (this.failNext) {
+        this.failNext = false;
+        return yield* new AiProviderError({ cause: undefined, message: 'model_unavailable' });
+      }
 
-    return { parsed: this.next as T, model: this.model };
+      return { parsed: this.next as T, model: this.model };
+    });
   }
 
-  async *stream<T>(request: { text: string }): AsyncGenerator<string, { parsed: T | null; model: string }> {
-    this.calls += 1;
-    this.lastPrompt = request.text;
+  stream<T, E = never, R = never>(
+    request: AgentRequest,
+    emit: (delta: string) => Effect.Effect<void, E, R>,
+  ): Effect.Effect<AgentAnswer<T>, AgentError | E, R> {
+    return Effect.gen({ self: this }, function* () {
+      this.calls += 1;
+      this.lastPrompt = request.text;
 
-    if (this.failNext) {
-      this.failNext = false;
-      throw new Error('model_unavailable');
-    }
+      if (this.failNext) {
+        this.failNext = false;
+        return yield* new AiProviderError({ cause: undefined, message: 'model_unavailable' });
+      }
 
-    const json = JSON.stringify(this.next);
-    for (let at = 0; at < json.length; at += 24) {
-      yield json.slice(at, at + 24);
-    }
-    return { parsed: this.next as T, model: this.model };
+      const json = JSON.stringify(this.next);
+      for (let at = 0; at < json.length; at += 24) {
+        if (at > 0 && this.streamDelayMs > 0) yield* Effect.sleep(this.streamDelayMs);
+        yield* emit(json.slice(at, at + 24));
+      }
+      return { parsed: this.next as T, model: this.model };
+    });
   }
 
   /**
    * The real SDK owns the tool loop, so the stub runs whichever tools the
    * test asked for and then answers, which is the shape the coach sees.
    */
-  async *converse(request: {
-    text: string;
-    tools: { name: string; handler: (input: unknown, extra: unknown) => Promise<unknown> }[];
-  }): AsyncGenerator<string | { tool: string }, { text: string; model: string }> {
-    this.calls += 1;
-    this.lastPrompt = request.text;
+  converse<E, R>(
+    request: AgentConversation,
+    emit: (event: AgentConversationEvent) => Effect.Effect<void, E, R>,
+  ): Effect.Effect<{ text: string; model: string }, AgentError | E, R> {
+    return Effect.gen({ self: this }, function* () {
+      this.calls += 1;
+      this.lastPrompt = request.text;
 
-    for (const call of this.toolCalls) {
-      const tool = request.tools.find((candidate) => candidate.name === call.name);
-      if (tool === undefined) continue;
-      yield { tool: call.name };
-      this.seen.push(call.name);
-      this.results.push(await tool.handler(call.input, undefined));
-    }
+      yield* this.beforeConversation;
+      for (const call of this.toolCalls) {
+        const tool = request.tools.find((candidate) => candidate.name === call.name);
+        if (tool === undefined) continue;
+        yield* emit({ tool: call.name });
+        this.seen.push(call.name);
+        this.results.push(
+          yield* tool
+            .handler(call.input)
+            .pipe(
+              Effect.mapError((cause) => new AiProviderError({ cause, message: 'Claude tool call failed' })),
+            ),
+        );
+      }
 
-    // Written in pieces, like the real one, so the caller is exercised as it
-    // will run.
-    for (let at = 0; at < this.reply.length; at += 12) {
-      yield this.reply.slice(at, at + 12);
-    }
+      for (let at = 0; at < this.reply.length; at += 12) {
+        yield* emit(this.reply.slice(at, at + 12));
+      }
 
-    return { text: this.reply, model: this.model };
+      return { text: this.reply, model: this.model };
+    });
   }
 }

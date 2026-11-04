@@ -90,8 +90,12 @@ describe('planned meals', () => {
       .set('authorization', `Bearer ${accessToken}`);
     const id = list.body.planned[0].id;
 
-    const eaten = await request(app.url).post(`/planned/${id}/eaten`).set('authorization', `Bearer ${accessToken}`);
+    const eat = () =>
+      request(app.url).post(`/planned/${id}/eaten`).set('authorization', `Bearer ${accessToken}`);
+    const [eaten, retry] = await Promise.all([eat(), eat()]);
     expect(eaten.status).toBe(201);
+    expect(retry.status).toBe(201);
+    expect(retry.body.id).toBe(eaten.body.id);
     expect(eaten.body.totalKcal).toBe(430);
 
     const day = await request(app.url).get(`/days/${today}`).set('authorization', `Bearer ${accessToken}`);

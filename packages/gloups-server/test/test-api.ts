@@ -3,28 +3,27 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent } from '../src/ai/agent.service';
 import { startApi } from '../src/app';
-import { ConfigService } from '../src/config';
+import { ConfigProvider } from 'effect';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error('Set TEST_DATABASE_URL to a disposable, migrated PostgreSQL database.');
 
 export type TestApi = Awaited<ReturnType<typeof startTestApi>>;
 
-export async function startTestApi(agent?: Agent) {
+export async function startTestApi(agent?: Agent, overrides: NodeJS.ProcessEnv = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'mioum-e2e-'));
-  const env: NodeJS.ProcessEnv = {
+  const env = {
     NODE_ENV: 'test',
+    ...overrides,
     DATABASE_URL: databaseUrl,
     JWT_SECRET: 'synthetic-test-secret',
     MIOUM_PHOTO_DIR: join(dir, 'photos'),
     MIOUM_CATALOG_DIR: join(dir, 'catalog'),
   };
-  const config = new ConfigService(env);
   try {
-    const api = await startApi(config, { port: 0, agent });
+    const api = await startApi(ConfigProvider.fromEnvRecord(env), { port: 0, agent });
     return {
       ...api,
-      config,
       env,
       async close(cleanup?: () => Promise<void>) {
         try {

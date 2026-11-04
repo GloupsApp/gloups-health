@@ -67,7 +67,6 @@ export class RateLimiter {
     headers: Record<string, string>,
     throttle: Throttle | undefined,
   ): void {
-    if (process.env.NODE_ENV === 'test') return;
     const now = Date.now();
     if (now >= this.sweepAt) {
       for (const [key, bucket] of this.buckets) {

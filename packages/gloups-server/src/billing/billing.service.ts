@@ -1,8 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { Effect } from 'effect';
+import { Effect, Redacted } from 'effect';
 import { z } from 'zod';
-import type { ConfigService } from '../config';
+import type { BillingConfig } from '../config';
 import type { Database } from '../db/database';
 import { subscription, user } from '../db/schema';
 import { BadRequestException, UnauthorizedException } from '../http/errors';
@@ -30,70 +30,72 @@ const REVOKING = new Set(['EXPIRATION', 'REFUND', 'SUBSCRIPTION_PAUSED']);
 export class BillingService {
   constructor(
     private readonly db: Database,
-    private readonly config: ConfigService,
+    private readonly config: BillingConfig,
   ) {}
 
-  async webhook(authorization: string | undefined, body: unknown): Promise<{ handled: boolean }> {
-    this.assertAuthentic(authorization);
+  webhook(authorization: string | undefined, body: unknown) {
+    return Effect.gen({ self: this }, function* () {
+      yield* this.assertAuthentic(authorization);
 
-    const parsed = eventSchema.safeParse(body);
-    if (!parsed.success) throw new BadRequestException('invalid_body');
+      const parsed = eventSchema.safeParse(body);
+      if (!parsed.success) return yield* Effect.fail(new BadRequestException('invalid_body'));
 
-    const {
-      type,
-      app_user_id: userId,
-      product_id: productId,
-      expiration_at_ms: expiresAtMs,
-    } = parsed.data.event;
+      const {
+        type,
+        app_user_id: userId,
+        product_id: productId,
+        expiration_at_ms: expiresAtMs,
+      } = parsed.data.event;
 
-    const account = await Effect.runPromise(
-      this.db.query.user.findFirst({
+      const account = yield* this.db.query.user.findFirst({
         where: { id: userId },
         columns: { id: true },
-      }),
-    );
-    // An event for someone we do not know is not an error on their side.
-    if (!account) return { handled: false };
+      });
+      // An event for someone we do not know is not an error on their side.
+      if (!account) return { handled: false };
 
-    if (ENTITLING.has(type)) {
-      await this.grant(userId, productId ?? 'unknown', expiresAtMs ?? null);
-      return { handled: true };
-    }
-
-    if (REVOKING.has(type)) {
-      await this.revoke(userId);
-      return { handled: true };
-    }
-
-    return { handled: false };
-  }
-
-  private assertAuthentic(authorization: string | undefined): void {
-    const expected = this.config.get('REVENUECAT_WEBHOOK_SECRET', '');
-
-    if (expected === '') {
-      // An unsigned webhook that grants paid tiers is an open door, so it is
-      // only tolerated outside production.
-      if (this.config.get('NODE_ENV') === 'production') {
-        throw new UnauthorizedException('webhook_secret_not_configured');
+      if (ENTITLING.has(type)) {
+        yield* this.grant(userId, productId ?? 'unknown', expiresAtMs ?? null);
+        return { handled: true };
       }
-      return;
-    }
 
-    const given = authorization ?? '';
-    const a = Buffer.from(given);
-    const b = Buffer.from(expected);
-    if (a.length !== b.length || !timingSafeEqual(a, b)) {
-      throw new UnauthorizedException('invalid_signature');
-    }
+      if (REVOKING.has(type)) {
+        yield* this.revoke(userId);
+        return { handled: true };
+      }
+
+      return { handled: false };
+    });
   }
 
-  private async grant(userId: string, productId: string, expiresAtMs: number | null): Promise<void> {
-    const expiresAt = expiresAtMs === null ? null : new Date(expiresAtMs);
+  private assertAuthentic(authorization: string | undefined) {
+    return Effect.gen({ self: this }, function* () {
+      const expected = Redacted.value(this.config.webhookSecret);
 
-    const values = { provider: 'revenuecat', status: productId, expiresAt };
-    await Effect.runPromise(
-      this.db.transaction((tx) =>
+      if (expected === '') {
+        // An unsigned webhook that grants paid tiers is an open door, so it is
+        // only tolerated outside production.
+        if (this.config.environment === 'production') {
+          return yield* Effect.fail(new UnauthorizedException('webhook_secret_not_configured'));
+        }
+        return;
+      }
+
+      const given = authorization ?? '';
+      const a = Buffer.from(given);
+      const b = Buffer.from(expected);
+      if (a.length !== b.length || !timingSafeEqual(a, b)) {
+        return yield* Effect.fail(new UnauthorizedException('invalid_signature'));
+      }
+    });
+  }
+
+  private grant(userId: string, productId: string, expiresAtMs: number | null) {
+    return Effect.gen({ self: this }, function* () {
+      const expiresAt = expiresAtMs === null ? null : new Date(expiresAtMs);
+
+      const values = { provider: 'revenuecat', status: productId, expiresAt };
+      yield* this.db.transaction((tx) =>
         Effect.gen(function* () {
           yield* tx.update(user).set({ tier: 'PAID' }).where(eq(user.id, userId));
           yield* tx
@@ -104,18 +106,16 @@ export class BillingService {
               set: values,
             });
         }),
-      ),
-    );
+      );
+    });
   }
 
-  private async revoke(userId: string): Promise<void> {
-    await Effect.runPromise(
-      this.db.transaction((tx) =>
-        Effect.gen(function* () {
-          yield* tx.update(user).set({ tier: 'FREE' }).where(eq(user.id, userId));
-          yield* tx.update(subscription).set({ status: 'expired' }).where(eq(subscription.userId, userId));
-        }),
-      ),
+  private revoke(userId: string) {
+    return this.db.transaction((tx) =>
+      Effect.gen(function* () {
+        yield* tx.update(user).set({ tier: 'FREE' }).where(eq(user.id, userId));
+        yield* tx.update(subscription).set({ status: 'expired' }).where(eq(subscription.userId, userId));
+      }),
     );
   }
 }

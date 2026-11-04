@@ -200,7 +200,7 @@ describe('photo analysis', () => {
         requireRow,
       ),
     );
-    const original = new PhotoStorageService(app.config).pathFor(meal.photos[0].key);
+    const original = new PhotoStorageService(app.env.MIOUM_PHOTO_DIR).pathFor(meal.photos[0].key);
     await sharp({ create: { width: 1024, height: 768, channels: 3, background: '#c86' } })
       .jpeg()
       .toFile(original);
@@ -311,4 +311,50 @@ describe('photo analysis', () => {
     expect(response.body.meal.totalKcal).toBe(566);
     expect(response.text).not.toContain('event:');
   });
+
+  it('finishes saving an admitted photo after the client disconnects', async () => {
+    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-photo-disconnect' });
+    const authorization = `Bearer ${signIn.body.accessToken}`;
+    const requestId = 'send-disconnected';
+    const shot = Buffer.from('g'.repeat(200)).toString('base64');
+    const payload = { requestId, image: shot };
+    const storedMeal = () => Effect.runPromise(db.query.meal.findFirst({ where: { requestId } }));
+    const controller = new AbortController();
+    claude.streamDelayMs = 20;
+
+    try {
+      const response = await fetch(`${app.url}/analysis/photo`, {
+        method: 'POST',
+        headers: { authorization, 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(3_000)]),
+      });
+      expect(response.status).toBe(200);
+      const reader = response.body?.getReader();
+      if (reader === undefined) throw new Error('Expected a streaming response');
+      const frame = await reader.read();
+      expect(new TextDecoder().decode(frame.value)).toContain('event: item');
+      controller.abort();
+      expect(await storedMeal()).toBeUndefined();
+
+      let saved = await storedMeal();
+      for (let attempt = 0; saved === undefined && attempt < 60; attempt += 1) {
+        await Bun.sleep(50);
+        saved = await storedMeal();
+      }
+      const { id } = requireRow(saved);
+      const calls = claude.calls;
+      const replay = await request(app.url)
+        .post('/analysis/photo-blocking')
+        .set('Authorization', authorization)
+        .send(payload)
+        .expect(201);
+
+      expect(replay.body.meal.id).toBe(id);
+      expect(claude.calls).toBe(calls);
+    } finally {
+      controller.abort();
+      claude.streamDelayMs = 0;
+    }
+  }, 8_000);
 });

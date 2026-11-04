@@ -13,7 +13,6 @@ import { eq } from 'drizzle-orm';
 import { meal as mealsTable, mealItem, mealPhoto } from '../src/db/schema';
 import { Data, Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { ConfigService } from '../src/config';
 import { parseArgs } from 'node:util';
 
 class MissingMergeTarget extends Data.TaggedError('MissingMergeTarget')<{ readonly message: string }> {}
@@ -146,4 +145,4 @@ async function main(db: Database): Promise<void> {
   );
 }
 
-void withDatabase(new ConfigService().getOrThrow('DATABASE_URL'), main);
+await withDatabase(main);

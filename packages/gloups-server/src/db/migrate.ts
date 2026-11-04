@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/effect-postgres/migrator';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { Data, Effect } from 'effect';
+import { databaseUrl } from '../config';
 import { Database, databaseLayer } from './database';
 
 const migrationsFolder = resolve(import.meta.dirname, '../../drizzle');
@@ -91,12 +92,12 @@ function applyMigrations(db: Database, adoptPrisma: boolean) {
   );
 }
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL is required');
-
 await Effect.runPromise(
-  Database.pipe(
-    Effect.flatMap((db) => applyMigrations(db, process.argv.includes('--adopt-prisma'))),
-    Effect.provide(databaseLayer(url)),
-  ),
+  Effect.gen(function* () {
+    const url = yield* databaseUrl;
+    yield* Database.pipe(
+      Effect.flatMap((db) => applyMigrations(db, process.argv.includes('--adopt-prisma'))),
+      Effect.provide(databaseLayer(url)),
+    );
+  }),
 );

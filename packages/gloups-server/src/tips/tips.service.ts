@@ -1,13 +1,6 @@
 import { Effect } from 'effect';
 import { BadRequestException, NotFoundException } from '../http/errors';
-import {
-  dayKey,
-  tipAnswerSchema,
-  type Meal,
-  type MealTip,
-  type TipAction,
-  type TipAnswer,
-} from '@mioum/contracts';
+import { dayKey, tipAnswerSchema, type MealTip, type TipAction, type TipAnswer } from '@mioum/contracts';
 import { z } from 'zod';
 import type { Agent } from '../ai/agent.service';
 import { DaysService } from '../days/days.service';
@@ -58,102 +51,100 @@ export class TipsService {
    * The model picks the gesture and says it; the figures are the server's, by
    * the same arithmetic that applies it, so the tap does what the chip said.
    */
-  async suggest(userId: string, mealId: string, now: Date = new Date()): Promise<MealTip[]> {
-    const [meal, profile] = await Promise.all([
-      Effect.runPromise(
-        Effect.map(
+  suggest(userId: string, mealId: string, now?: Date) {
+    return Effect.gen({ self: this }, function* () {
+      now ??= new Date();
+      const [meal, profile] = yield* Effect.all(
+        [
           this.db.query.meal.findFirst({
             where: { id: mealId, userId },
             with: { items: { orderBy: { position: 'asc' } } },
           }),
-          (row) => row ?? null,
-        ),
-      ),
-      Effect.runPromise(
-        Effect.map(
           this.db.query.profile.findFirst({ where: { userId }, columns: { goal: true, timeZone: true } }),
-          (row) => row ?? null,
-        ),
-      ),
-    ]);
-    if (!meal) throw new NotFoundException('meal_not_found');
-
-    // Fat the estimate only assumed is still being asked about: trimming it
-    // before the answer proposes to cut what may not be on the plate.
-    const lines = meal.items.filter((item) => !item.hidden);
-    if (meal.status !== 'ANALYZED' || lines.length === 0) return [];
-
-    const day = await this.days.getDay(
-      userId,
-      dayKey(meal.eatenAt, profile?.timeZone ?? 'Europe/Paris'),
-      now,
-    );
-    const answer = await this.agent.run<unknown>({
-      system: TIPS_SYSTEM_PROMPT,
-      effort: 'low',
-      text: buildTipsMessage({
-        goal: GOAL_LABEL[profile?.goal ?? 'MAINTAIN'] ?? 'maintenir son poids',
-        budgetKcal: day.budgetKcal,
-        consumedKcal: day.consumedKcal,
-        macros: [
-          { label: 'protéines', ...day.protein },
-          { label: 'glucides', ...day.carb },
-          { label: 'lipides', ...day.fat },
         ],
-        title: meal.title,
-        totalKcal: meal.totalKcal,
-        lines: lines.map((line) => ({
-          name: line.name,
-          quantity: line.quantity,
-          unit: line.unit,
-          kcal: line.kcal,
-          proteinG: line.proteinG,
-          alternatives: readAlternatives(line.alternatives),
-        })),
-      }),
-      schema: tipsJsonSchema(),
-      spend: { userId, purpose: 'tips' },
-    });
+        { concurrency: 'unbounded' },
+      );
+      if (!meal) return yield* Effect.fail(new NotFoundException('meal_not_found'));
 
-    const parsed = tipAnswerSchema.safeParse(answer.parsed);
-    if (!parsed.success) return [];
+      // Fat the estimate only assumed is still being asked about: trimming it
+      // before the answer proposes to cut what may not be on the plate.
+      const lines = meal.items.filter((item) => !item.hidden);
+      if (meal.status !== 'ANALYZED' || lines.length === 0) return [];
 
-    const tips: MealTip[] = [];
-    for (const tip of parsed.data.tips) {
-      const line = lines[tip.line - 1];
-      if (line === undefined || tips.some((kept) => kept.action.itemId === line.id)) continue;
-      const after = afterTip(line, tip, meal.items.length);
-      if (after === null) continue;
-
-      const deltaKcal = after.kcal - line.kcal;
-      const deltaProteinG = Math.round((after.proteinG - line.proteinG) * 10) / 10;
-      if (Math.abs(deltaKcal) < MIN_KCAL && Math.abs(deltaProteinG) < MIN_PROTEIN_G) continue;
-
-      tips.push({
-        text: tip.text,
-        action: {
-          kind: tip.kind,
-          itemId: line.id,
-          ...(tip.kind === 'resize' ? { quantity: tip.quantity } : {}),
-          ...(tip.kind === 'swap' ? { name: tip.name } : {}),
-        },
-        deltaKcal,
-        deltaProteinG,
+      const day = yield* this.days.getDay(
+        userId,
+        dayKey(meal.eatenAt, profile?.timeZone ?? 'Europe/Paris'),
+        now,
+      );
+      const answer = yield* this.agent.run<unknown>({
+        system: TIPS_SYSTEM_PROMPT,
+        effort: 'low',
+        text: buildTipsMessage({
+          goal: GOAL_LABEL[profile?.goal ?? 'MAINTAIN'] ?? 'maintenir son poids',
+          budgetKcal: day.budgetKcal,
+          consumedKcal: day.consumedKcal,
+          macros: [
+            { label: 'protéines', ...day.protein },
+            { label: 'glucides', ...day.carb },
+            { label: 'lipides', ...day.fat },
+          ],
+          title: meal.title,
+          totalKcal: meal.totalKcal,
+          lines: lines.map((line) => ({
+            name: line.name,
+            quantity: line.quantity,
+            unit: line.unit,
+            kcal: line.kcal,
+            proteinG: line.proteinG,
+            alternatives: readAlternatives(line.alternatives),
+          })),
+        }),
+        schema: tipsJsonSchema(),
+        spend: { userId, purpose: 'tips' },
       });
-    }
-    return tips;
+
+      const parsed = tipAnswerSchema.safeParse(answer.parsed);
+      if (!parsed.success) return [];
+
+      const tips: MealTip[] = [];
+      for (const tip of parsed.data.tips) {
+        const line = lines[tip.line - 1];
+        if (line === undefined || tips.some((kept) => kept.action.itemId === line.id)) continue;
+        const after = afterTip(line, tip, meal.items.length);
+        if (after === null) continue;
+
+        const deltaKcal = after.kcal - line.kcal;
+        const deltaProteinG = Math.round((after.proteinG - line.proteinG) * 10) / 10;
+        if (Math.abs(deltaKcal) < MIN_KCAL && Math.abs(deltaProteinG) < MIN_PROTEIN_G) continue;
+
+        tips.push({
+          text: tip.text,
+          action: {
+            kind: tip.kind,
+            itemId: line.id,
+            ...(tip.kind === 'resize' ? { quantity: tip.quantity } : {}),
+            ...(tip.kind === 'swap' ? { name: tip.name } : {}),
+          },
+          deltaKcal,
+          deltaProteinG,
+        });
+      }
+      return tips;
+    });
   }
 
   /** A proposal taken is a choice, not a correction: the estimate learns nothing from it. */
-  async apply(userId: string, mealId: string, action: TipAction): Promise<Meal> {
-    if (action.kind === 'remove') return this.meals.removeItem(userId, mealId, action.itemId, false);
-    if (action.kind === 'resize' && action.quantity !== undefined) {
-      return this.meals.resize(userId, mealId, action.itemId, action.quantity, undefined, false);
-    }
-    if (action.kind === 'swap' && action.name !== undefined) {
-      return this.meals.swapItem(userId, mealId, action.itemId, action.name, false);
-    }
-    throw new BadRequestException('invalid_action');
+  apply(userId: string, mealId: string, action: TipAction) {
+    return Effect.suspend(() => {
+      if (action.kind === 'remove') return this.meals.removeItem(userId, mealId, action.itemId, false);
+      if (action.kind === 'resize' && action.quantity !== undefined) {
+        return this.meals.resize(userId, mealId, action.itemId, action.quantity, undefined, false);
+      }
+      if (action.kind === 'swap' && action.name !== undefined) {
+        return this.meals.swapItem(userId, mealId, action.itemId, action.name, false);
+      }
+      return Effect.fail(new BadRequestException('invalid_action'));
+    });
   }
 }
 

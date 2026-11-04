@@ -1,4 +1,4 @@
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, type Scope } from 'effect';
 import { HttpRouter, HttpServerError, HttpServerResponse } from 'effect/http';
 import type { AdaptService } from '../objective/adapt.service';
 import { registerObjectiveRoutes } from '../objective/objective.routes';
@@ -71,8 +71,12 @@ export interface ApiServices {
   readonly week: WeekService;
 }
 
-export function apiRoutes(services: ApiServices): Layer.Layer<never, never, HttpRouter.HttpRouter> {
-  const { registrar, routes } = routeRegistrar(services.auth);
+export function apiRoutes(
+  services: ApiServices,
+  producerScope: Scope.Scope,
+  throttleRequests: boolean,
+): Layer.Layer<never, never, HttpRouter.HttpRouter> {
+  const { registrar, routes } = routeRegistrar(services.auth, producerScope, throttleRequests);
   registerAnalysisRoutes(registrar, services.analysis);
   registerAuthRoutes(registrar, services.auth);
   registerBatchRoutes(registrar, services.batch);

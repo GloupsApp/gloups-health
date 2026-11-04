@@ -1,4 +1,17 @@
-import type { Logger } from '../logger';
+import { Cause, Context, Deferred, Effect, Queue, Scope, Stream } from 'effect';
+import { HttpServerResponse } from 'effect/http';
+
+export class EventProducerScope extends Context.Service<EventProducerScope, Scope.Scope>()(
+  'mioum/EventProducerScope',
+) {}
+
+type Send = (frame: string) => Effect.Effect<void>;
+
+interface EventStreamOptions {
+  readonly preflight?: 'forward' | 'skip';
+  readonly heartbeat?: string;
+  readonly onError?: (error: unknown) => string;
+}
 
 const encoder = new TextEncoder();
 
@@ -10,84 +23,71 @@ export function typedEvent(value: { type: string }): string {
   return event(value.type, value);
 }
 
-interface EventStreamOptions<Value, Done> {
-  readonly event: (value: Value) => string;
-  readonly done?: (value: Done) => string;
-  readonly first?: IteratorResult<Value, Done>;
-  readonly heartbeat?: string;
-  readonly onError?: (error: unknown) => string;
-}
+export function eventStream<E>(
+  run: (send: Send) => Effect.Effect<void, E>,
+  options: EventStreamOptions = {},
+): Effect.Effect<HttpServerResponse.HttpServerResponse, E, Scope.Scope | EventProducerScope> {
+  return Effect.gen(function* () {
+    const producerScope = yield* EventProducerScope;
+    const queue = yield* Queue.bounded<string, Cause.Done>(16);
+    const ready = yield* Deferred.make<void, E>();
+    const disconnected = yield* Deferred.make<void>();
+    yield* Effect.addFinalizer(() => Deferred.succeed(disconnected, undefined).pipe(Effect.asVoid));
 
-export function eventStream<Value, Done>(
-  run: AsyncIterator<Value, Done, void>,
-  options: EventStreamOptions<Value, Done>,
-): Response {
-  let first = options.first;
-  let heartbeat: ReturnType<typeof setInterval> | undefined;
-  let closed = false;
+    const offer: Send = (frame) =>
+      Effect.gen(function* () {
+        if (yield* Deferred.isDone(disconnected)) return;
+        yield* Queue.offer(queue, frame).pipe(Effect.raceFirst(Deferred.await(disconnected)));
+      });
 
-  function stop() {
-    closed = true;
-    clearInterval(heartbeat);
-  }
-
-  function release() {
-    void run.return?.().catch(() => {});
-  }
-
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      if (options.heartbeat === undefined) return;
-      const pulse = encoder.encode(`: ${options.heartbeat}\n\n`);
-      heartbeat = setInterval(() => {
-        if (!closed && (controller.desiredSize ?? 0) > 0) controller.enqueue(pulse);
-      }, 15_000);
-    },
-    async pull(controller) {
-      try {
-        const step = first ?? (await run.next());
-        first = undefined;
-        if (closed) return;
-        if (!step.done) {
-          controller.enqueue(encoder.encode(options.event(step.value)));
+    const send: Send = (frame) =>
+      Effect.gen(function* () {
+        if (options.preflight !== undefined && !(yield* Deferred.isDone(ready))) {
+          if (options.preflight === 'forward') yield* offer(frame);
+          yield* Deferred.succeed(ready, undefined);
           return;
         }
-        if (options.done) controller.enqueue(encoder.encode(options.done(step.value)));
-      } catch (error) {
-        if (closed) return;
-        const code = options.onError?.(error) ?? 'stream_failed';
-        controller.enqueue(encoder.encode(event('error', { code })));
-        release();
-      }
-      stop();
-      controller.close();
-    },
-    cancel() {
-      stop();
-      release();
-    },
-  });
 
-  return new Response(body, {
-    headers: {
-      'content-type': 'text/event-stream',
-      'cache-control': 'no-cache, no-transform',
-      connection: 'keep-alive',
-    },
-  });
-}
+        yield* offer(frame);
+      });
 
-export async function preflightEvents(
-  run: AsyncGenerator<{ type: string }>,
-  logger: Logger,
-): Promise<Response> {
-  await run.next();
-  return eventStream(run, {
-    event: typedEvent,
-    heartbeat: 'still cooking',
-    onError(error) {
-      logger.error(`Stream failed: ${String(error)}`);
-      return 'stream_failed';
-    },
+    const producer = Effect.suspend(() => run(send)).pipe(
+      Effect.tap(() => Deferred.succeed(ready, undefined)),
+      Effect.catchCause((cause) =>
+        Effect.gen(function* () {
+          if (options.preflight !== undefined && !(yield* Deferred.isDone(ready))) {
+            yield* Deferred.failCause(ready, cause);
+            return;
+          }
+          if (Cause.hasInterruptsOnly(cause)) return;
+          yield* Effect.logError('Event stream failed');
+          yield* offer(event('error', { code: options.onError?.(Cause.squash(cause)) ?? 'stream_failed' }));
+        }),
+      ),
+      Effect.ensuring(Queue.end(queue)),
+    );
+
+    // Finish admitted work after a client leaves, within the server's lifetime.
+    yield* Effect.forkIn(producer, producerScope);
+    if (options.preflight !== undefined) yield* Deferred.await(ready);
+
+    const frames = Stream.fromQueue(queue);
+    const body =
+      options.heartbeat === undefined
+        ? frames
+        : Stream.mergeLeft(
+            frames,
+            Stream.tick('15 seconds').pipe(
+              Stream.drop(1),
+              Stream.map(() => `: ${options.heartbeat}\n\n`),
+            ),
+          );
+    return HttpServerResponse.stream(Stream.map(body, (frame) => encoder.encode(frame)), {
+      headers: {
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-cache, no-transform',
+        connection: 'keep-alive',
+      },
+    });
   });
 }

@@ -29,43 +29,36 @@ function atMinutes(day: Date, minutes: number): Date {
  * disagreement moves the meal, to the hour this person usually keeps for it or
  * to a sensible one. Only ever earlier: nothing gets moved into the future.
  */
-export async function placeInSlot(
+export const placeInSlot = Effect.fn('placeInSlot')(function* (
   db: Database,
   userId: string,
   mealType: MealType,
   loggedAt: Date,
-): Promise<Date> {
+) {
   // A snack has no hour of its own: it happened when it was noted.
   if (mealType === 'snack') return loggedAt;
 
   const dayStart = atMinutes(loggedAt, 0);
   const row = mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER';
 
-  const today = await Effect.runPromise(
-    Effect.map(
-      db.query.meal.findFirst({
-        where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { gte: dayStart, lte: loggedAt } },
-        orderBy: { eatenAt: 'asc' },
-        columns: { eatenAt: true },
-      }),
-      (row) => row ?? null,
-    ),
-  );
-  if (today !== null) return today.eatenAt;
+  const today = yield* db.query.meal.findFirst({
+    where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { gte: dayStart, lte: loggedAt } },
+    orderBy: { eatenAt: 'asc' },
+    columns: { eatenAt: true },
+  });
+  if (today !== undefined) return today.eatenAt;
 
   // The clock agrees with the moment, so it was eaten about now: a dinner
   // noted at half past eight was eaten at half past eight, not at the hour
   // dinners usually start.
   if (mealTypeForHour(loggedAt.getHours()) === mealType) return loggedAt;
 
-  const before = await Effect.runPromise(
-    db.query.meal.findMany({
-      where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { lt: dayStart } },
-      orderBy: { eatenAt: 'desc' },
-      limit: LEARN_FROM,
-      columns: { eatenAt: true },
-    }),
-  );
+  const before = yield* db.query.meal.findMany({
+    where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { lt: dayStart } },
+    orderBy: { eatenAt: 'desc' },
+    limit: LEARN_FROM,
+    columns: { eatenAt: true },
+  });
 
   const minutes =
     before.length >= 3
@@ -74,7 +67,7 @@ export async function placeInSlot(
 
   const placed = atMinutes(loggedAt, minutes);
   return placed < loggedAt ? placed : loggedAt;
-}
+});
 
 function median(values: number[]): number {
   const sorted = values.slice().sort((a, b) => a - b);

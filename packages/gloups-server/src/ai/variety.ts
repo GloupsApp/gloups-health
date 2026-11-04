@@ -39,28 +39,27 @@ const BASES = [
 ];
 
 /** The dishes eaten or planned lately, the latest first: what not to serve again. */
-export async function recentTitles(db: Database, userId: string, now: Date): Promise<string[]> {
+export const recentTitles = Effect.fnUntraced(function* (db: Database, userId: string, now: Date) {
   const since = new Date(now.getTime() - RECENT_DAYS * DAY_MS);
-  const [eaten, planned] = await Promise.all([
-    Effect.runPromise(
+  const [eaten, planned] = yield* Effect.all(
+    [
       db.query.meal.findMany({
         where: { userId, status: 'ANALYZED', eatenAt: { gte: since } },
         orderBy: { eatenAt: 'desc' },
         limit: 40,
         columns: { title: true },
       }),
-    ),
-    Effect.runPromise(
       db.query.plannedMeal.findMany({
         where: { userId, date: { gte: since, lte: new Date(now.getTime() + AHEAD_DAYS * DAY_MS) } },
         orderBy: { createdAt: 'desc' },
         limit: 40,
         columns: { title: true },
       }),
-    ),
-  ]);
+    ],
+    { concurrency: 'unbounded' },
+  );
   return [...new Set([...planned, ...eaten].map((row) => row.title))].slice(0, MAX_TITLES);
-}
+});
 
 /**
  * One direction drawn at random, a cuisine or an ingredient: left alone, the

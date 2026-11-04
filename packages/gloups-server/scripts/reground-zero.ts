@@ -10,7 +10,6 @@ import { eq } from 'drizzle-orm';
 import { meal, mealItem } from '../src/db/schema';
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { ConfigService } from '../src/config';
 import { search } from '../src/analysis/ciqual';
 
 const apply = process.argv.includes('--apply');
@@ -83,4 +82,4 @@ async function main(db: Database): Promise<void> {
   console.log(`${mended} lignes ${apply ? 'réparées' : 'à réparer, relance avec --apply'}.`);
 }
 
-void withDatabase(new ConfigService().getOrThrow('DATABASE_URL'), main);
+await withDatabase(main);

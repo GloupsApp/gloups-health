@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { BadRequestException, NotFoundException } from '../http/errors';
 import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -64,36 +65,41 @@ export function registerMealsRoutes(
   meals: MealsService,
   photos: PhotoStorageService,
 ): void {
-  async function send(
+  const send = Effect.fn('sendMealPhoto')(function* (
     userId: string,
     mealId: string,
     photoId: string | undefined,
     width: string | undefined,
-  ): Promise<ReturnType<typeof streamFile>> {
-    if (width !== undefined && !THUMBNAIL_WIDTHS.includes(width))
-      throw new BadRequestException('invalid_width');
-    const key = await meals.photoKey(userId, mealId, photoId);
-    if (key === null) throw new NotFoundException('no_photo');
+  ) {
+    if (width !== undefined && !THUMBNAIL_WIDTHS.includes(width)) {
+      return yield* Effect.fail(new BadRequestException('invalid_width'));
+    }
+    const key = yield* meals.photoKey(userId, mealId, photoId);
+    if (key === null) return yield* Effect.fail(new NotFoundException('no_photo'));
 
     const original = photos.pathFor(key);
     const path = width === undefined ? original : `${original}.w${width}.jpg`;
-    try {
-      await stat(path);
-    } catch {
-      if (path === original) throw new NotFoundException('photo_missing');
+    const exists = yield* Effect.tryPromise(() => stat(path)).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+    if (!exists) {
+      if (path === original) return yield* Effect.fail(new NotFoundException('photo_missing'));
       // Written aside and moved, so a reader never opens a half-written copy.
       const part = `${path}.${randomBytes(4).toString('hex')}.part`;
-      try {
-        await sharp(original)
-          .rotate()
-          .resize({ width: Number(width), withoutEnlargement: true })
-          .jpeg({ quality: 80, mozjpeg: true })
-          .toFile(part);
-        await rename(part, path);
-      } catch {
-        await rm(part, { force: true });
-        throw new NotFoundException('photo_missing');
-      }
+      yield* Effect.tryPromise({
+        try: async () => {
+          await sharp(original)
+            .rotate()
+            .resize({ width: Number(width), withoutEnlargement: true })
+            .jpeg({ quality: 80, mozjpeg: true })
+            .toFile(part);
+          await rename(part, path);
+        },
+        catch: () => new NotFoundException('photo_missing'),
+      }).pipe(
+        Effect.tapError(() => Effect.tryPromise(() => rm(part, { force: true })).pipe(Effect.ignore)),
+      );
     }
 
     return streamFile(createReadStream(path), {
@@ -101,7 +107,7 @@ export function registerMealsRoutes(
       'cache-control':
         width === undefined ? 'private, max-age=86400' : 'private, max-age=31536000, immutable',
     });
-  }
+  });
 
   routes.authenticated('GET', '/meals/frequent', ({ userId }) => {
     return meals.frequent(userId);
@@ -112,7 +118,7 @@ export function registerMealsRoutes(
     '/meals',
     ({ userId, body }) => {
       const parsed = createSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.create(userId, parsed.data);
     },
     { body: true },
@@ -165,7 +171,7 @@ export function registerMealsRoutes(
     ({ userId, param, body }) => {
       const id = param('id');
       const parsed = patchSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.update(userId, id, parsed.data);
     },
     { body: true },
@@ -174,9 +180,9 @@ export function registerMealsRoutes(
   routes.authenticated(
     'DELETE',
     '/meals/:id',
-    async ({ userId, param }) => {
+    ({ userId, param }) => {
       const id = param('id');
-      await meals.remove(userId, id);
+      return meals.remove(userId, id);
     },
     { status: 204 },
   );
@@ -188,7 +194,7 @@ export function registerMealsRoutes(
       const id = param('id');
       const itemId = param('itemId');
       const parsed = swapSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.swapItem(userId, id, itemId, parsed.data.name);
     },
     { body: true },
@@ -207,7 +213,7 @@ export function registerMealsRoutes(
       const id = param('id');
       const itemId = param('itemId');
       const parsed = resizeSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.resize(userId, id, itemId, parsed.data.quantity, parsed.data.unit);
     },
     { body: true },
@@ -219,7 +225,7 @@ export function registerMealsRoutes(
     ({ userId, param, body }) => {
       const id = param('id');
       const parsed = addItemsSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.addItems(userId, id, parsed.data);
     },
     { body: true },
@@ -237,7 +243,7 @@ export function registerMealsRoutes(
     ({ userId, param, body }) => {
       const id = param('id');
       const parsed = scaleSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.rescale(userId, id, parsed.data.size);
     },
     { body: true },
@@ -249,7 +255,7 @@ export function registerMealsRoutes(
     ({ userId, param, body }) => {
       const id = param('id');
       const parsed = cookingSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.confirmCooking(userId, id, parsed.data.fat);
     },
     { body: true },
@@ -261,7 +267,7 @@ export function registerMealsRoutes(
     ({ userId, param, body }) => {
       const id = param('id');
       const parsed = eatenSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.setEatenShare(userId, id, parsed.data.share);
     },
     { body: true },
@@ -273,7 +279,7 @@ export function registerMealsRoutes(
     ({ userId, param, body }) => {
       const id = param('id');
       const parsed = splitSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.split(userId, id, parsed.data.itemIds);
     },
     { body: true },
@@ -285,7 +291,7 @@ export function registerMealsRoutes(
     ({ userId, param, body }) => {
       const id = param('id');
       const parsed = correctSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return meals.correct(userId, id, parsed.data.text);
     },
     { body: true },

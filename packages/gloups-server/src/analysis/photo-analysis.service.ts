@@ -1,28 +1,33 @@
+import { Effect, Result } from 'effect';
 import { Logger } from '../logger';
 import { createHash } from 'node:crypto';
-import { type Estimation, type EstimationItem, type Meal } from '@mioum/contracts';
+import type { Estimation, EstimationItem, Meal } from '@mioum/contracts';
 import type { Database } from '../db/database';
 import { readCachedEstimation, writeCachedEstimation } from './cache';
 import type { Agent } from '../ai/agent.service';
-import { photoEstimationItemSchema, photoEstimationJsonSchema, photoEstimationSchema } from './schema';
+import {
+  UnparseableEstimation,
+  photoEstimationItemSchema,
+  photoEstimationJsonSchema,
+  photoEstimationSchema,
+} from './schema';
 import { HouseFullException, QuotaService, type QuotaState } from '../quota/quota.service';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from './photo-prompt';
 import { IncrementalItemParser } from './item-stream';
-import { alreadyLogged, persistEstimation, type PersistResult } from './persist';
-import { personalContext } from './context';
+import { alreadyLogged, persistEstimation } from './persist';
+import { personalContext, type PersonalContext } from './context';
 import { CIQUAL_TOOL, ground, groundItem } from './ciqual';
 import { PhotoStorageService } from './photo-storage.service';
 import { localMoment } from './clock';
 
-export type AnalysisEvent =
-  | { type: 'item'; item: EstimationItem }
-  | {
-      type: 'done';
-      meal: Meal;
-      quota: QuotaState;
-      cached: boolean;
-    }
-  | { type: 'error'; code: string };
+interface AnalysisItem {
+  type: 'item';
+  item: EstimationItem;
+}
+
+type AnalysisResult =
+  | { type: 'done'; meal: Meal; quota: QuotaState; cached: boolean }
+  | { type: 'error'; code: 'quota_exhausted' | 'unavailable' | 'analysis_failed' | 'no_food' };
 
 export interface AnalysePhotoInput {
   userId: string;
@@ -46,169 +51,166 @@ export class PhotoAnalysisService {
     private readonly photos: PhotoStorageService,
   ) {}
 
-  async *analyse(input: AnalysePhotoInput): AsyncGenerator<AnalysisEvent> {
-    // A phone whose answer was lost sends the same photo again, and the model
-    // was already paid to read it. The estimation cache is only written once
-    // an answer lands, so replays that left before it did find nothing there:
-    // the name of the send is what stops one lost answer costing six.
-    const logged = await alreadyLogged(this.db, input.userId, input.requestId);
-    if (logged !== null) {
-      yield { type: 'done', meal: logged, quota: await this.quota.peek(input.userId), cached: true };
-      return;
-    }
-
-    const hash = createHash('sha256')
-      .update(input.image)
-      .update(
-        JSON.stringify([
-          input.note ?? '',
-          input.depth?.distanceCm ?? null,
-          input.depth?.frameWidthCm ?? null,
-        ]),
-      )
-      .digest('hex');
-    // Read alongside the cache: a new photo, which is nearly every photo, misses it.
-    const [cached, context] = await Promise.all([
-      readCachedEstimation(this.db, hash),
-      personalContext(this.db, input.userId),
-    ]);
-
-    if (cached !== null && !cached.estimation.notFood) {
-      for (const item of cached.estimation.items) {
-        yield { type: 'item', item };
+  analyse = Effect.fn('PhotoAnalysisService.analyse')(
+    { self: this },
+    function* (
+      this: PhotoAnalysisService,
+      input: AnalysePhotoInput,
+      emit: (event: AnalysisItem) => Effect.Effect<void>,
+    ) {
+      // A phone whose answer was lost sends the same photo again, and the model
+      // was already paid to read it. The name of the send survives a lost answer.
+      const logged = yield* alreadyLogged(this.db, input.userId, input.requestId);
+      if (logged !== null) {
+        const quota = yield* this.quota.peek(input.userId);
+        return { type: 'done', meal: logged, quota, cached: true } satisfies AnalysisResult;
       }
-      const saved = await this.persist(input, cached.estimation, cached.model);
-      yield {
+
+      const hash = createHash('sha256')
+        .update(input.image)
+        .update(
+          JSON.stringify([
+            input.note ?? '',
+            input.depth?.distanceCm ?? null,
+            input.depth?.frameWidthCm ?? null,
+          ]),
+        )
+        .digest('hex');
+      // Read alongside the cache: a new photo, which is nearly every photo, misses it.
+      const [cached, context] = yield* Effect.all(
+        [readCachedEstimation(this.db, hash), personalContext(this.db, input.userId)],
+        { concurrency: 'unbounded' },
+      );
+
+      if (cached !== null && !cached.estimation.notFood) {
+        for (const item of cached.estimation.items) {
+          yield* emit({ type: 'item', item });
+        }
+        const saved = yield* this.persist(input, cached.estimation, cached.model);
+        const quota = yield* this.quota.peek(input.userId);
+        return { type: 'done', ...saved, quota, cached: true } satisfies AnalysisResult;
+      }
+
+      const reservedAt = new Date();
+      const reservation = yield* Effect.result(this.quota.consume(input.userId, reservedAt));
+      if (Result.isFailure(reservation)) {
+        // The day's ceiling for everyone reads as a busy server.
+        return {
+          type: 'error',
+          code: reservation.failure instanceof HouseFullException ? 'unavailable' : 'quota_exhausted',
+        } satisfies AnalysisResult;
+      }
+
+      const quota = reservation.success;
+      const release = quota.limit === null ? Effect.void : this.quota.release(input.userId, reservedAt);
+      const answer = yield* this.streamEstimation(input, context, emit).pipe(
+        Effect.onError(() => release.pipe(Effect.orDie)),
+        Effect.result,
+      );
+      if (Result.isFailure(answer)) {
+        yield* this.logger.error(`Photo analysis failed: ${String(answer.failure)}`);
+        return { type: 'error', code: 'analysis_failed' } satisfies AnalysisResult;
+      }
+
+      const { estimation, model } = answer.success;
+      if (estimation.notFood) {
+        yield* release;
+        return { type: 'error', code: 'no_food' } satisfies AnalysisResult;
+      }
+
+      const [, saved] = yield* Effect.all(
+        [
+          writeCachedEstimation(this.db, hash, estimation, model),
+          this.persist(input, estimation, model),
+        ],
+        { concurrency: 'unbounded' },
+      );
+      return {
         type: 'done',
         ...saved,
-        quota: await this.quota.peek(input.userId),
-        cached: true,
-      };
-      return;
-    }
-
-    let answered = 'unknown';
-    let quota: QuotaState;
-    try {
-      quota = await this.quota.consume(input.userId);
-    } catch (error) {
-      // The day's ceiling for everyone is not the same news as a spent
-      // personal quota: nobody can buy their way past it, so it reads as the
-      // server being busy rather than as an offer.
-      yield {
-        type: 'error',
-        code: error instanceof HouseFullException ? 'unavailable' : 'quota_exhausted',
-      };
-      return;
-    }
-
-    let estimation: Estimation;
-    try {
-      estimation = yield* this.streamEstimation(input, context, (model) => {
-        answered = model;
-      });
-    } catch (error) {
-      await this.quota.release(input.userId);
-      this.logger.error(`Photo analysis failed: ${String(error)}`);
-      yield { type: 'error', code: 'analysis_failed' };
-      return;
-    }
-
-    // A table with no food on it is not a meal at zero calories, and it should
-    // not cost an analysis either: the screen already promises as much.
-    if (estimation.notFood) {
-      await this.quota.release(input.userId);
-      yield { type: 'error', code: 'no_food' };
-      return;
-    }
-
-    const [, saved] = await Promise.all([
-      writeCachedEstimation(this.db, hash, estimation, answered),
-      this.persist(input, estimation, answered),
-    ]);
-
-    yield { type: 'done', ...saved, quota, cached: false };
-  }
+        quota,
+        cached: false,
+      } satisfies AnalysisResult;
+    },
+  );
 
   /**
    * Yields each food the moment the model finishes writing it, so the waiting
    * screen fills in as the answer arrives. The partial items are for display
    * only: the meal that gets stored comes from the final parse.
    */
-  private async *streamEstimation(
-    input: AnalysePhotoInput,
-    context: Awaited<ReturnType<typeof personalContext>>,
-    onModel: (model: string) => void,
-  ): AsyncGenerator<AnalysisEvent, Estimation> {
-    const parser = new IncrementalItemParser();
-    if (input.depth !== undefined) {
-      this.logger.log(
-        `depth: ${input.depth.distanceCm.toFixed(1)} cm away, frame ${input.depth.frameWidthCm.toFixed(1)} cm wide`,
+  private streamEstimation = Effect.fn('PhotoAnalysisService.streamEstimation')(
+    { self: this },
+    function* (
+      this: PhotoAnalysisService,
+      input: AnalysePhotoInput,
+      context: PersonalContext,
+      emit: (event: AnalysisItem) => Effect.Effect<void>,
+    ) {
+      const parser = new IncrementalItemParser();
+      if (input.depth !== undefined) {
+        yield* this.logger.log(
+          `depth: ${input.depth.distanceCm.toFixed(1)} cm away, frame ${input.depth.frameWidthCm.toFixed(1)} cm wide`,
+        );
+      }
+
+      const answer = yield* this.agent.stream<unknown, never, never>(
+        {
+          system: PHOTO_SYSTEM_PROMPT,
+          text: buildPhotoMessage({
+            eatenAtLabel: localMoment(input.eatenAt),
+            note: input.note,
+            depth: input.depth,
+            recentCorrections: context.corrections,
+            habits: context.habits,
+            portions: context.portions,
+          }),
+          image: { base64: input.image.toString('base64'), mediaType: input.mediaType },
+          schema: photoEstimationJsonSchema(),
+          tools: [CIQUAL_TOOL],
+          effort: 'medium',
+          spend: { userId: input.userId, purpose: 'photo' },
+        },
+        (delta) =>
+          Effect.gen(function* () {
+            for (const candidate of parser.push(delta)) {
+              const parsed = photoEstimationItemSchema.safeParse(candidate);
+              if (parsed.success) yield* emit({ type: 'item', item: groundItem(parsed.data) });
+            }
+          }),
       );
-    }
 
-    const answer = yield* pipe(
-      this.agent.stream<unknown>({
-        system: PHOTO_SYSTEM_PROMPT,
-        text: buildPhotoMessage({
-          eatenAtLabel: localMoment(input.eatenAt),
-          note: input.note,
-          depth: input.depth,
-          recentCorrections: context.corrections,
-          habits: context.habits,
-          portions: context.portions,
-        }),
-        image: { base64: input.image.toString('base64'), mediaType: input.mediaType },
-        schema: photoEstimationJsonSchema(),
-        tools: [CIQUAL_TOOL],
-        effort: 'medium',
-        spend: { userId: input.userId, purpose: 'photo' },
-      }),
-      function* (delta) {
-        for (const candidate of parser.push(delta)) {
-          const parsed = photoEstimationItemSchema.safeParse(candidate);
-          if (parsed.success) yield { type: 'item' as const, item: groundItem(parsed.data) };
-        }
-      },
-    );
+      const estimation = photoEstimationSchema.safeParse(answer.parsed);
+      if (!estimation.success)
+        return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
+      return { estimation: ground(estimation.data), model: answer.model };
+    },
+  );
 
-    onModel(answer.model);
-
-    const estimation = photoEstimationSchema.safeParse(answer.parsed);
-    if (!estimation.success) throw new Error('estimation_unparseable');
-    return ground(estimation.data);
-  }
-
-  private async persist(
-    input: AnalysePhotoInput,
-    estimation: Estimation,
-    model: string | null,
-  ): Promise<PersistResult> {
-    const photoKey = await this.photos.save(input.userId, input.image);
-    return persistEstimation(this.db, {
-      model,
-      userId: input.userId,
-      eatenAt: input.eatenAt,
-      source: 'PHOTO',
-      photoKey,
-      estimation,
-      requestId: input.requestId,
-    });
-  }
-}
-
-/**
- * Reads a stream of deltas, turning each into whatever the caller wants to
- * emit, and hands back what the stream returned once it is done.
- */
-async function* pipe<Out, Ret>(
-  source: AsyncGenerator<string, Ret>,
-  each: (delta: string) => Generator<Out>,
-): AsyncGenerator<Out, Ret> {
-  let step = await source.next();
-  while (step.done !== true) {
-    yield* each(step.value);
-    step = await source.next();
-  }
-  return step.value;
+  private persist = Effect.fn('PhotoAnalysisService.persist')(
+    { self: this },
+    function* (
+      this: PhotoAnalysisService,
+      input: AnalysePhotoInput,
+      estimation: Estimation,
+      model: string,
+    ) {
+      const photoKey = yield* this.photos.save(input.userId, input.image);
+      const removePhoto = this.photos.remove(photoKey);
+      const saved = yield* persistEstimation(this.db, {
+        model,
+        userId: input.userId,
+        eatenAt: input.eatenAt,
+        source: 'PHOTO',
+        photoKey,
+        estimation,
+        requestId: input.requestId,
+      }).pipe(Effect.tapError(() => removePhoto));
+      if (!saved.photoStored) {
+        yield* removePhoto;
+      }
+      return { meal: saved.meal };
+    },
+    Effect.uninterruptible,
+  );
 }

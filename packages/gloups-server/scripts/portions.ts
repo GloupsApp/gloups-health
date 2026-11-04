@@ -7,7 +7,6 @@
  */
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { ConfigService } from '../src/config';
 import { learnedPortions } from '../src/analysis/portions';
 
 function percent(value: number): string {
@@ -68,4 +67,4 @@ async function main(db: Database): Promise<void> {
   }
 }
 
-void withDatabase(new ConfigService().getOrThrow('DATABASE_URL'), main);
+await withDatabase(main);

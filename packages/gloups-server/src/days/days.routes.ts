@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { BadRequestException } from '../http/errors';
 import type { DaysService } from './days.service';
 import { hungerLevelSchema, isoDateSchema } from '@mioum/contracts';
@@ -17,11 +18,12 @@ export function registerDaysRoutes(routes: RouteRegistrar, days: DaysService): v
   routes.authenticated(
     'POST',
     '/days/hunger',
-    async ({ userId, body }) => {
-      const parsed = hungerSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
-      await days.setHunger(userId, parsed.data.level);
-    },
+    ({ userId, body }) =>
+      Effect.gen(function* () {
+        const parsed = hungerSchema.safeParse(body);
+        if (!parsed.success) return yield* Effect.fail(new BadRequestException('invalid_body'));
+        yield* days.setHunger(userId, parsed.data.level);
+      }),
     { body: true, status: 204 },
   );
 
@@ -29,13 +31,14 @@ export function registerDaysRoutes(routes: RouteRegistrar, days: DaysService): v
   routes.authenticated(
     'POST',
     '/days/:date/fasted',
-    async ({ userId, param, body }) => {
-      const date = param('date');
-      const parsed = fastedSchema.safeParse(body);
-      if (!isoDateSchema.safeParse(date).success || !parsed.success)
-        throw new BadRequestException('invalid_body');
-      await days.setFasted(userId, date, parsed.data.mealType, parsed.data.fasted);
-    },
+    ({ userId, param, body }) =>
+      Effect.gen(function* () {
+        const date = param('date');
+        const parsed = fastedSchema.safeParse(body);
+        if (!isoDateSchema.safeParse(date).success || !parsed.success)
+          return yield* Effect.fail(new BadRequestException('invalid_body'));
+        yield* days.setFasted(userId, date, parsed.data.mealType, parsed.data.fasted);
+      }),
     { body: true, status: 204 },
   );
 
@@ -49,7 +52,7 @@ export function registerDaysRoutes(routes: RouteRegistrar, days: DaysService): v
     const query = searchParam('q');
     const cursor = before === undefined ? undefined : new Date(before);
     if (cursor !== undefined && Number.isNaN(cursor.getTime())) {
-      throw new BadRequestException('invalid_cursor');
+      return Effect.fail(new BadRequestException('invalid_cursor'));
     }
 
     return days.history(userId, {
@@ -62,7 +65,7 @@ export function registerDaysRoutes(routes: RouteRegistrar, days: DaysService): v
   routes.authenticated('GET', '/days/:date', ({ userId, param }) => {
     const date = param('date');
     if (!isoDateSchema.safeParse(date).success) {
-      throw new BadRequestException('invalid_date');
+      return Effect.fail(new BadRequestException('invalid_date'));
     }
     return days.getDay(userId, date);
   });

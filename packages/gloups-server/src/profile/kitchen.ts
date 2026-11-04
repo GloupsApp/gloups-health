@@ -83,19 +83,21 @@ export const kitchenColumns = {
   novelty: user.novelty,
 };
 
-export async function readKitchen(db: Database, userId: string): Promise<Kitchen> {
-  const [account] = await Effect.runPromise(db.select(kitchenColumns).from(user).where(eq(user.id, userId)));
-  if (!account) throw new UnauthorizedException('user_no_longer_exists');
-  return {
-    equipment: equipmentColumn.parse(account.equipment ?? []),
-    household: account.household,
-    diet: dietSchema.catch('omnivore').parse(account.diet),
-    allergies: allergyColumn.parse(account.allergies ?? []),
-    dislikes: account.dislikes,
-    pantry: account.pantry ?? [],
-    cookingLevel: cookingLevelSchema.catch('easy').parse(account.cookingLevel),
-    novelty: account.novelty,
-  };
+export function readKitchen(db: Pick<Database, 'select'>, userId: string) {
+  return Effect.gen(function* () {
+    const [account] = yield* db.select(kitchenColumns).from(user).where(eq(user.id, userId));
+    if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+    return {
+      equipment: equipmentColumn.parse(account.equipment ?? []),
+      household: account.household,
+      diet: dietSchema.catch('omnivore').parse(account.diet),
+      allergies: allergyColumn.parse(account.allergies ?? []),
+      dislikes: account.dislikes,
+      pantry: account.pantry ?? [],
+      cookingLevel: cookingLevelSchema.catch('easy').parse(account.cookingLevel),
+      novelty: account.novelty,
+    };
+  });
 }
 
 /**

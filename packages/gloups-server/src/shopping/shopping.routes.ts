@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { BadRequestException } from '../http/errors';
 import { shoppingInputSchema } from '@mioum/contracts';
 import { z } from 'zod';
@@ -7,26 +8,30 @@ import type { RouteRegistrar } from '../http/router';
 const checkSchema = z.object({ checked: z.boolean() });
 
 export function registerShoppingRoutes(routes: RouteRegistrar, shopping: ShoppingService): void {
-  routes.authenticated('GET', '/shopping', async ({ userId }) => {
-    return { items: await shopping.list(userId) };
-  });
+  routes.authenticated('GET', '/shopping', ({ userId }) =>
+    Effect.gen(function* () {
+      return { items: yield* shopping.list(userId) };
+    }),
+  );
 
   routes.authenticated(
     'POST',
     '/shopping',
     ({ userId, body }) => {
       const parsed = shoppingInputSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return shopping.add(userId, parsed.data);
     },
     { body: true },
   );
 
   /** Everything a planned meal needs, in one gesture. */
-  routes.authenticated('POST', '/shopping/planned/:id', async ({ userId, param }) => {
-    const id = param('id');
-    return { items: await shopping.addFromPlanned(userId, id) };
-  });
+  routes.authenticated('POST', '/shopping/planned/:id', ({ userId, param }) =>
+    Effect.gen(function* () {
+      const id = param('id');
+      return { items: yield* shopping.addFromPlanned(userId, id) };
+    }),
+  );
 
   routes.authenticated(
     'PATCH',
@@ -34,7 +39,7 @@ export function registerShoppingRoutes(routes: RouteRegistrar, shopping: Shoppin
     ({ userId, param, body }) => {
       const id = param('id');
       const parsed = checkSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return shopping.check(userId, id, parsed.data.checked);
     },
     { body: true },
@@ -43,10 +48,11 @@ export function registerShoppingRoutes(routes: RouteRegistrar, shopping: Shoppin
   routes.authenticated(
     'DELETE',
     '/shopping/:id',
-    async ({ userId, param }) => {
-      const id = param('id');
-      await shopping.remove(userId, id);
-    },
+    ({ userId, param }) =>
+      Effect.gen(function* () {
+        const id = param('id');
+        yield* shopping.remove(userId, id);
+      }),
     { status: 204 },
   );
 
@@ -54,10 +60,11 @@ export function registerShoppingRoutes(routes: RouteRegistrar, shopping: Shoppin
   routes.authenticated(
     'DELETE',
     '/shopping',
-    async ({ userId, query: searchParam }) => {
-      const only = searchParam('only');
-      await shopping.clear(userId, only === 'checked');
-    },
+    ({ userId, query: searchParam }) =>
+      Effect.gen(function* () {
+        const only = searchParam('only');
+        yield* shopping.clear(userId, only === 'checked');
+      }),
     { status: 204 },
   );
 }

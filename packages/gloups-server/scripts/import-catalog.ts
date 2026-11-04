@@ -9,7 +9,6 @@ import { sql } from 'drizzle-orm';
 import { catalogEntry } from '../src/db/schema';
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { ConfigService } from '../src/config';
 import { DatabaseSync } from 'node:sqlite';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -121,4 +120,4 @@ async function main(db: Database): Promise<void> {
   }
 }
 
-void withDatabase(new ConfigService().getOrThrow('DATABASE_URL'), main);
+await withDatabase(main);

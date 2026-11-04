@@ -1,8 +1,10 @@
 import { promisify } from 'node:util';
 import { brotliDecompress, gunzip, inflate } from 'node:zlib';
-import { ByteSize, Effect, Option } from 'effect';
+import { ByteSize, Cause, Effect, Option, type Scope } from 'effect';
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { BadRequestException, HttpException, UnauthorizedException } from './errors';
+import { EventProducerScope } from '../ai/sse';
+import type { AuthService } from '../auth/auth.service';
 import { RateLimiter, clientIp, type Throttle } from './rate-limit';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -15,7 +17,8 @@ interface RouteRequest {
   readonly query: (key: string) => string | undefined;
 }
 
-type Handler<Request> = (request: Request) => unknown;
+type RouteEffect = Effect.Effect<unknown, Error, Scope.Scope | EventProducerScope>;
+type Handler<Request> = (request: Request) => RouteEffect;
 
 interface RouteOptions {
   readonly body?: boolean;
@@ -38,10 +41,7 @@ export interface RouteRegistrar {
   ) => void;
 }
 
-interface Authenticator {
-  verifyAccessToken(token: string): Promise<string>;
-  userExists(userId: string): Promise<boolean>;
-}
+type Authenticator = Pick<AuthService, 'verifyAccessToken' | 'userExists'>;
 
 const bodyLimit = ByteSize.mebibytes(8);
 const decompressors = {
@@ -100,30 +100,35 @@ function parseBody(request: HttpServerRequest.HttpServerRequest) {
 
 function toResponse(value: unknown, status: number) {
   if (HttpServerResponse.isHttpServerResponse(value)) return Effect.succeed(value);
-  if (value instanceof Response) return Effect.succeed(HttpServerResponse.fromWeb(value));
   if (status === 204 || value === undefined) return Effect.succeed(HttpServerResponse.empty({ status }));
   return HttpServerResponse.json(value, { status });
 }
 
-export function routeRegistrar(auth: Authenticator): {
+export function routeRegistrar(auth: Authenticator, producerScope: Scope.Scope, throttleRequests: boolean): {
   readonly registrar: RouteRegistrar;
   readonly routes: readonly HttpRouter.Route[];
 } {
   const routes: HttpRouter.Route[] = [];
-  const limiter = new RateLimiter();
+  const limiter = throttleRequests ? new RateLimiter() : undefined;
 
-  async function authenticate(headers: RouteRequest['headers']): Promise<string> {
-    const authorization = headers.authorization;
-    if (!authorization?.startsWith('Bearer ')) throw new UnauthorizedException('missing_access_token');
-    const userId = await auth.verifyAccessToken(authorization.slice('Bearer '.length));
-    if (!(await auth.userExists(userId))) throw new UnauthorizedException('user_no_longer_exists');
-    return userId;
+  function authenticate(headers: RouteRequest['headers']) {
+    return Effect.gen(function* () {
+      const authorization = headers.authorization;
+      if (!authorization?.startsWith('Bearer ')) {
+        return yield* Effect.fail(new UnauthorizedException('missing_access_token'));
+      }
+      const userId = yield* auth.verifyAccessToken(authorization.slice('Bearer '.length));
+      if (!(yield* auth.userExists(userId))) {
+        return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+      }
+      return userId;
+    });
   }
 
   function add(
     method: Method,
     path: Path,
-    dispatch: (request: RouteRequest, limit: (userId?: string) => void) => unknown,
+    dispatch: (request: RouteRequest, limit: (userId?: string) => void) => RouteEffect,
     options: RouteOptions = {},
   ): void {
     const status = options.status ?? (method === 'POST' ? 201 : 200);
@@ -136,33 +141,32 @@ export function routeRegistrar(auth: Authenticator): {
             const params = yield* HttpRouter.params;
             const query = new URL(request.url, 'http://localhost').searchParams;
             const peer = Option.getOrElse(request.peerAddress, () => 'unknown');
-            return yield* Effect.tryPromise({
-              try: async () => {
-                return dispatch(
-                  {
-                    body: options.body ? body : undefined,
-                    headers: request.headers,
-                    param: (key) => {
-                      const value = params[key];
-                      if (value === undefined) throw new BadRequestException('invalid_parameter');
-                      return value;
-                    },
-                    query: (key) => query.get(key) ?? undefined,
-                  },
-                  (userId) =>
-                    limiter.check(
-                      `${method} ${path}`,
-                      clientIp(peer, request.headers['x-forwarded-for']),
-                      userId,
-                      responseHeaders,
-                      options.throttle,
-                    ),
-                );
+            const value = yield* dispatch(
+              {
+                body: options.body ? body : undefined,
+                headers: request.headers,
+                param: (key) => {
+                  const value = params[key];
+                  if (value === undefined) throw new BadRequestException('invalid_parameter');
+                  return value;
+                },
+                query: (key) => query.get(key) ?? undefined,
               },
-              catch: (error) => (error instanceof HttpException ? error : 'unhandled_request_failure'),
-            }).pipe(Effect.flatMap((value) => toResponse(value, status)));
+              (userId) =>
+                limiter?.check(
+                  `${method} ${path}`,
+                  clientIp(peer, request.headers['x-forwarded-for']),
+                  userId,
+                  responseHeaders,
+                  options.throttle,
+                ),
+            );
+            return yield* toResponse(value, status);
           }).pipe(
-            Effect.catch((error) => {
+            Effect.provideService(EventProducerScope, producerScope),
+            Effect.catchCause((cause) => {
+              if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
+              const error = Cause.squash(cause);
               if (error instanceof HttpException) {
                 return Effect.succeed(
                   HttpServerResponse.jsonUnsafe(error.getResponse(), { status: error.getStatus() }),
@@ -192,11 +196,12 @@ export function routeRegistrar(auth: Authenticator): {
         add(
           method,
           path,
-          async (request, limit) => {
-            const userId = await authenticate(request.headers);
-            limit(userId);
-            return handle({ ...request, userId });
-          },
+          (request, limit) =>
+            Effect.gen(function* () {
+              const userId = yield* authenticate(request.headers);
+              limit(userId);
+              return yield* handle({ ...request, userId });
+            }),
           options,
         );
       },
@@ -204,10 +209,11 @@ export function routeRegistrar(auth: Authenticator): {
         add(
           method,
           path,
-          (request, limit) => {
-            limit();
-            return handle(request);
-          },
+          (request, limit) =>
+            Effect.suspend(() => {
+              limit();
+              return handle(request);
+            }),
           options,
         );
       },

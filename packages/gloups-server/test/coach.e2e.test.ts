@@ -1,7 +1,7 @@
 import { requireRow } from './fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { startTestApi, type TestApi } from './test-api';
-import { Effect } from 'effect';
+import { Deferred, Effect } from 'effect';
 import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import request from 'supertest';
@@ -116,6 +116,53 @@ describe('coach', () => {
     expect(response.body.messages[0].role).toBe('user');
     expect(response.body.messages[1].role).toBe('assistant');
   });
+
+  it('keeps the coach turn when the client disconnects before the first event', async () => {
+    const fresh = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-coach-abort' });
+    const authorization = `Bearer ${fresh.body.accessToken}`;
+    const controller = new AbortController();
+    const started = Deferred.makeUnsafe<void>();
+    const proceed = Deferred.makeUnsafe<void>();
+    const reply = 'Voici une réponse en plusieurs morceaux. '.repeat(15).trim();
+    const previousReply = claude.reply;
+    claude.reply = reply;
+    claude.beforeConversation = Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(proceed)));
+
+    const response = fetch(`${app.url}/coach/messages`, {
+      method: 'POST',
+      headers: { authorization, 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Que reste-t-il pour le dîner ?' }),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(3_000)]),
+    }).then((value) => value, () => null);
+
+    try {
+      await Promise.race([
+        Effect.runPromise(Deferred.await(started)),
+        response.then(() => {
+          throw new Error('The connection ended before coach preflight');
+        }),
+      ]);
+      controller.abort();
+      expect(await response).toBeNull();
+      await Effect.runPromise(Deferred.succeed(proceed, undefined));
+
+      let messages: unknown;
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        const history = await request(app.url).get('/coach/messages').set({ authorization }).expect(200);
+        if (Array.isArray(history.body.messages) && history.body.messages.length === 2) {
+          messages = history.body.messages;
+          break;
+        }
+        await Bun.sleep(50);
+      }
+      expect(messages).toMatchObject([{ role: 'user' }, { role: 'assistant', content: reply }]);
+    } finally {
+      controller.abort();
+      await Effect.runPromise(Deferred.succeed(proceed, undefined));
+      claude.beforeConversation = Effect.void;
+      claude.reply = previousReply;
+    }
+  }, 8_000);
 
   it('carries the recent exchange, labelled, with the question last', async () => {
     claude.reply = 'Oui, ça rentre.';

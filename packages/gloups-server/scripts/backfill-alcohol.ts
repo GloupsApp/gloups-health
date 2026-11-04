@@ -10,9 +10,9 @@
  */
 import { eq } from 'drizzle-orm';
 import { meal, mealItem } from '../src/db/schema';
-import { Effect } from 'effect';
+import { Console, Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { ConfigService } from '../src/config';
+import { agentConfig } from '../src/config';
 import { z } from 'zod';
 import { AgentService } from '../src/ai/agent.service';
 
@@ -30,71 +30,61 @@ const answerSchema = z.object({
 const MAYBE_ALCOHOLIC =
   /(bi[eè]re|vin|rouge|blanc|ros[ée]|champagne|cr[ée]mant|cidre|whisky|vodka|rhum|gin|tequila|pastis|ricard|apero|ap[ée]ritif|cocktail|mojito|spritz|punch|liqueur|porto|martini|sangria|kir|calvados|cognac|armagnac|amaretto|baileys|alcool|IPA|lager|stout|pinte|shot|digestif|hydromel|sak[ée]|soju)/i;
 
-async function main(db: Database): Promise<void> {
-  const agent = new AgentService(new ConfigService(), db);
-  agent.initialize();
-  try {
-    const meals = await Effect.runPromise(
-      db.query.meal.findMany({
-        where: { status: 'ANALYZED', NOT: { items: { alcoholG: { ne: 0 } } } },
-        with: { items: { orderBy: { position: 'asc' } } },
-        orderBy: { eatenAt: 'asc' },
+const main = Effect.fnUntraced(function* (db: Database) {
+  const config = yield* agentConfig;
+  const agent = yield* AgentService.make(config, db);
+  const meals = yield* db.query.meal.findMany({
+    where: { status: 'ANALYZED', NOT: { items: { alcoholG: { ne: 0 } } } },
+    with: { items: { orderBy: { position: 'asc' } } },
+    orderBy: { eatenAt: 'asc' },
+  });
+
+  const candidates = meals.filter((meal) =>
+    [meal.title, ...meal.items.map((item) => item.name)].some((text) => MAYBE_ALCOHOLIC.test(text)),
+  );
+
+  yield* Console.log(
+    `${meals.length} repas sans alcool renseigné, ${candidates.length} susceptibles d'en contenir`,
+  );
+
+  for (const loggedMeal of candidates) {
+    if (loggedMeal.items.length === 0) continue;
+
+    const listing = loggedMeal.items
+      .map((item) => `- ${item.name}: ${item.quantity} ${item.unit}`)
+      .join('\n');
+
+    const answer = (yield* agent.run<z.infer<typeof answerSchema>>({
+      system: SYSTEM_PROMPT,
+      effort: 'low',
+      text: `Repas: ${loggedMeal.title}\n\n${listing}`,
+      schema: jsonSchema(),
+    })).parsed;
+    // A short answer would silently zero the tail of the list.
+    if (!answer || answer.drinks.length !== loggedMeal.items.length) {
+      yield* Console.log(`${loggedMeal.title}: réponse inutilisable, laissé tel quel`);
+      continue;
+    }
+
+    const grams = answer.drinks.map((entry) => Math.round(entry.alcoholG * 10) / 10);
+    const total = Math.round(grams.reduce((sum, value) => sum + value, 0) * 10) / 10;
+
+    if (total === 0) continue;
+
+    yield* db.transaction((tx) =>
+      Effect.gen(function* () {
+        for (const [index, item] of loggedMeal.items.entries()) {
+          yield* tx.update(mealItem).set({ alcoholG: grams[index] }).where(eq(mealItem.id, item.id));
+        }
+        yield* tx.update(meal).set({ alcoholG: total }).where(eq(meal.id, loggedMeal.id));
       }),
     );
 
-    const candidates = meals.filter((meal) =>
-      [meal.title, ...meal.items.map((item) => item.name)].some((text) => MAYBE_ALCOHOLIC.test(text)),
-    );
-
-    console.log(
-      `${meals.length} repas sans alcool renseigné, ${candidates.length} susceptibles d'en contenir`,
-    );
-
-    for (const loggedMeal of candidates) {
-      if (loggedMeal.items.length === 0) continue;
-
-      const listing = loggedMeal.items
-        .map((item) => `- ${item.name}: ${item.quantity} ${item.unit}`)
-        .join('\n');
-
-      const answer = (
-        await agent.run<z.infer<typeof answerSchema>>({
-          system: SYSTEM_PROMPT,
-          effort: 'low',
-          text: `Repas: ${loggedMeal.title}\n\n${listing}`,
-          schema: jsonSchema(),
-        })
-      ).parsed;
-      // A short answer would silently zero the tail of the list.
-      if (!answer || answer.drinks.length !== loggedMeal.items.length) {
-        console.log(`${loggedMeal.title}: réponse inutilisable, laissé tel quel`);
-        continue;
-      }
-
-      const grams = answer.drinks.map((entry) => Math.round(entry.alcoholG * 10) / 10);
-      const total = Math.round(grams.reduce((sum, value) => sum + value, 0) * 10) / 10;
-
-      if (total === 0) continue;
-
-      await Effect.runPromise(
-        db.transaction((tx) =>
-          Effect.gen(function* () {
-            for (const [index, item] of loggedMeal.items.entries()) {
-              yield* tx.update(mealItem).set({ alcoholG: grams[index] }).where(eq(mealItem.id, item.id));
-            }
-            yield* tx.update(meal).set({ alcoholG: total }).where(eq(meal.id, loggedMeal.id));
-          }),
-        ),
-      );
-
-      console.log(`${loggedMeal.title}: ${total} g`);
-    }
-  } finally {
-    agent.close();
+    yield* Console.log(`${loggedMeal.title}: ${total} g`);
   }
-}
+});
 
-void withDatabase(new ConfigService().getOrThrow('DATABASE_URL'), main);
+void withDatabase((db) => Effect.runPromise(Effect.scoped(main(db))));
 
 /** The answer shape, as JSON Schema, without the dialect marker the CLI refuses. */
 function jsonSchema(): Record<string, unknown> {

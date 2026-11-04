@@ -211,7 +211,7 @@ describe('catalog', () => {
 
   it('serves the packaging full size when asked', async () => {
     // A cut kept by an earlier run would be served without asking Open Food Facts again.
-    await rm(resolve(app.config.getOrThrow('MIOUM_CATALOG_DIR'), 'images', '3033710065967.full.jpg'), { force: true });
+    await rm(resolve(app.env.MIOUM_CATALOG_DIR, 'images', '3033710065967.full.jpg'), { force: true });
 
     await request(app.url)
       .get('/catalog/image/3033710065967?size=full')

@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { BadRequestException } from '../http/errors';
 import { z } from 'zod';
 import { favoriteLineSchema } from '@mioum/contracts';
@@ -9,7 +10,9 @@ const retouchSchema = z
     title: z.string().min(1).max(80).optional(),
     items: z.array(favoriteLineSchema).min(1).max(20).optional(),
   })
-  .refine((patch) => patch.title !== undefined || patch.items !== undefined, { message: 'empty_patch' });
+  .refine((patch) => patch.title !== undefined || patch.items !== undefined, {
+    message: 'empty_patch',
+  });
 
 const pinSchema = z.object({
   mealId: z.string().min(1),
@@ -27,7 +30,7 @@ export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: Favor
     '/favorites',
     ({ userId, body }) => {
       const parsed = pinSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return favorites.pin(userId, parsed.data);
     },
     { body: true },
@@ -39,7 +42,7 @@ export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: Favor
     ({ userId, param, body }) => {
       const id = param('id');
       const parsed = retouchSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       return favorites.retouch(userId, id, parsed.data);
     },
     { body: true },
@@ -48,20 +51,22 @@ export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: Favor
   routes.authenticated(
     'POST',
     '/favorites/:id/used',
-    async ({ userId, param }) => {
-      const id = param('id');
-      await favorites.used(userId, id);
-    },
+    ({ userId, param }) =>
+      Effect.gen(function* () {
+        const id = param('id');
+        yield* favorites.used(userId, id);
+      }),
     { status: 204 },
   );
 
   routes.authenticated(
     'DELETE',
     '/favorites/:id',
-    async ({ userId, param }) => {
-      const id = param('id');
-      await favorites.unpin(userId, id);
-    },
+    ({ userId, param }) =>
+      Effect.gen(function* () {
+        const id = param('id');
+        yield* favorites.unpin(userId, id);
+      }),
     { status: 204 },
   );
 

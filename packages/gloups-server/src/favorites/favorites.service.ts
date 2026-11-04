@@ -13,49 +13,47 @@ const SUGGESTIONS = 24;
 export class FavoritesService {
   constructor(private readonly db: Database) {}
 
-  async list(userId: string): Promise<Favorite[]> {
-    const rows = await Effect.runPromise(
-      this.db.query.favorite.findMany({ where: { userId }, orderBy: { uses: 'desc', createdAt: 'desc' } }),
-    );
-    return rows.map(toDomainFavorite);
+  list(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      const rows = yield* this.db.query.favorite.findMany({
+        where: { userId },
+        orderBy: { uses: 'desc', createdAt: 'desc' },
+      });
+      return rows.map(toDomainFavorite);
+    });
   }
 
   /**
    * Pins a whole meal, or one of its foods. What is stored is a copy: the
    * meal can be edited or deleted afterwards without touching the favourite.
    */
-  async pin(userId: string, input: { mealId: string; itemId?: string }): Promise<Favorite> {
-    const meal = await Effect.runPromise(
-      Effect.map(
-        this.db.query.meal.findFirst({
-          where: { id: input.mealId, userId },
-          with: { items: { orderBy: { position: 'asc' } } },
-        }),
-        (row) => row ?? null,
-      ),
-    );
-    if (!meal) throw new NotFoundException('meal_not_found');
+  pin(userId: string, input: { mealId: string; itemId?: string }) {
+    return Effect.gen({ self: this }, function* () {
+      const meal = yield* this.db.query.meal.findFirst({
+        where: { id: input.mealId, userId },
+        with: { items: { orderBy: { position: 'asc' } } },
+      });
+      if (!meal) return yield* Effect.fail(new NotFoundException('meal_not_found'));
 
-    const lines =
-      input.itemId === undefined ? meal.items : meal.items.filter((item) => item.id === input.itemId);
-    if (lines.length === 0) throw new NotFoundException('item_not_found');
+      const lines =
+        input.itemId === undefined ? meal.items : meal.items.filter((item) => item.id === input.itemId);
+      if (lines.length === 0) return yield* Effect.fail(new NotFoundException('item_not_found'));
 
-    const items: FavoriteLine[] = lines.map((item) => ({
-      name: item.name,
-      quantity: item.quantity,
-      unit: item.unit,
-      grams: item.grams,
-      hidden: item.hidden,
-      kcal: item.kcal,
-      proteinG: item.proteinG,
-      carbG: item.carbG,
-      fatG: item.fatG,
-      fiberG: item.fiberG,
-      alcoholG: item.alcoholG,
-    }));
+      const items: FavoriteLine[] = lines.map((item) => ({
+        name: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
+        grams: item.grams,
+        hidden: item.hidden,
+        kcal: item.kcal,
+        proteinG: item.proteinG,
+        carbG: item.carbG,
+        fatG: item.fatG,
+        fiberG: item.fiberG,
+        alcoholG: item.alcoholG,
+      }));
 
-    const row = await Effect.runPromise(
-      Effect.map(
+      const row = yield* Effect.map(
         this.db
           .insert(tables.favorite)
           .values({
@@ -69,26 +67,20 @@ export class FavoritesService {
           })
           .returning(),
         (rows) => requireRow(rows[0]),
-      ),
-    );
+      );
 
-    return toDomainFavorite(row);
+      return toDomainFavorite(row);
+    });
   }
 
   /** A new name, or new lines: the snapshot is the person's to edit. */
-  async retouch(
-    userId: string,
-    id: string,
-    patch: { title?: string; items?: FavoriteLine[] },
-  ): Promise<Favorite> {
-    const existing = await Effect.runPromise(
-      Effect.map(this.db.query.favorite.findFirst({ where: { id, userId } }), (row) => row ?? null),
-    );
-    if (!existing) throw new NotFoundException('favorite_not_found');
+  retouch(userId: string, id: string, patch: { title?: string; items?: FavoriteLine[] }) {
+    return Effect.gen({ self: this }, function* () {
+      const existing = yield* this.db.query.favorite.findFirst({ where: { id, userId } });
+      if (!existing) return yield* Effect.fail(new NotFoundException('favorite_not_found'));
 
-    const items = patch.items ?? readLines(existing.items);
-    const row = await Effect.runPromise(
-      Effect.map(
+      const items = patch.items ?? readLines(existing.items);
+      const row = yield* Effect.map(
         this.db
           .update(tables.favorite)
           .set({
@@ -99,91 +91,86 @@ export class FavoritesService {
           .where(eq(tables.favorite.id, id))
           .returning(),
         (rows) => requireRow(rows[0]),
-      ),
-    );
-    return toDomainFavorite(row);
+      );
+      return toDomainFavorite(row);
+    });
   }
 
-  async unpin(userId: string, id: string): Promise<void> {
-    const deleted = await Effect.runPromise(
-      Effect.map(
-        this.db
-          .delete(tables.favorite)
-          .where(and(eq(tables.favorite.id, id), eq(tables.favorite.userId, userId)))
-          .returning(),
-        (rows) => ({ count: rows.length }),
-      ),
-    );
-    if (deleted.count === 0) throw new NotFoundException('favorite_not_found');
+  unpin(userId: string, id: string) {
+    return Effect.gen({ self: this }, function* () {
+      const [deleted] = yield* this.db
+        .delete(tables.favorite)
+        .where(and(eq(tables.favorite.id, id), eq(tables.favorite.userId, userId)))
+        .returning({ id: tables.favorite.id });
+      if (!deleted) return yield* Effect.fail(new NotFoundException('favorite_not_found'));
+    });
   }
 
   /** Counts one use, so what someone reaches for most rises to the top. */
-  async used(userId: string, id: string): Promise<void> {
-    const updated = await Effect.runPromise(
-      Effect.map(
-        this.db
-          .update(tables.favorite)
-          .set({ uses: sql`${tables.favorite.uses} + ${1}` })
-          .where(and(eq(tables.favorite.id, id), eq(tables.favorite.userId, userId)))
-          .returning(),
-        (rows) => ({ count: rows.length }),
-      ),
-    );
-    if (updated.count === 0) throw new NotFoundException('favorite_not_found');
+  used(userId: string, id: string) {
+    return Effect.gen({ self: this }, function* () {
+      const [updated] = yield* this.db
+        .update(tables.favorite)
+        .set({ uses: sql`${tables.favorite.uses} + 1` })
+        .where(and(eq(tables.favorite.id, id), eq(tables.favorite.userId, userId)))
+        .returning({ id: tables.favorite.id });
+      if (!updated) return yield* Effect.fail(new NotFoundException('favorite_not_found'));
+    });
   }
 
   /**
    * What can be added to a meal without the model: the pinned foods first,
    * then what this person has eaten lately, one line per food.
    */
-  async foods(userId: string, query?: string): Promise<FoodSuggestion[]> {
-    const [pinned, recent] = await Promise.all([
-      Effect.runPromise(
-        this.db.query.favorite.findMany({
-          where: { userId, kind: 'FOOD' },
-          orderBy: { uses: 'desc', createdAt: 'desc' },
-        }),
-      ),
-      Effect.runPromise(
-        this.db.query.mealItem.findMany({
-          where: { meal: { userId }, ...(query === undefined ? {} : { name: { ilike: `%${query}%` } }) },
-          orderBy: { meal: { eatenAt: 'desc' } },
-          limit: RECENT_ITEMS,
-        }),
-      ),
-    ]);
+  foods(userId: string, query?: string) {
+    return Effect.gen({ self: this }, function* () {
+      const [pinned, recent] = yield* Effect.all(
+        [
+          this.db.query.favorite.findMany({
+            where: { userId, kind: 'FOOD' },
+            orderBy: { uses: 'desc', createdAt: 'desc' },
+          }),
+          this.db.query.mealItem.findMany({
+            where: { meal: { userId }, ...(query === undefined ? {} : { name: { ilike: `%${query}%` } }) },
+            orderBy: { meal: { eatenAt: 'desc' } },
+            limit: RECENT_ITEMS,
+          }),
+        ],
+        { concurrency: 'unbounded' },
+      );
 
-    const needle = query?.toLowerCase() ?? '';
-    const found = new Map<string, FoodSuggestion>();
+      const needle = query?.toLowerCase() ?? '';
+      const found = new Map<string, FoodSuggestion>();
 
-    for (const favorite of pinned) {
-      const line = readLines(favorite.items)[0];
-      if (line === undefined) continue;
-      if (!line.name.toLowerCase().includes(needle)) continue;
-      found.set(line.name.toLowerCase(), { ...line, favoriteId: favorite.id });
-    }
+      for (const favorite of pinned) {
+        const line = readLines(favorite.items)[0];
+        if (line === undefined) continue;
+        if (!line.name.toLowerCase().includes(needle)) continue;
+        found.set(line.name.toLowerCase(), { ...line, favoriteId: favorite.id });
+      }
 
-    for (const item of recent) {
-      const key = item.name.toLowerCase();
-      if (found.has(key)) continue;
-      found.set(key, {
-        name: item.name,
-        quantity: item.quantity,
-        unit: item.unit,
-        grams: item.grams,
-        hidden: item.hidden,
-        kcal: item.kcal,
-        proteinG: item.proteinG,
-        carbG: item.carbG,
-        fatG: item.fatG,
-        fiberG: item.fiberG,
-        alcoholG: item.alcoholG,
-        favoriteId: null,
-      });
-      if (found.size >= SUGGESTIONS) break;
-    }
+      for (const item of recent) {
+        const key = item.name.toLowerCase();
+        if (found.has(key)) continue;
+        found.set(key, {
+          name: item.name,
+          quantity: item.quantity,
+          unit: item.unit,
+          grams: item.grams,
+          hidden: item.hidden,
+          kcal: item.kcal,
+          proteinG: item.proteinG,
+          carbG: item.carbG,
+          fatG: item.fatG,
+          fiberG: item.fiberG,
+          alcoholG: item.alcoholG,
+          favoriteId: null,
+        });
+        if (found.size >= SUGGESTIONS) break;
+      }
 
-    return [...found.values()].slice(0, SUGGESTIONS);
+      return [...found.values()].slice(0, SUGGESTIONS);
+    });
   }
 }
 

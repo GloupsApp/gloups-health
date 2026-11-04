@@ -9,9 +9,11 @@
  * Nutrition5k is a US cafeteria shot from above: the absolute error says little
  * about a French plate, the difference between two prompts says a lot.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { Console, Data, Effect } from 'effect';
 import { resolve } from 'node:path';
-import { ConfigService } from '../src/config';
+import { agentConfig } from '../src/config';
 import { totalsFromEstimation } from '@mioum/contracts';
 import { AgentService } from '../src/ai/agent.service';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/analysis/photo-prompt';
@@ -24,6 +26,8 @@ import {
 } from '../src/analysis/schema';
 import { localMoment } from '../src/analysis/clock';
 
+class PhotoEvalError extends Data.TaggedError('PhotoEvalError')<{ readonly message: string }> {}
+
 interface PhotoCase {
   id: string;
   kcal: number;
@@ -34,46 +38,47 @@ interface PhotoCase {
   massG: number;
 }
 
-async function scoreCase(agent: AgentService, testCase: PhotoCase) {
+const scoreCase = Effect.fnUntraced(function* (agent: AgentService, testCase: PhotoCase) {
   const file = resolve(__dirname, 'photos', `${testCase.id}.png`);
-  if (!existsSync(file)) throw new Error(`${testCase.id}: photo missing, run eval:photos first`);
+  if (!existsSync(file))
+    return yield* new PhotoEvalError({ message: `${testCase.id}: photo missing, run eval:photos first` });
 
   const started = Date.now();
   let firstItemMs: number | null = null;
   const parser = new IncrementalItemParser();
 
-  const stream = agent.stream<unknown>({
-    system: PHOTO_SYSTEM_PROMPT,
-    effort: 'medium',
-    text: buildPhotoMessage({
-      eatenAtLabel: localMoment(new Date(2026, 8, 10, 12, 0, 0)),
-      note: undefined,
-      depth: undefined,
-      recentCorrections: [],
-      habits: '',
-      portions: '',
-    }),
-    image: { base64: readFileSync(file).toString('base64'), mediaType: 'image/png' },
-    schema: photoEstimationJsonSchema(),
-    tools: [CIQUAL_TOOL],
-  });
-
-  let step = await stream.next();
-  while (step.done !== true) {
-    if (firstItemMs === null) {
-      for (const candidate of parser.push(step.value)) {
-        if (photoEstimationItemSchema.safeParse(candidate).success) {
-          firstItemMs = Date.now() - started;
-          break;
+  const image = yield* Effect.tryPromise(() => readFile(file));
+  const answer = yield* agent.stream<unknown>(
+    {
+      system: PHOTO_SYSTEM_PROMPT,
+      effort: 'medium',
+      text: buildPhotoMessage({
+        eatenAtLabel: localMoment(new Date(2026, 8, 10, 12, 0, 0)),
+        note: undefined,
+        depth: undefined,
+        recentCorrections: [],
+        habits: '',
+        portions: '',
+      }),
+      image: { base64: image.toString('base64'), mediaType: 'image/png' },
+      schema: photoEstimationJsonSchema(),
+      tools: [CIQUAL_TOOL],
+    },
+    (delta) =>
+      Effect.sync(() => {
+        if (firstItemMs !== null) return;
+        for (const candidate of parser.push(delta)) {
+          if (photoEstimationItemSchema.safeParse(candidate).success) {
+            firstItemMs = Date.now() - started;
+            break;
+          }
         }
-      }
-    }
-    step = await stream.next();
-  }
+      }),
+  );
   const totalMs = Date.now() - started;
 
-  if (step.value.parsed === null) return { id: testCase.id, failed: true as const, reason: 'no answer' };
-  const parsed = photoEstimationSchema.safeParse(step.value.parsed);
+  if (answer.parsed === null) return { id: testCase.id, failed: true as const, reason: 'no answer' };
+  const parsed = photoEstimationSchema.safeParse(answer.parsed);
   if (!parsed.success) return { id: testCase.id, failed: true as const, reason: 'unparseable' };
 
   const totals = totalsFromEstimation(ground(parsed.data));
@@ -96,71 +101,68 @@ async function scoreCase(agent: AgentService, testCase: PhotoCase) {
     massBias: (grams - testCase.massG) / testCase.massG,
     firstItemMs,
     totalMs,
-    model: step.value.model,
+    model: answer.model,
   };
-}
+});
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted.length === 0 ? 0 : sorted[Math.floor(sorted.length / 2)];
 }
 
-async function main(): Promise<void> {
+const main = Effect.gen(function* () {
   const runs = Math.max(1, Number(process.argv[2] ?? 1));
-  const dataset = JSON.parse(readFileSync(resolve(__dirname, 'photo-dataset.json'), 'utf8')) as {
-    cases: PhotoCase[];
-  };
-
-  const agent = new AgentService(new ConfigService());
-  agent.initialize();
-  try {
-    // Without a token every call ends before any answer, and each dish would read as a failure.
-    if (!agent.available()) {
-      throw new Error(
+  const dataset = yield* Effect.tryPromise(
+    async () =>
+      JSON.parse(await readFile(resolve(__dirname, 'photo-dataset.json'), 'utf8')) as { cases: PhotoCase[] },
+  );
+  const config = yield* agentConfig;
+  const agent = yield* AgentService.make(config);
+  // Without a token every call ends before any answer, and each dish would read as a failure.
+  if (!agent.available()) {
+    return yield* new PhotoEvalError({
+      message:
         'no model token: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_ACCESS_TOKEN in packages/gloups-server/.env',
+    });
+  }
+  const results = [];
+
+  for (let run = 1; run <= runs; run += 1) {
+    for (const testCase of dataset.cases) {
+      const result = yield* scoreCase(agent, testCase);
+      results.push(result);
+      if (result.failed) {
+        yield* Console.log(`${run} ${result.id.padEnd(18)} ${result.reason.toUpperCase()}`);
+        continue;
+      }
+      yield* Console.log(
+        `${run} ${result.id.padEnd(18)} ${String(result.predictedKcal).padStart(5)} vs ${String(
+          Math.round(result.expectedKcal),
+        ).padStart(5)}  ${(result.kcalError * 100).toFixed(1).padStart(5)}%  first ${
+          result.firstItemMs ?? '-'
+        } ms  total ${result.totalMs} ms  mass ${result.predictedMassG} vs ${Math.round(testCase.massG)} g`,
       );
     }
-    const results = [];
-
-    for (let run = 1; run <= runs; run += 1) {
-      for (const testCase of dataset.cases) {
-        const result = await scoreCase(agent, testCase);
-        results.push(result);
-        if (result.failed) {
-          console.log(`${run} ${result.id.padEnd(18)} ${result.reason.toUpperCase()}`);
-          continue;
-        }
-        console.log(
-          `${run} ${result.id.padEnd(18)} ${String(result.predictedKcal).padStart(5)} vs ${String(
-            Math.round(result.expectedKcal),
-          ).padStart(5)}  ${(result.kcalError * 100).toFixed(1).padStart(5)}%  first ${
-            result.firstItemMs ?? '-'
-          } ms  total ${result.totalMs} ms  mass ${result.predictedMassG} vs ${Math.round(testCase.massG)} g`,
-        );
-      }
-    }
-
-    const scored = results.filter((result) => !result.failed);
-    const mean = (pick: (r: (typeof scored)[number]) => number) =>
-      scored.reduce((total, r) => total + pick(r), 0) / scored.length;
-
-    console.log('\n--- summary ---');
-    console.log(`runs             ${runs}`);
-    console.log(`cases scored     ${scored.length}/${results.length}`);
-    console.log(`kcal MAPE        ${(mean((r) => r.kcalError) * 100).toFixed(1)}%`);
-    console.log(`protein MAPE     ${(mean((r) => r.proteinError) * 100).toFixed(1)}%`);
-    console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
-    console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
-    console.log(`mass MAPE        ${(mean((r) => r.massError) * 100).toFixed(1)}%`);
-    console.log(`mass bias        ${(mean((r) => r.massBias) * 100).toFixed(1)}%`);
-    console.log(
-      `first item p50   ${median(scored.flatMap((r) => (r.firstItemMs === null ? [] : [r.firstItemMs])))} ms`,
-    );
-    console.log(`total p50        ${median(scored.map((r) => r.totalMs))} ms`);
-    console.log(`model            ${scored[0]?.model ?? 'none'}`);
-  } finally {
-    agent.close();
   }
-}
 
-void main();
+  const scored = results.filter((result) => !result.failed);
+  const mean = (pick: (r: (typeof scored)[number]) => number) =>
+    scored.reduce((total, r) => total + pick(r), 0) / scored.length;
+
+  yield* Console.log('\n--- summary ---');
+  yield* Console.log(`runs             ${runs}`);
+  yield* Console.log(`cases scored     ${scored.length}/${results.length}`);
+  yield* Console.log(`kcal MAPE        ${(mean((r) => r.kcalError) * 100).toFixed(1)}%`);
+  yield* Console.log(`protein MAPE     ${(mean((r) => r.proteinError) * 100).toFixed(1)}%`);
+  yield* Console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
+  yield* Console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
+  yield* Console.log(`mass MAPE        ${(mean((r) => r.massError) * 100).toFixed(1)}%`);
+  yield* Console.log(`mass bias        ${(mean((r) => r.massBias) * 100).toFixed(1)}%`);
+  yield* Console.log(
+    `first item p50   ${median(scored.flatMap((r) => (r.firstItemMs === null ? [] : [r.firstItemMs])))} ms`,
+  );
+  yield* Console.log(`total p50        ${median(scored.map((r) => r.totalMs))} ms`);
+  yield* Console.log(`model            ${scored[0]?.model ?? 'none'}`);
+});
+
+await Effect.runPromise(Effect.scoped(main));

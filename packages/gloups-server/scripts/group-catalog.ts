@@ -13,7 +13,6 @@ import { inArray } from 'drizzle-orm';
 import { catalogEntry } from '../src/db/schema';
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { ConfigService } from '../src/config';
 import { resolveGroups, type Entry } from '../src/catalog/grouping';
 
 /** Rows are compared inside a brand, and only there. */
@@ -114,4 +113,4 @@ async function main(db: Database): Promise<void> {
   );
 }
 
-void withDatabase(new ConfigService().getOrThrow('DATABASE_URL'), main);
+await withDatabase(main);

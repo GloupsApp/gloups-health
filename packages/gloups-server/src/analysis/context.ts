@@ -23,17 +23,20 @@ export interface PersonalContext {
  * point at; given a photo, they are simply the plates that come back most
  * often, since nothing has been named yet.
  */
-export async function personalContext(db: Database, userId: string, text?: string): Promise<PersonalContext> {
-  const [corrections, meals, fixes] = await Promise.all([
-    Effect.runPromise(
+export const personalContext = Effect.fn('personalContext')(function* (
+  db: Database,
+  userId: string,
+  text?: string,
+) {
+  const [corrections, meals, fixes] = yield* Effect.all(
+    [
       db.query.correction.findMany({
         where: { userId },
         orderBy: { createdAt: 'desc' },
         limit: RECENT_CORRECTIONS,
         columns: { text: true },
       }),
-    ),
-    Effect.runPromise(
+
       db.query.meal.findMany({
         where: { userId, status: 'ANALYZED' },
         orderBy: { eatenAt: 'desc' },
@@ -55,20 +58,20 @@ export async function personalContext(db: Database, userId: string, text?: strin
           },
         },
       }),
-    ),
-    Effect.runPromise(
+
       db.query.portionFix.findMany({
         where: { userId },
         orderBy: { createdAt: 'desc' },
         limit: LOOKBACK_FIXES,
         columns: { name: true, unit: true, saidQuantity: true, realQuantity: true },
       }),
-    ),
-  ]);
+    ],
+    { concurrency: 'unbounded' },
+  );
 
   return {
     portions: describePortions(learnedPortions(fixes)),
     corrections: corrections.map((correction) => correction.text),
     habits: describeHabits(text === undefined ? frequentHabits(meals) : matchingHabits(meals, text)),
   };
-}
+});

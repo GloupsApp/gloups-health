@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { Effect } from 'effect';
+import ciqual from '../../data/ciqual.json';
 import { z } from 'zod';
 import { COUNTED_CONFIDENCE, type Estimation, type EstimationItem } from '@mioum/contracts';
 import type { PhotoEstimation, PhotoEstimationItem } from './schema';
-import type { AgentTool } from '../ai/agent.service';
+import { defineAgentTool } from '../ai/agent.service';
 
 /**
  * The ANSES Ciqual table, per hundred grams. The model says what is on the
@@ -39,10 +39,7 @@ export function normalise(text: string): string[] {
 
 function load(): Indexed[] {
   if (table === null) {
-    const rows = JSON.parse(
-      readFileSync(resolve(__dirname, '../../data/ciqual.json'), 'utf8'),
-    ) as CiqualFood[];
-    table = rows.map((row) => ({ ...row, tokens: normalise(row.name) }));
+    table = ciqual.map((row) => ({ ...row, tokens: normalise(row.name) }));
   }
   return table;
 }
@@ -100,16 +97,16 @@ export function describeCandidates(queries: string[]): string {
 }
 
 /** What the model may look up on the way to its answer. */
-export const CIQUAL_TOOL: AgentTool = {
+export const CIQUAL_TOOL = defineAgentTool({
   name: 'ciqual',
   description:
     "Cherche des aliments dans la table de composition Ciqual de l'ANSES. Donne en un seul appel " +
-    "le nom simple de chaque aliment de l'assiette, en français, avec sa cuisson: \"riz blanc cuit\", " +
-    "\"patate douce cuite\", \"huile d'olive\", \"feta\". Renvoie pour chacun quelques entrées avec leur " +
+    'le nom simple de chaque aliment de l\'assiette, en français, avec sa cuisson: "riz blanc cuit", ' +
+    '"patate douce cuite", "huile d\'olive", "feta". Renvoie pour chacun quelques entrées avec leur ' +
     'code et leurs valeurs pour 100 g.',
   input: { names: z.array(z.string().min(1).max(60)).min(1).max(20) },
-  handler: async ({ names }: { names: string[] }) => describeCandidates(names),
-};
+  handler: ({ names }) => Effect.sync(() => describeCandidates(names)),
+});
 
 /**
  * Replaces what the model guessed with what the table says, wherever it

@@ -63,7 +63,11 @@ const ACTIVITY = {
   active: 'ACTIVE',
   athlete: 'ATHLETE',
 } as const satisfies Record<ActivityLevel, Uppercase<ActivityLevel>>;
-const GOAL = { lose: 'LOSE', maintain: 'MAINTAIN', gain: 'GAIN' } as const satisfies Record<Goal, Uppercase<Goal>>;
+const GOAL = {
+  lose: 'LOSE',
+  maintain: 'MAINTAIN',
+  gain: 'GAIN',
+} as const satisfies Record<Goal, Uppercase<Goal>>;
 const MOMENT = {
   breakfast: 'BREAKFAST',
   lunch: 'LUNCH',
@@ -76,23 +80,23 @@ export class ProfileService {
 
   /** Nothing derived is written down: a stored target goes stale the day a
    * formula moves, and one profile then disagrees with the next. */
-  async save(userId: string, input: ProfileInput, now = new Date()): Promise<ProfileView> {
-    const data = {
-      sex: SEX[input.sex],
-      birthYear: input.birthYear,
-      heightCm: input.heightCm,
-      weightKg: input.weightKg,
-      activityLevel: ACTIVITY[input.activityLevel],
-      goal: GOAL[input.goal],
-      rateKgPerWeek: input.rateKgPerWeek,
-      targetWeightKg: input.goal === 'maintain' ? null : input.targetWeightKg,
-      timeZone: input.timeZone,
-      expecting: input.expecting,
-      skippedMoments: [...new Set(input.skippedMoments)].map((moment) => MOMENT[moment]),
-    };
+  save(userId: string, input: ProfileInput, now = new Date()) {
+    return Effect.gen({ self: this }, function* () {
+      const data = {
+        sex: SEX[input.sex],
+        birthYear: input.birthYear,
+        heightCm: input.heightCm,
+        weightKg: input.weightKg,
+        activityLevel: ACTIVITY[input.activityLevel],
+        goal: GOAL[input.goal],
+        rateKgPerWeek: input.rateKgPerWeek,
+        targetWeightKg: input.goal === 'maintain' ? null : input.targetWeightKg,
+        timeZone: input.timeZone,
+        expecting: input.expecting,
+        skippedMoments: [...new Set(input.skippedMoments)].map((moment) => MOMENT[moment]),
+      };
 
-    await Effect.runPromise(
-      this.db.transaction((tx) =>
+      yield* this.db.transaction((tx) =>
         Effect.gen(function* () {
           yield* lockWeightHistory(tx, userId);
           yield* tx
@@ -103,80 +107,102 @@ export class ProfileService {
           // The onboarding weight is the first point of the curve.
           yield* tx
             .insert(weightEntry)
-            .values({ userId, measuredAt: startOfDay(now), kg: input.weightKg, source: 'MANUAL' })
+            .values({
+              userId,
+              measuredAt: startOfDay(now),
+              kg: input.weightKg,
+              source: 'MANUAL',
+            })
             .onConflictDoUpdate({
               target: [weightEntry.userId, weightEntry.measuredAt],
               set: { kg: input.weightKg },
             });
         }),
-      ),
-    );
+      );
 
-    return view({ ...input, targetWeightKg: data.targetWeightKg }, await this.usual(userId, input.timeZone, now), now);
+      return view(
+        { ...input, targetWeightKg: data.targetWeightKg },
+        yield* this.usual(userId, input.timeZone, now),
+        now,
+      );
+    });
   }
 
-  async get(userId: string, now = new Date()): Promise<ProfileView | null> {
-    const [stored] = await Effect.runPromise(this.db.select().from(profile).where(eq(profile.userId, userId)));
-    if (!stored) return null;
+  get(userId: string, now = new Date()) {
+    return Effect.gen({ self: this }, function* () {
+      const [stored] = yield* this.db.select().from(profile).where(eq(profile.userId, userId));
+      if (!stored) return null;
 
-    return view(
-      {
-        sex: sexSchema.parse(stored.sex.toLowerCase()),
-        birthYear: stored.birthYear,
-        heightCm: stored.heightCm,
-        weightKg: stored.weightKg,
-        activityLevel: activityLevelSchema.parse(stored.activityLevel.toLowerCase()),
-        goal: goalSchema.parse(stored.goal.toLowerCase()),
-        rateKgPerWeek: stored.rateKgPerWeek,
-        targetWeightKg: stored.targetWeightKg,
-        timeZone: stored.timeZone,
-        expecting: stored.expecting,
-        skippedMoments: (stored.skippedMoments ?? []).map((moment) => mealTypeSchema.parse(moment.toLowerCase())),
-      },
-      await this.usual(userId, stored.timeZone, now),
-      now,
-    );
+      return view(
+        {
+          sex: sexSchema.parse(stored.sex.toLowerCase()),
+          birthYear: stored.birthYear,
+          heightCm: stored.heightCm,
+          weightKg: stored.weightKg,
+          activityLevel: activityLevelSchema.parse(stored.activityLevel.toLowerCase()),
+          goal: goalSchema.parse(stored.goal.toLowerCase()),
+          rateKgPerWeek: stored.rateKgPerWeek,
+          targetWeightKg: stored.targetWeightKg,
+          timeZone: stored.timeZone,
+          expecting: stored.expecting,
+          skippedMoments: (stored.skippedMoments ?? []).map((moment) =>
+            mealTypeSchema.parse(moment.toLowerCase()),
+          ),
+        },
+        yield* this.usual(userId, stored.timeZone, now),
+        now,
+      );
+    });
   }
 
-  async tier(userId: string): Promise<'free' | 'paid'> {
-    const [account] = await Effect.runPromise(
-      this.db.select({ tier: user.tier }).from(user).where(eq(user.id, userId)),
-    );
-    if (!account) throw new UnauthorizedException('user_no_longer_exists');
-    return account.tier === 'PAID' ? 'paid' : 'free';
+  tier(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      const [account] = yield* this.db.select({ tier: user.tier }).from(user).where(eq(user.id, userId));
+      if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+      return account.tier === 'PAID' ? 'paid' : 'free';
+    });
   }
 
-  kitchen(userId: string): Promise<Kitchen> {
+  kitchen(userId: string) {
     return readKitchen(this.db, userId);
   }
 
-  async saveKitchen(userId: string, kitchen: Kitchen): Promise<void> {
-    const [account] = await Effect.runPromise(
-      this.db.update(user).set(kitchen).where(eq(user.id, userId)).returning({ id: user.id }),
-    );
-    if (!account) throw new UnauthorizedException('user_no_longer_exists');
+  saveKitchen(userId: string, kitchen: Kitchen) {
+    return Effect.gen({ self: this }, function* () {
+      const [account] = yield* this.db
+        .update(user)
+        .set(kitchen)
+        .where(eq(user.id, userId))
+        .returning({ id: user.id });
+      if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+    });
   }
 
   export(userId: string) {
     return readExport(this.db, userId);
   }
 
-  async forget(userId: string): Promise<void> {
-    await Effect.runPromise(this.db.delete(user).where(eq(user.id, userId)));
+  forget(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      yield* this.db.delete(user).where(eq(user.id, userId));
+    });
   }
 
-  private async usual(userId: string, timeZone: string, now: Date): Promise<number | null> {
-    const from = new Date(now.getTime() - (USUAL_WINDOW_DAYS + 1) * 86_400_000);
-    const days = await Effect.runPromise(
-      this.db
+  private usual(userId: string, timeZone: string, now: Date) {
+    return Effect.gen({ self: this }, function* () {
+      const from = new Date(now.getTime() - (USUAL_WINDOW_DAYS + 1) * 86_400_000);
+      const days = yield* this.db
         .select({ date: activityDay.date, activeKcal: activityDay.activeKcal })
         .from(activityDay)
-        .where(and(eq(activityDay.userId, userId), gte(activityDay.date, from))),
-    );
-    return usualActivity(
-      days.map((day) => ({ date: day.date.toISOString().slice(0, 10), activeKcal: day.activeKcal })),
-      dayKey(now, timeZone),
-    ).usualKcal;
+        .where(and(eq(activityDay.userId, userId), gte(activityDay.date, from)));
+      return usualActivity(
+        days.map((day) => ({
+          date: day.date.toISOString().slice(0, 10),
+          activeKcal: day.activeKcal,
+        })),
+        dayKey(now, timeZone),
+      ).usualKcal;
+    });
   }
 }
 

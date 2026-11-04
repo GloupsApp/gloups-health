@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { BadRequestException } from '../http/errors';
 import { z } from 'zod';
 import type { AnalysisService } from './analysis.service';
@@ -16,7 +17,7 @@ export function registerAnalysisRoutes(routes: RouteRegistrar, analysis: Analysi
     '/analysis/text',
     ({ userId, body }) => {
       const parsed = analyseTextSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
 
       return analysis.analyseText({
         userId,

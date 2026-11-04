@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { BadRequestException } from '../http/errors';
 import { Logger } from '../logger';
 import { createHash } from 'node:crypto';
@@ -5,12 +6,12 @@ import { estimationSchema, type Estimation, type Meal } from '@mioum/contracts';
 import type { Database } from '../db/database';
 import { readCachedEstimation, writeCachedEstimation } from './cache';
 import type { Agent } from '../ai/agent.service';
-import { estimationJsonSchema } from './schema';
+import { UnparseableEstimation, estimationJsonSchema } from './schema';
 import { QuotaService, type QuotaState } from '../quota/quota.service';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from './prompt';
 import { personalContext, type PersonalContext } from './context';
 import { CIQUAL_TOOL, ground } from './ciqual';
-import { persistEstimation, type PersistResult } from './persist';
+import { persistEstimation } from './persist';
 import { localMoment } from './clock';
 
 export interface AnalyseTextInput {
@@ -38,76 +39,75 @@ export class AnalysisService {
     private readonly quota: QuotaService,
   ) {}
 
-  async analyseText(input: AnalyseTextInput): Promise<AnalysisResult> {
-    const context = await personalContext(this.db, input.userId, input.text);
-    const cacheKey = hashInput(input.text, input.eatenAt.getUTCHours(), context);
-    const cached = await readCachedEstimation(this.db, cacheKey);
+  analyseText = Effect.fn('AnalysisService.analyseText')(
+    { self: this },
+    function* (this: AnalysisService, input: AnalyseTextInput) {
+      const context = yield* personalContext(this.db, input.userId, input.text);
+      const cacheKey = hashInput(input.text, input.eatenAt.getUTCHours(), context);
+      const cached = yield* readCachedEstimation(this.db, cacheKey);
 
-    if (cached !== null) {
-      const saved = await this.persistMeal(input, cached.estimation, cached.model);
-      return { ...saved, quota: await this.quota.peek(input.userId), cached: true };
-    }
+      if (cached !== null) {
+        const saved = yield* this.persistMeal(input, cached.estimation, cached.model);
+        return { meal: saved.meal, quota: yield* this.quota.peek(input.userId), cached: true };
+      }
 
-    const quota = await this.quota.consume(input.userId);
+      const reservedAt = new Date();
+      const quota = yield* this.quota.consume(input.userId, reservedAt);
 
-    let estimated: { estimation: Estimation; model: string };
-    try {
-      estimated = await this.estimate(input, context);
-    } catch (error) {
-      await this.quota.release(input.userId);
-      throw error;
-    }
+      const { estimation, model } = yield* this.estimate(input, context).pipe(
+        Effect.onError(() =>
+          quota.limit === null
+            ? Effect.void
+            : this.quota.release(input.userId, reservedAt).pipe(Effect.orDie),
+        ),
+      );
+      // A sentence with no food in it is not a meal at zero calories, and it
+      // should not cost an analysis either.
+      if (estimation.notFood) {
+        if (quota.limit !== null) yield* this.quota.release(input.userId, reservedAt);
+        return yield* Effect.fail(new BadRequestException('not_food'));
+      }
+      // The model recorded is the one that actually answered, which is not always
+      // the configured one once a fallback kicks in.
+      yield* writeCachedEstimation(this.db, cacheKey, estimation, model);
 
-    const { estimation, model } = estimated;
-    // A sentence with no food in it is not a meal at zero calories, and it
-    // should not cost an analysis either.
-    if (estimation.notFood) {
-      await this.quota.release(input.userId);
-      throw new BadRequestException('not_food');
-    }
-    // The model recorded is the one that actually answered, which is not always
-    // the configured one once a fallback kicks in.
-    await writeCachedEstimation(this.db, cacheKey, estimation, model);
+      const saved = yield* this.persistMeal(input, estimation, model);
+      return { meal: saved.meal, quota, cached: false };
+    },
+  );
 
-    return { ...(await this.persistMeal(input, estimation, model)), quota, cached: false };
-  }
+  private estimate = Effect.fn('AnalysisService.estimate')(
+    { self: this },
+    function* (this: AnalysisService, input: AnalyseTextInput, context: PersonalContext) {
+      const { corrections, habits } = context;
+      const message = buildEstimationMessage({
+        text: input.text,
+        eatenAtLabel: localMoment(input.eatenAt),
+        recentCorrections: corrections,
+        habits,
+        portions: context.portions,
+      });
 
-  private async estimate(
-    input: AnalyseTextInput,
-    context: PersonalContext,
-  ): Promise<{ estimation: Estimation; model: string }> {
-    const { corrections, habits } = context;
-    const message = buildEstimationMessage({
-      text: input.text,
-      eatenAtLabel: localMoment(input.eatenAt),
-      recentCorrections: corrections,
-      habits,
-      portions: context.portions,
-    });
+      const answer = yield* this.agent.run<unknown>({
+        system: ESTIMATION_SYSTEM_PROMPT,
+        text: message,
+        schema: estimationJsonSchema(),
+        tools: [CIQUAL_TOOL],
+        effort: 'low',
+        spend: { userId: input.userId, purpose: 'text' },
+      });
 
-    const answer = await this.agent.run<unknown>({
-      system: ESTIMATION_SYSTEM_PROMPT,
-      text: message,
-      schema: estimationJsonSchema(),
-      tools: [CIQUAL_TOOL],
-      effort: 'low',
-      spend: { userId: input.userId, purpose: 'text' },
-    });
+      const parsed = estimationSchema.safeParse(answer.parsed);
+      if (!parsed.success) {
+        yield* this.logger.error('Model returned no parseable estimation');
+        return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
+      }
 
-    const parsed = estimationSchema.safeParse(answer.parsed);
-    if (!parsed.success) {
-      this.logger.error('Model returned no parseable estimation');
-      throw new Error('estimation_unparseable');
-    }
+      return { estimation: ground(parsed.data), model: answer.model };
+    },
+  );
 
-    return { estimation: ground(parsed.data), model: answer.model };
-  }
-
-  private persistMeal(
-    input: AnalyseTextInput,
-    estimation: Estimation,
-    model: string | null,
-  ): Promise<PersistResult> {
+  private persistMeal(input: AnalyseTextInput, estimation: Estimation, model: string | null) {
     return persistEstimation(this.db, {
       model,
       userId: input.userId,

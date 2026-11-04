@@ -7,7 +7,7 @@ export function streamFile(
   headers: Record<string, string>,
 ): HttpServerResponse.HttpServerResponse {
   return HttpServerResponse.stream(
-    Stream.fromAsyncIterable<Uint8Array, unknown>(stream, (error) => error),
+    Stream.fromAsyncIterable<Uint8Array, Error>(stream, () => new Error('Unable to stream file')),
     { headers },
   );
 }

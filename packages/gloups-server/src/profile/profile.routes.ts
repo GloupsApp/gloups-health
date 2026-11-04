@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { BadRequestException } from '../http/errors';
 import { HttpServerResponse } from 'effect/http';
 import { z } from 'zod';
@@ -54,38 +55,44 @@ export function registerProfileRoutes(
   quota: QuotaService,
   photos: PhotoStorageService,
 ): void {
-  routes.authenticated('GET', '/me', async ({ userId }) => {
-    const [tier, view, analyses, coach, kitchen] = await Promise.all([
-      profile.tier(userId),
-      profile.get(userId),
-      quota.peek(userId),
-      quota.peekCoach(userId),
-      profile.kitchen(userId),
-    ]);
+  routes.authenticated('GET', '/me', ({ userId }) =>
+    Effect.gen(function* () {
+      const [tier, view, analyses, coach, kitchen] = yield* Effect.all(
+        [
+          profile.tier(userId),
+          profile.get(userId),
+          quota.peek(userId),
+          quota.peekCoach(userId),
+          profile.kitchen(userId),
+        ],
+        { concurrency: 'unbounded' },
+      );
 
-    return {
-      tier,
-      profile: view,
-      analyses,
-      coach,
-      kitchen,
-    };
-  });
+      return {
+        tier,
+        profile: view,
+        analyses,
+        coach,
+        kitchen,
+      };
+    }),
+  );
 
   /** A copy of everything kept, to keep or take elsewhere. Heavy to build, so counted per person. */
   routes.authenticated(
     'GET',
     '/me/export',
-    async ({ userId }) => {
-      const data = await profile.export(userId);
-      const day = dayKey(data.exportedAt, data.profile?.timeZone ?? 'Europe/Paris');
-      return HttpServerResponse.jsonUnsafe(data, {
-        headers: {
-          'content-disposition': `attachment; filename="mioum-export-${day}.json"`,
-          'cache-control': 'no-store',
-        },
-      });
-    },
+    ({ userId }) =>
+      Effect.gen(function* () {
+        const data = yield* profile.export(userId);
+        const day = dayKey(data.exportedAt, data.profile?.timeZone ?? 'Europe/Paris');
+        return HttpServerResponse.jsonUnsafe(data, {
+          headers: {
+            'content-disposition': `attachment; filename="mioum-export-${day}.json"`,
+            'cache-control': 'no-store',
+          },
+        });
+      }),
     { throttle: { long: { ttl: 3_600_000, limit: 3, byUser: true } } },
   );
 
@@ -97,29 +104,31 @@ export function registerProfileRoutes(
   routes.authenticated(
     'DELETE',
     '/me',
-    async ({ userId }) => {
-      await photos.removeAll(userId);
-      await profile.forget(userId);
-    },
+    ({ userId }) =>
+      Effect.gen(function* () {
+        yield* photos.removeAll(userId);
+        yield* profile.forget(userId);
+      }),
     { status: 204 },
   );
 
   routes.authenticated(
     'PUT',
     '/kitchen',
-    async ({ userId, body }) => {
-      const parsed = kitchenSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
-      const kitchen = {
-        ...parsed.data,
-        equipment: [...new Set(parsed.data.equipment)],
-        allergies: [...new Set(parsed.data.allergies)],
-        dislikes: parsed.data.dislikes.trim(),
-        pantry: [...new Set(parsed.data.pantry.map((one) => one.toLowerCase()))],
-      };
-      await profile.saveKitchen(userId, kitchen);
-      return kitchen;
-    },
+    ({ userId, body }) =>
+      Effect.gen(function* () {
+        const parsed = kitchenSchema.safeParse(body);
+        if (!parsed.success) return yield* Effect.fail(new BadRequestException('invalid_body'));
+        const kitchen = {
+          ...parsed.data,
+          equipment: [...new Set(parsed.data.equipment)],
+          allergies: [...new Set(parsed.data.allergies)],
+          dislikes: parsed.data.dislikes.trim(),
+          pantry: [...new Set(parsed.data.pantry.map((one) => one.toLowerCase()))],
+        };
+        yield* profile.saveKitchen(userId, kitchen);
+        return kitchen;
+      }),
     { body: true },
   );
 
@@ -128,7 +137,7 @@ export function registerProfileRoutes(
     '/profile',
     ({ userId, body }) => {
       const parsed = profileSchema.safeParse(body);
-      if (!parsed.success) throw new BadRequestException('invalid_body');
+      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
       // Losing weight from an already low weight, or towards one, is not a goal
       // this app will compute a deficit for.
       const floor = lowestHealthyKg(parsed.data.heightCm);
@@ -137,11 +146,11 @@ export function registerProfileRoutes(
         (parsed.data.weightKg < floor ||
           (parsed.data.targetWeightKg !== null && parsed.data.targetWeightKg < floor))
       ) {
-        throw new BadRequestException('underweight');
+        return Effect.fail(new BadRequestException('underweight'));
       }
       // A pregnancy or a baby at the breast needs more, never less.
       if (parsed.data.goal === 'lose' && parsed.data.expecting) {
-        throw new BadRequestException('expecting');
+        return Effect.fail(new BadRequestException('expecting'));
       }
       return profile.save(userId, parsed.data);
     },

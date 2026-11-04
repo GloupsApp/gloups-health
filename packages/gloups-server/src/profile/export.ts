@@ -6,139 +6,154 @@ import { UnauthorizedException } from '../http/errors';
 import { kitchenColumns } from './kitchen';
 
 /** Exports the fields a person can take with them from a single database snapshot. */
-export async function readExport(db: Database, userId: string) {
-  return Effect.runPromise(
-    db.transaction(
-      (tx) =>
-        Effect.gen(function* () {
-          const [account] = yield* tx
-            .select({
-              createdAt: user.createdAt,
-              tier: user.tier,
-              kitchen: kitchenColumns,
-              profile: {
-                sex: profile.sex,
-                birthYear: profile.birthYear,
-                heightCm: profile.heightCm,
-                weightKg: profile.weightKg,
-                activityLevel: profile.activityLevel,
-                goal: profile.goal,
-                rateKgPerWeek: profile.rateKgPerWeek,
-                targetWeightKg: profile.targetWeightKg,
-                timeZone: profile.timeZone,
-                expecting: profile.expecting,
-                skippedMoments: profile.skippedMoments,
-              },
-            })
-            .from(user)
-            .leftJoin(profile, eq(profile.userId, user.id))
-            .where(eq(user.id, userId));
-          if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
-
-          const meals = yield* tx.query.meal.findMany({
-            where: { userId },
-            orderBy: { eatenAt: 'asc' },
-            columns: {
-              eatenAt: true,
-              mealType: true,
-              source: true,
-              status: true,
-              title: true,
-              totalKcal: true,
-              proteinG: true,
-              carbG: true,
-              fatG: true,
-              fiberG: true,
-              alcoholG: true,
-              eatenShare: true,
+export function readExport(db: Database, userId: string) {
+  return db.transaction(
+    (tx) =>
+      Effect.gen(function* () {
+        const [account] = yield* tx
+          .select({
+            createdAt: user.createdAt,
+            tier: user.tier,
+            kitchen: kitchenColumns,
+            profile: {
+              sex: profile.sex,
+              birthYear: profile.birthYear,
+              heightCm: profile.heightCm,
+              weightKg: profile.weightKg,
+              activityLevel: profile.activityLevel,
+              goal: profile.goal,
+              rateKgPerWeek: profile.rateKgPerWeek,
+              targetWeightKg: profile.targetWeightKg,
+              timeZone: profile.timeZone,
+              expecting: profile.expecting,
+              skippedMoments: profile.skippedMoments,
             },
-            with: {
-              items: {
-                orderBy: { position: 'asc' },
-                columns: {
-                  name: true,
-                  quantity: true,
-                  unit: true,
-                  grams: true,
-                  kcal: true,
-                  proteinG: true,
-                  carbG: true,
-                  fatG: true,
-                  fiberG: true,
-                  alcoholG: true,
-                },
+          })
+          .from(user)
+          .leftJoin(profile, eq(profile.userId, user.id))
+          .where(eq(user.id, userId));
+        if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+
+        const meals = yield* tx.query.meal.findMany({
+          where: { userId },
+          orderBy: { eatenAt: 'asc' },
+          columns: {
+            eatenAt: true,
+            mealType: true,
+            source: true,
+            status: true,
+            title: true,
+            totalKcal: true,
+            proteinG: true,
+            carbG: true,
+            fatG: true,
+            fiberG: true,
+            alcoholG: true,
+            eatenShare: true,
+          },
+          with: {
+            items: {
+              orderBy: { position: 'asc' },
+              columns: {
+                name: true,
+                quantity: true,
+                unit: true,
+                grams: true,
+                kcal: true,
+                proteinG: true,
+                carbG: true,
+                fatG: true,
+                fiberG: true,
+                alcoholG: true,
               },
             },
-          });
-          const weighIns = yield* tx
-            .select({ measuredAt: weightEntry.measuredAt, kg: weightEntry.kg, source: weightEntry.source })
-            .from(weightEntry)
-            .where(eq(weightEntry.userId, userId))
-            .orderBy(weightEntry.measuredAt);
-          const activityDays = yield* tx
-            .select({
-              date: activityDay.date,
-              activeKcal: activityDay.activeKcal,
-              steps: activityDay.steps,
-              source: activityDay.source,
-            })
-            .from(activityDay)
-            .where(eq(activityDay.userId, userId))
-            .orderBy(activityDay.date);
-          const plannedMeals = yield* tx
-            .select({
-              date: plannedMeal.date,
-              mealType: plannedMeal.mealType,
-              title: plannedMeal.title,
-              totalKcal: plannedMeal.totalKcal,
-              proteinG: plannedMeal.proteinG,
-              carbG: plannedMeal.carbG,
-              fatG: plannedMeal.fatG,
-              fiberG: plannedMeal.fiberG,
-              minutes: plannedMeal.minutes,
-              ingredients: plannedMeal.ingredients,
-              description: plannedMeal.description,
-              steps: plannedMeal.steps,
-            })
-            .from(plannedMeal)
-            .where(eq(plannedMeal.userId, userId))
-            .orderBy(plannedMeal.date, plannedMeal.mealType);
-          const favorites = yield* tx
-            .select({
-              kind: favorite.kind,
-              title: favorite.title,
-              totalKcal: favorite.totalKcal,
-              items: favorite.items,
-              createdAt: favorite.createdAt,
-            })
-            .from(favorite)
-            .where(eq(favorite.userId, userId))
-            .orderBy(favorite.createdAt);
-          const coachMessages = yield* tx
-            .select({ role: coachMessage.role, content: coachMessage.content, createdAt: coachMessage.createdAt })
-            .from(coachMessage)
-            .where(eq(coachMessage.userId, userId))
-            .orderBy(coachMessage.createdAt);
+          },
+        });
+        const weighIns = yield* tx
+          .select({
+            measuredAt: weightEntry.measuredAt,
+            kg: weightEntry.kg,
+            source: weightEntry.source,
+          })
+          .from(weightEntry)
+          .where(eq(weightEntry.userId, userId))
+          .orderBy(weightEntry.measuredAt);
+        const activityDays = yield* tx
+          .select({
+            date: activityDay.date,
+            activeKcal: activityDay.activeKcal,
+            steps: activityDay.steps,
+            source: activityDay.source,
+          })
+          .from(activityDay)
+          .where(eq(activityDay.userId, userId))
+          .orderBy(activityDay.date);
+        const plannedMeals = yield* tx
+          .select({
+            date: plannedMeal.date,
+            mealType: plannedMeal.mealType,
+            title: plannedMeal.title,
+            totalKcal: plannedMeal.totalKcal,
+            proteinG: plannedMeal.proteinG,
+            carbG: plannedMeal.carbG,
+            fatG: plannedMeal.fatG,
+            fiberG: plannedMeal.fiberG,
+            minutes: plannedMeal.minutes,
+            ingredients: plannedMeal.ingredients,
+            description: plannedMeal.description,
+            steps: plannedMeal.steps,
+          })
+          .from(plannedMeal)
+          .where(eq(plannedMeal.userId, userId))
+          .orderBy(plannedMeal.date, plannedMeal.mealType);
+        const favorites = yield* tx
+          .select({
+            kind: favorite.kind,
+            title: favorite.title,
+            totalKcal: favorite.totalKcal,
+            items: favorite.items,
+            createdAt: favorite.createdAt,
+          })
+          .from(favorite)
+          .where(eq(favorite.userId, userId))
+          .orderBy(favorite.createdAt);
+        const coachMessages = yield* tx
+          .select({
+            role: coachMessage.role,
+            content: coachMessage.content,
+            createdAt: coachMessage.createdAt,
+          })
+          .from(coachMessage)
+          .where(eq(coachMessage.userId, userId))
+          .orderBy(coachMessage.createdAt);
 
-          return {
-            exportedAt: new Date(),
-            account: { createdAt: account.createdAt, tier: account.tier },
-            profile: account.profile && { ...account.profile, skippedMoments: account.profile.skippedMoments ?? [] },
-            kitchen: {
-              ...account.kitchen,
-              equipment: account.kitchen.equipment ?? [],
-              allergies: account.kitchen.allergies ?? [],
-              pantry: account.kitchen.pantry ?? [],
-            },
-            meals,
-            weighIns,
-            activityDays: activityDays.map((day) => ({ ...day, date: day.date.toISOString().slice(0, 10) })),
-            plannedMeals: plannedMeals.map((meal) => ({ ...meal, date: meal.date.toISOString().slice(0, 10) })),
-            favorites,
-            coachMessages,
-          };
-        }),
-      { isolationLevel: 'repeatable read', accessMode: 'read only' },
-    ),
+        return {
+          exportedAt: new Date(),
+          account: { createdAt: account.createdAt, tier: account.tier },
+          profile: account.profile && {
+            ...account.profile,
+            skippedMoments: account.profile.skippedMoments ?? [],
+          },
+          kitchen: {
+            ...account.kitchen,
+            equipment: account.kitchen.equipment ?? [],
+            allergies: account.kitchen.allergies ?? [],
+            pantry: account.kitchen.pantry ?? [],
+          },
+          meals,
+          weighIns,
+          activityDays: activityDays.map((day) => ({
+            ...day,
+            date: day.date.toISOString().slice(0, 10),
+          })),
+          plannedMeals: plannedMeals.map((meal) => ({
+            ...meal,
+            date: meal.date.toISOString().slice(0, 10),
+          })),
+          favorites,
+          coachMessages,
+        };
+      }),
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
 }

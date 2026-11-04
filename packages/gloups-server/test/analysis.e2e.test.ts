@@ -8,7 +8,6 @@ import request from 'supertest';
 import type { Estimation } from '@mioum/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
-import { QuotaService } from '../src/quota/quota.service';
 
 const estimation: Estimation = {
   title: 'Poulet curry, riz basmati',
@@ -98,6 +97,16 @@ describe('analysis', () => {
       .post('/analysis/text')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({ text, eatenAt: '2026-09-10T19:20:00.000Z' });
+
+  it('rejects invalid quota configuration before listening', async () => {
+    await startTestApi(claude, { MIOUM_FREE_ANALYSES_PER_DAY: 'invalid' }).then(
+      async (started) => {
+        await started.close();
+        throw new Error('API started with an invalid quota');
+      },
+      (error: unknown) => expect(String(error)).toContain('MIOUM_FREE_ANALYSES_PER_DAY'),
+    );
+  });
 
   it('turns a sentence into a meal whose total matches its own items', async () => {
     const response = await analyse('poulet curry avec du riz').expect(201);
@@ -193,20 +202,27 @@ describe('analysis', () => {
   });
 
   it('stops the whole house at the ceiling, not at one person quota', async () => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-analysis-house' });
-
-    // One analysis already answered today, and a ceiling of one for everyone.
-    await new QuotaService(db, app.config).consume(signIn.body.userId);
-    app.env.MIOUM_DAILY_ANALYSES_MAX = '1';
-
+    const restricted = await startTestApi(claude, { MIOUM_DAILY_ANALYSES_MAX: '1' });
     try {
-      await request(app.url)
+      const signIn = await request(restricted.url)
+        .post('/auth/anonymous')
+        .send({ installationId: 'test-analysis-house' })
+        .expect(201);
+
+      // One analysis already answered today, and a ceiling of one for everyone.
+      const date = new Date();
+      date.setUTCHours(0, 0, 0, 0);
+      await Effect.runPromise(
+        db.update(tables.user).set({ quotaDate: date, quotaUsed: 1 }).where(eq(tables.user.id, signIn.body.userId)),
+      );
+
+      await request(restricted.url)
         .post('/analysis/text')
         .set({ Authorization: `Bearer ${signIn.body.accessToken}` })
         .send({ text: 'une pomme', eatenAt: new Date().toISOString() })
         .expect(503);
     } finally {
-      delete app.env.MIOUM_DAILY_ANALYSES_MAX;
+      await restricted.close();
     }
   });
 

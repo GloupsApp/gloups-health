@@ -4,8 +4,16 @@ import * as tables from '../db/schema';
 import { requireRow } from '../db/rows';
 import { NotFoundException } from '../http/errors';
 import { inPantry, type ShoppingInput, type ShoppingItem } from '@mioum/contracts';
+import { z } from 'zod';
+import { lockPlannedMeals } from '../planned/planned-lock';
 import { readKitchen } from '../profile/kitchen';
 import type { Database } from '../db/database';
+
+const shoppingIngredient = z.object({
+  name: z.string().min(1),
+  quantity: z.string().nullable().catch(null),
+  alternative: z.string().nullable().catch(null),
+});
 
 type Row = {
   id: string;
@@ -36,75 +44,68 @@ function toDomain(row: Row): ShoppingItem {
 export class ShoppingService {
   constructor(private readonly db: Database) {}
 
-  async list(userId: string): Promise<ShoppingItem[]> {
-    const rows = await Effect.runPromise(
-      this.db.query.shoppingItem.findMany({
+  list(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      const rows = yield* this.db.query.shoppingItem.findMany({
         where: { userId },
         orderBy: { createdAt: 'asc' },
         with: { planned: { columns: { date: true, title: true } } },
-      }),
-    );
-    return rows.map(toDomain);
+      });
+      return rows.map(toDomain);
+    });
   }
 
-  async add(userId: string, input: ShoppingInput): Promise<ShoppingItem> {
-    const [row] = await Effect.runPromise(
-      this.db
+  add(userId: string, input: ShoppingInput) {
+    return Effect.gen({ self: this }, function* () {
+      const [row] = yield* this.db
         .insert(tables.shoppingItem)
         .values({ userId, name: input.name, quantity: input.quantity })
-        .returning(),
-    );
-    return toDomain({ ...requireRow(row), planned: null });
+        .returning();
+      return toDomain({ ...requireRow(row), planned: null });
+    });
   }
 
   /**
    * What a planned meal needs, minus what is already waiting on the list:
    * planning the same dinner twice must not buy the cabillaud twice.
    */
-  async addFromPlanned(userId: string, plannedMealId: string): Promise<ShoppingItem[]> {
-    const planned = await Effect.runPromise(
-      Effect.map(
-        this.db.query.plannedMeal.findFirst({
+  addFromPlanned(userId: string, plannedMealId: string) {
+    return this.db.transaction((tx) =>
+      Effect.gen({ self: this }, function* () {
+        yield* lockPlannedMeals(tx, userId);
+        const planned = yield* tx.query.plannedMeal.findFirst({
           where: { id: plannedMealId, userId },
           columns: { id: true, ingredients: true },
-        }),
-        (row) => row ?? null,
-      ),
+        });
+        if (!planned) return yield* Effect.fail(new NotFoundException('planned_not_found'));
+
+        const ingredients = z.array(z.unknown()).catch([]).parse(planned.ingredients);
+        const waiting = yield* tx.query.shoppingItem.findMany({
+          where: { userId, checked: false },
+          columns: { name: true },
+        });
+        const kitchen = yield* readKitchen(tx, userId);
+        const known = new Set(waiting.map((item) => item.name.toLowerCase()));
+
+        const fresh = ingredients.flatMap((ingredient) => {
+          const parsed = shoppingIngredient.safeParse(ingredient);
+          if (!parsed.success) return [];
+          const { name } = parsed.data;
+          if (known.has(name.toLowerCase()) || inPantry(name, kitchen.pantry)) return [];
+          return [{ userId, plannedMealId: planned.id, ...parsed.data }];
+        });
+
+        if (fresh.length > 0) {
+          yield* tx.insert(tables.shoppingItem).values(fresh);
+        }
+        return yield* this.list(userId);
+      }),
     );
-    if (planned === null) throw new NotFoundException('planned_not_found');
-
-    const ingredients = Array.isArray(planned.ingredients)
-      ? (planned.ingredients as { name?: unknown; quantity?: unknown; alternative?: unknown }[])
-      : [];
-    const [waiting, kitchen] = await Promise.all([
-      Effect.runPromise(
-        this.db.query.shoppingItem.findMany({ where: { userId, checked: false }, columns: { name: true } }),
-      ),
-      readKitchen(this.db, userId),
-    ]);
-    const known = new Set(waiting.map((item) => item.name.toLowerCase()));
-
-    const fresh = ingredients
-      .filter((line) => typeof line.name === 'string' && line.name.length > 0)
-      .filter((line) => !known.has(String(line.name).toLowerCase()))
-      .filter((line) => !inPantry(String(line.name), kitchen.pantry))
-      .map((line) => ({
-        userId,
-        plannedMealId: planned.id,
-        name: String(line.name),
-        quantity: typeof line.quantity === 'string' ? line.quantity : null,
-        alternative: typeof line.alternative === 'string' ? line.alternative : null,
-      }));
-
-    if (fresh.length > 0) {
-      await Effect.runPromise(this.db.insert(tables.shoppingItem).values(fresh));
-    }
-    return this.list(userId);
   }
 
-  async check(userId: string, id: string, checked: boolean): Promise<ShoppingItem> {
-    const row = await Effect.runPromise(
-      this.db.transaction((tx) =>
+  check(userId: string, id: string, checked: boolean) {
+    return Effect.gen({ self: this }, function* () {
+      const row = yield* this.db.transaction((tx) =>
         Effect.gen(function* () {
           const [updated] = yield* tx
             .update(tables.shoppingItem)
@@ -119,32 +120,32 @@ export class ShoppingService {
             }),
           );
         }),
-      ),
-    );
-    return toDomain(row);
+      );
+      return toDomain(row);
+    });
   }
 
-  async remove(userId: string, id: string): Promise<void> {
-    const [removed] = await Effect.runPromise(
-      this.db
+  remove(userId: string, id: string) {
+    return Effect.gen({ self: this }, function* () {
+      const [removed] = yield* this.db
         .delete(tables.shoppingItem)
         .where(and(eq(tables.shoppingItem.id, id), eq(tables.shoppingItem.userId, userId)))
-        .returning({ id: tables.shoppingItem.id }),
-    );
-    if (!removed) throw new NotFoundException('item_not_found');
+        .returning({ id: tables.shoppingItem.id });
+      if (!removed) return yield* Effect.fail(new NotFoundException('item_not_found'));
+    });
   }
 
   /** Emptying the list is the person's gesture, never a timer's. */
-  async clear(userId: string, onlyChecked: boolean): Promise<void> {
-    await Effect.runPromise(
-      this.db
+  clear(userId: string, onlyChecked: boolean) {
+    return Effect.gen({ self: this }, function* () {
+      yield* this.db
         .delete(tables.shoppingItem)
         .where(
           and(
             eq(tables.shoppingItem.userId, userId),
             onlyChecked ? eq(tables.shoppingItem.checked, true) : undefined,
           ),
-        ),
-    );
+        );
+    });
   }
 }

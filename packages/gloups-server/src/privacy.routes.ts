@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { HttpServerResponse } from 'effect/http';
 import type { RouteRegistrar } from './http/router';
 
@@ -84,9 +85,9 @@ serveur. Tu n'as personne à contacter pour ça.</p>
 
 export function registerPrivacyRoutes(routes: RouteRegistrar): void {
   routes.public('GET', '/privacy', () =>
-    HttpServerResponse.text(PAGE, {
+    Effect.succeed(HttpServerResponse.text(PAGE, {
       contentType: 'text/html; charset=utf-8',
       headers: { 'cache-control': 'public, max-age=3600' },
-    }),
+    })),
   );
 }
