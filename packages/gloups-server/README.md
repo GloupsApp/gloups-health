@@ -22,14 +22,37 @@ Request `http://localhost:3000/health` to check that the server responds.
 
 For a database already managed by Prisma, follow the [migration guide](drizzle/README.md).
 
-## Use the Effect language service
+## Find Effect source and examples
+
+Use the API's existing code for Gloups conventions. Start with
+[`src/app.ts`](src/app.ts) for HTTP wiring or
+[`src/db/database.ts`](src/db/database.ts) for PostgreSQL.
+
+After `bun install --frozen-lockfile`, the published TypeScript source is under
+`packages/gloups-server/node_modules/effect/src`,
+`packages/gloups-server/node_modules/@effect/platform-bun/src`, and
+`packages/gloups-server/node_modules/@effect/sql-pg/src`.
+Point `rg --no-ignore` at the relevant source directory.
+
+For upstream tests and examples, reuse the checkout for the API's pinned
+version. If the checkout is missing, run these commands from the repository root.
+
+```sh
+effect_version=$(node -p 'require("./packages/gloups-server/package.json").dependencies.effect')
+git clone --depth 1 --branch "effect@$effect_version" \
+  https://github.com/Effect-TS/effect.git ".local/effect-$effect_version"
+```
+
+Start with the relevant section of `LLMS.md` in the checkout. Look in
+`packages/effect/test/` for core Effect, Schema, and HTTP examples, in
+`packages/platform/bun/test/` for Bun, and in `packages/sql/pg/test/` for PostgreSQL.
+Treat the checkout as read-only reference material. Keep imports pointed at the
+installed packages.
+
+## Typecheck the API
 
 `bun install --frozen-lockfile` patches the API's TypeScript compiler with
 `@effect/tsgo`. `bun run typecheck` uses that compiler for the API.
-
-To use Effect diagnostics and quick fixes in VS Code or Cursor, install the
-TypeScript 7 extension and open `packages/gloups-server` as a workspace folder.
-Select the workspace TypeScript version when the editor prompts you.
 
 ## Lint the API
 
