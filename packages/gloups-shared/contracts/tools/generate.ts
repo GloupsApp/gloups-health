@@ -1,17 +1,15 @@
 import { copyFile, mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 import { createClient } from "@hey-api/openapi-ts";
 
 const [source] = process.argv.slice(2);
-
-if (!source) {
-  throw new Error("An OpenAPI document path is required");
-}
+const committedSpec = new URL("../generated/openapi.json", import.meta.url);
 
 await mkdir(new URL("../generated", import.meta.url), { recursive: true });
 
 await createClient({
-  input: source,
+  input: source ?? fileURLToPath(committedSpec),
   output: { importFileExtension: ".js", path: "generated/client" },
   plugins: [
     "@hey-api/typescript",
@@ -21,4 +19,6 @@ await createClient({
   ],
 });
 
-await copyFile(source, new URL("../generated/openapi.json", import.meta.url));
+if (source) {
+  await copyFile(source, committedSpec);
+}

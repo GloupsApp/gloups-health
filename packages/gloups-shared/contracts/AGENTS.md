@@ -2,11 +2,10 @@
 
 Edit Zod schemas and the shared password policy in [`src/index.ts`](src/index.ts).
 Keep account and Companion feature clients in [`src/client.ts`](src/client.ts).
-Run `bun run contracts:generate` after schema changes and commit the generated
-OpenAPI and Hey API SDK. Edit [the generator](tools/generate.ts) for generation
-changes. The API emits OpenAPI from its controller metadata in Nest preview
-mode. Contracts uses that document to generate the SDK. Keep compiled output
-ignored.
+Keep the [committed OpenAPI document](generated/openapi.json) in sync with
+contract changes. Run `bun run contracts:generate` to regenerate the Hey API SDK
+from that document. Edit [the generator](tools/generate.ts) for generation
+changes. Keep compiled output ignored.
 
 - Use `@gloups/shared/contracts` for schemas and `@gloups/shared/contracts/client` for the
   client. Keep generator and SDK implementation paths private.
@@ -18,6 +17,4 @@ ignored.
   `exactOptionalPropertyTypes` exception to that project.
 
 Run `bun run contracts:build`, `bun run typecheck`, and
-`bun run contracts:check` on a clean artifact diff. Verify API behavior with
-`bun run test:api` and native client behavior with `bun run test:mobile:unit`
-and the relevant [device journeys](../../gloups-e2e/AGENTS.md).
+`bun run contracts:check` on a clean artifact diff.

@@ -16,9 +16,7 @@
   Keep theme provenance pinned to a source revision.
 - Use Expo UI's `Host` for native appearance and layout boundaries. Let the
   consuming app own pending state, repeat-tap guards, and accessible status.
-  Add examples to the [mobile Storybook](../gloups-mobile/README.md).
 
-Run `bun run ui:test:web` against the compiled export and
-`bun run storybook:build` for catalog bundles. Review native layout,
+Run `bun run ui:test:web` against the compiled export. Review native layout,
 gestures, large text, VoiceOver, and TalkBack on devices or simulators.
 See the [package README](README.md) for usage.

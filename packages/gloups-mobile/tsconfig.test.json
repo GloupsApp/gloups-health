@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["bun", "node", "react"]
-  },
-  "include": ["src/env.d.ts", "test/**/*.ts"]
-}

@@ -30,15 +30,6 @@ updates:
           - "@types/react*"
           - "@gorhom/*"
         update-types: [minor, patch]
-      better-auth:
-        patterns: [better-auth, "@better-auth/*"]
-        update-types: [minor, patch]
-      nestjs:
-        patterns: ["@nestjs/*"]
-        update-types: [minor, patch]
-      storybook:
-        patterns: [storybook, "@storybook/*"]
-        update-types: [minor, patch]
       vite-toolchain:
         patterns: [vite-plus, vite, "@voidzero-dev/*", vitest]
         update-types: [minor, patch]
@@ -66,38 +57,3 @@ updates:
       actions-security:
         applies-to: security-updates
         patterns: ["*"]
-
-  - package-ecosystem: docker
-    directory: /packages/gloups-server
-    schedule:
-      interval: daily
-      time: "09:30"
-      timezone: Europe/Helsinki
-    open-pull-requests-limit: 3
-    cooldown:
-      default-days: 3
-    commit-message:
-      prefix: chore
-      include: scope
-    groups:
-      runtime-images:
-        patterns: ["*"]
-        update-types: [minor, patch]
-
-  # Dockerfile and Compose files use separate Dependabot ecosystems.
-  - package-ecosystem: docker-compose
-    directory: /packages/gloups-server
-    schedule:
-      interval: daily
-      time: "09:30"
-      timezone: Europe/Helsinki
-    open-pull-requests-limit: 3
-    cooldown:
-      default-days: 3
-    commit-message:
-      prefix: chore
-      include: scope
-    groups:
-      database-images:
-        patterns: ["*"]
-        update-types: [minor, patch]

@@ -59,8 +59,7 @@ themes from a fixed revision of the
 
 Use semantic roles for interface colors and brand colors for accents.
 Maintain 4.5:1 contrast for normal text. For a theme sync, update source
-provenance, run the web contrast checks, and inspect both appearances in
-Storybook's Foundations / Colors.
+provenance, run the web contrast checks, and inspect both appearances.
 
 ## Migrate older controls
 
@@ -79,10 +78,8 @@ native source export. Other consumers use compiled ESM and declarations.
 ```sh
 bun run --filter @gloups/ui build
 bun run ui:test:web
-bun run storybook:build
 ```
 
 The web tests exercise the compiled export through React Native Web,
 including component identity, Host appearance, semantics, and token
-contrast. Review native layout and interaction in
-[mobile Storybook](../gloups-mobile/README.md).
+contrast. Review native layout and interaction on devices or simulators.
