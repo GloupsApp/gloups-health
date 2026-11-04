@@ -270,6 +270,7 @@ export const apiFeatures: readonly FeaturePolicy[] = [
       "domain/companion-error.ts": "model",
       "domain/companion-transitions.ts": "model",
       "domain/companion.ts": "model",
+      "domain/meal-nutrition.ts": "model",
       "domain/meal.ts": "model",
       "domain/observation-time.ts": "model",
       "http/apple-health-json.ts": "transport",

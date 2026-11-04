@@ -421,6 +421,43 @@ export const zCompanionCommand = z.union([
         consumedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/),
         details: z.string().min(1).max(500).nullable(),
         name: z.string().min(1).max(100),
+        nutrition: z.union([
+            z.object({
+                basis: z.literal('whole_meal'),
+                portion: z.object({
+                    amount: z.number().gte(0.001).lte(100000),
+                    unit: z.enum([
+                        'serving',
+                        'g',
+                        'ml'
+                    ])
+                }).nullable(),
+                values: z.object({
+                    carbohydrateGrams: z.number().gte(0).lte(100000).nullable(),
+                    energyKcal: z.number().gte(0).lte(100000).nullable(),
+                    fatGrams: z.number().gte(0).lte(100000).nullable(),
+                    proteinGrams: z.number().gte(0).lte(100000).nullable()
+                })
+            }),
+            z.object({
+                basis: z.literal('per_portion'),
+                labelAmount: z.number().gte(0.001).lte(100000),
+                portion: z.object({
+                    amount: z.number().gte(0.001).lte(100000),
+                    unit: z.enum([
+                        'serving',
+                        'g',
+                        'ml'
+                    ])
+                }),
+                values: z.object({
+                    carbohydrateGrams: z.number().gte(0).lte(100000).nullable(),
+                    energyKcal: z.number().gte(0).lte(100000).nullable(),
+                    fatGrams: z.number().gte(0).lte(100000).nullable(),
+                    proteinGrams: z.number().gte(0).lte(100000).nullable()
+                })
+            })
+        ]).nullish(),
         timeZone: z.string().max(100),
         calendarDate: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
         expectedSettingsRevision: z.int().gte(0).lte(2147483647),
@@ -431,6 +468,43 @@ export const zCompanionCommand = z.union([
         consumedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/),
         details: z.string().min(1).max(500).nullable(),
         name: z.string().min(1).max(100),
+        nutrition: z.union([
+            z.object({
+                basis: z.literal('whole_meal'),
+                portion: z.object({
+                    amount: z.number().gte(0.001).lte(100000),
+                    unit: z.enum([
+                        'serving',
+                        'g',
+                        'ml'
+                    ])
+                }).nullable(),
+                values: z.object({
+                    carbohydrateGrams: z.number().gte(0).lte(100000).nullable(),
+                    energyKcal: z.number().gte(0).lte(100000).nullable(),
+                    fatGrams: z.number().gte(0).lte(100000).nullable(),
+                    proteinGrams: z.number().gte(0).lte(100000).nullable()
+                })
+            }),
+            z.object({
+                basis: z.literal('per_portion'),
+                labelAmount: z.number().gte(0.001).lte(100000),
+                portion: z.object({
+                    amount: z.number().gte(0.001).lte(100000),
+                    unit: z.enum([
+                        'serving',
+                        'g',
+                        'ml'
+                    ])
+                }),
+                values: z.object({
+                    carbohydrateGrams: z.number().gte(0).lte(100000).nullable(),
+                    energyKcal: z.number().gte(0).lte(100000).nullable(),
+                    fatGrams: z.number().gte(0).lte(100000).nullable(),
+                    proteinGrams: z.number().gte(0).lte(100000).nullable()
+                })
+            })
+        ]).nullish(),
         timeZone: z.string().max(100),
         calendarDate: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
         expectedSettingsRevision: z.int().gte(0).lte(2147483647),
@@ -547,13 +621,119 @@ export const zCompanionCommandResult = z.union([
                 consumedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/),
                 details: z.string().min(1).max(500).nullable(),
                 name: z.string().min(1).max(100),
+                nutrition: z.union([
+                    z.object({
+                        basis: z.literal('whole_meal'),
+                        portion: z.object({
+                            amount: z.number().gte(0.001).lte(100000),
+                            unit: z.enum([
+                                'serving',
+                                'g',
+                                'ml'
+                            ])
+                        }).nullable(),
+                        values: z.object({
+                            carbohydrateGrams: z.number().gte(0).lte(100000).nullable(),
+                            energyKcal: z.number().gte(0).lte(100000).nullable(),
+                            fatGrams: z.number().gte(0).lte(100000).nullable(),
+                            proteinGrams: z.number().gte(0).lte(100000).nullable()
+                        })
+                    }),
+                    z.object({
+                        basis: z.literal('per_portion'),
+                        labelAmount: z.number().gte(0.001).lte(100000),
+                        portion: z.object({
+                            amount: z.number().gte(0.001).lte(100000),
+                            unit: z.enum([
+                                'serving',
+                                'g',
+                                'ml'
+                            ])
+                        }),
+                        values: z.object({
+                            carbohydrateGrams: z.number().gte(0).lte(100000).nullable(),
+                            energyKcal: z.number().gte(0).lte(100000).nullable(),
+                            fatGrams: z.number().gte(0).lte(100000).nullable(),
+                            proteinGrams: z.number().gte(0).lte(100000).nullable()
+                        })
+                    })
+                ]).optional(),
                 timeZone: z.string().max(100),
                 id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
                 recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
                 revision: z.int().gte(0).lte(2147483647),
                 source: z.literal('manual'),
                 updatedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
-            }))
+            })),
+            nutrition: z.object({
+                contributions: z.array(z.object({
+                    mealId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+                    values: z.object({
+                        carbohydrateGrams: z.number().gte(0).nullable(),
+                        energyKcal: z.number().gte(0).nullable(),
+                        fatGrams: z.number().gte(0).nullable(),
+                        proteinGrams: z.number().gte(0).nullable()
+                    })
+                })),
+                totals: z.object({
+                    carbohydrateGrams: z.union([
+                        z.object({
+                            state: z.literal('missing'),
+                            value: z.null()
+                        }),
+                        z.object({
+                            state: z.literal('partial'),
+                            value: z.number().gte(0)
+                        }),
+                        z.object({
+                            state: z.literal('complete'),
+                            value: z.number().gte(0)
+                        })
+                    ]),
+                    energyKcal: z.union([
+                        z.object({
+                            state: z.literal('missing'),
+                            value: z.null()
+                        }),
+                        z.object({
+                            state: z.literal('partial'),
+                            value: z.number().gte(0)
+                        }),
+                        z.object({
+                            state: z.literal('complete'),
+                            value: z.number().gte(0)
+                        })
+                    ]),
+                    fatGrams: z.union([
+                        z.object({
+                            state: z.literal('missing'),
+                            value: z.null()
+                        }),
+                        z.object({
+                            state: z.literal('partial'),
+                            value: z.number().gte(0)
+                        }),
+                        z.object({
+                            state: z.literal('complete'),
+                            value: z.number().gte(0)
+                        })
+                    ]),
+                    proteinGrams: z.union([
+                        z.object({
+                            state: z.literal('missing'),
+                            value: z.null()
+                        }),
+                        z.object({
+                            state: z.literal('partial'),
+                            value: z.number().gte(0)
+                        }),
+                        z.object({
+                            state: z.literal('complete'),
+                            value: z.number().gte(0)
+                        })
+                    ])
+                })
+            }).optional()
         })
     })
 ]);
@@ -636,13 +816,119 @@ export const zMealDayView = z.object({
             consumedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/),
             details: z.string().min(1).max(500).nullable(),
             name: z.string().min(1).max(100),
+            nutrition: z.union([
+                z.object({
+                    basis: z.literal('whole_meal'),
+                    portion: z.object({
+                        amount: z.number().gte(0.001).lte(100000),
+                        unit: z.enum([
+                            'serving',
+                            'g',
+                            'ml'
+                        ])
+                    }).nullable(),
+                    values: z.object({
+                        carbohydrateGrams: z.number().gte(0).lte(100000).nullable(),
+                        energyKcal: z.number().gte(0).lte(100000).nullable(),
+                        fatGrams: z.number().gte(0).lte(100000).nullable(),
+                        proteinGrams: z.number().gte(0).lte(100000).nullable()
+                    })
+                }),
+                z.object({
+                    basis: z.literal('per_portion'),
+                    labelAmount: z.number().gte(0.001).lte(100000),
+                    portion: z.object({
+                        amount: z.number().gte(0.001).lte(100000),
+                        unit: z.enum([
+                            'serving',
+                            'g',
+                            'ml'
+                        ])
+                    }),
+                    values: z.object({
+                        carbohydrateGrams: z.number().gte(0).lte(100000).nullable(),
+                        energyKcal: z.number().gte(0).lte(100000).nullable(),
+                        fatGrams: z.number().gte(0).lte(100000).nullable(),
+                        proteinGrams: z.number().gte(0).lte(100000).nullable()
+                    })
+                })
+            ]).optional(),
             timeZone: z.string().max(100),
             id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
             recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
             revision: z.int().gte(0).lte(2147483647),
             source: z.literal('manual'),
             updatedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
-        }))
+        })),
+        nutrition: z.object({
+            contributions: z.array(z.object({
+                mealId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+                values: z.object({
+                    carbohydrateGrams: z.number().gte(0).nullable(),
+                    energyKcal: z.number().gte(0).nullable(),
+                    fatGrams: z.number().gte(0).nullable(),
+                    proteinGrams: z.number().gte(0).nullable()
+                })
+            })),
+            totals: z.object({
+                carbohydrateGrams: z.union([
+                    z.object({
+                        state: z.literal('missing'),
+                        value: z.null()
+                    }),
+                    z.object({
+                        state: z.literal('partial'),
+                        value: z.number().gte(0)
+                    }),
+                    z.object({
+                        state: z.literal('complete'),
+                        value: z.number().gte(0)
+                    })
+                ]),
+                energyKcal: z.union([
+                    z.object({
+                        state: z.literal('missing'),
+                        value: z.null()
+                    }),
+                    z.object({
+                        state: z.literal('partial'),
+                        value: z.number().gte(0)
+                    }),
+                    z.object({
+                        state: z.literal('complete'),
+                        value: z.number().gte(0)
+                    })
+                ]),
+                fatGrams: z.union([
+                    z.object({
+                        state: z.literal('missing'),
+                        value: z.null()
+                    }),
+                    z.object({
+                        state: z.literal('partial'),
+                        value: z.number().gte(0)
+                    }),
+                    z.object({
+                        state: z.literal('complete'),
+                        value: z.number().gte(0)
+                    })
+                ]),
+                proteinGrams: z.union([
+                    z.object({
+                        state: z.literal('missing'),
+                        value: z.null()
+                    }),
+                    z.object({
+                        state: z.literal('partial'),
+                        value: z.number().gte(0)
+                    }),
+                    z.object({
+                        state: z.literal('complete'),
+                        value: z.number().gte(0)
+                    })
+                ])
+            })
+        }).optional()
     }),
     settings: z.object({
         focus: z.enum([

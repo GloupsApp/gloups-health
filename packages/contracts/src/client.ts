@@ -102,6 +102,12 @@ const checkCompanionError = (
 };
 
 const companionBody = (command: CompanionCommand) => {
+  if (command.kind === "create_meal" || command.kind === "edit_meal") {
+    const { nutrition, ...fields } = command;
+
+    return nutrition === undefined ? fields : { ...fields, nutrition };
+  }
+
   if (command.kind !== "create_check_in" && command.kind !== "edit_check_in") {
     return command;
   }

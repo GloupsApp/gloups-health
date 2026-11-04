@@ -76,7 +76,8 @@ export const readCompanionCommand = async (
   }
 
   if (payload.kind === "create_meal" || payload.kind === "edit_meal") {
-    const { calendarDate, consumedAt, timeZone, ...fields } = payload;
+    const { calendarDate, consumedAt, timeZone, nutrition, ...fields } =
+      payload;
 
     const observationTime = ObservationTime.create({
       calendarDate,
@@ -88,7 +89,9 @@ export const readCompanionCommand = async (
       throw new BadRequestException();
     }
 
-    return { payload: { ...fields, observationTime }, requestId };
+    const entry = nutrition === undefined ? fields : { ...fields, nutrition };
+
+    return { payload: { ...entry, observationTime }, requestId };
   }
 
   const { note, ...fields } = payload;

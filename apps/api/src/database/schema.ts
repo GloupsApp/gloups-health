@@ -275,6 +275,7 @@ export const companionMeal = pgTable(
     details: text(),
     id: uuid().notNull(),
     name: text().notNull(),
+    nutrition: jsonb(),
     recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
     revision: integer().notNull(),
     timeZone: text("time_zone").notNull(),

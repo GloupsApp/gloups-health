@@ -1,0 +1,1 @@
+ALTER TABLE "companion_meal" ADD COLUMN "nutrition" jsonb;

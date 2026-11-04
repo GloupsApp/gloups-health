@@ -1,4 +1,4 @@
-import type { Meal } from "@gloups/contracts";
+import type { Meal, MealDayView } from "@gloups/contracts";
 import {
   GloupsCard,
   gloupsThemes,
@@ -24,8 +24,16 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { resolveObservationTime } from "./check-in-observation-time";
+import type { ObservationTimeResolution } from "./check-in-observation-time";
 import { localDay } from "./day-selection";
 import type { DaySelection } from "./day-selection";
+import {
+  MealNutritionFields,
+  MealNutritionTotals,
+  nutritionDraft,
+  parseNutrition,
+} from "./meal-nutrition-fields";
+import type { NutritionDraft } from "./meal-nutrition-fields";
 import { useMealDay } from "./use-meal-day";
 
 const styles = StyleSheet.create({
@@ -137,6 +145,92 @@ const MealChangeStatus = ({
   );
 };
 
+const MealTimingNotice = ({
+  editable,
+  onChoose,
+  resolution,
+  selectedAt,
+}: {
+  editable: boolean;
+  onChoose: (instant: string) => void;
+  resolution: ObservationTimeResolution;
+  selectedAt: string | null;
+}) => {
+  const theme = gloupsThemes[useColorScheme() ?? "light"];
+
+  return (
+    <>
+      {resolution.kind === "gap" && (
+        <Text accessibilityLiveRegion="polite" style={{ color: theme.ink }}>
+          This time was skipped by a clock change. Choose another time.
+        </Text>
+      )}
+      {resolution.kind === "ambiguous" && (
+        <View style={styles.body}>
+          <Text style={{ color: theme.ink }}>
+            This time occurred twice. Choose its offset.
+          </Text>
+          {resolution.choices.map((choice) => (
+            <MealAction
+              disabled={!editable}
+              key={choice.observedAt}
+              label={
+                choice.observedAt === selectedAt
+                  ? `Selected ${choice.offset}`
+                  : `Use ${choice.offset}`
+              }
+              onPress={() => onChoose(choice.observedAt)}
+            />
+          ))}
+        </View>
+      )}
+    </>
+  );
+};
+
+const MealNutritionEditor = ({
+  draft,
+  editable,
+  onChange,
+}: {
+  draft: NutritionDraft | null;
+  editable: boolean;
+  onChange: (draft: NutritionDraft | null) => void;
+}) => {
+  const theme = gloupsThemes[useColorScheme() ?? "light"];
+
+  if (draft === null) {
+    return (
+      <MealAction
+        disabled={!editable}
+        label="Add portion or nutrition"
+        onPress={() => onChange(nutritionDraft())}
+      />
+    );
+  }
+
+  return (
+    <View style={styles.body}>
+      <MealNutritionFields
+        draft={draft}
+        editable={editable}
+        onChange={onChange}
+      />
+      {parseNutrition(draft).kind === "invalid" && (
+        <Text accessibilityLiveRegion="polite" style={{ color: theme.ink }}>
+          Check the amounts. Label values need both an amount eaten and an
+          amount on the label.
+        </Text>
+      )}
+      <MealAction
+        disabled={!editable}
+        label="Clear portion and nutrition"
+        onPress={() => onChange(null)}
+      />
+    </View>
+  );
+};
+
 const MealEditor = ({
   meal,
   selection,
@@ -167,6 +261,11 @@ const MealEditor = ({
     };
   });
 
+  const [nutrition, setNutrition] = useState(() =>
+    meal?.nutrition ? nutritionDraft(meal.nutrition) : null
+  );
+
+  const parsedNutrition = parseNutrition(nutrition);
   const name = useNativeState(draft.name);
   const details = useNativeState(draft.details);
   const time = useNativeState(draft.clock);
@@ -195,7 +294,12 @@ const MealEditor = ({
   const editable = !busy && pending === null;
 
   const handleSave = async () => {
-    if (view === null || consumedAt === null || changed) {
+    if (
+      view === null ||
+      consumedAt === null ||
+      changed ||
+      parsedNutrition.kind === "invalid"
+    ) {
       return;
     }
 
@@ -207,6 +311,7 @@ const MealEditor = ({
       details: draft.details.trim() || null,
       expectedSettingsRevision: view.settings.revision,
       name: draft.name.trim(),
+      nutrition: parsedNutrition.value,
       requestId: randomUUID(),
       timeZone,
     };
@@ -303,35 +408,19 @@ const MealEditor = ({
               />
             </Host>
           ))}
-          {resolution.kind === "gap" && (
-            <Text accessibilityLiveRegion="polite" style={{ color: theme.ink }}>
-              This time was skipped by a clock change. Choose another time.
-            </Text>
-          )}
-          {resolution.kind === "ambiguous" && (
-            <View style={styles.body}>
-              <Text style={{ color: theme.ink }}>
-                This time occurred twice. Choose its offset.
-              </Text>
-              {resolution.choices.map((choice) => (
-                <MealAction
-                  disabled={!editable}
-                  key={choice.observedAt}
-                  label={
-                    choice.observedAt === draft.selectedAt
-                      ? `Selected ${choice.offset}`
-                      : `Use ${choice.offset}`
-                  }
-                  onPress={() =>
-                    setDraft((next) => ({
-                      ...next,
-                      selectedAt: choice.observedAt,
-                    }))
-                  }
-                />
-              ))}
-            </View>
-          )}
+          <MealTimingNotice
+            editable={editable}
+            onChoose={(selectedAt) =>
+              setDraft((next) => ({ ...next, selectedAt }))
+            }
+            resolution={resolution}
+            selectedAt={draft.selectedAt}
+          />
+          <MealNutritionEditor
+            draft={nutrition}
+            editable={editable}
+            onChange={setNutrition}
+          />
           {changed && (
             <Text accessibilityLiveRegion="polite" style={{ color: theme.ink }}>
               This meal changed. Close the draft and reopen the latest version.
@@ -344,6 +433,7 @@ const MealEditor = ({
                 !view?.settings.storage?.granted ||
                 changed ||
                 !draft.name.trim() ||
+                parsedNutrition.kind === "invalid" ||
                 consumedAt === null
               }
               label="Save meal"
@@ -363,17 +453,18 @@ const MealEditor = ({
 };
 
 const MealList = ({
-  meals,
+  day,
   onEdit,
   onRemove,
   showActions,
 }: {
-  meals: Meal[];
+  day: MealDayView["mealDay"];
   onEdit: (meal: Meal) => void;
   onRemove: (meal: Meal) => void;
   showActions: boolean;
 }) => {
   const theme = gloupsThemes[useColorScheme() ?? "light"];
+  const { meals } = day;
 
   return (
     <>
@@ -405,6 +496,12 @@ const MealList = ({
           )}
         </View>
       ))}
+      {day.nutrition && (
+        <MealNutritionTotals
+          mealNames={new Map(meals.map(({ id, name }) => [id, name]))}
+          summary={day.nutrition}
+        />
+      )}
     </>
   );
 };
@@ -422,7 +519,7 @@ export const MealSection = ({
   const [editor, setEditor] = useState<{ meal: Meal | null } | null>(null);
   const theme = gloupsThemes[useColorScheme() ?? "light"];
   const { loadFailed, pending, view } = diary;
-  const meals = view?.mealDay.meals ?? [];
+
   const showActions = editor === null && pending === null;
   const canRecord = view?.settings.storage?.granted === true;
 
@@ -471,17 +568,19 @@ export const MealSection = ({
           Allow health record storage in Settings to keep a meal diary.
         </Text>
       )}
-      {canRecord && meals.length === 0 && (
+      {canRecord && view.mealDay.meals.length === 0 && (
         <Text style={{ color: theme.muted }}>
           No meals recorded for this day.
         </Text>
       )}
-      <MealList
-        meals={meals}
-        onEdit={(meal) => setEditor({ meal })}
-        onRemove={remove}
-        showActions={showActions}
-      />
+      {view !== null && (
+        <MealList
+          day={view.mealDay}
+          onEdit={(meal) => setEditor({ meal })}
+          onRemove={remove}
+          showActions={showActions}
+        />
+      )}
       {editor !== null && (view === null || canRecord) && (
         <MealEditor
           diary={diary}

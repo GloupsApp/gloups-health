@@ -221,4 +221,122 @@ describe("dated manual meal diary", { serial: true }, () => {
       mealCommandResultSchema.parse(await client().submit(create)).mealDay.meals
     ).toEqual([]);
   });
+
+  test("recorded portions recompute known totals without filling missing nutrients", async () => {
+    const dateWithPortions = "2026-10-31";
+
+    const base = {
+      ...create,
+      calendarDate: dateWithPortions,
+      consumedAt: "2026-10-31T12:00:00Z",
+      expectedSettingsRevision: 3,
+    };
+
+    const label: Extract<CompanionCommand, { kind: "create_meal" }> = {
+      ...base,
+      name: "Synthetic yogurt",
+      nutrition: {
+        basis: "per_portion",
+        labelAmount: 100,
+        portion: { amount: 125, unit: "g" },
+        values: {
+          carbohydrateGrams: null,
+          energyKcal: 80,
+          fatGrams: 0,
+          proteinGrams: 3.25,
+        },
+      },
+      requestId: randomUUID(),
+    };
+
+    const first = mealCommandResultSchema.parse(await client().submit(label));
+    expect(first.mealDay.nutrition?.totals).toEqual({
+      carbohydrateGrams: { state: "missing", value: null },
+      energyKcal: { state: "complete", value: 100 },
+      fatGrams: { state: "complete", value: 0 },
+      proteinGrams: { state: "complete", value: 4.0625 },
+    });
+
+    const missing = {
+      ...base,
+      name: "Synthetic granola",
+      requestId: randomUUID(),
+    };
+
+    const mixed = mealCommandResultSchema.parse(await client().submit(missing));
+    expect(mixed.mealDay.nutrition?.totals).toEqual({
+      carbohydrateGrams: { state: "missing", value: null },
+      energyKcal: { state: "partial", value: 100 },
+      fatGrams: { state: "partial", value: 0 },
+      proteinGrams: { state: "partial", value: 4.0625 },
+    });
+    expect(
+      mixed.mealDay.nutrition?.contributions.find(
+        ({ mealId }) => mealId === missing.requestId
+      )
+    ).toEqual({
+      mealId: missing.requestId,
+      values: {
+        carbohydrateGrams: null,
+        energyKcal: null,
+        fatGrams: null,
+        proteinGrams: null,
+      },
+    });
+
+    const input = label.nutrition;
+    assert.equal(input?.basis, "per_portion");
+
+    const portionEdit = (
+      amount: number,
+      expectedMealRevision: number
+    ): CompanionCommand => ({
+      ...label,
+      expectedMealRevision,
+      kind: "edit_meal",
+      mealId: label.requestId,
+      nutrition: { ...input, portion: { amount, unit: "g" } },
+      requestId: randomUUID(),
+    });
+
+    await client().submit(portionEdit(200, 1));
+    const scaled = await client().meals(dateWithPortions);
+    expect(scaled.mealDay.nutrition?.totals.proteinGrams).toEqual({
+      state: "partial",
+      value: 6.5,
+    });
+
+    const restored = mealCommandResultSchema.parse(
+      await client().submit(portionEdit(125, 2))
+    );
+
+    expect(restored.mealDay.nutrition).toEqual(mixed.mealDay.nutrition);
+    await client().submit({
+      calendarDate: dateWithPortions,
+      expectedMealRevision: 3,
+      kind: "delete_meal",
+      mealId: label.requestId,
+      requestId: randomUUID(),
+    });
+    const remaining = await client().meals(dateWithPortions);
+    expect(remaining.mealDay.nutrition?.totals.energyKcal).toEqual({
+      state: "missing",
+      value: null,
+    });
+
+    const invalid = await fetch(`${fixture().url}/api/companion/commands`, {
+      body: JSON.stringify({
+        ...label,
+        nutrition: { ...input, portion: { amount: 125, unit: "unknown" } },
+        requestId: randomUUID(),
+      }),
+      headers: { "content-type": "application/json", cookie: aliceCookie },
+      method: "POST",
+    });
+
+    expect(invalid.status).toBe(400);
+    expect((await client().meals(dateWithPortions)).mealDay).toEqual(
+      remaining.mealDay
+    );
+  });
 });

@@ -125,10 +125,35 @@ test("a past meal can be saved, corrected, reopened after restart, and removed",
     { name: "Synthetic lentil soup", revision: 2 },
   ]);
 
+  await press("Edit Synthetic lentil soup");
+  await press("Add portion or nutrition");
+  await press("Per portion on label");
+  await press("g");
+  await fill("Amount eaten", "125");
+  await fill("Amount on label (g)", "100");
+  await fill("Energy (kcal)", "80");
+  await press("Save meal");
+  const recordedEnergy = screen.getByText("Energy · 100 kcal");
+  await screen.scrollUntilVisible(recordedEnergy);
+  await expect(recordedEnergy).toBeVisible();
+  await screen.scrollUntilVisible(button("Show meal contributions"));
+  await app.screenshot("meal-portion-total");
+  await screen.scrollUntilVisible(button("Edit Synthetic lentil soup"), {
+    direction: "up",
+  });
+  await tap("Edit Synthetic lentil soup");
+  await fill("Amount eaten", "200");
+  await press("Save meal");
+  const updatedEnergy = screen.getByText("Energy · 160 kcal");
+  await screen.scrollUntilVisible(updatedEnergy);
+  await expect(updatedEnergy).toBeVisible();
+
   await app.restart();
   await expect(today).toBeVisible();
   await tap("Previous day");
-  await press("Remove Synthetic lentil soup");
+  await screen.scrollUntilVisible(button("Show meal contributions"));
+  await expect(updatedEnergy).toBeVisible();
+  await tap("Remove Synthetic lentil soup");
   await tap("Remove");
   await expect(
     screen.getByText("No meals recorded for this day.")

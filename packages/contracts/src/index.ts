@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+import {
+  mealNutritionSchema,
+  mealNutritionSummarySchema,
+} from "./meal-nutrition";
+
+export { mealNutritionSchema, portionUnitSchema } from "./meal-nutrition";
+
+export type { MealNutrition, MealNutritionSummary } from "./meal-nutrition";
+
 export const accountViewSchema = z.strictObject({
   account: z.strictObject({ id: z.uuid() }),
   user: z.strictObject({
@@ -160,6 +169,7 @@ const mealEntryFields = {
   consumedAt: z.iso.datetime({ offset: true }),
   details: z.string().trim().min(1).max(500).nullable(),
   name: z.string().trim().min(1).max(100),
+  nutrition: mealNutritionSchema.nullable().optional(),
   timeZone: timeZoneSchema,
 };
 
@@ -188,6 +198,7 @@ const deleteMealCommandSchema = z.strictObject({
 export const mealSchema = z.strictObject({
   ...mealEntryFields,
   id: z.uuid(),
+  nutrition: mealNutritionSchema.optional(),
   recordedAt: z.iso.datetime(),
   revision: revisionSchema,
   source: z.literal("manual"),
@@ -197,6 +208,7 @@ export const mealSchema = z.strictObject({
 const mealDaySchema = z.strictObject({
   date: z.iso.date(),
   meals: z.array(mealSchema),
+  nutrition: mealNutritionSummarySchema.optional(),
 });
 
 export const mealDayViewSchema = z.strictObject({

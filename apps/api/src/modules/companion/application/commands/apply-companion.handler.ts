@@ -25,7 +25,7 @@ import {
   requireDayChangePermission,
   requireStoragePermission,
 } from "@companion/domain/companion-transitions";
-import { recordMeal } from "@companion/domain/meal";
+import { recordMeal, summarizeMeals } from "@companion/domain/meal";
 import type { MealCommand } from "@companion/domain/meal";
 import { Inject } from "@nestjs/common";
 import { CommandHandler } from "@nestjs/cqrs";
@@ -103,6 +103,7 @@ export class ApplyCompanionHandler implements ICommandHandler<ApplyCompanionComm
           input.observationTime.timeZone,
           input.name,
           input.details,
+          ...(input.nutrition === undefined ? [] : [input.nutrition]),
         ]);
       }
 
@@ -205,10 +206,10 @@ export class ApplyCompanionHandler implements ICommandHandler<ApplyCompanionComm
     return {
       details: { date, kind: "meal", revision: (previous?.revision ?? 0) + 1 },
       state: {
-        mealDay: {
+        mealDay: summarizeMeals(
           date,
-          meals: current.storage?.granted ? await mutation.meals(date) : [],
-        },
+          current.storage?.granted ? await mutation.meals(date) : []
+        ),
         settings: current,
       },
     };
@@ -276,12 +277,12 @@ export class ApplyCompanionHandler implements ICommandHandler<ApplyCompanionComm
           replay: async (previous) =>
             previous.kind === "meal"
               ? {
-                  mealDay: {
-                    date: previous.date,
-                    meals: current.storage?.granted
+                  mealDay: summarizeMeals(
+                    previous.date,
+                    current.storage?.granted
                       ? await mutation.meals(previous.date)
-                      : [],
-                  },
+                      : []
+                  ),
                   settings: current,
                 }
               : {

@@ -268,6 +268,17 @@ describe("persistent admitted daily check-in", { serial: true }, () => {
       expect(
         await fixture().sql("SELECT count(*) FROM companion_meal", database)
       ).toBe("0");
+      await fixture().sql(
+        "INSERT INTO companion_meal (account_id, consumed_at, date, id, name, recorded_at, revision, time_zone, updated_at) VALUES ('22222222-2222-4222-8222-222222222222','2026-10-30T10:00:00Z','2026-10-30','44444444-4444-4444-8444-444444444444','Synthetic upgrade meal',now(),1,'Europe/Helsinki',now())",
+        database
+      );
+      await apply("0013_meal_nutrition.sql");
+      expect(
+        await fixture().sql(
+          "SELECT name || ':' || (nutrition IS NULL) FROM companion_meal",
+          database
+        )
+      ).toBe("Synthetic upgrade meal:true");
     } finally {
       await fixture().sql(`DROP DATABASE IF EXISTS ${database}`);
     }

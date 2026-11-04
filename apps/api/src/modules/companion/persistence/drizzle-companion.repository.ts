@@ -10,6 +10,7 @@ import type { Bounds } from "@companion/domain/apple-health-movement";
 import { initialSettings } from "@companion/domain/companion";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 import { CompanionError } from "@companion/domain/companion-error";
+import { summarizeMeals } from "@companion/domain/meal";
 import type { Meal } from "@companion/domain/meal";
 import { ObservationTime } from "@companion/domain/observation-time";
 import { DrizzleAppleHealthStore } from "@companion/persistence/drizzle-apple-health.store";
@@ -22,21 +23,28 @@ import {
   companionPurposeDecision,
   companionSettings,
 } from "@database/schema";
+import { mealNutritionSchema } from "@gloups/contracts";
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
 import { and, asc, eq } from "drizzle-orm";
 
-const mealFromRow = (row: typeof companionMeal.$inferSelect): Meal => ({
-  consumedAt: row.consumedAt.toISOString(),
-  details: row.details,
-  id: row.id,
-  name: row.name,
-  recordedAt: row.recordedAt.toISOString(),
-  revision: row.revision,
-  source: "manual",
-  timeZone: row.timeZone,
-  updatedAt: row.updatedAt.toISOString(),
-});
+const mealFromRow = (row: typeof companionMeal.$inferSelect): Meal => {
+  const meal: Meal = {
+    consumedAt: row.consumedAt.toISOString(),
+    details: row.details,
+    id: row.id,
+    name: row.name,
+    recordedAt: row.recordedAt.toISOString(),
+    revision: row.revision,
+    source: "manual",
+    timeZone: row.timeZone,
+    updatedAt: row.updatedAt.toISOString(),
+  };
+
+  return row.nutrition === null
+    ? meal
+    : { ...meal, nutrition: mealNutritionSchema.parse(row.nutrition) };
+};
 
 @Injectable()
 export class DrizzleCompanionRepository
@@ -282,12 +290,11 @@ export class DrizzleCompanionRepository
     date: string,
     settings: CompanionSettings
   ) {
-    return {
-      date,
-      meals: settings.storage?.granted
-        ? await DrizzleCompanionRepository.mealsIn(transaction, owner, date)
-        : [],
-    };
+    const meals = settings.storage?.granted
+      ? await DrizzleCompanionRepository.mealsIn(transaction, owner, date)
+      : [];
+
+    return summarizeMeals(date, meals);
   }
 
   mealDay(owner: AccountOwner, date: string) {
@@ -437,6 +444,7 @@ export class DrizzleCompanionRepository
             consumedAt: new Date(meal.consumedAt),
             details: meal.details,
             name: meal.name,
+            nutrition: meal.nutrition ?? null,
             revision: meal.revision,
             timeZone: meal.timeZone,
             updatedAt: new Date(meal.updatedAt),

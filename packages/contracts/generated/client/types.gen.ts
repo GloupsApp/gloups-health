@@ -306,6 +306,32 @@ export type CompanionCommand = {
     consumedAt: string;
     details: string | null;
     name: string;
+    nutrition?: {
+        basis: 'whole_meal';
+        portion: {
+            amount: number;
+            unit: 'serving' | 'g' | 'ml';
+        } | null;
+        values: {
+            carbohydrateGrams: number | null;
+            energyKcal: number | null;
+            fatGrams: number | null;
+            proteinGrams: number | null;
+        };
+    } | {
+        basis: 'per_portion';
+        labelAmount: number;
+        portion: {
+            amount: number;
+            unit: 'serving' | 'g' | 'ml';
+        };
+        values: {
+            carbohydrateGrams: number | null;
+            energyKcal: number | null;
+            fatGrams: number | null;
+            proteinGrams: number | null;
+        };
+    } | null;
     timeZone: string;
     calendarDate: string;
     expectedSettingsRevision: number;
@@ -315,6 +341,32 @@ export type CompanionCommand = {
     consumedAt: string;
     details: string | null;
     name: string;
+    nutrition?: {
+        basis: 'whole_meal';
+        portion: {
+            amount: number;
+            unit: 'serving' | 'g' | 'ml';
+        } | null;
+        values: {
+            carbohydrateGrams: number | null;
+            energyKcal: number | null;
+            fatGrams: number | null;
+            proteinGrams: number | null;
+        };
+    } | {
+        basis: 'per_portion';
+        labelAmount: number;
+        portion: {
+            amount: number;
+            unit: 'serving' | 'g' | 'ml';
+        };
+        values: {
+            carbohydrateGrams: number | null;
+            energyKcal: number | null;
+            fatGrams: number | null;
+            proteinGrams: number | null;
+        };
+    } | null;
     timeZone: string;
     calendarDate: string;
     expectedSettingsRevision: number;
@@ -398,6 +450,32 @@ export type CompanionCommandResult = {
             consumedAt: string;
             details: string | null;
             name: string;
+            nutrition?: {
+                basis: 'whole_meal';
+                portion: {
+                    amount: number;
+                    unit: 'serving' | 'g' | 'ml';
+                } | null;
+                values: {
+                    carbohydrateGrams: number | null;
+                    energyKcal: number | null;
+                    fatGrams: number | null;
+                    proteinGrams: number | null;
+                };
+            } | {
+                basis: 'per_portion';
+                labelAmount: number;
+                portion: {
+                    amount: number;
+                    unit: 'serving' | 'g' | 'ml';
+                };
+                values: {
+                    carbohydrateGrams: number | null;
+                    energyKcal: number | null;
+                    fatGrams: number | null;
+                    proteinGrams: number | null;
+                };
+            };
             timeZone: string;
             id: string;
             recordedAt: string;
@@ -405,6 +483,59 @@ export type CompanionCommandResult = {
             source: 'manual';
             updatedAt: string;
         }>;
+        nutrition?: {
+            contributions: Array<{
+                mealId: string;
+                values: {
+                    carbohydrateGrams: number | null;
+                    energyKcal: number | null;
+                    fatGrams: number | null;
+                    proteinGrams: number | null;
+                };
+            }>;
+            totals: {
+                carbohydrateGrams: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+                energyKcal: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+                fatGrams: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+                proteinGrams: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+            };
+        };
     };
 };
 
@@ -462,6 +593,32 @@ export type MealDayView = {
             consumedAt: string;
             details: string | null;
             name: string;
+            nutrition?: {
+                basis: 'whole_meal';
+                portion: {
+                    amount: number;
+                    unit: 'serving' | 'g' | 'ml';
+                } | null;
+                values: {
+                    carbohydrateGrams: number | null;
+                    energyKcal: number | null;
+                    fatGrams: number | null;
+                    proteinGrams: number | null;
+                };
+            } | {
+                basis: 'per_portion';
+                labelAmount: number;
+                portion: {
+                    amount: number;
+                    unit: 'serving' | 'g' | 'ml';
+                };
+                values: {
+                    carbohydrateGrams: number | null;
+                    energyKcal: number | null;
+                    fatGrams: number | null;
+                    proteinGrams: number | null;
+                };
+            };
             timeZone: string;
             id: string;
             recordedAt: string;
@@ -469,6 +626,59 @@ export type MealDayView = {
             source: 'manual';
             updatedAt: string;
         }>;
+        nutrition?: {
+            contributions: Array<{
+                mealId: string;
+                values: {
+                    carbohydrateGrams: number | null;
+                    energyKcal: number | null;
+                    fatGrams: number | null;
+                    proteinGrams: number | null;
+                };
+            }>;
+            totals: {
+                carbohydrateGrams: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+                energyKcal: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+                fatGrams: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+                proteinGrams: {
+                    state: 'missing';
+                    value: null;
+                } | {
+                    state: 'partial';
+                    value: number;
+                } | {
+                    state: 'complete';
+                    value: number;
+                };
+            };
+        };
     };
     settings: {
         focus: 'sleep_consistency' | 'everyday_movement' | 'understanding_meals' | null;
