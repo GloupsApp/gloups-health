@@ -296,5 +296,10 @@ test("Today and recent days share a full synthetic day and its source records", 
   await screen.scrollUntilVisible(button(revised));
   await expect(button(revised)).toBeVisible();
   await tap(revised);
-  await account.signOut();
+  await expect(today).toBeVisible();
+  await expect(screen.getByTestId("selected-day-context")).toHaveText(
+    selection
+  );
+  await expectFact("Check-in · No record");
+  await device.closeApp();
 });
