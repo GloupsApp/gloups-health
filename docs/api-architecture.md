@@ -89,7 +89,7 @@ the key and fingerprint pattern.
 | ------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Domain models and owned ports                     | Define business rules and the operations adapters must provide                |
 | Nest CQRS messages and handlers                   | Type dispatch results and coordinate models and ports. Queries use read ports |
-| Nest controllers, guards, pipes, and interceptors | Admit requests, validate and serialize HTTP data, and dispatch operations     |
+| Nest controllers, guards, pipes, and interceptors | Admit requests, enforce schemas, serialize responses, and dispatch operations |
 | Repositories and SDK integrations                 | Translate between domain contracts and SQL or provider protocols              |
 | Feature modules and bootstrap                     | Select adapters, construct plain services, and manage runtime lifecycle       |
 
@@ -135,7 +135,7 @@ route uses a private response schema.
 
 The [contracts workspace](../packages/gloups-shared/contracts/AGENTS.md) owns shared Zod
 schemas and generates the OpenAPI document and SDK. Its feature clients
-validate success and error responses, including empty results.
+check success and error responses against their contracts, including empty results.
 
 ## Run the API checks
 

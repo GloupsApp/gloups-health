@@ -2,7 +2,7 @@
 
 Group integrations by runtime and keep SDK initialization behind explicit
 subpath exports. Keep shared code independent of platform SDKs until
-multiple runtimes need it. The package has no root runtime export.
+more than one runtime needs it. The package has no root runtime export.
 
 Keep the [public export reference](README.md) aligned with `package.json` and
 compiler outputs. Run the affected runtime checks.

@@ -13,5 +13,5 @@ Extend the appropriate preset by its path from the consuming `tsconfig.json`.
 | `react-native-library.json` | Universal React Native and web UI         |
 
 Keep aliases, includes, output paths, and narrow vendor exceptions in the
-consumer. The `expo.json` preset also extends Expo's base config. Validate
+consumer. The `expo.json` preset also extends Expo's base config. Check
 changes with `bun run typecheck` and affected consumer builds.

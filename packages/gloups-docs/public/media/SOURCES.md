@@ -1,6 +1,6 @@
 # Media credits
 
-The Gloups assets below were copied byte for byte on 2 November 2026
+On 2 November 2026, we copied the Gloups assets below byte for byte
 from `GloupsApp/gloups` at `1fa122be3cf359aa33d7986f5d08fd84282c7ac7`.
 Paths in the table are relative to that repository.
 
@@ -35,7 +35,8 @@ The source verification records are
 
 ## Fonts
 
-DM Sans and Source Serif 4 are served locally under the SIL Open Font License.
+The landing page uses local copies of DM Sans and Source Serif 4 under the
+SIL Open Font License.
 [DM Sans source](https://github.com/google/fonts/tree/main/ofl/dmsans),
 [DM Sans notice](fonts/dmsans-OFL.txt),
 [Source Serif 4 source](https://github.com/google/fonts/tree/main/ofl/sourceserif4),
@@ -50,5 +51,6 @@ downloaded on 2 November 2026. [Pexels video 6167679](https://www.pexels.com/vid
 
 The 14-second loop uses seconds 5 to 15 at two-thirds speed with a
 one-second dissolve. The export is 1600 × 900 at 24 fps in H.264,
-without audio. [hero-water-poster.jpg](hero-water-poster.jpg) is the
-first frame, used while loading and when motion is disabled.
+without audio. The landing page shows the first frame,
+[hero-water-poster.jpg](hero-water-poster.jpg), while the video loads or when
+motion is off.

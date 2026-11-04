@@ -1,9 +1,8 @@
 # Update dependencies
 
 Use the repository's pinned [Bun](../.bun-version) and
-[Node](../packages/gloups-server/.node-version) versions. Keep package versions exact,
-commit `bun.lock`, and retain full GitHub Action SHAs and Docker image
-digests.
+[Node](../packages/gloups-server/.node-version) versions. Pin exact package
+versions and commit `bun.lock`. Keep full GitHub Action SHAs and Docker image digests.
 
 ## Check an update
 
@@ -34,7 +33,7 @@ Review failed audits and
 Handle critical findings first, then high findings before routine updates.
 Upgrade the affected dependency or the parent that requires a vulnerable
 transitive version. Record impact and remediation in the update PR.
-If the vulnerable release is deployed, assess exposure and deploy the
+If a deployment runs the vulnerable release, assess exposure and deploy the
 tested fix. Review external contributor workflow changes before approving
 a run, since the workflow controls runner selection.
 
