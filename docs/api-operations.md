@@ -80,7 +80,7 @@ service, forwarding, Cloudflare ingress, and Prometheus target.
 
 1. Bootstrap the VM with infra's `playbooks/api.yml`.
 2. Create root-only `/etc/gloups-api/secrets.env` inside the VM using the
-   [production example](../apps/api/.env.production.example). The deploy
+   [production example](../packages/gloups-server/.env.production.example). The deploy
    script supplies `API_IMAGE`. Use a strong `AUTH_SECRET`, HTTPS for the
    API and email delivery endpoint, and a random hex PostgreSQL password
    safe for use in a database URL. Keep a private backup.
@@ -92,7 +92,7 @@ service, forwarding, Cloudflare ingress, and Prometheus target.
    bun run api:deploy
    ```
 
-The [deploy script](../apps/api/deploy.sh) builds an image tagged with the
+The [deploy script](../packages/gloups-server/deploy.sh) builds an image tagged with the
 commit, transfers it, backs up PostgreSQL, runs migrations, and waits for
 readiness. If startup fails, it restores the previous app image. Review
 migration compatibility before deployment. Database rollback is manual.

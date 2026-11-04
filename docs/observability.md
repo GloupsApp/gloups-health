@@ -2,8 +2,8 @@
 
 Use Grafana to investigate API and mobile operation failures. Use GlitchTip
 for mobile crashes and [PostHog](posthog.md) for anonymous operation and
-screen events. Access production data through the read-only
-[Grafana MCP](grafana-mcp.md) or the private Grafana browser connection.
+screen events. Access production data through
+[private Grafana](grafana.md).
 
 ## Investigate an incident
 
@@ -144,7 +144,7 @@ needs off-host storage and restore evidence to support disaster recovery.
 
 ## Mobile distribution and release artifacts
 
-The [EAS production profile](../apps/mobile/eas.json) uses the existing
+The [EAS production profile](../packages/gloups-mobile/eas.json) uses the existing
 `gloups/gloups` project and `app.gloups.health` identity, with remote
 signing and build numbers. Its submit profiles target TestFlight and
 Android internal testing.
@@ -166,7 +166,7 @@ needs a rebuilt native app. EAS compiles the shared packages after
 prebuild and sets `SENTRY_DISABLE_AUTO_UPLOAD=true`. Its success hook
 stages the bundle, Hermes maps, native symbols, and optional R8 mapping.
 
-From a clean checkout, run in `apps/mobile`:
+From a clean checkout, run in `packages/gloups-mobile`:
 
 ```sh
 mobile_revision=$(git rev-parse HEAD)
@@ -177,23 +177,9 @@ eas build --platform all --profile production --freeze-credentials --non-interac
 Download and extract the private EAS artifacts. For a local build, copy
 the complete platform directory to an immutable release-specific path
 after staging finishes. Later builds overwrite the staging directory.
-From the repository root, validate and upload each platform's directory.
-
-```sh
-bash tools/upload-mobile-observability.sh --check /path/to/observability-artifacts/ios
-bash tools/upload-mobile-observability.sh /path/to/observability-artifacts/ios
-bash tools/upload-mobile-observability.sh /path/to/observability-artifacts/android
-```
-
-`--check` validates locally, including the bundle release and map debug
-ID. The helper accepts at most 512 MiB and 4096 regular files, rejects
-symlinks, and bounds expanded archives to 2 GiB. The private VM job
-requires 4 GiB of free disk. Uploads use the same Cloudflare SSH setup
-as Grafana. The server serializes jobs and verifies source processing,
-every native debug ID, and the exact R8 mapping UUID before success.
-Keep each artifact archive with its release. See the
-[upload helper](../tools/upload-mobile-observability.sh) and the
-[infra crash service notes](https://github.com/GloupsApp/infra/blob/828dd1515fb7f5a152c4a246e0d71f53a5f03bc4/README.md#full-stack-observability).
+Keep each artifact archive with its release. Upload from an authorized
+host using the [mobile uploader](../packages/gloups-shared/observability/README.md)
+and the [infra crash service notes](https://github.com/GloupsApp/infra/blob/828dd1515fb7f5a152c4a246e0d71f53a5f03bc4/README.md#full-stack-observability).
 
 Generate synthetic JavaScript and native crashes on both platforms.
 Check readable frames from exact-build artifacts and confirm stored
@@ -202,15 +188,8 @@ SDK, GlitchTip, or native build tooling upgrades.
 
 ## Verify alerts and delivery
 
-Create the Telegram bot through `@BotFather` and run:
-
-```sh
-bash tools/setup-telegram-alerts.sh
-```
-
-The helper reads the token privately, stores it on `srv1`, and checks the
-recipient after `/start`. Keep the token out of chat, source, logs, and
-command arguments.
+Use the infrastructure configuration to manage Telegram delivery.
+Keep the bot token out of chat, source, logs, and command arguments.
 
 Before closing a rollout, use synthetic data to confirm:
 

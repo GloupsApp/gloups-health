@@ -36,12 +36,12 @@ keys out of the app. Build a new native release with the required Expo
 peer modules. Development builds and incomplete or invalid settings
 disable screen capture.
 
-[`src/product-screen.ts`](../apps/mobile/src/product-screen.ts) maps static
+[`src/product-screen.ts`](../packages/gloups-mobile/src/product-screen.ts) maps static
 Router segments to `account`, `verified`, `reset-password`, and
 `auth-complete`. The `account` label also covers the authenticated Today
 and Settings routes. The
-[mobile adapter](../apps/mobile/src/posthog.ts) passes Expo configuration
-to [the package factory](../packages/observability/mobile/posthog/index.ts).
+[mobile adapter](../packages/gloups-mobile/src/posthog.ts) passes Expo configuration
+to [the package factory](../packages/gloups-shared/observability/mobile/posthog/index.ts).
 
 The factory rebuilds the final queued envelope after SDK enrichment so
 the event UUID becomes the distinct ID. Its bounded in-memory queue
@@ -78,8 +78,7 @@ retention, or revenue attribution.
 1. Find an event by environment, operation, platform, release, and time.
    Use the [PostHog dashboard](https://eu.posthog.com/project/313011/dashboard/1075236).
 2. Copy the `request_id` or `related_request_id`. Search Loki using a narrow
-   window and the safe service and environment labels. Use the read-only
-   [Grafana MCP](grafana-mcp.md) or the
+   window and the safe service and environment labels. Use the
    [Grafana dashboard](http://localhost:3000/d/gloups-full-stack?from=now-6h&to=now&var-environment=production).
 3. Follow the API event's `trace_id` in Tempo. Check database readiness,
    pool pressure, dependency failures, and release changes. See the

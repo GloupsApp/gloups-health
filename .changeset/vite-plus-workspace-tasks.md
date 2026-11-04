@@ -1,9 +1,8 @@
 ---
 "@gloups/api": patch
-"@gloups/contracts": patch
+"@gloups/shared": patch
 "@gloups/docs": patch
 "@gloups/mobile": patch
-"@gloups/ultracite-config": patch
 "@gloups/ui": patch
 ---
 

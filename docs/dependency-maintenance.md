@@ -1,7 +1,7 @@
 # Update dependencies
 
 Use the repository's pinned [Bun](../.bun-version) and
-[Node](../apps/api/.node-version) versions. Keep package versions exact,
+[Node](../packages/gloups-server/.node-version) versions. Keep package versions exact,
 commit `bun.lock`, and retain full GitHub Action SHAs and Docker image
 digests.
 
@@ -10,15 +10,15 @@ digests.
 1. Update the manifest and lockfile. Run `bun install --frozen-lockfile`
    to confirm the lockfile installs cleanly.
 2. For Expo, React, or React Native updates, check peers in the shared
-   packages and run `CI=true bunx expo install --check` in `apps/mobile`.
+   packages and run `CI=true bunx expo install --check` in `packages/gloups-mobile`.
    Rebuild iOS and Android after native dependency changes and run the
-   affected [acceptance journeys](../e2e/AGENTS.md).
+   affected [acceptance journeys](../packages/gloups-e2e/AGENTS.md).
 3. Keep Vite+ and the root Vite alias and Vitest overrides compatible.
    Keep Bun and Node pins aligned across workflows, manifests, and
-   [the API image](../apps/api/Dockerfile). For PostgreSQL updates,
-   check [`check-image.sh`](../apps/api/check-image.sh) as well as Compose.
-4. Run `bun run test:dependencies` for override changes. Run the affected
-   builds and tests and record any [Changeset](../.changeset/README.md).
+   [the API image](../packages/gloups-server/Dockerfile). For PostgreSQL updates,
+   check [`check-image.sh`](../packages/gloups-server/check-image.sh) as well as Compose.
+4. Run the audit, affected builds, and tests for override changes.
+   Record any [Changeset](../.changeset/README.md).
 
 ## Triage security findings
 
@@ -48,7 +48,10 @@ Docker. Remove an override once every affected parent resolves a safe
 version, then rerun the audit and relevant tests.
 
 The `deepmerge` alias uses `@stackline/deepmerge` to fix prototype
-poisoning. Keep it until a verified safe replacement passes
-`bun run test:dependencies` against its real consumers. The regression
-includes malicious merge inputs and existing options.
+poisoning. Verify any replacement against Ultracite and Storybook with
+malicious merge inputs and their existing options.
 [Advisory](https://github.com/advisories/GHSA-gcqx-w48m-w2h4).
+
+Nx 23.3.1 pins Undici 7.29.0. The scoped `nx>undici` override selects
+7.30.1 for the security fixes. Remove it when Nx pins a patched version.
+[Advisory](https://github.com/advisories/GHSA-w293-vg96-wgc3).

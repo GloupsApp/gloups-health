@@ -1,0 +1,150 @@
+import type { AppleHealthSleepView } from "@gloups/shared/contracts";
+import { GloupsCard, gloupsThemes } from "@gloups/ui";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from "react-native";
+
+import { appleHealth } from "./apple-health";
+import type { AppleHealthCardState } from "./today-apple-health-store";
+
+const styles = StyleSheet.create({
+  action: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44 },
+  card: { gap: 8, padding: 16 },
+  measurement: { flex: 1, gap: 4 },
+  measurements: { flexDirection: "row", gap: 12 },
+  title: { fontSize: 16, fontWeight: "600" },
+  value: { fontSize: 18, fontWeight: "600" },
+});
+
+const durationLabel = (seconds: number | null) => {
+  if (seconds === null) {
+    return "No data";
+  }
+
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+
+  return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
+};
+
+const sleepStatus = ({
+  failed,
+  importing,
+  view,
+}: {
+  failed: boolean;
+  importing: boolean;
+  view: AppleHealthSleepView | null;
+}) => {
+  if (appleHealth === null) {
+    return "Apple Health is unavailable on this device.";
+  }
+
+  if (view?.state === "unavailable") {
+    return "Apple Health imports are unavailable in this environment.";
+  }
+
+  if (view?.state === "storage_required") {
+    return "Allow health record storage in Settings to connect Apple Health.";
+  }
+
+  if (importing) {
+    return "Importing sleep…";
+  }
+
+  if (failed) {
+    return "Couldn't refresh Apple Health. Try again.";
+  }
+
+  if (view === null) {
+    return "Checking Apple Health availability…";
+  }
+
+  if (view.night === null) {
+    return "No readable sleep records. This can mean there is no data or Gloups does not have access.";
+  }
+
+  return null;
+};
+
+export const AppleHealthSleepCard = ({
+  state: { busy, connectionNotice, failed, importing, onAction, view },
+}: {
+  state: AppleHealthCardState<AppleHealthSleepView>;
+}) => {
+  const theme = gloupsThemes[useColorScheme() ?? "light"];
+  const ready = view?.state === "ready" ? view : null;
+  const night = ready?.night;
+
+  const status = connectionNotice ?? sleepStatus({ failed, importing, view });
+
+  const canRetry =
+    appleHealth !== null && (ready !== null || (failed && view === null));
+
+  const action = ready?.lastImportedAt
+    ? "Refresh sleep"
+    : "Connect Apple Health";
+
+  return (
+    <GloupsCard style={styles.card}>
+      <Text
+        accessibilityRole="header"
+        style={[styles.title, { color: theme.ink }]}
+      >
+        Sleep
+      </Text>
+      {night && (
+        <>
+          <Text style={{ color: theme.muted }}>
+            Night ending {night.date} · {night.timeZone}
+          </Text>
+          <View style={styles.measurements}>
+            <View style={styles.measurement}>
+              <Text style={{ color: theme.muted }}>Time in bed</Text>
+              <Text style={[styles.value, { color: theme.ink }]}>
+                {durationLabel(night.inBedSeconds)}
+              </Text>
+            </View>
+            <View style={styles.measurement}>
+              <Text style={{ color: theme.muted }}>Time asleep</Text>
+              <Text style={[styles.value, { color: theme.ink }]}>
+                {durationLabel(night.asleepSeconds)}
+              </Text>
+            </View>
+          </View>
+          <Text style={{ color: theme.muted }}>
+            Apple Health · {night.source.name}
+          </Text>
+        </>
+      )}
+      {ready?.lastImportedAt && (
+        <Text style={{ color: theme.muted }}>
+          Records imported {new Date(ready.lastImportedAt).toLocaleString()}
+        </Text>
+      )}
+      {status && (
+        <Text accessibilityLiveRegion="polite" style={{ color: theme.muted }}>
+          {status}
+        </Text>
+      )}
+      {canRetry && !importing && connectionNotice === null && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={() => {
+            onAction(ready === null ? "read" : "import");
+          }}
+          style={styles.action}
+        >
+          <Text style={{ color: theme.protein }}>
+            {ready === null ? "Try again" : action}
+          </Text>
+        </Pressable>
+      )}
+    </GloupsCard>
+  );
+};

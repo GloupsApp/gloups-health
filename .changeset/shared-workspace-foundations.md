@@ -1,7 +1,5 @@
 ---
-"@gloups/contracts": patch
-"@gloups/typescript-config": patch
-"@gloups/ultracite-config": patch
+"@gloups/shared": patch
 "@gloups/ui": patch
 ---
 

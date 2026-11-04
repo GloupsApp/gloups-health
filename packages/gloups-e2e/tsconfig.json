@@ -1,0 +1,10 @@
+{
+  "extends": [
+    "../gloups-shared/config/typescript/nestjs.json",
+    "../../tsconfig.paths.json"
+  ],
+  "include": ["api/**/*.ts", "mobile/**/*.ts"],
+  "compilerOptions": {
+    "skipLibCheck": true
+  }
+}

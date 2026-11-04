@@ -1,12 +1,13 @@
 {
-  "extends": "@gloups/typescript-config/node.json",
+  "extends": "./packages/gloups-shared/config/typescript/node.json",
   "compilerOptions": {
     "skipLibCheck": true
   },
   "include": [
     "vite.config.ts",
-    "apps/*/vite.config.ts",
-    "packages/*/vite.config.ts",
-    "tools/vite-tasks.ts"
+    "packages/gloups-shared/config/ultracite/*.ts",
+    "packages/gloups-mobile/eslint.config.mts",
+    "packages/gloups-shared/observability/eslint.config.ts",
+    "packages/gloups-ui/eslint.config.ts"
   ]
 }

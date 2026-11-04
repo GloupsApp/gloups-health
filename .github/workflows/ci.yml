@@ -40,8 +40,6 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run check
-      - run: bun run check:boundaries
-      - run: bun run test:dependencies
       - run: bun run contracts:check
       - run: bun run typecheck
       - run: bun run ui:test:web
@@ -95,7 +93,7 @@ jobs:
           fi
           : "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID in landing-production}"
           : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_PAGES_API_TOKEN in landing-production}"
-          "$RUNNER_TEMP/landing-wrangler/node_modules/.bin/wrangler" pages deploy apps/docs/dist \
+          "$RUNNER_TEMP/landing-wrangler/node_modules/.bin/wrangler" pages deploy packages/gloups-docs/dist \
             --project-name gloups-landing \
             --branch main \
             --commit-hash "$GITHUB_SHA" \

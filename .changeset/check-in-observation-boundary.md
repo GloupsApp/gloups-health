@@ -1,5 +1,5 @@
 ---
-"@gloups/contracts": patch
+"@gloups/shared": patch
 ---
 
 Validate the date, observation instant, and time zone together in the Companion

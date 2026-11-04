@@ -1,5 +1,4 @@
 ---
-"@gloups/typescript-config": patch
 "@gloups/ui": patch
 ---
 

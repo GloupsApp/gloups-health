@@ -1,5 +1,5 @@
 ---
-"@gloups/observability": minor
+"@gloups/shared": minor
 ---
 
 Extract the mobile telemetry runtime, privacy-preserving crash reporting, Expo

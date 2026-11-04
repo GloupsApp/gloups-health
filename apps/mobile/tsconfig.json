@@ -1,9 +1,0 @@
-{
-  "extends": "@gloups/typescript-config/expo.json",
-  "include": ["src/**/*.ts", "src/**/*.tsx", "eslint.config.mts"],
-  "compilerOptions": {
-    "paths": {
-      "@mobile/*": ["./src/*"]
-    }
-  }
-}
