@@ -1,0 +1,338 @@
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/prisma/prisma.service';
+
+describe('progress', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let accessToken: string;
+  let userId: string;
+
+  const dayOffset = (offset: number) =>
+    new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    prisma = app.get(PrismaService);
+
+    const signIn = await request(app.getHttpServer())
+      .post('/auth/anonymous')
+      .send({ installationId: 'test-progress-1' });
+    accessToken = signIn.body.accessToken;
+    userId = signIn.body.userId;
+    // Installed before the first reading below, so the road starts there.
+    await prisma.user.update({ where: { id: userId }, data: { createdAt: new Date(Date.now() - 15 * 86_400_000) } });
+
+    await prisma.profile.create({
+      data: {
+        userId,
+        sex: 'MALE',
+        birthYear: 1992,
+        heightCm: 180,
+        weightKg: 75,
+        activityLevel: 'MODERATE',
+        goal: 'LOSE',
+        rateKgPerWeek: 0.5,
+      },
+    });
+
+    // Four logged days out of the last seven, plus a steady loss over two weeks.
+    for (const [offset, kcal] of [[0, 1980], [1, 2240], [2, 1870], [4, 2050]] as const) {
+      await prisma.meal.create({
+        data: {
+          userId,
+          eatenAt: new Date(`${dayOffset(offset)}T12:00:00.000Z`),
+          mealType: 'LUNCH',
+          source: 'TEXT',
+          status: 'ANALYZED',
+          title: 'Repas',
+          totalKcal: kcal,
+          kcalLow: kcal - 100,
+          kcalHigh: kcal + 100,
+          proteinG: 60,
+          carbG: 200,
+          fatG: 70,
+          fiberG: 12,
+        },
+      });
+    }
+
+    for (let offset = 14; offset >= 0; offset -= 1) {
+      await prisma.weightEntry.create({
+        data: {
+          userId,
+          measuredAt: new Date(`${dayOffset(offset)}T07:00:00.000Z`),
+          kg: 76 - (14 - offset) * 0.06,
+          source: 'HEALTH',
+        },
+      });
+    }
+  });
+
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { installationId: { startsWith: 'test-progress-' } } });
+    await app.close();
+  });
+
+  const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+
+  const read = (token = accessToken) =>
+    request(app.getHttpServer()).get('/progress').set({ Authorization: `Bearer ${token}` }).expect(200);
+
+  /** A user with a profile and a weight per day, oldest first, ending today. */
+  const weighed = async (installationId: string, kgs: number[], profile: { goal?: 'LOSE' | 'GAIN' | 'MAINTAIN'; targetWeightKg?: number } = {}) => {
+    const signIn = await request(app.getHttpServer()).post('/auth/anonymous').send({ installationId });
+    await prisma.profile.create({
+      data: {
+        userId: signIn.body.userId,
+        sex: 'FEMALE',
+        birthYear: 1990,
+        heightCm: 168,
+        weightKg: kgs.at(-1) ?? 70,
+        activityLevel: 'LIGHT',
+        goal: profile.goal ?? 'LOSE',
+        rateKgPerWeek: 0.5,
+        targetWeightKg: profile.targetWeightKg ?? 64,
+      },
+    });
+    for (const [index, kg] of kgs.entries()) {
+      await prisma.weightEntry.create({
+        data: {
+          userId: signIn.body.userId,
+          measuredAt: new Date(`${dayOffset(kgs.length - 1 - index)}T07:00:00.000Z`),
+          kg,
+          source: 'HEALTH',
+        },
+      });
+    }
+    return signIn.body.accessToken as string;
+  };
+
+  it('keeps thirty days for the details, gaps included, today last', async () => {
+    const response = await read();
+
+    expect(response.body.month).toHaveLength(30);
+    expect(response.body.month.at(-1).date).toBe(dayOffset(0));
+    expect(response.body.month.filter((day: { logged: boolean }) => day.logged)).toHaveLength(4);
+    expect(response.body.consistency).toEqual({ logged: 4, of: 14 });
+  });
+
+  it('carries the fibre alongside the three others', async () => {
+    const response = await read();
+    const logged = response.body.month.filter((day: { logged: boolean }) => day.logged);
+
+    expect(logged[0]).toMatchObject({ proteinG: 60, carbG: 200, fatG: 70, fiberG: 12 });
+  });
+
+  it('lays the current week out Monday to Sunday, the days ahead empty', async () => {
+    const response = await read();
+    const days = response.body.week.days as { date: string; logged: boolean }[];
+
+    expect(days).toHaveLength(7);
+    expect(new Date(`${days[0].date}T12:00:00.000Z`).getUTCDay()).toBe(1);
+    expect(days.filter((day) => day.date > dayOffset(0)).every((day) => !day.logged)).toBe(true);
+  });
+
+  it('reads the week objective over the days its average counts', async () => {
+    const { week, month } = (await read()).body;
+    const today = month.at(-1).date as string;
+    type Day = { date: string; logged: boolean; complete: boolean; budgetKcal: number };
+    const soFar = (week.days as Day[]).filter((day) => day.date <= today);
+    const counted = soFar.filter((day) => day.date !== today && day.logged && day.complete);
+    const averaged = counted.length > 0 ? counted : soFar;
+
+    expect(week.budgetKcal).toBe(Math.round(averaged.reduce((total, day) => total + day.budgetKcal, 0) / averaged.length));
+  });
+
+  it('says nothing about the estimates until ten portions were put right', async () => {
+    const before = await read();
+    expect(before.body.corrections).toBeNull();
+
+    await prisma.portionFix.createMany({
+      data: Array.from({ length: 10 }, (_, at) => ({
+        userId,
+        source: 'PHOTO' as const,
+        name: 'Riz',
+        unit: 'g',
+        saidQuantity: 180,
+        realQuantity: 150,
+        saidKcal: 234,
+        realKcal: 195,
+        createdAt: new Date(Date.now() - at * 60_000),
+      })),
+    });
+
+    const after = await read();
+    expect(after.body.corrections).toMatchObject({ count: 10, bias: 0.2, spread: 0.2 });
+  });
+
+  it('reads a light day as whole once its missing meals are said to be skipped', async () => {
+    const date = dayOffset(5);
+    await prisma.meal.create({
+      data: {
+        userId,
+        eatenAt: new Date(`${date}T12:00:00.000Z`),
+        mealType: 'LUNCH',
+        source: 'TEXT',
+        status: 'ANALYZED',
+        title: 'Salade',
+        totalKcal: 600,
+        kcalLow: 550,
+        kcalHigh: 650,
+        proteinG: 30,
+        carbG: 60,
+        fatG: 20,
+        fiberG: 8,
+      },
+    });
+    const that = (body: { month: { date: string; complete: boolean }[] }) =>
+      body.month.find((day) => day.date === date)!;
+
+    // A lunch alone, under half the day: half written.
+    expect(that((await read()).body).complete).toBe(false);
+
+    for (const mealType of ['breakfast', 'dinner']) {
+      await request(app.getHttpServer())
+        .post(`/days/${date}/fasted`)
+        .set(auth())
+        .send({ mealType, fasted: true })
+        .expect(204);
+    }
+    expect(that((await read()).body).complete).toBe(true);
+
+    await request(app.getHttpServer())
+      .post(`/days/${date}/fasted`)
+      .set(auth())
+      .send({ mealType: 'dinner', fasted: false })
+      .expect(204);
+    expect(that((await read()).body).complete).toBe(false);
+  });
+
+  it('reads the weight trend as a rate per week, with its uncertainty', async () => {
+    const response = await read();
+
+    expect(response.body.latestKg).toBeCloseTo(75.16, 1);
+    expect(response.body.trend.ratePerWeekKg).toBeLessThan(0);
+    expect(response.body.trend.rateErrorKg).toBeGreaterThanOrEqual(0);
+  });
+
+  it('dates the target as a range around the central date', async () => {
+    const response = await read();
+    const { projection } = response.body;
+
+    expect(response.body.noProjection).toBeNull();
+    expect(projection.earliest <= projection.onDate).toBe(true);
+    expect(projection.latest === null || projection.latest >= projection.onDate).toBe(true);
+  });
+
+  it('draws the road from the first reading, with its two-kilo steps', async () => {
+    const response = await read();
+
+    // 75 kg on the profile and no target: two kilos down, from 76 at the first reading.
+    expect(response.body.target).toEqual({ kg: 73, startKg: 76, startDate: dayOffset(14) });
+    expect(response.body.milestones).toEqual([{ kg: 74, reachedOn: null }]);
+  });
+
+  it('starts the road at the install, not at what Health knew before', async () => {
+    const token = await weighed('test-progress-backfill', [80, 79.4, 78.8, 78.2]);
+    const response = await read(token);
+    const today = response.body.month.at(-1).date;
+
+    expect(response.body.startedOn).toBe(today);
+    expect(response.body.target).toEqual({ kg: 64, startKg: 78.2, startDate: today });
+    expect(response.body.weights).toHaveLength(4);
+  });
+
+  it('asks for more readings before drawing a road', async () => {
+    const token = await weighed('test-progress-few', [70]);
+    const response = await read(token);
+
+    expect(response.body.projection).toBeNull();
+    expect(response.body.noProjection).toBe('few_weights');
+    expect(response.body.weighInsMissing).toBe(2);
+  });
+
+  it('calls a flat month a plateau rather than a far date', async () => {
+    const token = await weighed('test-progress-flat', Array.from({ length: 21 }, (_, index) => 70 + (index % 2) * 0.2));
+    expect((await read(token)).body.noProjection).toBe('plateau');
+  });
+
+  it('says the trend heads the other way instead of giving no date', async () => {
+    const token = await weighed('test-progress-up', Array.from({ length: 21 }, (_, index) => 70 + index * 0.05));
+    expect((await read(token)).body.noProjection).toBe('wrong_way');
+  });
+
+  it('has no road to draw in maintenance', async () => {
+    const token = await weighed('test-progress-keep', [70, 70.2, 69.9], { goal: 'MAINTAIN' });
+    const response = await read(token);
+
+    expect(response.body.noProjection).toBe('maintain');
+    expect(response.body.target).toBeNull();
+    expect(response.body.milestones).toEqual([]);
+  });
+
+  it('answers with an empty shape for a user who has logged nothing', async () => {
+    const fresh = await request(app.getHttpServer())
+      .post('/auth/anonymous')
+      .send({ installationId: 'test-progress-2' });
+    const response = await read(fresh.body.accessToken);
+
+    expect(response.body.weights).toEqual([]);
+    expect(response.body.trend).toBeNull();
+    expect(response.body.projection).toBeNull();
+    expect(response.body.recap).toBeNull();
+    expect(response.body.balance).toBeNull();
+  });
+
+  it('reads last week for the Monday recap, and not a thin one', async () => {
+    const token = await weighed('test-progress-recap', Array.from({ length: 30 }, (_, index) => 72 - index * 0.05));
+    const user = await prisma.user.findFirstOrThrow({ where: { installationId: 'test-progress-recap' } });
+
+    const monday = (await read(token)).body.week.days[0].date as string;
+    const lastWeek = Array.from({ length: 7 }, (_, offset) =>
+      new Date(Date.parse(`${monday}T12:00:00.000Z`) + (offset - 7) * 86_400_000),
+    );
+    for (const at of lastWeek.slice(0, 5)) {
+      await prisma.meal.create({
+        data: {
+          userId: user.id,
+          eatenAt: at,
+          mealType: 'LUNCH',
+          source: 'TEXT',
+          status: 'ANALYZED',
+          title: 'Repas',
+          totalKcal: 1200,
+          kcalLow: 1100,
+          kcalHigh: 1300,
+          proteinG: 90,
+          carbG: 150,
+          fatG: 50,
+          fiberG: 20,
+        },
+      });
+    }
+
+    const { recap } = (await read(token)).body;
+    expect(recap.weekOf).toBe(lastWeek[0].toISOString().slice(0, 10));
+    expect(recap).toMatchObject({ loggedDays: 5, completeDays: 5, averageKcal: 1200 });
+    expect(recap.trendDeltaKg).toBeLessThan(0);
+    expect(recap.previous).toHaveLength(3);
+    // Five logged, two missing: under the gaps threshold, and on budget.
+    expect(recap.strength).toBe('on_target');
+  });
+
+  it('draws the objective the day screen shows, scale correction included', async () => {
+    await prisma.user.update({ where: { id: userId }, data: { budgetAdjustKcal: -150 } });
+
+    const progress = await read();
+    const today = progress.body.month.at(-1);
+    const day = await request(app.getHttpServer()).get(`/days/${today.date}`).set(auth());
+
+    expect(day.body.adjustKcal).toBe(-150);
+    expect(today.budgetKcal).toBe(day.body.budgetKcal);
+  });
+});

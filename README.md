@@ -2,16 +2,16 @@
 
 Gloups is a wellness companion for iOS and Android.
 
-| Package         | Contents                                                |
-| --------------- | ------------------------------------------------------- |
-| `gloups-server` | API placeholder                                         |
-| `gloups-mobile` | Mobile app placeholder                                  |
-| `gloups-e2e`    | Acceptance test placeholder                             |
-| `gloups-docker` | Docker configuration placeholder                        |
-| `gloups-front`  | Web frontend placeholder                                |
-| `gloups-cli`    | CLI placeholder                                         |
-| `gloups-shared` | HTTP contracts, generated SDK, and mobile observability |
-| `gloups-ui`     | Shared Expo UI components and theme                     |
+| Package         | Contents                                         |
+| --------------- | ------------------------------------------------ |
+| `gloups-server` | API placeholder                                  |
+| `gloups-mobile` | Mobile app placeholder                           |
+| `gloups-e2e`    | Acceptance test placeholder                      |
+| `gloups-docker` | Docker configuration placeholder                 |
+| `gloups-front`  | Web frontend placeholder                         |
+| `gloups-cli`    | CLI placeholder                                  |
+| `gloups-shared` | Imported HTTP contracts and mobile observability |
+| `gloups-ui`     | Shared Expo UI components and theme              |
 
 Nx projects live under `packages/`. Run `bun run nx show projects` to list
 them or `bun run nx graph` to see their dependencies. See [AGENTS.md](AGENTS.md)

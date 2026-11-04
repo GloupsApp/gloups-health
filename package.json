@@ -2,7 +2,8 @@
   "name": "gloups-health",
   "private": true,
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "packages/gloups-shared/contracts"
   ],
   "type": "module",
   "scripts": {
@@ -20,9 +21,8 @@
     "changeset": "changeset",
     "changeset:status": "changeset status",
     "version-packages": "changeset version",
-    "contracts:build": "nx run gloups-shared:build",
-    "contracts:generate": "nx run gloups-shared:generate",
-    "contracts:check": "bun run contracts:generate && git diff --exit-code -- packages/gloups-shared/contracts/generated",
+    "contracts:build": "nx run @mioum/contracts:build",
+    "contracts:check": "bun run contracts:build && bun run --filter @mioum/contracts test --runInBand",
     "lint:frameworks": "eslint packages/gloups-shared/observability/mobile packages/gloups-ui/src --max-warnings 0",
     "ui:test:web": "nx run gloups-ui:test:web"
   },
@@ -46,7 +46,7 @@
     "zod": "4.6.7"
   },
   "overrides": {
-    "@hey-api/json-schema-ref-parser>js-yaml": "4.3.2",
+    "@mioum/mobile>react": "19.2.3",
     "deepmerge": "npm:@stackline/deepmerge@1.1.0",
     "glob": "14.0.3",
     "minimatch": "11.0.3",

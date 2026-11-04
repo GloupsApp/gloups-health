@@ -1,0 +1,58 @@
+import { useEffect, useRef, useState } from 'react';
+import { TextInput, View } from 'react-native';
+import { Icon } from '@/components/Icon';
+import { useTheme } from '@/theme/useTheme';
+
+/**
+ * The typing lives here, and only the settled word leaves. A screen that holds
+ * the letters itself redraws its whole list on every key, which is what makes
+ * a search feel heavy on a phone.
+ */
+export function SearchField({
+  placeholder,
+  onSearch,
+  autoFocus = false,
+  delayMs = 300,
+}: {
+  placeholder: string;
+  onSearch: (query: string) => void;
+  autoFocus?: boolean;
+  delayMs?: number;
+}) {
+  const theme = useTheme();
+  const [text, setText] = useState('');
+  const search = useRef(onSearch);
+  search.current = onSearch;
+
+  useEffect(() => {
+    const timer = setTimeout(() => search.current(text.trim()), text === '' ? 0 : delayMs);
+    return () => clearTimeout(timer);
+  }, [text, delayMs]);
+
+  return (
+    <View
+      style={{
+        minHeight: 44,
+        borderRadius: theme.radius.pill,
+        backgroundColor: theme.color.surface,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Icon name="search" size={17} color={theme.color.inkSecondary} />
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        autoFocus={autoFocus}
+        autoCorrect={false}
+        clearButtonMode="while-editing"
+        placeholder={placeholder}
+        placeholderTextColor={theme.color.inkSecondary}
+        returnKeyType="search"
+        style={{ flex: 1, ...theme.font.body, fontSize: 17, paddingVertical: 10, color: theme.color.ink }}
+      />
+    </View>
+  );
+}

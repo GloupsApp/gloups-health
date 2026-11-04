@@ -2,8 +2,9 @@ import { mock, spyOn } from "bun:test";
 import assert from "node:assert/strict";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
-import { mobileTelemetryBatchSchema } from "@gloups/shared/contracts";
 import { sanitizeCrashEvent } from "@gloups/shared/observability/mobile";
+
+import { mobileTelemetryBatchSchema } from "../../mobile/telemetry-schema";
 
 const frames = new Map<number, FrameRequestCallback>();
 let nextFrame = 0;

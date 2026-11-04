@@ -9,8 +9,7 @@ directory.
 Read the applicable `AGENTS.md` files along each path you change. For
 cross-workspace changes, follow the guidance in each affected scope.
 
-See the [package guides](packages/AGENTS.md) for contracts, UI, and
-observability.
+See the [package guides](packages/AGENTS.md) for UI and observability.
 
 ## Work and verify
 
@@ -26,9 +25,8 @@ observability.
 - Define Nx target defaults in [`nx.json`](nx.json) and package targets in
   `project.json`. Declare build dependencies and cache outputs there. Keep
   tests uncached.
-- Use public workspace exports and regenerate committed SDK artifacts with the
-  [contracts generator](packages/gloups-shared/contracts/AGENTS.md). Record meaningful
-  shared-package changes with [Changesets](.changeset/README.md).
+- Use public workspace exports. Record meaningful shared-package changes with
+  [Changesets](.changeset/README.md).
 - Use synthetic accounts and fixtures. Keep secrets, signing material, and
   personal health data out of source, logs, and test artifacts. Follow
   [`.gitignore`](.gitignore) for local configuration and generated output.

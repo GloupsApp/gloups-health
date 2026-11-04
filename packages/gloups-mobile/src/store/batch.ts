@@ -1,0 +1,251 @@
+import { create } from 'zustand';
+import {
+  batchRecipeSchema,
+  batchSchema,
+  type Batch,
+  type BatchRecipe,
+  type BatchRequest,
+} from '@mioum/contracts';
+import { apiFetch, authHeaders, streamPath } from '@/api/client';
+import { streamSse } from '@/api/sse';
+
+/** recovering: the stream was cut, and the answer the server still writes is awaited. */
+type Status = 'idle' | 'composing' | 'recovering' | 'ready' | 'error' | 'quota';
+
+/** How long a cut stream's answer is waited for, and how often it is asked for. */
+const RECOVER_MS = 120_000;
+const RECOVER_EVERY_MS = 5_000;
+
+interface BatchState {
+  status: Status;
+  /** The dishes as they are written, before the boxes are dealt. */
+  recipes: BatchRecipe[];
+  /** The proposal on screen, not yet said yes to. */
+  draft: Batch | null;
+  /** The session said yes to, cooked or still to cook. */
+  current: Batch | null;
+  /**
+   * The session's progress, kept here rather than on the screen: leaving it to
+   * check a message must not untick the steps or stop the oven's timer.
+   */
+  checked: number[];
+  /** When each running timer rings, by step index. */
+  timers: Record<number, number>;
+  /** The shopping is done: the session opens on the cooking. */
+  shopped: boolean;
+  setShopped: (shopped: boolean) => void;
+  toggleStep: (index: number) => void;
+  startTimer: (index: number, minutes: number) => void;
+  /** The choices the proposal on screen was asked with. */
+  request: BatchRequest | null;
+  /** True while one dish is being written anew, the others kept. */
+  swapping: boolean;
+  compose: (request: BatchRequest) => Promise<void>;
+  /** Another proposal for the same week and the same boxes. */
+  again: () => Promise<void>;
+  /** Replaces one dish of the proposal on screen, keeping the others. */
+  swap: (index: number) => Promise<void>;
+  /** The last proposal not yet said yes to, if the screen has none. */
+  loadDraft: () => Promise<void>;
+  /** Throws the proposal away and goes back to the choices. */
+  discard: () => Promise<void>;
+  /** Plans every box and puts the shopping on the list. */
+  confirm: () => Promise<Batch | null>;
+  loadCurrent: () => Promise<void>;
+  /** Takes the uneaten boxes out of the week. */
+  cancel: (id: string) => Promise<void>;
+  /**
+   * Stops waiting for a cut stream's answer, for a screen being left. The
+   * server keeps the proposal; loadDraft finds it on the way back.
+   */
+  stopRecovery: () => void;
+}
+
+/** The recovery loop allowed to run: a newer one, or a screen left, ends the one before. */
+let recovery = 0;
+
+export const useBatchStore = create<BatchState>((set, get) => ({
+  status: 'idle',
+  recipes: [],
+  draft: null,
+  current: null,
+  checked: [],
+  timers: {},
+  shopped: false,
+
+  setShopped: (shopped) => set({ shopped }),
+
+  toggleStep: (index) =>
+    set((state) => ({
+      checked: state.checked.includes(index)
+        ? state.checked.filter((one) => one !== index)
+        : [...state.checked, index],
+    })),
+
+  startTimer: (index, minutes) =>
+    set((state) => ({ timers: { ...state.timers, [index]: Date.now() + minutes * 60_000 } })),
+
+  request: null,
+  swapping: false,
+
+  compose: (request) => {
+    set({ request, swapping: false });
+    return stream(set, get, '/batch', request);
+  },
+
+  again: async () => {
+    const draft = get().draft;
+    // A proposal found again after a restart only knows the slots its boxes fill.
+    const request =
+      get().request ??
+      (draft === null
+        ? null
+        : {
+            cookDate: draft.cookDate,
+            slots: draft.boxes.map(({ date, mealType }) => ({ date, mealType })),
+            people: draft.people,
+            inBox: draft.inBox,
+          });
+    if (request !== null) await get().compose(request);
+  },
+
+  swap: async (index) => {
+    const draft = get().draft;
+    if (draft === null) return;
+    set({ swapping: true });
+    await stream(set, get, `/batch/${draft.id}/swap`, { recipe: index });
+  },
+
+  loadDraft: async () => {
+    if (get().draft !== null || get().status !== 'idle') return;
+    try {
+      const body = await apiFetch<{ batch: unknown }>('/batch/draft');
+      const parsed = batchSchema.safeParse(body.batch);
+      if (parsed.success && get().status === 'idle') set({ status: 'ready', draft: parsed.data });
+    } catch {
+      // Nothing waiting is the ordinary case.
+    }
+  },
+
+  discard: async () => {
+    const draft = get().draft;
+    set({ status: 'idle', draft: null, recipes: [] });
+    if (draft === null) return;
+    try {
+      await apiFetch(`/batch/${draft.id}`, { method: 'DELETE' });
+    } catch {
+      // Left on the server, it is offered again for two hours at most.
+    }
+  },
+
+  confirm: async () => {
+    const draft = get().draft;
+    if (draft === null) return null;
+    try {
+      const saved = batchSchema.parse(await apiFetch(`/batch/${draft.id}/confirm`, { method: 'POST' }));
+      set({ current: saved, draft: null, recipes: [], status: 'idle', checked: [], timers: {}, shopped: false });
+      return saved;
+    } catch {
+      return null;
+    }
+  },
+
+  loadCurrent: async () => {
+    try {
+      const body = await apiFetch<{ batch: unknown }>('/batch/current');
+      const current = body.batch === null ? null : batchSchema.parse(body.batch);
+      // Another session's ticks mean nothing for this one.
+      set((state) =>
+        state.current?.id === current?.id ? { current } : { current, checked: [], timers: {}, shopped: false },
+      );
+    } catch {
+      // The card simply stays as it was.
+    }
+  },
+
+  stopRecovery: () => {
+    recovery += 1;
+    set((state) => (state.status === 'recovering' ? { status: state.draft === null ? 'idle' : 'ready' } : {}));
+  },
+
+  cancel: async (id) => {
+    set((state) => ({ current: state.current?.id === id ? null : state.current }));
+    try {
+      await apiFetch(`/batch/${id}`, { method: 'DELETE' });
+    } catch {
+      // The next read brings it back, which is the right failure.
+    }
+  },
+}));
+
+type Set = (partial: Partial<BatchState> | ((state: BatchState) => Partial<BatchState>)) => void;
+
+/**
+ * Reads a composing stream to its plan. A stream cut on the way is not a
+ * failure yet: the server finishes and keeps the proposal, so it is asked for
+ * until it shows up, and the question already paid for is not lost.
+ */
+async function stream(set: Set, get: () => BatchState, path: string, body: unknown): Promise<void> {
+  const before = JSON.stringify(get().draft?.recipes ?? null);
+  // The server said it could not: no answer is coming to wait for.
+  let refused = false;
+  set({ status: 'composing', recipes: [] });
+
+  try {
+    await streamSse({
+      url: streamPath(path),
+      body,
+      headers: await authHeaders(),
+      onMessage: (message) => {
+        const payload = JSON.parse(message.data) as Record<string, unknown>;
+
+        if (message.event === 'recipe') {
+          const parsed = batchRecipeSchema.safeParse(payload.recipe);
+          if (parsed.success) set((state) => ({ recipes: [...state.recipes, parsed.data] }));
+          return;
+        }
+
+        if (message.event === 'done') {
+          const parsed = batchSchema.safeParse(payload.batch);
+          set(parsed.success ? { status: 'ready', draft: parsed.data } : { status: 'error' });
+          return;
+        }
+
+        if (message.event === 'error') refused = true;
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'api_error_403') {
+      set({ status: 'quota' });
+      return;
+    }
+  }
+  if (get().status !== 'composing') return;
+  if (refused) {
+    // A proposal already on screen survives a swap that failed.
+    set({ status: get().draft === null ? 'error' : 'ready' });
+    return;
+  }
+
+  set({ status: 'recovering' });
+  const mine = ++recovery;
+  const waiting = () => mine === recovery && get().status === 'recovering';
+  const until = Date.now() + RECOVER_MS;
+  while (Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, RECOVER_EVERY_MS));
+    if (!waiting()) return;
+    try {
+      const answer = await apiFetch<{ batch: unknown }>('/batch/draft');
+      if (!waiting()) return;
+      const parsed = batchSchema.safeParse(answer.batch);
+      // The proposal that was on screen before is not the answer awaited.
+      if (parsed.success && JSON.stringify(parsed.data.recipes) !== before) {
+        set({ status: 'ready', draft: parsed.data });
+        return;
+      }
+    } catch {
+      // Still no network, or still writing: ask again.
+    }
+  }
+  if (waiting()) set({ status: get().draft === null ? 'error' : 'ready' });
+}

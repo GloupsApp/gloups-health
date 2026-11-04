@@ -1,0 +1,76 @@
+{
+  "expo": {
+    "name": "Mioum",
+    "slug": "mioum",
+    "scheme": "mioum",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#FBF4EA",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.mioum.app",
+      "appleTeamId": "7FCQYGT54V",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Mioum utilise l'appareil photo pour estimer tes repas.",
+        "NSPhotoLibraryUsageDescription": "Mioum ouvre ta photothèque pour la photo de repas que tu choisis, et rien d'autre.",
+        "NSHealthShareUsageDescription": "Mioum lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
+        "NSHealthUpdateUsageDescription": "Mioum écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit."
+      },
+      "buildNumber": "2",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.mioum.app"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.mioum.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#F35F38"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FBF4EA",
+          "dark": {
+            "backgroundColor": "#17110D"
+          }
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Mioum utilise l'appareil photo pour estimer tes repas."
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Mioum lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
+          "NSHealthUpdateUsageDescription": "Mioum écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit.",
+          "background": false
+        }
+      ],
+      "expo-sqlite",
+      "./plugins/with-uiscene-lifecycle",
+      "./plugins/without-push-entitlement",
+      "@react-native-community/datetimepicker",
+      "@bacons/apple-targets"
+    ],
+    "extra": {
+      "apiUrl": "https://mioum.arouillard.fr",
+      "revenueCatKey": ""
+    }
+  }
+}

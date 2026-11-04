@@ -1,0 +1,93 @@
+import { useEffect } from 'react';
+import { router, Stack, type Href } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SplashScreen from 'expo-splash-screen';
+import * as SystemUI from 'expo-system-ui';
+import { useTheme } from '@/theme/useTheme';
+import { ToastHost } from '@/components/Toast';
+import { initPurchases } from '@/billing/purchases';
+
+void SplashScreen.preventAutoHideAsync();
+
+// A page sheet, not a formSheet with detents: react-native-screens lays a formSheet
+// out blank once it holds more than a ScrollView and one header, which every detail does.
+const DETAIL_SHEET = { presentation: 'modal' as const };
+
+export default function RootLayout() {
+  const theme = useTheme();
+
+  useEffect(() => {
+    void SplashScreen.hideAsync();
+  }, []);
+
+  // Waits for the session itself: RevenueCat is configured under the server's id.
+  useEffect(() => {
+    void initPurchases();
+  }, []);
+
+  // A tapped reminder opens where it points, whether it woke the app or found it running.
+  useEffect(() => {
+    let mounted = true;
+    const open = (response: Notifications.NotificationResponse | null) => {
+      const href = response?.notification.request.content.data?.href;
+      if (typeof href === 'string') router.push(href as Href);
+    };
+    void Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (mounted) open(response);
+    });
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
+
+  // The root view shows behind every transition; in dark mode it must not flash light.
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(theme.color.background);
+  }, [theme]);
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.color.background },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="log" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="manual" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="camera" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        <Stack.Screen name="scanner" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        <Stack.Screen name="session" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="history" />
+        <Stack.Screen name="product" options={DETAIL_SHEET} />
+        <Stack.Screen name="courses" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="products" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="coach" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings/health" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings/favorites" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings/offline" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings/profile" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings/kitchen" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="week" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="batch/index" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="batch/session" />
+        <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="meal/[id]" options={DETAIL_SHEET} />
+        <Stack.Screen name="day/[date]" options={DETAIL_SHEET} />
+        <Stack.Screen name="photo/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        <Stack.Screen name="macro/[key]" options={DETAIL_SHEET} />
+        <Stack.Screen name="nutrient/[key]" options={DETAIL_SHEET} />
+        <Stack.Screen name="activity" options={DETAIL_SHEET} />
+        <Stack.Screen name="onboarding/index" options={{ animation: 'fade' }} />
+        <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+      </Stack>
+      <ToastHost />
+    </SafeAreaProvider>
+  );
+}

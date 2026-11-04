@@ -1,0 +1,218 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { Meal } from '@mioum/contracts';
+import { MealResult } from './MealResult';
+
+const meal: Meal = {
+  id: 'm1',
+  eatenAt: new Date(2026, 8, 10, 19, 20),
+  mealType: 'dinner',
+  source: 'text',
+  status: 'analyzed',
+  hasPhoto: false,
+  photos: [],
+  title: 'Poulet curry, riz basmati',
+  totalKcal: 566,
+  kcalLow: 504,
+  kcalHigh: 628,
+  proteinG: 42,
+  carbG: 56,
+  fatG: 17,
+  fiberG: 4,
+  alcoholG: 0,
+  model: 'claude-opus-5',
+  scale: null,
+  scaleFactor: 1,
+  eatenShare: 1,
+  items: [
+    { id: 'i1', name: 'Riz basmati', quantity: 180, unit: 'g', grams: 180, hidden: false, kcal: 240, proteinG: 5, carbG: 52, fatG: 0.5, fiberG: 0.6, alcoholG: 0, alternatives: [{ name: 'Riz complet', kcal: 215, proteinG: 5, carbG: 45, fatG: 1.7, fiberG: 3.2, alcoholG: 0 }], confidence: 0.7, photoId: null },
+    { id: 'i2', name: 'Poulet grillé', quantity: 120, unit: 'g', grams: 120, hidden: false, kcal: 198, proteinG: 36, carbG: 0, fatG: 4.5, fiberG: 0, alcoholG: 0, alternatives: [], confidence: 0.8, photoId: null },
+  ],
+};
+
+describe('MealResult', () => {
+  it('shows one figure, and says it is an estimate', () => {
+    render(<MealResult meal={meal} />);
+    expect(screen.getByText('566')).toBeTruthy();
+    expect(screen.getByText('calories environ')).toBeTruthy();
+  });
+
+  it('claims no estimate on declared values', () => {
+    render(<MealResult meal={{ ...meal, kcalLow: 566, kcalHigh: 566 }} />);
+    expect(screen.getByText('calories')).toBeTruthy();
+  });
+
+  it('lists every item with its quantity', () => {
+    render(<MealResult meal={meal} />);
+    expect(screen.getByText('Riz basmati')).toBeTruthy();
+    expect(screen.getByText('180 g')).toBeTruthy();
+    expect(screen.getByText('Poulet grillé')).toBeTruthy();
+  });
+
+  it('says which moment of the day it was filed under, and at what hour', () => {
+    render(<MealResult meal={meal} />);
+    expect(screen.getByText('Dîner · 19\u00a0h\u00a020')).toBeTruthy();
+  });
+
+  it('files the meal under another moment, from the sheet behind the chip', () => {
+    const onMealType = jest.fn();
+    render(<MealResult meal={meal} onMealType={onMealType} />);
+
+    expect(screen.queryByLabelText('Ranger en Petit-déj')).toBeNull();
+
+    fireEvent.press(screen.getByLabelText('Dîner · 19\u00a0h\u00a020, changer le moment'));
+    fireEvent.press(screen.getByLabelText('Ranger en Petit-déj'));
+    expect(onMealType).toHaveBeenCalledWith('breakfast');
+  });
+
+  it('offers the other food the model hesitated over, and reports the choice', () => {
+    const onSwap = jest.fn();
+    render(<MealResult meal={meal} onSwap={onSwap} />);
+
+    fireEvent.press(screen.getByLabelText('Remplacer Riz basmati par Riz complet'));
+    expect(onSwap).toHaveBeenCalledWith('i1', 'Riz complet');
+  });
+
+  it('says nothing about alternatives on a food the model was sure of', () => {
+    render(<MealResult meal={meal} onSwap={jest.fn()} />);
+    expect(screen.getAllByText('Ou plutôt')).toHaveLength(1);
+  });
+
+  it('fixes one portion without touching the rest of the meal', () => {
+    const onResize = jest.fn();
+    render(<MealResult meal={meal} onResize={onResize} />);
+
+    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    fireEvent.press(screen.getByLabelText('Plus'));
+
+    expect(onResize).toHaveBeenCalledWith('i1', 190, undefined);
+  });
+
+  it('takes a quantity typed in, comma and all', () => {
+    const onResize = jest.fn();
+    render(<MealResult meal={meal} onResize={onResize} />);
+
+    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    fireEvent.changeText(screen.getByLabelText('Quantité'), '62,5');
+    fireEvent(screen.getByLabelText('Quantité'), 'blur');
+
+    expect(onResize).toHaveBeenCalledWith('i1', 62.5, undefined);
+  });
+
+  it('says the same portion in another unit, with the number that fits it', () => {
+    const onResize = jest.fn();
+    render(<MealResult meal={meal} onResize={onResize} />);
+
+    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    fireEvent.press(screen.getByLabelText("Changer d'unité"));
+    fireEvent.press(screen.getByText('bol'));
+
+    // A hundred and eighty grams of rice is one bowl, not a hundred and eighty.
+    expect(onResize).toHaveBeenCalledWith('i1', 1, 'bol');
+  });
+
+  it('puts the weight there when a counted portion becomes grams', () => {
+    const onResize = jest.fn();
+    const counted = {
+      ...meal,
+      items: [{ ...meal.items[0], name: 'Œuf', quantity: 2, unit: 'pièce', grams: 120 }],
+    };
+    render(<MealResult meal={counted} onResize={onResize} />);
+
+    fireEvent.press(screen.getByLabelText('Voir le détail de Œuf'));
+    fireEvent.press(screen.getByLabelText("Changer d'unité"));
+    fireEvent.press(screen.getByText('g'));
+
+    expect(onResize).toHaveBeenCalledWith('i1', 120, 'g');
+  });
+
+  it('drops a food the estimation invented', () => {
+    const onRemove = jest.fn();
+    render(<MealResult meal={meal} onRemove={onRemove} />);
+
+    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    fireEvent.press(screen.getByLabelText('Retirer Riz basmati du repas'));
+
+    expect(onRemove).toHaveBeenCalledWith('i1');
+  });
+
+  it('moves the meal to the hour it was eaten', () => {
+    const onTime = jest.fn();
+    const now = jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 8, 10, 20, 20).getTime());
+    render(<MealResult meal={meal} onTime={onTime} />);
+
+    fireEvent.press(screen.getByLabelText('Dîner · 19\u00a0h\u00a020, changer le moment'));
+    fireEvent.press(screen.getByLabelText('Noter ce repas il y a 1 h'));
+
+    expect(onTime).toHaveBeenCalledWith(new Date(2026, 8, 10, 19, 20));
+    now.mockRestore();
+  });
+
+  it('moves a forgotten meal to yesterday, at its own hour', () => {
+    const onTime = jest.fn();
+    const now = jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 8, 10, 20, 20).getTime());
+    render(<MealResult meal={meal} onTime={onTime} />);
+
+    fireEvent.press(screen.getByLabelText('Dîner · 19\u00a0h\u00a020, changer le moment'));
+    fireEvent.press(screen.getByLabelText('Noter ce repas hier'));
+
+    expect(onTime).toHaveBeenCalledWith(new Date(2026, 8, 9, 19, 20));
+    now.mockRestore();
+  });
+
+  it('says so when the meal is not from today', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 8, 11, 9, 0).getTime());
+    render(<MealResult meal={meal} onTime={jest.fn()} />);
+
+    expect(screen.getByLabelText('Dîner · hier 19\u00a0h\u00a020, changer le moment')).toBeTruthy();
+    now.mockRestore();
+  });
+
+  const unsure = {
+    ...meal,
+    items: [
+      ...meal.items,
+      { id: 'i3', name: 'Jus de pomme', quantity: 250, unit: 'ml', grams: 255, hidden: false, kcal: 125, proteinG: 0, carbG: 30, fatG: 0, fiberG: 0, alcoholG: 0, alternatives: [{ name: 'Thé non sucré', kcal: 0, proteinG: 0, carbG: 0, fatG: 0, fiberG: 0, alcoholG: 0 }], confidence: 0.35, photoId: null },
+    ],
+  };
+
+  it('flags a line the model could not identify, and lets it go', () => {
+    const onRemove = jest.fn();
+    render(<MealResult meal={unsure} onSwap={jest.fn()} onRemove={onRemove} />);
+
+    // The badge on the line itself; the headline says how much it weighs.
+    expect(screen.getAllByText('À vérifier')).toHaveLength(1);
+    expect(screen.getByLabelText('Remplacer Jus de pomme par Thé non sucré')).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText("Jus de pomme, ce n'était rien"));
+    expect(onRemove).toHaveBeenCalledWith('i3');
+  });
+
+  it('counts an unnamed line at its estimate, and says how much is still to check', () => {
+    render(<MealResult meal={{ ...unsure, totalKcal: 691 }} onSwap={jest.fn()} onConfirm={jest.fn()} />);
+
+    expect(screen.getByText('691')).toBeTruthy();
+    expect(screen.getByText('Dont 125 cal à vérifier : jus de pomme')).toBeTruthy();
+    expect(screen.getByText('125 cal')).toBeTruthy();
+  });
+
+  it('counts the line once it is vouched for', () => {
+    const onConfirm = jest.fn();
+    render(<MealResult meal={unsure} onSwap={jest.fn()} onConfirm={onConfirm} />);
+
+    fireEvent.press(screen.getByLabelText("Oui, c'était bien Jus de pomme"));
+    expect(onConfirm).toHaveBeenCalledWith('i3');
+  });
+
+  it("keeps a line's own macros folded away until it is touched", () => {
+    render(<MealResult meal={meal} />);
+    // The meal's four totals are always up there; a line's own are not.
+    expect(screen.getAllByText('Protéines')).toHaveLength(1);
+
+    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+
+    expect(screen.getAllByText('Protéines')).toHaveLength(2);
+    expect(screen.getByText('52 g')).toBeTruthy();
+    // Only the food that was touched opens.
+    expect(screen.getAllByText('Glucides')).toHaveLength(2);
+  });
+});

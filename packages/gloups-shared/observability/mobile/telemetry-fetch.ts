@@ -1,6 +1,5 @@
-import type { MobileTelemetryEvent } from "@gloups/shared/contracts";
-
 import { telemetryNow } from "./telemetry-clock";
+import type { MobileTelemetryEvent } from "./telemetry-schema";
 
 type Operation = MobileTelemetryEvent["operation"];
 

@@ -6,7 +6,6 @@ the consuming workspace.
 
 | Package                                   | Guide                                                  |
 | ----------------------------------------- | ------------------------------------------------------ |
-| Contracts and generated SDK               | [Contracts](gloups-shared/contracts/AGENTS.md)         |
 | Expo UI and theme tokens                  | [UI](gloups-ui/AGENTS.md)                              |
 | Telemetry, crash privacy, release tooling | [Observability](gloups-shared/observability/AGENTS.md) |
 

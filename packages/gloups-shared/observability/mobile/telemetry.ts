@@ -1,10 +1,10 @@
-import { mobileTelemetryEventSchema } from "@gloups/shared/contracts";
-import type { MobileTelemetryEvent } from "@gloups/shared/contracts";
 import { AppState, Platform } from "react-native";
 
 import { telemetryNow } from "./telemetry-clock";
 import { createObservedFetch } from "./telemetry-fetch";
 import { createTelemetryQueue } from "./telemetry-queue";
+import { mobileTelemetryEventSchema } from "./telemetry-schema";
+import type { MobileTelemetryEvent } from "./telemetry-schema";
 
 type Operation = MobileTelemetryEvent["operation"];
 

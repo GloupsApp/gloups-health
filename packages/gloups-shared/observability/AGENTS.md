@@ -10,8 +10,8 @@ compiler outputs. Run the affected runtime checks.
 ## Mobile observability
 
 - Accept configuration from the app. Keep Expo environment reads, route
-  mapping, and lifecycle composition in app adapters. Use `@gloups/shared/contracts`
-  schemas and allowlists for events and their fields.
+  mapping, and lifecycle composition in app adapters. Define event schemas and
+  field allowlists in [`telemetry-schema.ts`](mobile/telemetry-schema.ts).
 - Keep `/mobile` free of native runtime imports. Initialize SDKs through
   `/mobile/telemetry`, `/mobile/crashes`, and `/mobile/posthog`. Preserve
   compiled ESM, declarations, and Metro source conditions. Keep `/mobile/expo`

@@ -5,11 +5,7 @@
   "targets": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [
-        "{projectRoot}/contracts/dist",
-        "{projectRoot}/contracts/generated/dist",
-        "{projectRoot}/observability/dist"
-      ]
+      "outputs": ["{projectRoot}/observability/dist"]
     },
     "test:unit": {
       "dependsOn": ["build"]

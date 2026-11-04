@@ -1,0 +1,1 @@
+ALTER TABLE "CatalogEntry" ADD COLUMN "scans" INTEGER;

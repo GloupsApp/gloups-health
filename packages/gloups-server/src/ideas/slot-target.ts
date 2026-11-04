@@ -1,0 +1,63 @@
+import { dayKey, mealTargetKcal, mealTypeForHour, type DaySummary, type MealType } from '@mioum/contracts';
+import { localHour } from '../days/days.service';
+
+const MAIN_MOMENTS: MealType[] = ['breakfast', 'lunch', 'dinner'];
+
+export interface SlotTarget {
+  /** What the day has left, the meal being replaced counted back in. */
+  remainingKcal: number;
+  kcal: number;
+  proteinG: number;
+  carbG: number;
+  fatG: number;
+  fiberG: number;
+}
+
+/**
+ * What one meal of a day should bring. A meal already planned in that slot is
+ * the one being replaced, so its calories count back in; today, the moments
+ * the clock has left behind are over.
+ */
+export function slotTarget(
+  summary: DaySummary,
+  input: {
+    date: string;
+    mealType: MealType;
+    now: Date;
+    timeZone: string;
+    skipped: MealType[];
+    /** The other moments of that day planned in the same breath: still open, whatever was eaten. */
+    planning?: MealType[];
+  },
+): SlotTarget {
+  const replaced = summary.planned.find((meal) => meal.mealType === input.mealType)?.totalKcal ?? 0;
+  const remainingKcal = summary.remainingKcal - summary.plannedKcal + replaced;
+  const moment =
+    input.date === dayKey(input.now, input.timeZone)
+      ? mealTypeForHour(localHour(input.now, input.timeZone))
+      : 'breakfast';
+  const past = moment === 'breakfast' ? 0 : moment === 'lunch' ? 1 : 2;
+
+  const kcal = mealTargetKcal({
+    mealType: input.mealType,
+    budgetKcal: summary.budgetKcal,
+    remainingKcal,
+    settled: [
+      ...MAIN_MOMENTS.slice(0, past),
+      ...summary.meals.filter((meal) => meal.status !== 'failed').map((meal) => meal.mealType),
+      ...summary.planned.map((meal) => meal.mealType),
+      ...summary.fasted,
+    ].filter((moment) => !(input.planning ?? []).includes(moment)),
+    skipped: input.skipped,
+  });
+  const part = summary.budgetKcal > 0 ? kcal / summary.budgetKcal : 0;
+
+  return {
+    remainingKcal,
+    kcal,
+    proteinG: summary.protein.targetG * part,
+    carbG: summary.carb.targetG * part,
+    fatG: summary.fat.targetG * part,
+    fiberG: summary.fiber.targetG * part,
+  };
+}

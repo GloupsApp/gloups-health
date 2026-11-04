@@ -9,14 +9,6 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    "./contracts": {
-      "types": "./contracts/dist/index.d.ts",
-      "default": "./contracts/dist/index.js"
-    },
-    "./contracts/client": {
-      "types": "./contracts/dist/client.d.ts",
-      "default": "./contracts/dist/client.js"
-    },
     "./observability/mobile": {
       "types": "./observability/dist/mobile/index.d.ts",
       "react-native": "./observability/mobile/index.ts",
@@ -43,16 +35,14 @@
     "./observability/mobile/upload-artifacts": "./observability/mobile/scripts/upload-observability-artifacts.ts"
   },
   "scripts": {
-    "build": "tsc --project contracts/tsconfig.generated.json && tsc --project contracts/tsconfig.json && tsc-alias -p contracts/tsconfig.json --resolve-full-paths && tsc --project observability/tsconfig.json && tsc-alias -p observability/tsconfig.json --resolve-full-paths",
-    "generate": "cd contracts && node tools/generate.ts",
+    "build": "tsc --project observability/tsconfig.json && tsc-alias -p observability/tsconfig.json --resolve-full-paths",
     "test:unit": "cd observability && bun test ./test",
-    "typecheck": "tsc --project observability/tsconfig.config.json && tsc --project observability/tsconfig.test.json && tsc --project contracts/tsconfig.tools.json"
+    "typecheck": "tsc --project observability/tsconfig.config.json && tsc --project observability/tsconfig.test.json"
   },
   "dependencies": {
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@hey-api/openapi-ts": "0.99.0",
     "@sentry/react-native": "8.33.0",
     "@types/bun": "1.4.4",
     "@types/react": "19.3.0",

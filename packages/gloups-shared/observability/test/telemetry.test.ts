@@ -1,13 +1,14 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 
-import { mobileTelemetryEventSchema } from "@gloups/shared/contracts";
-import type { MobileTelemetryEvent } from "@gloups/shared/contracts";
 import {
   createObservedFetch,
   createTelemetryQueue,
   telemetryOutcome,
 } from "@gloups/shared/observability/mobile";
+
+import { mobileTelemetryEventSchema } from "../mobile/telemetry-schema";
+import type { MobileTelemetryEvent } from "../mobile/telemetry-schema";
 
 const event: MobileTelemetryEvent = {
   name: "journey",

@@ -1,4 +1,4 @@
-import type { MobileTelemetryEvent } from "@gloups/shared/contracts";
+import type { MobileTelemetryEvent } from "./telemetry-schema";
 
 export const telemetryOutcome = (
   code?: string

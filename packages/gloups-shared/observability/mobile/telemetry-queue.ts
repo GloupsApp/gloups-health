@@ -1,7 +1,6 @@
-import { mobileTelemetryAcceptedSchema } from "@gloups/shared/contracts";
-import type { MobileTelemetryEvent } from "@gloups/shared/contracts";
-
 import type { TelemetryFetch } from "./telemetry-fetch";
+import { mobileTelemetryAcceptedSchema } from "./telemetry-schema";
+import type { MobileTelemetryEvent } from "./telemetry-schema";
 
 interface PendingEvent {
   event: MobileTelemetryEvent;

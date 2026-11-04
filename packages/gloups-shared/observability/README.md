@@ -27,14 +27,14 @@ monitoring.telemetry("journey", "account_refresh", "success", 120);
 // Call stop() when the owning lifecycle unmounts.
 ```
 
-Supply only allowlisted names and values from the contracts.
+Supply only allowlisted names and values from the mobile telemetry schema.
 Use the Expo plugin during clean prebuilds when adding or removing crash
 configuration. The composition hook reads
 `GLOUPS_OBSERVABILITY_ARTIFACT_DIR` to select the app's output directory.
 
 Declare `@gloups/shared` with `workspace:*`. Keep the React Native, Sentry,
 and PostHog peers and required Expo SDK modules in the app for native
-autolinking. The Nx build compiles contracts before observability. Run
+autolinking. Run
 `bun run nx run gloups-shared:test:unit` to test the package.
 
 `gloups-observability-stage <app-root>` stages private release artifacts.

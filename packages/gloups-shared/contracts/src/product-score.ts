@@ -1,0 +1,99 @@
+import { z } from 'zod';
+
+export const additiveRiskSchema = z.enum(['high', 'moderate', 'none', 'unknown']);
+
+export const productScoreSchema = z.object({
+  value: z.number().int().min(0).max(100),
+  band: z.enum(['excellent', 'good', 'poor', 'bad']),
+  nutrition: z.number().int(),
+  additives: z.number().int(),
+  processing: z.number().int(),
+  organic: z.number().int(),
+  /** The additive that held the whole product down, if one did. */
+  cappedBy: z.string().nullable(),
+});
+
+export type AdditiveRisk = z.infer<typeof additiveRiskSchema>;
+export type ProductScore = z.infer<typeof productScoreSchema>;
+
+export interface ScoreInput {
+  /**
+   * The Nutri-Score letter, not its raw points: drinks are scored on their own
+   * point scale, so points from a soda and points from a cheese do not compare.
+   */
+  nutriscoreGrade: string | null;
+  novaGroup: number | null;
+  additives: { code: string; risk: AdditiveRisk }[];
+  organic: boolean;
+}
+
+/**
+ * Mioum's own reading, not Yuka's: nutrition weighs most, additives next, then
+ * how far the food is from the kitchen, then organic. Every part is shown to
+ * the person, so a figure they disagree with can be traced back.
+ */
+const MAX_NUTRITION = 55;
+const MAX_ADDITIVES = 25;
+const MAX_PROCESSING = 10;
+const MAX_ORGANIC = 10;
+
+const NUTRITION_POINTS: Record<string, number> = { a: 55, b: 41, c: 28, d: 14, e: 0 };
+
+/** One additive the EFSA flags for overexposure keeps the product out of "good". */
+const HIGH_RISK_CEILING = 49;
+const MODERATE_PENALTY = 8;
+const UNKNOWN_PENALTY = 2;
+const UNKNOWN_PENALTY_FLOOR = 6;
+
+const PROCESSING_POINTS: Record<number, number> = { 1: 10, 2: 7, 3: 3, 4: 0 };
+
+export function scoreProduct(input: ScoreInput): ProductScore | null {
+  // Without the official nutrition rating there is no honest figure to give.
+  const grade = input.nutriscoreGrade?.toLowerCase();
+  if (grade === undefined || !Object.hasOwn(NUTRITION_POINTS, grade)) return null;
+  const nutrition = NUTRITION_POINTS[grade];
+
+  const high = input.additives.find((additive) => additive.risk === 'high') ?? null;
+  const moderates = input.additives.filter((additive) => additive.risk === 'moderate').length;
+  const unknowns = input.additives.filter((additive) => additive.risk === 'unknown').length;
+
+  const additives = high
+    ? 0
+    : Math.round(
+        clamp(
+          MAX_ADDITIVES -
+            moderates * MODERATE_PENALTY -
+            Math.min(UNKNOWN_PENALTY_FLOOR, unknowns * UNKNOWN_PENALTY),
+          0,
+          MAX_ADDITIVES,
+        ),
+      );
+
+  const processing =
+    input.novaGroup === null ? MAX_PROCESSING : (PROCESSING_POINTS[input.novaGroup] ?? 0);
+  const organic = input.organic ? MAX_ORGANIC : 0;
+
+  const raw = nutrition + additives + processing + organic;
+  const value = high ? Math.min(raw, HIGH_RISK_CEILING) : raw;
+
+  return {
+    value,
+    band: bandFor(value),
+    nutrition,
+    additives,
+    processing,
+    organic,
+    cappedBy: high && raw > HIGH_RISK_CEILING ? high.code : null,
+  };
+}
+
+function bandFor(value: number): ProductScore['band'] {
+  if (value >= 75) return 'excellent';
+  if (value >= 50) return 'good';
+  if (value >= 25) return 'poor';
+  return 'bad';
+}
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
+}

@@ -1,0 +1,356 @@
+import { Tap } from '@/components/Tap';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PICKABLE_UNITS, formatPortion, type FavoriteLine, type FoodSuggestion } from '@mioum/contracts';
+import { useTheme } from '@/theme/useTheme';
+import { useFavoritesStore } from '@/store/favorites';
+import { formatCalories } from '@/lib/format';
+import { SearchField } from '@/components/SearchField';
+import { SheetHeader } from '@/components/SheetHeader';
+import { Button } from '@/components/Button';
+import { Eyebrow } from '@/components/Eyebrow';
+import { Icon } from '@/components/Icon';
+
+const EMPTY = { name: '', quantity: '100', kcal: '', proteinG: '', carbG: '', fatG: '', fiberG: '' };
+
+type Form = typeof EMPTY;
+
+const figure = (value: string) => Number(value.replace(',', '.'));
+
+const FoodRow = memo(function FoodRow({
+  food,
+  last,
+  disabled,
+  onTake,
+}: {
+  food: FoodSuggestion;
+  last: boolean;
+  disabled: boolean;
+  onTake: (food: FoodSuggestion) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Tap
+      disabled={disabled}
+      dim={false}
+      onPress={() => onTake(food)}
+      accessibilityLabel={`Ajouter ${food.name}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: theme.space.lg }}
+    >
+      {food.favoriteId !== null && <Icon name="star" size={14} weight="light" color={theme.color.accent} fill={theme.color.accent} />}
+      <View
+        style={{
+          flex: 1,
+          minHeight: 48,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: theme.space.md,
+          paddingVertical: theme.space.sm,
+          paddingRight: theme.space.lg,
+          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+          borderBottomColor: theme.color.line,
+        }}
+      >
+        <Text numberOfLines={2} style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>
+          {food.name}
+        </Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {`${formatPortion(food.quantity, food.unit, food.grams)} · ${formatCalories(food.kcal)}`}
+        </Text>
+      </View>
+    </Tap>
+  );
+});
+
+/**
+ * Adds one food to a meal. What this person already eats comes first and costs
+ * nothing; describing it to the model is the fallback, and typing the values
+ * is what still works when the day's analyses are spent.
+ */
+export function AddFoodSheet({
+  visible,
+  onClose,
+  onPick,
+  onDescribe,
+  prefill,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onPick: (line: FavoriteLine) => void;
+  onDescribe?: (text: string) => void;
+  /** A name to start the typed form with, open. */
+  prefill?: string;
+}) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const search = useFavoritesStore((state) => state.search);
+  const [taking, setTaking] = useState(false);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<FoodSuggestion[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [typing, setTyping] = useState(prefill !== undefined && prefill.length > 0);
+  // The typed values live in the fields; the sheet only hears whether they are enough.
+  const form = useRef<Form>({ ...EMPTY, name: prefill ?? '' });
+  const [ready, setReady] = useState(false);
+  const [unit, setUnit] = useState('g');
+  const handlers = useRef({ onPick, onClose });
+  handlers.current = { onPick, onClose };
+
+  useEffect(() => {
+    if (!visible) return;
+
+    let current = true;
+    setSearching(true);
+    // The field settles before it speaks, but an older answer can still land last.
+    void search(query).then((found) => {
+      if (!current) return;
+      setResults(found);
+      setSearching(false);
+    });
+
+    return () => {
+      current = false;
+    };
+  }, [query, search, visible]);
+
+  const sections = useMemo(
+    () =>
+      [
+        ['Favoris', results.filter((food) => food.favoriteId !== null)],
+        ['Habituels', results.filter((food) => food.favoriteId === null)],
+      ] as [string, FoodSuggestion[]][],
+    [results],
+  );
+
+  const close = useCallback(() => {
+    setQuery('');
+    setTyping(false);
+    setTaking(false);
+    form.current = { ...EMPTY };
+    setReady(false);
+    setUnit('g');
+    handlers.current.onClose();
+  }, []);
+
+  const take = useCallback(
+    (line: FavoriteLine) => {
+      setTaking(true);
+      handlers.current.onPick(line);
+      close();
+    },
+    [close],
+  );
+
+  const edit = useCallback((key: keyof Form, value: string) => {
+    const next = { ...form.current, [key]: value };
+    form.current = next;
+    setReady(next.name.trim().length > 1 && figure(next.quantity) > 0 && next.kcal !== '' && figure(next.kcal) >= 0);
+  }, []);
+
+  const addTyped = () => {
+    const typed = form.current;
+    const quantity = figure(typed.quantity);
+    const number = (value: string) => {
+      const parsed = figure(value);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    };
+    take({
+      name: typed.name.trim(),
+      quantity,
+      unit,
+      grams: unit === 'g' || unit === 'ml' ? quantity : null,
+      hidden: false,
+      kcal: Math.round(figure(typed.kcal)),
+      proteinG: number(typed.proteinG),
+      carbG: number(typed.carbG),
+      fatG: number(typed.fatG),
+      fiberG: number(typed.fiberG),
+      alcoholG: 0,
+    });
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1, backgroundColor: theme.color.background }}
+      >
+        <SheetHeader onClose={close} title="Ajouter un aliment" />
+
+        <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, paddingBottom: insets.bottom + 24, gap: theme.space.lg }} keyboardShouldPersistTaps="handled">
+          <SearchField placeholder="feta, pain, yaourt" onSearch={setQuery} autoFocus={!typing} delayMs={180} />
+
+          {searching && results.length === 0 && <ActivityIndicator color={theme.color.accent} />}
+
+          {/* Two sections rather than twenty rows: a starred food lost among
+              the recent ones reads as a star that did nothing. */}
+          {sections.map(([title, rows]) =>
+            rows.length === 0 ? null : (
+              <View key={title} style={{ gap: 6 }}>
+                <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{title}</Eyebrow>
+                <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' }}>
+                  {rows.map((food, index) => (
+                    <FoodRow key={`${food.favoriteId ?? 'recent'}-${food.name}`} food={food} last={index === rows.length - 1} disabled={taking} onTake={take} />
+                  ))}
+                </View>
+              </View>
+            ),
+          )}
+
+          {onDescribe !== undefined && query.length > 1 && (
+            <Tap
+              onPress={() => {
+                onDescribe(query);
+                close();
+              }}
+              style={{
+                minHeight: 56,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: theme.space.md,
+                backgroundColor: theme.color.card,
+                borderRadius: theme.radius.card,
+                borderCurve: 'continuous',
+                paddingHorizontal: theme.space.lg,
+                paddingVertical: 10,
+              }}
+            >
+              <Icon name="sparkles" size={18} color={theme.color.accent} />
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={[theme.text.body, { color: theme.color.accentText }]}>{`Demander pour «\u00a0${query}\u00a0»`}</Text>
+                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Utilise une analyse de la journée</Text>
+              </View>
+              <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
+            </Tap>
+          )}
+
+          <View style={{ gap: 6 }}>
+            <Tap
+              onPress={() => setTyping(!typing)}
+              accessibilityState={{ expanded: typing }}
+              style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, paddingHorizontal: theme.space.lg }}
+            >
+              <Text style={[theme.text.eyebrow, { flex: 1, color: theme.color.inkSecondary }]}>Saisir les valeurs moi-même</Text>
+              <View style={{ transform: [{ rotate: typing ? '180deg' : '0deg' }] }}>
+                <Icon name="chevronDown" size={14} weight="bold" color={theme.color.inkSecondary} />
+              </View>
+            </Tap>
+
+            {typing && (
+              <View style={{ gap: theme.space.lg }}>
+                {/* Settings-style rows: the label left, the value typed on the right. */}
+                <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingLeft: theme.space.lg }}>
+                  <Field label="Aliment" field="name" initial={form.current.name} onEdit={edit} placeholder="Feta" />
+                  <Field label="Quantité" field="quantity" initial={form.current.quantity} onEdit={edit} keyboard="decimal-pad" suffix={unit} />
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.color.line }}
+                    contentContainerStyle={{ paddingVertical: theme.space.sm, paddingRight: theme.space.lg }}
+                  >
+                    <View style={{ flexDirection: 'row', backgroundColor: theme.color.surface, borderRadius: 9, padding: 2 }}>
+                      {PICKABLE_UNITS.map((option) => (
+                        <Tap
+                          key={option}
+                          onPress={() => setUnit(option)}
+                          accessibilityLabel={`Unité ${option}`}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: option === unit }}
+                          hitSlop={{ top: 6, bottom: 6 }}
+                          style={{
+                            minHeight: 32,
+                            justifyContent: 'center',
+                            paddingHorizontal: 11,
+                            borderRadius: 7,
+                            backgroundColor: option === unit ? theme.color.card : 'transparent',
+                          }}
+                        >
+                          <Text style={[theme.text.meta, { color: theme.color.ink }]}>{option}</Text>
+                        </Tap>
+                      ))}
+                    </View>
+                  </ScrollView>
+                  <Field label="Calories" field="kcal" initial={form.current.kcal} onEdit={edit} keyboard="number-pad" placeholder="0" suffix="cal" />
+
+                  {/* Four to a row on the smallest phone: the gram sign says what the figures are. */}
+                  <View style={{ flexDirection: 'row', gap: theme.space.sm, paddingVertical: 10, paddingRight: theme.space.lg }}>
+                    <Field label="Protéines" field="proteinG" initial={form.current.proteinG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.proteinText} />
+                    <Field label="Glucides" field="carbG" initial={form.current.carbG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.carbText} />
+                    <Field label="Lipides" field="fatG" initial={form.current.fatG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fatText} />
+                    <Field label="Fibres" field="fiberG" initial={form.current.fiberG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fiberText} />
+                  </View>
+                </View>
+
+                <Button label="Ajouter" disabled={!ready} onPress={addTyped} />
+              </View>
+            )}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+/** Keeps its own letters: a key redraws this field, not the sheet. A `colour` makes it a macro cell, figure over label. */
+const Field = memo(function Field({
+  label,
+  field,
+  initial,
+  onEdit,
+  placeholder,
+  keyboard,
+  suffix,
+  colour,
+}: {
+  label: string;
+  field: keyof Form;
+  initial: string;
+  onEdit: (field: keyof Form, value: string) => void;
+  placeholder?: string;
+  keyboard?: 'decimal-pad' | 'number-pad';
+  /** Read after the value, the unit it is in. */
+  suffix?: string;
+  colour?: string;
+}) {
+  const theme = useTheme();
+  const [value, setValue] = useState(initial);
+  const input = (
+    <TextInput
+      value={value}
+      onChangeText={(text) => {
+        setValue(text);
+        onEdit(field, text);
+      }}
+      placeholder={placeholder}
+      placeholderTextColor={theme.color.inkTertiary}
+      keyboardType={keyboard}
+      accessibilityLabel={label}
+      style={
+        colour === undefined
+          ? { flex: 1, minHeight: 46, textAlign: 'right', ...theme.font.body, fontSize: 17, color: theme.color.ink }
+          : { alignSelf: 'stretch', minHeight: 36, textAlign: 'center', ...theme.font.rounded, fontSize: 17, color: colour, backgroundColor: theme.color.surface, borderRadius: 9 }
+      }
+    />
+  );
+
+  if (colour !== undefined) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+        {input}
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {label}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingRight: theme.space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.color.line }}>
+      <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{label}</Text>
+      {input}
+      {suffix !== undefined && <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{suffix}</Text>}
+    </View>
+  );
+});

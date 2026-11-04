@@ -1,0 +1,37 @@
+import type { PlannedIngredient } from '@mioum/contracts';
+import { plateWeight } from './planned';
+
+const line = (name: string, quantity: string | null): PlannedIngredient => ({
+  name,
+  quantity,
+  alternative: null,
+});
+
+describe('plateWeight', () => {
+  it('adds up grams and kilos', () => {
+    expect(
+      plateWeight([line('Riz', '180 g'), line('Poulet', '0,5 kg'), line('Courgette', '150g')]),
+    ).toEqual({ grams: 830, exact: true });
+  });
+
+  it('reads the words people write', () => {
+    expect(plateWeight([line('Farine', '250 grammes'), line('Beurre', '30 gr')])).toEqual({
+      grams: 280,
+      exact: true,
+    });
+  });
+
+  it('is short of what it cannot weigh', () => {
+    expect(plateWeight([line('Riz', '180 g'), line('Oeufs', '2'), line('Sel', null)])).toEqual({
+      grams: 180,
+      exact: false,
+    });
+  });
+
+  it('leaves alone what only starts like a weight', () => {
+    expect(plateWeight([line('Ail', '2 gousses'), line('Lait', '20 cl')])).toEqual({
+      grams: 0,
+      exact: false,
+    });
+  });
+});
