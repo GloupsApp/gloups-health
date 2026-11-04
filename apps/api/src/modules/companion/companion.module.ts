@@ -3,6 +3,7 @@ import { API_CONFIG, ApiConfigModule } from "@api/api-config.module";
 import type { ApiConfig } from "@api/config";
 import { ApplyCompanionHandler } from "@companion/application/commands/apply-companion.handler";
 import { ChangeAppleHealthHandler } from "@companion/application/commands/change-apple-health.handler";
+import { ChangeSharingHandler } from "@companion/application/commands/change-sharing.handler";
 import { CompanionReader } from "@companion/application/ports/companion-reader.port";
 import { CompanionWriter } from "@companion/application/ports/companion-writer.port";
 import { GetAppleHealthConnectionHandler } from "@companion/application/queries/get-apple-health-connection.handler";
@@ -14,17 +15,27 @@ import { GetCompanionDayHandler } from "@companion/application/queries/get-compa
 import { GetCompanionSettingsHandler } from "@companion/application/queries/get-companion-settings.handler";
 import { GetDailyContextHandler } from "@companion/application/queries/get-daily-context.handler";
 import { GetDailyHistoryHandler } from "@companion/application/queries/get-daily-history.handler";
+import { GetInferenceContextHandler } from "@companion/application/queries/get-inference-context.handler";
 import { GetMealDayHandler } from "@companion/application/queries/get-meal-day.handler";
+import { GetSharingHandler } from "@companion/application/queries/get-sharing.handler";
 import {
   AppleHealthController,
   LOCAL_APPLE_HEALTH_IMPORTS,
 } from "@companion/http/apple-health.controller";
+import {
+  CompanionSharingController,
+  LOCAL_SYNTHETIC_COMPANION,
+} from "@companion/http/companion-sharing.controller";
 import { CompanionController } from "@companion/http/companion.controller";
 import { DrizzleCompanionRepository } from "@companion/persistence/drizzle-companion.repository";
 import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
 
 @Module({
-  controllers: [CompanionController, AppleHealthController],
+  controllers: [
+    CompanionController,
+    AppleHealthController,
+    CompanionSharingController,
+  ],
   exports: [],
   imports: [AccountsModule, ApiConfigModule],
   providers: [
@@ -35,11 +46,18 @@ import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
       useFactory: (config: ApiConfig) =>
         config.NODE_ENV !== "production" && config.LOCAL_APPLE_HEALTH_IMPORTS,
     },
+    {
+      inject: [API_CONFIG],
+      provide: LOCAL_SYNTHETIC_COMPANION,
+      useFactory: (config: ApiConfig) =>
+        config.NODE_ENV === "test" && config.LOCAL_SYNTHETIC_COMPANION,
+    },
     DrizzleCompanionRepository,
     { provide: CompanionReader, useExisting: DrizzleCompanionRepository },
     { provide: CompanionWriter, useExisting: DrizzleCompanionRepository },
     ApplyCompanionHandler,
     ChangeAppleHealthHandler,
+    ChangeSharingHandler,
     GetAppleHealthConnectionHandler,
     GetAppleHealthMovementHandler,
     GetAppleHealthSleepHandler,
@@ -49,7 +67,9 @@ import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
     GetCompanionCommandHandler,
     GetDailyContextHandler,
     GetDailyHistoryHandler,
+    GetInferenceContextHandler,
     GetMealDayHandler,
+    GetSharingHandler,
   ],
 })
 export class CompanionModule {}

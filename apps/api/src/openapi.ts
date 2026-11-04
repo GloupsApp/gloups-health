@@ -13,9 +13,12 @@ import {
   companionSettingsSchema,
   dailyContextSchema,
   dailyHistorySchema,
+  inferenceContextSchema,
   mealDayViewSchema,
   mobileTelemetryAcceptedSchema,
   mobileTelemetryBatchSchema,
+  sharingChangeSchema,
+  sharingViewSchema,
 } from "@gloups/contracts";
 import { applyDecorators } from "@nestjs/common";
 import {
@@ -41,9 +44,12 @@ export const openApiSchemas = {
   CompanionSettings: companionSettingsSchema,
   DailyContext: dailyContextSchema,
   DailyHistory: dailyHistorySchema,
+  InferenceContext: inferenceContextSchema,
   MealDayView: mealDayViewSchema,
   MobileTelemetryAccepted: mobileTelemetryAcceptedSchema,
   MobileTelemetryBatch: mobileTelemetryBatchSchema,
+  SharingChange: sharingChangeSchema,
+  SharingView: sharingViewSchema,
 };
 
 export const apiSchemaRef = (name: keyof typeof openApiSchemas) => ({

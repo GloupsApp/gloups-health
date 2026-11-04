@@ -1015,6 +1015,104 @@ export type DailyHistory = {
     state: 'ready';
 };
 
+export type InferenceContext = {
+    date: string;
+    timeZone: string;
+    state: 'unavailable' | 'permission_required' | 'storage_required';
+} | {
+    date: string;
+    timeZone: string;
+    days: [
+        {
+            date: string;
+            facts: Array<{
+                basis: 'observation' | 'derived';
+                conflicting: boolean;
+                coverage: 'missing' | 'partial' | 'complete';
+                freshness: 'fresh' | 'stale' | 'unknown' | 'manual';
+                kind: 'active_energy' | 'asleep' | 'energy' | 'exercise' | 'in_bed' | 'meal_energy' | 'meals' | 'mood' | 'steps' | 'workouts';
+                sources: Array<{
+                    importedAt: string | null;
+                    measurement: {
+                        unit: 'steps' | 'kcal' | 'minutes' | 'seconds';
+                        value: number;
+                    } | null;
+                    observedFrom: string;
+                    observedTo: string | null;
+                    recordedAt: string | null;
+                    reference: string;
+                    source: string;
+                    timeZone: string | null;
+                }>;
+                truncated: boolean;
+                unit: 'seconds' | 'steps' | 'kcal' | 'minutes' | 'count' | 'rating_out_of_five';
+                value: number | null;
+            }>;
+            health: 'available' | 'unavailable';
+            revision: string;
+        },
+        {
+            date: string;
+            facts: Array<{
+                basis: 'observation' | 'derived';
+                conflicting: boolean;
+                coverage: 'missing' | 'partial' | 'complete';
+                freshness: 'fresh' | 'stale' | 'unknown' | 'manual';
+                kind: 'active_energy' | 'asleep' | 'energy' | 'exercise' | 'in_bed' | 'meal_energy' | 'meals' | 'mood' | 'steps' | 'workouts';
+                sources: Array<{
+                    importedAt: string | null;
+                    measurement: {
+                        unit: 'steps' | 'kcal' | 'minutes' | 'seconds';
+                        value: number;
+                    } | null;
+                    observedFrom: string;
+                    observedTo: string | null;
+                    recordedAt: string | null;
+                    reference: string;
+                    source: string;
+                    timeZone: string | null;
+                }>;
+                truncated: boolean;
+                unit: 'seconds' | 'steps' | 'kcal' | 'minutes' | 'count' | 'rating_out_of_five';
+                value: number | null;
+            }>;
+            health: 'available' | 'unavailable';
+            revision: string;
+        },
+        {
+            date: string;
+            facts: Array<{
+                basis: 'observation' | 'derived';
+                conflicting: boolean;
+                coverage: 'missing' | 'partial' | 'complete';
+                freshness: 'fresh' | 'stale' | 'unknown' | 'manual';
+                kind: 'active_energy' | 'asleep' | 'energy' | 'exercise' | 'in_bed' | 'meal_energy' | 'meals' | 'mood' | 'steps' | 'workouts';
+                sources: Array<{
+                    importedAt: string | null;
+                    measurement: {
+                        unit: 'steps' | 'kcal' | 'minutes' | 'seconds';
+                        value: number;
+                    } | null;
+                    observedFrom: string;
+                    observedTo: string | null;
+                    recordedAt: string | null;
+                    reference: string;
+                    source: string;
+                    timeZone: string | null;
+                }>;
+                truncated: boolean;
+                unit: 'seconds' | 'steps' | 'kcal' | 'minutes' | 'count' | 'rating_out_of_five';
+                value: number | null;
+            }>;
+            health: 'available' | 'unavailable';
+            revision: string;
+        }
+    ];
+    permissionGeneration: number;
+    revision: string;
+    state: 'ready';
+};
+
 export type MealDayView = {
     mealDay: {
         date: string;
@@ -1138,6 +1236,48 @@ export type MobileTelemetryBatch = {
         timestamp: string;
     }>;
     schemaVersion: 1;
+};
+
+export type SharingChange = {
+    expectedGeneration: number;
+    granted: boolean;
+    policyKey: string;
+    requestId: string;
+};
+
+export type SharingView = {
+    state: 'unavailable';
+} | {
+    generation: 0;
+    policy: {
+        categories: Array<'sleep' | 'movement' | 'workouts' | 'meal_records' | 'check_in_ratings'>;
+        key: string;
+        processor: 'gloups_synthetic';
+        purpose: 'daily_companion';
+        wordingVersion: 'synthetic-sharing-v1';
+    };
+    state: 'undecided';
+} | {
+    generation: number;
+    policy: {
+        categories: Array<'sleep' | 'movement' | 'workouts' | 'meal_records' | 'check_in_ratings'>;
+        key: string;
+        processor: 'gloups_synthetic';
+        purpose: 'daily_companion';
+        wordingVersion: 'synthetic-sharing-v1';
+    };
+    state: 'renewal_required';
+} | {
+    decidedAt: string;
+    generation: number;
+    policy: {
+        categories: Array<'sleep' | 'movement' | 'workouts' | 'meal_records' | 'check_in_ratings'>;
+        key: string;
+        processor: 'gloups_synthetic';
+        purpose: 'daily_companion';
+        wordingVersion: 'synthetic-sharing-v1';
+    };
+    state: 'granted' | 'declined';
 };
 
 export type GetAppleHealthConnectionData = {
@@ -1686,6 +1826,140 @@ export type GetCompanionSettingsResponses = {
 };
 
 export type GetCompanionSettingsResponse = GetCompanionSettingsResponses[keyof GetCompanionSettingsResponses];
+
+export type GetCompanionSharingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/companion/sharing';
+};
+
+export type GetCompanionSharingErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetCompanionSharingError = GetCompanionSharingErrors[keyof GetCompanionSharingErrors];
+
+export type GetCompanionSharingResponses = {
+    /**
+     * Current processing scope and permission generation
+     */
+    200: SharingView;
+};
+
+export type GetCompanionSharingResponse = GetCompanionSharingResponses[keyof GetCompanionSharingResponses];
+
+export type ChangeCompanionSharingData = {
+    body: SharingChange;
+    path?: never;
+    query?: never;
+    url: '/api/companion/sharing';
+};
+
+export type ChangeCompanionSharingErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type ChangeCompanionSharingError = ChangeCompanionSharingErrors[keyof ChangeCompanionSharingErrors];
+
+export type ChangeCompanionSharingResponses = {
+    /**
+     * Committed permission or current permission after a retry
+     */
+    201: SharingView;
+};
+
+export type ChangeCompanionSharingResponse = ChangeCompanionSharingResponses[keyof ChangeCompanionSharingResponses];
+
+export type PreviewCompanionContextData = {
+    body?: never;
+    path: {
+        date: string;
+        timeZone: string;
+    };
+    query?: never;
+    url: '/api/companion/sharing/context/{date}/{timeZone}';
+};
+
+export type PreviewCompanionContextErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type PreviewCompanionContextError = PreviewCompanionContextErrors[keyof PreviewCompanionContextErrors];
+
+export type PreviewCompanionContextResponses = {
+    /**
+     * Bounded context and source references for the synthetic processor
+     */
+    200: InferenceContext;
+};
+
+export type PreviewCompanionContextResponse = PreviewCompanionContextResponses[keyof PreviewCompanionContextResponses];
 
 export type GetCurrentAccountData = {
     body?: never;

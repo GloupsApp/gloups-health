@@ -22,6 +22,10 @@ const environmentSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  LOCAL_SYNTHETIC_COMPANION: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   LOG_LEVEL: z
     .enum(["log", "warn", "error", "fatal", "debug", "verbose"])
     .default("log"),

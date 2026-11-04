@@ -61,6 +61,21 @@ const Settings = ({ refresh }: { refresh: () => Promise<void> }) => {
         </View>
         <CompanionIcon color={theme.muted} name="next" size={17} />
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/companion-sharing")}
+        style={[styles.exploreRow, { backgroundColor: cardTheme.background }]}
+      >
+        <View style={styles.rowCopy}>
+          <Text style={[styles.label, { color: theme.ink }]}>
+            Companion data sharing
+          </Text>
+          <Text style={[styles.sectionLabel, { color: theme.muted }]}>
+            Choose which records the companion can use
+          </Text>
+        </View>
+        <CompanionIcon color={theme.muted} name="next" size={17} />
+      </Pressable>
       <View style={styles.explore}>
         <Text style={[styles.sectionLabel, { color: theme.muted }]}>
           Explore

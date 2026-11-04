@@ -190,6 +190,35 @@ export const companionPurposeDecision = pgTable(
   ]
 );
 
+export const companionSharingDecision = pgTable(
+  "companion_sharing_decision",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => gloupsAccount.id, { onDelete: "cascade" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }).notNull(),
+    generation: integer().notNull(),
+    granted: boolean().notNull(),
+    policyKey: text("policy_key").notNull(),
+    requestId: uuid("request_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.generation] }),
+    uniqueIndex("companion_sharing_request_unique").on(
+      table.accountId,
+      table.requestId
+    ),
+    check(
+      "companion_sharing_generation_positive",
+      sql`${table.generation} > 0`
+    ),
+    check(
+      "companion_sharing_policy_key_bounded",
+      sql`length(${table.policyKey}) BETWEEN 1 AND 300`
+    ),
+  ]
+);
+
 export const companionCommandReceipt = pgTable(
   "companion_command_receipt",
   {

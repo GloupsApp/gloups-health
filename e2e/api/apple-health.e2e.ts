@@ -796,6 +796,7 @@ test("a daily snapshot composes the admitted account's dated records and tracks 
 
     await companion.submit(policy(true, 0));
     const connection = await connectionFixture(apple, signal);
+    expect(await companion.sharing()).toEqual({ state: "unavailable" });
 
     const watch = {
       id: "fixture.watch",
@@ -1195,6 +1196,220 @@ test("recent days preserve missing values and recorded dates through corrections
     await companion.submit(policy(false, 1));
     expect(await companion.history(period)).toEqual({
       ...period,
+      state: "storage_required",
+    });
+  } finally {
+    await harness.close();
+  }
+});
+
+test("the synthetic context preview is permission-bound, bounded, and excludes private text", async () => {
+  const harness = await startHarness({
+    localAppleHealthImports: true,
+    localSyntheticCompanion: true,
+  });
+
+  try {
+    const cookie = await register(harness, "Synthetic preview");
+    const owner = () => Promise.resolve(cookie);
+    const companion = createCompanionClient(harness.url, owner);
+    const health = createAppleHealthClient(harness.url, owner);
+    const { signal } = new AbortController();
+    const now = new Date();
+
+    const dateBeforeToday = (offset: number) => {
+      const day = new Date(now);
+      day.setUTCDate(day.getUTCDate() - offset);
+
+      return day.toISOString().slice(0, 10);
+    };
+
+    const date = dateBeforeToday(1);
+    const timeZone = "Etc/UTC";
+    const selection = { date, timeZone };
+    const observedAt = `${date}T07:00:00Z`;
+    await companion.submit(policy(true, 0));
+
+    expect(await companion.previewContext(selection)).toEqual({
+      ...selection,
+      state: "permission_required",
+    });
+    const sharing = await companion.sharing();
+    assert.equal(sharing.state, "undecided");
+
+    const grant = {
+      expectedGeneration: 0,
+      granted: true,
+      policyKey: sharing.policy.key,
+      requestId: randomUUID(),
+    };
+
+    await companion.changeSharing(grant);
+    await companion.submit({
+      calendarDate: date,
+      energy: 4,
+      expectedDayRevision: 0,
+      expectedSettingsRevision: 1,
+      kind: "create_check_in",
+      mood: 3,
+      note: "Private synthetic note",
+      observedAt,
+      requestId: randomUUID(),
+      timeZone,
+    });
+    await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        companion.submit({
+          calendarDate: date,
+          consumedAt: observedAt,
+          details: "Private synthetic details",
+          expectedSettingsRevision: 1,
+          kind: "create_meal",
+          name: `Private synthetic meal ${index + 1}`,
+          requestId: randomUUID(),
+          timeZone,
+        })
+      )
+    );
+    const connection = await connectionFixture(health, signal);
+
+    const sample = {
+      endsAt: `${date}T08:00:00Z`,
+      id: randomUUID(),
+      kind: "steps",
+      recordedAt: observedAt,
+      source: {
+        id: "preview.watch",
+        name: "Synthetic watch",
+        productType: "Watch",
+      },
+      startsAt: observedAt,
+      timeZone,
+      unit: "count",
+      value: 0,
+    } as const;
+
+    await health.sync(
+      {
+        ...connection,
+        added: [
+          sample,
+          {
+            ...sample,
+            id: randomUUID(),
+            source: {
+              id: "preview.phone",
+              name: "Synthetic phone",
+              productType: "Phone",
+            },
+            value: 123,
+          },
+        ],
+        anchor: "preview-steps",
+        stream: "steps",
+      },
+      signal
+    );
+    const preview = await companion.previewContext(selection);
+    assert.equal(preview.state, "ready");
+    expect(preview.permissionGeneration).toBe(1);
+    expect(preview.days.map((day) => day.date)).toEqual([
+      date,
+      dateBeforeToday(2),
+      dateBeforeToday(3),
+    ]);
+    const [selected, empty] = preview.days;
+    assert.ok(selected && empty);
+    expect(selected.facts.find(({ kind }) => kind === "meals")).toMatchObject({
+      basis: "derived",
+      truncated: true,
+      unit: "count",
+      value: 6,
+    });
+    expect(
+      selected.facts.find(({ kind }) => kind === "meals")?.sources
+    ).toHaveLength(4);
+    expect(selected.facts.find(({ kind }) => kind === "energy")).toMatchObject({
+      basis: "observation",
+      unit: "rating_out_of_five",
+      value: 4,
+    });
+    const steps = selected.facts.find(({ kind }) => kind === "steps");
+    expect(steps).toMatchObject({
+      basis: "derived",
+      conflicting: true,
+      unit: "steps",
+      value: 0,
+    });
+    expect(steps?.sources).toMatchObject([
+      {
+        measurement: { unit: "steps", value: 0 },
+        reference: `${date}:steps:1`,
+        source: "Synthetic watch",
+      },
+    ]);
+    expect(empty.facts.find(({ kind }) => kind === "steps")).toMatchObject({
+      coverage: "missing",
+      value: null,
+    });
+    assert.doesNotMatch(
+      JSON.stringify(preview),
+      /Private synthetic|preview\.watch/u
+    );
+    assert.ok(!JSON.stringify(preview).includes(sample.id));
+    expect(await companion.previewContext(selection)).toEqual(preview);
+
+    const otherCookie = await register(harness, "Other synthetic preview");
+
+    const other = createCompanionClient(harness.url, () =>
+      Promise.resolve(otherCookie)
+    );
+
+    await other.submit(policy(true, 0));
+    await other.changeSharing(grant);
+    const isolated = await other.previewContext(selection);
+    assert.equal(isolated.state, "ready");
+    expect(
+      isolated.days[0]?.facts.find(({ kind }) => kind === "meals")?.value
+    ).toBeNull();
+    expect(
+      isolated.days[0]?.facts.find(({ kind }) => kind === "steps")?.value
+    ).toBeNull();
+
+    await companion.submit({
+      calendarDate: date,
+      expectedDayRevision: 1,
+      kind: "delete_check_in",
+      requestId: randomUUID(),
+    });
+    const corrected = await companion.previewContext(selection);
+    assert.equal(corrected.state, "ready");
+    assert.notEqual(corrected.revision, preview.revision);
+    expect(
+      corrected.days[0]?.facts.find(({ kind }) => kind === "energy")?.value
+    ).toBeNull();
+    await companion.changeSharing({
+      ...grant,
+      expectedGeneration: 1,
+      granted: false,
+      requestId: randomUUID(),
+    });
+    expect(await companion.previewContext(selection)).toEqual({
+      ...selection,
+      state: "permission_required",
+    });
+    await companion.changeSharing({
+      ...grant,
+      expectedGeneration: 2,
+      requestId: randomUUID(),
+    });
+    const renewed = await companion.previewContext(selection);
+    assert.equal(renewed.state, "ready");
+    expect(renewed.permissionGeneration).toBe(3);
+    assert.notEqual(renewed.revision, corrected.revision);
+    await companion.submit(policy(false, 1));
+    expect(await companion.previewContext(selection)).toEqual({
+      ...selection,
       state: "storage_required",
     });
   } finally {

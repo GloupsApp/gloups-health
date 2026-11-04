@@ -1396,6 +1396,207 @@ export const zDailyHistory = z.union([
     })
 ]);
 
+export const zInferenceContext = z.union([
+    z.object({
+        date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+        timeZone: z.string().min(1).max(100),
+        state: z.enum([
+            'unavailable',
+            'permission_required',
+            'storage_required'
+        ])
+    }),
+    z.object({
+        date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+        timeZone: z.string().min(1).max(100),
+        days: z.tuple([
+            z.object({
+                date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+                facts: z.array(z.object({
+                    basis: z.enum(['observation', 'derived']),
+                    conflicting: z.boolean(),
+                    coverage: z.enum([
+                        'missing',
+                        'partial',
+                        'complete'
+                    ]),
+                    freshness: z.enum([
+                        'fresh',
+                        'stale',
+                        'unknown',
+                        'manual'
+                    ]),
+                    kind: z.enum([
+                        'active_energy',
+                        'asleep',
+                        'energy',
+                        'exercise',
+                        'in_bed',
+                        'meal_energy',
+                        'meals',
+                        'mood',
+                        'steps',
+                        'workouts'
+                    ]),
+                    sources: z.array(z.object({
+                        importedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                        measurement: z.object({
+                            unit: z.enum([
+                                'steps',
+                                'kcal',
+                                'minutes',
+                                'seconds'
+                            ]),
+                            value: z.number().gte(0)
+                        }).nullable(),
+                        observedFrom: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+                        observedTo: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                        recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                        reference: z.string().max(48),
+                        source: z.string().min(1).max(255),
+                        timeZone: z.string().min(1).max(100).nullable()
+                    })).max(4),
+                    truncated: z.boolean(),
+                    unit: z.enum([
+                        'seconds',
+                        'steps',
+                        'kcal',
+                        'minutes',
+                        'count',
+                        'rating_out_of_five'
+                    ]),
+                    value: z.number().gte(0).nullable()
+                })).min(4).max(10),
+                health: z.enum(['available', 'unavailable']),
+                revision: z.string().regex(/^[a-f0-9]{64}$/)
+            }),
+            z.object({
+                date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+                facts: z.array(z.object({
+                    basis: z.enum(['observation', 'derived']),
+                    conflicting: z.boolean(),
+                    coverage: z.enum([
+                        'missing',
+                        'partial',
+                        'complete'
+                    ]),
+                    freshness: z.enum([
+                        'fresh',
+                        'stale',
+                        'unknown',
+                        'manual'
+                    ]),
+                    kind: z.enum([
+                        'active_energy',
+                        'asleep',
+                        'energy',
+                        'exercise',
+                        'in_bed',
+                        'meal_energy',
+                        'meals',
+                        'mood',
+                        'steps',
+                        'workouts'
+                    ]),
+                    sources: z.array(z.object({
+                        importedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                        measurement: z.object({
+                            unit: z.enum([
+                                'steps',
+                                'kcal',
+                                'minutes',
+                                'seconds'
+                            ]),
+                            value: z.number().gte(0)
+                        }).nullable(),
+                        observedFrom: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+                        observedTo: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                        recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                        reference: z.string().max(48),
+                        source: z.string().min(1).max(255),
+                        timeZone: z.string().min(1).max(100).nullable()
+                    })).max(4),
+                    truncated: z.boolean(),
+                    unit: z.enum([
+                        'seconds',
+                        'steps',
+                        'kcal',
+                        'minutes',
+                        'count',
+                        'rating_out_of_five'
+                    ]),
+                    value: z.number().gte(0).nullable()
+                })).min(4).max(10),
+                health: z.enum(['available', 'unavailable']),
+                revision: z.string().regex(/^[a-f0-9]{64}$/)
+            }),
+            z.object({
+                date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+                facts: z.array(z.object({
+                    basis: z.enum(['observation', 'derived']),
+                    conflicting: z.boolean(),
+                    coverage: z.enum([
+                        'missing',
+                        'partial',
+                        'complete'
+                    ]),
+                    freshness: z.enum([
+                        'fresh',
+                        'stale',
+                        'unknown',
+                        'manual'
+                    ]),
+                    kind: z.enum([
+                        'active_energy',
+                        'asleep',
+                        'energy',
+                        'exercise',
+                        'in_bed',
+                        'meal_energy',
+                        'meals',
+                        'mood',
+                        'steps',
+                        'workouts'
+                    ]),
+                    sources: z.array(z.object({
+                        importedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                        measurement: z.object({
+                            unit: z.enum([
+                                'steps',
+                                'kcal',
+                                'minutes',
+                                'seconds'
+                            ]),
+                            value: z.number().gte(0)
+                        }).nullable(),
+                        observedFrom: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+                        observedTo: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                        recordedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+                        reference: z.string().max(48),
+                        source: z.string().min(1).max(255),
+                        timeZone: z.string().min(1).max(100).nullable()
+                    })).max(4),
+                    truncated: z.boolean(),
+                    unit: z.enum([
+                        'seconds',
+                        'steps',
+                        'kcal',
+                        'minutes',
+                        'count',
+                        'rating_out_of_five'
+                    ]),
+                    value: z.number().gte(0).nullable()
+                })).min(4).max(10),
+                health: z.enum(['available', 'unavailable']),
+                revision: z.string().regex(/^[a-f0-9]{64}$/)
+            })
+        ]),
+        permissionGeneration: z.int().gt(0).lte(9007199254740991),
+        revision: z.string().regex(/^[a-f0-9]{64}$/),
+        state: z.literal('ready')
+    })
+]);
+
 export const zMealDayView = z.object({
     mealDay: z.object({
         date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
@@ -1594,6 +1795,71 @@ export const zMobileTelemetryBatch = z.object({
     schemaVersion: z.literal(1)
 });
 
+export const zSharingChange = z.object({
+    expectedGeneration: z.int().gte(0).lte(2147483646),
+    granted: z.boolean(),
+    policyKey: z.string().min(1).max(300),
+    requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+});
+
+export const zSharingView = z.union([
+    z.object({
+        state: z.literal('unavailable')
+    }),
+    z.object({
+        generation: z.literal(0),
+        policy: z.object({
+            categories: z.array(z.enum([
+                'sleep',
+                'movement',
+                'workouts',
+                'meal_records',
+                'check_in_ratings'
+            ])).min(1).max(5),
+            key: z.string().min(1).max(300),
+            processor: z.literal('gloups_synthetic'),
+            purpose: z.literal('daily_companion'),
+            wordingVersion: z.literal('synthetic-sharing-v1')
+        }),
+        state: z.literal('undecided')
+    }),
+    z.object({
+        generation: z.int().gte(0).lte(2147483647),
+        policy: z.object({
+            categories: z.array(z.enum([
+                'sleep',
+                'movement',
+                'workouts',
+                'meal_records',
+                'check_in_ratings'
+            ])).min(1).max(5),
+            key: z.string().min(1).max(300),
+            processor: z.literal('gloups_synthetic'),
+            purpose: z.literal('daily_companion'),
+            wordingVersion: z.literal('synthetic-sharing-v1')
+        }),
+        state: z.literal('renewal_required')
+    }),
+    z.object({
+        decidedAt: z.iso.datetime({ offset: true }).regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        generation: z.int().gte(0).lte(2147483647),
+        policy: z.object({
+            categories: z.array(z.enum([
+                'sleep',
+                'movement',
+                'workouts',
+                'meal_records',
+                'check_in_ratings'
+            ])).min(1).max(5),
+            key: z.string().min(1).max(300),
+            processor: z.literal('gloups_synthetic'),
+            purpose: z.literal('daily_companion'),
+            wordingVersion: z.literal('synthetic-sharing-v1')
+        }),
+        state: z.enum(['granted', 'declined'])
+    })
+]);
+
 /**
  * Apple Health connection and cursors
  */
@@ -1696,6 +1962,28 @@ export const zGetDailyHistoryResponse = zDailyHistory;
  * Current companion settings
  */
 export const zGetCompanionSettingsResponse = zCompanionSettings;
+
+/**
+ * Current processing scope and permission generation
+ */
+export const zGetCompanionSharingResponse = zSharingView;
+
+export const zChangeCompanionSharingBody = zSharingChange;
+
+/**
+ * Committed permission or current permission after a retry
+ */
+export const zChangeCompanionSharingResponse = zSharingView;
+
+export const zPreviewCompanionContextPath = z.object({
+    date: z.iso.date(),
+    timeZone: z.string()
+});
+
+/**
+ * Bounded context and source references for the synthetic processor
+ */
+export const zPreviewCompanionContextResponse = zInferenceContext;
 
 /**
  * Current account

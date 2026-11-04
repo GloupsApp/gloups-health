@@ -100,7 +100,10 @@ const ordered = <Sample extends HealthObservation>(
     left.sample.id.localeCompare(right.sample.id)
   );
 
-const coverage = (present: boolean, partial: boolean) => {
+const coverage = (
+  present: boolean,
+  partial: boolean
+): "missing" | "partial" | "complete" => {
   if (!present) {
     return "missing";
   }

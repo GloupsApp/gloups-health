@@ -16,6 +16,8 @@ const CompanionLayout = () => {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="account" />
         <Stack.Screen name="apple-health" />
+        <Stack.Screen name="companion-sharing" />
+        <Stack.Screen name="companion-context" />
       </Stack>
     </CompanionSessionProvider>
   );

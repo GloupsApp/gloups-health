@@ -108,7 +108,7 @@ describe(
       });
 
     beforeAll(async () => {
-      harness = await startHarness();
+      harness = await startHarness({ localSyntheticCompanion: true });
       aliceCookie = await register(alice);
       bobCookie = await register(bob);
     });
@@ -421,6 +421,84 @@ describe(
       const output = `${fixture().diagnostics()}${await metrics.text()}`;
       expect(output.includes(accountId)).toBe(false);
       expect(output.includes("2099-07-21")).toBe(false);
+    });
+
+    test("synthetic processing permission is scoped, versioned, and independent of storage", async () => {
+      const owner = client();
+      const other = otherClient();
+      const initial = await owner.sharing();
+      assert.equal(initial.state, "undecided");
+      expect(await other.sharing()).toEqual(initial);
+      const storage = await owner.settings();
+
+      const sharing = {
+        expectedGeneration: 0,
+        granted: true,
+        policyKey: initial.policy.key,
+        requestId: randomUUID(),
+      };
+
+      await assert.rejects(
+        owner.changeSharing({ ...sharing, policyKey: "another-provider" }),
+        { code: "REVISION_CONFLICT" }
+      );
+      const granted = await owner.changeSharing(sharing);
+      expect(granted).toMatchObject({ generation: 1, state: "granted" });
+      expect(await owner.changeSharing(sharing)).toEqual(granted);
+      expect(await owner.settings()).toEqual(storage);
+      expect(await other.sharing()).toEqual(initial);
+
+      await assert.rejects(
+        owner.changeSharing({ ...sharing, granted: false }),
+        {
+          code: "COMMAND_CONFLICT",
+        }
+      );
+
+      const withdrawn = await owner.changeSharing({
+        ...sharing,
+        expectedGeneration: 1,
+        granted: false,
+        requestId: randomUUID(),
+      });
+
+      expect(withdrawn).toMatchObject({ generation: 2, state: "declined" });
+      expect(await owner.changeSharing(sharing)).toEqual(withdrawn);
+      await assert.rejects(
+        owner.changeSharing({
+          ...sharing,
+          expectedGeneration: 1,
+          requestId: randomUUID(),
+        }),
+        { code: "REVISION_CONFLICT" }
+      );
+      expect(
+        await fixture().sql("SELECT count(*) FROM companion_sharing_decision")
+      ).toBe("2");
+
+      await fixture().sql(
+        "UPDATE companion_sharing_decision SET policy_key = 'retired-synthetic-scope' WHERE generation = 2"
+      );
+      expect(await owner.sharing()).toMatchObject({
+        generation: 2,
+        state: "renewal_required",
+      });
+
+      const renewed = await owner.changeSharing({
+        ...sharing,
+        expectedGeneration: 2,
+        requestId: randomUUID(),
+      });
+
+      expect(renewed).toMatchObject({ generation: 3, state: "granted" });
+      expect(await owner.settings()).toEqual(storage);
+      expect(await other.sharing()).toEqual(initial);
+      const metrics = await fetch(`${fixture().metricsUrl}/metrics`);
+      const diagnostics = fixture().diagnostics() + (await metrics.text());
+      assert.doesNotMatch(
+        diagnostics,
+        /retired-synthetic-scope|gloups_synthetic:daily_companion/u
+      );
     });
   }
 );

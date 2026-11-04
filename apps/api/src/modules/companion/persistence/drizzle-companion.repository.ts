@@ -10,16 +10,19 @@ import type { Bounds } from "@companion/domain/apple-health-movement";
 import { initialSettings } from "@companion/domain/companion";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 import { CompanionError } from "@companion/domain/companion-error";
+import { viewSharing } from "@companion/domain/companion-sharing";
 import type {
   DailyInputs,
   DailyWindow,
   ReadableDailyInputs,
 } from "@companion/domain/daily-context";
 import type { HistoryInputs } from "@companion/domain/daily-history";
+import type { InferenceInputs } from "@companion/domain/inference-context";
 import { summarizeMeals } from "@companion/domain/meal";
 import type { Meal } from "@companion/domain/meal";
 import { ObservationTime } from "@companion/domain/observation-time";
 import { DrizzleAppleHealthStore } from "@companion/persistence/drizzle-apple-health.store";
+import { DrizzleCompanionSharingStore } from "@companion/persistence/drizzle-companion-sharing.store";
 import { IDENTITY_DATABASE } from "@database/public";
 import type { Database, DatabaseTransaction } from "@database/public";
 import {
@@ -326,6 +329,12 @@ export class DrizzleCompanionRepository
     });
   }
 
+  sharingDecision(owner: AccountOwner) {
+    return this.locked(owner, (transaction) =>
+      new DrizzleCompanionSharingStore(transaction, owner.accountId).decision()
+    );
+  }
+
   history(
     owner: AccountOwner,
     windows: readonly DailyWindow[]
@@ -341,20 +350,72 @@ export class DrizzleCompanionRepository
       }
 
       return {
-        days: await Promise.all(
-          windows.map(async (window) => ({
-            inputs: await DrizzleCompanionRepository.dailyIn(
-              transaction,
-              owner,
-              window,
-              settings
-            ),
-            window,
-          }))
+        days: await DrizzleCompanionRepository.dailyPeriodIn(
+          transaction,
+          owner,
+          windows,
+          settings
         ),
         kind: "readable",
       };
     });
+  }
+
+  inferenceInputs(
+    owner: AccountOwner,
+    windows: readonly DailyWindow[]
+  ): Promise<InferenceInputs> {
+    return this.locked(owner, async (transaction) => {
+      const sharing = new DrizzleCompanionSharingStore(
+        transaction,
+        owner.accountId
+      );
+
+      const permission = viewSharing(await sharing.decision());
+
+      if (permission.state !== "granted") {
+        return { state: "permission_required" };
+      }
+
+      const settings = await DrizzleCompanionRepository.settingsIn(
+        transaction,
+        owner
+      );
+
+      if (settings.storage?.granted !== true) {
+        return { state: "storage_required" };
+      }
+
+      return {
+        days: await DrizzleCompanionRepository.dailyPeriodIn(
+          transaction,
+          owner,
+          windows,
+          settings
+        ),
+        permissionGeneration: permission.generation,
+        state: "allowed",
+      };
+    });
+  }
+
+  private static dailyPeriodIn(
+    transaction: DatabaseTransaction,
+    owner: AccountOwner,
+    windows: readonly DailyWindow[],
+    settings: CompanionSettings
+  ) {
+    return Promise.all(
+      windows.map(async (window) => ({
+        inputs: await DrizzleCompanionRepository.dailyIn(
+          transaction,
+          owner,
+          window,
+          settings
+        ),
+        window,
+      }))
+    );
   }
 
   private static async dailyIn(
@@ -476,6 +537,11 @@ export class DrizzleCompanionRepository
     return this.locked(owner, (transaction) => {
       const store = new DrizzleAppleHealthStore(transaction, owner.accountId);
 
+      const sharing = new DrizzleCompanionSharingStore(
+        transaction,
+        owner.accountId
+      );
+
       return operation({
         applyHealthRecords: (records, now) => store.apply(records, now),
         day: (date) =>
@@ -595,8 +661,10 @@ export class DrizzleCompanionRepository
               target: companionSettings.accountId,
             });
         },
+        saveSharingDecision: (decision) => sharing.save(decision),
         settings: () =>
           DrizzleCompanionRepository.settingsIn(transaction, owner),
+        sharingDecision: (requestId) => sharing.decision(requestId),
       });
     });
   }

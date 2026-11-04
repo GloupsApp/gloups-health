@@ -74,6 +74,22 @@ ranking and totals the same when a person opens a date. The period response
 includes comparable values, coverage, and revisions. Record-level details
 come from the selected daily context.
 
+The synthetic companion has a separate sharing decision. The test API enables
+it only when `NODE_ENV=test` and `LOCAL_SYNTHETIC_COMPANION=true`. Decisions
+bind the account to the processor, purpose, categories, and wording shown in
+Settings. Changing the scope requires a new decision. Each change advances
+the permission generation under the owner lock. Replaying a request returns
+the current decision so a delayed retry cannot restore withdrawn permission.
+
+The context preview checks storage and sharing under the same owner lock as
+the daily reads. It returns the selected date and two preceding calendar
+dates, with up to four source references for each fact. A fact marks
+truncation when it has additional sources. The preview carries the recorded
+observations, derived totals, original source labels and times, and units.
+It excludes account IDs, original record IDs, check-in notes, meal names,
+and meal details. Its revision binds the normalized facts, source revisions,
+and permission generation.
+
 ## Use Companion as a module example
 
 | Location                                                                       | Responsibility                                                                      |

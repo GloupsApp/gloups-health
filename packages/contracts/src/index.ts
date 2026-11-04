@@ -11,6 +11,17 @@ export { mealNutritionSchema, portionUnitSchema } from "./meal-nutrition";
 
 export type { MealNutrition, MealNutritionSummary } from "./meal-nutrition";
 
+export { sharingChangeSchema, sharingViewSchema } from "./companion-sharing";
+
+export type { SharingChange, SharingView } from "./companion-sharing";
+
+export {
+  inferenceContextParamsSchema,
+  inferenceContextSchema,
+} from "./inference-context";
+
+export type { InferenceContext } from "./inference-context";
+
 export const accountViewSchema = z.strictObject({
   account: z.strictObject({ id: z.uuid() }),
   user: z.strictObject({

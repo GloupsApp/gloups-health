@@ -10,10 +10,13 @@ import {
   companionSettingsSchema,
   dailyContextSchema,
   dailyHistorySchema,
+  inferenceContextSchema,
   mealDayViewSchema,
+  sharingViewSchema,
 } from "@contracts/index";
 import type {
   DailyHistory,
+  SharingChange,
   ApiError,
   AppleHealthBatch,
   AppleHealthConnectionChange,
@@ -25,6 +28,7 @@ import { createClient } from "../generated/dist/client/index";
 import {
   applyCompanionCommand,
   changeAppleHealthConnection,
+  changeCompanionSharing,
   getAppleHealthConnection,
   getAppleHealthMovement,
   getAppleHealthSleep,
@@ -32,10 +36,12 @@ import {
   getCompanionCommand,
   getCompanionDay,
   getCompanionSettings,
+  getCompanionSharing,
   getCurrentAccount,
   getDailyContext,
   getDailyHistory,
   getMealDay,
+  previewCompanionContext,
   syncAppleHealth,
 } from "../generated/dist/sdk.gen";
 
@@ -134,6 +140,18 @@ export const createCompanionClient = (
   }
 
   return {
+    async changeSharing(body: SharingChange, signal?: AbortSignal) {
+      const result = await changeCompanionSharing({
+        body,
+        client,
+        headers: { Cookie: await cookie() },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return sharingViewSchema.parse(result.data);
+    },
     async daily(selection: AppleHealthDay, signal?: AbortSignal) {
       const result = await getDailyContext({
         client,
@@ -206,6 +224,26 @@ export const createCompanionClient = (
 
       return mealDayViewSchema.parse(result.data);
     },
+    async previewContext(selection: AppleHealthDay, signal?: AbortSignal) {
+      const result = await previewCompanionContext({
+        client,
+        headers: { Cookie: await cookie() },
+        path: selection,
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+      const context = inferenceContextSchema.parse(result.data);
+
+      if (
+        context.date !== selection.date ||
+        context.timeZone !== selection.timeZone
+      ) {
+        throw new Error("Unexpected companion context selection");
+      }
+
+      return context;
+    },
     async result(requestId: string, signal?: AbortSignal) {
       const result = await getCompanionCommand({
         client,
@@ -228,6 +266,17 @@ export const createCompanionClient = (
       checkCompanionError(result.error, result.response);
 
       return companionSettingsSchema.parse(result.data);
+    },
+    async sharing(signal?: AbortSignal) {
+      const result = await getCompanionSharing({
+        client,
+        headers: { Cookie: await cookie() },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+
+      return sharingViewSchema.parse(result.data);
     },
     async submit(command: CompanionCommand, signal?: AbortSignal) {
       const result = await applyCompanionCommand({

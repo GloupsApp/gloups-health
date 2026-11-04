@@ -48,17 +48,31 @@ const freePort = async () => {
   }
 };
 
+interface HarnessOptions {
+  providers?: boolean;
+  schemas?: boolean;
+  localAppleHealthImports?: boolean;
+  localSyntheticCompanion?: boolean;
+  apiPort?: number;
+  mailPort?: number;
+  trustCloudflareProxy?: boolean;
+  traceEndpoint?: string;
+  posthogHost?: string;
+  posthogProjectToken?: string;
+}
+
 export const startHarness = async ({
   providers = false,
   schemas = false,
   localAppleHealthImports = false,
+  localSyntheticCompanion,
   apiPort = 0,
   mailPort = 0,
   trustCloudflareProxy = false,
   traceEndpoint = "",
   posthogHost = "",
   posthogProjectToken = "",
-} = {}) => {
+}: HarnessOptions = {}) => {
   if (providers && schemas) {
     throw new Error("Choose one compiled API fixture");
   }
@@ -183,6 +197,7 @@ export const startHarness = async ({
       EMAIL_DELIVERY_TOKEN: token,
       EMAIL_DELIVERY_URL: sink.url,
       LOCAL_APPLE_HEALTH_IMPORTS: String(localAppleHealthImports),
+      LOCAL_SYNTHETIC_COMPANION: String(Boolean(localSyntheticCompanion)),
       METRICS_PORT: String(metricsPort),
       NODE_ENV: "test",
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: traceEndpoint || undefined,

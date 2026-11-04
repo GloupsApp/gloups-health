@@ -11,6 +11,7 @@ import type {
   PersistedDay,
   StoredDay,
 } from "@companion/domain/companion";
+import type { SharingDecision } from "@companion/domain/companion-sharing";
 import type { Meal } from "@companion/domain/meal";
 
 export interface CompanionMutation {
@@ -19,6 +20,8 @@ export interface CompanionMutation {
   removeHealthRecords: () => Promise<void>;
   saveHealthConnection: (next: HealthConnection) => Promise<void>;
   settings: () => Promise<CompanionSettings>;
+  sharingDecision: (requestId?: string) => Promise<SharingDecision | null>;
+  saveSharingDecision: (decision: SharingDecision) => Promise<void>;
   day: (date: string) => Promise<StoredDay>;
   meal: (date: string, id: string) => Promise<Meal | null>;
   meals: (date: string) => Promise<readonly Meal[]>;
