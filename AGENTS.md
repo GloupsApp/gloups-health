@@ -19,6 +19,9 @@ directory.
   `project.json`. Declare build dependencies and cache outputs there. Keep
   tests uncached.
 - Use public workspace exports.
+- For Effect changes in the API, consult the
+  [Effect source and examples](packages/gloups-server/README.md#find-effect-source-and-examples)
+  for the version pinned by Gloups.
 - Use synthetic accounts and fixtures. Keep secrets, signing material, and
   personal health data out of source, logs, and test artifacts. Follow
   [`.gitignore`](.gitignore) for local configuration and generated output.
