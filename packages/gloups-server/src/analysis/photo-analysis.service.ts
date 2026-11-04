@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { type Estimation, type EstimationItem, type Meal } from '@mioum/contracts';
 import type { Database } from '../db/database';
 import { readCachedEstimation, writeCachedEstimation } from './cache';
-import type { Agent, AgentAnswer } from '../ai/agent.service';
+import type { Agent } from '../ai/agent.service';
 import { photoEstimationItemSchema, photoEstimationJsonSchema, photoEstimationSchema } from './schema';
 import { HouseFullException, QuotaService, type QuotaState } from '../quota/quota.service';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from './photo-prompt';
@@ -35,8 +35,6 @@ export interface AnalysePhotoInput {
   /** What the phone called this send, so replaying it returns the same meal. */
   requestId?: string;
 }
-
-const MAX_OUTPUT_TOKENS = 2000;
 
 export class PhotoAnalysisService {
   private readonly logger = new Logger(PhotoAnalysisService.name);

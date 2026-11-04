@@ -56,7 +56,7 @@ function bodyTooLarge(): HttpException {
 
 function parseBody(request: HttpServerRequest.HttpServerRequest) {
   const contentType = request.headers['content-type']?.split(';')[0].trim().toLowerCase();
-  if (contentType !== 'application/json') return Effect.succeed(undefined);
+  if (contentType !== 'application/json') return Effect.undefined;
   const encoding = request.headers['content-encoding']?.toLowerCase() ?? 'identity';
   if (encoding !== 'identity' && encoding !== 'br' && encoding !== 'deflate' && encoding !== 'gzip') {
     return Effect.fail(
@@ -159,7 +159,7 @@ export function routeRegistrar(auth: Authenticator): {
                     ),
                 );
               },
-              catch: (error) => error,
+              catch: (error) => (error instanceof HttpException ? error : 'unhandled_request_failure'),
             }).pipe(Effect.flatMap((value) => toResponse(value, status)));
           }).pipe(
             Effect.catch((error) => {

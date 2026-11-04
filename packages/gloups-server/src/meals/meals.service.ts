@@ -33,7 +33,6 @@ import { readAlternatives, toDomainMeal } from '../days/mappers';
 import { localMoment } from '../analysis/clock';
 import { placeInSlot } from './slot';
 
-const MAX_OUTPUT_TOKENS = 2000;
 /** Enough to see a habit without dragging the whole journal in. */
 const FREQUENT_LOOKBACK = 120;
 

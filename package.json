@@ -8,10 +8,10 @@
   "type": "module",
   "scripts": {
     "build": "bun run typecheck && nx run-many -t build",
-    "check": "vp check --deny-warnings && bun run lint:frameworks",
+    "check": "vp check --deny-warnings && bun run lint:frameworks && nx run @mioum/api:lint",
     "typecheck": "nx run-many -t typecheck && tsc --project tsconfig.json && tsc --project tsconfig.vite.json",
-    "fix": "vp check --fix --deny-warnings && bun run lint:frameworks --fix",
-    "lint": "vp lint --deny-warnings && bun run lint:frameworks",
+    "fix": "vp check --fix --deny-warnings && bun run lint:frameworks --fix && nx run @mioum/api:lint --fix",
+    "lint": "vp lint --deny-warnings && bun run lint:frameworks && nx run @mioum/api:lint",
     "format": "vp fmt --write .",
     "format:check": "vp fmt --check .",
     "staged": "vp staged",

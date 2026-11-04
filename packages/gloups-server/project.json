@@ -3,6 +3,9 @@
   "name": "@mioum/api",
   "projectType": "application",
   "targets": {
+    "lint": {
+      "dependsOn": ["^build"]
+    },
     "test": {
       "dependsOn": ["^build"],
       "cache": false

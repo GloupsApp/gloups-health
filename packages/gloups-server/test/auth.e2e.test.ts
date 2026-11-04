@@ -65,7 +65,7 @@ describe('auth', () => {
     const rotate = (refreshToken: string) => request(app.url).post('/auth/refresh').send({ refreshToken });
     const responses = await Promise.all([rotate(body.refreshToken), rotate(body.refreshToken)]);
 
-    expect(responses.map((response) => response.status).sort()).toEqual([201, 401]);
+    expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 401]);
     const winner = responses.find((response) => response.status === 201);
     expect(winner?.body.refreshToken).toEqual(expect.any(String));
     await rotate(winner?.body.refreshToken).expect(201);

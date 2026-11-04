@@ -57,13 +57,18 @@ describe('ConcurrencyLimiter', () => {
   it('frees the slot even when the task throws', async () => {
     const limiter = new ConcurrencyLimiter(1);
 
-    await expect(
-      limiter.run(async () => {
+    await limiter
+      .run(async () => {
         throw new Error('boom');
-      }),
-    ).rejects.toThrow('boom');
+      })
+      .then(
+        () => {
+          throw new Error('Expected the task to reject');
+        },
+        (error: unknown) => expect(error).toEqual(new Error('boom')),
+      );
 
-    await expect(limiter.run(async () => 'ok')).resolves.toBe('ok');
+    expect(await limiter.run(async () => 'ok')).toBe('ok');
   });
 });
 
@@ -91,6 +96,6 @@ describe('ConcurrencyLimiter.acquire', () => {
     release();
     release();
 
-    await expect(limiter.run(async () => 'ok')).resolves.toBe('ok');
+    expect(await limiter.run(async () => 'ok')).toBe('ok');
   });
 });

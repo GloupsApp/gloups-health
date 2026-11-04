@@ -2,11 +2,13 @@ import { resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/effect-postgres/migrator';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
-import { Effect } from 'effect';
+import { Data, Effect } from 'effect';
 import { Database, databaseLayer } from './database';
 
 const migrationsFolder = resolve(import.meta.dirname, '../../drizzle');
 const prismaMigrationsFolder = resolve(import.meta.dirname, '../../prisma/migrations');
+
+class MigrationHistoryError extends Data.TaggedError('MigrationHistoryError')<{ readonly message: string }> {}
 
 function applyMigrations(db: Database, adoptPrisma: boolean) {
   return db.transaction(() =>
@@ -15,7 +17,7 @@ function applyMigrations(db: Database, adoptPrisma: boolean) {
       const config = { migrationsFolder };
       const [baseline, ...later] = readMigrationFiles(config);
       if (!baseline?.name?.endsWith('_mioum_baseline')) {
-        return yield* Effect.fail(new Error('The Drizzle baseline migration is missing'));
+        return yield* new MigrationHistoryError({ message: 'The Drizzle baseline migration is missing' });
       }
 
       const {
@@ -25,7 +27,7 @@ function applyMigrations(db: Database, adoptPrisma: boolean) {
         to_regclass('public."_prisma_migrations"') IS NOT NULL AS prisma,
         to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS drizzle
     `);
-      if (!state) return yield* Effect.fail(new Error('Could not check migration history'));
+      if (!state) return yield* new MigrationHistoryError({ message: 'Could not check migration history' });
 
       const applied = state.drizzle
         ? yield* db.execute<{ hash: string; name: string | null }>(
@@ -34,23 +36,33 @@ function applyMigrations(db: Database, adoptPrisma: boolean) {
         : undefined;
       const recordedBaseline = applied?.rows.find(({ name }) => name === baseline.name);
       if (recordedBaseline && recordedBaseline.hash !== baseline.hash) {
-        return yield* Effect.fail(new Error('The applied Drizzle baseline checksum does not match'));
+        return yield* new MigrationHistoryError({
+          message: 'The applied Drizzle baseline checksum does not match',
+        });
       }
 
       if (adoptPrisma && !state.prisma) {
-        return yield* Effect.fail(new Error('Adoption requires a database managed by Prisma'));
+        return yield* new MigrationHistoryError({
+          message: 'Adoption requires a database managed by Prisma',
+        });
       }
       if (adoptPrisma && recordedBaseline) return;
       if (!adoptPrisma && state.prisma && !recordedBaseline) {
-        return yield* Effect.fail(new Error('Existing Prisma database. Run db:migrate:adopt first'));
+        return yield* new MigrationHistoryError({
+          message: 'Existing Prisma database. Run db:migrate:adopt first',
+        });
       }
       if (!adoptPrisma) return yield* migrate(db, config);
 
       if (applied?.rows.length) {
-        return yield* Effect.fail(new Error('Drizzle history is missing the expected baseline'));
+        return yield* new MigrationHistoryError({
+          message: 'Drizzle history is missing the expected baseline',
+        });
       }
       if (later.length) {
-        return yield* Effect.fail(new Error('Adopt from the release that introduced the Drizzle baseline'));
+        return yield* new MigrationHistoryError({
+          message: 'Adopt from the release that introduced the Drizzle baseline',
+        });
       }
 
       const originalMigrations = readMigrationFiles({ migrationsFolder: prismaMigrationsFolder });
@@ -67,7 +79,9 @@ function applyMigrations(db: Database, adoptPrisma: boolean) {
         checksums.size !== originalMigrations.length ||
         originalMigrations.some(({ name, hash }) => !name || checksums.get(name) !== hash)
       ) {
-        return yield* Effect.fail(new Error('Prisma history does not match the checked-in migrations'));
+        return yield* new MigrationHistoryError({
+          message: 'Prisma history does not match the checked-in migrations',
+        });
       }
 
       // The PostgreSQL migrator supports baseline adoption through its init option.

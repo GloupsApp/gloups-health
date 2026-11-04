@@ -14,7 +14,6 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { z } from 'zod';
 import { ConcurrencyLimiter } from './concurrency';
 import type { Database } from '../db/database';
 

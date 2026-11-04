@@ -22,6 +22,16 @@ Request `http://localhost:3000/health` to check that the server responds.
 
 For a database already managed by Prisma, follow the [migration guide](drizzle/README.md).
 
+## Lint the API
+
+`bun run check` includes the API's type-aware Effect rules. To run only the API lint,
+use `bun run nx run @mioum/api:lint`. The command uses the Oxlint binaries supplied
+by `@effect/tsgo`.
+
+The API pins Effect's HTTP and PostgreSQL packages. Its lint config allows their
+unstable APIs while enforcing the other recommended Effect rules.
+[Effect tsgo and Oxlint setup](https://github.com/Effect-TS/tsgo/blob/main/docs/README.md)
+
 ## Run the API tests
 
 Run unit tests from the repository root.

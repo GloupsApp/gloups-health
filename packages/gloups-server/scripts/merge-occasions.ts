@@ -11,10 +11,12 @@
  */
 import { eq } from 'drizzle-orm';
 import { meal as mealsTable, mealItem, mealPhoto } from '../src/db/schema';
-import { Effect } from 'effect';
+import { Data, Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
 import { ConfigService } from '../src/config';
 import { parseArgs } from 'node:util';
+
+class MissingMergeTarget extends Data.TaggedError('MissingMergeTarget')<{ readonly message: string }> {}
 
 const { values } = parseArgs({
   options: {
@@ -115,7 +117,8 @@ async function main(db: Database): Promise<void> {
                 where: { id: open.id },
                 with: { items: { orderBy: { position: 'asc' } }, photos: true },
               });
-              if (!merged) return yield* Effect.fail(new Error('Meal to merge into no longer exists'));
+              if (!merged)
+                return yield* new MissingMergeTarget({ message: 'Meal to merge into no longer exists' });
               return merged;
             }),
           ),

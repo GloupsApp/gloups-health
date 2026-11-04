@@ -9,7 +9,7 @@ import { readdir } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import sharp from 'sharp';
 import type { Database } from '../src/db/database';
-import type { Estimation } from '@mioum/contracts';
+import { mealSchema, type Estimation } from '@mioum/contracts';
 import { AgentStub } from './agent-stub';
 import { PhotoStorageService } from '../src/analysis/photo-storage.service';
 
@@ -71,14 +71,7 @@ const ESTIMATION_JSON = JSON.stringify({
   scale: 'assiette de 26 cm',
 });
 
-/** Cut into small pieces so the parser has to reassemble items across chunks. */
-function chunks(text: string, size = 17): string[] {
-  const out: string[] = [];
-  for (let index = 0; index < text.length; index += size) {
-    out.push(text.slice(index, index + size));
-  }
-  return out;
-}
+const mealIdSchema = mealSchema.pick({ id: true });
 
 interface SseEvent {
   type: string;
@@ -133,9 +126,7 @@ describe('photo analysis', () => {
     expect((items[2].item as { name: string }).name).toBe('Sauce curry coco');
 
     const done = events.at(-1);
-    expect(done?.type).toBe('done');
-    expect((done?.meal as { totalKcal: number }).totalKcal).toBe(566);
-    expect((done?.meal as { kcalLow: number }).kcalLow).toBe(504);
+    expect(done).toMatchObject({ type: 'done', meal: { totalKcal: 566, kcalLow: 504 } });
   });
 
   it('streams a food matched to Ciqual with the table figures already in it', async () => {
@@ -174,13 +165,13 @@ describe('photo analysis', () => {
     const items = events.filter((event) => event.type === 'item');
     expect(items).toHaveLength(1);
     expect(items[0].item).toMatchObject({ ciqualCode: 9104, kcal: 290, carbG: 63.6 });
-    expect((events.at(-1)?.meal as { totalKcal: number }).totalKcal).toBe(290);
+    expect(events.at(-1)).toMatchObject({ meal: { totalKcal: 290 } });
   });
 
   it('keeps the photo on the meal it produced', async () => {
     const response = await send({ image: Buffer.from('b'.repeat(200)).toString('base64') }).expect(200);
     const done = parseSse(response.text).at(-1);
-    const mealId = (done?.meal as { id: string }).id;
+    const { id: mealId } = mealIdSchema.parse(done?.meal);
 
     const stored = await Effect.runPromise(
       Effect.map(db.query.meal.findFirst({ where: { id: mealId }, with: { photos: true, items: true } }), requireRow),
@@ -190,7 +181,7 @@ describe('photo analysis', () => {
     // And every line it read knows which shot it came from.
     expect(stored.items.every((item) => item.photoId === stored.photos[0].id)).toBe(true);
     expect(stored.source).toBe('PHOTO');
-    expect((done?.meal as { hasPhoto: boolean }).hasPhoto).toBe(true);
+    expect(done).toMatchObject({ meal: { hasPhoto: true } });
 
     const photo = await request(app.url)
       .get(`/meals/${mealId}/photo`)
@@ -257,7 +248,7 @@ describe('photo analysis', () => {
       .expect(200);
 
     const done = parseSse(ok.text).at(-1);
-    expect((done?.quota as { remaining: number }).remaining).toBe(2);
+    expect(done).toMatchObject({ quota: { remaining: 2 } });
   });
 
   it('accepts a photo of a realistic size', async () => {
@@ -289,7 +280,7 @@ describe('photo analysis', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ requestId: 'send-sent-twice', image: shot })
       .expect(200);
-    const made = (parseSse(first.text).at(-1)?.meal as { id: string }).id;
+    const { id: made } = mealIdSchema.parse(parseSse(first.text).at(-1)?.meal);
 
     // The estimation cache is written when the answer lands, so replays that
     // left before it did find nothing there: the name of the send is all that
