@@ -11,9 +11,9 @@
     "test:android": "e2e run --config mobile/config.ts --target android"
   },
   "devDependencies": {
-    "@e2e-dev/mobile": "0.12.4",
+    "@e2e-dev/mobile": "0.12.5",
     "@gloups/shared": "workspace:*",
-    "e2e": "0.21.3",
+    "e2e": "0.22.0",
     "zod": "4.6.7"
   }
 }

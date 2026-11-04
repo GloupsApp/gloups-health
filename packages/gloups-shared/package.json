@@ -64,7 +64,7 @@
     "posthog-react-native": "4.85.1",
     "react": "19.3.0",
     "react-native": "0.88.1",
-    "tsc-alias": "1.9.9",
+    "tsc-alias": "1.9.10",
     "typescript": "6.0.3"
   },
   "peerDependencies": {
