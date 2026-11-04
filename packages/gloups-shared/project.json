@@ -1,17 +1,5 @@
 {
   "name": "gloups-shared",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "projectType": "library",
-  "targets": {
-    "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["{projectRoot}/observability/dist"]
-    },
-    "test:unit": {
-      "dependsOn": ["build"]
-    },
-    "typecheck": {
-      "dependsOn": ["build"]
-    }
-  }
+  "projectType": "library"
 }

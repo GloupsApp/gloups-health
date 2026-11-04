@@ -9,7 +9,7 @@ directory.
 Read the applicable `AGENTS.md` files along each path you change. For
 cross-workspace changes, follow the guidance in each affected scope.
 
-See the [package guides](packages/AGENTS.md) for UI and observability.
+See the [package guides](packages/AGENTS.md) for package rules.
 
 ## Work and verify
 

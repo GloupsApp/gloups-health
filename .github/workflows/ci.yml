@@ -55,4 +55,3 @@ jobs:
       - run: bun run contracts:check
       - run: bun run typecheck
       - run: bun run ui:test:web
-      - run: bun run nx run gloups-shared:test:unit

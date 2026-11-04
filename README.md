@@ -10,7 +10,7 @@ Gloups is a wellness companion for iOS and Android.
 | `gloups-docker` | Docker configuration placeholder                 |
 | `gloups-front`  | Web frontend placeholder                         |
 | `gloups-cli`    | CLI placeholder                                  |
-| `gloups-shared` | Imported HTTP contracts and mobile observability |
+| `gloups-shared` | Imported HTTP contracts and shared configuration |
 | `gloups-ui`     | Shared Expo UI components and theme              |
 
 Nx projects live under `packages/`. Run `bun run nx show projects` to list
@@ -26,7 +26,6 @@ bun install --frozen-lockfile
 bun run check
 bun run typecheck
 bun run contracts:check
-bun run nx run gloups-shared:test:unit
 bun run ui:test:web
 ```
 
