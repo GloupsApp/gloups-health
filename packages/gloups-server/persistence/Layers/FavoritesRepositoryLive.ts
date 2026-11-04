@@ -1,15 +1,16 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { Effect, Layer, Option, Schema } from 'effect';
-import { FavoriteLines, type Favorite, type FavoriteLine } from '../../core/favorites/Favorite';
 import {
-  FavoritesPersistenceError,
-  FavoritesRepository,
+  FavoriteLines,
+  type Favorite,
+  type FavoriteLine,
   type FavoriteRevision,
   type FavoriteSnapshot,
-} from '../../core/favorites/FavoritesRepository';
+} from '../../core/favorites/Favorite';
 import { Database } from '../../src/db/database';
 import { requireRow } from '../../src/db/rows';
 import { favorite } from '../../src/db/schema';
+import { FavoritesPersistenceError, FavoritesRepository } from '../Services/FavoritesRepository';
 
 type FavoriteRow = typeof favorite.$inferSelect;
 
@@ -71,13 +72,13 @@ export const FavoritesRepositoryLive = Layer.effect(
           where: { id: mealId, userId },
           with: { items: { orderBy: { position: 'asc' } } },
         });
-        if (meal === undefined) return undefined;
+        if (meal === undefined) return Option.none();
 
-        return {
+        return Option.some({
           id: meal.id,
           title: meal.title,
           items: meal.items.map((item) => ({ id: item.id, line: toFavoriteLine(item) })),
-        };
+        });
       },
       queryError,
     );
@@ -99,10 +100,10 @@ export const FavoritesRepositoryLive = Layer.effect(
           Effect.gen(function* () {
             const where = ownedFavorite(userId, id);
             const [existing] = yield* tx.select().from(favorite).where(where).for('update');
-            if (existing === undefined) return undefined;
+            if (existing === undefined) return Option.none();
 
             const [updated] = yield* tx.update(favorite).set(apply(toFavorite(existing))).where(where).returning();
-            return toFavorite(requireRow(updated));
+            return Option.some(toFavorite(requireRow(updated)));
           }),
         ),
       queryError,

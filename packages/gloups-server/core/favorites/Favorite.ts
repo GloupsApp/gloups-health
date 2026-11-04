@@ -50,3 +50,12 @@ export type FavoriteLine = typeof FavoriteLine.Type;
 export type FoodSuggestion = typeof FoodSuggestion.Type;
 export type PinFavorite = typeof PinFavorite.Type;
 export type RetouchFavorite = typeof RetouchFavorite.Type;
+
+export type FavoriteSnapshot = Omit<Favorite, 'id'>;
+export type FavoriteRevision = Pick<Favorite, 'title' | 'items' | 'totalKcal'>;
+
+export interface FavoriteSourceMeal {
+  readonly id: string;
+  readonly title: string;
+  readonly items: readonly { readonly id: string; readonly line: FavoriteLine }[];
+}

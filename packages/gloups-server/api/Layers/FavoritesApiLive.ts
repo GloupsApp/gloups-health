@@ -1,8 +1,8 @@
-import { Effect, Layer, Schema } from 'effect';
+import { Effect, Layer, Option, Schema } from 'effect';
 import { HttpApiBuilder, type HttpApiEndpoint } from 'effect/http-api';
 import { PinFavorite, RetouchFavorite } from '../../core/favorites/Favorite';
-import { makeFavorites, type FavoriteNotFound } from '../../core/favorites/Favorites';
-import { FavoritesRepository, type FavoritesPersistenceError } from '../../core/favorites/FavoritesRepository';
+import { reviseFavorite, snapshotFavorite, suggestFoods } from '../../core/favorites/Favorites';
+import { FavoritesRepository } from '../../persistence/Services/FavoritesRepository';
 import { BadRequestException, NotFoundException } from '../../src/http/errors';
 import { routeFailure, type routeRegistrar } from '../../src/http/router';
 import { FavoriteRequest, FavoritesApi, FavoritesRequestMiddleware } from '../Definitions/FavoritesApi';
@@ -10,24 +10,19 @@ import { FavoriteRequest, FavoritesApi, FavoritesRequestMiddleware } from '../De
 const decodePin = Schema.decodeUnknownEffect(PinFavorite);
 const decodeRetouch = Schema.decodeUnknownEffect(RetouchFavorite);
 const invalidBody = () => new BadRequestException('invalid_body');
+const RECENT_ITEMS = 300;
 
-function respond<A, R>(
-  endpoint: HttpApiEndpoint.Top,
-  effect: Effect.Effect<A, FavoriteNotFound | FavoritesPersistenceError | BadRequestException, R>,
-) {
-  return effect.pipe(
-    Effect.catchTag('FavoriteNotFound', ({ code }) => Effect.fail(new NotFoundException(code))),
-    Effect.catchCause((cause) => routeFailure(cause, endpoint.method, endpoint.path)),
-  );
+function respond<A, E, R>(endpoint: HttpApiEndpoint.Top, effect: Effect.Effect<A, E, R>) {
+  return effect.pipe(Effect.catchCause((cause) => routeFailure(cause, endpoint.method, endpoint.path)));
 }
 
 const favoritesHandlers = HttpApiBuilder.group(FavoritesApi, 'favorites', (handlers) =>
   Effect.gen(function* () {
-    const favorites = makeFavorites(yield* FavoritesRepository);
+    const repository = yield* FavoritesRepository;
 
     return handlers
       .handle('list', ({ endpoint }) =>
-        respond(endpoint, FavoriteRequest.use(({ userId }) => favorites.list(userId))),
+        respond(endpoint, FavoriteRequest.use(({ userId }) => repository.list(userId))),
       )
       // The shared request middleware has already read and decompressed the body.
       .handleRaw('pin', ({ endpoint }) =>
@@ -36,7 +31,12 @@ const favoritesHandlers = HttpApiBuilder.group(FavoritesApi, 'favorites', (handl
           Effect.gen(function* () {
             const { userId, body } = yield* FavoriteRequest;
             const input = yield* decodePin(body).pipe(Effect.mapError(invalidBody));
-            return yield* favorites.pin(userId, input);
+            const meal = yield* repository.findSourceMeal(userId, input.mealId);
+            if (Option.isNone(meal)) return yield* Effect.fail(new NotFoundException('meal_not_found'));
+
+            const snapshot = snapshotFavorite(meal.value, input.itemId);
+            if (Option.isNone(snapshot)) return yield* Effect.fail(new NotFoundException('item_not_found'));
+            return yield* repository.create(userId, snapshot.value);
           }),
         ),
       )
@@ -46,23 +46,49 @@ const favoritesHandlers = HttpApiBuilder.group(FavoritesApi, 'favorites', (handl
           Effect.gen(function* () {
             const { userId, body } = yield* FavoriteRequest;
             const patch = yield* decodeRetouch(body).pipe(Effect.mapError(invalidBody));
-            return yield* favorites.retouch(userId, id, patch);
+            const updated = yield* repository.revise(userId, id, (existing) => reviseFavorite(existing, patch));
+            if (Option.isNone(updated)) return yield* Effect.fail(new NotFoundException('favorite_not_found'));
+            return updated.value;
           }),
         ),
       )
       .handle('used', ({ endpoint, params: { id } }) =>
-        respond(endpoint, FavoriteRequest.use(({ userId }) => favorites.used(userId, id))),
+        respond(
+          endpoint,
+          Effect.gen(function* () {
+            const { userId } = yield* FavoriteRequest;
+            if (!(yield* repository.recordUse(userId, id))) {
+              return yield* Effect.fail(new NotFoundException('favorite_not_found'));
+            }
+          }),
+        ),
       )
       .handle('unpin', ({ endpoint, params: { id } }) =>
-        respond(endpoint, FavoriteRequest.use(({ userId }) => favorites.unpin(userId, id))),
-      )
-      .handle('foods', ({ endpoint, query: { q } }) => {
-        const needle = q?.[0]?.trim() ?? '';
-        return respond(
+        respond(
           endpoint,
-          FavoriteRequest.use(({ userId }) => favorites.foods(userId, needle.length < 2 ? undefined : needle)),
-        );
-      });
+          Effect.gen(function* () {
+            const { userId } = yield* FavoriteRequest;
+            if (!(yield* repository.remove(userId, id))) {
+              return yield* Effect.fail(new NotFoundException('favorite_not_found'));
+            }
+          }),
+        ),
+      )
+      .handle('foods', ({ endpoint, query: { q } }) =>
+        respond(
+          endpoint,
+          Effect.gen(function* () {
+            const { userId } = yield* FavoriteRequest;
+            const needle = q?.[0]?.trim() ?? '';
+            const query = needle.length < 2 ? undefined : needle;
+            const [pinned, recent] = yield* Effect.all(
+              [repository.list(userId, 'food'), repository.recentFoods(userId, query, RECENT_ITEMS)],
+              { concurrency: 'unbounded' },
+            );
+            return suggestFoods(pinned, recent, query);
+          }),
+        ),
+      );
   }),
 );
 
