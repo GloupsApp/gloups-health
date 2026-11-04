@@ -4,13 +4,6 @@ Gloups is a private Bun and TypeScript monorepo. Nx projects live directly under
 `packages/`. Work from the repository root unless a command names another
 directory.
 
-## Find the rules for your change
-
-Read the applicable `AGENTS.md` files along each path you change. For
-cross-workspace changes, follow the guidance in each affected scope.
-
-See the [package guides](packages/AGENTS.md) for package rules.
-
 ## Work and verify
 
 - Use the Bun version in [`.bun-version`](.bun-version) and the Node version in
@@ -25,8 +18,7 @@ See the [package guides](packages/AGENTS.md) for package rules.
 - Define Nx target defaults in [`nx.json`](nx.json) and package targets in
   `project.json`. Declare build dependencies and cache outputs there. Keep
   tests uncached.
-- Use public workspace exports. Record meaningful shared-package changes with
-  [Changesets](.changeset/README.md).
+- Use public workspace exports.
 - Use synthetic accounts and fixtures. Keep secrets, signing material, and
   personal health data out of source, logs, and test artifacts. Follow
   [`.gitignore`](.gitignore) for local configuration and generated output.
@@ -36,9 +28,8 @@ See the [package guides](packages/AGENTS.md) for package rules.
 Report the checks you ran and any missing prerequisites. The
 [CI workflow](.github/workflows/ci.yml) lists the full gate.
 
-## Maintain these guides
+## Maintain this guide
 
-Keep shared rules here and scope-specific rules near the code. Link new scopes
-from their nearest parent guide. Put setup steps, design rationale, and
-historical evidence in human docs. Keep [`CLAUDE.md`](CLAUDE.md) as
-`@AGENTS.md` so both clients share the root instructions.
+Keep agent instructions here. Put setup steps, design rationale, and historical
+evidence in human docs. Keep [`CLAUDE.md`](CLAUDE.md) as `@AGENTS.md` so both
+clients share the root instructions.
