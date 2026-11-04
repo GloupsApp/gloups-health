@@ -1,3 +1,6 @@
+import { Effect } from 'effect';
+import { z } from 'zod';
+import { openFoodFactsJson } from './openfoodfacts';
 import type { AdditiveRisk } from '@mioum/contracts';
 
 export interface AdditiveFacts {
@@ -8,12 +11,18 @@ export interface AdditiveFacts {
   sourceUrl: string | null;
 }
 
-interface TaxonomyEntry {
-  name?: Record<string, string>;
-  efsa_evaluation_overexposure_risk?: Record<string, string>;
-  efsa_evaluation_adi?: Record<string, string>;
-  efsa_evaluation_url?: Record<string, string>;
-}
+const taxonomyEntrySchema = z
+  .object({
+    name: z.record(z.string(), z.string()),
+    efsa_evaluation_overexposure_risk: z.record(z.string(), z.string()),
+    efsa_evaluation_adi: z.record(z.string(), z.string()),
+    efsa_evaluation_url: z.record(z.string(), z.string()),
+  })
+  .partial();
+
+type TaxonomyEntry = z.infer<typeof taxonomyEntrySchema>;
+
+const taxonomySchema = z.record(z.string(), taxonomyEntrySchema);
 
 const TAXONOMY_URL = 'https://world.openfoodfacts.org/api/v2/taxonomy';
 
@@ -21,21 +30,20 @@ const TAXONOMY_URL = 'https://world.openfoodfacts.org/api/v2/taxonomy';
  * The EFSA's own overexposure verdict per additive. A missing field is
  * "unknown", never "safe": most additives have simply not been re-evaluated.
  */
-export async function fetchAdditives(
+export const fetchAdditives = Effect.fn('fetchAdditives')(function* (
   codes: string[],
   userAgent: string,
-): Promise<AdditiveFacts[]> {
+) {
   if (codes.length === 0) return [];
 
   const tags = codes.map((code) => `en:${code}`).join(',');
-  const response = await fetch(`${TAXONOMY_URL}?tagtype=additives&tags=${tags}`, {
-    headers: { 'user-agent': userAgent },
-  });
-  if (!response.ok) return [];
-
-  const body = (await response.json()) as Record<string, TaxonomyEntry>;
-  return Object.entries(body).map(([tag, entry]) => toFacts(tag, entry));
-}
+  const body = yield* openFoodFactsJson(
+    `${TAXONOMY_URL}?tagtype=additives&tags=${tags}`,
+    userAgent,
+    taxonomySchema,
+  );
+  return Object.entries(body ?? {}).map(([tag, entry]) => toFacts(tag, entry));
+});
 
 export function toFacts(tag: string, entry: TaxonomyEntry): AdditiveFacts {
   const code = tag.replace('en:', '');

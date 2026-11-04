@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { byCode, describeCandidates, ground, groundItem, search } from './ciqual';
 
 describe('ciqual search', () => {

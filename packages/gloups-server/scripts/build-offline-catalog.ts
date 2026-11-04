@@ -5,14 +5,13 @@
  * dozen columns a fiche needs, and writes a SQLite file the phone opens as is.
  * Nothing is held in memory: the export is over a gigabyte.
  *
- *   pnpm --filter @mioum/api catalog:build
+ *   bun run --filter @mioum/api catalog:build
  *
- * Needs a Node whose bundled SQLite has FTS5 (24 and later; 22.12 lacks it).
+ * Requires SQLite with FTS5 support.
  */
-import 'dotenv/config';
 import { createInterface } from 'node:readline';
 import { createWriteStream } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { createReadStream } from 'node:fs';
 import { createGunzip, createGzip } from 'node:zlib';
@@ -138,10 +137,22 @@ async function build(target: string): Promise<{ products: number; skipped: numbe
     throw new Error(`export_unavailable_${response.status}`);
   }
 
+  const reader = response.body.getReader();
   const lines = createInterface({
-    input: Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]).pipe(
-      createGunzip(),
-    ),
+    input: Readable.from(
+      (async function* () {
+        try {
+          for (;;) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            yield chunk.value;
+          }
+        } finally {
+          await reader.cancel();
+          reader.releaseLock();
+        }
+      })(),
+    ).pipe(createGunzip()),
     crlfDelay: Infinity,
   });
 
@@ -216,7 +227,9 @@ async function build(target: string): Promise<{ products: number; skipped: numbe
   database.exec("insert into products_fts (products_fts) values ('optimize')");
 
   database.prepare('insert into meta (key, value) values (?, ?)').run('country', 'fr');
-  database.prepare('insert into meta (key, value) values (?, ?)').run('builtAt', new Date().toISOString());
+  database
+    .prepare('insert into meta (key, value) values (?, ?)')
+    .run('builtAt', new Date().toISOString());
   database.prepare('insert into meta (key, value) values (?, ?)').run('products', String(products));
   database.exec('vacuum');
   database.close();
@@ -236,7 +249,11 @@ async function main(): Promise<void> {
 
   const { size: plain } = await stat(working);
   const packed = resolve(directory, 'catalog-fr.sqlite.gz');
-  await pipeline(createReadStream(working), createGzip({ level: 9 }), createWriteStream(`${packed}.tmp`));
+  await pipeline(
+    createReadStream(working),
+    createGzip({ level: 9 }),
+    createWriteStream(`${packed}.tmp`),
+  );
   // Swapped in one move so a download never catches a half-written file.
   await rename(`${packed}.tmp`, packed);
   await rm(working, { force: true });

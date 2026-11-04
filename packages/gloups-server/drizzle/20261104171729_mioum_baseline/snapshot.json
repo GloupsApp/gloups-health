@@ -1,0 +1,7074 @@
+{
+  "type": "base",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "551e4dc7-9ada-4929-a22d-b15a28abc620",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "ActivityLevel"
+      ],
+      "writes": [
+        "s|enum|public.ActivityLevel",
+        "n|enum|public.ActivityLevel",
+        "e|enum|public.ActivityLevel",
+        "n|type|public.ActivityLevel"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "DataSource"
+      ],
+      "writes": [
+        "s|enum|public.DataSource",
+        "n|enum|public.DataSource",
+        "e|enum|public.DataSource",
+        "n|type|public.DataSource"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "FavoriteKind"
+      ],
+      "writes": [
+        "s|enum|public.FavoriteKind",
+        "n|enum|public.FavoriteKind",
+        "e|enum|public.FavoriteKind",
+        "n|type|public.FavoriteKind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "Goal"
+      ],
+      "writes": [
+        "s|enum|public.Goal",
+        "n|enum|public.Goal",
+        "e|enum|public.Goal",
+        "n|type|public.Goal"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "MealSource"
+      ],
+      "writes": [
+        "s|enum|public.MealSource",
+        "n|enum|public.MealSource",
+        "e|enum|public.MealSource",
+        "n|type|public.MealSource"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "MealStatus"
+      ],
+      "writes": [
+        "s|enum|public.MealStatus",
+        "n|enum|public.MealStatus",
+        "e|enum|public.MealStatus",
+        "n|type|public.MealStatus"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "MealType"
+      ],
+      "writes": [
+        "s|enum|public.MealType",
+        "n|enum|public.MealType",
+        "e|enum|public.MealType",
+        "n|type|public.MealType"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "Sex"
+      ],
+      "writes": [
+        "s|enum|public.Sex",
+        "n|enum|public.Sex",
+        "e|enum|public.Sex",
+        "n|type|public.Sex"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "Tier"
+      ],
+      "writes": [
+        "s|enum|public.Tier",
+        "n|enum|public.Tier",
+        "e|enum|public.Tier",
+        "n|type|public.Tier"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ActivityDay"
+      ],
+      "writes": [
+        "s|tbl|public.ActivityDay",
+        "n|tbl|public.ActivityDay",
+        "e|tbl|public.ActivityDay",
+        "n|rel|public.ActivityDay",
+        "n|type|public.ActivityDay",
+        "n|rel|public.ActivityDay_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.DataSource"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Additive"
+      ],
+      "writes": [
+        "s|tbl|public.Additive",
+        "n|tbl|public.Additive",
+        "e|tbl|public.Additive",
+        "n|rel|public.Additive",
+        "n|type|public.Additive",
+        "n|rel|public.Additive_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "AiCredential"
+      ],
+      "writes": [
+        "s|tbl|public.AiCredential",
+        "n|tbl|public.AiCredential",
+        "e|tbl|public.AiCredential",
+        "n|rel|public.AiCredential",
+        "n|type|public.AiCredential",
+        "n|rel|public.AiCredential_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "AiSpend"
+      ],
+      "writes": [
+        "s|tbl|public.AiSpend",
+        "n|tbl|public.AiSpend",
+        "e|tbl|public.AiSpend",
+        "n|rel|public.AiSpend",
+        "n|type|public.AiSpend",
+        "n|rel|public.AiSpend_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "AnalysisCache"
+      ],
+      "writes": [
+        "s|tbl|public.AnalysisCache",
+        "n|tbl|public.AnalysisCache",
+        "e|tbl|public.AnalysisCache",
+        "n|rel|public.AnalysisCache",
+        "n|type|public.AnalysisCache",
+        "n|rel|public.AnalysisCache_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "BatchCook"
+      ],
+      "writes": [
+        "s|tbl|public.BatchCook",
+        "n|tbl|public.BatchCook",
+        "e|tbl|public.BatchCook",
+        "n|rel|public.BatchCook",
+        "n|type|public.BatchCook",
+        "n|rel|public.BatchCook_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "BudgetAdjustment"
+      ],
+      "writes": [
+        "s|tbl|public.BudgetAdjustment",
+        "n|tbl|public.BudgetAdjustment",
+        "e|tbl|public.BudgetAdjustment",
+        "n|rel|public.BudgetAdjustment",
+        "n|type|public.BudgetAdjustment",
+        "n|rel|public.BudgetAdjustment_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CatalogEntry"
+      ],
+      "writes": [
+        "s|tbl|public.CatalogEntry",
+        "n|tbl|public.CatalogEntry",
+        "e|tbl|public.CatalogEntry",
+        "n|rel|public.CatalogEntry",
+        "n|type|public.CatalogEntry",
+        "n|rel|public.CatalogEntry_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CoachLever"
+      ],
+      "writes": [
+        "s|tbl|public.CoachLever",
+        "n|tbl|public.CoachLever",
+        "e|tbl|public.CoachLever",
+        "n|rel|public.CoachLever",
+        "n|type|public.CoachLever",
+        "n|rel|public.CoachLever_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CoachMessage"
+      ],
+      "writes": [
+        "s|tbl|public.CoachMessage",
+        "n|tbl|public.CoachMessage",
+        "e|tbl|public.CoachMessage",
+        "n|rel|public.CoachMessage",
+        "n|type|public.CoachMessage",
+        "n|rel|public.CoachMessage_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Correction"
+      ],
+      "writes": [
+        "s|tbl|public.Correction",
+        "n|tbl|public.Correction",
+        "e|tbl|public.Correction",
+        "n|rel|public.Correction",
+        "n|type|public.Correction",
+        "n|rel|public.Correction_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "FastedMoment"
+      ],
+      "writes": [
+        "s|tbl|public.FastedMoment",
+        "n|tbl|public.FastedMoment",
+        "e|tbl|public.FastedMoment",
+        "n|rel|public.FastedMoment",
+        "n|type|public.FastedMoment",
+        "n|rel|public.FastedMoment_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.MealType"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Favorite"
+      ],
+      "writes": [
+        "s|tbl|public.Favorite",
+        "n|tbl|public.Favorite",
+        "e|tbl|public.Favorite",
+        "n|rel|public.Favorite",
+        "n|type|public.Favorite",
+        "n|rel|public.Favorite_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.FavoriteKind"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "HungerDay"
+      ],
+      "writes": [
+        "s|tbl|public.HungerDay",
+        "n|tbl|public.HungerDay",
+        "e|tbl|public.HungerDay",
+        "n|rel|public.HungerDay",
+        "n|type|public.HungerDay",
+        "n|rel|public.HungerDay_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Meal"
+      ],
+      "writes": [
+        "s|tbl|public.Meal",
+        "n|tbl|public.Meal",
+        "e|tbl|public.Meal",
+        "n|rel|public.Meal",
+        "n|type|public.Meal",
+        "n|rel|public.Meal_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.MealType",
+        "n|enum|public.MealSource",
+        "n|enum|public.MealStatus"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "MealItem"
+      ],
+      "writes": [
+        "s|tbl|public.MealItem",
+        "n|tbl|public.MealItem",
+        "e|tbl|public.MealItem",
+        "n|rel|public.MealItem",
+        "n|type|public.MealItem",
+        "n|rel|public.MealItem_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "MealPhoto"
+      ],
+      "writes": [
+        "s|tbl|public.MealPhoto",
+        "n|tbl|public.MealPhoto",
+        "e|tbl|public.MealPhoto",
+        "n|rel|public.MealPhoto",
+        "n|type|public.MealPhoto",
+        "n|rel|public.MealPhoto_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "PlannedMeal"
+      ],
+      "writes": [
+        "s|tbl|public.PlannedMeal",
+        "n|tbl|public.PlannedMeal",
+        "e|tbl|public.PlannedMeal",
+        "n|rel|public.PlannedMeal",
+        "n|type|public.PlannedMeal",
+        "n|rel|public.PlannedMeal_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.MealType"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "PortionFix"
+      ],
+      "writes": [
+        "s|tbl|public.PortionFix",
+        "n|tbl|public.PortionFix",
+        "e|tbl|public.PortionFix",
+        "n|rel|public.PortionFix",
+        "n|type|public.PortionFix",
+        "n|rel|public.PortionFix_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.MealSource"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Product"
+      ],
+      "writes": [
+        "s|tbl|public.Product",
+        "n|tbl|public.Product",
+        "e|tbl|public.Product",
+        "n|rel|public.Product",
+        "n|type|public.Product",
+        "n|rel|public.Product_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Profile"
+      ],
+      "writes": [
+        "s|tbl|public.Profile",
+        "n|tbl|public.Profile",
+        "e|tbl|public.Profile",
+        "n|rel|public.Profile",
+        "n|type|public.Profile",
+        "n|rel|public.Profile_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.Sex",
+        "n|enum|public.ActivityLevel",
+        "n|enum|public.Goal",
+        "n|enum|public.MealType"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "RefreshToken"
+      ],
+      "writes": [
+        "s|tbl|public.RefreshToken",
+        "n|tbl|public.RefreshToken",
+        "e|tbl|public.RefreshToken",
+        "n|rel|public.RefreshToken",
+        "n|type|public.RefreshToken",
+        "n|rel|public.RefreshToken_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ShoppingItem"
+      ],
+      "writes": [
+        "s|tbl|public.ShoppingItem",
+        "n|tbl|public.ShoppingItem",
+        "e|tbl|public.ShoppingItem",
+        "n|rel|public.ShoppingItem",
+        "n|type|public.ShoppingItem",
+        "n|rel|public.ShoppingItem_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Subscription"
+      ],
+      "writes": [
+        "s|tbl|public.Subscription",
+        "n|tbl|public.Subscription",
+        "e|tbl|public.Subscription",
+        "n|rel|public.Subscription",
+        "n|type|public.Subscription",
+        "n|rel|public.Subscription_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "User"
+      ],
+      "writes": [
+        "s|tbl|public.User",
+        "n|tbl|public.User",
+        "e|tbl|public.User",
+        "n|rel|public.User",
+        "n|type|public.User",
+        "n|rel|public.User_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.Tier"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "WeightEntry"
+      ],
+      "writes": [
+        "s|tbl|public.WeightEntry",
+        "n|tbl|public.WeightEntry",
+        "e|tbl|public.WeightEntry",
+        "n|rel|public.WeightEntry",
+        "n|type|public.WeightEntry",
+        "n|rel|public.WeightEntry_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.DataSource"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "WeightTombstone"
+      ],
+      "writes": [
+        "s|tbl|public.WeightTombstone",
+        "n|tbl|public.WeightTombstone",
+        "e|tbl|public.WeightTombstone",
+        "n|rel|public.WeightTombstone",
+        "n|type|public.WeightTombstone",
+        "n|rel|public.WeightTombstone_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "AiSpend",
+        "AiSpend_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.AiSpend_createdAt_idx",
+        "n|idx|public.AiSpend_createdAt_idx",
+        "e|idx|public.AiSpend_createdAt_idx",
+        "n|rel|public.AiSpend_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.AiSpend",
+        "n|sch|public",
+        "n|col|public.AiSpend.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "AiSpend",
+        "AiSpend_purpose_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.AiSpend_purpose_createdAt_idx",
+        "n|idx|public.AiSpend_purpose_createdAt_idx",
+        "e|idx|public.AiSpend_purpose_createdAt_idx",
+        "n|rel|public.AiSpend_purpose_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.AiSpend",
+        "n|sch|public",
+        "n|col|public.AiSpend.purpose",
+        "n|col|public.AiSpend.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "AiSpend",
+        "AiSpend_userId_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.AiSpend_userId_createdAt_idx",
+        "n|idx|public.AiSpend_userId_createdAt_idx",
+        "e|idx|public.AiSpend_userId_createdAt_idx",
+        "n|rel|public.AiSpend_userId_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.AiSpend",
+        "n|sch|public",
+        "n|col|public.AiSpend.userId",
+        "n|col|public.AiSpend.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "BatchCook",
+        "BatchCook_userId_cookDate_idx"
+      ],
+      "writes": [
+        "s|idx|public.BatchCook_userId_cookDate_idx",
+        "n|idx|public.BatchCook_userId_cookDate_idx",
+        "e|idx|public.BatchCook_userId_cookDate_idx",
+        "n|rel|public.BatchCook_userId_cookDate_idx"
+      ],
+      "reads": [
+        "n|tbl|public.BatchCook",
+        "n|sch|public",
+        "n|col|public.BatchCook.userId",
+        "n|col|public.BatchCook.cookDate"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "BudgetAdjustment",
+        "BudgetAdjustment_userId_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.BudgetAdjustment_userId_createdAt_idx",
+        "n|idx|public.BudgetAdjustment_userId_createdAt_idx",
+        "e|idx|public.BudgetAdjustment_userId_createdAt_idx",
+        "n|rel|public.BudgetAdjustment_userId_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.BudgetAdjustment",
+        "n|sch|public",
+        "n|col|public.BudgetAdjustment.userId",
+        "n|col|public.BudgetAdjustment.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CatalogEntry",
+        "CatalogEntry_canonicalId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CatalogEntry_canonicalId_idx",
+        "n|idx|public.CatalogEntry_canonicalId_idx",
+        "e|idx|public.CatalogEntry_canonicalId_idx",
+        "n|rel|public.CatalogEntry_canonicalId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CatalogEntry",
+        "n|sch|public",
+        "n|col|public.CatalogEntry.canonicalId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CatalogEntry",
+        "CatalogEntry_name_trgm"
+      ],
+      "writes": [
+        "s|idx|public.CatalogEntry_name_trgm",
+        "n|idx|public.CatalogEntry_name_trgm",
+        "e|idx|public.CatalogEntry_name_trgm",
+        "n|rel|public.CatalogEntry_name_trgm"
+      ],
+      "reads": [
+        "n|tbl|public.CatalogEntry",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CoachLever",
+        "CoachLever_userId_weekOf_key"
+      ],
+      "writes": [
+        "s|idx|public.CoachLever_userId_weekOf_key",
+        "n|idx|public.CoachLever_userId_weekOf_key",
+        "e|idx|public.CoachLever_userId_weekOf_key",
+        "n|rel|public.CoachLever_userId_weekOf_key"
+      ],
+      "reads": [
+        "n|tbl|public.CoachLever",
+        "n|sch|public",
+        "n|col|public.CoachLever.userId",
+        "n|col|public.CoachLever.weekOf"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CoachMessage",
+        "CoachMessage_userId_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.CoachMessage_userId_createdAt_idx",
+        "n|idx|public.CoachMessage_userId_createdAt_idx",
+        "e|idx|public.CoachMessage_userId_createdAt_idx",
+        "n|rel|public.CoachMessage_userId_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CoachMessage",
+        "n|sch|public",
+        "n|col|public.CoachMessage.userId",
+        "n|col|public.CoachMessage.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Correction",
+        "Correction_userId_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.Correction_userId_createdAt_idx",
+        "n|idx|public.Correction_userId_createdAt_idx",
+        "e|idx|public.Correction_userId_createdAt_idx",
+        "n|rel|public.Correction_userId_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Correction",
+        "n|sch|public",
+        "n|col|public.Correction.userId",
+        "n|col|public.Correction.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "FastedMoment",
+        "FastedMoment_userId_date_mealType_key"
+      ],
+      "writes": [
+        "s|idx|public.FastedMoment_userId_date_mealType_key",
+        "n|idx|public.FastedMoment_userId_date_mealType_key",
+        "e|idx|public.FastedMoment_userId_date_mealType_key",
+        "n|rel|public.FastedMoment_userId_date_mealType_key"
+      ],
+      "reads": [
+        "n|tbl|public.FastedMoment",
+        "n|sch|public",
+        "n|col|public.FastedMoment.userId",
+        "n|col|public.FastedMoment.date",
+        "n|col|public.FastedMoment.mealType"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Favorite",
+        "Favorite_userId_kind_idx"
+      ],
+      "writes": [
+        "s|idx|public.Favorite_userId_kind_idx",
+        "n|idx|public.Favorite_userId_kind_idx",
+        "e|idx|public.Favorite_userId_kind_idx",
+        "n|rel|public.Favorite_userId_kind_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Favorite",
+        "n|sch|public",
+        "n|col|public.Favorite.userId",
+        "n|col|public.Favorite.kind"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "HungerDay",
+        "HungerDay_userId_date_key"
+      ],
+      "writes": [
+        "s|idx|public.HungerDay_userId_date_key",
+        "n|idx|public.HungerDay_userId_date_key",
+        "e|idx|public.HungerDay_userId_date_key",
+        "n|rel|public.HungerDay_userId_date_key"
+      ],
+      "reads": [
+        "n|tbl|public.HungerDay",
+        "n|sch|public",
+        "n|col|public.HungerDay.userId",
+        "n|col|public.HungerDay.date"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Meal",
+        "Meal_userId_eatenAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.Meal_userId_eatenAt_idx",
+        "n|idx|public.Meal_userId_eatenAt_idx",
+        "e|idx|public.Meal_userId_eatenAt_idx",
+        "n|rel|public.Meal_userId_eatenAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Meal",
+        "n|sch|public",
+        "n|col|public.Meal.userId",
+        "n|col|public.Meal.eatenAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Meal",
+        "Meal_userId_requestId_key"
+      ],
+      "writes": [
+        "s|idx|public.Meal_userId_requestId_key",
+        "n|idx|public.Meal_userId_requestId_key",
+        "e|idx|public.Meal_userId_requestId_key",
+        "n|rel|public.Meal_userId_requestId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Meal",
+        "n|sch|public",
+        "n|col|public.Meal.userId",
+        "n|col|public.Meal.requestId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "MealItem",
+        "MealItem_mealId_idx"
+      ],
+      "writes": [
+        "s|idx|public.MealItem_mealId_idx",
+        "n|idx|public.MealItem_mealId_idx",
+        "e|idx|public.MealItem_mealId_idx",
+        "n|rel|public.MealItem_mealId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.MealItem",
+        "n|sch|public",
+        "n|col|public.MealItem.mealId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "MealPhoto",
+        "MealPhoto_mealId_position_idx"
+      ],
+      "writes": [
+        "s|idx|public.MealPhoto_mealId_position_idx",
+        "n|idx|public.MealPhoto_mealId_position_idx",
+        "e|idx|public.MealPhoto_mealId_position_idx",
+        "n|rel|public.MealPhoto_mealId_position_idx"
+      ],
+      "reads": [
+        "n|tbl|public.MealPhoto",
+        "n|sch|public",
+        "n|col|public.MealPhoto.mealId",
+        "n|col|public.MealPhoto.position"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "PlannedMeal",
+        "PlannedMeal_doneMealId_key"
+      ],
+      "writes": [
+        "s|idx|public.PlannedMeal_doneMealId_key",
+        "n|idx|public.PlannedMeal_doneMealId_key",
+        "e|idx|public.PlannedMeal_doneMealId_key",
+        "n|rel|public.PlannedMeal_doneMealId_key"
+      ],
+      "reads": [
+        "n|tbl|public.PlannedMeal",
+        "n|sch|public",
+        "n|col|public.PlannedMeal.doneMealId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "PlannedMeal",
+        "PlannedMeal_userId_date_idx"
+      ],
+      "writes": [
+        "s|idx|public.PlannedMeal_userId_date_idx",
+        "n|idx|public.PlannedMeal_userId_date_idx",
+        "e|idx|public.PlannedMeal_userId_date_idx",
+        "n|rel|public.PlannedMeal_userId_date_idx"
+      ],
+      "reads": [
+        "n|tbl|public.PlannedMeal",
+        "n|sch|public",
+        "n|col|public.PlannedMeal.userId",
+        "n|col|public.PlannedMeal.date"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "PlannedMeal",
+        "PlannedMeal_userId_date_mealType_key"
+      ],
+      "writes": [
+        "s|idx|public.PlannedMeal_userId_date_mealType_key",
+        "n|idx|public.PlannedMeal_userId_date_mealType_key",
+        "e|idx|public.PlannedMeal_userId_date_mealType_key",
+        "n|rel|public.PlannedMeal_userId_date_mealType_key"
+      ],
+      "reads": [
+        "n|tbl|public.PlannedMeal",
+        "n|sch|public",
+        "n|col|public.PlannedMeal.userId",
+        "n|col|public.PlannedMeal.date",
+        "n|col|public.PlannedMeal.mealType"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "PortionFix",
+        "PortionFix_userId_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.PortionFix_userId_createdAt_idx",
+        "n|idx|public.PortionFix_userId_createdAt_idx",
+        "e|idx|public.PortionFix_userId_createdAt_idx",
+        "n|rel|public.PortionFix_userId_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.PortionFix",
+        "n|sch|public",
+        "n|col|public.PortionFix.userId",
+        "n|col|public.PortionFix.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "RefreshToken",
+        "RefreshToken_tokenHash_key"
+      ],
+      "writes": [
+        "s|idx|public.RefreshToken_tokenHash_key",
+        "n|idx|public.RefreshToken_tokenHash_key",
+        "e|idx|public.RefreshToken_tokenHash_key",
+        "n|rel|public.RefreshToken_tokenHash_key"
+      ],
+      "reads": [
+        "n|tbl|public.RefreshToken",
+        "n|sch|public",
+        "n|col|public.RefreshToken.tokenHash"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "RefreshToken",
+        "RefreshToken_userId_idx"
+      ],
+      "writes": [
+        "s|idx|public.RefreshToken_userId_idx",
+        "n|idx|public.RefreshToken_userId_idx",
+        "e|idx|public.RefreshToken_userId_idx",
+        "n|rel|public.RefreshToken_userId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.RefreshToken",
+        "n|sch|public",
+        "n|col|public.RefreshToken.userId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ShoppingItem",
+        "ShoppingItem_userId_checked_idx"
+      ],
+      "writes": [
+        "s|idx|public.ShoppingItem_userId_checked_idx",
+        "n|idx|public.ShoppingItem_userId_checked_idx",
+        "e|idx|public.ShoppingItem_userId_checked_idx",
+        "n|rel|public.ShoppingItem_userId_checked_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ShoppingItem",
+        "n|sch|public",
+        "n|col|public.ShoppingItem.userId",
+        "n|col|public.ShoppingItem.checked"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "User",
+        "User_appleSub_key"
+      ],
+      "writes": [
+        "s|idx|public.User_appleSub_key",
+        "n|idx|public.User_appleSub_key",
+        "e|idx|public.User_appleSub_key",
+        "n|rel|public.User_appleSub_key"
+      ],
+      "reads": [
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.User.appleSub"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "User",
+        "User_googleSub_key"
+      ],
+      "writes": [
+        "s|idx|public.User_googleSub_key",
+        "n|idx|public.User_googleSub_key",
+        "e|idx|public.User_googleSub_key",
+        "n|rel|public.User_googleSub_key"
+      ],
+      "reads": [
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.User.googleSub"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "User",
+        "User_installationId_key"
+      ],
+      "writes": [
+        "s|idx|public.User_installationId_key",
+        "n|idx|public.User_installationId_key",
+        "e|idx|public.User_installationId_key",
+        "n|rel|public.User_installationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.User.installationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "User",
+        "User_recoveryCodeHash_key"
+      ],
+      "writes": [
+        "s|idx|public.User_recoveryCodeHash_key",
+        "n|idx|public.User_recoveryCodeHash_key",
+        "e|idx|public.User_recoveryCodeHash_key",
+        "n|rel|public.User_recoveryCodeHash_key"
+      ],
+      "reads": [
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.User.recoveryCodeHash"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "WeightEntry",
+        "WeightEntry_userId_measuredAt_key"
+      ],
+      "writes": [
+        "s|idx|public.WeightEntry_userId_measuredAt_key",
+        "n|idx|public.WeightEntry_userId_measuredAt_key",
+        "e|idx|public.WeightEntry_userId_measuredAt_key",
+        "n|rel|public.WeightEntry_userId_measuredAt_key"
+      ],
+      "reads": [
+        "n|tbl|public.WeightEntry",
+        "n|sch|public",
+        "n|col|public.WeightEntry.userId",
+        "n|col|public.WeightEntry.measuredAt"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ActivityDay"
+      ],
+      "writes": [
+        "s|fk|public.ActivityDay.ActivityDay_userId_fkey",
+        "n|fk|public.ActivityDay.ActivityDay_userId_fkey",
+        "e|fk|public.ActivityDay.ActivityDay_userId_fkey",
+        "n|con|public.ActivityDay.ActivityDay_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ActivityDay",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.ActivityDay.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "BatchCook"
+      ],
+      "writes": [
+        "s|fk|public.BatchCook.BatchCook_userId_fkey",
+        "n|fk|public.BatchCook.BatchCook_userId_fkey",
+        "e|fk|public.BatchCook.BatchCook_userId_fkey",
+        "n|con|public.BatchCook.BatchCook_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.BatchCook",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.BatchCook.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "BudgetAdjustment"
+      ],
+      "writes": [
+        "s|fk|public.BudgetAdjustment.BudgetAdjustment_userId_fkey",
+        "n|fk|public.BudgetAdjustment.BudgetAdjustment_userId_fkey",
+        "e|fk|public.BudgetAdjustment.BudgetAdjustment_userId_fkey",
+        "n|con|public.BudgetAdjustment.BudgetAdjustment_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.BudgetAdjustment",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.BudgetAdjustment.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CoachLever"
+      ],
+      "writes": [
+        "s|fk|public.CoachLever.CoachLever_userId_fkey",
+        "n|fk|public.CoachLever.CoachLever_userId_fkey",
+        "e|fk|public.CoachLever.CoachLever_userId_fkey",
+        "n|con|public.CoachLever.CoachLever_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CoachLever",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.CoachLever.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CoachMessage"
+      ],
+      "writes": [
+        "s|fk|public.CoachMessage.CoachMessage_userId_fkey",
+        "n|fk|public.CoachMessage.CoachMessage_userId_fkey",
+        "e|fk|public.CoachMessage.CoachMessage_userId_fkey",
+        "n|con|public.CoachMessage.CoachMessage_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CoachMessage",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.CoachMessage.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Correction"
+      ],
+      "writes": [
+        "s|fk|public.Correction.Correction_userId_fkey",
+        "n|fk|public.Correction.Correction_userId_fkey",
+        "e|fk|public.Correction.Correction_userId_fkey",
+        "n|con|public.Correction.Correction_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Correction",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.Correction.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "FastedMoment"
+      ],
+      "writes": [
+        "s|fk|public.FastedMoment.FastedMoment_userId_fkey",
+        "n|fk|public.FastedMoment.FastedMoment_userId_fkey",
+        "e|fk|public.FastedMoment.FastedMoment_userId_fkey",
+        "n|con|public.FastedMoment.FastedMoment_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.FastedMoment",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.FastedMoment.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Favorite"
+      ],
+      "writes": [
+        "s|fk|public.Favorite.Favorite_userId_fkey",
+        "n|fk|public.Favorite.Favorite_userId_fkey",
+        "e|fk|public.Favorite.Favorite_userId_fkey",
+        "n|con|public.Favorite.Favorite_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Favorite",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.Favorite.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "HungerDay"
+      ],
+      "writes": [
+        "s|fk|public.HungerDay.HungerDay_userId_fkey",
+        "n|fk|public.HungerDay.HungerDay_userId_fkey",
+        "e|fk|public.HungerDay.HungerDay_userId_fkey",
+        "n|con|public.HungerDay.HungerDay_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.HungerDay",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.HungerDay.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Meal"
+      ],
+      "writes": [
+        "s|fk|public.Meal.Meal_userId_fkey",
+        "n|fk|public.Meal.Meal_userId_fkey",
+        "e|fk|public.Meal.Meal_userId_fkey",
+        "n|con|public.Meal.Meal_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Meal",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.Meal.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "MealItem"
+      ],
+      "writes": [
+        "s|fk|public.MealItem.MealItem_mealId_fkey",
+        "n|fk|public.MealItem.MealItem_mealId_fkey",
+        "e|fk|public.MealItem.MealItem_mealId_fkey",
+        "n|con|public.MealItem.MealItem_mealId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.MealItem",
+        "n|sch|public",
+        "n|tbl|public.Meal",
+        "n|sch|public",
+        "n|col|public.MealItem.mealId",
+        "n|col|public.Meal.id",
+        "e|uniqueness|public.Meal.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "MealItem"
+      ],
+      "writes": [
+        "s|fk|public.MealItem.MealItem_photoId_fkey",
+        "n|fk|public.MealItem.MealItem_photoId_fkey",
+        "e|fk|public.MealItem.MealItem_photoId_fkey",
+        "n|con|public.MealItem.MealItem_photoId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.MealItem",
+        "n|sch|public",
+        "n|tbl|public.MealPhoto",
+        "n|sch|public",
+        "n|col|public.MealItem.photoId",
+        "n|col|public.MealPhoto.id",
+        "e|uniqueness|public.MealPhoto.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "MealPhoto"
+      ],
+      "writes": [
+        "s|fk|public.MealPhoto.MealPhoto_mealId_fkey",
+        "n|fk|public.MealPhoto.MealPhoto_mealId_fkey",
+        "e|fk|public.MealPhoto.MealPhoto_mealId_fkey",
+        "n|con|public.MealPhoto.MealPhoto_mealId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.MealPhoto",
+        "n|sch|public",
+        "n|tbl|public.Meal",
+        "n|sch|public",
+        "n|col|public.MealPhoto.mealId",
+        "n|col|public.Meal.id",
+        "e|uniqueness|public.Meal.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "PlannedMeal"
+      ],
+      "writes": [
+        "s|fk|public.PlannedMeal.PlannedMeal_batchId_fkey",
+        "n|fk|public.PlannedMeal.PlannedMeal_batchId_fkey",
+        "e|fk|public.PlannedMeal.PlannedMeal_batchId_fkey",
+        "n|con|public.PlannedMeal.PlannedMeal_batchId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.PlannedMeal",
+        "n|sch|public",
+        "n|tbl|public.BatchCook",
+        "n|sch|public",
+        "n|col|public.PlannedMeal.batchId",
+        "n|col|public.BatchCook.id",
+        "e|uniqueness|public.BatchCook.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "PlannedMeal"
+      ],
+      "writes": [
+        "s|fk|public.PlannedMeal.PlannedMeal_userId_fkey",
+        "n|fk|public.PlannedMeal.PlannedMeal_userId_fkey",
+        "e|fk|public.PlannedMeal.PlannedMeal_userId_fkey",
+        "n|con|public.PlannedMeal.PlannedMeal_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.PlannedMeal",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.PlannedMeal.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "PortionFix"
+      ],
+      "writes": [
+        "s|fk|public.PortionFix.PortionFix_userId_fkey",
+        "n|fk|public.PortionFix.PortionFix_userId_fkey",
+        "e|fk|public.PortionFix.PortionFix_userId_fkey",
+        "n|con|public.PortionFix.PortionFix_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.PortionFix",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.PortionFix.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Profile"
+      ],
+      "writes": [
+        "s|fk|public.Profile.Profile_userId_fkey",
+        "n|fk|public.Profile.Profile_userId_fkey",
+        "e|fk|public.Profile.Profile_userId_fkey",
+        "n|con|public.Profile.Profile_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Profile",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.Profile.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "RefreshToken"
+      ],
+      "writes": [
+        "s|fk|public.RefreshToken.RefreshToken_userId_fkey",
+        "n|fk|public.RefreshToken.RefreshToken_userId_fkey",
+        "e|fk|public.RefreshToken.RefreshToken_userId_fkey",
+        "n|con|public.RefreshToken.RefreshToken_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.RefreshToken",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.RefreshToken.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ShoppingItem"
+      ],
+      "writes": [
+        "s|fk|public.ShoppingItem.ShoppingItem_batchId_fkey",
+        "n|fk|public.ShoppingItem.ShoppingItem_batchId_fkey",
+        "e|fk|public.ShoppingItem.ShoppingItem_batchId_fkey",
+        "n|con|public.ShoppingItem.ShoppingItem_batchId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ShoppingItem",
+        "n|sch|public",
+        "n|tbl|public.BatchCook",
+        "n|sch|public",
+        "n|col|public.ShoppingItem.batchId",
+        "n|col|public.BatchCook.id",
+        "e|uniqueness|public.BatchCook.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ShoppingItem"
+      ],
+      "writes": [
+        "s|fk|public.ShoppingItem.ShoppingItem_plannedMealId_fkey",
+        "n|fk|public.ShoppingItem.ShoppingItem_plannedMealId_fkey",
+        "e|fk|public.ShoppingItem.ShoppingItem_plannedMealId_fkey",
+        "n|con|public.ShoppingItem.ShoppingItem_plannedMealId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ShoppingItem",
+        "n|sch|public",
+        "n|tbl|public.PlannedMeal",
+        "n|sch|public",
+        "n|col|public.ShoppingItem.plannedMealId",
+        "n|col|public.PlannedMeal.id",
+        "e|uniqueness|public.PlannedMeal.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ShoppingItem"
+      ],
+      "writes": [
+        "s|fk|public.ShoppingItem.ShoppingItem_userId_fkey",
+        "n|fk|public.ShoppingItem.ShoppingItem_userId_fkey",
+        "e|fk|public.ShoppingItem.ShoppingItem_userId_fkey",
+        "n|con|public.ShoppingItem.ShoppingItem_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ShoppingItem",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.ShoppingItem.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "WeightEntry"
+      ],
+      "writes": [
+        "s|fk|public.WeightEntry.WeightEntry_userId_fkey",
+        "n|fk|public.WeightEntry.WeightEntry_userId_fkey",
+        "e|fk|public.WeightEntry.WeightEntry_userId_fkey",
+        "n|con|public.WeightEntry.WeightEntry_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.WeightEntry",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.WeightEntry.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "WeightTombstone"
+      ],
+      "writes": [
+        "s|fk|public.WeightTombstone.WeightTombstone_userId_fkey",
+        "n|fk|public.WeightTombstone.WeightTombstone_userId_fkey",
+        "e|fk|public.WeightTombstone.WeightTombstone_userId_fkey",
+        "n|con|public.WeightTombstone.WeightTombstone_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.WeightTombstone",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.WeightTombstone.userId",
+        "n|col|public.User.id",
+        "e|uniqueness|public.User.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "ActivityDay",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Additive",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "AiCredential",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "AiSpend",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "AnalysisCache",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "BatchCook",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "BudgetAdjustment",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "CatalogEntry",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "CoachLever",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "CoachMessage",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Correction",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "FastedMoment",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Favorite",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "HungerDay",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Meal",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "MealItem",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "MealPhoto",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "PlannedMeal",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "PortionFix",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Product",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Profile",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "RefreshToken",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "ShoppingItem",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Subscription",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "User",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "WeightEntry",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "WeightTombstone",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "ActivityLevel",
+      "values": [
+        "SEDENTARY",
+        "LIGHT",
+        "MODERATE",
+        "ACTIVE",
+        "ATHLETE"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "DataSource",
+      "values": [
+        "MANUAL",
+        "HEALTH"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "FavoriteKind",
+      "values": [
+        "MEAL",
+        "FOOD"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "Goal",
+      "values": [
+        "LOSE",
+        "MAINTAIN",
+        "GAIN"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "MealSource",
+      "values": [
+        "PHOTO",
+        "VOICE",
+        "TEXT",
+        "BARCODE",
+        "MANUAL"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "MealStatus",
+      "values": [
+        "PENDING",
+        "ANALYZED",
+        "FAILED"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "MealType",
+      "values": [
+        "BREAKFAST",
+        "LUNCH",
+        "DINNER",
+        "SNACK"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "Sex",
+      "values": [
+        "MALE",
+        "FEMALE"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "Tier",
+      "values": [
+        "FREE",
+        "PAID"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "table": "ActivityDay",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ActivityDay",
+      "name": "date",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ActivityDay",
+      "name": "activeKcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ActivityDay",
+      "name": "steps",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ActivityDay",
+      "name": "source",
+      "type": "DataSource",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'HEALTH'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Additive",
+      "name": "code",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Additive",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Additive",
+      "name": "risk",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Additive",
+      "name": "adi",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Additive",
+      "name": "sourceUrl",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Additive",
+      "name": "fetchedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiCredential",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'singleton'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiCredential",
+      "name": "accessToken",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiCredential",
+      "name": "refreshToken",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiCredential",
+      "name": "expiresAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiCredential",
+      "name": "updatedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "purpose",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "model",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "costUsd",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "inputTokens",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "outputTokens",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "cachedTokens",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "durationMs",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AnalysisCache",
+      "name": "hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AnalysisCache",
+      "name": "result",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AnalysisCache",
+      "name": "model",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AnalysisCache",
+      "name": "hits",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AnalysisCache",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "cookDate",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "minutes",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "plan",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "boxes",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "confirmed",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "people",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "slots",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'[]'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "inBox",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "deltaKcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "budgetKcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "observedKgPerWeek",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "askedKgPerWeek",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "daysLogged",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "weighIns",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "acknowledgedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "undoneAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "hungryDays",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "verdict",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'adjusted'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "barcode",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "brand",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "kcal",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "protein",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "carb",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "fat",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "fiber",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "sugars",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "satFat",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "salt",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "grade",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "nova",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "additives",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "allergens",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "organic",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "servingG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "packageG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "imageUrl",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "scans",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "canonicalId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "weekOf",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "title",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "kind",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "target",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "role",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "content",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "meals",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "plate",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Correction",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Correction",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Correction",
+      "name": "mealId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Correction",
+      "name": "text",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Correction",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "FastedMoment",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "FastedMoment",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "FastedMoment",
+      "name": "date",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "FastedMoment",
+      "name": "mealType",
+      "type": "MealType",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "FastedMoment",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "kind",
+      "type": "FavoriteKind",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "title",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "items",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "totalKcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "sourceMealId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "sourceItemId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "uses",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "HungerDay",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "HungerDay",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "HungerDay",
+      "name": "date",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "HungerDay",
+      "name": "level",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "HungerDay",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "eatenAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "mealType",
+      "type": "MealType",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "source",
+      "type": "MealSource",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "status",
+      "type": "MealStatus",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'PENDING'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "title",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "totalKcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "kcalLow",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "kcalHigh",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "proteinG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "carbG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "fatG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "fiberG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "alcoholG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "model",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "scale",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "scaleFactor",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "eatenShare",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "requestId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "mealId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "quantity",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "unit",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "kcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "proteinG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "carbG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "fatG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "confidence",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0.5",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "position",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "fiberG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "alternatives",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "alcoholG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "grams",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "hidden",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "photoId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealPhoto",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealPhoto",
+      "name": "mealId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealPhoto",
+      "name": "key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealPhoto",
+      "name": "takenAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "MealPhoto",
+      "name": "position",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "date",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "mealType",
+      "type": "MealType",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "title",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "totalKcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "proteinG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "carbG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "fatG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "fiberG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "minutes",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "ingredients",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'[]'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "doneMealId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "batchId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "note",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "description",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "steps",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'[]'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "source",
+      "type": "MealSource",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "unit",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "saidQuantity",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "realQuantity",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "saidKcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "realKcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "barcode",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "brand",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "kcalPer100",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "proteinPer100",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "carbPer100",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "fatPer100",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "servingG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "packageG",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "fetchedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "imageUrl",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "fiberPer100",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "additives",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "allergens",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "ingredients",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "novaGroup",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "nutriscoreGrade",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "nutriscorePoints",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "organic",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "saltPer100",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "satFatPer100",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "sugarsPer100",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "version",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "beverage",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "categories",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "macrosFilled",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "alcoholPer100",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "sex",
+      "type": "Sex",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "birthYear",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "heightCm",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "weightKg",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "activityLevel",
+      "type": "ActivityLevel",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "goal",
+      "type": "Goal",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "rateKgPerWeek",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "updatedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "targetWeightKg",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "timeZone",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'Europe/Paris'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "expecting",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "skippedMoments",
+      "type": "MealType",
+      "typeSchema": "public",
+      "notNull": false,
+      "dimensions": 1,
+      "default": "ARRAY[]",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "tokenHash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "expiresAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "revokedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "quantity",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "checked",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "plannedMealId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "batchId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "usedFor",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "alternative",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Subscription",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Subscription",
+      "name": "provider",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Subscription",
+      "name": "status",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Subscription",
+      "name": "expiresAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Subscription",
+      "name": "updatedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "installationId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "appleSub",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "googleSub",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "tier",
+      "type": "Tier",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'FREE'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "quotaDate",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "quotaUsed",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "coachUsed",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "coachWeek",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "budgetAdjustKcal",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "reviewAfter",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "equipment",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 1,
+      "default": "ARRAY['oven'::text, 'hob'::text, 'microwave'::text]",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "household",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "diet",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'omnivore'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "allergies",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 1,
+      "default": "ARRAY[]",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "dislikes",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "pantry",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 1,
+      "default": "ARRAY[]",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "cookingLevel",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'easy'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "novelty",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "recoveryCodeAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "recoveryCodeHash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "WeightEntry",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "WeightEntry",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "WeightEntry",
+      "name": "measuredAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "WeightEntry",
+      "name": "kg",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "WeightEntry",
+      "name": "source",
+      "type": "DataSource",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'MANUAL'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "WeightTombstone",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "WeightTombstone",
+      "name": "measuredAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "AiSpend_createdAt_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "createdAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "AiSpend_purpose_createdAt_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "purpose",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "createdAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "AiSpend_userId_createdAt_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "createdAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "BatchCook_userId_cookDate_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "cookDate",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "BudgetAdjustment_userId_createdAt_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "createdAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "CatalogEntry_canonicalId_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "canonicalId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "CatalogEntry_name_trgm",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "lower(name) gin_trgm_ops",
+          "isExpression": true,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "gin",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "CoachLever_userId_weekOf_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "weekOf",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "CoachMessage_userId_createdAt_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "createdAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "Correction",
+      "name": "Correction_userId_createdAt_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "createdAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "FastedMoment",
+      "name": "FastedMoment_userId_date_mealType_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "date",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "mealType",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "Favorite_userId_kind_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "kind",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "HungerDay",
+      "name": "HungerDay_userId_date_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "date",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "Meal_userId_eatenAt_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "eatenAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "Meal_userId_requestId_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "requestId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "MealItem_mealId_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "mealId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "MealPhoto",
+      "name": "MealPhoto_mealId_position_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "mealId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "position",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "PlannedMeal_doneMealId_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "doneMealId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "PlannedMeal_userId_date_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "date",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "PlannedMeal_userId_date_mealType_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "date",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "mealType",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "PortionFix_userId_createdAt_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "createdAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "RefreshToken_tokenHash_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tokenHash",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "RefreshToken_userId_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "ShoppingItem_userId_checked_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "checked",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "User_appleSub_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "appleSub",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "User_googleSub_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "googleSub",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "User_installationId_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "installationId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "User_recoveryCodeHash_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "recoveryCodeHash",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "WeightEntry",
+      "name": "WeightEntry_userId_measuredAt_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "measuredAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "ActivityDay",
+      "name": "ActivityDay_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "BatchCook_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "BudgetAdjustment_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "CoachLever_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "CoachMessage_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Correction",
+      "name": "Correction_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "FastedMoment",
+      "name": "FastedMoment_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "Favorite_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "HungerDay",
+      "name": "HungerDay_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "Meal_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "MealItem_mealId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "mealId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Meal",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "MealItem_photoId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "photoId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "MealPhoto",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "MealPhoto",
+      "name": "MealPhoto_mealId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "mealId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Meal",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "PlannedMeal_batchId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "batchId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "BatchCook",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "PlannedMeal_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "PortionFix_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "Profile_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "RefreshToken_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "ShoppingItem_batchId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "batchId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "BatchCook",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "ShoppingItem_plannedMealId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "plannedMealId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "PlannedMeal",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "ShoppingItem_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "WeightEntry",
+      "name": "WeightEntry_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "WeightTombstone",
+      "name": "WeightTombstone_userId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "ActivityDay",
+      "name": "ActivityDay_pkey",
+      "columns": [
+        "userId",
+        "date"
+      ],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "WeightTombstone",
+      "name": "WeightTombstone_pkey",
+      "columns": [
+        "userId",
+        "measuredAt"
+      ],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Additive",
+      "name": "Additive_pkey",
+      "columns": [
+        "code"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "AiCredential",
+      "name": "AiCredential_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "AiSpend",
+      "name": "AiSpend_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "AnalysisCache",
+      "name": "AnalysisCache_pkey",
+      "columns": [
+        "hash"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "BatchCook",
+      "name": "BatchCook_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "BudgetAdjustment",
+      "name": "BudgetAdjustment_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "CatalogEntry",
+      "name": "CatalogEntry_pkey",
+      "columns": [
+        "barcode"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "CoachLever",
+      "name": "CoachLever_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "CoachMessage",
+      "name": "CoachMessage_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Correction",
+      "name": "Correction_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "FastedMoment",
+      "name": "FastedMoment_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Favorite",
+      "name": "Favorite_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "HungerDay",
+      "name": "HungerDay_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Meal",
+      "name": "Meal_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "MealItem",
+      "name": "MealItem_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "MealPhoto",
+      "name": "MealPhoto_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "PlannedMeal",
+      "name": "PlannedMeal_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "PortionFix",
+      "name": "PortionFix_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Product",
+      "name": "Product_pkey",
+      "columns": [
+        "barcode"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Profile",
+      "name": "Profile_pkey",
+      "columns": [
+        "userId"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "RefreshToken",
+      "name": "RefreshToken_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "ShoppingItem",
+      "name": "ShoppingItem_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Subscription",
+      "name": "Subscription_pkey",
+      "columns": [
+        "userId"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "User_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "WeightEntry",
+      "name": "WeightEntry_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    }
+  ]
+}

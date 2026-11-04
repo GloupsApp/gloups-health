@@ -1,3 +1,4 @@
+import { Data } from 'effect';
 import { z } from 'zod';
 import { estimationItemSchema, estimationSchema } from '@mioum/contracts';
 
@@ -43,3 +44,7 @@ export function photoEstimationJsonSchema(): Record<string, unknown> {
   cachedPhoto ??= toModelSchema(photoEstimationSchema);
   return cachedPhoto;
 }
+
+export class UnparseableEstimation extends Data.TaggedError('UnparseableEstimation')<{
+  readonly message: 'estimation_unparseable' | 'correction_unparseable';
+}> {}

@@ -1,5 +1,6 @@
+import { Effect } from 'effect';
 import { mealTypeForHour, type MealType } from '@mioum/contracts';
-import type { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 
 /** Where a named meal lands when nothing is known about this person's hours. */
 const DEFAULT_MINUTES: Record<string, number> = {
@@ -28,35 +29,35 @@ function atMinutes(day: Date, minutes: number): Date {
  * disagreement moves the meal, to the hour this person usually keeps for it or
  * to a sensible one. Only ever earlier: nothing gets moved into the future.
  */
-export async function placeInSlot(
-  prisma: PrismaService,
+export const placeInSlot = Effect.fn('placeInSlot')(function* (
+  db: Database,
   userId: string,
   mealType: MealType,
   loggedAt: Date,
-): Promise<Date> {
+) {
   // A snack has no hour of its own: it happened when it was noted.
   if (mealType === 'snack') return loggedAt;
 
   const dayStart = atMinutes(loggedAt, 0);
   const row = mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER';
 
-  const today = await prisma.meal.findFirst({
+  const today = yield* db.query.meal.findFirst({
     where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { gte: dayStart, lte: loggedAt } },
     orderBy: { eatenAt: 'asc' },
-    select: { eatenAt: true },
+    columns: { eatenAt: true },
   });
-  if (today !== null) return today.eatenAt;
+  if (today !== undefined) return today.eatenAt;
 
   // The clock agrees with the moment, so it was eaten about now: a dinner
   // noted at half past eight was eaten at half past eight, not at the hour
   // dinners usually start.
   if (mealTypeForHour(loggedAt.getHours()) === mealType) return loggedAt;
 
-  const before = await prisma.meal.findMany({
+  const before = yield* db.query.meal.findMany({
     where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { lt: dayStart } },
     orderBy: { eatenAt: 'desc' },
-    take: LEARN_FROM,
-    select: { eatenAt: true },
+    limit: LEARN_FROM,
+    columns: { eatenAt: true },
   });
 
   const minutes =
@@ -66,7 +67,7 @@ export async function placeInSlot(
 
   const placed = atMinutes(loggedAt, minutes);
   return placed < loggedAt ? placed : loggedAt;
-}
+});
 
 function median(values: number[]): number {
   const sorted = values.slice().sort((a, b) => a - b);

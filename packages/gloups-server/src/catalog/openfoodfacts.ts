@@ -1,44 +1,71 @@
-/**
- * The slice of the Open Food Facts payload Mioum reads. Everything is optional
- * there: the database is crowd-sourced and half the products are incomplete.
- */
-interface OffNutriments {
-  'energy-kcal_100g'?: number;
-  proteins_100g?: number;
-  carbohydrates_100g?: number;
-  fat_100g?: number;
-  fiber_100g?: number;
+import { Data, Effect } from 'effect';
+import { z } from 'zod';
+
+const offNumber = z.number().optional().catch(undefined);
+const offString = z.string().optional().catch(undefined);
+const offTags = z.array(z.string()).optional().catch(undefined);
+const offQuantity = z.union([z.number(), z.string()]).optional().catch(undefined);
+
+const offNutrimentsSchema = z.object({
+  'energy-kcal_100g': offNumber,
+  proteins_100g: offNumber,
+  carbohydrates_100g: offNumber,
+  fat_100g: offNumber,
+  fiber_100g: offNumber,
   /** Percent by volume, as the label prints it. */
-  alcohol_100g?: number;
-  sugars_100g?: number;
-  'saturated-fat_100g'?: number;
-  salt_100g?: number;
-}
+  alcohol_100g: offNumber,
+  sugars_100g: offNumber,
+  'saturated-fat_100g': offNumber,
+  salt_100g: offNumber,
+});
 
-interface OffProduct {
-  product_name?: string;
-  product_name_fr?: string;
-  brands?: string;
-  nutriments?: OffNutriments;
-  nutriscore_grade?: string;
-  nutriscore_score?: number;
-  nova_group?: number;
-  additives_tags?: string[];
-  labels_tags?: string[];
-  allergens_tags?: string[];
-  ingredients_text_fr?: string;
-  ingredients_text?: string;
-  categories_tags?: string[];
-  serving_quantity?: number | string;
-  product_quantity?: number | string;
-  image_front_small_url?: string;
-  image_front_url?: string;
-  image_url?: string;
-}
+/** The slice Mioum reads. The crowd-sourced payload is often incomplete. */
+const offProductSchema = z.object({
+  product_name: offString,
+  product_name_fr: offString,
+  brands: offString,
+  nutriments: offNutrimentsSchema.optional().catch(undefined),
+  nutriscore_grade: offString,
+  nutriscore_score: offNumber,
+  nova_group: offNumber,
+  additives_tags: offTags,
+  labels_tags: offTags,
+  allergens_tags: offTags,
+  ingredients_text_fr: offString,
+  ingredients_text: offString,
+  categories_tags: offTags,
+  serving_quantity: offQuantity,
+  product_quantity: offQuantity,
+  image_front_small_url: offString,
+  image_front_url: offString,
+  image_url: offString,
+});
 
-interface OffResponse {
-  status?: number;
-  product?: OffProduct;
+type OffProduct = z.infer<typeof offProductSchema>;
+
+const productResponseSchema = z.object({
+  status: z.number().optional(),
+  product: offProductSchema.optional(),
+});
+
+const searchResponseSchema = z.object({
+  products: z.array(z.unknown()).optional(),
+});
+
+const shelfProductSchema = offProductSchema.extend({ code: z.string().optional() });
+
+export class OpenFoodFactsError extends Data.TaggedError('OpenFoodFactsError')<{
+  readonly cause: unknown;
+}> {}
+
+export function openFoodFactsJson<A>(url: string, userAgent: string, schema: z.ZodType<A>) {
+  return Effect.tryPromise({
+    try: async (signal) => {
+      const response = await fetch(url, { headers: { 'user-agent': userAgent }, signal });
+      return response.ok ? schema.parse(await response.json()) : null;
+    },
+    catch: (cause) => new OpenFoodFactsError({ cause }),
+  });
 }
 
 export interface CatalogProduct {
@@ -107,20 +134,16 @@ const FIELDS = [
   'image_url',
 ].join(',');
 
-export async function fetchProduct(
-  barcode: string,
-  userAgent: string,
-): Promise<CatalogProduct | null> {
-  const response = await fetch(`${BASE_URL}/${barcode}.json?fields=${FIELDS}`, {
-    headers: { 'user-agent': userAgent },
-  });
-  if (!response.ok) return null;
-
-  const body = (await response.json()) as OffResponse;
-  if (body.status !== 1 || !body.product) return null;
+export const fetchProduct = Effect.fn('fetchProduct')(function* (barcode: string, userAgent: string) {
+  const body = yield* openFoodFactsJson(
+    `${BASE_URL}/${barcode}.json?fields=${FIELDS}`,
+    userAgent,
+    productResponseSchema,
+  );
+  if (body?.status !== 1 || !body.product) return null;
 
   return toCatalogProduct(barcode, body.product);
-}
+});
 
 export function toCatalogProduct(barcode: string, product: OffProduct): CatalogProduct | null {
   const name = product.product_name_fr?.trim() || product.product_name?.trim();
@@ -156,8 +179,7 @@ export function toCatalogProduct(barcode: string, product: OffProduct): CatalogP
     servingG: toGrams(product.serving_quantity),
     packageG: toGrams(product.product_quantity),
     // The small front image is enough for a thumbnail and a tenth of the weight.
-    imageUrl:
-      product.image_front_small_url ?? product.image_front_url ?? product.image_url ?? null,
+    imageUrl: product.image_front_small_url ?? product.image_front_url ?? product.image_url ?? null,
   };
 }
 
@@ -208,27 +230,27 @@ export interface Alternative {
  * filter and then ignores it, so the whole shelf is fetched once and sorted
  * here: one request, and a rule we can test.
  */
-export async function fetchAlternatives(
+export const fetchAlternatives = Effect.fn('fetchAlternatives')(function* (
   shelves: string[],
   betterThan: string,
   userAgent: string,
-  limit = 3,
-): Promise<Alternative[]> {
+  limit: number = 3,
+) {
   // Outwards from the narrowest shelf: "confectionary-based-spreads" holds
   // nothing but Nutella, and one step out is where the answers are.
   for (const shelf of shelves.slice(0, 3)) {
-    const found = await searchShelf(shelf, betterThan, userAgent, limit);
+    const found = yield* searchShelf(shelf, betterThan, userAgent, limit);
     if (found.length > 0) return found;
   }
   return [];
-}
+});
 
-async function searchShelf(
+const searchShelf = Effect.fn('searchShelf')(function* (
   shelf: string,
   betterThan: string,
   userAgent: string,
   limit: number,
-): Promise<Alternative[]> {
+) {
   const query = new URLSearchParams({
     categories_tags: shelf,
     fields:
@@ -237,14 +259,17 @@ async function searchShelf(
     page_size: '100',
   });
 
-  const response = await fetch(`${SEARCH_URL}?${query.toString()}`, {
-    headers: { 'user-agent': userAgent },
+  const body = yield* openFoodFactsJson(
+    `${SEARCH_URL}?${query.toString()}`,
+    userAgent,
+    searchResponseSchema,
+  );
+  const products = (body?.products ?? []).flatMap((entry) => {
+    const parsed = shelfProductSchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
   });
-  if (!response.ok) return [];
-
-  const body = (await response.json()) as { products?: (OffProduct & { code?: string })[] };
-  return pickAlternatives(body.products ?? [], betterThan, limit);
-}
+  return pickAlternatives(products, betterThan, limit);
+});
 
 /**
  * The shelf keeps its popularity order within a grade: a better rating first,
@@ -254,7 +279,7 @@ async function searchShelf(
 export function pickAlternatives(
   products: (OffProduct & { code?: string })[],
   betterThan: string,
-  limit = 3,
+  limit: number = 3,
 ): Alternative[] {
   const seen = new Set<string>();
   const found: Alternative[] = [];

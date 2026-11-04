@@ -1,7 +1,19 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Effect } from 'effect';
+import { and, eq } from 'drizzle-orm';
+import * as tables from '../db/schema';
+import { requireRow } from '../db/rows';
+import { NotFoundException } from '../http/errors';
 import { inPantry, type ShoppingInput, type ShoppingItem } from '@mioum/contracts';
+import { z } from 'zod';
+import { lockPlannedMeals } from '../planned/planned-lock';
 import { readKitchen } from '../profile/kitchen';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
+
+const shoppingIngredient = z.object({
+  name: z.string().min(1),
+  quantity: z.string().nullable().catch(null),
+  alternative: z.string().nullable().catch(null),
+});
 
 type Row = {
   id: string;
@@ -29,86 +41,111 @@ function toDomain(row: Row): ShoppingItem {
   };
 }
 
-@Injectable()
 export class ShoppingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly db: Database) {}
 
-  async list(userId: string): Promise<ShoppingItem[]> {
-    const rows = await this.prisma.shoppingItem.findMany({
-      where: { userId },
-      include: { planned: { select: { date: true, title: true } } },
-      orderBy: { createdAt: 'asc' },
+  list(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      const rows = yield* this.db.query.shoppingItem.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        with: { planned: { columns: { date: true, title: true } } },
+      });
+      return rows.map(toDomain);
     });
-    return rows.map(toDomain);
   }
 
-  async add(userId: string, input: ShoppingInput): Promise<ShoppingItem> {
-    const row = await this.prisma.shoppingItem.create({
-      data: { userId, name: input.name, quantity: input.quantity },
-      include: { planned: { select: { date: true, title: true } } },
+  add(userId: string, input: ShoppingInput) {
+    return Effect.gen({ self: this }, function* () {
+      const [row] = yield* this.db
+        .insert(tables.shoppingItem)
+        .values({ userId, name: input.name, quantity: input.quantity })
+        .returning();
+      return toDomain({ ...requireRow(row), planned: null });
     });
-    return toDomain(row);
   }
 
   /**
    * What a planned meal needs, minus what is already waiting on the list:
    * planning the same dinner twice must not buy the cabillaud twice.
    */
-  async addFromPlanned(userId: string, plannedMealId: string): Promise<ShoppingItem[]> {
-    const planned = await this.prisma.plannedMeal.findFirst({
-      where: { id: plannedMealId, userId },
-      select: { id: true, ingredients: true },
-    });
-    if (planned === null) throw new NotFoundException('planned_not_found');
+  addFromPlanned(userId: string, plannedMealId: string) {
+    return this.db.transaction((tx) =>
+      Effect.gen({ self: this }, function* () {
+        yield* lockPlannedMeals(tx, userId);
+        const planned = yield* tx.query.plannedMeal.findFirst({
+          where: { id: plannedMealId, userId },
+          columns: { id: true, ingredients: true },
+        });
+        if (!planned) return yield* Effect.fail(new NotFoundException('planned_not_found'));
 
-    const ingredients = Array.isArray(planned.ingredients)
-      ? (planned.ingredients as { name?: unknown; quantity?: unknown; alternative?: unknown }[])
-      : [];
-    const [waiting, kitchen] = await Promise.all([
-      this.prisma.shoppingItem.findMany({ where: { userId, checked: false }, select: { name: true } }),
-      readKitchen(this.prisma, userId),
-    ]);
-    const known = new Set(waiting.map((item) => item.name.toLowerCase()));
+        const ingredients = z.array(z.unknown()).catch([]).parse(planned.ingredients);
+        const waiting = yield* tx.query.shoppingItem.findMany({
+          where: { userId, checked: false },
+          columns: { name: true },
+        });
+        const kitchen = yield* readKitchen(tx, userId);
+        const known = new Set(waiting.map((item) => item.name.toLowerCase()));
 
-    const fresh = ingredients
-      .filter((line) => typeof line.name === 'string' && line.name.length > 0)
-      .filter((line) => !known.has(String(line.name).toLowerCase()))
-      .filter((line) => !inPantry(String(line.name), kitchen.pantry))
-      .map((line) => ({
-        userId,
-        plannedMealId: planned.id,
-        name: String(line.name),
-        quantity: typeof line.quantity === 'string' ? line.quantity : null,
-        alternative: typeof line.alternative === 'string' ? line.alternative : null,
-      }));
+        const fresh = ingredients.flatMap((ingredient) => {
+          const parsed = shoppingIngredient.safeParse(ingredient);
+          if (!parsed.success) return [];
+          const { name } = parsed.data;
+          if (known.has(name.toLowerCase()) || inPantry(name, kitchen.pantry)) return [];
+          return [{ userId, plannedMealId: planned.id, ...parsed.data }];
+        });
 
-    if (fresh.length > 0) await this.prisma.shoppingItem.createMany({ data: fresh });
-    return this.list(userId);
+        if (fresh.length > 0) {
+          yield* tx.insert(tables.shoppingItem).values(fresh);
+        }
+        return yield* this.list(userId);
+      }),
+    );
   }
 
-  async check(userId: string, id: string, checked: boolean): Promise<ShoppingItem> {
-    const { count } = await this.prisma.shoppingItem.updateMany({
-      where: { id, userId },
-      data: { checked },
+  check(userId: string, id: string, checked: boolean) {
+    return Effect.gen({ self: this }, function* () {
+      const row = yield* this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          const [updated] = yield* tx
+            .update(tables.shoppingItem)
+            .set({ checked })
+            .where(and(eq(tables.shoppingItem.id, id), eq(tables.shoppingItem.userId, userId)))
+            .returning({ id: tables.shoppingItem.id });
+          if (!updated) return yield* Effect.fail(new NotFoundException('item_not_found'));
+          return requireRow(
+            yield* tx.query.shoppingItem.findFirst({
+              where: { id, userId },
+              with: { planned: { columns: { date: true, title: true } } },
+            }),
+          );
+        }),
+      );
+      return toDomain(row);
     });
-    if (count === 0) throw new NotFoundException('item_not_found');
-
-    const row = await this.prisma.shoppingItem.findUniqueOrThrow({
-      where: { id },
-      include: { planned: { select: { date: true, title: true } } },
-    });
-    return toDomain(row);
   }
 
-  async remove(userId: string, id: string): Promise<void> {
-    const { count } = await this.prisma.shoppingItem.deleteMany({ where: { id, userId } });
-    if (count === 0) throw new NotFoundException('item_not_found');
+  remove(userId: string, id: string) {
+    return Effect.gen({ self: this }, function* () {
+      const [removed] = yield* this.db
+        .delete(tables.shoppingItem)
+        .where(and(eq(tables.shoppingItem.id, id), eq(tables.shoppingItem.userId, userId)))
+        .returning({ id: tables.shoppingItem.id });
+      if (!removed) return yield* Effect.fail(new NotFoundException('item_not_found'));
+    });
   }
 
   /** Emptying the list is the person's gesture, never a timer's. */
-  async clear(userId: string, onlyChecked: boolean): Promise<void> {
-    await this.prisma.shoppingItem.deleteMany({
-      where: { userId, ...(onlyChecked ? { checked: true } : {}) },
+  clear(userId: string, onlyChecked: boolean) {
+    return Effect.gen({ self: this }, function* () {
+      yield* this.db
+        .delete(tables.shoppingItem)
+        .where(
+          and(
+            eq(tables.shoppingItem.userId, userId),
+            onlyChecked ? eq(tables.shoppingItem.checked, true) : undefined,
+          ),
+        );
     });
   }
 }

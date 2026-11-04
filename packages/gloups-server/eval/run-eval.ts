@@ -7,14 +7,14 @@
  * The headline number is the mean absolute percentage error on calories. The
  * spec's exit criterion for batch two is under 20 percent.
  */
-import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { Console, Effect } from 'effect';
 import { resolve } from 'node:path';
-import { ConfigService } from '@nestjs/config';
+import { agentConfig } from '../src/config';
 import { estimationSchema, totalsFromEstimation } from '@mioum/contracts';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../src/analysis/prompt';
 import { estimationJsonSchema } from '../src/analysis/schema';
 import { AgentService } from '../src/ai/agent.service';
-import { PrismaService } from '../src/prisma/prisma.service';
 import { localMoment } from '../src/analysis/clock';
 
 interface EvalCase {
@@ -27,10 +27,10 @@ interface EvalCase {
   fatG: number;
 }
 
-async function scoreCase(agent: AgentService, testCase: EvalCase) {
+const scoreCase = Effect.fnUntraced(function* (agent: AgentService, testCase: EvalCase) {
   const eatenAt = new Date(2026, 8, 10, testCase.hour, 0, 0);
 
-  const answer = await agent.run<unknown>({
+  const answer = yield* agent.run<unknown>({
     system: ESTIMATION_SYSTEM_PROMPT,
     effort: 'low',
     text: buildEstimationMessage({
@@ -63,26 +63,25 @@ async function scoreCase(agent: AgentService, testCase: EvalCase) {
     fatError: error(totals.fatG, testCase.fatG),
     model: answer.model,
   };
-}
+});
 
-async function main(): Promise<void> {
-  const dataset = JSON.parse(
-    readFileSync(resolve(__dirname, 'dataset.json'), 'utf8'),
-  ) as { cases: EvalCase[] };
-
-  // Nothing here is priced, so the database client is never connected.
-  const agent = new AgentService(new ConfigService(process.env), new PrismaService());
-  agent.onModuleInit();
+const main = Effect.gen(function* () {
+  const dataset = yield* Effect.tryPromise(
+    async () =>
+      JSON.parse(await readFile(resolve(__dirname, 'dataset.json'), 'utf8')) as { cases: EvalCase[] },
+  );
+  const config = yield* agentConfig;
+  const agent = yield* AgentService.make(config);
   const results = [];
 
   for (const testCase of dataset.cases) {
-    const result = await scoreCase(agent, testCase);
+    const result = yield* scoreCase(agent, testCase);
     results.push(result);
     if (result.failed) {
-      console.log(`${result.id.padEnd(20)} UNPARSEABLE`);
+      yield* Console.log(`${result.id.padEnd(20)} UNPARSEABLE`);
       continue;
     }
-    console.log(
+    yield* Console.log(
       `${result.id.padEnd(20)} ${String(result.predictedKcal).padStart(5)} vs ${String(
         result.expectedKcal,
       ).padStart(5)}  ${(result.kcalError * 100).toFixed(1).padStart(5)}%`,
@@ -93,13 +92,13 @@ async function main(): Promise<void> {
   const mean = (pick: (r: (typeof scored)[number]) => number) =>
     scored.reduce((total, r) => total + pick(r), 0) / scored.length;
 
-  console.log('\n--- summary ---');
-  console.log(`cases scored     ${scored.length}/${results.length}`);
-  console.log(`kcal MAPE        ${(mean((r) => r.kcalError) * 100).toFixed(1)}%`);
-  console.log(`protein MAPE     ${(mean((r) => r.proteinError) * 100).toFixed(1)}%`);
-  console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
-  console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
-  console.log(`model            ${scored[0]?.model ?? 'none'}`);
-}
+  yield* Console.log('\n--- summary ---');
+  yield* Console.log(`cases scored     ${scored.length}/${results.length}`);
+  yield* Console.log(`kcal MAPE        ${(mean((r) => r.kcalError) * 100).toFixed(1)}%`);
+  yield* Console.log(`protein MAPE     ${(mean((r) => r.proteinError) * 100).toFixed(1)}%`);
+  yield* Console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
+  yield* Console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
+  yield* Console.log(`model            ${scored[0]?.model ?? 'none'}`);
+});
 
-void main();
+await Effect.runPromise(Effect.scoped(main));

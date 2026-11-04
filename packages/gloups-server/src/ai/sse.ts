@@ -1,39 +1,93 @@
-import type { Logger } from '@nestjs/common';
-import type { Response } from 'express';
+import { Cause, Context, Deferred, Effect, Queue, Scope, Stream } from 'effect';
+import { HttpServerResponse } from 'effect/http';
 
-/**
- * Writes a generator out as server-sent events. Its first step, the quota
- * check, runs before the headers, so a refusal there is a plain HTTP error
- * rather than one buried in the stream.
- */
-export async function pipeEvents(
-  run: AsyncGenerator<{ type: string }>,
-  response: Response,
-  logger: Logger,
-): Promise<void> {
-  await run.next();
+export class EventProducerScope extends Context.Service<EventProducerScope, Scope.Scope>()(
+  'mioum/EventProducerScope',
+) {}
 
-  response.writeHead(200, {
-    'content-type': 'text/event-stream',
-    'cache-control': 'no-cache, no-transform',
-    connection: 'keep-alive',
+type Send = (frame: string) => Effect.Effect<void>;
+
+interface EventStreamOptions {
+  readonly preflight?: 'forward' | 'skip';
+  readonly heartbeat?: string;
+  readonly onError?: (error: unknown) => string;
+}
+
+const encoder = new TextEncoder();
+
+export function event(name: string, data: unknown): string {
+  return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
+export function typedEvent(value: { type: string }): string {
+  return event(value.type, value);
+}
+
+export function eventStream<E>(
+  run: (send: Send) => Effect.Effect<void, E>,
+  options: EventStreamOptions = {},
+): Effect.Effect<HttpServerResponse.HttpServerResponse, E, Scope.Scope | EventProducerScope> {
+  return Effect.gen(function* () {
+    const producerScope = yield* EventProducerScope;
+    const queue = yield* Queue.bounded<string, Cause.Done>(16);
+    const ready = yield* Deferred.make<void, E>();
+    const disconnected = yield* Deferred.make<void>();
+    yield* Effect.addFinalizer(() => Deferred.succeed(disconnected, undefined).pipe(Effect.asVoid));
+
+    const offer: Send = (frame) =>
+      Effect.gen(function* () {
+        if (yield* Deferred.isDone(disconnected)) return;
+        yield* Queue.offer(queue, frame).pipe(Effect.raceFirst(Deferred.await(disconnected)));
+      });
+
+    const send: Send = (frame) =>
+      Effect.gen(function* () {
+        if (options.preflight !== undefined && !(yield* Deferred.isDone(ready))) {
+          if (options.preflight === 'forward') yield* offer(frame);
+          yield* Deferred.succeed(ready, undefined);
+          return;
+        }
+
+        yield* offer(frame);
+      });
+
+    const producer = Effect.suspend(() => run(send)).pipe(
+      Effect.tap(() => Deferred.succeed(ready, undefined)),
+      Effect.catchCause((cause) =>
+        Effect.gen(function* () {
+          if (options.preflight !== undefined && !(yield* Deferred.isDone(ready))) {
+            yield* Deferred.failCause(ready, cause);
+            return;
+          }
+          if (Cause.hasInterruptsOnly(cause)) return;
+          yield* Effect.logError('Event stream failed');
+          yield* offer(event('error', { code: options.onError?.(Cause.squash(cause)) ?? 'stream_failed' }));
+        }),
+      ),
+      Effect.ensuring(Queue.end(queue)),
+    );
+
+    // Finish admitted work after a client leaves, within the server's lifetime.
+    yield* Effect.forkIn(producer, producerScope);
+    if (options.preflight !== undefined) yield* Deferred.await(ready);
+
+    const frames = Stream.fromQueue(queue);
+    const body =
+      options.heartbeat === undefined
+        ? frames
+        : Stream.mergeLeft(
+            frames,
+            Stream.tick('15 seconds').pipe(
+              Stream.drop(1),
+              Stream.map(() => `: ${options.heartbeat}\n\n`),
+            ),
+          );
+    return HttpServerResponse.stream(Stream.map(body, (frame) => encoder.encode(frame)), {
+      headers: {
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-cache, no-transform',
+        connection: 'keep-alive',
+      },
+    });
   });
-  response.flushHeaders();
-  // The model may think for up to a minute before its first word, and iOS
-  // drops a request that has heard nothing for sixty seconds.
-  const heartbeat = setInterval(() => response.write(': still cooking\n\n'), 15_000);
-
-  try {
-    let step = await run.next();
-    while (step.done !== true) {
-      response.write(`event: ${step.value.type}\ndata: ${JSON.stringify(step.value)}\n\n`);
-      step = await run.next();
-    }
-  } catch (error) {
-    logger.error(`Stream failed: ${String(error)}`);
-    response.write(`event: error\ndata: ${JSON.stringify({ code: 'stream_failed' })}\n\n`);
-  } finally {
-    clearInterval(heartbeat);
-    response.end();
-  }
 }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Effect } from 'effect';
 import {
   ageFromBirthYear,
   averageOfLogged,
@@ -28,7 +28,7 @@ import {
   usualActivity,
   USUAL_WINDOW_DAYS,
 } from '@mioum/contracts';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 import { adjustAt, weightAt } from '../objective/history';
 import { MIN_LOGGED_SHARE, MIN_WEIGH_INS, WINDOW_DAYS } from '../objective/adapt.service';
 
@@ -52,253 +52,311 @@ const TREND_POINTS_NEEDED = 3;
 /** Stored as a number: 0 is a quiet evening, anything above a hungry one. */
 type Evening = { date: Date; level: number };
 
-@Injectable()
 export class ProgressService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly db: Database) {}
 
   /** The days alone, for the coach, which asks for any window up to three months. */
-  async days(userId: string, count: number, now: Date = new Date()): Promise<DayPoint[]> {
-    const read = await this.read(userId, count, now);
-    return range(count).map((offset) => read.point(read.shift(read.today, offset - count + 1)));
+  days(userId: string, count: number, now: Date = new Date()) {
+    return Effect.gen({ self: this }, function* () {
+      const read = yield* this.read(userId, count, now);
+      return range(count).map((offset) => read.point(read.shift(read.today, offset - count + 1)));
+    });
   }
 
-  async get(userId: string, now: Date = new Date()): Promise<Progress> {
-    const read = await this.read(userId, LOOKBACK_DAYS, now);
-    const { profile, today, startedOn, shift, point, weights, evenings } = read;
-    const goal = (profile?.goal.toLowerCase() ?? 'maintain') as Goal;
+  get(userId: string, now: Date = new Date()) {
+    return Effect.gen({ self: this }, function* () {
+      const read = yield* this.read(userId, LOOKBACK_DAYS, now);
+      const { profile, today, startedOn, shift, point, weights, evenings } = read;
+      const goal = (profile?.goal.toLowerCase() ?? 'maintain') as Goal;
 
-    // One reading per day, the last of the day, so a curious morning does not count twice.
-    const daily = new Map<string, number>();
-    for (const entry of weights) daily.set(dayKey(entry.measuredAt, read.timeZone), entry.kg);
-    const samples = [...daily.entries()].map(([date, kg]) => ({ date, kg }));
-    const smoothed = smoothWeights(samples);
-    const windowFrom = shift(today, -(WINDOW_DAYS - 1));
-    const windowSamples = samples.filter((sample) => sample.date >= windowFrom);
-    const trend = weightTrend(windowSamples);
+      // One reading per day, the last of the day, so a curious morning does not count twice.
+      const daily = new Map<string, number>();
+      for (const entry of weights) daily.set(dayKey(entry.measuredAt, read.timeZone), entry.kg);
+      const samples = [...daily.entries()].map(([date, kg]) => ({ date, kg }));
+      const smoothed = smoothWeights(samples);
+      const windowFrom = shift(today, -(WINDOW_DAYS - 1));
+      const windowSamples = samples.filter((sample) => sample.date >= windowFrom);
+      const trend = weightTrend(windowSamples);
 
-    const month = range(MONTH_DAYS).map((offset) => point(shift(today, offset - MONTH_DAYS + 1)));
-    const recent = month.slice(-RECENT_DAYS);
+      const month = range(MONTH_DAYS).map((offset) => point(shift(today, offset - MONTH_DAYS + 1)));
+      const recent = month.slice(-RECENT_DAYS);
 
-    // Evenings are keyed on the calendar day they were answered for.
-    const recentFrom = shift(today, -(RECENT_DAYS - 1));
-    const recentEvenings = evenings.filter((evening) => isoDay(evening.date) >= recentFrom);
-    const proteinTarget = profile === null ? 0 : this.proteinTarget(profile, now);
-    const factor = hungerFactor(
-      recentEvenings.map((evening) => {
-        const date = isoDay(evening.date);
-        return {
-          hungry: evening.level > 0,
-          snack: read.moments(date).includes('snack'),
-          protein: proteinTarget > 0 && point(date).proteinG >= proteinTarget * PROTEIN_MET_SHARE,
-        };
-      }),
-    );
+      // Evenings are keyed on the calendar day they were answered for.
+      const recentFrom = shift(today, -(RECENT_DAYS - 1));
+      const recentEvenings = evenings.filter((evening) => isoDay(evening.date) >= recentFrom);
+      const proteinTarget = profile === undefined ? 0 : this.proteinTarget(profile, now);
+      const factor = hungerFactor(
+        recentEvenings.map((evening) => {
+          const date = isoDay(evening.date);
+          return {
+            hungry: evening.level > 0,
+            snack: read.moments(date).includes('snack'),
+            protein: proteinTarget > 0 && point(date).proteinG >= proteinTarget * PROTEIN_MET_SHARE,
+          };
+        }),
+      );
 
-    const target = goal === 'maintain' || profile === null ? null : targetWeight(profile);
-    // The road starts at the first reading since the install; Health's older history is not part of it.
-    const sinceStart = smoothed.findIndex((reading) => reading.date >= startedOn);
-    const first = sinceStart === -1 ? smoothed.at(-1) : smoothed[sinceStart];
-    const trajectory = this.trajectory({
-      goal,
-      target,
-      trend,
-      windowCount: windowSamples.length,
-      activityLevel: (profile?.activityLevel.toLowerCase() ?? 'moderate') as ActivityLevel,
-      now,
+      const target = goal === 'maintain' || profile === undefined ? null : targetWeight(profile);
+      // The road starts at the first reading since the install; Health's older history is not part of it.
+      const sinceStart = smoothed.findIndex((reading) => reading.date >= startedOn);
+      const first = sinceStart === -1 ? smoothed.at(-1) : smoothed[sinceStart];
+      const trajectory = this.trajectory({
+        goal,
+        target,
+        trend,
+        windowCount: windowSamples.length,
+        activityLevel: (profile?.activityLevel.toLowerCase() ?? 'moderate') as ActivityLevel,
+        now,
+      });
+
+      const monday = shift(today, -((new Date(`${today}T12:00:00.000Z`).getUTCDay() + 6) % 7));
+      const week = range(7).map((offset) => point(shift(monday, offset)));
+      const soFar = week.filter((day) => day.date <= today);
+      // Today is still being eaten: counted whole, it would pull the average down.
+      const counted = soFar.filter((day) => day.date !== today && day.logged && day.complete);
+
+      return {
+        goal,
+        startedOn,
+        activityLevel: (profile?.activityLevel.toLowerCase() ?? 'moderate') as ActivityLevel,
+        weights: smoothed,
+        latestKg: samples.length > 0 ? round1(samples[samples.length - 1].kg) : null,
+        trend:
+          trend === null
+            ? null
+            : {
+                kg: round1(trend.kg),
+                ratePerWeekKg: trend.ratePerWeekKg,
+                rateErrorKg: trend.rateErrorKg,
+              },
+        target:
+          target === null || first === undefined
+            ? null
+            : { kg: target, startKg: round1(first.kg), startDate: first.date },
+        ...trajectory,
+        milestones:
+          target === null || first === undefined
+            ? []
+            : milestones(sinceStart === -1 ? [] : smoothed.slice(sinceStart), first.kg, target),
+        consistency: {
+          logged: recent.filter((day) => day.logged).length,
+          of: RECENT_DAYS,
+        },
+        balance: this.balance(read, month, trend),
+        hunger: {
+          answered: recentEvenings.length,
+          hungry: recentEvenings.filter((evening) => evening.level > 0).length,
+          factor,
+        },
+        corrections: yield* this.corrections(userId),
+        week: {
+          days: week,
+          averageKcal: averageOfLogged(counted),
+          // Read against the same days as the average; with none yet, the line still needs a height.
+          budgetKcal: Math.round(mean((counted.length > 0 ? counted : soFar).map((day) => day.budgetKcal))),
+        },
+        recap: this.recap(read, monday, smoothed, goal, factor),
+        month,
+      };
     });
-
-    const monday = shift(today, -((new Date(`${today}T12:00:00.000Z`).getUTCDay() + 6) % 7));
-    const week = range(7).map((offset) => point(shift(monday, offset)));
-    const soFar = week.filter((day) => day.date <= today);
-    // Today is still being eaten: counted whole, it would pull the average down.
-    const counted = soFar.filter((day) => day.date !== today && day.logged && day.complete);
-
-    return {
-      goal,
-      startedOn,
-      activityLevel: (profile?.activityLevel.toLowerCase() ?? 'moderate') as ActivityLevel,
-      weights: smoothed,
-      latestKg: samples.length > 0 ? round1(samples[samples.length - 1].kg) : null,
-      trend:
-        trend === null
-          ? null
-          : { kg: round1(trend.kg), ratePerWeekKg: trend.ratePerWeekKg, rateErrorKg: trend.rateErrorKg },
-      target:
-        target === null || first === undefined
-          ? null
-          : { kg: target, startKg: round1(first.kg), startDate: first.date },
-      ...trajectory,
-      milestones:
-        target === null || first === undefined
-          ? []
-          : milestones(sinceStart === -1 ? [] : smoothed.slice(sinceStart), first.kg, target),
-      consistency: { logged: recent.filter((day) => day.logged).length, of: RECENT_DAYS },
-      balance: this.balance(read, month, trend),
-      hunger: {
-        answered: recentEvenings.length,
-        hungry: recentEvenings.filter((evening) => evening.level > 0).length,
-        factor,
-      },
-      corrections: await this.corrections(userId),
-      week: {
-        days: week,
-        averageKcal: averageOfLogged(counted),
-        // Read against the same days as the average; with none yet, the line still needs a height.
-        budgetKcal: Math.round(mean((counted.length > 0 ? counted : soFar).map((day) => day.budgetKcal))),
-      },
-      recap: this.recap(read, monday, smoothed, goal, factor),
-      month,
-    };
   }
 
   /** Everything the screen is built from, read once. */
-  private async read(userId: string, lookbackDays: number, now: Date) {
-    const from = new Date(startOfDay(now).getTime() - (lookbackDays + 1) * DAY_MS);
+  private read(userId: string, lookbackDays: number, now: Date) {
+    return Effect.gen({ self: this }, function* () {
+      const from = new Date(startOfDay(now).getTime() - (lookbackDays + 1) * DAY_MS);
 
-    const [profile, meals, activity, weights, evenings, adjustments, fasts] = await Promise.all([
-      this.prisma.profile.findUnique({
-        where: { userId },
-        include: { user: { select: { budgetAdjustKcal: true, reviewAfter: true, createdAt: true } } },
-      }),
-      this.prisma.meal.findMany({
-        where: { userId, eatenAt: { gte: from }, status: 'ANALYZED' },
-        select: { eatenAt: true, mealType: true, totalKcal: true, proteinG: true, carbG: true, fatG: true, fiberG: true },
-      }),
-      // The fortnight before the first day too, for its usual day.
-      this.prisma.activityDay.findMany({
-        where: { userId, date: { gte: new Date(from.getTime() - USUAL_WINDOW_DAYS * DAY_MS) } },
-      }),
-      // The whole history: the trend and each day's body read readings from before the install too.
-      this.prisma.weightEntry.findMany({
-        where: { userId },
-        orderBy: { measuredAt: 'asc' },
-        select: { measuredAt: true, kg: true },
-      }),
-      this.prisma.hungerDay.findMany({
-        where: { userId, date: { gte: from } },
-        orderBy: { date: 'asc' },
-        select: { date: true, level: true },
-      }),
-      this.prisma.budgetAdjustment.findMany({
-        where: { userId },
-        select: { createdAt: true, deltaKcal: true, undoneAt: true },
-      }),
-      this.prisma.fastedMoment.findMany({
-        where: { userId, date: { gte: from } },
-        select: { date: true, mealType: true },
-      }),
-    ]);
+      const [profile, meals, activity, weights, evenings, adjustments, fasts] = yield* Effect.all(
+        [
+          this.db.query.profile.findFirst({
+            where: { userId },
+            with: {
+              user: {
+                columns: {
+                  budgetAdjustKcal: true,
+                  reviewAfter: true,
+                  createdAt: true,
+                },
+              },
+            },
+          }),
+          this.db.query.meal.findMany({
+            where: { userId, eatenAt: { gte: from }, status: 'ANALYZED' },
+            columns: {
+              eatenAt: true,
+              mealType: true,
+              totalKcal: true,
+              proteinG: true,
+              carbG: true,
+              fatG: true,
+              fiberG: true,
+            },
+          }),
+          // The fortnight before the first day too, for its usual day.
+          this.db.query.activityDay.findMany({
+            where: {
+              userId,
+              date: {
+                gte: new Date(from.getTime() - USUAL_WINDOW_DAYS * DAY_MS),
+              },
+            },
+          }),
+          // The whole history: the trend and each day's body read readings from before the install too.
+          this.db.query.weightEntry.findMany({
+            where: { userId },
+            orderBy: { measuredAt: 'asc' },
+            columns: { measuredAt: true, kg: true },
+          }),
+          this.db.query.hungerDay.findMany({
+            where: { userId, date: { gte: from } },
+            orderBy: { date: 'asc' },
+            columns: { date: true, level: true },
+          }),
+          this.db.query.budgetAdjustment.findMany({
+            where: { userId },
+            columns: { createdAt: true, deltaKcal: true, undoneAt: true },
+          }),
+          this.db.query.fastedMoment.findMany({
+            where: { userId, date: { gte: from } },
+            columns: { date: true, mealType: true },
+          }),
+        ],
+        { concurrency: 'unbounded' },
+      );
 
-    const timeZone = profile?.timeZone ?? 'Europe/Paris';
-    const today = dayKey(now, timeZone);
-    const shift = (date: string, offset: number) =>
-      isoDay(new Date(Date.parse(`${date}T00:00:00.000Z`) + offset * DAY_MS));
-    const byDate = new Map(activity.map((day) => [isoDay(day.date), day]));
-    const readings = activity.map((day) => ({ date: isoDay(day.date), activeKcal: day.activeKcal }));
+      const timeZone = profile?.timeZone ?? 'Europe/Paris';
+      const today = dayKey(now, timeZone);
+      const shift = (date: string, offset: number) =>
+        isoDay(new Date(Date.parse(`${date}T00:00:00.000Z`) + offset * DAY_MS));
+      const byDate = new Map(activity.map((day) => [isoDay(day.date), day]));
+      const readings = activity.map((day) => ({
+        date: isoDay(day.date),
+        activeKcal: day.activeKcal,
+      }));
 
-    // The very same objective the day screen shows, day by day: two answers to
-    // one question is how a dashed line ends up contradicting the home screen.
-    const objectives = new Map<string, DayObjective | null>();
-    const objectiveFor = (date: string): DayObjective | null => {
-      if (profile === null) return null;
-      const known = objectives.get(date);
-      if (known !== undefined) return known;
+      // The very same objective the day screen shows, day by day: two answers to
+      // one question is how a dashed line ends up contradicting the home screen.
+      const objectives = new Map<string, DayObjective | null>();
+      const objectiveFor = (date: string): DayObjective | null => {
+        if (profile === undefined) return null;
+        const known = objectives.get(date);
+        if (known !== undefined) return known;
 
-      const measured = date > today ? null : (byDate.get(date) ?? null);
-      // The body and the corrections of that day, not today's.
-      const end = dayWindow(date, timeZone).end;
-      const sex = profile.sex.toLowerCase() as Sex;
-      const objective = computeDayObjective({
-        sex,
-        basalMetabolicRate: computeBasalMetabolicRate({
+        const measured = date > today ? null : (byDate.get(date) ?? null);
+        // The body and the corrections of that day, not today's.
+        const end = dayWindow(date, timeZone).end;
+        const sex = profile.sex.toLowerCase() as Sex;
+        const objective = computeDayObjective({
           sex,
-          ageYears: ageFromBirthYear(profile.birthYear, now),
-          heightCm: profile.heightCm,
-          // Today and the days ahead read the profile, as the day screen does.
-          weightKg: date >= today ? profile.weightKg : (weightAt(weights, end) ?? weights[0]?.kg ?? profile.weightKg),
-        }),
-        activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
-        goal: profile.goal.toLowerCase() as Goal,
-        rateKgPerWeek: profile.rateKgPerWeek,
-        adjustKcal: adjustAt(adjustments, end, profile.user.budgetAdjustKcal),
-        measuredKcal: measured?.activeKcal ?? null,
-        usualMovingKcal: usualActivity(readings, date).usualKcal,
-      });
-      objectives.set(date, objective);
-      return objective;
-    };
-    const budgetFor = (date: string) => {
-      const objective = objectiveFor(date);
-      return objective === null ? DEFAULT_BUDGET_KCAL : objective.baseKcal + objective.activeKcal;
-    };
+          basalMetabolicRate: computeBasalMetabolicRate({
+            sex,
+            ageYears: ageFromBirthYear(profile.birthYear, now),
+            heightCm: profile.heightCm,
+            // Today and the days ahead read the profile, as the day screen does.
+            weightKg:
+              date >= today
+                ? profile.weightKg
+                : (weightAt(weights, end) ?? weights[0]?.kg ?? profile.weightKg),
+          }),
+          activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
+          goal: profile.goal.toLowerCase() as Goal,
+          rateKgPerWeek: profile.rateKgPerWeek,
+          adjustKcal: adjustAt(adjustments, end, profile.user.budgetAdjustKcal),
+          measuredKcal: measured?.activeKcal ?? null,
+          usualMovingKcal: usualActivity(readings, date).usualKcal,
+        });
+        objectives.set(date, objective);
+        return objective;
+      };
+      const budgetFor = (date: string) => {
+        const objective = objectiveFor(date);
+        return objective === null ? DEFAULT_BUDGET_KCAL : objective.baseKcal + objective.activeKcal;
+      };
 
-    type Eaten = { kcal: number; protein: number; carb: number; fat: number; fiber: number; byMoment: Map<MealType, number> };
-    const consumed = new Map<string, Eaten>();
-    // The meals each day holds, eaten or said to be skipped, so a fast is not read as a gap.
-    const covered = new Map<string, MealType[]>();
-    const cover = (key: string, mealType: string) =>
-      covered.set(key, [...(covered.get(key) ?? []), mealType.toLowerCase() as MealType]);
-    for (const fast of fasts) cover(isoDay(fast.date), fast.mealType);
-    const eatenMoments = new Map<string, MealType[]>();
+      type Eaten = {
+        kcal: number;
+        protein: number;
+        carb: number;
+        fat: number;
+        fiber: number;
+        byMoment: Map<MealType, number>;
+      };
+      const consumed = new Map<string, Eaten>();
+      // The meals each day holds, eaten or said to be skipped, so a fast is not read as a gap.
+      const covered = new Map<string, MealType[]>();
+      const cover = (key: string, mealType: string) =>
+        covered.set(key, [...(covered.get(key) ?? []), mealType.toLowerCase() as MealType]);
+      for (const fast of fasts) cover(isoDay(fast.date), fast.mealType);
+      const eatenMoments = new Map<string, MealType[]>();
 
-    for (const meal of meals) {
-      const key = dayKey(meal.eatenAt, timeZone);
-      const moment = meal.mealType.toLowerCase() as MealType;
-      cover(key, meal.mealType);
-      eatenMoments.set(key, [...(eatenMoments.get(key) ?? []), moment]);
-      const day = consumed.get(key) ?? { kcal: 0, protein: 0, carb: 0, fat: 0, fiber: 0, byMoment: new Map() };
-      day.kcal += meal.totalKcal;
-      day.protein += meal.proteinG;
-      day.carb += meal.carbG;
-      day.fat += meal.fatG;
-      day.fiber += meal.fiberG;
-      day.byMoment.set(moment, (day.byMoment.get(moment) ?? 0) + meal.totalKcal);
-      consumed.set(key, day);
-    }
+      for (const meal of meals) {
+        const key = dayKey(meal.eatenAt, timeZone);
+        const moment = meal.mealType.toLowerCase() as MealType;
+        cover(key, meal.mealType);
+        eatenMoments.set(key, [...(eatenMoments.get(key) ?? []), moment]);
+        const day = consumed.get(key) ?? {
+          kcal: 0,
+          protein: 0,
+          carb: 0,
+          fat: 0,
+          fiber: 0,
+          byMoment: new Map(),
+        };
+        day.kcal += meal.totalKcal;
+        day.protein += meal.proteinG;
+        day.carb += meal.carbG;
+        day.fat += meal.fatG;
+        day.fiber += meal.fiberG;
+        day.byMoment.set(moment, (day.byMoment.get(moment) ?? 0) + meal.totalKcal);
+        consumed.set(key, day);
+      }
 
-    const skipped = (profile?.skippedMoments ?? []).map((moment) => moment.toLowerCase() as MealType);
-    const points = new Map<string, DayPoint>();
-    const point = (date: string): DayPoint => {
-      const known = points.get(date);
-      if (known !== undefined) return known;
-      const eaten = consumed.get(date);
-      const budgetKcal = budgetFor(date);
-      const objective = objectiveFor(date);
-      const made: DayPoint = {
-        date,
-        consumedKcal: eaten?.kcal ?? 0,
-        budgetKcal,
-        proteinG: Math.round(eaten?.protein ?? 0),
-        carbG: Math.round(eaten?.carb ?? 0),
-        fatG: Math.round(eaten?.fat ?? 0),
-        fiberG: Math.round(eaten?.fiber ?? 0),
-        logged: eaten !== undefined,
-        complete: isCompleteDay({
+      const skipped = (profile?.skippedMoments ?? []).map((moment) => moment.toLowerCase() as MealType);
+      const points = new Map<string, DayPoint>();
+      const point = (date: string): DayPoint => {
+        const known = points.get(date);
+        if (known !== undefined) return known;
+        const eaten = consumed.get(date);
+        const budgetKcal = budgetFor(date);
+        const objective = objectiveFor(date);
+        const made: DayPoint = {
+          date,
           consumedKcal: eaten?.kcal ?? 0,
           budgetKcal,
-          covered: covered.get(date) ?? [],
-          skipped,
-        }),
-        movedBonusKcal:
-          objective?.source === 'measured' ? Math.max(0, objective.movingKcal - objective.usualMovingKcal) : 0,
+          proteinG: Math.round(eaten?.protein ?? 0),
+          carbG: Math.round(eaten?.carb ?? 0),
+          fatG: Math.round(eaten?.fat ?? 0),
+          fiberG: Math.round(eaten?.fiber ?? 0),
+          logged: eaten !== undefined,
+          complete: isCompleteDay({
+            consumedKcal: eaten?.kcal ?? 0,
+            budgetKcal,
+            covered: covered.get(date) ?? [],
+            skipped,
+          }),
+          movedBonusKcal:
+            objective?.source === 'measured'
+              ? Math.max(0, objective.movingKcal - objective.usualMovingKcal)
+              : 0,
+        };
+        points.set(date, made);
+        return made;
       };
-      points.set(date, made);
-      return made;
-    };
 
-    return {
-      profile,
-      timeZone,
-      today,
-      startedOn: profile === null ? today : dayKey(profile.user.createdAt, timeZone),
-      shift,
-      point,
-      objectiveFor,
-      weights,
-      evenings: evenings as Evening[],
-      moments: (date: string) => eatenMoments.get(date) ?? [],
-      byMoment: (date: string) => consumed.get(date)?.byMoment ?? new Map<MealType, number>(),
-    };
+      return {
+        profile,
+        timeZone,
+        today,
+        startedOn: profile === undefined ? today : dayKey(profile.user.createdAt, timeZone),
+        shift,
+        point,
+        objectiveFor,
+        weights,
+        evenings: evenings as Evening[],
+        moments: (date: string) => eatenMoments.get(date) ?? [],
+        byMoment: (date: string) => consumed.get(date)?.byMoment ?? new Map<MealType, number>(),
+      };
+    });
   }
 
   /** The date, or why there is none, in the order the top of the screen tells it. */
@@ -341,11 +399,11 @@ export class ProgressService {
    * when the window is as thick as the review itself would need.
    */
   private balance(
-    read: Awaited<ReturnType<ProgressService['read']>>,
+    read: Effect.Success<ReturnType<ProgressService['read']>>,
     month: DayPoint[],
     trend: { ratePerWeekKg: number } | null,
   ): Progress['balance'] {
-    if (read.profile === null) return null;
+    if (read.profile === undefined) return null;
     const window = month.slice(-WINDOW_DAYS - 1, -1).filter((day) => day.complete && day.logged);
     if (window.length < MIN_BALANCE_DAYS) return null;
 
@@ -359,7 +417,9 @@ export class ProgressService {
       ),
     );
     const windowFrom = read.shift(read.today, -WINDOW_DAYS);
-    const weighIns = read.weights.filter((entry) => dayKey(entry.measuredAt, read.timeZone) >= windowFrom).length;
+    const weighIns = read.weights.filter(
+      (entry) => dayKey(entry.measuredAt, read.timeZone) >= windowFrom,
+    ).length;
     const thick = window.length >= WINDOW_DAYS * MIN_LOGGED_SHARE && weighIns >= MIN_WEIGH_INS;
 
     return {
@@ -373,13 +433,14 @@ export class ProgressService {
 
   /** Last week, Monday to Sunday, read against the three before it. */
   private recap(
-    read: Awaited<ReturnType<ProgressService['read']>>,
+    read: Effect.Success<ReturnType<ProgressService['read']>>,
     monday: string,
     smoothed: { date: string; smoothedKg: number }[],
     goal: Goal,
     factor: 'snack' | 'protein' | null,
   ): WeekRecap | null {
-    const weekOf = (weeksBack: number) => range(7).map((offset) => read.point(read.shift(monday, offset - 7 * weeksBack)));
+    const weekOf = (weeksBack: number) =>
+      range(7).map((offset) => read.point(read.shift(monday, offset - 7 * weeksBack)));
     const last = weekOf(1);
     const loggedDays = last.filter((day) => day.logged).length;
     if (loggedDays === 0) return null;
@@ -390,7 +451,8 @@ export class ProgressService {
       return counted.length === 0 ? null : mean(counted.map((day) => day.proteinG));
     };
     // The trend on the last reading at or before a day.
-    const trendOn = (date: string) => smoothed.filter((point) => point.date <= date).at(-1)?.smoothedKg ?? null;
+    const trendOn = (date: string) =>
+      smoothed.filter((point) => point.date <= date).at(-1)?.smoothedKg ?? null;
     const deltaOf = (weeksBack: number) => {
       const end = trendOn(read.shift(monday, -1 - 7 * (weeksBack - 1)));
       const start = trendOn(read.shift(monday, -1 - 7 * weeksBack));
@@ -434,7 +496,7 @@ export class ProgressService {
 
   /** The moment that went furthest past its share of the budget, over the complete days. */
   private heaviestMoment(
-    read: Awaited<ReturnType<ProgressService['read']>>,
+    read: Effect.Success<ReturnType<ProgressService['read']>>,
     days: DayPoint[],
     budgetKcal: number,
   ): MealType | null {
@@ -448,7 +510,16 @@ export class ProgressService {
   }
 
   private proteinTarget(
-    profile: { sex: string; birthYear: number; heightCm: number; weightKg: number; activityLevel: string; goal: string; rateKgPerWeek: number; targetWeightKg: number | null },
+    profile: {
+      sex: string;
+      birthYear: number;
+      heightCm: number;
+      weightKg: number;
+      activityLevel: string;
+      goal: string;
+      rateKgPerWeek: number;
+      targetWeightKg: number | null;
+    },
     now: Date,
   ): number {
     return computeDailyBudget({
@@ -466,26 +537,26 @@ export class ProgressService {
   }
 
   /** Ten corrections is where a pattern starts to show through the noise. */
-  private async corrections(
-    userId: string,
-  ): Promise<{ count: number; bias: number; spread: number } | null> {
-    const fixes = await this.prisma.portionFix.findMany({
-      where: { userId, realQuantity: { gt: 0 } },
-      orderBy: { createdAt: 'desc' },
-      take: 60,
-      select: { saidQuantity: true, realQuantity: true },
-    });
-    const ratios = fixes
-      .map((fix) => fix.saidQuantity / fix.realQuantity - 1)
-      // A fix nobody could have meant says nothing about the model.
-      .filter((ratio) => ratio > -0.8 && ratio < 4);
-    if (ratios.length < 10) return null;
+  private corrections(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      const fixes = yield* this.db.query.portionFix.findMany({
+        where: { userId, realQuantity: { gt: 0 } },
+        orderBy: { createdAt: 'desc' },
+        limit: 60,
+        columns: { saidQuantity: true, realQuantity: true },
+      });
+      const ratios = fixes
+        .map((fix) => fix.saidQuantity / fix.realQuantity - 1)
+        // A fix nobody could have meant says nothing about the model.
+        .filter((ratio) => ratio > -0.8 && ratio < 4);
+      if (ratios.length < 10) return null;
 
-    return {
-      count: ratios.length,
-      bias: Math.round(mean(ratios) * 100) / 100,
-      spread: Math.round(mean(ratios.map(Math.abs)) * 100) / 100,
-    };
+      return {
+        count: ratios.length,
+        bias: Math.round(mean(ratios) * 100) / 100,
+        spread: Math.round(mean(ratios.map(Math.abs)) * 100) / 100,
+      };
+    });
   }
 }
 
@@ -493,7 +564,11 @@ export class ProgressService {
  * The target the person set. Without one, aim two kilos along the way the goal
  * points, which is enough to draw a curve that means something.
  */
-function targetWeight(profile: { targetWeightKg: number | null; weightKg: number; goal: string }): number | null {
+function targetWeight(profile: {
+  targetWeightKg: number | null;
+  weightKg: number;
+  goal: string;
+}): number | null {
   if (profile.targetWeightKg !== null) return profile.targetWeightKg;
   if (profile.goal === 'LOSE') return profile.weightKg - 2;
   if (profile.goal === 'GAIN') return profile.weightKg + 2;

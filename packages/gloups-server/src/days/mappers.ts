@@ -1,11 +1,17 @@
-import type {
-  Meal as PrismaMeal,
-  MealItem as PrismaMealItem,
-  MealPhoto as PrismaMealPhoto,
-} from '@prisma/client';
-import { itemAlternativeSchema, type ItemAlternative, type Meal, type MealSource, type MealStatus, type MealType } from '@mioum/contracts';
+import type { meal, mealItem, mealPhoto } from '../db/schema';
+import {
+  itemAlternativeSchema,
+  type ItemAlternative,
+  type Meal,
+  type MealSource,
+  type MealStatus,
+  type MealType,
+} from '@mioum/contracts';
 
-type MealWithItems = PrismaMeal & { items: PrismaMealItem[]; photos?: PrismaMealPhoto[] };
+type MealWithItems = typeof meal.$inferSelect & {
+  items: (typeof mealItem.$inferSelect)[];
+  photos?: (typeof mealPhoto.$inferSelect)[];
+};
 
 export function toDomainMeal(meal: MealWithItems): Meal {
   return {

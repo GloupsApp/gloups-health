@@ -1,9 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Effect } from 'effect';
+import { and, between, eq, inArray, isNull, notExists, or } from 'drizzle-orm';
+import { batchCook, plannedMeal, shoppingItem } from '../db/schema';
+import { requireRow } from '../db/rows';
+import { NotFoundException } from '../http/errors';
 import type { Meal, MealType, PlannedMeal, PlannedMealInput } from '@mioum/contracts';
 import { plannedIngredientSchema } from '@mioum/contracts';
 import { z } from 'zod';
-import { PrismaService } from '../prisma/prisma.service';
-import { MealsService } from '../meals/meals.service';
+import type { Database } from '../db/database';
+import type { MealsService } from '../meals/meals.service';
+import { lockPlannedMeals } from './planned-lock';
 
 type Row = {
   id: string;
@@ -53,77 +58,106 @@ export function dateColumn(date: string): Date {
   return new Date(`${date}T00:00:00.000Z`);
 }
 
-@Injectable()
 export class PlannedService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly db: Database,
     private readonly meals: MealsService,
   ) {}
 
-  async list(userId: string, from: string, to: string): Promise<PlannedMeal[]> {
-    const rows = await this.prisma.plannedMeal.findMany({
-      where: { userId, date: { gte: dateColumn(from), lte: dateColumn(to) } },
-      orderBy: [{ date: 'asc' }, { mealType: 'asc' }],
+  list(userId: string, from: string, to: string) {
+    return Effect.gen({ self: this }, function* () {
+      const rows = yield* this.db.query.plannedMeal.findMany({
+        where: { userId, date: { gte: dateColumn(from), lte: dateColumn(to) } },
+        orderBy: { date: 'asc', mealType: 'asc' },
+      });
+      return rows.map(toDomain);
     });
-    return rows.map(toDomain);
   }
 
   /** One meal per slot: planning a second dinner replaces the first. */
-  async plan(userId: string, input: PlannedMealInput): Promise<PlannedMeal> {
-    const values = {
-      title: input.title,
-      totalKcal: input.totalKcal,
-      proteinG: input.proteinG ?? 0,
-      carbG: input.carbG ?? 0,
-      fatG: input.fatG ?? 0,
-      fiberG: input.fiberG ?? 0,
-      minutes: input.minutes,
-      ingredients: input.ingredients,
-      description: input.description ?? null,
-      steps: input.steps ?? [],
-      doneMealId: null,
-      batchId: null,
-      note: null,
-    };
+  plan(userId: string, input: PlannedMealInput) {
+    return Effect.gen({ self: this }, function* () {
+      const values = {
+        title: input.title,
+        totalKcal: input.totalKcal,
+        proteinG: input.proteinG ?? 0,
+        carbG: input.carbG ?? 0,
+        fatG: input.fatG ?? 0,
+        fiberG: input.fiberG ?? 0,
+        minutes: input.minutes,
+        ingredients: input.ingredients,
+        description: input.description ?? null,
+        steps: input.steps ?? [],
+        doneMealId: null,
+        batchId: null,
+        note: null,
+      };
 
-    const slot = {
-      userId,
-      date: dateColumn(input.date),
-      mealType: input.mealType.toUpperCase() as 'BREAKFAST',
-    };
-    // A meal replaced takes the lines not yet bought for it off the list.
-    await this.prisma.shoppingItem.deleteMany({ where: { userId, checked: false, planned: slot } });
+      const slot = {
+        userId,
+        date: dateColumn(input.date),
+        mealType: input.mealType.toUpperCase() as Uppercase<MealType>,
+      };
+      const row = yield* this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* lockPlannedMeals(tx, userId);
+          // A meal replaced takes the lines not yet bought for it off the list.
+          const previous = tx
+            .select({ id: plannedMeal.id })
+            .from(plannedMeal)
+            .where(
+              and(
+                eq(plannedMeal.userId, userId),
+                eq(plannedMeal.date, slot.date),
+                eq(plannedMeal.mealType, slot.mealType),
+              ),
+            );
+          yield* tx
+            .delete(shoppingItem)
+            .where(
+              and(
+                eq(shoppingItem.userId, userId),
+                eq(shoppingItem.checked, false),
+                inArray(shoppingItem.plannedMealId, previous),
+              ),
+            );
 
-    const row = await this.prisma.plannedMeal.upsert({
-      where: { userId_date_mealType: slot },
-      update: values,
-      create: { ...slot, ...values },
+          const [saved] = yield* tx
+            .insert(plannedMeal)
+            .values({ ...slot, ...values })
+            .onConflictDoUpdate({
+              target: [plannedMeal.userId, plannedMeal.date, plannedMeal.mealType],
+              set: values,
+            })
+            .returning();
+          return requireRow(saved);
+        }),
+      );
+      return toDomain(row);
     });
-    return toDomain(row);
   }
 
   /** The same slot, filled from a meal already eaten: its figures are known. */
-  async planFromMeal(
-    userId: string,
-    input: { date: string; mealType: MealType; mealId: string },
-  ): Promise<PlannedMeal> {
-    const meal = await this.prisma.meal.findFirst({
-      where: { id: input.mealId, userId },
-      select: { title: true, totalKcal: true, proteinG: true, carbG: true, fatG: true, fiberG: true },
-    });
-    if (meal === null) throw new NotFoundException('meal_not_found');
+  planFromMeal(userId: string, input: { date: string; mealType: MealType; mealId: string }) {
+    return Effect.gen({ self: this }, function* () {
+      const meal = yield* this.db.query.meal.findFirst({
+        where: { id: input.mealId, userId },
+        columns: { title: true, totalKcal: true, proteinG: true, carbG: true, fatG: true, fiberG: true },
+      });
+      if (meal === undefined) return yield* Effect.fail(new NotFoundException('meal_not_found'));
 
-    return this.plan(userId, {
-      date: input.date,
-      mealType: input.mealType,
-      title: meal.title,
-      totalKcal: meal.totalKcal,
-      proteinG: meal.proteinG,
-      carbG: meal.carbG,
-      fatG: meal.fatG,
-      fiberG: meal.fiberG,
-      minutes: null,
-      ingredients: [],
+      return yield* this.plan(userId, {
+        date: input.date,
+        mealType: input.mealType,
+        title: meal.title,
+        totalKcal: meal.totalKcal,
+        proteinG: meal.proteinG,
+        carbG: meal.carbG,
+        fatG: meal.fatG,
+        fiberG: meal.fiberG,
+        minutes: null,
+        ingredients: [],
+      });
     });
   }
 
@@ -131,59 +165,120 @@ export class PlannedService {
    * The week back to empty: every meal not yet eaten leaves it, with the lines
    * not yet bought for it, and a batch session left without a box goes too.
    */
-  async clear(userId: string, from: string, to: string): Promise<void> {
-    const where = { userId, doneMealId: null, date: { gte: dateColumn(from), lte: dateColumn(to) } };
-    const rows = await this.prisma.plannedMeal.findMany({ where, select: { batchId: true } });
-    const batches = [...new Set(rows.flatMap((row) => (row.batchId === null ? [] : [row.batchId])))];
+  clear(userId: string, from: string, to: string) {
+    return Effect.gen({ self: this }, function* () {
+      const uneaten = and(
+        eq(plannedMeal.userId, userId),
+        isNull(plannedMeal.doneMealId),
+        between(plannedMeal.date, dateColumn(from), dateColumn(to)),
+      );
 
-    await this.prisma.$transaction([
-      this.prisma.shoppingItem.deleteMany({
-        where: { userId, checked: false, OR: [{ planned: where }, { batchId: { in: batches } }] },
-      }),
-      this.prisma.plannedMeal.deleteMany({ where }),
-      this.prisma.batchCook.deleteMany({ where: { userId, id: { in: batches }, planned: { none: {} } } }),
-    ]);
+      yield* this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* lockPlannedMeals(tx, userId);
+          const rows = yield* tx
+            .selectDistinct({ batchId: plannedMeal.batchId })
+            .from(plannedMeal)
+            .where(uneaten);
+          const batches = rows.flatMap(({ batchId }) => (batchId === null ? [] : [batchId]));
+          const plans = tx.select({ id: plannedMeal.id }).from(plannedMeal).where(uneaten);
+
+          yield* tx
+            .delete(shoppingItem)
+            .where(
+              and(
+                eq(shoppingItem.userId, userId),
+                eq(shoppingItem.checked, false),
+                or(inArray(shoppingItem.plannedMealId, plans), inArray(shoppingItem.batchId, batches)),
+              ),
+            );
+          yield* tx.delete(plannedMeal).where(uneaten);
+          yield* tx
+            .delete(batchCook)
+            .where(
+              and(
+                eq(batchCook.userId, userId),
+                inArray(batchCook.id, batches),
+                notExists(
+                  tx
+                    .select({ id: plannedMeal.id })
+                    .from(plannedMeal)
+                    .where(eq(plannedMeal.batchId, batchCook.id)),
+                ),
+              ),
+            );
+        }),
+      );
+    });
   }
 
-  async remove(userId: string, id: string): Promise<void> {
-    const { count } = await this.prisma.plannedMeal.deleteMany({ where: { id, userId } });
-    if (count === 0) throw new NotFoundException('planned_not_found');
+  remove(userId: string, id: string) {
+    return this.db.transaction((tx) =>
+      Effect.gen(function* () {
+        yield* lockPlannedMeals(tx, userId);
+        const [removed] = yield* tx
+          .delete(plannedMeal)
+          .where(and(eq(plannedMeal.id, id), eq(plannedMeal.userId, userId)))
+          .returning({ id: plannedMeal.id });
+        if (!removed) return yield* Effect.fail(new NotFoundException('planned_not_found'));
+      }),
+    );
   }
 
   /**
    * The plan becomes the meal. Its own figures are declared, not guessed, so
    * the day counts it the moment it is cooked, photo or no photo.
    */
-  async eaten(userId: string, id: string, now = new Date()): Promise<Meal> {
-    const row = await this.prisma.plannedMeal.findFirst({ where: { id, userId } });
-    if (row === null) throw new NotFoundException('planned_not_found');
+  eaten(userId: string, id: string, now = new Date()) {
+    return this.db.transaction((tx) =>
+      Effect.gen({ self: this }, function* () {
+        yield* lockPlannedMeals(tx, userId);
+        const row = yield* tx.query.plannedMeal.findFirst({ where: { id, userId } });
+        if (!row) return yield* Effect.fail(new NotFoundException('planned_not_found'));
 
-    const planned = toDomain(row);
-    const { meal } = await this.meals.create(
-      userId,
-      {
-        title: planned.title,
-        mealType: planned.mealType,
-        items: [
+        if (row.doneMealId !== null) {
+          const existing = yield* this.meals.get(userId, row.doneMealId).pipe(
+            Effect.catchIf(
+              (error) => error instanceof NotFoundException,
+              () => Effect.undefined,
+            ),
+          );
+          if (existing) return existing;
+        }
+
+        const planned = toDomain(row);
+        const { meal } = yield* this.meals.create(
+          userId,
           {
-            name: planned.title,
-            quantity: 1,
-            unit: 'portion',
-            grams: null,
-            hidden: false,
-            kcal: planned.totalKcal,
-            proteinG: planned.proteinG,
-            carbG: planned.carbG,
-            fatG: planned.fatG,
-            fiberG: planned.fiberG,
-            alcoholG: 0,
+            title: planned.title,
+            mealType: planned.mealType,
+            items: [
+              {
+                name: planned.title,
+                quantity: 1,
+                unit: 'portion',
+                grams: null,
+                hidden: false,
+                kcal: planned.totalKcal,
+                proteinG: planned.proteinG,
+                carbG: planned.carbG,
+                fatG: planned.fatG,
+                fiberG: planned.fiberG,
+                alcoholG: 0,
+              },
+            ],
           },
-        ],
-      },
-      now,
-    );
+          now,
+        );
 
-    await this.prisma.plannedMeal.update({ where: { id }, data: { doneMealId: meal.id } });
-    return meal;
+        const [updated] = yield* tx
+          .update(plannedMeal)
+          .set({ doneMealId: meal.id })
+          .where(and(eq(plannedMeal.id, id), eq(plannedMeal.userId, userId)))
+          .returning({ id: plannedMeal.id });
+        if (!updated) return yield* Effect.fail(new NotFoundException('planned_not_found'));
+        return meal satisfies Meal;
+      }),
+    );
   }
 }

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { withPortions } from './catalog.service';
 import type { CatalogProduct } from './openfoodfacts';
 

@@ -7,10 +7,12 @@
  * returned; done here, it sees the whole catalogue and the search just reads
  * the answer.
  *
- *   pnpm --filter @mioum/api catalog:group
+ *   bun run --filter @mioum/api catalog:group
  */
-import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
+import { inArray } from 'drizzle-orm';
+import { catalogEntry } from '../src/db/schema';
+import { Effect } from 'effect';
+import { withDatabase, type Database } from '../src/db/database';
 import { resolveGroups, type Entry } from '../src/catalog/grouping';
 
 /** Rows are compared inside a brand, and only there. */
@@ -26,8 +28,7 @@ function brandKey(brand: string | null): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-async function main(): Promise<void> {
-  const prisma = new PrismaClient();
+async function main(db: Database): Promise<void> {
   const started = Date.now();
 
   const blocks = new Map<string, Entry[]>();
@@ -36,15 +37,27 @@ async function main(): Promise<void> {
 
   // Read once, in barcode order, and keep only what the comparison needs.
   for (;;) {
-    const rows = await prisma.catalogEntry.findMany({
-      take: PAGE,
-      ...(cursor === undefined ? {} : { skip: 1, cursor: { barcode: cursor } }),
-      orderBy: { barcode: 'asc' },
-      select: {
-        barcode: true, name: true, brand: true, kcal: true, sugars: true, salt: true,
-        grade: true, nova: true, servingG: true, packageG: true, imageUrl: true, scans: true,
-      },
-    });
+    const rows = await Effect.runPromise(
+      db.query.catalogEntry.findMany({
+        limit: PAGE,
+        where: cursor === undefined ? undefined : { barcode: { gt: cursor } },
+        orderBy: { barcode: 'asc' },
+        columns: {
+          barcode: true,
+          name: true,
+          brand: true,
+          kcal: true,
+          sugars: true,
+          salt: true,
+          grade: true,
+          nova: true,
+          servingG: true,
+          packageG: true,
+          imageUrl: true,
+          scans: true,
+        },
+      }),
+    );
     if (rows.length === 0) break;
 
     for (const row of rows) {
@@ -72,7 +85,9 @@ async function main(): Promise<void> {
       byCanonical.set(write.canonicalId, kept);
     }
     for (const [canonicalId, barcodes] of byCanonical) {
-      await prisma.catalogEntry.updateMany({ where: { barcode: { in: barcodes } }, data: { canonicalId } });
+      await Effect.runPromise(
+        db.update(catalogEntry).set({ canonicalId }).where(inArray(catalogEntry.barcode, barcodes)),
+      );
     }
     writes = [];
   };
@@ -96,7 +111,6 @@ async function main(): Promise<void> {
     `${read.toLocaleString('fr-FR')} fiches, ${groups.toLocaleString('fr-FR')} produits, ` +
       `${merged.toLocaleString('fr-FR')} doublons repliés, ${Math.round((Date.now() - started) / 1000)} s`,
   );
-  await prisma.$disconnect();
 }
 
-void main();
+await withDatabase(main);

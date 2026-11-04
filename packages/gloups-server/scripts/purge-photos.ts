@@ -2,23 +2,26 @@
  * Removes the photos nothing points at any more: a meal deleted before the
  * file went with it, or a person who left before their folder did.
  *
- *   pnpm --filter @mioum/api purge:photos            (reads and reports)
- *   pnpm --filter @mioum/api purge:photos -- --apply
+ *   bun run --filter @mioum/api purge:photos            (reads and reports)
+ *   bun run --filter @mioum/api purge:photos -- --apply
  */
-import 'dotenv/config';
+import { Effect } from 'effect';
+import { withDatabase, type Database } from '../src/db/database';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { PrismaService } from '../src/prisma/prisma.service';
 
 const apply = process.argv.includes('--apply');
 
-async function main(): Promise<void> {
-  const prisma = new PrismaService();
+async function main(db: Database): Promise<void> {
   const root = resolve(process.env.MIOUM_PHOTO_DIR ?? '.photos');
 
-  const users = new Set((await prisma.user.findMany({ select: { id: true } })).map((user) => user.id));
+  const users = new Set(
+    (await Effect.runPromise(db.query.user.findMany({ columns: { id: true } }))).map((user) => user.id),
+  );
   const keys = new Set(
-    (await prisma.mealPhoto.findMany({ select: { key: true } })).map((photo) => photo.key),
+    (await Effect.runPromise(db.query.mealPhoto.findMany({ columns: { key: true } }))).map(
+      (photo) => photo.key,
+    ),
   );
 
   let orphans = 0;
@@ -50,7 +53,6 @@ async function main(): Promise<void> {
   console.log(
     `${orphans} fichiers, ${(bytes / 1024 / 1024).toFixed(1)} Mo ${apply ? 'supprimés' : 'à supprimer, relance avec --apply'}.`,
   );
-  await prisma.$disconnect();
 }
 
-void main();
+await withDatabase(main);

@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Effect } from 'effect';
+import { Logger } from '../logger';
 import { z } from 'zod';
-import { AgentService } from '../ai/agent.service';
+import type { Agent } from '../ai/agent.service';
 import type { CatalogProduct } from './openfoodfacts';
 
 const SYSTEM_PROMPT = `Tu complètes la composition d'un produit alimentaire français dont l'étiquette est incomplète.
@@ -34,11 +35,10 @@ function jsonSchema(): Record<string, unknown> {
   return cachedSchema;
 }
 
-@Injectable()
 export class ProductMacrosService {
   private readonly logger = new Logger(ProductMacrosService.name);
 
-  constructor(private readonly agent: AgentService) {}
+  constructor(private readonly agent: Agent) {}
 
   /**
    * Open Food Facts carries what someone typed off a packet, and fibre is the
@@ -46,43 +46,46 @@ export class ProductMacrosService {
    * count it as zero, the model reads the product for what it is. Asked once
    * per barcode, since the answer is kept on the product.
    */
-  async complete(product: CatalogProduct): Promise<CatalogProduct | null> {
-    const missing = this.missing(product);
-    if (missing.length === 0 || !this.agent.available()) return null;
+  complete = Effect.fn('ProductMacrosService.complete')(
+    { self: this },
+    function* (this: ProductMacrosService, product: CatalogProduct) {
+      const missing = this.missing(product);
+      if (missing.length === 0 || !this.agent.available()) return null;
 
-    const known = [
-      `Produit: ${product.name}${product.brand === null ? '' : ` (${product.brand})`}.`,
-      `Calories pour 100 g: ${Math.round(product.kcalPer100)}.`,
-      `Connu pour 100 g: ${this.knownLine(product)}.`,
-      `Manque: ${missing.join(', ')}.`,
-      product.ingredients === null ? '' : `Ingrédients: ${product.ingredients.slice(0, 400)}.`,
-    ]
-      .filter((line) => line.length > 0)
-      .join('\n');
+      const known = [
+        `Produit: ${product.name}${product.brand === null ? '' : ` (${product.brand})`}.`,
+        `Calories pour 100 g: ${Math.round(product.kcalPer100)}.`,
+        `Connu pour 100 g: ${this.knownLine(product)}.`,
+        `Manque: ${missing.join(', ')}.`,
+        product.ingredients === null ? '' : `Ingrédients: ${product.ingredients.slice(0, 400)}.`,
+      ]
+        .filter((line) => line.length > 0)
+        .join('\n');
 
-    const answer = await this.agent.run<unknown>({
-      system: SYSTEM_PROMPT,
-      effort: 'low',
-      text: known,
-      schema: jsonSchema(),
-      spend: { purpose: 'macros' },
-    });
+      const answer = yield* this.agent.run<unknown>({
+        system: SYSTEM_PROMPT,
+        effort: 'low',
+        text: known,
+        schema: jsonSchema(),
+        spend: { purpose: 'macros' },
+      });
 
-    const parsed = answerSchema.safeParse(answer.parsed);
-    if (!parsed.success) {
-      this.logger.warn(`no macros for ${product.barcode}`);
-      return null;
-    }
+      const parsed = answerSchema.safeParse(answer.parsed);
+      if (!parsed.success) {
+        yield* this.logger.warn(`no macros for ${product.barcode}`);
+        return null;
+      }
 
-    // Only what the label left out: a declared figure is never overwritten.
-    return {
-      ...product,
-      proteinPer100: missing.includes('protéines') ? parsed.data.proteinG : product.proteinPer100,
-      carbPer100: missing.includes('glucides') ? parsed.data.carbG : product.carbPer100,
-      fatPer100: missing.includes('lipides') ? parsed.data.fatG : product.fatPer100,
-      fiberPer100: missing.includes('fibres') ? parsed.data.fiberG : product.fiberPer100,
-    };
-  }
+      // Only what the label left out: a declared figure is never overwritten.
+      return {
+        ...product,
+        proteinPer100: missing.includes('protéines') ? parsed.data.proteinG : product.proteinPer100,
+        carbPer100: missing.includes('glucides') ? parsed.data.carbG : product.carbPer100,
+        fatPer100: missing.includes('lipides') ? parsed.data.fatG : product.fatPer100,
+        fiberPer100: missing.includes('fibres') ? parsed.data.fiberG : product.fiberPer100,
+      };
+    },
+  );
 
   /**
    * A zero beside real calories is a line nobody filled in: no food with a

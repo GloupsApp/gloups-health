@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { describePortions, learnedPortions, type PortionFix } from './portions';
 
 const fix = (name: string, said: number, real: number, unit = 'g'): PortionFix => ({

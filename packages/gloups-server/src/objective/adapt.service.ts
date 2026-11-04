@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Effect } from 'effect';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import * as tables from '../db/schema';
+import { requireRow } from '../db/rows';
+import { NotFoundException } from '../http/errors';
+import { Logger } from '../logger';
 import {
   isCompleteDay,
   KCAL_PER_KG,
@@ -15,7 +20,7 @@ import {
   usualActivity,
   USUAL_WINDOW_DAYS,
 } from '@mioum/contracts';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 
 /** How often the verdict is given. */
 const REVIEW_DAYS = 14;
@@ -76,77 +81,119 @@ export interface Adjustment {
  * never by more than two hundred calories at a time. Reading the intake keeps
  * the loop from chasing a flat scale that comes from eating over the day.
  */
-@Injectable()
 export class AdaptService {
   private readonly logger = new Logger(AdaptService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly db: Database) {}
 
   /** The one the screen has not shown yet, or null. */
-  async pending(userId: string): Promise<Adjustment | null> {
-    const row = await this.prisma.budgetAdjustment.findFirst({
-      where: { userId, acknowledgedAt: null, undoneAt: null },
-      orderBy: { createdAt: 'desc' },
-    });
+  pending(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      const row = yield* this.db.query.budgetAdjustment.findFirst({
+        where: { userId, acknowledgedAt: { isNull: true }, undoneAt: { isNull: true } },
+        orderBy: { createdAt: 'desc' },
+      });
 
-    return row === null
-      ? null
-      : {
-          id: row.id,
-          deltaKcal: row.deltaKcal,
-          budgetKcal: row.budgetKcal,
-          observedKgPerWeek: row.observedKgPerWeek,
-          askedKgPerWeek: row.askedKgPerWeek,
-          daysLogged: row.daysLogged,
-          weighIns: row.weighIns,
-          hungryDays: row.hungryDays,
-          verdict: row.verdict as Adjustment['verdict'],
-        };
+      return row === undefined
+        ? null
+        : {
+            id: row.id,
+            deltaKcal: row.deltaKcal,
+            budgetKcal: row.budgetKcal,
+            observedKgPerWeek: row.observedKgPerWeek,
+            askedKgPerWeek: row.askedKgPerWeek,
+            daysLogged: row.daysLogged,
+            weighIns: row.weighIns,
+            hungryDays: row.hungryDays,
+            verdict: row.verdict as Adjustment['verdict'],
+          };
+    });
   }
 
-  async acknowledge(userId: string): Promise<void> {
-    await this.prisma.budgetAdjustment.updateMany({
-      where: { userId, acknowledgedAt: null, undoneAt: null },
-      data: { acknowledgedAt: new Date() },
+  acknowledge(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      yield* this.db
+        .update(tables.budgetAdjustment)
+        .set({ acknowledgedAt: new Date() })
+        .where(
+          and(
+            eq(tables.budgetAdjustment.userId, userId),
+            isNull(tables.budgetAdjustment.acknowledgedAt),
+            isNull(tables.budgetAdjustment.undoneAt),
+          ),
+        );
     });
   }
 
   /** Puts the calories back: the person disagreed, and that is allowed. */
-  async undo(userId: string): Promise<void> {
-    const row = await this.prisma.budgetAdjustment.findFirst({
-      where: { userId, undoneAt: null, deltaKcal: { not: 0 } },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (row === null) throw new NotFoundException('adjustment_not_found');
+  undo(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      const row = yield* this.db.query.budgetAdjustment.findFirst({
+        where: { userId, undoneAt: { isNull: true }, deltaKcal: { ne: 0 } },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (row === undefined) return yield* Effect.fail(new NotFoundException('adjustment_not_found'));
 
-    const now = new Date();
-    await this.prisma.$transaction([
-      this.prisma.budgetAdjustment.update({
-        where: { id: row.id },
-        data: { undoneAt: now, acknowledgedAt: row.acknowledgedAt ?? now },
-      }),
-      this.prisma.user.update({
-        where: { id: userId },
-        data: { budgetAdjustKcal: { decrement: row.deltaKcal } },
-      }),
-    ]);
+      const now = new Date();
+      yield* this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          const [undone] = yield* tx
+            .update(tables.budgetAdjustment)
+            .set({
+              undoneAt: now,
+              acknowledgedAt: sql`coalesce(${tables.budgetAdjustment.acknowledgedAt}, ${now})`,
+            })
+            .where(and(eq(tables.budgetAdjustment.id, row.id), isNull(tables.budgetAdjustment.undoneAt)))
+            .returning({ id: tables.budgetAdjustment.id });
+          if (!undone) return yield* Effect.fail(new NotFoundException('adjustment_not_found'));
+
+          yield* tx
+            .update(tables.user)
+            .set({ budgetAdjustKcal: sql`${tables.user.budgetAdjustKcal} - ${row.deltaKcal}` })
+            .where(eq(tables.user.id, userId));
+        }),
+      );
+    });
   }
 
-  /** A fortnight's verdict, including the ones that move nothing. */
-  private record(userId: string, verdict: Verdict) {
-    return this.prisma.budgetAdjustment.create({
-      data: {
-        userId,
-        deltaKcal: verdict.deltaKcal,
-        budgetKcal: verdict.budgetKcal,
-        observedKgPerWeek: Math.round(verdict.observed * 100) / 100,
-        askedKgPerWeek: verdict.asked,
-        daysLogged: verdict.daysLogged,
-        weighIns: verdict.weighIns,
-        hungryDays: verdict.hungryDays,
-        verdict: verdict.verdict,
-      },
-    });
+  private finishReview(
+    userId: string,
+    previous: Pick<typeof tables.user.$inferSelect, 'reviewAfter' | 'budgetAdjustKcal'>,
+    reviewAfter: Date,
+    verdict?: Verdict,
+    budgetAdjustKcal?: number,
+  ) {
+    return this.db.transaction((tx) =>
+      Effect.gen(function* () {
+        const [updated] = yield* tx
+          .update(tables.user)
+          .set({ reviewAfter, budgetAdjustKcal })
+          .where(
+            and(
+              eq(tables.user.id, userId),
+              eq(tables.user.budgetAdjustKcal, previous.budgetAdjustKcal),
+              previous.reviewAfter === null
+                ? isNull(tables.user.reviewAfter)
+                : eq(tables.user.reviewAfter, previous.reviewAfter),
+            ),
+          )
+          .returning({ id: tables.user.id });
+        if (!updated || !verdict) return false;
+
+        yield* tx.insert(tables.budgetAdjustment).values({
+          userId,
+          deltaKcal: verdict.deltaKcal,
+          budgetKcal: verdict.budgetKcal,
+          observedKgPerWeek: Math.round(verdict.observed * 100) / 100,
+          askedKgPerWeek: verdict.asked,
+          daysLogged: verdict.daysLogged,
+          weighIns: verdict.weighIns,
+          hungryDays: verdict.hungryDays,
+          verdict: verdict.verdict,
+        });
+        return true;
+      }),
+    );
   }
 
   /**
@@ -154,133 +201,129 @@ export class AdaptService {
    * stops there: the next review has a date, a fortnight after a verdict and
    * a day after a window too thin to judge.
    */
-  async review(userId: string, now: Date = new Date()): Promise<void> {
-    const user = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { createdAt: true, reviewAfter: true, budgetAdjustKcal: true },
-    });
-    // The first review waits for a full window past the settling week.
-    const settled = new Date(user.createdAt.getTime() + SETTLING_DAYS * DAY_MS);
-    const due = user.reviewAfter ?? new Date(settled.getTime() + WINDOW_DAYS * DAY_MS);
-    if (due > now) return;
+  review(userId: string, now: Date = new Date()) {
+    return Effect.gen({ self: this }, function* () {
+      const user = yield* Effect.map(
+        this.db.query.user.findFirst({
+          where: { id: userId },
+          columns: { createdAt: true, reviewAfter: true, budgetAdjustKcal: true },
+        }),
+        requireRow,
+      );
+      // The first review waits for a full window past the settling week.
+      const settled = new Date(user.createdAt.getTime() + SETTLING_DAYS * DAY_MS);
+      const due = user.reviewAfter ?? new Date(settled.getTime() + WINDOW_DAYS * DAY_MS);
+      if (due > now) return;
 
-    const since = new Date(Math.max(now.getTime() - WINDOW_DAYS * DAY_MS, settled.getTime()));
-    const windowDays = Math.round((now.getTime() - since.getTime()) / DAY_MS);
-    const [profile, weights, meals, evenings, fasts, activity] = await Promise.all([
-      this.prisma.profile.findUnique({ where: { userId } }),
-      this.prisma.weightEntry.findMany({
-        where: { userId, measuredAt: { gte: since } },
-        orderBy: { measuredAt: 'asc' },
-        select: { measuredAt: true, kg: true },
-      }),
-      this.prisma.meal.findMany({
-        where: { userId, status: 'ANALYZED', eatenAt: { gte: since } },
-        select: { eatenAt: true, mealType: true, totalKcal: true },
-      }),
-      this.prisma.hungerDay.findMany({
-        where: { userId, date: { gte: since } },
-        select: { level: true },
-      }),
-      this.prisma.fastedMoment.findMany({
-        where: { userId, date: { gte: since } },
-        select: { date: true, mealType: true },
-      }),
-      this.prisma.activityDay.findMany({
-        where: { userId, date: { gte: new Date(now.getTime() - (USUAL_WINDOW_DAYS + 1) * DAY_MS) } },
-        select: { date: true, activeKcal: true },
-      }),
-    ]);
+      const since = new Date(Math.max(now.getTime() - WINDOW_DAYS * DAY_MS, settled.getTime()));
+      const windowDays = Math.round((now.getTime() - since.getTime()) / DAY_MS);
+      const [profile, weights, meals, evenings, fasts, activity] = yield* Effect.all(
+        [
+          this.db.query.profile.findFirst({ where: { userId } }),
+          this.db.query.weightEntry.findMany({
+            where: { userId, measuredAt: { gte: since } },
+            orderBy: { measuredAt: 'asc' },
+            columns: { measuredAt: true, kg: true },
+          }),
+          this.db.query.meal.findMany({
+            where: { userId, status: 'ANALYZED', eatenAt: { gte: since } },
+            columns: { eatenAt: true, mealType: true, totalKcal: true },
+          }),
+          this.db.query.hungerDay.findMany({
+            where: { userId, date: { gte: since } },
+            columns: { level: true },
+          }),
+          this.db.query.fastedMoment.findMany({
+            where: { userId, date: { gte: since } },
+            columns: { date: true, mealType: true },
+          }),
+          this.db.query.activityDay.findMany({
+            where: { userId, date: { gte: new Date(now.getTime() - (USUAL_WINDOW_DAYS + 1) * DAY_MS) } },
+            columns: { date: true, activeKcal: true },
+          }),
+        ],
+        { concurrency: 'unbounded' },
+      );
 
-    if (profile === null) {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { reviewAfter: new Date(now.getTime() + DAY_MS) },
-      });
-      return;
-    }
+      if (profile === undefined) {
+        yield* this.finishReview(userId, user, new Date(now.getTime() + DAY_MS));
+        return;
+      }
 
-    const sex = profile.sex.toLowerCase() as Sex;
-    // The same arithmetic as the day screen, floor included, so a notice never
-    // announces a figure the day does not show.
-    const day = computeDayObjective({
-      sex,
-      basalMetabolicRate: computeBasalMetabolicRate({
+      const sex = profile.sex.toLowerCase() as Sex;
+      // The same arithmetic as the day screen, floor included, so a notice never
+      // announces a figure the day does not show.
+      const day = computeDayObjective({
         sex,
-        weightKg: profile.weightKg,
-        heightCm: profile.heightCm,
-        ageYears: ageFromBirthYear(profile.birthYear, now),
-      }),
-      activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
-      goal: profile.goal.toLowerCase() as Goal,
-      rateKgPerWeek: profile.rateKgPerWeek,
-      measuredKcal: null,
-      usualMovingKcal: usualActivity(
-        activity.map((day) => ({ date: day.date.toISOString().slice(0, 10), activeKcal: day.activeKcal })),
-        dayKey(now, profile.timeZone),
-      ).usualKcal,
-    });
-    const spends = day.restingKcal + day.movingKcal;
-    const unfloored = spends + day.deltaKcal;
-    const current = Math.max(MIN_BUDGET_KCAL[sex], unfloored + user.budgetAdjustKcal);
-
-    // Each day's total, keeping only the days written through to the end: a
-    // meal said to be skipped, or usually gone without, is a fast, not a gap.
-    const totals = new Map<string, number>();
-    const covered = new Map<string, MealType[]>();
-    const cover = (key: string, mealType: string) =>
-      covered.set(key, [...(covered.get(key) ?? []), mealType.toLowerCase() as MealType]);
-    for (const meal of meals) {
-      const key = dayKey(meal.eatenAt, profile.timeZone);
-      totals.set(key, (totals.get(key) ?? 0) + meal.totalKcal);
-      cover(key, meal.mealType);
-    }
-    for (const fast of fasts) cover(fast.date.toISOString().slice(0, 10), fast.mealType);
-    const skipped = profile.skippedMoments.map((moment) => moment.toLowerCase() as MealType);
-    const complete = [...totals.entries()].filter(([key, kcal]) =>
-      isCompleteDay({ consumedKcal: kcal, budgetKcal: current, covered: covered.get(key) ?? [], skipped }),
-    );
-    const daysLogged = complete.length;
-    const observed =
-      daysLogged < windowDays * MIN_LOGGED_SHARE || weights.length < MIN_WEIGH_INS
-        ? null
-        : kgPerWeek(weights);
-    if (observed === null) {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { reviewAfter: new Date(now.getTime() + DAY_MS) },
+        basalMetabolicRate: computeBasalMetabolicRate({
+          sex,
+          weightKg: profile.weightKg,
+          heightCm: profile.heightCm,
+          ageYears: ageFromBirthYear(profile.birthYear, now),
+        }),
+        activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
+        goal: profile.goal.toLowerCase() as Goal,
+        rateKgPerWeek: profile.rateKgPerWeek,
+        measuredKcal: null,
+        usualMovingKcal: usualActivity(
+          activity.map((day) => ({ date: day.date.toISOString().slice(0, 10), activeKcal: day.activeKcal })),
+          dayKey(now, profile.timeZone),
+        ).usualKcal,
       });
-      return;
-    }
-    const reviewAfter = new Date(now.getTime() + REVIEW_DAYS * DAY_MS);
+      const spends = day.restingKcal + day.movingKcal;
+      const unfloored = spends + day.deltaKcal;
+      const current = Math.max(MIN_BUDGET_KCAL[sex], unfloored + user.budgetAdjustKcal);
 
-    const asked =
-      profile.goal === 'LOSE'
-        ? -profile.rateKgPerWeek
-        : profile.goal === 'GAIN'
-          ? profile.rateKgPerWeek
-          : 0;
+      // Each day's total, keeping only the days written through to the end: a
+      // meal said to be skipped, or usually gone without, is a fast, not a gap.
+      const totals = new Map<string, number>();
+      const covered = new Map<string, MealType[]>();
+      const cover = (key: string, mealType: string) =>
+        covered.set(key, [...(covered.get(key) ?? []), mealType.toLowerCase() as MealType]);
+      for (const meal of meals) {
+        const key = dayKey(meal.eatenAt, profile.timeZone);
+        totals.set(key, (totals.get(key) ?? 0) + meal.totalKcal);
+        cover(key, meal.mealType);
+      }
+      for (const fast of fasts) cover(fast.date.toISOString().slice(0, 10), fast.mealType);
+      const skipped = (profile.skippedMoments ?? []).map((moment) => moment.toLowerCase() as MealType);
+      const complete = [...totals.entries()].filter(([key, kcal]) =>
+        isCompleteDay({ consumedKcal: kcal, budgetKcal: current, covered: covered.get(key) ?? [], skipped }),
+      );
+      const daysLogged = complete.length;
+      const observed =
+        daysLogged < windowDays * MIN_LOGGED_SHARE || weights.length < MIN_WEIGH_INS
+          ? null
+          : kgPerWeek(weights);
+      if (observed === null) {
+        yield* this.finishReview(userId, user, new Date(now.getTime() + DAY_MS));
+        return;
+      }
+      const reviewAfter = new Date(now.getTime() + REVIEW_DAYS * DAY_MS);
 
-    // What the body spends, read from what went in and what the scale kept,
-    // then the day that would move it at the asked pace.
-    const eaten = complete.reduce((total, [, kcal]) => total + kcal, 0) / daysLogged;
-    const spent = eaten - (observed * KCAL_PER_KG) / 7;
-    const target = spent + (asked * KCAL_PER_KG) / 7;
-    const wanted = Math.round(((target - current) * GAIN) / 25) * 25;
+      const asked =
+        profile.goal === 'LOSE'
+          ? -profile.rateKgPerWeek
+          : profile.goal === 'GAIN'
+            ? profile.rateKgPerWeek
+            : 0;
 
-    // The loop obeys the same limits as the profile: a quarter of what this
-    // person spends, and the floor Mioum does not prescribe under.
-    const lowest = Math.max(
-      MIN_BUDGET_KCAL[sex],
-      Math.round(spends * (1 - MAX_SAFE_DEFICIT_RATIO)),
-    );
-    const hungryDays = evenings.filter((evening) => evening.level > 0).length;
+      // What the body spends, read from what went in and what the scale kept,
+      // then the day that would move it at the asked pace.
+      const eaten = complete.reduce((total, [, kcal]) => total + kcal, 0) / daysLogged;
+      const spent = eaten - (observed * KCAL_PER_KG) / 7;
+      const target = spent + (asked * KCAL_PER_KG) / 7;
+      const wanted = Math.round(((target - current) * GAIN) / 25) * 25;
 
-    // Losing faster than asked on days under the floor: the objective is not
-    // what is wrong, and moving it would only follow the person further down.
-    if (asked < 0 && eaten < lowest && observed < asked) {
-      await this.prisma.$transaction([
-        this.prisma.user.update({ where: { id: userId }, data: { reviewAfter } }),
-        this.record(userId, {
+      // The loop obeys the same limits as the profile: a quarter of what this
+      // person spends, and the floor Mioum does not prescribe under.
+      const lowest = Math.max(MIN_BUDGET_KCAL[sex], Math.round(spends * (1 - MAX_SAFE_DEFICIT_RATIO)));
+      const hungryDays = evenings.filter((evening) => evening.level > 0).length;
+
+      // Losing faster than asked on days under the floor: the objective is not
+      // what is wrong, and moving it would only follow the person further down.
+      if (asked < 0 && eaten < lowest && observed < asked) {
+        yield* this.finishReview(userId, user, reviewAfter, {
           deltaKcal: 0,
           budgetKcal: current,
           observed,
@@ -289,23 +332,19 @@ export class AdaptService {
           weighIns: weights.length,
           hungryDays,
           verdict: 'under_floor',
-        }),
-      ]);
-      return;
-    }
+        });
+        return;
+      }
 
-    // The scale says what the body does; the evenings say what can be held.
-    // Enough answers and hungry more often than not means the day is already
-    // as thin as this person can live with, whatever the weight allows.
-    const strained =
-      evenings.length >= MIN_HUNGER_ANSWERS && hungryDays / evenings.length > STRAINED_SHARE;
+      // The scale says what the body does; the evenings say what can be held.
+      // Enough answers and hungry more often than not means the day is already
+      // as thin as this person can live with, whatever the weight allows.
+      const strained = evenings.length >= MIN_HUNGER_ANSWERS && hungryDays / evenings.length > STRAINED_SHARE;
 
-    if (strained && wanted <= 0) {
-      // Nothing is taken away, and the notice offers the two ways out that
-      // actually work: a gentler rate, or a week at what she spends.
-      await this.prisma.$transaction([
-        this.prisma.user.update({ where: { id: userId }, data: { reviewAfter } }),
-        this.record(userId, {
+      if (strained && wanted <= 0) {
+        // Nothing is taken away, and the notice offers the two ways out that
+        // actually work: a gentler rate, or a week at what she spends.
+        yield* this.finishReview(userId, user, reviewAfter, {
           deltaKcal: 0,
           budgetKcal: current,
           observed,
@@ -314,46 +353,45 @@ export class AdaptService {
           weighIns: weights.length,
           hungryDays,
           verdict: Math.abs(wanted) < MIN_STEP_KCAL ? 'strained' : 'held',
-        }),
-      ]);
-      return;
-    }
+        });
+        return;
+      }
 
-    const step = Math.max(-MAX_STEP_KCAL, Math.min(MAX_STEP_KCAL, wanted));
-    const budgetKcal = Math.max(lowest, current + step);
-    const adjust = Math.max(-MAX_TOTAL_KCAL, Math.min(MAX_TOTAL_KCAL, budgetKcal - unfloored));
-    const delta = adjust - user.budgetAdjustKcal;
-    // A cut the floors turn into a raise, on a rate chosen past them, is no
-    // answer to the scale.
-    if (
-      Math.abs(wanted) < MIN_STEP_KCAL ||
-      Math.abs(delta) < MIN_STEP_KCAL ||
-      Math.sign(delta) !== Math.sign(step)
-    ) {
-      await this.prisma.user.update({ where: { id: userId }, data: { reviewAfter } });
-      return;
-    }
+      const step = Math.max(-MAX_STEP_KCAL, Math.min(MAX_STEP_KCAL, wanted));
+      const budgetKcal = Math.max(lowest, current + step);
+      const adjust = Math.max(-MAX_TOTAL_KCAL, Math.min(MAX_TOTAL_KCAL, budgetKcal - unfloored));
+      const delta = adjust - user.budgetAdjustKcal;
+      // A cut the floors turn into a raise, on a rate chosen past them, is no
+      // answer to the scale.
+      if (
+        Math.abs(wanted) < MIN_STEP_KCAL ||
+        Math.abs(delta) < MIN_STEP_KCAL ||
+        Math.sign(delta) !== Math.sign(step)
+      ) {
+        yield* this.finishReview(userId, user, reviewAfter);
+        return;
+      }
 
-    await this.prisma.$transaction([
-      this.prisma.user.update({
-        where: { id: userId },
-        data: { budgetAdjustKcal: adjust, reviewAfter },
-      }),
-      this.record(userId, {
-        deltaKcal: delta,
-        budgetKcal: Math.max(MIN_BUDGET_KCAL[sex], unfloored + adjust),
-        observed,
-        asked,
-        daysLogged,
-        weighIns: weights.length,
-        hungryDays,
-        verdict: 'adjusted',
-      }),
-    ]);
+      const recorded = yield* this.finishReview(
+        userId,
+        user,
+        reviewAfter,
+        {
+          deltaKcal: delta,
+          budgetKcal: Math.max(MIN_BUDGET_KCAL[sex], unfloored + adjust),
+          observed,
+          asked,
+          daysLogged,
+          weighIns: weights.length,
+          hungryDays,
+          verdict: 'adjusted',
+        },
+        adjust,
+      );
 
-    this.logger.log(
-      `adjusted by ${delta} kcal: measured ${observed.toFixed(2)} against ${asked} kg a week`,
-    );
+      if (!recorded) return;
+      yield* this.logger.log('Recorded a budget adjustment');
+    });
   }
 }
 

@@ -1,17 +1,28 @@
-import { Injectable } from '@nestjs/common';
 import {
+  activityLevelSchema,
   ageFromBirthYear,
   computeDailyBudget,
   dayKey,
+  goalSchema,
+  mealTypeSchema,
   safeRateKgPerWeek,
+  sexSchema,
   usualActivity,
   USUAL_WINDOW_DAYS,
   type ActivityLevel,
   type Goal,
+  type Kitchen,
   type MealType,
   type Sex,
 } from '@mioum/contracts';
-import { PrismaService } from '../prisma/prisma.service';
+import { and, eq, gte } from 'drizzle-orm';
+import { Effect } from 'effect';
+import type { Database } from '../db/database';
+import { activityDay, profile, user, weightEntry } from '../db/schema';
+import { lockWeightHistory } from '../health/weight-lock';
+import { UnauthorizedException } from '../http/errors';
+import { readExport } from './export';
+import { readKitchen } from './kitchen';
 
 export interface ProfileInput {
   sex: Sex;
@@ -44,78 +55,154 @@ export interface ProfileView extends ProfileInput {
   usualMovingKcal: number | null;
 }
 
-@Injectable()
+const SEX = { male: 'MALE', female: 'FEMALE' } as const satisfies Record<Sex, Uppercase<Sex>>;
+const ACTIVITY = {
+  sedentary: 'SEDENTARY',
+  light: 'LIGHT',
+  moderate: 'MODERATE',
+  active: 'ACTIVE',
+  athlete: 'ATHLETE',
+} as const satisfies Record<ActivityLevel, Uppercase<ActivityLevel>>;
+const GOAL = {
+  lose: 'LOSE',
+  maintain: 'MAINTAIN',
+  gain: 'GAIN',
+} as const satisfies Record<Goal, Uppercase<Goal>>;
+const MOMENT = {
+  breakfast: 'BREAKFAST',
+  lunch: 'LUNCH',
+  dinner: 'DINNER',
+  snack: 'SNACK',
+} as const satisfies Record<MealType, Uppercase<MealType>>;
+
 export class ProfileService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly db: Database) {}
 
   /** Nothing derived is written down: a stored target goes stale the day a
    * formula moves, and one profile then disagrees with the next. */
-  async save(userId: string, input: ProfileInput, now = new Date()): Promise<ProfileView> {
-    const data = {
-      sex: input.sex.toUpperCase() as 'MALE' | 'FEMALE',
-      birthYear: input.birthYear,
-      heightCm: input.heightCm,
-      weightKg: input.weightKg,
-      activityLevel: input.activityLevel.toUpperCase() as
-        | 'SEDENTARY' | 'LIGHT' | 'MODERATE' | 'ACTIVE' | 'ATHLETE',
-      goal: input.goal.toUpperCase() as 'LOSE' | 'MAINTAIN' | 'GAIN',
-      rateKgPerWeek: input.rateKgPerWeek,
-      targetWeightKg: input.goal === 'maintain' ? null : input.targetWeightKg,
-      timeZone: input.timeZone,
-      expecting: input.expecting,
-      skippedMoments: [...new Set(input.skippedMoments)].map(
-        (moment) => moment.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER',
-      ),
-    };
+  save(userId: string, input: ProfileInput, now = new Date()) {
+    return Effect.gen({ self: this }, function* () {
+      const data = {
+        sex: SEX[input.sex],
+        birthYear: input.birthYear,
+        heightCm: input.heightCm,
+        weightKg: input.weightKg,
+        activityLevel: ACTIVITY[input.activityLevel],
+        goal: GOAL[input.goal],
+        rateKgPerWeek: input.rateKgPerWeek,
+        targetWeightKg: input.goal === 'maintain' ? null : input.targetWeightKg,
+        timeZone: input.timeZone,
+        expecting: input.expecting,
+        skippedMoments: [...new Set(input.skippedMoments)].map((moment) => MOMENT[moment]),
+      };
 
-    await this.prisma.profile.upsert({
-      where: { userId },
-      update: data,
-      create: { userId, ...data },
+      yield* this.db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* lockWeightHistory(tx, userId);
+          yield* tx
+            .insert(profile)
+            .values({ userId, ...data })
+            .onConflictDoUpdate({ target: profile.userId, set: data });
+
+          // The onboarding weight is the first point of the curve.
+          yield* tx
+            .insert(weightEntry)
+            .values({
+              userId,
+              measuredAt: startOfDay(now),
+              kg: input.weightKg,
+              source: 'MANUAL',
+            })
+            .onConflictDoUpdate({
+              target: [weightEntry.userId, weightEntry.measuredAt],
+              set: { kg: input.weightKg },
+            });
+        }),
+      );
+
+      return view(
+        { ...input, targetWeightKg: data.targetWeightKg },
+        yield* this.usual(userId, input.timeZone, now),
+        now,
+      );
     });
-
-    // The onboarding weight is the first point of the curve.
-    await this.prisma.weightEntry.upsert({
-      where: { userId_measuredAt: { userId, measuredAt: startOfDay(now) } },
-      update: { kg: input.weightKg },
-      create: { userId, measuredAt: startOfDay(now), kg: input.weightKg, source: 'MANUAL' },
-    });
-
-    return view({ ...input, targetWeightKg: data.targetWeightKg }, await this.usual(userId, input.timeZone, now), now);
   }
 
-  async get(userId: string, now = new Date()): Promise<ProfileView | null> {
-    const profile = await this.prisma.profile.findUnique({ where: { userId } });
-    if (!profile) return null;
+  get(userId: string, now = new Date()) {
+    return Effect.gen({ self: this }, function* () {
+      const [stored] = yield* this.db.select().from(profile).where(eq(profile.userId, userId));
+      if (!stored) return null;
 
-    return view(
-      {
-        sex: profile.sex.toLowerCase() as Sex,
-        birthYear: profile.birthYear,
-        heightCm: profile.heightCm,
-        weightKg: profile.weightKg,
-        activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
-        goal: profile.goal.toLowerCase() as Goal,
-        rateKgPerWeek: profile.rateKgPerWeek,
-        targetWeightKg: profile.targetWeightKg,
-        timeZone: profile.timeZone,
-        expecting: profile.expecting,
-        skippedMoments: profile.skippedMoments.map((moment) => moment.toLowerCase() as MealType),
-      },
-      await this.usual(userId, profile.timeZone, now),
-      now,
-    );
+      return view(
+        {
+          sex: sexSchema.parse(stored.sex.toLowerCase()),
+          birthYear: stored.birthYear,
+          heightCm: stored.heightCm,
+          weightKg: stored.weightKg,
+          activityLevel: activityLevelSchema.parse(stored.activityLevel.toLowerCase()),
+          goal: goalSchema.parse(stored.goal.toLowerCase()),
+          rateKgPerWeek: stored.rateKgPerWeek,
+          targetWeightKg: stored.targetWeightKg,
+          timeZone: stored.timeZone,
+          expecting: stored.expecting,
+          skippedMoments: (stored.skippedMoments ?? []).map((moment) =>
+            mealTypeSchema.parse(moment.toLowerCase()),
+          ),
+        },
+        yield* this.usual(userId, stored.timeZone, now),
+        now,
+      );
+    });
   }
 
-  private async usual(userId: string, timeZone: string, now: Date): Promise<number | null> {
-    const days = await this.prisma.activityDay.findMany({
-      where: { userId, date: { gte: new Date(now.getTime() - (USUAL_WINDOW_DAYS + 1) * 86_400_000) } },
-      select: { date: true, activeKcal: true },
+  tier(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      const [account] = yield* this.db.select({ tier: user.tier }).from(user).where(eq(user.id, userId));
+      if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+      return account.tier === 'PAID' ? 'paid' : 'free';
     });
-    return usualActivity(
-      days.map((day) => ({ date: day.date.toISOString().slice(0, 10), activeKcal: day.activeKcal })),
-      dayKey(now, timeZone),
-    ).usualKcal;
+  }
+
+  kitchen(userId: string) {
+    return readKitchen(this.db, userId);
+  }
+
+  saveKitchen(userId: string, kitchen: Kitchen) {
+    return Effect.gen({ self: this }, function* () {
+      const [account] = yield* this.db
+        .update(user)
+        .set(kitchen)
+        .where(eq(user.id, userId))
+        .returning({ id: user.id });
+      if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+    });
+  }
+
+  export(userId: string) {
+    return readExport(this.db, userId);
+  }
+
+  forget(userId: string) {
+    return Effect.gen({ self: this }, function* () {
+      yield* this.db.delete(user).where(eq(user.id, userId));
+    });
+  }
+
+  private usual(userId: string, timeZone: string, now: Date) {
+    return Effect.gen({ self: this }, function* () {
+      const from = new Date(now.getTime() - (USUAL_WINDOW_DAYS + 1) * 86_400_000);
+      const days = yield* this.db
+        .select({ date: activityDay.date, activeKcal: activityDay.activeKcal })
+        .from(activityDay)
+        .where(and(eq(activityDay.userId, userId), gte(activityDay.date, from)));
+      return usualActivity(
+        days.map((day) => ({
+          date: day.date.toISOString().slice(0, 10),
+          activeKcal: day.activeKcal,
+        })),
+        dayKey(now, timeZone),
+      ).usualKcal;
+    });
   }
 }
 

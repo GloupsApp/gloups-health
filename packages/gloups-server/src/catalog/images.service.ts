@@ -1,10 +1,11 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { createReadStream } from 'node:fs';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { Data, Deferred, Effect, type Scope } from 'effect';
+import type { EffectDrizzleQueryError } from 'drizzle-orm/effect-core';
+import { NotFoundException } from '../http/errors';
+import { Logger } from '../logger';
+import type { CatalogConfig } from '../config';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import type { Readable } from 'node:stream';
-import { PrismaService } from '../prisma/prisma.service';
+import type { Database } from '../db/database';
 
 const FETCH_TIMEOUT_MS = 20_000;
 /**
@@ -17,120 +18,148 @@ const FAST_HOST = 'https://static.openfoodfacts.org/';
 /** Enough to fill a screen of results while the names are still being read. */
 const WARM_AT_ONCE = 8;
 
-@Injectable()
+class ImageDownloadError extends Data.TaggedError('ImageDownloadError')<{
+  readonly cause: unknown;
+}> {}
+
 export class CatalogImagesService {
   private readonly logger = new Logger(CatalogImagesService.name);
-  private readonly pending = new Map<string, Promise<string | null>>();
+  private readonly pending = new Map<
+    string,
+    Deferred.Deferred<string | null, EffectDrizzleQueryError>
+  >();
 
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly config: ConfigService,
+    private readonly db: Database,
+    private readonly config: CatalogConfig,
+    private readonly scope: Scope.Scope,
   ) {}
 
   private path(barcode: string, full: boolean): string {
     const name = full ? `${barcode}.full.jpg` : `${barcode}.jpg`;
-    return resolve(this.config.get<string>('MIOUM_CATALOG_DIR', '.catalog'), 'images', name);
+    return resolve(this.config.directory, 'images', name);
   }
 
-  /**
-   * The packaging shot, kept here after the first person asks for it. Open Food
-   * Facts is the only place that has it and takes a dozen seconds to hand it
-   * over, which is a dozen seconds too many under a search field.
-   */
-  async stream(barcode: string, full = false): Promise<Readable> {
-    const file = this.path(barcode, full);
-    try {
-      await stat(file);
-      return createReadStream(file);
-    } catch {
-      // Not held yet: fetch it now, and let the next reader find it.
-    }
-
-    const stored = await this.fetchOnce(barcode, full);
-    if (stored === null) throw new NotFoundException('image_not_found');
-    return createReadStream(stored);
-  }
+  /** The packaging shot, kept here after the first person asks for it. */
+  storedPath = Effect.fn('CatalogImagesService.storedPath')(
+    { self: this },
+    function* (this: CatalogImagesService, barcode: string, full: boolean = false) {
+      const stored = yield* this.fetchOnce(barcode, full);
+      if (stored === null) return yield* Effect.fail(new NotFoundException('image_not_found'));
+      return stored;
+    },
+  );
 
   /** The same shot as bytes, for a meal that wants to keep it as its own. */
-  async bytes(barcode: string): Promise<Buffer | null> {
-    const stored = await this.fetchOnce(barcode);
-    if (stored === null) return null;
+  bytes = Effect.fn('CatalogImagesService.bytes')(
+    { self: this },
+    function* (this: CatalogImagesService, barcode: string) {
+      const stored = yield* this.fetchOnce(barcode);
+      if (stored === null) return null;
 
-    try {
-      return await readFile(stored);
-    } catch {
-      return null;
-    }
-  }
+      return yield* Effect.tryPromise((signal) => readFile(stored, { signal })).pipe(
+        Effect.orElseSucceed(() => null),
+      );
+    },
+  );
 
   /** Pulls what a page of results will ask for, so the asking finds it there. */
-  warm(barcodes: string[]): void {
-    const queue = [...barcodes];
-    const pull = async (): Promise<void> => {
-      for (let code = queue.shift(); code !== undefined; code = queue.shift()) {
-        await this.fetchOnce(code);
-      }
-    };
-    for (let worker = 0; worker < WARM_AT_ONCE; worker += 1) {
-      void pull();
-    }
+  warm(barcodes: string[]) {
+    return Effect.forEach(
+      barcodes,
+      (code) => this.fetchOnce(code).pipe(Effect.catch(() => this.logger.warn(`no image for ${code}`))),
+      { concurrency: WARM_AT_ONCE, discard: true },
+    ).pipe(Effect.forkIn(this.scope), Effect.asVoid);
   }
 
   /** One fetch per barcode at a time, however many readers are waiting. */
-  private fetchOnce(barcode: string, full = false): Promise<string | null> {
-    const key = full ? `${barcode}:full` : barcode;
-    const running = this.pending.get(key);
-    if (running !== undefined) return running;
+  private fetchOnce = Effect.fn('CatalogImagesService.fetchOnce')(
+    { self: this },
+    function* (this: CatalogImagesService, barcode: string, full: boolean = false) {
+      const key = full ? `${barcode}:full` : barcode;
+      const pending = yield* Effect.gen({ self: this }, function* () {
+        const running = this.pending.get(key);
+        if (running !== undefined) return running;
 
-    const work = this.download(barcode, full).finally(() => this.pending.delete(key));
-    this.pending.set(key, work);
-    return work;
-  }
+        const deferred = Deferred.makeUnsafe<string | null, EffectDrizzleQueryError>();
+        this.pending.set(key, deferred);
+        yield* this.download(barcode, full).pipe(
+          Effect.onExit((exit) =>
+            Effect.gen({ self: this }, function* () {
+              this.pending.delete(key);
+              yield* Deferred.done(deferred, exit);
+            }),
+          ),
+          Effect.ignore,
+          Effect.forkIn(this.scope, { uninterruptible: false }),
+        );
+        return deferred;
+      }).pipe(Effect.uninterruptible);
+      return yield* Deferred.await(pending);
+    },
+  );
 
-  private async download(barcode: string, full: boolean): Promise<string | null> {
-    const file = this.path(barcode, full);
-    try {
-      await stat(file);
-      return file;
-    } catch {
-      // Still missing, which is why we are here.
-    }
+  private download = Effect.fn('CatalogImagesService.download')(
+    { self: this },
+    function* (this: CatalogImagesService, barcode: string, full: boolean) {
+      const file = this.path(barcode, full);
+      const exists = yield* Effect.tryPromise(() => stat(file)).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      );
+      if (exists) return file;
 
-    const entry = await this.prisma.catalogEntry.findUnique({
-      where: { barcode },
-      select: { imageUrl: true },
-    });
-    const thumbnail = entry?.imageUrl ?? (await this.fromProduct(barcode));
-    if (!thumbnail) return null;
-    // Open Food Facts names every cut of a shot alike and ends it with its size.
-    const source = full ? thumbnail.replace(/\.(100|200|400)\.jpg$/, '.full.jpg') : thumbnail;
-
-    try {
-      const response = await fetch(source.replace(SLOW_HOST, FAST_HOST), {
-        headers: { 'user-agent': this.config.get<string>('MIOUM_OFF_USER_AGENT', 'Mioum/0.1') },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      const entry = yield* this.db.query.catalogEntry.findFirst({
+        where: { barcode },
+        columns: { imageUrl: true },
       });
-      if (!response.ok) return null;
+      const thumbnail = entry?.imageUrl ?? (yield* this.fromProduct(barcode));
+      if (!thumbnail) return null;
 
-      const body = Buffer.from(await response.arrayBuffer());
-      if (body.byteLength === 0) return null;
+      // Open Food Facts names every cut of a shot alike and ends it with its size.
+      const source = full ? thumbnail.replace(/\.(100|200|400)\.jpg$/, '.full.jpg') : thumbnail;
+      const userAgent = this.config.imageUserAgent;
+      const onFailure = (cause: unknown) => new ImageDownloadError({ cause });
+      return yield* Effect.gen(function* () {
+        const body = yield* Effect.tryPromise({
+          try: async (signal) => {
+            const response = await fetch(source.replace(SLOW_HOST, FAST_HOST), {
+              headers: { 'user-agent': userAgent },
+              signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
+            });
+            return response.ok ? Buffer.from(await response.arrayBuffer()) : null;
+          },
+          catch: onFailure,
+        });
+        if (body === null || body.byteLength === 0) return null;
 
-      await mkdir(resolve(file, '..'), { recursive: true });
-      // Written aside and moved, so a reader never opens a half-written file.
-      await writeFile(`${file}.part`, body);
-      await rename(`${file}.part`, file);
-      return file;
-    } catch {
-      this.logger.warn(`no image for ${barcode}`);
-      return null;
-    }
-  }
+        yield* Effect.tryPromise({
+          try: () => mkdir(resolve(file, '..'), { recursive: true }),
+          catch: onFailure,
+        });
+        // Written aside and moved, so a reader never opens a half-written file.
+        const part = `${file}.part`;
+        yield* Effect.tryPromise({
+          try: () => writeFile(part, body),
+          catch: onFailure,
+        }).pipe(
+          Effect.andThen(Effect.tryPromise({ try: () => rename(part, file), catch: onFailure })),
+          Effect.tapError(() => Effect.tryPromise(() => rm(part, { force: true })).pipe(Effect.ignore)),
+          Effect.uninterruptible,
+        );
+        return file;
+      }).pipe(Effect.catch(() => this.logger.warn(`no image for ${barcode}`).pipe(Effect.as(null))));
+    },
+  );
 
-  private async fromProduct(barcode: string): Promise<string | null> {
-    const product = await this.prisma.product.findUnique({
-      where: { barcode },
-      select: { imageUrl: true },
-    });
-    return product?.imageUrl ?? null;
-  }
+  private fromProduct = Effect.fn('CatalogImagesService.fromProduct')(
+    { self: this },
+    function* (this: CatalogImagesService, barcode: string) {
+      const product = yield* this.db.query.product.findFirst({
+        where: { barcode },
+        columns: { imageUrl: true },
+      });
+      return product?.imageUrl ?? null;
+    },
+  );
 }

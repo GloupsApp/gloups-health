@@ -1,13 +1,16 @@
-import { mealTypeForHour, totalsFromEstimation, type Estimation, type Meal } from '@mioum/contracts';
-import type { MealSource, MealType } from '@prisma/client';
-import type { PrismaService } from '../prisma/prisma.service';
+import { Effect } from 'effect';
+import { eq } from 'drizzle-orm';
+import * as tables from '../db/schema';
+import { insertMeal } from '../meals/records';
+import { mealTypeForHour, totalsFromEstimation, type Estimation } from '@mioum/contracts';
+import type { Database } from '../db/database';
 import { toDomainMeal } from '../days/mappers';
 import { placeInSlot } from '../meals/slot';
 
 export interface PersistInput {
   userId: string;
   eatenAt: Date;
-  source: MealSource;
+  source: typeof tables.meal.$inferSelect.source;
   estimation: Estimation;
   photoKey?: string;
   /** Which model answered; null when the values were declared, not estimated. */
@@ -22,46 +25,38 @@ export interface PersistInput {
  */
 const FALLBACK_UNCERTAINTY = 0.25;
 
-export interface PersistResult {
-  meal: Meal;
-  /** Set when the lines joined the meal still open, so the merge can be undone. */
-}
-
 /**
  * The meal this send already made, if it made one. A lost answer is the one
  * failure a phone cannot tell from a refusal, so it sends again.
  */
-export async function alreadyLogged(
-  prisma: PrismaService,
+export const alreadyLogged = Effect.fn('alreadyLogged')(function* (
+  db: Database,
   userId: string,
   requestId: string | undefined,
-): Promise<Meal | null> {
+) {
   if (requestId === undefined) return null;
-  const meal = await prisma.meal.findFirst({
+  const meal = yield* db.query.meal.findFirst({
     where: { userId, requestId },
-    include: { items: true, photos: true },
+    with: { items: true, photos: true },
   });
-  return meal === null ? null : toDomainMeal(meal);
-}
+  return meal === undefined ? null : toDomainMeal(meal);
+});
 
-export async function persistEstimation(
-  prisma: PrismaService,
+export const persistEstimation = Effect.fn('persistEstimation')(function* (
+  db: Database,
   input: PersistInput,
-): Promise<PersistResult> {
-  const already = await alreadyLogged(prisma, input.userId, input.requestId);
-  if (already !== null) return { meal: already };
+) {
+  const already = yield* alreadyLogged(db, input.userId, input.requestId);
+  if (already !== null) return { meal: already, photoStored: false };
 
   const fallback = input.model !== undefined && input.model !== null && input.model.includes('haiku');
-  const totals = totalsFromEstimation(
-    input.estimation,
-    fallback ? FALLBACK_UNCERTAINTY : 0,
-  );
+  const totals = totalsFromEstimation(input.estimation, fallback ? FALLBACK_UNCERTAINTY : 0);
   const mealType = input.estimation.notFood
     ? mealTypeForHour(input.eatenAt.getHours())
     : input.estimation.mealType;
   // The moment comes from the food, so the hour has to follow it: a breakfast
   // noted at noon belongs to this morning, beside the one already there.
-  const eatenAt = await placeInSlot(prisma, input.userId, mealType, input.eatenAt);
+  const eatenAt = yield* placeInSlot(db, input.userId, mealType, input.eatenAt);
 
   const lines = input.estimation.items.map((item, position) => ({
     name: item.name,
@@ -80,46 +75,54 @@ export async function persistEstimation(
     position,
   }));
 
-  const meal = await prisma.meal.create({
-    data: {
-      userId: input.userId,
-      requestId: input.requestId ?? null,
-      eatenAt,
-      mealType: mealType.toUpperCase() as MealType,
-      source: input.source,
-      status: 'ANALYZED',
-      title: input.estimation.title,
-      photos:
+  return yield* db.transaction((tx) =>
+    Effect.gen(function* () {
+      const meal = yield* insertMeal(
+        tx,
+        {
+          userId: input.userId,
+          requestId: input.requestId ?? null,
+          eatenAt,
+          mealType: mealType.toUpperCase() as typeof tables.meal.$inferSelect.mealType,
+          source: input.source,
+          status: 'ANALYZED',
+          title: input.estimation.title,
+          model: input.model ?? null,
+          scale: input.estimation.scale === '' ? null : input.estimation.scale,
+          totalKcal: totals.totalKcal,
+          kcalLow: totals.kcalLow,
+          kcalHigh: totals.kcalHigh,
+          proteinG: totals.proteinG,
+          carbG: totals.carbG,
+          fatG: totals.fatG,
+          fiberG: totals.fiberG,
+          alcoholG: totals.alcoholG,
+        },
+        lines,
         input.photoKey === undefined
           ? undefined
-          : { create: { key: input.photoKey, takenAt: eatenAt, position: 0 } },
-      model: input.model ?? null,
-      scale: input.estimation.scale === '' ? null : input.estimation.scale,
-      totalKcal: totals.totalKcal,
-      kcalLow: totals.kcalLow,
-      kcalHigh: totals.kcalHigh,
-      proteinG: totals.proteinG,
-      carbG: totals.carbG,
-      fatG: totals.fatG,
-      fiberG: totals.fiberG,
-      alcoholG: totals.alcoholG,
-      items: { create: lines },
-    },
-    include: { items: true, photos: true },
-  });
+          : { key: input.photoKey, takenAt: eatenAt, position: 0 },
+      );
 
-  // The lines of a photo meal belong to that photo, which is what lets the
-  // screen tell the plate from the dessert later.
-  const shot = meal.photos.at(0);
-  if (shot !== undefined) {
-    await prisma.mealItem.updateMany({
-      where: { mealId: meal.id },
-      data: { photoId: shot.id },
-    });
-    return {
-      meal: toDomainMeal({ ...meal, items: meal.items.map((item) => ({ ...item, photoId: shot.id })) }),
-    };
-  }
+      // The lines of a photo meal belong to that photo, which is what lets the
+      // screen tell the plate from the dessert later.
+      const shot = meal.photos.at(0);
+      if (shot !== undefined) {
+        yield* tx
+          .update(tables.mealItem)
+          .set({ photoId: shot.id })
+          .where(eq(tables.mealItem.mealId, meal.id))
+          .returning();
+        return {
+          meal: toDomainMeal({
+            ...meal,
+            items: meal.items.map((item) => ({ ...item, photoId: shot.id })),
+          }),
+          photoStored: true,
+        };
+      }
 
-  return { meal: toDomainMeal(meal) };
-}
+      return { meal: toDomainMeal(meal), photoStored: false };
+    }),
+  );
+});

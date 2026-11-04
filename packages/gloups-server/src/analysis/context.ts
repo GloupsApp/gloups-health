@@ -1,4 +1,5 @@
-import type { PrismaService } from '../prisma/prisma.service';
+import { Effect } from 'effect';
+import type { Database } from '../db/database';
 import { describeHabits, frequentHabits, matchingHabits } from './habits';
 import { describePortions, learnedPortions } from './portions';
 
@@ -22,52 +23,55 @@ export interface PersonalContext {
  * point at; given a photo, they are simply the plates that come back most
  * often, since nothing has been named yet.
  */
-export async function personalContext(
-  prisma: PrismaService,
+export const personalContext = Effect.fn('personalContext')(function* (
+  db: Database,
   userId: string,
   text?: string,
-): Promise<PersonalContext> {
-  const [corrections, meals, fixes] = await Promise.all([
-    prisma.correction.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take: RECENT_CORRECTIONS,
-      select: { text: true },
-    }),
-    prisma.meal.findMany({
-      where: { userId, status: 'ANALYZED' },
-      orderBy: { eatenAt: 'desc' },
-      take: LOOKBACK_MEALS,
-      select: {
-        title: true,
-        items: {
-          orderBy: { position: 'asc' },
-          select: {
-            name: true,
-            quantity: true,
-            unit: true,
-            kcal: true,
-            proteinG: true,
-            carbG: true,
-            fatG: true,
-            fiberG: true,
+) {
+  const [corrections, meals, fixes] = yield* Effect.all(
+    [
+      db.query.correction.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        limit: RECENT_CORRECTIONS,
+        columns: { text: true },
+      }),
+
+      db.query.meal.findMany({
+        where: { userId, status: 'ANALYZED' },
+        orderBy: { eatenAt: 'desc' },
+        limit: LOOKBACK_MEALS,
+        columns: { title: true },
+        with: {
+          items: {
+            orderBy: { position: 'asc' },
+            columns: {
+              name: true,
+              quantity: true,
+              unit: true,
+              kcal: true,
+              proteinG: true,
+              carbG: true,
+              fatG: true,
+              fiberG: true,
+            },
           },
         },
-      },
-    }),
-    prisma.portionFix.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take: LOOKBACK_FIXES,
-      select: { name: true, unit: true, saidQuantity: true, realQuantity: true },
-    }),
-  ]);
+      }),
+
+      db.query.portionFix.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        limit: LOOKBACK_FIXES,
+        columns: { name: true, unit: true, saidQuantity: true, realQuantity: true },
+      }),
+    ],
+    { concurrency: 'unbounded' },
+  );
 
   return {
     portions: describePortions(learnedPortions(fixes)),
     corrections: corrections.map((correction) => correction.text),
-    habits: describeHabits(
-      text === undefined ? frequentHabits(meals) : matchingHabits(meals, text),
-    ),
+    habits: describeHabits(text === undefined ? frequentHabits(meals) : matchingHabits(meals, text)),
   };
-}
+});

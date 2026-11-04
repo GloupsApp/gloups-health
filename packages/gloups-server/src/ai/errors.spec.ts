@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'bun:test';
 import { AiUnavailableException, translateAiError } from './errors';
 
 const anthropicError = (type: string, status: number) => ({
