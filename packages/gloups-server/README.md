@@ -22,6 +22,15 @@ Request `http://localhost:3000/health` to check that the server responds.
 
 For a database already managed by Prisma, follow the [migration guide](drizzle/README.md).
 
+## Use the Effect language service
+
+`bun install --frozen-lockfile` patches the API's TypeScript compiler with
+`@effect/tsgo`. `bun run typecheck` uses that compiler for the API.
+
+To use Effect diagnostics and quick fixes in VS Code or Cursor, install the
+TypeScript 7 extension and open `packages/gloups-server` as a workspace folder.
+Select the workspace TypeScript version when the editor prompts you.
+
 ## Lint the API
 
 `bun run check` includes the API's type-aware Effect rules. To run only the API lint,
