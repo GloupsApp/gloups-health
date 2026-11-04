@@ -10,7 +10,12 @@ import type { Bounds } from "@companion/domain/apple-health-movement";
 import { initialSettings } from "@companion/domain/companion";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 import { CompanionError } from "@companion/domain/companion-error";
-import type { DailyInputs, DailyWindow } from "@companion/domain/daily-context";
+import type {
+  DailyInputs,
+  DailyWindow,
+  ReadableDailyInputs,
+} from "@companion/domain/daily-context";
+import type { HistoryInputs } from "@companion/domain/daily-history";
 import { summarizeMeals } from "@companion/domain/meal";
 import type { Meal } from "@companion/domain/meal";
 import { ObservationTime } from "@companion/domain/observation-time";
@@ -312,47 +317,92 @@ export class DrizzleCompanionRepository
         };
       }
 
-      const { date } = window.selection;
-
-      const day = await DrizzleCompanionRepository.dayIn(
+      return DrizzleCompanionRepository.dailyIn(
         transaction,
         owner,
-        date
+        window,
+        settings
       );
+    });
+  }
 
-      const meals = await DrizzleCompanionRepository.mealsIn(
+  history(
+    owner: AccountOwner,
+    windows: readonly DailyWindow[]
+  ): Promise<HistoryInputs> {
+    return this.locked(owner, async (transaction) => {
+      const settings = await DrizzleCompanionRepository.settingsIn(
         transaction,
-        owner,
-        date
+        owner
       );
 
-      if (!window.appleHealthEnabled) {
-        return { day, health: null, kind: "readable", meals, settings };
+      if (settings.storage?.granted !== true) {
+        return { kind: "storage_required" };
       }
 
-      const store = new DrizzleAppleHealthStore(transaction, owner.accountId);
-
-      const { sleepRecords } = await store.sleep(
-        new Date(window.sleepBounds.start),
-        new Date(window.sleepBounds.end)
-      );
-
-      const { movementRecords, workoutRecords, workoutsTruncated } =
-        await store.movement(window.movementBounds, true);
-
       return {
-        day,
-        health: {
-          movement: movementRecords,
-          sleep: sleepRecords,
-          workouts: workoutRecords,
-          workoutsTruncated,
-        },
+        days: await Promise.all(
+          windows.map(async (window) => ({
+            inputs: await DrizzleCompanionRepository.dailyIn(
+              transaction,
+              owner,
+              window,
+              settings
+            ),
+            window,
+          }))
+        ),
         kind: "readable",
-        meals,
-        settings,
       };
     });
+  }
+
+  private static async dailyIn(
+    transaction: DatabaseTransaction,
+    owner: AccountOwner,
+    window: DailyWindow,
+    settings: CompanionSettings
+  ): Promise<ReadableDailyInputs> {
+    const { date } = window.selection;
+
+    const day = await DrizzleCompanionRepository.dayIn(
+      transaction,
+      owner,
+      date
+    );
+
+    const meals = await DrizzleCompanionRepository.mealsIn(
+      transaction,
+      owner,
+      date
+    );
+
+    if (!window.appleHealthEnabled) {
+      return { day, health: null, kind: "readable", meals, settings };
+    }
+
+    const store = new DrizzleAppleHealthStore(transaction, owner.accountId);
+
+    const { sleepRecords } = await store.sleep(
+      new Date(window.sleepBounds.start),
+      new Date(window.sleepBounds.end)
+    );
+
+    const { movementRecords, workoutRecords, workoutsTruncated } =
+      await store.movement(window.movementBounds, true);
+
+    return {
+      day,
+      health: {
+        movement: movementRecords,
+        sleep: sleepRecords,
+        workouts: workoutRecords,
+        workoutsTruncated,
+      },
+      kind: "readable",
+      meals,
+      settings,
+    };
   }
 
   mealDay(owner: AccountOwner, date: string) {

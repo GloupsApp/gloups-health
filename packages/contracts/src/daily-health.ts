@@ -66,3 +66,19 @@ export const dailyHealthSchema = z.discriminatedUnion("state", [
     }),
   }),
 ]);
+
+const comparison = z.strictObject({
+  conflicting: z.boolean(),
+  coverage,
+  freshness: z.enum(["unknown", "fresh", "stale"]),
+  value: z.number().nonnegative().nullable(),
+});
+
+export const dailyHealthComparisonSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("unavailable") }),
+  z.strictObject({
+    asleepSeconds: comparison,
+    state: z.literal("available"),
+    steps: comparison,
+  }),
+]);

@@ -30,15 +30,17 @@ export interface DailyHealthInputs {
   readonly workoutsTruncated: boolean;
 }
 
+export interface ReadableDailyInputs {
+  readonly kind: "readable";
+  readonly settings: CompanionSettings;
+  readonly day: StoredDay;
+  readonly meals: readonly Meal[];
+  readonly health: DailyHealthInputs | null;
+}
+
 export type DailyInputs =
   | { readonly kind: "storage_required"; readonly settingsRevision: number }
-  | {
-      readonly kind: "readable";
-      readonly settings: CompanionSettings;
-      readonly day: StoredDay;
-      readonly meals: readonly Meal[];
-      readonly health: DailyHealthInputs | null;
-    };
+  | ReadableDailyInputs;
 
 export interface DailyWindow {
   readonly selection: HealthDay;
@@ -219,26 +221,12 @@ const revision = async (
   return Buffer.from(digest).toString("hex");
 };
 
-export const projectDaily = async (
-  inputs: DailyInputs,
+export const projectRecordedDay = async (
+  inputs: ReadableDailyInputs,
   window: DailyWindow,
   now: Date
 ) => {
   const { date, timeZone } = window.selection;
-
-  if (inputs.kind === "storage_required") {
-    return {
-      date,
-      revision: await revision([
-        date,
-        timeZone,
-        "restricted",
-        inputs.settingsRevision,
-      ]),
-      state: "storage_required" as const,
-      timeZone,
-    };
-  }
 
   const health =
     inputs.health === null
@@ -272,6 +260,30 @@ export const projectDaily = async (
       sources,
     ]),
     state: "ready" as const,
+    timeZone,
+  };
+};
+
+export const projectDaily = async (
+  inputs: DailyInputs,
+  window: DailyWindow,
+  now: Date
+) => {
+  if (inputs.kind === "readable") {
+    return projectRecordedDay(inputs, window, now);
+  }
+
+  const { date, timeZone } = window.selection;
+
+  return {
+    date,
+    revision: await revision([
+      date,
+      timeZone,
+      "restricted",
+      inputs.settingsRevision,
+    ]),
+    state: "storage_required" as const,
     timeZone,
   };
 };

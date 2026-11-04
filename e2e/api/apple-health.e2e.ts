@@ -1008,3 +1008,196 @@ test("a daily snapshot composes the admitted account's dated records and tracks 
     await harness.close();
   }
 });
+
+test("recent days preserve missing values and recorded dates through corrections and travel", async () => {
+  const harness = await startHarness({ localAppleHealthImports: true });
+
+  try {
+    const cookie = await register(harness, "Synthetic recent days");
+    const currentCookie = () => Promise.resolve(cookie);
+    const companion = createCompanionClient(harness.url, currentCookie);
+    const appleHealth = createAppleHealthClient(harness.url, currentCookie);
+    const { signal } = new AbortController();
+    const now = new Date();
+
+    const dateBeforeToday = (offset: number) => {
+      const day = new Date(now);
+      day.setUTCDate(day.getUTCDate() - offset);
+
+      return day.toISOString().slice(0, 10);
+    };
+
+    const date = dateBeforeToday(2);
+    const timeZone = "Etc/UTC";
+    const observedAt = `${date}T02:00:00.000Z`;
+    const period = { date: dateBeforeToday(1), period: 7, timeZone } as const;
+
+    await assert.rejects(companion.history(period), { code: "AUTH_REQUIRED" });
+    expect(await harness.sql("SELECT count(*) FROM gloups_account")).toBe("0");
+    await companion.submit(policy(true, 0));
+    const connection = await connectionFixture(appleHealth, signal);
+
+    const observation = {
+      endsAt: `${date}T03:00:00Z`,
+      recordedAt: observedAt,
+      source: {
+        id: "history.watch",
+        name: "Synthetic watch",
+        productType: "Watch",
+      },
+      startsAt: observedAt,
+      timeZone,
+    };
+
+    const stepId = randomUUID();
+
+    await appleHealth.sync(
+      {
+        ...connection,
+        added: [
+          {
+            ...observation,
+            id: stepId,
+            kind: "steps",
+            unit: "count",
+            value: 0,
+          },
+        ],
+        anchor: "history-steps",
+        stream: "steps",
+      },
+      signal
+    );
+    await appleHealth.sync(
+      {
+        ...connection,
+        added: [{ ...observation, id: randomUUID(), stage: "asleep" }],
+        anchor: "history-sleep",
+        stream: "sleep",
+      },
+      signal
+    );
+    await harness.sql(
+      "UPDATE apple_health_movement SET imported_at = now() - interval '2 days'"
+    );
+
+    await companion.submit({
+      calendarDate: date,
+      energy: 4,
+      expectedDayRevision: 0,
+      expectedSettingsRevision: 1,
+      kind: "create_check_in",
+      mood: 3,
+      observedAt,
+      requestId: randomUUID(),
+      timeZone,
+    });
+    await companion.submit({
+      calendarDate: date,
+      consumedAt: observedAt,
+      details: null,
+      expectedSettingsRevision: 1,
+      kind: "create_meal",
+      name: "Synthetic recent meal",
+      requestId: randomUUID(),
+      timeZone,
+    });
+
+    const history = await companion.history(period);
+    assert.equal(history.state, "ready");
+    expect(history.days.map((point) => point.date)).toEqual(
+      Array.from({ length: 7 }, (_, offset) => dateBeforeToday(offset + 1))
+    );
+    const [missing, observed] = history.days;
+    assert.ok(missing && observed);
+    assert.equal(missing.health.state, "available");
+    assert.equal(observed.health.state, "available");
+    expect(missing.health.steps.value).toBeNull();
+    expect(missing.health.steps.coverage).toBe("missing");
+    expect(missing.checkIn).toBeNull();
+    expect(observed.health.steps).toEqual({
+      conflicting: false,
+      coverage: "complete",
+      freshness: "stale",
+      value: 0,
+    });
+    expect(observed.health.asleepSeconds).toMatchObject({
+      coverage: "partial",
+      value: 3600,
+    });
+    expect(observed.checkIn).toEqual({ energy: 4, mood: 3 });
+    expect(observed.mealCount).toBe(1);
+    expect(observed.revision).toBe(
+      (await companion.daily({ date, timeZone })).revision
+    );
+
+    const travelZone = "America/Los_Angeles";
+
+    const travel = await companion.history({
+      ...period,
+      period: 14,
+      timeZone: travelZone,
+    });
+
+    assert.equal(travel.state, "ready");
+    expect(travel.days).toHaveLength(14);
+    const [, sameDate, earlierDate] = travel.days;
+    assert.ok(sameDate && earlierDate);
+    assert.equal(sameDate.health.state, "available");
+    assert.equal(earlierDate.health.state, "available");
+    expect(sameDate.mealCount).toBe(1);
+    expect(sameDate.checkIn).toEqual(observed.checkIn);
+    expect(sameDate.health.asleepSeconds.value).toBe(3600);
+    expect(sameDate.health.steps.value).toBeNull();
+    expect(earlierDate.health.steps.value).toBe(0);
+    const travelDay = await companion.daily({ date, timeZone: travelZone });
+    assert.equal(travelDay.state, "ready");
+    assert.equal(travelDay.checkIn.state, "recorded");
+    expect(travelDay.revision).toBe(sameDate.revision);
+    expect(travelDay.checkIn.checkIn).toMatchObject({ observedAt, timeZone });
+    expect(travelDay.mealDay.meals).toMatchObject([
+      { consumedAt: observedAt, timeZone },
+    ]);
+
+    await appleHealth.sync(
+      {
+        ...connection,
+        added: [],
+        anchor: "history-steps-deleted",
+        expectedRevision: 1,
+        removed: [stepId],
+        stream: "steps",
+      },
+      signal
+    );
+    await companion.submit({
+      calendarDate: date,
+      expectedDayRevision: 1,
+      kind: "delete_check_in",
+      requestId: randomUUID(),
+    });
+    const corrected = await companion.history(period);
+    assert.equal(corrected.state, "ready");
+    const [, revised] = corrected.days;
+    assert.ok(revised);
+    assert.equal(revised.health.state, "available");
+    expect(revised.health.steps).toMatchObject({
+      coverage: "missing",
+      value: null,
+    });
+    expect(revised.checkIn).toBeNull();
+    expect(revised.mealCount).toBe(1);
+    assert.notEqual(revised.revision, observed.revision);
+    expect(revised.revision).toBe(
+      (await companion.daily({ date, timeZone })).revision
+    );
+
+    await companion.submit(policy(false, 1));
+    expect(await companion.history(period)).toEqual({
+      ...period,
+      state: "storage_required",
+    });
+  } finally {
+    await harness.close();
+  }
+});

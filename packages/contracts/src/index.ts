@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { appleHealthDaySchema } from "./apple-health";
-import { dailyHealthSchema } from "./daily-health";
+import { dailyHealthComparisonSchema, dailyHealthSchema } from "./daily-health";
 import {
   mealNutritionSchema,
   mealNutritionSummarySchema,
@@ -304,6 +304,43 @@ export const dailyContextSchema = z.discriminatedUnion("state", [
 ]);
 
 export type DailyContext = z.infer<typeof dailyContextSchema>;
+
+export const dailyHistoryParamsSchema = appleHealthDaySchema.extend({
+  date: z.iso.date().refine((date) => date >= "0001-01-14"),
+  period: z.enum(["7", "14"]),
+});
+
+const dailyHistoryBase = appleHealthDaySchema.extend({
+  period: z.union([z.literal(7), z.literal(14)]),
+});
+
+export const dailyHistorySchema = z.discriminatedUnion("state", [
+  dailyHistoryBase.extend({ state: z.literal("storage_required") }),
+  dailyHistoryBase.extend({
+    days: z
+      .array(
+        z.strictObject({
+          checkIn: z
+            .strictObject({
+              energy: checkInRatingSchema,
+              mood: checkInRatingSchema,
+            })
+            .nullable(),
+          date: z.iso.date(),
+          health: dailyHealthComparisonSchema,
+          mealCount: z.number().int().nonnegative(),
+          revision: z.string().regex(/^[a-f0-9]{64}$/u),
+        })
+      )
+      .min(7)
+      .max(14),
+    state: z.literal("ready"),
+  }),
+]);
+
+export type DailyHistory = z.infer<typeof dailyHistorySchema>;
+
+export type DailyHistoryParams = z.infer<typeof dailyHistoryParamsSchema>;
 
 export type CompanionSettings = z.infer<typeof companionSettingsSchema>;
 

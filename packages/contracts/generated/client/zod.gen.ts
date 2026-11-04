@@ -1318,6 +1318,84 @@ export const zDailyContext = z.union([
     })
 ]);
 
+export const zDailyHistory = z.union([
+    z.object({
+        date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+        timeZone: z.string().min(1).max(100),
+        period: z.union([
+            z.literal(7),
+            z.literal(14)
+        ]),
+        state: z.literal('storage_required')
+    }),
+    z.object({
+        date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+        timeZone: z.string().min(1).max(100),
+        period: z.union([
+            z.literal(7),
+            z.literal(14)
+        ]),
+        days: z.array(z.object({
+            checkIn: z.object({
+                energy: z.union([
+                    z.literal(1),
+                    z.literal(2),
+                    z.literal(3),
+                    z.literal(4),
+                    z.literal(5)
+                ]),
+                mood: z.union([
+                    z.literal(1),
+                    z.literal(2),
+                    z.literal(3),
+                    z.literal(4),
+                    z.literal(5)
+                ])
+            }).nullable(),
+            date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
+            health: z.union([
+                z.object({
+                    state: z.literal('unavailable')
+                }),
+                z.object({
+                    asleepSeconds: z.object({
+                        conflicting: z.boolean(),
+                        coverage: z.enum([
+                            'missing',
+                            'partial',
+                            'complete'
+                        ]),
+                        freshness: z.enum([
+                            'unknown',
+                            'fresh',
+                            'stale'
+                        ]),
+                        value: z.number().gte(0).nullable()
+                    }),
+                    state: z.literal('available'),
+                    steps: z.object({
+                        conflicting: z.boolean(),
+                        coverage: z.enum([
+                            'missing',
+                            'partial',
+                            'complete'
+                        ]),
+                        freshness: z.enum([
+                            'unknown',
+                            'fresh',
+                            'stale'
+                        ]),
+                        value: z.number().gte(0).nullable()
+                    })
+                })
+            ]),
+            mealCount: z.int().gte(0).lte(9007199254740991),
+            revision: z.string().regex(/^[a-f0-9]{64}$/)
+        })).min(7).max(14),
+        state: z.literal('ready')
+    })
+]);
+
 export const zMealDayView = z.object({
     mealDay: z.object({
         date: z.iso.date().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/),
@@ -1602,6 +1680,17 @@ export const zGetMealDayPath = z.object({
  * Current policy-checked meal diary for the date
  */
 export const zGetMealDayResponse = zMealDayView;
+
+export const zGetDailyHistoryPath = z.object({
+    date: z.iso.date(),
+    timeZone: z.string(),
+    period: z.enum(['7', '14'])
+});
+
+/**
+ * Policy-checked recent daily observations, newest first
+ */
+export const zGetDailyHistoryResponse = zDailyHistory;
 
 /**
  * Current companion settings

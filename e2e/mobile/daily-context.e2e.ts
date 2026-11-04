@@ -155,7 +155,7 @@ const seedDay = async (email: string, date: string) => {
   );
 };
 
-test("Today displays a full synthetic day and opens its source records", async ({
+test("Today and recent days share a full synthetic day and its source records", async ({
   app,
   device,
   platform,
@@ -179,8 +179,19 @@ test("Today displays a full synthetic day and opens its source records", async (
   const input = (name: string) => screen.getByRole("textbox", name).first();
 
   await account.openSignedOut();
-  await input("Email").fill(email);
-  await input("Password").fill(credentials.user("adult").password);
+
+  if (platform === "ios") {
+    const password = process.env["E2E_USER_ADULT_PASSWORD"];
+    assert.ok(password);
+    await input("Email").pressSequentially(email);
+    await input("Password").tap();
+    await input("Password").pressSequentially(password);
+  } else {
+    await input("Email").fill(email);
+    await device.dismissKeyboard();
+    await input("Password").fill(credentials.user("adult").password);
+  }
+
   await (platform === "ios"
     ? input("Password").press("Enter")
     : device.dismissKeyboard());
@@ -217,6 +228,11 @@ test("Today displays a full synthetic day and opens its source records", async (
 
   await expectFact("Check-in · Energy 4/5 · Mood 3/5");
   await expectFact("Meals · 1 recorded");
+  await tap("Show meal sources");
+  await expect(button("Hide meal sources")).toBeVisible();
+  await expectFact("Synthetic lunch");
+  await app.screenshot("daily-manual-provenance");
+  await tap("Hide meal sources");
   await expectFact("Asleep · 420 min · In bed · No data");
   await expectFact(/^Steps · 1.?200 steps$/u);
   await expectFact("Active energy · No data");
@@ -231,12 +247,54 @@ test("Today displays a full synthetic day and opens its source records", async (
   await expect(source).toBeVisible();
   await app.screenshot("daily-workout-provenance");
 
-  await screen.scrollUntilVisible(button("Show meal sources"), {
-    direction: "up",
+  const browse = "Browse recent days";
+  await screen.scrollUntilVisible(today, { direction: "up" });
+  await tap(browse);
+  const history = screen.getByTestId("history-heading");
+  await expect(history).toBeVisible();
+  const period = screen.getByTestId("history-period");
+  const previousPeriod = await period.textContent();
+  assert.ok(previousPeriod);
+  await tap("Last 14 days");
+  await expect(
+    screen.getByRole("button", "Last 14 days", { selected: true })
+  ).toBeVisible();
+  const longerPeriod = await period.textContent();
+  assert.ok(longerPeriod);
+  assert.notEqual(longerPeriod, previousPeriod);
+
+  const selected =
+    /^Open .*Asleep · 420 min · partial records.*Steps · 1.?200 steps.*Meals · 1 recorded.*Mood · 3\/5$/u;
+
+  const empty =
+    /^Open .*Asleep · No record.*Steps · No record.*Meals · No record.*Mood · No record$/u;
+
+  await expect(button(empty).first()).toBeVisible();
+  await screen.scrollUntilVisible(button(selected));
+  await expect(button(selected)).toBeVisible();
+  await app.screenshot("recent-days-comparison");
+  await tap(selected);
+  await expect(today).toBeVisible();
+  await expect(screen.getByTestId("selected-day-context")).toHaveText(
+    selection
+  );
+  await expectFact("Meals · 1 recorded");
+
+  await companion.submit({
+    calendarDate: date,
+    expectedDayRevision: 1,
+    kind: "delete_check_in",
+    requestId: randomUUID(),
   });
-  await tap("Show meal sources");
-  const meal = screen.getByText("Synthetic lunch", { exact: true }).first();
-  await expect(meal).toBeVisible();
-  await app.screenshot("daily-manual-provenance");
+  await screen.scrollUntilVisible(today, { direction: "up" });
+  await tap(browse);
+  await expect(period).toHaveText(longerPeriod);
+
+  const revised =
+    /^Open .*Asleep · 420 min · partial records.*Steps · 1.?200 steps.*Meals · 1 recorded.*Mood · No record$/u;
+
+  await screen.scrollUntilVisible(button(revised));
+  await expect(button(revised)).toBeVisible();
+  await tap(revised);
   await account.signOut();
 });

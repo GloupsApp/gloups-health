@@ -3,6 +3,8 @@ import { createCompanionClient } from "@gloups/contracts/client";
 import { apiUrl, authClient, captureAccountSession } from "./auth-client";
 import { observedFetch } from "./telemetry";
 
+export type CompanionClient = ReturnType<typeof createCompanionClient>;
+
 export const companionClient = createCompanionClient(
   apiUrl,
   () => authClient.getCookie(),

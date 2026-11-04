@@ -8,6 +8,7 @@ import type { SleepSnapshot } from "@companion/domain/apple-health-sleep";
 import type { HealthConnection } from "@companion/domain/apple-health-sync";
 import type { CompanionSettings, StoredDay } from "@companion/domain/companion";
 import type { DailyInputs, DailyWindow } from "@companion/domain/daily-context";
+import type { HistoryInputs } from "@companion/domain/daily-history";
 import type { MealDay } from "@companion/domain/meal";
 
 export abstract class CompanionReader {
@@ -37,6 +38,10 @@ export abstract class CompanionReader {
     owner: AccountOwner,
     window: DailyWindow
   ): Promise<DailyInputs>;
+  abstract history(
+    owner: AccountOwner,
+    windows: readonly DailyWindow[]
+  ): Promise<HistoryInputs>;
   abstract mealDay(
     owner: AccountOwner,
     date: string

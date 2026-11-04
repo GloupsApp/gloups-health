@@ -15,7 +15,7 @@ export const localDay = (
 
 export const moveDay = (
   selection: DaySelection,
-  offset: -1 | 1
+  offset: number
 ): DaySelection => {
   const day = new Date(`${selection.date}T12:00:00Z`);
   day.setUTCDate(day.getUTCDate() + offset);

@@ -1,10 +1,7 @@
 import type { DailyContext } from "@gloups/contracts";
-import { AccountApiError } from "@gloups/contracts/client";
 import { GloupsCard, gloupsThemes } from "@gloups/ui";
-import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  AppState,
   Pressable,
   StyleSheet,
   Text,
@@ -12,9 +9,9 @@ import {
   View,
 } from "react-native";
 
-import { SessionRetiredError } from "./auth-client";
-import { openCompanionSession } from "./companion-client";
+import type { CompanionClient } from "./companion-client";
 import type { DaySelection } from "./day-selection";
+import { useCompanionRead } from "./use-companion-read";
 
 const styles = StyleSheet.create({
   action: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44 },
@@ -28,10 +25,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
 });
-
-type ContextResult =
-  | { request: string; kind: "failed" }
-  | { request: string; kind: "ready"; value: DailyContext };
 
 type ReadableContext = Extract<DailyContext, { state: "ready" }>;
 
@@ -333,29 +326,6 @@ const DailyFacts = ({ context }: { context: ReadableContext }) => {
   );
 };
 
-const readContext = async (
-  accountId: string,
-  selection: DaySelection,
-  signal: AbortSignal
-) => {
-  const { assertCurrent, client } = await openCompanionSession(
-    accountId,
-    signal
-  );
-
-  const result = await client.daily(selection, signal);
-  await assertCurrent();
-
-  if (
-    result.date !== selection.date ||
-    result.timeZone !== selection.timeZone
-  ) {
-    throw new Error("Unexpected daily context selection");
-  }
-
-  return result;
-};
-
 export const DailyContextCard = ({
   accountId,
   selection,
@@ -367,66 +337,19 @@ export const DailyContextCard = ({
   refresh: string;
   onAuthenticationRequired: () => void;
 }) => {
-  const [result, setResult] = useState<ContextResult>();
-  const [attempt, setAttempt] = useState(0);
   const theme = gloupsThemes[useColorScheme() ?? "light"];
-  const request = `${refresh}:${attempt}`;
 
-  const state =
-    result?.request === request ? result : { kind: "loading" as const };
-
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      setResult(undefined);
-
-      try {
-        const value = await readContext(accountId, selection, signal);
-
-        if (!signal.aborted) {
-          setResult({ kind: "ready", request, value });
-        }
-      } catch (error) {
-        if (signal.aborted) {
-          return;
-        }
-
-        setResult({ kind: "failed", request });
-
-        if (
-          error instanceof SessionRetiredError ||
-          (error instanceof AccountApiError && error.status === 401)
-        ) {
-          onAuthenticationRequired();
-        }
-      }
-    },
-    [accountId, onAuthenticationRequired, request, selection]
+  const read = useCallback(
+    (client: CompanionClient, signal: AbortSignal) =>
+      client.daily(selection, signal),
+    [selection]
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      let controller = new AbortController();
-
-      const update = (active: boolean) => {
-        controller.abort();
-
-        if (active) {
-          controller = new AbortController();
-          void load(controller.signal);
-        }
-      };
-
-      update(AppState.currentState === "active");
-
-      const subscription = AppState.addEventListener("change", (next) =>
-        update(next === "active")
-      );
-
-      return () => {
-        subscription.remove();
-        controller.abort();
-      };
-    }, [load])
+  const { state, reload } = useCompanionRead(
+    accountId,
+    `${selection.date}:${selection.timeZone}:${refresh}`,
+    read,
+    onAuthenticationRequired
   );
 
   return (
@@ -451,7 +374,7 @@ export const DailyContextCard = ({
       {state.kind === "failed" && (
         <Pressable
           accessibilityRole="button"
-          onPress={() => setAttempt(attempt + 1)}
+          onPress={reload}
           style={styles.action}
         >
           <Text style={{ color: theme.protein }}>Reload daily summary</Text>

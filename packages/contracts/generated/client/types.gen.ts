@@ -977,6 +977,44 @@ export type DailyContext = {
     state: 'ready';
 };
 
+export type DailyHistory = {
+    date: string;
+    timeZone: string;
+    period: 7 | 14;
+    state: 'storage_required';
+} | {
+    date: string;
+    timeZone: string;
+    period: 7 | 14;
+    days: Array<{
+        checkIn: {
+            energy: 1 | 2 | 3 | 4 | 5;
+            mood: 1 | 2 | 3 | 4 | 5;
+        } | null;
+        date: string;
+        health: {
+            state: 'unavailable';
+        } | {
+            asleepSeconds: {
+                conflicting: boolean;
+                coverage: 'missing' | 'partial' | 'complete';
+                freshness: 'unknown' | 'fresh' | 'stale';
+                value: number | null;
+            };
+            state: 'available';
+            steps: {
+                conflicting: boolean;
+                coverage: 'missing' | 'partial' | 'complete';
+                freshness: 'unknown' | 'fresh' | 'stale';
+                value: number | null;
+            };
+        };
+        mealCount: number;
+        revision: string;
+    }>;
+    state: 'ready';
+};
+
 export type MealDayView = {
     mealDay: {
         date: string;
@@ -1566,6 +1604,51 @@ export type GetMealDayResponses = {
 };
 
 export type GetMealDayResponse = GetMealDayResponses[keyof GetMealDayResponses];
+
+export type GetDailyHistoryData = {
+    body?: never;
+    path: {
+        date: string;
+        timeZone: string;
+        period: '7' | '14';
+    };
+    query?: never;
+    url: '/api/companion/history/{date}/{timeZone}/{period}';
+};
+
+export type GetDailyHistoryErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    503: ApiError;
+};
+
+export type GetDailyHistoryError = GetDailyHistoryErrors[keyof GetDailyHistoryErrors];
+
+export type GetDailyHistoryResponses = {
+    /**
+     * Policy-checked recent daily observations, newest first
+     */
+    200: DailyHistory;
+};
+
+export type GetDailyHistoryResponse = GetDailyHistoryResponses[keyof GetDailyHistoryResponses];
 
 export type GetCompanionSettingsData = {
     body?: never;

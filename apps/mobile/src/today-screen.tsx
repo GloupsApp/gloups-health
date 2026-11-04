@@ -54,12 +54,14 @@ export const TodayScreen = ({
   accountId,
   appleHealth,
   selection,
+  onBrowseHistory,
   onSelect,
   onAuthenticationRequired,
 }: {
   accountId: string;
   appleHealth: TodayAppleHealth;
   selection: DaySelection;
+  onBrowseHistory: () => void;
   onSelect: (selection: DaySelection) => void;
   onAuthenticationRequired: () => void;
 }) => {
@@ -160,6 +162,15 @@ export const TodayScreen = ({
             You are viewing the date and timezone shown above.
           </Text>
         )}
+        <Pressable
+          accessibilityRole="button"
+          onPress={onBrowseHistory}
+          style={styles.todayAction}
+        >
+          <Text style={[styles.todayLabel, { color: theme.protein }]}>
+            Browse recent days
+          </Text>
+        </Pressable>
       </View>
       <DailyContextCard
         accountId={accountId}

@@ -68,6 +68,12 @@ contributing records. After 24 hours it is stale. An unknown import time stays
 unknown. The daily revision changes with the underlying records and their
 provenance. It is independent of the freshness clock.
 
+Recent days reads seven or fourteen consecutive calendar dates in the selected
+time zone under one owner lock. It uses the daily projection to keep source
+ranking and totals the same when a person opens a date. The period response
+includes comparable values, coverage, and revisions. Record-level details
+come from the selected daily context.
+
 ## Use Companion as a module example
 
 | Location                                                                       | Responsibility                                                                      |

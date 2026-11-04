@@ -9,9 +9,11 @@ import {
   companionDayViewSchema,
   companionSettingsSchema,
   dailyContextSchema,
+  dailyHistorySchema,
   mealDayViewSchema,
 } from "@contracts/index";
 import type {
+  DailyHistory,
   ApiError,
   AppleHealthBatch,
   AppleHealthConnectionChange,
@@ -32,6 +34,7 @@ import {
   getCompanionSettings,
   getCurrentAccount,
   getDailyContext,
+  getDailyHistory,
   getMealDay,
   syncAppleHealth,
 } from "../generated/dist/sdk.gen";
@@ -141,7 +144,16 @@ export const createCompanionClient = (
 
       checkCompanionError(result.error, result.response);
 
-      return dailyContextSchema.parse(result.data);
+      const context = dailyContextSchema.parse(result.data);
+
+      if (
+        context.date !== selection.date ||
+        context.timeZone !== selection.timeZone
+      ) {
+        throw new Error("Unexpected daily context selection");
+      }
+
+      return context;
     },
     async day(date: string, signal?: AbortSignal) {
       const result = await getCompanionDay({
@@ -154,6 +166,33 @@ export const createCompanionClient = (
       checkCompanionError(result.error, result.response);
 
       return companionDayViewSchema.parse(result.data);
+    },
+    async history(
+      selection: Pick<DailyHistory, "date" | "period" | "timeZone">,
+      signal?: AbortSignal
+    ) {
+      const { date, period, timeZone } = selection;
+
+      const result = await getDailyHistory({
+        client,
+        headers: { Cookie: await cookie() },
+        path: { date, period: period === 7 ? "7" : "14", timeZone },
+        signal: signal ?? null,
+      });
+
+      checkCompanionError(result.error, result.response);
+      const history = dailyHistorySchema.parse(result.data);
+
+      if (
+        history.date !== date ||
+        history.timeZone !== timeZone ||
+        history.period !== period ||
+        (history.state === "ready" && history.days.length !== period)
+      ) {
+        throw new Error("Unexpected recent-day period");
+      }
+
+      return history;
     },
     async meals(date: string, signal?: AbortSignal) {
       const result = await getMealDay({

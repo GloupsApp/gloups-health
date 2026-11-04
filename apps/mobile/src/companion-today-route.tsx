@@ -3,8 +3,14 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 
 import { useAccount } from "./account-context";
 import { AccountStatusScreen } from "./auth-route-screen";
-import { CompanionScreenFrame } from "./companion-screen-frame";
+import {
+  CompanionHeaderAction,
+  CompanionScreenFrame,
+} from "./companion-screen-frame";
+import { DailyHistoryScreen } from "./daily-history-screen";
+import type { HistoryPeriod } from "./daily-history-screen";
 import { localDay, sameDay } from "./day-selection";
+import type { DaySelection } from "./day-selection";
 import { createTodayAppleHealthStore } from "./today-apple-health-store";
 import { TodayScreen } from "./today-screen";
 
@@ -17,6 +23,12 @@ const Today = ({
 }) => {
   const [selection, setSelection] = useState(localDay);
 
+  const [historyThrough, setHistoryThrough] = useState<DaySelection | null>(
+    null
+  );
+
+  const [period, setPeriod] = useState<HistoryPeriod>(7);
+
   const health = useMemo(
     () => createTodayAppleHealthStore(accountId, onAuthenticationRequired),
     [accountId, onAuthenticationRequired]
@@ -27,11 +39,54 @@ const Today = ({
 
   useFocusEffect(
     useCallback(() => {
+      if (historyThrough !== null) {
+        return;
+      }
+
       void health.start({ date, timeZone });
 
       return health.retire;
-    }, [date, health, timeZone])
+    }, [date, health, historyThrough, timeZone])
   );
+
+  const selectDay = (next: DaySelection) => {
+    if (!sameDay(next, selection)) {
+      health.retire();
+      setSelection(next);
+    }
+  };
+
+  if (historyThrough !== null) {
+    const closeHistory = () => setHistoryThrough(null);
+
+    return (
+      <CompanionScreenFrame
+        key="history"
+        leading={
+          <CompanionHeaderAction
+            icon="back"
+            label="Back to daily view"
+            onPress={closeHistory}
+          />
+        }
+        testID="history-heading"
+        title="Recent days"
+        withinTabs
+      >
+        <DailyHistoryScreen
+          accountId={accountId}
+          onAuthenticationRequired={onAuthenticationRequired}
+          onPeriod={setPeriod}
+          onSelect={(next) => {
+            selectDay(next);
+            closeHistory();
+          }}
+          period={period}
+          through={historyThrough}
+        />
+      </CompanionScreenFrame>
+    );
+  }
 
   const sleep = state.sleep?.timeZone === timeZone ? state.sleep.view : null;
 
@@ -60,7 +115,12 @@ const Today = ({
   });
 
   return (
-    <CompanionScreenFrame testID="today-heading" title="Today" withinTabs>
+    <CompanionScreenFrame
+      key="day"
+      testID="today-heading"
+      title="Today"
+      withinTabs
+    >
       <TodayScreen
         accountId={accountId}
         appleHealth={{
@@ -69,12 +129,10 @@ const Today = ({
           workouts: card("workouts", daily),
         }}
         onAuthenticationRequired={onAuthenticationRequired}
-        onSelect={(next) => {
-          if (!sameDay(next, selection)) {
-            health.retire();
-            setSelection(next);
-          }
-        }}
+        onBrowseHistory={() =>
+          setHistoryThrough(localDay(new Date(), timeZone))
+        }
+        onSelect={selectDay}
         selection={selection}
       />
     </CompanionScreenFrame>
