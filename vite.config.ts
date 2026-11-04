@@ -4,12 +4,22 @@ import { defineConfig } from "vite-plus";
 import base from "./packages/gloups-shared/config/ultracite/base.ts";
 import fmt from "./packages/gloups-shared/config/ultracite/format.ts";
 
+// Keep the Mioum import in its upstream style.
+const importedPackages = [
+  "packages/gloups-mobile/**",
+  "packages/gloups-server/**",
+  "packages/gloups-shared/contracts/**",
+];
+
 export default defineConfig({
-  fmt,
+  fmt: {
+    ...fmt,
+    ignorePatterns: [...fmt.ignorePatterns, ...importedPackages],
+  },
   lint: {
     env: base.env,
     extends: [base],
-    ignorePatterns: base.ignorePatterns,
+    ignorePatterns: [...base.ignorePatterns, ...importedPackages],
     // Keep compiler checks in `bun run typecheck`.
     options: {
       ...base.options,
