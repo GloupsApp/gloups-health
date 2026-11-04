@@ -21,8 +21,8 @@ import { registerCoachRoutes } from '../coach/coach.routes';
 import type { CoachService } from '../coach/coach.service';
 import { registerDaysRoutes } from '../days/days.routes';
 import type { DaysService } from '../days/days.service';
-import { registerFavoritesRoutes } from '../favorites/favorites.routes';
-import type { FavoritesService } from '../favorites/favorites.service';
+import { favoritesApiLive } from '../../api/Layers/FavoritesApiLive';
+import { FavoritesRepositoryLive } from '../../persistence/Layers/FavoritesRepositoryLive';
 import { registerHealthRoutes } from '../health/health.routes';
 import type { HealthService } from '../health/health.service';
 import { registerIdeasRoutes } from '../ideas/ideas.routes';
@@ -55,7 +55,6 @@ export interface ApiServices {
   readonly catalogImages: CatalogImagesService;
   readonly coach: CoachService;
   readonly days: DaysService;
-  readonly favorites: FavoritesService;
   readonly health: HealthService;
   readonly ideas: IdeasService;
   readonly meals: MealsService;
@@ -75,8 +74,12 @@ export function apiRoutes(
   services: ApiServices,
   producerScope: Scope.Scope,
   throttleRequests: boolean,
-): Layer.Layer<never, never, HttpRouter.HttpRouter> {
-  const { registrar, routes } = routeRegistrar(services.auth, producerScope, throttleRequests);
+) {
+  const { registrar, routes, withAuthenticatedRequest } = routeRegistrar(
+    services.auth,
+    producerScope,
+    throttleRequests,
+  );
   registerAnalysisRoutes(registrar, services.analysis);
   registerAuthRoutes(registrar, services.auth);
   registerBatchRoutes(registrar, services.batch);
@@ -84,7 +87,6 @@ export function apiRoutes(
   registerCatalogRoutes(registrar, services.catalog, services.offlineCatalog, services.catalogImages);
   registerCoachRoutes(registrar, services.coach, services.quota);
   registerDaysRoutes(registrar, services.days);
-  registerFavoritesRoutes(registrar, services.favorites);
   registerHealthRoutes(registrar, services.health);
   registerIdeasRoutes(registrar, services.ideas);
   registerMealsRoutes(registrar, services.meals, services.photoStorage);
@@ -97,8 +99,9 @@ export function apiRoutes(
   registerShoppingRoutes(registrar, services.shopping);
   registerTipsRoutes(registrar, services.tips);
   registerWeekRoutes(registrar, services.week);
-  return Layer.merge(
+  return Layer.mergeAll(
     HttpRouter.addAll(routes),
+    favoritesApiLive(withAuthenticatedRequest).pipe(Layer.provide(FavoritesRepositoryLive)),
     HttpRouter.middleware(
       (handle) =>
         handle.pipe(

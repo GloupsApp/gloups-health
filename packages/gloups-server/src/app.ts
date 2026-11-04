@@ -16,7 +16,6 @@ import { CoachService } from './coach/coach.service';
 import { appConfig } from './config';
 import { DaysService } from './days/days.service';
 import { Database, databaseLayer } from './db/database';
-import { FavoritesService } from './favorites/favorites.service';
 import { HealthService } from './health/health.service';
 import { apiRoutes } from './http/routes';
 import { IdeasService } from './ideas/ideas.service';
@@ -74,7 +73,6 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               catalogImages,
               coach: new CoachService(db, agent, quota, analysis, progress, days, meals),
               days,
-              favorites: new FavoritesService(db),
               health: new HealthService(db),
               ideas: new IdeasService(agent, days, db, quota),
               meals,

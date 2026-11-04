@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { startTestApi, type TestApi } from './test-api';
 import { Effect } from 'effect';
-import { like } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
+import { brotliCompressSync } from 'node:zlib';
 import * as tables from '../src/db/schema';
 import request from 'supertest';
-import type { Estimation } from '@mioum/contracts';
+import { favoriteSchema, type Estimation } from '@mioum/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
 
@@ -145,7 +146,7 @@ describe('favorites', () => {
   });
 
   it('narrows the foods to what is being typed', async () => {
-    const foods = await request(app.url).get('/foods?q=con').set(auth()).expect(200);
+    const foods = await request(app.url).get('/foods?q=con&q=feta').set(auth()).expect(200);
 
     expect(foods.body.map((food: { name: string }) => food.name)).toEqual(['Concombre']);
   });
@@ -164,7 +165,11 @@ describe('favorites', () => {
     expect(retouched.body.items).toHaveLength(1);
     expect(retouched.body.totalKcal).toBe(105);
 
-    await request(app.url).patch(`/favorites/${pinned.id}`).set(auth()).send({}).expect(400);
+    await request(app.url).patch(`/favorites/${pinned.id}`).set(auth()).send({}).expect(400, {
+      statusCode: 400,
+      message: 'invalid_body',
+      error: 'Bad Request',
+    });
   });
 
   it('unpins, and refuses to unpin what belongs to someone else', async () => {
@@ -172,6 +177,13 @@ describe('favorites', () => {
 
     const favorites = await request(app.url).get('/favorites').set(auth());
     const target = favorites.body[0].id;
+
+    await request(app.url)
+      .post(`/favorites/${target}/used`)
+      .set({ Authorization: `Bearer ${other.body.accessToken}` })
+      .expect(404, { statusCode: 404, message: 'favorite_not_found', error: 'Not Found' });
+
+    await request(app.url).post(`/favorites/${target}/used`).set(auth()).expect(204, '');
 
     await request(app.url)
       .delete(`/favorites/${target}`)
@@ -182,5 +194,57 @@ describe('favorites', () => {
 
     const left = await request(app.url).get('/favorites').set(auth());
     expect(left.body.map((one: { id: string }) => one.id)).not.toContain(target);
+  });
+
+  it('requires authentication and accepts a Brotli JSON payload', async () => {
+    await request(app.url).post('/favorites').send({ mealId }).expect(401, {
+      statusCode: 401,
+      message: 'missing_access_token',
+      error: 'Unauthorized',
+    });
+
+    const response = await fetch(`${app.url}/favorites`, {
+      method: 'POST',
+      headers: { ...auth(), 'content-type': 'application/json', 'content-encoding': 'br' },
+      body: new Uint8Array(brotliCompressSync(JSON.stringify({ mealId, itemId }))),
+    });
+
+    expect(response.status).toBe(201);
+    expect(favoriteSchema.parse(await response.json()).sourceItemId).toBe(itemId);
+  });
+
+  it('applies legacy line defaults when reading snapshots and retouching them', async () => {
+    const pinned = await request(app.url).post('/favorites').set(auth()).send({ mealId, itemId }).expect(201);
+    const { id } = favoriteSchema.parse(pinned.body);
+    const line = { name: 'Feta', quantity: 40, unit: 'g', kcal: 105, proteinG: 5.6, carbG: 1.6, fatG: 8.5 };
+    const expected = { ...line, grams: null, hidden: false, fiberG: 0, alcoholG: 0 };
+
+    await Effect.runPromise(db.update(tables.favorite).set({ items: [line] }).where(eq(tables.favorite.id, id)));
+    const listed = await request(app.url).get('/favorites').set(auth()).expect(200);
+    const snapshot = listed.body.find((favorite: { id: string }) => favorite.id === id);
+    expect(snapshot.items).toEqual([expected]);
+
+    const updated = await request(app.url)
+      .patch(`/favorites/${id}`)
+      .set(auth())
+      .send({ items: [line] })
+      .expect(200);
+    expect(updated.body.items).toEqual([expected]);
+  });
+
+  it('keeps both changes when a title and the lines are edited concurrently', async () => {
+    const pinned = await request(app.url).post('/favorites').set(auth()).send({ mealId }).expect(201);
+    const { id, items } = favoriteSchema.parse(pinned.body);
+    const revised = items.slice(0, 1);
+    const title = 'Salade du soir';
+
+    await Promise.all([
+      request(app.url).patch(`/favorites/${id}`).set(auth()).send({ title }).expect(200),
+      request(app.url).patch(`/favorites/${id}`).set(auth()).send({ items: revised }).expect(200),
+    ]);
+
+    const listed = await request(app.url).get('/favorites').set(auth()).expect(200);
+    const favorite = favoriteSchema.array().parse(listed.body).find((snapshot) => snapshot.id === id);
+    expect(favorite).toMatchObject({ title, items: revised, totalKcal: 105 });
   });
 });

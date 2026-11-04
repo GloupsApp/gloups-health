@@ -6,7 +6,7 @@
     "build": "bun build ./src/main.ts --target=bun --packages=external --outdir=dist",
     "start": "bun ./src/main.ts",
     "start:dev": "bun --watch ./src/main.ts",
-    "lint": "effect-tsgo oxlint --config .oxlintrc.json --deny-warnings src test scripts eval drizzle.config.ts",
+    "lint": "effect-tsgo oxlint --config .oxlintrc.json --deny-warnings api core persistence src test scripts eval drizzle.config.ts",
     "typecheck": "tsc --project tsconfig.json",
     "test": "bun test ./src",
     "test:e2e": "bun test ./test",
