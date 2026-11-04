@@ -57,7 +57,7 @@ pending reset tokens. `POST /api/auth/methods/password` requires a recent,
 verified session and can add the first password. Reset applies to existing
 password credentials. Social-only accounts recover access through the
 original provider. Verification and reset links expire after an hour and
-are single use. Sends and failed redemptions are throttled.
+are single use. The API throttles link sends and failed redemptions.
 
 ## Configure email delivery
 

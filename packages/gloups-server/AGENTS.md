@@ -47,7 +47,7 @@ examples.
   `@SerializeOptions({ schema })` metadata. Keep the account output container
   check and the private readiness schema. Preserve `400 INVALID_REQUEST`
   for invalid input and sanitized `503 SERVICE_UNAVAILABLE` for invalid output.
-  Validate direct error responses with `apiErrorSchema`.
+  Check direct error responses against `apiErrorSchema`.
 - Share the HTTP setup between production and tests. Reject duplicate routes,
   apply security headers before middleware, keep `Cache-Control: no-store`,
   and enable HSTS and CSP request upgrades only in production.

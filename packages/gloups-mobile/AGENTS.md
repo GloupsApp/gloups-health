@@ -24,9 +24,9 @@ The Storybook catalog also runs on web.
   with `credentials: "omit"`. Check session retirement before and after
   decoding a response. Confirm local credential clearing even when remote
   sign-out fails.
-- Use the system browser for provider sign-in and linking. Validate the
-  unpredictable per-attempt callback and current session. Keep provider
-  secrets on the API.
+- Use the system browser for provider sign-in and linking. Verify the
+  unpredictable callback for each attempt and check the current session.
+  Keep provider secrets on the API.
 - Preserve the `verified`, `reset-password`, and `auth-complete/<attempt>`
   routes under `gloups-health://` on launch and while running. Let
   `+native-intent` hand warm provider callbacks to WebBrowser so Router

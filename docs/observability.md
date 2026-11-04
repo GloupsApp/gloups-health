@@ -81,13 +81,14 @@ new fields with the collector.
 
 Each request accumulates safe failure and dependency context and emits one
 final event on completion or disconnect. Failures and dependency outcomes
-outside a request use standalone events. Successful readiness logs are
-suppressed unless slow. Keep the bounded route and server-generated IDs.
+outside a request use standalone events. The API skips logs for successful
+readiness requests unless they run slowly. Keep the bounded route and
+server-generated IDs.
 
 | Setting                   | Default | Effect                                                                         |
 | ------------------------- | ------- | ------------------------------------------------------------------------------ |
 | `LOG_LEVEL`               | `log`   | Nest severity threshold. The default emits INFO and excludes debug and verbose |
-| `LOG_SUCCESS_SAMPLE_RATE` | `1`     | Fraction of successful fast requests to retain, from `0` to `1`                |
+| `LOG_SUCCESS_SAMPLE_RATE` | `1`     | Fraction of successful fast requests to log, from `0` to `1`                   |
 | `LOG_SLOW_REQUEST_MS`     | `1000`  | Positive latency threshold in milliseconds for bypassing success sampling      |
 
 HTTP 4xx and 5xx responses, recorded failures, dependency failures,
@@ -96,8 +97,8 @@ filtering still applies. Metrics and trace sampling run independently.
 
 ## Data boundaries
 
-- Keep identities, credentials, health values, bodies, raw URLs, headers,
-  arbitrary error text, and full stacks out of logs and traces. Retain only
+- Exclude identities, credentials, health values, bodies, raw URLs, headers,
+  arbitrary error text, and full stacks from logs and traces. Keep only
   the safe error category and first owned source location for unexpected
   failures. Trace export removes SQL text, parameters, and arbitrary span
   data. Raw PostgreSQL logs stay outside the collector.
@@ -127,15 +128,15 @@ Candidate objectives for representative beta traffic are 99.9% API
 availability over 30 days, 99% of eligible account API requests within one
 second, and 99% of supported account access attempts reaching the ready
 state. Also verify visibility of email delivery failures and end-to-end
-alert delivery. These are proposed targets.
+alert delivery.
 
 Exclude readiness, telemetry ingress, diagnostics, and scanner traffic
 from customer ratios. Separate expected invalid credentials, cancellations,
 and retired requests from unexpected failures. Show counts beside ratios.
-Zero traffic or missing series leaves the result unknown. Aggregate
-histogram buckets before computing a percentile.
+Zero traffic or missing series leaves the result unknown. Sum the counts
+for matching histogram buckets before computing a percentile.
 
-Prometheus retention is configured for 30 days with a 10 GB cap. Initial
+Prometheus keeps up to 30 days of data within a 10 GB cap. Initial
 retention is seven days for Loki, three days for Tempo, and fourteen days
 for crashes. Confirm actual coverage before using these windows. The
 public HTTPS probe still shares `srv1`'s physical failure domain. An
@@ -195,7 +196,7 @@ Before closing a rollout, use synthetic data to confirm:
 
 - A known request appears in metrics, logs, and traces with the right revision.
 - Email delivery failure is visible even when the reset request returns 200.
-- Malformed or excessive mobile batches are rejected and auth remains usable.
+- The API rejects malformed or excessive mobile batches and auth remains usable.
 - Collector downtime leaves auth usable and queues bounded.
 - A controlled alert and its recovery reach Telegram.
 - Exact-build JavaScript and native crash frames resolve on both platforms.

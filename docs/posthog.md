@@ -45,7 +45,7 @@ to [the package factory](../packages/gloups-shared/observability/mobile/posthog/
 
 The factory rebuilds the final queued envelope after SDK enrichment so
 the event UUID becomes the distinct ID. Its bounded in-memory queue
-flushes on the SDK lifecycle, and unsent events are lost on process exit.
+flushes on the SDK lifecycle. Process exit discards any unsent events.
 The transport omits cookies. Keep raw route parameters, device and session
 identifiers, screen content, and account data out of events. Replay,
 autocapture, flags, surveys, push, and error capture stay disabled.
@@ -61,8 +61,8 @@ autocapture, flags, surveys, push, and error capture stay disabled.
 | `MOBILE_EVENT`                                                | Accepted anonymous client report with platform, client release, event time, and optional `related_request_id` |
 | `$screen`                                                     | Anonymous mobile view with `$screen_name`, platform, release, and `analytics_source=react-native`             |
 
-Request failures and dependency outcomes can be recorded inside the
-final HTTP event. Include these events when investigating a failure.
+The final HTTP event can include request failures and dependency outcomes.
+Check these events when investigating a failure.
 PostHog excludes readiness and telemetry-ingress HTTP events. Use
 `environment=production` for production. Synthetic local events use
 `environment=test`. For mobile operation timing, filter

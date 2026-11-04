@@ -46,8 +46,8 @@ in Settings, and choose **Connect Apple Health** in Today.
 
 Add a known sleep interval within the previous seven days. The Sleep card
 shows the night, its Apple Health source, and when Gloups imported the
-records. In-bed and asleep intervals are counted separately. If several
-sources cover the same night, Gloups uses the one with the most recorded
+records. Gloups counts in-bed and asleep intervals separately. If more than one
+source covers the same night, Gloups uses the one with the most recorded
 sleep and does not add time from other sources. Missing measurements remain
 unavailable. Try the import again to verify that the totals do not change,
 and check that another synthetic Gloups account starts with no records.

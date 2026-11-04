@@ -10,8 +10,8 @@ ignored.
 
 - Use `@gloups/shared/contracts` for schemas and `@gloups/shared/contracts/client` for the
   client. Keep generator and SDK implementation paths private.
-- Validate every success and error response at the wrapper boundary,
-  including empty or 204 responses. Preserve request IDs for correlation.
+- Check every success and error response against its contract at the wrapper
+  boundary, including empty or 204 responses. Preserve request IDs for correlation.
 - Send the calling Expo client's session cookie with `credentials: "omit"`.
   Keep account and Companion retirement behavior in the consuming app.
 - Keep generated code in its own compiler project. Limit the

@@ -13,6 +13,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  prose:
+    name: Prose lint
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: vale-cli/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
+        with:
+          version: "3.26.0"
+          fail_level: none
+          vale_flags: --no-global
+
   verify:
     # Forks use GitHub-hosted runners. Infra also requires approval for every
     # external contributor: a fork can edit this workflow and its runs-on value.
