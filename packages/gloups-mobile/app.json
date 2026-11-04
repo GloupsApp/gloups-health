@@ -10,8 +10,8 @@
     "backgroundColor": "#FBF4EA",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.mioum.app",
-      "appleTeamId": "7FCQYGT54V",
+      "bundleIdentifier": "app.gloups.health",
+      "appleTeamId": "67D7J237CV",
       "infoPlist": {
         "NSCameraUsageDescription": "Mioum utilise l'appareil photo pour estimer tes repas.",
         "NSPhotoLibraryUsageDescription": "Mioum ouvre ta photothèque pour la photo de repas que tu choisis, et rien d'autre.",
