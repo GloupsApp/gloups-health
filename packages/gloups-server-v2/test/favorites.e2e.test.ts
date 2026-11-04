@@ -3,13 +3,13 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 
 import { PgClient } from "@effect/sql-pg";
 import { favoriteSchema, foodSuggestionSchema } from "@mioum/contracts";
-import { ConfigProvider, Effect, ManagedRuntime } from "effect";
+import { ConfigProvider, Effect, Layer, ManagedRuntime } from "effect";
 import { HttpServer } from "effect/http";
 import { OpenApi } from "effect/http-api";
 import jwt from "jsonwebtoken";
 
 import { AppApi } from "../api/Definitions/AppApi";
-import { serverLayer } from "../src/app";
+import { ServerLive } from "../src/app";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -22,13 +22,17 @@ if (!databaseUrl) {
 const secret = "synthetic-v2-test-secret";
 
 const runtime = ManagedRuntime.make(
-  serverLayer(
-    ConfigProvider.fromEnvRecord({
-      DATABASE_URL: databaseUrl,
-      HOST: "127.0.0.1",
-      JWT_SECRET: secret,
-      PORT: "0",
-    })
+  ServerLive.pipe(
+    Layer.provide(
+      ConfigProvider.layer(
+        ConfigProvider.fromEnvRecord({
+          DATABASE_URL: databaseUrl,
+          HOST: "127.0.0.1",
+          JWT_SECRET: secret,
+          PORT: "0",
+        })
+      )
+    )
   )
 );
 
