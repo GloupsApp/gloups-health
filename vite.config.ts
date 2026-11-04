@@ -1,7 +1,8 @@
-import fmt from "@gloups/ultracite-config/oxfmt";
-import base from "@gloups/ultracite-config/oxlint/base";
 import react from "ultracite/oxlint/react";
 import { defineConfig } from "vite-plus";
+
+import base from "./packages/gloups-shared/config/ultracite/base.ts";
+import fmt from "./packages/gloups-shared/config/ultracite/format.ts";
 
 export default defineConfig({
   fmt,
@@ -22,13 +23,16 @@ export default defineConfig({
         ...react,
         env: { browser: true, node: false },
         files: [
-          "apps/mobile/**",
-          "packages/observability/mobile/**",
-          "packages/ui/**",
+          "packages/gloups-mobile/**",
+          "packages/gloups-shared/observability/mobile/**",
+          "packages/gloups-ui/**",
         ],
       },
       {
-        files: ["apps/api/src/main.ts", "apps/api/src/**/*.module.ts"],
+        files: [
+          "packages/gloups-server/src/main.ts",
+          "packages/gloups-server/src/**/*.module.ts",
+        ],
         rules: {
           "typescript/no-extraneous-class": [
             "error",
@@ -37,7 +41,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["e2e/api/**/*.ts"],
+        files: ["packages/gloups-e2e/api/**/*.ts"],
         rules: {
           "eslint/no-await-in-loop": "off",
           "unicorn/no-await-expression-member": "off",
@@ -45,9 +49,6 @@ export default defineConfig({
       },
     ],
     settings: base.settings,
-  },
-  run: {
-    cache: { scripts: false, tasks: true },
   },
   staged: {
     "*": "vp check --fix --deny-warnings",

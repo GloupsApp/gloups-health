@@ -1,17 +1,20 @@
 {
   "compilerOptions": {
     "paths": {
-      "@api/*": ["./apps/api/src/*"],
-      "@api-test/*": ["./apps/api/test/*"],
-      "@accounts/*": ["./apps/api/src/modules/iam/accounts/*"],
-      "@authentication/*": ["./apps/api/src/modules/iam/authentication/*"],
-      "@iam/*": ["./apps/api/src/modules/iam/*"],
-      "@database/*": ["./apps/api/src/database/*"],
-      "@observability/*": ["./apps/api/src/modules/observability/*"],
-      "@contracts/*": ["./packages/contracts/src/*"],
-      "@tools/*": ["./tools/*"],
-      "@e2e/*": ["./e2e/*"],
-      "@companion/*": ["./apps/api/src/modules/companion/*"]
+      "@api/*": ["./packages/gloups-server/src/*"],
+      "@api-test/*": ["./packages/gloups-server/test/*"],
+      "@accounts/*": ["./packages/gloups-server/src/modules/iam/accounts/*"],
+      "@authentication/*": [
+        "./packages/gloups-server/src/modules/iam/authentication/*"
+      ],
+      "@iam/*": ["./packages/gloups-server/src/modules/iam/*"],
+      "@database/*": ["./packages/gloups-server/src/database/*"],
+      "@observability/*": [
+        "./packages/gloups-server/src/modules/observability/*"
+      ],
+      "@contracts/*": ["./packages/gloups-shared/contracts/src/*"],
+      "@e2e/*": ["./packages/gloups-e2e/*"],
+      "@companion/*": ["./packages/gloups-server/src/modules/companion/*"]
     }
   }
 }

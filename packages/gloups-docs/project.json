@@ -1,0 +1,10 @@
+{
+  "name": "gloups-docs",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "targets": {
+    "build": {
+      "cache": false
+    }
+  }
+}

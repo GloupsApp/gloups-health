@@ -1,0 +1,9 @@
+{
+  "extends": "../config/typescript/react-native-library.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "include": ["mobile/**/*.ts"],
+  "exclude": ["dist", "node_modules", "mobile/plugins", "mobile/scripts"]
+}

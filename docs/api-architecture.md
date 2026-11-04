@@ -6,12 +6,12 @@ inward, from Nest and infrastructure adapters toward business policy.
 
 ## Domain boundaries
 
-| Capability     | Owns                                                                     | Start in                                                     |
-| -------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Authentication | Better Auth integration, verified identity, linked sign-in methods       | [Authentication](../apps/api/src/modules/iam/authentication) |
-| Accounts       | The stable Gloups account binding used for data ownership                | [Accounts](../apps/api/src/modules/iam/accounts)             |
-| Companion      | Wellness focus, storage decisions, daily check-ins, and command receipts | [Companion](../apps/api/src/modules/companion)               |
-| Observability  | Request metrics, safe logs and traces, and mobile event ingress          | [Observability](../apps/api/src/modules/observability)       |
+| Capability     | Owns                                                                     | Start in                                                                   |
+| -------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Authentication | Better Auth integration, verified identity, linked sign-in methods       | [Authentication](../packages/gloups-server/src/modules/iam/authentication) |
+| Accounts       | The stable Gloups account binding used for data ownership                | [Accounts](../packages/gloups-server/src/modules/iam/accounts)             |
+| Companion      | Wellness focus, storage decisions, daily check-ins, and command receipts | [Companion](../packages/gloups-server/src/modules/companion)               |
+| Observability  | Request metrics, safe logs and traces, and mobile event ingress          | [Observability](../packages/gloups-server/src/modules/observability)       |
 
 Authentication and Accounts share the identity and access context. Accounts
 consumes the owned `IdentitySessions` contract. `BetterAuthSessions` translates
@@ -42,7 +42,7 @@ check-ins. A separate removal command remains available while storage is off.
 For a daily check-in, `observedAt` records when the ratings describe how the
 person felt, and `recordedAt` records when Gloups first saved the check-in.
 
-Companion's [domain folder](../apps/api/src/modules/companion/domain) groups
+Companion's [domain folder](../packages/gloups-server/src/modules/companion/domain) groups
 business rules and values. The HTTP adapter validates the command shape and
 constructs `CheckInObservationTime` before dispatch. The domain factory checks
 that the instant falls on the selected date in the original time zone. The
@@ -52,19 +52,19 @@ day.
 
 ## Use Companion as a module example
 
-| Location                                                                       | Responsibility                                                                      |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| [`http/`](../apps/api/src/modules/companion/http)                              | Admit the account, parse requests, dispatch typed messages, and serialize responses |
-| [`application/`](../apps/api/src/modules/companion/application)                | Run commands and queries through Nest handlers that use owned ports                 |
-| [`domain/`](../apps/api/src/modules/companion/domain)                          | Check observation time, revisions, storage permission, and visibility               |
-| [`persistence/`](../apps/api/src/modules/companion/persistence)                | Map rows and run owner-scoped transactions in PostgreSQL                            |
-| [`companion.module.ts`](../apps/api/src/modules/companion/companion.module.ts) | Register handlers and bind the reader and writer ports to one repository            |
+| Location                                                                                     | Responsibility                                                                      |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [`http/`](../packages/gloups-server/src/modules/companion/http)                              | Admit the account, parse requests, dispatch typed messages, and serialize responses |
+| [`application/`](../packages/gloups-server/src/modules/companion/application)                | Run commands and queries through Nest handlers that use owned ports                 |
+| [`domain/`](../packages/gloups-server/src/modules/companion/domain)                          | Check observation time, revisions, storage permission, and visibility               |
+| [`persistence/`](../packages/gloups-server/src/modules/companion/persistence)                | Map rows and run owner-scoped transactions in PostgreSQL                            |
+| [`companion.module.ts`](../packages/gloups-server/src/modules/companion/companion.module.ts) | Register handlers and bind the reader and writer ports to one repository            |
 
 The HTTP adapter separates the client-supplied `requestId` from the business
 payload with `CommandRequest<Payload>`. The controller adds the admitted owner
 and dispatches a typed Nest command. The request ID identifies a logical
 command across retries. The server assigns a separate ID to each HTTP request
-for tracing. See the [command envelope](../apps/api/src/application/command-request.ts),
+for tracing. See the [command envelope](../packages/gloups-server/src/application/command-request.ts),
 [Domain-Driven Hexagon's command base](https://github.com/Sairyss/domain-driven-hexagon/blob/master/src/libs/ddd/command.base.ts),
 and [Nest CQRS](https://docs.nestjs.com/recipes/cqrs).
 
@@ -73,8 +73,8 @@ The handler computes the digest from the payload, then calls
 the receipt and saves a new one after the mutation succeeds. A feature using
 the executor supplies a transaction that serializes access to the receipt key,
 its own payload digest, and its replay and conflict behavior. See the
-[executor](../apps/api/src/application/execute-idempotent-command.ts) and the
-[Companion handler](../apps/api/src/modules/companion/application/commands/apply-companion.handler.ts).
+[executor](../packages/gloups-server/src/application/execute-idempotent-command.ts) and the
+[Companion handler](../packages/gloups-server/src/modules/companion/application/commands/apply-companion.handler.ts).
 
 Companion stores the applied revision and enough information to look up the
 affected state. Submission, replay, and receipt lookup use the same projection.
@@ -133,16 +133,12 @@ Invalid server output returns a sanitized `503 SERVICE_UNAVAILABLE`.
 Better Auth's middleware owns its HTTP protocol. The public `/healthz`
 route uses a private response schema.
 
-The [contracts workspace](../packages/contracts/AGENTS.md) owns shared Zod
+The [contracts workspace](../packages/gloups-shared/contracts/AGENTS.md) owns shared Zod
 schemas and generates the OpenAPI document and SDK. Its feature clients
 validate success and error responses, including empty results.
 
-## How the repository checks boundaries
+## Run the API checks
 
-[The architecture policy](../tools/architecture-policy.ts) assigns each
-source file a feature and a role, including allowed imports and exports.
-`bun run check:boundaries` checks inward dependencies, public contracts,
-read-only query dependencies, and acyclic imports and Nest modules.
 `bun run test:cqrs` exercises compiled Nest buses. `bun run test:api`
 exercises admission, identity isolation, and persistence with disposable
-PostgreSQL. See the [API change guide](../apps/api/AGENTS.md).
+PostgreSQL. See the [API change guide](../packages/gloups-server/AGENTS.md).

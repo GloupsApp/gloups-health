@@ -1,0 +1,9 @@
+{
+  "extends": "../gloups-shared/config/typescript/expo.json",
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "compilerOptions": {
+    "paths": {
+      "@mobile/*": ["./src/*"]
+    }
+  }
+}

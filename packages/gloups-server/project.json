@@ -1,0 +1,32 @@
+{
+  "name": "gloups-server",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "targets": {
+    "build": {
+      "outputs": [
+        "{projectRoot}/dist",
+        "!{projectRoot}/dist/tests",
+        "!{projectRoot}/dist/openapi.json"
+      ]
+    },
+    "build:tests": {
+      "dependsOn": ["^build"]
+    },
+    "test:admission": {
+      "dependsOn": ["build:tests"]
+    },
+    "test:http": {
+      "dependsOn": ["build:tests"]
+    },
+    "test:cqrs": {
+      "dependsOn": ["build:tests"]
+    },
+    "test:observability": {
+      "dependsOn": ["build:tests"]
+    },
+    "dev": {
+      "dependsOn": ["build"]
+    }
+  }
+}

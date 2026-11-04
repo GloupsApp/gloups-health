@@ -12,12 +12,11 @@ test-output/
 *.ipa
 __pycache__/
 *.py[cod]
-apps/mobile/ios/
-apps/mobile/android/
-apps/mobile/.rnstorybook/storybook.requires.ts
-apps/mobile/sentry.options.json
-apps/mobile/observability-artifacts/
-apps/mobile/observability-artifacts/
+packages/gloups-mobile/ios/
+packages/gloups-mobile/android/
+packages/gloups-mobile/.rnstorybook/storybook.requires.ts
+packages/gloups-mobile/sentry.options.json
+packages/gloups-mobile/observability-artifacts/
 
 # Runtime logs and tool caches
 *.log
@@ -60,4 +59,4 @@ Thumbs.db
 *.mobileprovision
 credentials.json
 google-service-account*.json
-apps/api/data/
+packages/gloups-server/data/

@@ -11,7 +11,7 @@
 **/*.key
 **/*.p8
 **/*.p12
-apps/mobile/ios
-apps/mobile/android
+packages/gloups-mobile/ios
+packages/gloups-mobile/android
 .local
 out

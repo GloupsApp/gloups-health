@@ -1,17 +1,13 @@
-# Shared packages
+# Packages
 
 Use public workspace exports and declare consumers with `workspace:*`.
 Keep app-specific state, aliases, output paths, and framework exceptions in
 the consuming workspace.
 
-| Package                                   | Guide                                     |
-| ----------------------------------------- | ----------------------------------------- |
-| Contracts and generated SDK               | [Contracts](contracts/AGENTS.md)          |
-| Expo UI and theme tokens                  | [UI](ui/AGENTS.md)                        |
-| Telemetry, crash privacy, release tooling | [Observability](observability/AGENTS.md)  |
-| Strict compiler presets                   | [TypeScript](typescript-config/README.md) |
-| Lint and format profiles                  | [Ultracite](ultracite-config/README.md)   |
+| Package                                   | Guide                                                  |
+| ----------------------------------------- | ------------------------------------------------------ |
+| Contracts and generated SDK               | [Contracts](gloups-shared/contracts/AGENTS.md)         |
+| Expo UI and theme tokens                  | [UI](gloups-ui/AGENTS.md)                              |
+| Telemetry, crash privacy, release tooling | [Observability](gloups-shared/observability/AGENTS.md) |
 
-When changing a compiler or lint preset, preserve the strict baseline and
-run affected consumer builds and tests along with the root checks. Add a
-[Changeset](../.changeset/README.md) for a meaningful package change.
+Add a [Changeset](../.changeset/README.md) for a meaningful package change.

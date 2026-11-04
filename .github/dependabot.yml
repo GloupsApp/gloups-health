@@ -68,7 +68,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: docker
-    directory: /apps/api
+    directory: /packages/gloups-server
     schedule:
       interval: daily
       time: "09:30"
@@ -86,7 +86,7 @@ updates:
 
   # Dockerfile and Compose files use separate Dependabot ecosystems.
   - package-ecosystem: docker-compose
-    directory: /apps/api
+    directory: /packages/gloups-server
     schedule:
       interval: daily
       time: "09:30"

@@ -1,5 +1,0 @@
-{
-  "extends": "@gloups/typescript-config/node.json",
-  "include": ["*.ts"],
-  "exclude": ["vite.config.ts"]
-}
