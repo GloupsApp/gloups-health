@@ -79,3 +79,6 @@ jobs:
       - run: bun run ui:test:web
       - run: bun run --filter @gloups/mobile test
       - run: bun run --filter @gloups/mobile bundle
+        env:
+          # Runners share this host, and another runner owns /tmp/metro-cache.
+          TMPDIR: ${{ runner.temp }}
