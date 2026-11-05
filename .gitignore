@@ -60,3 +60,6 @@ Thumbs.db
 credentials.json
 google-service-account*.json
 packages/gloups-server/data/
+
+# Eval photos are downloaded on demand.
+packages/gloups-server/eval/photos/

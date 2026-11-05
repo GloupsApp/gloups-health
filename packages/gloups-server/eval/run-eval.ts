@@ -1,20 +1,22 @@
 /**
- * Scores the estimation prompt against the reference dataset.
+ * Scores the estimation prompt against the reference dataset, on the same path
+ * a typed meal takes in production, minus the person's own habits and corrections.
  *
  * Every run spends real money, so it is never part of the CI suite:
- *   pnpm --filter @mioum/api eval
+ *   bun run --filter @mioum/api eval
  *
  * The headline number is the mean absolute percentage error on calories. The
  * spec's exit criterion for batch two is under 20 percent.
  */
 import { readFile } from 'node:fs/promises';
-import { Console, Effect } from 'effect';
+import { Console, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
-import { agentConfig } from '../src/config';
+import { openCodeConfig } from '../src/config';
 import { estimationSchema, totalsFromEstimation } from '@mioum/contracts';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../src/analysis/prompt';
+import { CIQUAL_TOOL, ground } from '../src/analysis/ciqual';
 import { estimationJsonSchema } from '../src/analysis/schema';
-import { AgentService } from '../src/ai/agent.service';
+import { makeOpenCodeAgent, type OpenCodeAgent } from '../src/ai/opencode-agent';
 import { localMoment } from '../src/analysis/clock';
 
 interface EvalCase {
@@ -27,10 +29,10 @@ interface EvalCase {
   fatG: number;
 }
 
-const scoreCase = Effect.fnUntraced(function* (agent: AgentService, testCase: EvalCase) {
+const scoreCase = Effect.fnUntraced(function* (agent: OpenCodeAgent, testCase: EvalCase) {
   const eatenAt = new Date(2026, 8, 10, testCase.hour, 0, 0);
 
-  const answer = yield* agent.run<unknown>({
+  const asked = agent.run<unknown>({
     system: ESTIMATION_SYSTEM_PROMPT,
     effort: 'low',
     text: buildEstimationMessage({
@@ -41,14 +43,22 @@ const scoreCase = Effect.fnUntraced(function* (agent: AgentService, testCase: Ev
       portions: '',
     }),
     schema: estimationJsonSchema(),
+    tools: [CIQUAL_TOOL],
   });
-
-  const parsed = estimationSchema.safeParse(answer.parsed);
-  if (!parsed.success) {
-    return { id: testCase.id, failed: true as const };
+  // A refused call counts against the model, and the rest of the set still runs.
+  const answer = yield* Effect.result(asked);
+  if (Result.isFailure(answer)) {
+    return { id: testCase.id, failed: true as const, reason: 'provider error' };
   }
 
-  const totals = totalsFromEstimation(parsed.data);
+  if (answer.success.parsed === null) return { id: testCase.id, failed: true as const, reason: 'no json' };
+  const parsed = estimationSchema.safeParse(answer.success.parsed);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { id: testCase.id, failed: true as const, reason: `schema ${issue?.path.join('.')}` };
+  }
+
+  const totals = totalsFromEstimation(ground(parsed.data));
   const error = (actual: number, expected: number) =>
     expected === 0 ? 0 : Math.abs(actual - expected) / expected;
 
@@ -61,7 +71,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: AgentService, testCase: Ev
     proteinError: error(totals.proteinG, testCase.proteinG),
     carbError: error(totals.carbG, testCase.carbG),
     fatError: error(totals.fatG, testCase.fatG),
-    model: answer.model,
+    model: answer.success.model,
   };
 });
 
@@ -70,15 +80,14 @@ const main = Effect.gen(function* () {
     async () =>
       JSON.parse(await readFile(resolve(__dirname, 'dataset.json'), 'utf8')) as { cases: EvalCase[] },
   );
-  const config = yield* agentConfig;
-  const agent = yield* AgentService.make(config);
+  const agent = makeOpenCodeAgent(yield* openCodeConfig);
   const results = [];
 
   for (const testCase of dataset.cases) {
     const result = yield* scoreCase(agent, testCase);
     results.push(result);
     if (result.failed) {
-      yield* Console.log(`${result.id.padEnd(20)} UNPARSEABLE`);
+      yield* Console.log(`${result.id.padEnd(20)} FAILED ${result.reason}`);
       continue;
     }
     yield* Console.log(
