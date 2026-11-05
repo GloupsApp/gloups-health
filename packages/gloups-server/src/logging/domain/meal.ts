@@ -1,0 +1,292 @@
+import {
+  itemAlternativeSchema,
+  mealTypeForHour,
+  type Estimation,
+  type FavoriteLine,
+  type ItemAlternative,
+  type MealType,
+} from '@mioum/contracts';
+
+/** Enough to see a habit without dragging the whole journal in. */
+export const FREQUENT_LOOKBACK = 120;
+/** How far back to look for the hour this person keeps for a given meal. */
+export const LEARN_FROM = 30;
+
+/** Where a named meal lands when nothing is known about this person's hours. */
+const DEFAULT_MINUTES: Record<string, number> = {
+  breakfast: 8 * 60 + 30,
+  lunch: 12 * 60 + 30,
+  dinner: 19 * 60 + 30,
+};
+
+export interface MacroLine {
+  /** Under the counting floor the line is shown but never summed. */
+  confidence: number;
+  kcal: number;
+  proteinG: number;
+  carbG: number;
+  fatG: number;
+  fiberG: number;
+  alcoholG: number;
+}
+
+export interface FrequentMeal {
+  /** The most recent instance, the one a repeat copies. */
+  id: string;
+  title: string;
+  totalKcal: number;
+  times: number;
+}
+
+export function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/** What this person eats again and again, from their recent meals, newest first. */
+export function frequentMeals(
+  recent: readonly { id: string; title: string; totalKcal: number }[],
+  limit: number,
+): FrequentMeal[] {
+  const byTitle = new Map<string, FrequentMeal>();
+  for (const meal of recent) {
+    const key = meal.title.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const seen = byTitle.get(key);
+    // Newest first, so the first one carries the id worth repeating.
+    if (seen === undefined) {
+      byTitle.set(key, { id: meal.id, title: meal.title, totalKcal: meal.totalKcal, times: 1 });
+    } else {
+      seen.times += 1;
+    }
+  }
+
+  return [...byTitle.values()]
+    .filter((meal) => meal.times > 1)
+    .sort((a, b) => b.times - a.times)
+    .slice(0, limit);
+}
+
+/**
+ * A meal is the sum of the lines it can name. The range keeps the width it
+ * had: editing a line changes how much was eaten, not how sure the estimate
+ * was.
+ */
+export function totalsFor(
+  meal: { totalKcal: number; kcalLow: number; kcalHigh: number },
+  all: readonly MacroLine[],
+): {
+  totalKcal: number;
+  kcalLow: number;
+  kcalHigh: number;
+  proteinG: number;
+  carbG: number;
+  fatG: number;
+  fiberG: number;
+  alcoholG: number;
+} {
+  const sum = (pick: (line: MacroLine) => number) => all.reduce((total, line) => total + pick(line), 0);
+
+  const totalKcal = Math.round(sum((line) => line.kcal));
+  const ratio = meal.totalKcal === 0 ? 1 : totalKcal / meal.totalKcal;
+
+  return {
+    totalKcal,
+    kcalLow: Math.round(meal.kcalLow * ratio),
+    kcalHigh: Math.round(meal.kcalHigh * ratio),
+    proteinG: round1(sum((line) => line.proteinG)),
+    carbG: round1(sum((line) => line.carbG)),
+    fatG: round1(sum((line) => line.fatG)),
+    fiberG: round1(sum((line) => line.fiberG)),
+    alcoholG: round1(sum((line) => line.alcoholG)),
+  };
+}
+
+/** The values are declared rather than guessed, so the meal carries no range. */
+export function declaredTotals(items: readonly FavoriteLine[]) {
+  const totalKcal = Math.round(items.reduce((total, item) => total + item.kcal, 0));
+  return {
+    totalKcal,
+    kcalLow: totalKcal,
+    kcalHigh: totalKcal,
+    proteinG: round1(items.reduce((total, item) => total + item.proteinG, 0)),
+    carbG: round1(items.reduce((total, item) => total + item.carbG, 0)),
+    fatG: round1(items.reduce((total, item) => total + item.fatG, 0)),
+    fiberG: round1(items.reduce((total, item) => total + item.fiberG, 0)),
+    alcoholG: round1(items.reduce((total, item) => total + item.alcoholG, 0)),
+  };
+}
+
+interface Measured {
+  quantity: number;
+  unit: string;
+  grams: number | null;
+  kcal: number;
+  proteinG: number;
+  carbG: number;
+  fatG: number;
+  fiberG: number;
+  alcoholG: number;
+}
+
+/**
+ * A different unit says the same portion in other words (30 g of chocolate is
+ * 3 squares), so the values stay put; the same unit means more or less of it,
+ * and everything scales.
+ */
+export function resizedLine(item: Measured, quantity: number, unit: string | undefined) {
+  const factor = unit !== undefined && unit !== item.unit ? 1 : quantity / item.quantity;
+  return {
+    factor,
+    scaled: {
+      quantity,
+      unit: unit ?? item.unit,
+      grams: item.grams === null ? null : round1(item.grams * factor),
+      kcal: Math.round(item.kcal * factor),
+      proteinG: round1(item.proteinG * factor),
+      carbG: round1(item.carbG * factor),
+      fatG: round1(item.fatG * factor),
+      fiberG: round1(item.fiberG * factor),
+      alcoholG: round1(item.alcoholG * factor),
+    },
+  };
+}
+
+/** The reference was wrong: the figures move, the portion as named does not. */
+export function rescaledLine<T extends Omit<Measured, 'quantity' | 'unit' | 'grams'>>(item: T, factor: number): T {
+  return {
+    ...item,
+    kcal: Math.round(item.kcal * factor),
+    proteinG: round1(item.proteinG * factor),
+    carbG: round1(item.carbG * factor),
+    fatG: round1(item.fatG * factor),
+    fiberG: round1(item.fiberG * factor),
+    alcoholG: round1(item.alcoholG * factor),
+  };
+}
+
+/** Less of it was eaten: the portion moves with the figures. */
+export function servedLine<T extends Omit<Measured, 'unit'>>(item: T, factor: number): T {
+  return {
+    ...rescaledLine(item, factor),
+    quantity: round1(item.quantity * factor),
+    grams: item.grams === null ? null : round1(item.grams * factor),
+  };
+}
+
+/** Written by an older analysis, or by a schema since changed: treat as none. */
+export function readAlternatives(value: unknown): ItemAlternative[] {
+  const parsed = itemAlternativeSchema.array().safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
+
+/** The line it replaces becomes the way back, so the choice stays reversible. */
+export function swappedAlternatives(
+  item: Pick<MacroLine, 'kcal' | 'proteinG' | 'carbG' | 'fatG' | 'fiberG' | 'alcoholG'> & { name: string },
+  alternatives: readonly ItemAlternative[],
+  chosen: string,
+): ItemAlternative[] {
+  const wasHere = {
+    name: item.name,
+    kcal: item.kcal,
+    proteinG: item.proteinG,
+    carbG: item.carbG,
+    fatG: item.fatG,
+    fiberG: item.fiberG,
+    alcoholG: item.alcoholG,
+  };
+  return [...alternatives.filter((one) => one.name !== chosen), wasHere];
+}
+
+export function swapCorrection(was: string, is: string): string {
+  return `Ce qui ressemblait à « ${was} » était en fait « ${is} ».`;
+}
+
+export function removalCorrection(name: string): string {
+  return `Il n'y avait pas de « ${name} », ne le compte pas.`;
+}
+
+interface StoredItem {
+  name: string;
+  quantity: number;
+  unit: string;
+  grams: number | null;
+  hidden: boolean;
+  kcal: number;
+  proteinG: number;
+  carbG: number;
+  fatG: number;
+  fiberG: number;
+  alcoholG: number;
+  alternatives: unknown;
+  confidence: number;
+  position: number;
+}
+
+/** The meal as the model wrote it, for the model to correct. */
+export function toEstimation(meal: {
+  title: string;
+  mealType: string;
+  items: readonly StoredItem[];
+}): Estimation {
+  const items = meal.items
+    .slice()
+    .sort((a, b) => a.position - b.position)
+    .map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      unit: item.unit,
+      grams: item.grams ?? 0,
+      ciqualCode: null,
+      hidden: item.hidden,
+      kcal: item.kcal,
+      proteinG: item.proteinG,
+      carbG: item.carbG,
+      fatG: item.fatG,
+      fiberG: item.fiberG,
+      alcoholG: item.alcoholG,
+      alternatives: readAlternatives(item.alternatives),
+      confidence: item.confidence,
+    }));
+
+  return {
+    title: meal.title,
+    mealType: meal.mealType.toLowerCase() as Estimation['mealType'],
+    items,
+    uncertainty: 0.15,
+    notFood: false,
+    scale: '',
+  };
+}
+
+function atMinutes(day: Date, minutes: number): Date {
+  const placed = new Date(day);
+  placed.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  return placed;
+}
+
+function median(values: number[]): number {
+  const sorted = values.slice().sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+export function dayStartOf(loggedAt: Date): Date {
+  return atMinutes(loggedAt, 0);
+}
+
+/** The clock agrees with the moment, so it was eaten about now. */
+export function clockAgrees(mealType: MealType, loggedAt: Date): boolean {
+  return mealTypeForHour(loggedAt.getHours()) === mealType;
+}
+
+/**
+ * The hour this person usually keeps for the meal, or a sensible one. Only
+ * ever earlier: nothing gets moved into the future.
+ */
+export function usualPlace(mealType: MealType, loggedAt: Date, before: readonly Date[]): Date {
+  const minutes =
+    before.length >= 3
+      ? median(before.map((eatenAt) => eatenAt.getHours() * 60 + eatenAt.getMinutes()))
+      : DEFAULT_MINUTES[mealType];
+
+  const placed = atMinutes(loggedAt, minutes);
+  return placed < loggedAt ? placed : loggedAt;
+}
