@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "Gloups",
-    "slug": "mioum",
-    "scheme": "mioum",
+    "slug": "gloups",
+    "scheme": "gloups",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

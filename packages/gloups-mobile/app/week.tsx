@@ -32,7 +32,7 @@ const MEAL_MS = 8_000;
 /** What a session can fill: a breakfast is never boxed. */
 const BOX_MOMENTS: MealType[] = ['lunch', 'dinner', 'snack'];
 /** The way the week was last cooked, kept on the phone so it opens the same next time. */
-const CHOICES_KEY = 'mioum.weekChoices';
+const CHOICES_KEY = 'gloups.weekChoices';
 
 const MODES: { key: 'daily' | 'batch' | 'mixed'; label: string; detail: string; icon: IconName }[] = [
   { key: 'daily', label: 'Au jour le jour', detail: 'Un plat par repas', icon: 'forkKnife' },

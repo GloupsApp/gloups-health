@@ -8,9 +8,9 @@ import { remindersBlocked, setReminders, syncReminders } from '@/notify/reminder
 import { todayKey, useDayStore } from '@/store/day';
 import { useShoppingStore } from '@/store/shopping';
 
-const OFFERED_KEY = 'mioum.reminders.offered';
+const OFFERED_KEY = 'gloups.reminders.offered';
 /** The reminders' own setting: anyone who already chose in Réglages is not asked here. */
-const SETTING_KEY = 'mioum.reminders';
+const SETTING_KEY = 'gloups.reminders';
 
 /**
  * Reminders offered once, after the first meal, in the person's words before

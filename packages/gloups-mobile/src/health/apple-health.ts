@@ -65,7 +65,7 @@ async function sumByDay(
 }
 
 /** The metadata key each sample carries, so a meal can find its own samples again. */
-const MEAL_KEY = 'fr.arouillard.mioum.meal';
+const MEAL_KEY = 'app.gloups.health.meal';
 
 async function forgetMeal(mealId: string): Promise<void> {
   for (const identifier of WRITE) {

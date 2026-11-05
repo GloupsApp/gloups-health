@@ -23,9 +23,9 @@ const WEIGHT_BACKFILL_DAYS = 730;
 
 const EMPTY: Omit<SyncOutcome, 'status'> = { daysWritten: 0, weightsWritten: 0 };
 
-const CONNECTED_KEY = 'mioum.health.connected';
+const CONNECTED_KEY = 'gloups.health.connected';
 /** Written by every sync that read something, before connecting was remembered. */
-const LAST_SYNC_KEY = 'mioum.health.lastSync';
+const LAST_SYNC_KEY = 'gloups.health.lastSync';
 
 /**
  * Shows the Health sheet, from a tap that asked for it (onboarding, settings),

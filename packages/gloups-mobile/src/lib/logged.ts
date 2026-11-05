@@ -15,7 +15,7 @@ const INTO: Record<MealType, string> = {
 };
 
 /** Set once the person has been told a meal's moment is read from its content. */
-const MOMENT_EXPLAINED_KEY = 'mioum.momentExplained';
+const MOMENT_EXPLAINED_KEY = 'gloups.momentExplained';
 
 /**
  * Says what became of a meal logged without a model, once its screen is gone:

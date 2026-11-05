@@ -52,7 +52,7 @@ const LAP = { light: '#1F9E45', dark: '#A6F0B8' };
 /** Past this, the movement shown is an old reading and says so. */
 const STALE_MS = 60 * 60 * 1000;
 /** The day the usual one was passed and celebrated, so it is celebrated once. */
-const CELEBRATED_KEY = 'mioum.ring.celebrated';
+const CELEBRATED_KEY = 'gloups.ring.celebrated';
 
 /** One tap each, and the strip is gone until tomorrow evening. */
 const HUNGER: { level: HungerLevel; label: string; colour: keyof Theme['color'] }[] = [

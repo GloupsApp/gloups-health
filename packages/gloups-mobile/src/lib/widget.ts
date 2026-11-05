@@ -3,7 +3,7 @@ import type { DaySummary } from '@gloups/contracts';
 
 /** Shared with the widget target, see targets/widget. */
 const APP_GROUP = 'group.app.gloups.health';
-const KIND = 'MioumWidget';
+const KIND = 'GloupsWidget';
 
 /** What the widget holds, so an unchanged day costs neither a write nor a redraw. */
 let shared: string | null = null;

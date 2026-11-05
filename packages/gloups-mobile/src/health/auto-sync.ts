@@ -4,9 +4,9 @@ import { getHealthBridge } from './bridge';
 import { readPreferences } from './preferences';
 import { healthConnected, pullFromHealth, type SyncOutcome } from './sync';
 
-const LAST_SYNC_KEY = 'mioum.health.lastSync';
+const LAST_SYNC_KEY = 'gloups.health.lastSync';
 /** Set once the scale's past has been read, whenever the app was installed. */
-const WEIGHTS_BACKFILLED_KEY = 'mioum.health.weightsBackfilled';
+const WEIGHTS_BACKFILLED_KEY = 'gloups.health.weightsBackfilled';
 
 /** Reading HealthKit costs battery, so a foreground return does not re-read. */
 const QUIET_PERIOD_MS = 5 * 60 * 1000;

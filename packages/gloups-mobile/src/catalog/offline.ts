@@ -28,8 +28,8 @@ export interface OfflineState {
   products: number;
 }
 
-const VERSION_KEY = 'mioum.catalog.version';
-const PRODUCTS_KEY = 'mioum.catalog.products';
+const VERSION_KEY = 'gloups.catalog.version';
+const PRODUCTS_KEY = 'gloups.catalog.products';
 const DATABASE = 'catalog-fr.db';
 
 interface Row {

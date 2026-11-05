@@ -1,4 +1,4 @@
-const store: Record<string, string> = { 'mioum.accessToken': 'stale', 'mioum.refreshToken': 'r1' };
+const store: Record<string, string> = { 'gloups.accessToken': 'stale', 'gloups.refreshToken': 'r1' };
 let rotations = 0;
 
 jest.mock('expo-secure-store', () => ({
@@ -25,8 +25,8 @@ import { apiFetch } from './client';
 describe('renewing an expired session under concurrency', () => {
   beforeEach(() => {
     rotations = 0;
-    store['mioum.accessToken'] = 'stale';
-    store['mioum.refreshToken'] = 'r1';
+    store['gloups.accessToken'] = 'stale';
+    store['gloups.refreshToken'] = 'r1';
 
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -57,6 +57,6 @@ describe('renewing an expired session under concurrency', () => {
 
     expect(answers.every((answer) => answer.ok)).toBe(true);
     expect(rotations).toBe(1);
-    expect(store['mioum.refreshToken']).toBe('r2');
+    expect(store['gloups.refreshToken']).toBe('r2');
   });
 });

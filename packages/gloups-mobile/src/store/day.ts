@@ -50,7 +50,7 @@ interface DayState {
 }
 
 /** Today's last answer, so a cold start draws the day before the network speaks. */
-const CACHE_KEY = 'mioum.day';
+const CACHE_KEY = 'gloups.day';
 
 /** Bumped by every load and every local change; only the newest read may write. */
 let latestRead = 0;
