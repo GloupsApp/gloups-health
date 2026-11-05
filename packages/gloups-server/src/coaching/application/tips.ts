@@ -1,4 +1,4 @@
-import { dayKey, type Meal, type MealTip, type TipAction } from '@mioum/contracts';
+import { dayKey, type Meal, type MealTip, type TipAction } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer, Schema } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { InvalidTipAction, tipsWorthShowing } from '../domain/tips';

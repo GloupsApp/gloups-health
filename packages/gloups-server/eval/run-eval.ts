@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { Console, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
 import { openCodeConfig } from '../src/config';
-import { estimationSchema, totalsFromEstimation } from '@mioum/contracts';
+import { estimationSchema, totalsFromEstimation } from '@gloups/contracts';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../src/logging/infrastructure/analysis/prompt';
 import { CIQUAL_TOOL, ground } from '../src/logging/infrastructure/analysis/ciqual';
 import { estimationJsonSchema } from '../src/logging/infrastructure/analysis/schema';

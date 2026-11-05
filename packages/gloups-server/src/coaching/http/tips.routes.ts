@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { BadRequestException, NotFoundException } from '../../http/errors';
-import { tipActionSchema } from '@mioum/contracts';
+import { tipActionSchema } from '@gloups/contracts';
 import type { RouteRegistrar } from '../../http/router';
 import { UserId } from '../../shared/domain/user-id';
 import type { TipUpstream } from '../application/tip-ports';

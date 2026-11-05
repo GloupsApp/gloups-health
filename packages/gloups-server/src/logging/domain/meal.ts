@@ -10,7 +10,7 @@ import {
   type MealSource,
   type MealStatus,
   type MealType,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { localHour, localMinuteOfDay } from '../../shared/domain/local-hour';
 
 /** Enough to see a habit without dragging the whole journal in. */
