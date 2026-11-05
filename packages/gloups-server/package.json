@@ -26,7 +26,8 @@
     "build:ciqual": "bun scripts/build-ciqual.ts",
     "purge:photos": "bun scripts/purge-photos.ts",
     "reground:zero": "bun scripts/reground-zero.ts",
-    "prepare": "effect-tsgo patch --typescript --no-oxlint"
+    "prepare": "effect-tsgo patch --typescript --no-oxlint",
+    "openapi": "bun run scripts/openapi.ts"
   },
   "dependencies": {
     "@effect/ai-openai-compat": "4.1.2",

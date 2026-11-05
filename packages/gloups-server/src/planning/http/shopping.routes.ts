@@ -3,7 +3,6 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { NotFoundException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import { created, ok } from '../../http/request';
 import type { Shopping } from '../application/shopping';
 import type { PlannedMealNotFound, ShoppingItemNotFound } from '../domain/errors';
 
@@ -19,9 +18,9 @@ export function shoppingRoutes(shopping: Shopping['Service']) {
   return HttpApiBuilder.group(GloupsApi, 'shopping', (handlers) =>
     handlers
       .handle('list', () =>
-        CurrentUser.use((userId) => Effect.map(shopping.list(userId), (items) => ({ items }))).pipe(ok),
+        CurrentUser.use((userId) => Effect.map(shopping.list(userId), (items) => ({ items }))),
       )
-      .handle('add', ({ payload }) => CurrentUser.use((userId) => shopping.add(userId, payload)).pipe(created))
+      .handle('add', ({ payload }) => CurrentUser.use((userId) => shopping.add(userId, payload)))
       /** Everything a planned meal needs, in one gesture. */
       .handle('addPlanned', ({ params }) =>
         CurrentUser.use((userId) =>
@@ -29,10 +28,10 @@ export function shoppingRoutes(shopping: Shopping['Service']) {
             plannedNotFound,
             Effect.map((items) => ({ items })),
           ),
-        ).pipe(created),
+        ),
       )
       .handle('check', ({ params, payload }) =>
-        CurrentUser.use((userId) => shopping.check(userId, params.id, payload.checked).pipe(itemNotFound)).pipe(ok),
+        CurrentUser.use((userId) => shopping.check(userId, params.id, payload.checked).pipe(itemNotFound)),
       )
       .handle('remove', ({ params }) =>
         CurrentUser.use((userId) => shopping.remove(userId, params.id).pipe(itemNotFound)),

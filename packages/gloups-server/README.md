@@ -62,6 +62,16 @@ reads `null` as absent. [`src/http/middleware.ts`](src/http/middleware.ts) keeps
 the order the app relies on: the body is read first, then the token, the rate
 limit and the payload's shape.
 
+Give every endpoint a `success` schema, so a handler returns a plain value. A
+field no schema lists is dropped in production, so tests refuse it. Answers are
+not checked against a contract's limits: a stored value outside them still
+reaches the app.
+
+## API documentation
+
+[`openapi.json`](openapi.json) is generated from the endpoints. After changing
+one, run `bun run openapi`; a test fails until the file matches.
+
 ## Find Effect source and examples
 
 Use the API's existing code for Gloups conventions. Start with

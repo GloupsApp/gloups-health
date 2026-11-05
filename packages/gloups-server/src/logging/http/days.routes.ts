@@ -4,7 +4,6 @@ import { isoDateSchema, safeParse } from '@gloups/contracts';
 import { GloupsApi } from '../../http/api';
 import { BadRequestException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import { ok } from '../../http/request';
 import type { Days } from '../application/days';
 
 export function daysRoutes(days: Days['Service']) {
@@ -39,7 +38,7 @@ export function daysRoutes(days: Days['Service']) {
             limit: Math.min(100, Math.max(10, Number(query.limit ?? '30') || 30)),
             query: needle.length < 2 ? undefined : needle,
           });
-        }).pipe(ok),
+        }),
       )
       .handle('day', ({ params }) =>
         CurrentUser.use((userId) => {
@@ -47,7 +46,7 @@ export function daysRoutes(days: Days['Service']) {
             return Effect.fail(new BadRequestException('invalid_date'));
           }
           return days.getDay(userId, params.date);
-        }).pipe(ok),
+        }),
       ),
   );
 }

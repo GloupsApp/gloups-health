@@ -3,7 +3,6 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { ConflictException, UnauthorizedException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import { created } from '../../http/request';
 import type { Auth } from '../application/auth';
 import type {
   AccountGone,
@@ -53,12 +52,12 @@ export type Authenticator = ReturnType<typeof authenticator>;
 export function authRoutes(auth: Auth['Service']) {
   return HttpApiBuilder.group(GloupsApi, 'auth', (handlers) =>
     handlers
-      .handle('anonymous', ({ payload }) => auth.signInAnonymously(payload.installationId).pipe(created))
+      .handle('anonymous', ({ payload }) => auth.signInAnonymously(payload.installationId))
       .handle('recover', ({ payload }) =>
-        auth.recover(payload.code, payload.installationId).pipe(Effect.mapError(httpFailure), created),
+        auth.recover(payload.code, payload.installationId).pipe(Effect.mapError(httpFailure)),
       )
       .handle('refresh', ({ payload }) =>
-        auth.rotate(payload.refreshToken).pipe(Effect.mapError(httpFailure), created),
+        auth.rotate(payload.refreshToken).pipe(Effect.mapError(httpFailure)),
       )
       .handle('recoveryCode', () =>
         CurrentUser.use((userId) =>
@@ -66,7 +65,7 @@ export function authRoutes(auth: Auth['Service']) {
             Effect.mapError(httpFailure),
             Effect.map((code) => ({ code })),
           ),
-        ).pipe(created),
+        ),
       ),
   );
 }

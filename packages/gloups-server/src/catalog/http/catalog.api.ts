@@ -1,8 +1,17 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import { mealTypeSchema, coercedDate, positiveUpTo } from '@gloups/contracts';
+import {
+  mealTypeSchema,
+  coercedDate,
+  positiveUpTo,
+  additiveRiskSchema,
+  mealSchema,
+  nutrientFindingSchema,
+  productScoreSchema,
+  list,
+} from '@gloups/contracts';
 import { Authenticated, Public } from '../../http/middleware';
-import { QueryText, RequestId } from '../../http/schemas';
+import { QueryText, RequestId, created, file } from '../../http/schemas';
 
 const Log = Schema.Struct({
   requestId: Schema.optionalKey(RequestId),
@@ -14,25 +23,90 @@ const Log = Schema.Struct({
 
 const params = { code: Schema.String };
 
+const nullableNumber = Schema.NullOr(Schema.Finite);
+const nullableText = Schema.NullOr(Schema.String);
+
+const Product = Schema.Struct({
+  barcode: Schema.String,
+  name: Schema.String,
+  brand: nullableText,
+  kcalPer100: Schema.Finite,
+  proteinPer100: Schema.Finite,
+  carbPer100: Schema.Finite,
+  fatPer100: Schema.Finite,
+  fiberPer100: Schema.Finite,
+  alcoholPer100: Schema.Finite,
+  sugarsPer100: nullableNumber,
+  satFatPer100: nullableNumber,
+  saltPer100: nullableNumber,
+  nutriscoreGrade: nullableText,
+  nutriscorePoints: nullableNumber,
+  novaGroup: nullableNumber,
+  additives: list(Schema.String),
+  organic: Schema.Boolean,
+  allergens: list(Schema.String),
+  ingredients: nullableText,
+  categories: list(Schema.String),
+  beverage: Schema.Boolean,
+  servingG: nullableNumber,
+  packageG: nullableNumber,
+  imageUrl: nullableText,
+  portions: list(Schema.Struct({ label: Schema.String, grams: Schema.Finite })),
+  score: Schema.NullOr(productScoreSchema),
+  additiveFacts: list(
+    Schema.Struct({
+      code: Schema.String,
+      name: Schema.String,
+      risk: additiveRiskSchema,
+      adi: nullableText,
+      sourceUrl: nullableText,
+    }),
+  ),
+  nutrients: list(nutrientFindingSchema),
+  /** Sent when the product comes from the stored catalogue. */
+  version: Schema.optionalKey(Schema.Finite),
+  fetchedAt: Schema.optionalKey(Schema.Date),
+  macrosFilled: Schema.optionalKey(Schema.Boolean),
+});
+
+const Alternative = Schema.Struct({
+  barcode: Schema.String,
+  name: Schema.String,
+  brand: nullableText,
+  nutriscoreGrade: Schema.String,
+  novaGroup: nullableNumber,
+  kcalPer100: Schema.Finite,
+  imageUrl: nullableText,
+});
+
+const Manifest = Schema.Struct({
+  version: Schema.String,
+  products: Schema.Finite,
+  bytes: Schema.Finite,
+  plainBytes: Schema.optionalKey(Schema.Finite),
+  country: Schema.String,
+  delta: Schema.NullOr(Schema.Struct({ from: Schema.String, bytes: Schema.Finite })),
+});
+
 export const catalogApi = HttpApiGroup.make('catalog')
-  .add(HttpApiEndpoint.get('manifest', '/catalog/offline/manifest').middleware(Authenticated))
-  .add(HttpApiEndpoint.get('offlineFile', '/catalog/offline/catalog.sqlite').middleware(Authenticated))
-  .add(HttpApiEndpoint.get('delta', '/catalog/offline/delta.json').middleware(Authenticated))
+  .add(HttpApiEndpoint.get('manifest', '/catalog/offline/manifest', { success: Manifest }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('offlineFile', '/catalog/offline/catalog.sqlite', { success: file('application/vnd.sqlite3') }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('delta', '/catalog/offline/delta.json', { success: file('application/json') }).middleware(Authenticated))
   .add(
-    HttpApiEndpoint.get('search', '/catalog/search', {
+    HttpApiEndpoint.get('search', '/catalog/search', { success: Schema.Struct({ products: list(Product) }),
       query: { q: Schema.optionalKey(QueryText) },
     }).middleware(Authenticated),
   )
   .add(
-    HttpApiEndpoint.get('image', '/catalog/image/:code', {
+    HttpApiEndpoint.get('image', '/catalog/image/:code', { success: file('image/jpeg'),
       params,
       query: { size: Schema.optionalKey(QueryText) },
     }).middleware(Public),
   )
-  .add(HttpApiEndpoint.get('barcode', '/catalog/barcode/:code', { params }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('barcode', '/catalog/barcode/:code', { success: Product, params }).middleware(Authenticated))
   .add(
-    HttpApiEndpoint.get('alternatives', '/catalog/barcode/:code/alternatives', {
+    HttpApiEndpoint.get('alternatives', '/catalog/barcode/:code/alternatives', { success: list(Alternative),
       params,
     }).middleware(Authenticated),
   )
-  .add(HttpApiEndpoint.post('log', '/catalog/log', { payload: Log }).middleware(Authenticated));
+  .add(HttpApiEndpoint.post('log', '/catalog/log', { success: created(Schema.Struct({ meal: mealSchema })), payload: Log }).middleware(Authenticated));

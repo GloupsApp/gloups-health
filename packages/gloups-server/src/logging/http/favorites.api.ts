@@ -1,8 +1,8 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import { favoriteLineSchema } from '@gloups/contracts';
+import { favoriteLineSchema, favoriteSchema, foodSuggestionSchema, list } from '@gloups/contracts';
 import { Authenticated } from '../../http/middleware';
-import { QueryText } from '../../http/schemas';
+import { QueryText, created } from '../../http/schemas';
 import { FavoriteId } from '../domain/favorite';
 
 const Retouch = Schema.Struct({
@@ -25,10 +25,10 @@ const Pin = Schema.Struct({
 const params = { id: FavoriteId };
 
 export const favoritesApi = HttpApiGroup.make('favorites')
-  .add(HttpApiEndpoint.get('list', '/favorites'))
-  .add(HttpApiEndpoint.post('pin', '/favorites', { payload: Pin }))
-  .add(HttpApiEndpoint.patch('retouch', '/favorites/:id', { params, payload: Retouch }))
+  .add(HttpApiEndpoint.get('list', '/favorites', { success: list(favoriteSchema) }))
+  .add(HttpApiEndpoint.post('pin', '/favorites', { success: created(favoriteSchema), payload: Pin }))
+  .add(HttpApiEndpoint.patch('retouch', '/favorites/:id', { success: favoriteSchema, params, payload: Retouch }))
   .add(HttpApiEndpoint.post('used', '/favorites/:id/used', { params }))
   .add(HttpApiEndpoint.delete('unpin', '/favorites/:id', { params }))
-  .add(HttpApiEndpoint.get('foods', '/foods', { query: { q: Schema.optionalKey(QueryText) } }))
+  .add(HttpApiEndpoint.get('foods', '/foods', { success: list(foodSuggestionSchema), query: { q: Schema.optionalKey(QueryText) } }))
   .middleware(Authenticated);

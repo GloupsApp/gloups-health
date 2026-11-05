@@ -70,19 +70,6 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
   );
 }
 
-/** What an endpoint answers while its schema does not yet describe the response. */
-export function respond(value: unknown, status = 200) {
-  return value === undefined
-    ? HttpServerResponse.empty({ status })
-    : HttpServerResponse.jsonUnsafe(value, { status });
-}
-
-/** 200 with the value as JSON. */
-export const ok = Effect.map((value: unknown) => respond(value));
-
-/** 201 with the value as JSON. */
-export const created = Effect.map((value: unknown) => respond(value, 201));
-
 function httpFailure(error: unknown): HttpException | undefined {
   if (error instanceof HttpException) return error;
   if (!HttpApiError.HttpApiSchemaError.is(error)) return undefined;

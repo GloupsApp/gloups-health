@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
-import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import { hungerLevelSchema } from '@gloups/contracts';
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from 'effect/http-api';
+import { hungerLevelSchema, daySummarySchema, mealSchema, list } from '@gloups/contracts';
 import { Authenticated } from '../../http/middleware';
 import { QueryText } from '../../http/schemas';
 
@@ -12,15 +12,21 @@ const Fasted = Schema.Struct({
   fasted: Schema.Boolean,
 });
 
+const History = Schema.Struct({
+  meals: list(mealSchema),
+  nextBefore: Schema.NullOr(Schema.String),
+  objectives: Schema.Record(Schema.String, Schema.Finite),
+});
+
 export const daysApi = HttpApiGroup.make('days')
   .add(
-    HttpApiEndpoint.post('hunger', '/days/hunger', {
+    HttpApiEndpoint.post('hunger', '/days/hunger', { success: HttpApiSchema.NoContent,
       payload: Schema.Struct({ level: hungerLevelSchema }),
     }),
   )
-  .add(HttpApiEndpoint.post('fasted', '/days/:date/fasted', { params, payload: Fasted }))
+  .add(HttpApiEndpoint.post('fasted', '/days/:date/fasted', { success: HttpApiSchema.NoContent, params, payload: Fasted }))
   .add(
-    HttpApiEndpoint.get('history', '/days', {
+    HttpApiEndpoint.get('history', '/days', { success: History,
       query: {
         before: Schema.optionalKey(QueryText),
         limit: Schema.optionalKey(QueryText),
@@ -28,5 +34,5 @@ export const daysApi = HttpApiGroup.make('days')
       },
     }),
   )
-  .add(HttpApiEndpoint.get('day', '/days/:date', { params }))
+  .add(HttpApiEndpoint.get('day', '/days/:date', { success: daySummarySchema, params }))
   .middleware(Authenticated);

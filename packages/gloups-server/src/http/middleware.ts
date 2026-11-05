@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Option, Schema, type Scope } from 'effect';
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from 'effect/http';
-import { type HttpApiEndpoint, HttpApiMiddleware } from 'effect/http-api';
+import { type HttpApiEndpoint, HttpApiMiddleware, HttpApiSchema, HttpApiSecurity } from 'effect/http-api';
 import { EventProducerScope } from '../ai/sse';
 import type { Authenticator } from '../account/http/auth.routes';
 import { UserId } from '../shared/domain/user-id';
@@ -10,6 +10,18 @@ import { failureResponse, parseBody } from './request';
 
 /** Any failure a handler may raise. `Ingress` renders them, so this schema never encodes. */
 export const HttpFailure = Schema.declare((value: unknown): value is Error => value instanceof Error);
+
+/** What a refusal looks like to the app, for the API's documentation. */
+const Refusal = Schema.Struct({
+  statusCode: Schema.optionalKey(Schema.Finite),
+  message: Schema.optionalKey(Schema.String),
+  error: Schema.optionalKey(Schema.String),
+  code: Schema.optionalKey(Schema.String),
+});
+
+function refusal(status: number) {
+  return Refusal.pipe(HttpApiSchema.status(status));
+}
 
 export class CurrentUser extends Context.Service<CurrentUser, UserId>()('gloups/CurrentUser') {}
 
@@ -22,13 +34,13 @@ export class Throttled extends Context.Service<Throttled, Throttle>()('gloups/Th
  */
 export class Ingress extends HttpApiMiddleware.Service<Ingress, { provides: EventProducerScope }>()(
   'gloups/Ingress',
-  { error: HttpFailure },
+  { error: [HttpFailure, refusal(400), refusal(404), refusal(429)] },
 ) {}
 
 /** Checks the token, then counts the request against the person. */
 export class Authenticated extends HttpApiMiddleware.Service<Authenticated, { provides: CurrentUser }>()(
   'gloups/Authenticated',
-  { error: HttpFailure },
+  { error: [HttpFailure, refusal(401)], security: { bearer: HttpApiSecurity.bearer } },
 ) {}
 
 /** Counts the request against its address. */
@@ -90,20 +102,23 @@ export function middlewareLayer(
         Effect.catchCause((cause) => failureResponse(cause, endpoint.method, endpoint.path)),
       ),
     ),
-    Layer.succeed(Authenticated)((handle, { endpoint }) =>
-      Effect.gen(function* () {
-        const { authorization } = (yield* HttpServerRequest.HttpServerRequest).headers;
-        if (!authorization?.startsWith('Bearer ')) {
-          return yield* Effect.fail(new UnauthorizedException('missing_access_token'));
-        }
-        const userId = yield* auth.verifyAccessToken(authorization.slice('Bearer '.length));
-        if (!(yield* auth.userExists(userId))) {
-          return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
-        }
-        yield* count(limiter, endpoint, UserId.make(userId));
-        return yield* handle.pipe(Effect.provideService(CurrentUser, UserId.make(userId)));
-      }),
-    ),
+    Layer.succeed(Authenticated)({
+      // The header is read here rather than taken as decoded: the scheme has to be
+      // written exactly, and a missing token has its own answer.
+      bearer: (handle, { endpoint }) =>
+        Effect.gen(function* () {
+          const { authorization } = (yield* HttpServerRequest.HttpServerRequest).headers;
+          if (!authorization?.startsWith('Bearer ')) {
+            return yield* Effect.fail(new UnauthorizedException('missing_access_token'));
+          }
+          const userId = yield* auth.verifyAccessToken(authorization.slice('Bearer '.length));
+          if (!(yield* auth.userExists(userId))) {
+            return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+          }
+          yield* count(limiter, endpoint, UserId.make(userId));
+          return yield* handle.pipe(Effect.provideService(CurrentUser, UserId.make(userId)));
+        }),
+    }),
     Layer.succeed(Public)((handle, { endpoint }) =>
       count(limiter, endpoint).pipe(Effect.andThen(handle)),
     ),

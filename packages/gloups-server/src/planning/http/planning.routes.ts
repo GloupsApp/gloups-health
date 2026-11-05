@@ -9,7 +9,6 @@ import {
 import { GloupsApi } from '../../http/api';
 import { BadRequestException, NotFoundException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import { created, ok } from '../../http/request';
 import type { Planning } from '../application/planning';
 import type { PlannedMealNotFound, SourceMealNotFound } from '../domain/errors';
 
@@ -44,7 +43,7 @@ export function plannedRoutes(planned: Planning['Service']) {
             const { from, to } = yield* readRange(query);
             return { planned: yield* planned.list(userId, from, to) };
           }),
-        ).pipe(ok),
+        ),
       )
       /** Either the figures themselves, or a meal already eaten to copy them from. */
       .handle('plan', ({ payload }) =>
@@ -59,7 +58,7 @@ export function plannedRoutes(planned: Planning['Service']) {
             return Effect.fail(new BadRequestException('invalid_body'));
           }
           return planned.plan(userId, parsed.data);
-        }).pipe(created),
+        }),
       )
       /** Starts the days asked for over: nothing planned and not yet eaten is left. */
       .handle('clear', ({ query }) =>
@@ -75,7 +74,7 @@ export function plannedRoutes(planned: Planning['Service']) {
       )
       /** Cooked and eaten: the plan turns into a meal of the journal. */
       .handle('eaten', ({ params }) =>
-        CurrentUser.use((userId) => planned.eaten(userId, params.id).pipe(plannedNotFound)).pipe(created),
+        CurrentUser.use((userId) => planned.eaten(userId, params.id).pipe(plannedNotFound)),
       ),
   );
 }
