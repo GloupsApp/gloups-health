@@ -1,15 +1,16 @@
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
-import type { Quota } from '../../account/application/quota';
+import { Quota } from '../../account/application/quota';
 import { event, eventStream } from '../../ai/sse';
 import { GloupsApi } from '../../http/api';
 import { BadRequest, type Forbidden, NotFound, type Unauthorized, type Unavailable } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import { refuseUpstream } from '../../http/upstream';
-import type { Coach, PlateNotFound } from '../application/coach';
+import { Coach } from '../application/coach';
+import type { PlateNotFound } from '../application/coach';
 import type { CoachUpstream } from '../application/coach-ports';
 import type { TipUpstream } from '../application/tip-ports';
-import type { Tips } from '../application/tips';
+import { Tips } from '../application/tips';
 import type { InvalidTipAction } from '../domain/tips';
 
 /** The one place a coach failure takes on an HTTP shape. */
@@ -29,62 +30,68 @@ function refuseTip(
     : Effect.fail(new BadRequest({ message: 'invalid_action' }));
 }
 
-export function coachRoutes(coach: Coach['Service'], tips: Tips['Service'], quota: Quota['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'coach', (handlers) =>
-    handlers
-      .handle('messages', () =>
-        CurrentUser.use((userId) =>
-          Effect.all(
-            {
-              messages: coach.history(userId),
-              lever: coach.lever(userId),
-              quota: quota.peekCoach(userId, new Date()).pipe(Effect.catch(refuseUpstream)),
-            },
-            { concurrency: 'unbounded' },
+export const coachRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'coach',
+  Effect.fnUntraced(function* (handlers) {
+    const coach = yield* Coach;
+    const tips = yield* Tips;
+    const quota = yield* Quota;
+
+    return (
+      handlers
+        .handle('messages', () =>
+          CurrentUser.use((userId) =>
+            Effect.all(
+              {
+                messages: coach.history(userId),
+                lever: coach.lever(userId),
+                quota: quota.peekCoach(userId, new Date()).pipe(Effect.catch(refuseUpstream)),
+              },
+              { concurrency: 'unbounded' },
+            ),
           ),
-        ),
-      )
-      .handle('clear', () => CurrentUser.use((userId) => coach.clear(userId)).pipe(Effect.asVoid))
-      /** Notes the plate an answer portioned out, through the same analysis as a typed meal. */
-      .handle('plate', ({ params }) =>
-        CurrentUser.use((userId) =>
-          coach.notePlate(userId, params.id).pipe(
-            Effect.map((meal) => ({ meal })),
-            Effect.catch(refuseCoach),
+        )
+        .handle('clear', () => CurrentUser.use((userId) => coach.clear(userId)).pipe(Effect.asVoid))
+        /** Notes the plate an answer portioned out, through the same analysis as a typed meal. */
+        .handle('plate', ({ params }) =>
+          CurrentUser.use((userId) =>
+            coach.notePlate(userId, params.id).pipe(
+              Effect.map((meal) => ({ meal })),
+              Effect.catch(refuseCoach),
+            ),
           ),
-        ),
-      )
-      /** Server-sent events: the answer is read as it is written. */
-      .handle('ask', ({ payload }) =>
-        CurrentUser.use((userId) =>
-          eventStream(
-            (send) =>
-              Effect.gen(function* () {
-                const reply = yield* coach
-                  .ask(userId, payload.text, (value) => {
-                    if (value === null) return send(event('reset', {}));
-                    if (typeof value === 'string') return send(event('delta', { text: value }));
-                    return send(event('status', value));
-                  })
-                  .pipe(Effect.catch(refuseCoach));
-                yield* send(event('done', reply));
-              }),
-            { preflight: 'forward' },
+        )
+        /** Server-sent events: the answer is read as it is written. */
+        .handle('ask', ({ payload }) =>
+          CurrentUser.use((userId) =>
+            eventStream(
+              (send) =>
+                Effect.gen(function* () {
+                  const reply = yield* coach
+                    .ask(userId, payload.text, (value) => {
+                      if (value === null) return send(event('reset', {}));
+                      if (typeof value === 'string') return send(event('delta', { text: value }));
+                      return send(event('status', value));
+                    })
+                    .pipe(Effect.catch(refuseCoach));
+                  yield* send(event('done', reply));
+                }),
+              { preflight: 'forward' },
+            ),
           ),
-        ),
-      )
-      .handle('tips', ({ params }) =>
-        CurrentUser.use((userId) =>
-          tips.suggest(userId, params.id).pipe(
-            Effect.map((list) => ({ tips: list })),
-            Effect.mapError(() => new NotFound({ message: 'meal_not_found' })),
+        )
+        .handle('tips', ({ params }) =>
+          CurrentUser.use((userId) =>
+            tips.suggest(userId, params.id).pipe(
+              Effect.map((list) => ({ tips: list })),
+              Effect.mapError(() => new NotFound({ message: 'meal_not_found' })),
+            ),
           ),
-        ),
-      )
-      .handle('applyTip', ({ params, payload }) =>
-        CurrentUser.use((userId) =>
-          tips.apply(userId, params.id, payload).pipe(Effect.catch(refuseTip)),
-        ),
-      ),
-  );
-}
+        )
+        .handle('applyTip', ({ params, payload }) =>
+          CurrentUser.use((userId) => tips.apply(userId, params.id, payload).pipe(Effect.catch(refuseTip))),
+        )
+    );
+  }),
+);

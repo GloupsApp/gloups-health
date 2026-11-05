@@ -3,18 +3,25 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import type { Objective } from '../application/objective';
-import type { ProgressReports } from '../application/progress-reports';
+import { Objective } from '../application/objective';
+import { ProgressReports } from '../application/progress-reports';
 
-export function progressRoutes(progress: ProgressReports['Service'], objective: Objective['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'progress', (handlers) =>
-    handlers
+export const progressRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'progress',
+  Effect.fnUntraced(function* (handlers) {
+    const progress = yield* ProgressReports;
+    const objective = yield* Objective;
+
+    return handlers
       .handle('report', () => CurrentUser.use((userId) => progress.get(userId)))
       .handle('seen', () => CurrentUser.use((userId) => objective.acknowledge(userId)).pipe(Effect.asVoid))
       .handle('undo', () =>
         CurrentUser.use((userId) =>
-          objective.undo(userId).pipe(Effect.mapError(() => new NotFound({ message: 'adjustment_not_found' }))),
+          objective
+            .undo(userId)
+            .pipe(Effect.mapError(() => new NotFound({ message: 'adjustment_not_found' }))),
         ).pipe(Effect.asVoid),
-      ),
-  );
-}
+      );
+  }),
+);

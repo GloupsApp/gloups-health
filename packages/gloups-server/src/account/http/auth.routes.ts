@@ -3,7 +3,7 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { Conflict, Unauthorized } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import type { Auth } from '../application/auth';
+import { Auth } from '../application/auth';
 import type {
   AccountGone,
   InstallationInUse,
@@ -39,22 +39,13 @@ function httpFailure(error: AuthFailure) {
   }
 }
 
-/** What `Authenticated` asks of authentication, with its failures in HTTP form. */
-export function authenticator(auth: Auth['Service']) {
-  return {
-    verifyAccessToken: (token: string) =>
-      auth
-        .verifyAccessToken(token)
-        .pipe(Effect.mapError(() => new Unauthorized({ message: 'invalid_access_token' }))),
-    userExists: (userId: string) => auth.userExists(userId),
-  };
-}
+export const authRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'auth',
+  Effect.fnUntraced(function* (handlers) {
+    const auth = yield* Auth;
 
-export type Authenticator = ReturnType<typeof authenticator>;
-
-export function authRoutes(auth: Auth['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'auth', (handlers) =>
-    handlers
+    return handlers
       .handle('anonymous', ({ payload }) => auth.signInAnonymously(payload.installationId))
       .handle('recover', ({ payload }) =>
         auth.recover(payload.code, payload.installationId).pipe(Effect.mapError(httpFailure)),
@@ -71,6 +62,6 @@ export function authRoutes(auth: Auth['Service']) {
             Effect.map((code) => ({ code })),
           ),
         ),
-      ),
-  );
-}
+      );
+  }),
+);

@@ -5,7 +5,7 @@ import { HttpApiBuilder } from 'effect/http-api';
 import type { BillingConfig } from '../../config';
 import { GloupsApi } from '../../http/api';
 import { Unauthorized } from '../../http/errors';
-import type { Billing } from '../application/billing';
+import { Billing } from '../application/billing';
 import { SignedWebhook } from './billing.api';
 
 function assertAuthentic(config: BillingConfig, authorization: string | undefined) {
@@ -38,13 +38,20 @@ export function signedWebhookLayer(config: BillingConfig) {
   );
 }
 
-export function billingRoutes(billing: Billing['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'billing', (handlers) =>
-    handlers.handle('webhook', ({ payload }) => {
+export const billingRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'billing',
+  Effect.fnUntraced(function* (handlers) {
+    const billing = yield* Billing;
+
+    return handlers.handle('webhook', ({ payload }) => {
       const { type, app_user_id, product_id, expiration_at_ms } = payload.event;
-      return billing
-        .handle({ type, userId: app_user_id, productId: product_id, expiresAtMs: expiration_at_ms })
-        ;
-    }),
-  );
-}
+      return billing.handle({
+        type,
+        userId: app_user_id,
+        productId: product_id,
+        expiresAtMs: expiration_at_ms,
+      });
+    });
+  }),
+);

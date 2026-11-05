@@ -7,7 +7,7 @@ import { type Forbidden, type Unauthorized, type Unavailable, UnprocessableEntit
 import { CurrentUser } from '../../http/middleware';
 import { refuseUpstream } from '../../http/upstream';
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
-import type { WeekPlans } from '../application/week-plans';
+import { WeekPlans } from '../application/week-plans';
 import type { WeekFull, WeekNotWritten } from '../domain/errors';
 
 /** The one place a week failure takes on an HTTP shape. */
@@ -25,19 +25,23 @@ function refuseWeek(
   }
 }
 
-export function weekRoutes(week: WeekPlans['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'week', (handlers) =>
-    /** Server-sent events: each meal shows, already planned, as it is written. */
-    handlers.handle('plan', ({ payload }) =>
-      CurrentUser.use((userId) =>
-        eventStream(
-          (send) =>
-            week
-              .plan(userId, payload, (value) => send(typedEvent(value)))
-              .pipe(Effect.catch(refuseWeek)),
-          { preflight: 'skip', heartbeat: 'still cooking' },
+export const weekRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'week',
+  Effect.fnUntraced(function* (handlers) {
+    const week = yield* WeekPlans;
+
+    return (
+      /** Server-sent events: each meal shows, already planned, as it is written. */
+      handlers.handle('plan', ({ payload }) =>
+        CurrentUser.use((userId) =>
+          eventStream(
+            (send) =>
+              week.plan(userId, payload, (value) => send(typedEvent(value))).pipe(Effect.catch(refuseWeek)),
+            { preflight: 'skip', heartbeat: 'still cooking' },
+          ),
         ),
-      ),
-    ),
-  );
-}
+      )
+    );
+  }),
+);

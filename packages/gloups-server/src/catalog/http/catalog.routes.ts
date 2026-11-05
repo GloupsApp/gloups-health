@@ -4,11 +4,11 @@ import { GloupsApi } from '../../http/api';
 import { BadRequest, NotFound } from '../../http/errors';
 import { streamFile } from '../../http/files';
 import { CurrentUser } from '../../http/middleware';
-import type { Catalog } from '../application/catalog';
+import { Catalog } from '../application/catalog';
 import type { OfflineFileMissing, ProductNotFound } from '../domain/errors';
 import { isValidBarcode } from '../domain/product';
-import type { CatalogImages } from '../application/catalog-images';
-import type { OfflineCatalog } from '../application/offline-catalog';
+import { CatalogImages } from '../application/catalog-images';
+import { OfflineCatalog } from '../application/offline-catalog';
 
 /** The one place a catalogue failure takes on an HTTP shape. */
 function productNotFound<A, R>(effect: Effect.Effect<A, ProductNotFound, R>) {
@@ -20,98 +20,109 @@ function missingFile({ file }: OfflineFileMissing) {
 }
 
 function readBarcode(code: string): Effect.Effect<string, BadRequest> {
-  return isValidBarcode(code) ? Effect.succeed(code) : Effect.fail(new BadRequest({ message: 'invalid_barcode' }));
+  return isValidBarcode(code)
+    ? Effect.succeed(code)
+    : Effect.fail(new BadRequest({ message: 'invalid_barcode' }));
 }
 
-export function catalogRoutes(
-  catalog: Catalog['Service'],
-  offline: OfflineCatalog['Service'],
-  images: CatalogImages['Service'],
-) {
-  return HttpApiBuilder.group(GloupsApi, 'catalog', (handlers) =>
-    handlers
-      .handle('manifest', () => offline.manifest.pipe(Effect.catch(missingFile)))
-      /**
-       * Streamed rather than loaded: the file is tens of megabytes and several
-       * phones may pull it at once.
-       */
-      .handle(
-        'offlineFile',
-        Effect.fn('/catalog/offline/catalog.sqlite')(function* () {
-          const manifest = yield* offline.manifest.pipe(Effect.catch(missingFile));
-          // Stored gzipped and declared as such, so the phone's HTTP stack inflates
-          // it and no gzip implementation has to ship in the app.
-          return streamFile(yield* offline.catalogPath.pipe(Effect.catch(missingFile)), {
-            'content-type': 'application/vnd.sqlite3',
-            'content-encoding': 'gzip',
-            'content-length': String(manifest.bytes),
-            'cache-control': 'private, max-age=3600',
-            // Bun would otherwise name the file on disk here.
-            'content-disposition': 'inline',
-          });
-        }),
-      )
-      /** The changes since the build before, gzipped JSON, for a phone that holds it. */
-      .handle(
-        'delta',
-        Effect.fn('/catalog/offline/delta.json')(function* () {
-          const manifest = yield* offline.manifest.pipe(Effect.catch(missingFile));
-          if (manifest.delta === null) return yield* new NotFound({ message: 'delta_not_built' });
-          return streamFile(yield* offline.deltaPath.pipe(Effect.catch(missingFile)), {
-            'content-type': 'application/json',
-            'content-encoding': 'gzip',
-            'content-length': String(manifest.delta.bytes),
-            'cache-control': 'private, max-age=3600',
-          });
-        }),
-      )
-      /** Products by name, out of the French export kept in our own database. */
-      .handle('search', ({ query }) =>
-        Effect.gen(function* () {
-          const trimmed = (query.q ?? '').trim();
-          if (trimmed.length < 2) return yield* new BadRequest({ message: 'query_too_short' });
+export const catalogRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'catalog',
+  Effect.fnUntraced(function* (handlers) {
+    const catalog = yield* Catalog;
+    const offline = yield* OfflineCatalog;
+    const images = yield* CatalogImages;
 
-          const products = yield* catalog.search(trimmed);
-          // Their pictures are pulled while the person reads the names.
-          yield* images.warm(products.filter((one) => one.imageUrl !== null).map((one) => one.barcode));
-          return { products };
-        }),
-      )
-      /**
-       * A packaging shot, held here after the first person asks for it: it is
-       * public photography, so it travels without a token and is cached hard.
-       */
-      .handle('image', ({ params, query }) =>
-        Effect.gen(function* () {
-          const code = yield* readBarcode(params.code);
-          return streamFile(yield* images.storedPath(code, query.size === 'full').pipe(Effect.mapError(() => new NotFound({ message: 'image_not_found' }))), {
-            'content-type': 'image/jpeg',
-            'cache-control': 'public, max-age=2592000, immutable',
-          });
-        }),
-      )
-      .handle('barcode', ({ params }) =>
-        readBarcode(params.code).pipe(
-          Effect.flatMap((code) => catalog.lookup(code).pipe(productNotFound))),
-      )
-      .handle('alternatives', ({ params }) =>
-        readBarcode(params.code).pipe(
-          Effect.flatMap((code) => catalog.alternatives(code).pipe(productNotFound))),
-      )
-      .handle('log', ({ payload }) =>
-        Effect.gen(function* () {
-          if (!isValidBarcode(payload.barcode)) return yield* new BadRequest({ message: 'invalid_body' });
-          return yield* catalog
-            .logProduct({
-              userId: yield* CurrentUser,
-              requestId: payload.requestId,
-              barcode: payload.barcode,
-              grams: payload.grams,
-              eatenAt: payload.eatenAt ?? new Date(),
-              mealType: payload.mealType,
-            })
-            .pipe(productNotFound);
-        }),
-      ),
-  );
-}
+    return (
+      handlers
+        .handle('manifest', () => offline.manifest.pipe(Effect.catch(missingFile)))
+        /**
+         * Streamed rather than loaded: the file is tens of megabytes and several
+         * phones may pull it at once.
+         */
+        .handle(
+          'offlineFile',
+          Effect.fn('/catalog/offline/catalog.sqlite')(function* () {
+            const manifest = yield* offline.manifest.pipe(Effect.catch(missingFile));
+            // Stored gzipped and declared as such, so the phone's HTTP stack inflates
+            // it and no gzip implementation has to ship in the app.
+            return streamFile(yield* offline.catalogPath.pipe(Effect.catch(missingFile)), {
+              'content-type': 'application/vnd.sqlite3',
+              'content-encoding': 'gzip',
+              'content-length': String(manifest.bytes),
+              'cache-control': 'private, max-age=3600',
+              // Bun would otherwise name the file on disk here.
+              'content-disposition': 'inline',
+            });
+          }),
+        )
+        /** The changes since the build before, gzipped JSON, for a phone that holds it. */
+        .handle(
+          'delta',
+          Effect.fn('/catalog/offline/delta.json')(function* () {
+            const manifest = yield* offline.manifest.pipe(Effect.catch(missingFile));
+            if (manifest.delta === null) return yield* new NotFound({ message: 'delta_not_built' });
+            return streamFile(yield* offline.deltaPath.pipe(Effect.catch(missingFile)), {
+              'content-type': 'application/json',
+              'content-encoding': 'gzip',
+              'content-length': String(manifest.delta.bytes),
+              'cache-control': 'private, max-age=3600',
+            });
+          }),
+        )
+        /** Products by name, out of the French export kept in our own database. */
+        .handle('search', ({ query }) =>
+          Effect.gen(function* () {
+            const trimmed = (query.q ?? '').trim();
+            if (trimmed.length < 2) return yield* new BadRequest({ message: 'query_too_short' });
+
+            const products = yield* catalog.search(trimmed);
+            // Their pictures are pulled while the person reads the names.
+            yield* images.warm(products.filter((one) => one.imageUrl !== null).map((one) => one.barcode));
+            return { products };
+          }),
+        )
+        /**
+         * A packaging shot, held here after the first person asks for it: it is
+         * public photography, so it travels without a token and is cached hard.
+         */
+        .handle('image', ({ params, query }) =>
+          Effect.gen(function* () {
+            const code = yield* readBarcode(params.code);
+            return streamFile(
+              yield* images
+                .storedPath(code, query.size === 'full')
+                .pipe(Effect.mapError(() => new NotFound({ message: 'image_not_found' }))),
+              {
+                'content-type': 'image/jpeg',
+                'cache-control': 'public, max-age=2592000, immutable',
+              },
+            );
+          }),
+        )
+        .handle('barcode', ({ params }) =>
+          readBarcode(params.code).pipe(Effect.flatMap((code) => catalog.lookup(code).pipe(productNotFound))),
+        )
+        .handle('alternatives', ({ params }) =>
+          readBarcode(params.code).pipe(
+            Effect.flatMap((code) => catalog.alternatives(code).pipe(productNotFound)),
+          ),
+        )
+        .handle('log', ({ payload }) =>
+          Effect.gen(function* () {
+            if (!isValidBarcode(payload.barcode)) return yield* new BadRequest({ message: 'invalid_body' });
+            return yield* catalog
+              .logProduct({
+                userId: yield* CurrentUser,
+                requestId: payload.requestId,
+                barcode: payload.barcode,
+                grams: payload.grams,
+                eatenAt: payload.eatenAt ?? new Date(),
+                mealType: payload.mealType,
+              })
+              .pipe(productNotFound);
+          }),
+        )
+    );
+  }),
+);

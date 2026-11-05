@@ -1,5 +1,5 @@
 import { modelSchema } from '@gloups/contracts';
-import { Effect, Schema } from 'effect';
+import { Context, Effect, Schema } from 'effect';
 import type { AgentError } from './errors';
 
 export type EffortLevel = 'low' | 'medium' | 'high';
@@ -68,9 +68,7 @@ function closed(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(closed);
   if (typeof node !== 'object' || node === null) return node;
   const entries = Object.entries(node).map(([key, value]) => [key, closed(value)]);
-  return Object.fromEntries(
-    'properties' in node ? [...entries, ['additionalProperties', false]] : entries,
-  );
+  return Object.fromEntries('properties' in node ? [...entries, ['additionalProperties', false]] : entries);
 }
 
 /** A tool's input as the model is told about it. */
@@ -98,6 +96,8 @@ export interface Agent {
     emit: (event: AgentConversationEvent) => Effect.Effect<void, E, R>,
   ): Effect.Effect<{ text: string; model: string }, AgentError | E, R>;
 }
+
+export const Agent = Context.Service<Agent>('gloups/ai/Agent');
 
 /** The model answers with the schema, but sometimes wrapped in a fenced block. */
 export function parseAnswer<T>(text: string): T | null {

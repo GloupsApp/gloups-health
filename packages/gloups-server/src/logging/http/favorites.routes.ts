@@ -3,7 +3,7 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import type { Favorites } from '../application/favorites';
+import { Favorites } from '../application/favorites';
 import type { FavoriteNotFound, ItemNotFound, MealNotFound } from '../domain/errors';
 
 const CODE = {
@@ -17,9 +17,13 @@ function httpFailure(error: FavoriteNotFound | ItemNotFound | MealNotFound) {
   return new NotFound({ message: CODE[error._tag] });
 }
 
-export function favoritesRoutes(favorites: Favorites['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'favorites', (handlers) =>
-    handlers
+export const favoritesRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'favorites',
+  Effect.fnUntraced(function* (handlers) {
+    const favorites = yield* Favorites;
+
+    return handlers
       .handle('list', () =>
         Effect.gen(function* () {
           return yield* favorites.list(yield* CurrentUser);
@@ -52,6 +56,6 @@ export function favoritesRoutes(favorites: Favorites['Service']) {
           const needle = query.q?.trim() ?? '';
           return yield* favorites.foods(yield* CurrentUser, needle.length < 2 ? undefined : needle);
         }),
-      ),
-  );
-}
+      );
+  }),
+);

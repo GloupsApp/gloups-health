@@ -1,10 +1,11 @@
 import { Effect, Layer } from 'effect';
-import type { PhotoStorage } from '../../logging/application/photo-storage';
+import { PhotoStorage } from '../../logging/application/photo-storage';
 import { AccountFiles } from '../application/account-files';
 
-export function accountFilesLayer(photos: PhotoStorage['Service']) {
-  return Layer.succeed(
-    AccountFiles,
-    AccountFiles.of({ removeAll: (userId) => photos.removeAll(userId).pipe(Effect.orDie) }),
-  );
-}
+export const accountFilesLayer = Layer.effect(
+  AccountFiles,
+  Effect.gen(function* () {
+    const photos = yield* PhotoStorage;
+    return AccountFiles.of({ removeAll: (userId) => photos.removeAll(userId).pipe(Effect.orDie) });
+  }),
+);

@@ -1,8 +1,9 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { ConfigProvider, Effect, Layer, ManagedRuntime, Scope } from 'effect';
 import { HttpRouter, HttpServer } from 'effect/http';
-import type { Agent } from './ai/agent';
-import { makeOpenCodeAgent } from './ai/opencode-agent';
+import { Agent } from './ai/agent';
+import { openCodeAgentLayer } from './ai/opencode-agent';
+import { EventProducerScope } from './ai/sse';
 import { Auth } from './account/application/auth';
 import { Billing } from './account/application/billing';
 import { Profiles } from './account/application/profiles';
@@ -13,20 +14,20 @@ import { quotaLedgerLayer } from './account/infrastructure/drizzle-quota-ledger'
 import { subscriptionsLayer } from './account/infrastructure/drizzle-subscriptions';
 import { credentialsLayer } from './account/infrastructure/node-credentials';
 import { accountFilesLayer } from './account/infrastructure/photo-account-files';
-import { diskPhotoStorage } from './logging/infrastructure/analysis/disk-photo-storage';
+import { photoStorageLayer } from './logging/infrastructure/analysis/disk-photo-storage';
 import { Catalog } from './catalog/application/catalog';
 import { macroWriterLayer } from './catalog/infrastructure/agent-macro-writer';
 import { productsLayer } from './catalog/infrastructure/drizzle-products';
-import { diskCatalogImages } from './catalog/infrastructure/disk-catalog-images';
+import { catalogImagesLayer } from './catalog/infrastructure/disk-catalog-images';
 import { productJournalLayer } from './catalog/infrastructure/meals-product-journal';
-import { diskOfflineCatalog } from './catalog/infrastructure/disk-offline-catalog';
+import { offlineCatalogLayer } from './catalog/infrastructure/disk-offline-catalog';
 import { productSourceLayer } from './catalog/infrastructure/open-food-facts-source';
 import { Coach } from './coaching/application/coach';
 import { coachMindLayer, coachQuestionsLayer } from './coaching/infrastructure/agent-coach-mind';
 import { coachThreadsLayer } from './coaching/infrastructure/drizzle-coach-threads';
 import { appConfig } from './config';
 import { Database, databaseLayer } from './db/database';
-import { accountExport } from './account/infrastructure/account-export';
+import { accountExportLayer } from './account/infrastructure/account-export';
 import { Analysis } from './logging/application/analysis';
 import { Days } from './logging/application/days';
 import { Favorites } from './logging/application/favorites';
@@ -74,233 +75,126 @@ interface ServerOptions {
   readonly agent?: Agent;
 }
 
+/** Everything the routes need, each part stated once and built once. */
+function servicesLayer(config: Effect.Success<ReturnType<typeof appConfig.parse>>, agent: Agent | undefined) {
+  const foundations = Layer.mergeAll(
+    agent === undefined ? openCodeAgentLayer(config.agent) : Layer.succeed(Agent, agent),
+    Layer.effect(EventProducerScope, Effect.service(Scope.Scope)),
+    photoStorageLayer(config.photoDirectory),
+    catalogImagesLayer(config.catalog),
+    offlineCatalogLayer(config.catalog.directory),
+    accountExportLayer,
+  );
+
+  const account = Layer.mergeAll(
+    Auth.layer(config.auth),
+    Billing.layer,
+    Profiles.layer,
+    Quota.layer(config.quota),
+  ).pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        accountFilesLayer,
+        accountsLayer,
+        profileStoreLayer,
+        credentialsLayer(config.auth),
+        quotaLedgerLayer,
+        subscriptionsLayer,
+      ),
+    ),
+  );
+
+  const journal = Layer.mergeAll(
+    Meals.layer.pipe(
+      Layer.provide(Layer.mergeAll(mealAllowanceLayer, mealEstimatorLayer, mealPhotosLayer, mealRecordsLayer)),
+    ),
+    Analysis.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          estimatedMealsLayer,
+          estimationCacheLayer,
+          estimationWriterLayer,
+          mealAllowanceLayer,
+          mealRecordsLayer,
+          personalContextsLayer,
+        ),
+      ),
+    ),
+    Favorites.layer.pipe(Layer.provide(favoriteStoreLayer)),
+  );
+
+  const progress = Layer.mergeAll(
+    Objective.layer.pipe(Layer.provide(budgetReviewsLayer)),
+    Layer.merge(Health.layer, ProgressReports.layer).pipe(
+      Layer.provide(Layer.merge(weightHistoryLayer, progressRecordsLayer)),
+    ),
+  );
+
+  const plans = Layer.merge(Planning.layer, Shopping.layer).pipe(
+    Layer.provide(Layer.mergeAll(plannedMealsLayer, mealJournalLayer, shoppingItemsLayer, pantryLayer)),
+  );
+
+  const days = Days.layer.pipe(Layer.provide(Layer.merge(dayRecordsLayer, dayNeighboursLayer)));
+
+  const cooking = Layer.mergeAll(Batches.layer, Ideas.layer, WeekPlans.layer).pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        batchSessionsLayer,
+        batchWriterLayer,
+        ideaWriterLayer,
+        weekWriterLayer,
+        coachAllowanceLayer,
+        cookingContextLayer,
+        pantryLayer,
+        plannedMealsLayer,
+        shoppingItemsLayer,
+      ),
+    ),
+  );
+
+  const catalog = Catalog.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        macroWriterLayer,
+        productJournalLayer,
+        productSourceLayer(config.catalog),
+        productsLayer,
+      ),
+    ),
+  );
+
+  const coaching = Layer.mergeAll(
+    Tips.layer.pipe(Layer.provide(Layer.merge(tipJournalLayer, tipWriterLayer))),
+    Coach.layer.pipe(
+      Layer.provide(Layer.merge(coachMindLayer, coachQuestionsLayer)),
+      Layer.provideMerge(coachThreadsLayer),
+    ),
+  );
+
+  return Layer.mergeAll(coaching, cooking, catalog).pipe(
+    Layer.provideMerge(days),
+    Layer.provideMerge(plans),
+    Layer.provideMerge(progress),
+    Layer.provideMerge(journal),
+    Layer.provideMerge(account),
+    Layer.provideMerge(foundations),
+  );
+}
+
 export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.fromEnv()) {
   return Layer.unwrap(
     Effect.gen(function* () {
       const config = yield* appConfig.parse(provider);
       const testing = config.billing.environment === 'test';
-      const routes = Layer.unwrap(
-        Effect.gen(function* () {
-          const db = yield* Database;
-          const producerScope = yield* Scope.Scope;
-          const agent = options.agent ?? makeOpenCodeAgent(config.agent, db);
-          const photoStorage = diskPhotoStorage(config.photoDirectory);
-          const account = yield* Effect.all({
-            auth: Effect.service(Auth),
-            billing: Effect.service(Billing),
-            profile: Effect.service(Profiles),
-            quota: Effect.service(Quota),
-          }).pipe(
-            Effect.provide(
-              Layer.mergeAll(
-                Auth.layer(config.auth),
-                Billing.layer,
-                Profiles.layer,
-                Quota.layer(config.quota),
-              ).pipe(
-                Layer.provide(
-                  Layer.mergeAll(
-                    accountFilesLayer(photoStorage),
-                    accountsLayer,
-                    profileStoreLayer,
-                    credentialsLayer(config.auth),
-                    quotaLedgerLayer,
-                    subscriptionsLayer,
-                  ),
-                ),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-          const quota = account.quota;
-          const meals = yield* Effect.service(Meals).pipe(
-              Effect.provide(
-                Meals.layer.pipe(
-                  Layer.provide(
-                    Layer.mergeAll(
-                      mealAllowanceLayer(quota),
-                      mealEstimatorLayer(agent),
-                      mealPhotosLayer(photoStorage),
-                      mealRecordsLayer,
-                    ),
-                  ),
-                  Layer.provide(Layer.succeed(Database, db)),
-                ),
-              ),
-          );
-          const favorites = yield* Effect.service(Favorites).pipe(
-            Effect.provide(
-              Favorites.layer.pipe(
-                Layer.provide(favoriteStoreLayer),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-          const adapt = yield* Effect.service(Objective).pipe(
-            Effect.provide(
-              Objective.layer.pipe(
-                Layer.provide(budgetReviewsLayer),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-          const { planned, shopping } = yield* Effect.all({
-            planned: Effect.service(Planning),
-            shopping: Effect.service(Shopping),
-          }).pipe(
-            Effect.provide(
-              Layer.merge(Planning.layer, Shopping.layer).pipe(
-                Layer.provide(
-                  Layer.mergeAll(
-                    plannedMealsLayer,
-                    mealJournalLayer(meals),
-                    shoppingItemsLayer,
-                    pantryLayer,
-                  ),
-                ),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-          const days = yield* Effect.service(Days).pipe(
-            Effect.provide(
-              Days.layer.pipe(
-                Layer.provide(Layer.merge(dayRecordsLayer, dayNeighboursLayer(adapt, planned))),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-          const tips = yield* Effect.service(Tips).pipe(
-            Effect.provide(
-              Tips.layer.pipe(
-                Layer.provide(Layer.merge(tipJournalLayer(days, meals), tipWriterLayer(agent))),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-          const { batch, ideas, week } = yield* Effect.all({
-            batch: Effect.service(Batches),
-            ideas: Effect.service(Ideas),
-            week: Effect.service(WeekPlans),
-          }).pipe(
-            Effect.provide(
-              Layer.mergeAll(Batches.layer, Ideas.layer, WeekPlans.layer).pipe(
-                Layer.provide(
-                  Layer.mergeAll(
-                    batchSessionsLayer,
-                    batchWriterLayer(agent),
-                    ideaWriterLayer(agent),
-                    weekWriterLayer(agent),
-                    coachAllowanceLayer(quota),
-                    cookingContextLayer(days),
-                    pantryLayer,
-                    plannedMealsLayer,
-                    shoppingItemsLayer,
-                  ),
-                ),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-          const analysis = yield* Effect.service(Analysis).pipe(
-            Effect.provide(
-              Analysis.layer.pipe(
-                Layer.provide(
-                  Layer.mergeAll(
-                    estimatedMealsLayer(photoStorage),
-                    estimationCacheLayer,
-                    estimationWriterLayer(agent),
-                    mealAllowanceLayer(quota),
-                    mealRecordsLayer,
-                    personalContextsLayer,
-                  ),
-                ),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-          const { health, progress } = yield* Effect.all({
-            health: Effect.service(Health),
-            progress: Effect.service(ProgressReports),
-          }).pipe(
-            Effect.provide(
-              Layer.merge(Health.layer, ProgressReports.layer).pipe(
-                Layer.provide(Layer.merge(weightHistoryLayer, progressRecordsLayer)),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-          const catalogImages = diskCatalogImages(db, config.catalog, producerScope);
-          const catalog = yield* Effect.service(Catalog).pipe(
-            Effect.provide(
-              Catalog.layer.pipe(
-                Layer.provide(
-                  Layer.mergeAll(
-                    macroWriterLayer(agent),
-                    productJournalLayer(photoStorage, catalogImages),
-                    productSourceLayer(config.catalog),
-                    productsLayer,
-                  ),
-                ),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-
-          const coach = yield* Effect.service(Coach).pipe(
-            Effect.provide(
-              Coach.layer.pipe(
-                Layer.provide(
-                  Layer.mergeAll(
-                    coachMindLayer(agent, analysis, progress, days, meals),
-                    coachQuestionsLayer(quota),
-                  ),
-                ),
-                Layer.provideMerge(coachThreadsLayer),
-                Layer.provide(Layer.succeed(Database, db)),
-              ),
-            ),
-          );
-
-          return apiRoutes(
-            {
-              adapt,
-              analysis,
-              auth: account.auth,
-              batch,
-              billing: account.billing,
-              billingConfig: config.billing,
-              catalog,
-              catalogImages,
-              coach,
-              days,
-              favorites,
-              health,
-              ideas,
-              meals,
-              offlineCatalog: diskOfflineCatalog(config.catalog.directory),
-              photoStorage,
-              planned,
-              profile: account.profile,
-              accountExport: accountExport(db),
-              progress,
-              quota,
-              shopping,
-              tips,
-              week,
-            },
-            producerScope,
-            !testing,
-          );
-        }),
+      const routes = apiRoutes(config.billing, !testing).pipe(
+        Layer.provide(servicesLayer(config, options.agent)),
       );
 
-      const port = options.port ?? config.port;
       return HttpRouter.serve(routes, {
         disableLogger: true,
         disableListenLog: testing,
       }).pipe(
-        Layer.provideMerge(BunHttpServer.layer({ port, hostname: options.hostname })),
+        Layer.provideMerge(BunHttpServer.layer({ port: options.port ?? config.port, hostname: options.hostname })),
         Layer.provideMerge(databaseLayer(config.databaseUrl)),
       );
     }),
