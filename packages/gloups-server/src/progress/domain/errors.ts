@@ -4,3 +4,8 @@ export class WeightNotFound extends Schema.TaggedError<WeightNotFound, { readonl
   'WeightNotFound',
   {},
 ) {}
+
+export class AdjustmentNotFound extends Schema.TaggedError<
+  AdjustmentNotFound,
+  { readonly brand: unique symbol }
+>()('AdjustmentNotFound', {}) {}

@@ -20,8 +20,8 @@ import {
 } from '@mioum/contracts';
 import type { Database } from '../db/database';
 import { toDomainMeal } from './mappers';
-import { AdaptService } from '../objective/adapt.service';
-import { adjustAt, weightAt } from '../objective/history';
+import type { Objective } from '../progress/application/objective';
+import { adjustAt, weightAt } from '../progress/domain/history';
 import type { Planning } from '../planning/application/planning';
 import { localHour } from '../shared/domain/local-hour';
 import { UserId } from '../shared/domain/user-id';
@@ -41,7 +41,7 @@ const FALLBACK_TARGETS = { proteinG: 100, carbG: 250, fatG: 70, fiberG: 30 };
 export class DaysService {
   constructor(
     private readonly db: Database,
-    private readonly adapt: AdaptService,
+    private readonly adapt: Objective['Service'],
     private readonly planned: Planning['Service'],
   ) {}
 
@@ -205,7 +205,7 @@ export class DaysService {
       // and no screen has to remember to ask for it. Today only: reading back
       // through the journal must not move anything.
       const today = date === dayKey(now, timeZone);
-      if (today) yield* this.adapt.review(userId, now);
+      if (today) yield* this.adapt.review(UserId.make(userId), now);
 
       const { budgetAdjustKcal: current } = yield* Effect.map(
         this.db.query.user.findFirst({ where: { id: userId }, columns: { budgetAdjustKcal: true } }),
@@ -318,7 +318,7 @@ export class DaysService {
         recentActivity: usual.days,
         deltaKcal: objective.deltaKcal,
         adjustKcal: objective.adjustKcal,
-        adjustment: today ? yield* this.adapt.pending(userId) : null,
+        adjustment: today ? yield* this.adapt.pending(UserId.make(userId)) : null,
         hunger: hungerRow === undefined ? null : LEVELS[hungerRow.level],
         fasted: fasted.map((one) => one.mealType.toLowerCase() as MealType),
         // Asked in the evening, when the day can be judged and the phone is in

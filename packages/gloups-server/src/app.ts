@@ -21,7 +21,6 @@ import { Database, databaseLayer } from './db/database';
 import { FavoritesService } from './favorites/favorites.service';
 import { apiRoutes } from './http/routes';
 import { MealsService } from './meals/meals.service';
-import { AdaptService } from './objective/adapt.service';
 import { Batches } from './planning/application/batches';
 import { Ideas } from './planning/application/ideas';
 import { Planning } from './planning/application/planning';
@@ -39,6 +38,8 @@ import { mealJournalLayer } from './planning/infrastructure/meals-journal';
 import { coachAllowanceLayer } from './planning/infrastructure/quota-coach-allowance';
 import { ProfileService } from './profile/profile.service';
 import { Health } from './progress/application/health';
+import { Objective } from './progress/application/objective';
+import { budgetReviewsLayer } from './progress/infrastructure/drizzle-budget-reviews';
 import { weightHistoryLayer } from './progress/infrastructure/drizzle-weight-history';
 import { ProgressService } from './progress/progress.service';
 import { QuotaService } from './quota/quota.service';
@@ -64,7 +65,14 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           const photoStorage = new PhotoStorageService(config.photoDirectory);
           const quota = new QuotaService(db, config.quota);
           const meals = new MealsService(db, agent, quota, photoStorage);
-          const adapt = new AdaptService(db);
+          const adapt = yield* Effect.service(Objective).pipe(
+            Effect.provide(
+              Objective.layer.pipe(
+                Layer.provide(budgetReviewsLayer),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
           const { planned, shopping } = yield* Effect.all({
             planned: Effect.service(Planning),
             shopping: Effect.service(Shopping),
