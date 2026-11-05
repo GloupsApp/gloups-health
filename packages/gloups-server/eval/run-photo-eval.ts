@@ -53,7 +53,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: OpenCodeAgent, testCase: P
       system: PHOTO_SYSTEM_PROMPT,
       effort: 'medium',
       text: buildPhotoMessage({
-        eatenAtLabel: localMoment(new Date(2026, 8, 10, 12, 0, 0)),
+        eatenAtLabel: localMoment(new Date(2026, 8, 10, 12, 0, 0), 'Europe/Paris'),
         note: undefined,
         depth: undefined,
         recentCorrections: [],

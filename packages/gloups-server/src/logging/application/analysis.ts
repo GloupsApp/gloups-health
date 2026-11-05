@@ -1,5 +1,6 @@
 import type { EstimationItem, Meal } from '@mioum/contracts';
 import { Clock, Context, Effect, Layer, Result } from 'effect';
+import { localHour } from '../../shared/domain/local-hour';
 import type { QuotaState } from '../../shared/domain/quota';
 import { NotFood, type MealUpstream } from '../domain/errors';
 import {
@@ -51,7 +52,7 @@ export class Analysis extends Context.Service<
       const analyseText = Effect.fn('Analysis.analyseText')(function* (request: TextRequest) {
         const { userId } = request;
         const context = yield* contexts.read(userId, request.text);
-        const key = cache.textKey(request.text, request.eatenAt.getUTCHours(), context);
+        const key = cache.textKey(request.text, localHour(request.eatenAt, context.timeZone), context);
         const cached = yield* cache.read(key);
 
         if (cached !== null) {

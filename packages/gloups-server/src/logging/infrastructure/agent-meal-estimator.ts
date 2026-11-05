@@ -12,6 +12,7 @@ import type { UserId } from '../../shared/domain/user-id';
 import { MealEstimator, type MealImage } from '../application/meal-neighbours';
 import { MealUpstream } from '../domain/errors';
 import { toEstimation, type StoredMeal } from '../domain/meal';
+import { zoneOf } from './meal-slot';
 
 function upstream(cause: Error) {
   return new MealUpstream({ cause });
@@ -36,7 +37,7 @@ export function mealEstimatorLayer(agent: Agent) {
             system: ESTIMATION_SYSTEM_PROMPT,
             text: buildEstimationMessage({
               text,
-              eatenAtLabel: localMoment(eatenAt),
+              eatenAtLabel: localMoment(eatenAt, context.timeZone),
               recentCorrections: context.corrections,
               habits: context.habits,
               portions: context.portions,
@@ -67,13 +68,14 @@ export function mealEstimatorLayer(agent: Agent) {
 
       const correction = (meal: StoredMeal, text: string, userId: UserId, image: MealImage | undefined) =>
         Effect.gen(function* () {
+          const timeZone = yield* zoneOf(db, userId);
           const ask = agent.run<unknown>({
             system: CORRECTION_SYSTEM_PROMPT,
             image,
             text: buildCorrectionMessage({
               previous: toEstimation(meal),
               correction: text,
-              eatenAtLabel: localMoment(meal.eatenAt),
+              eatenAtLabel: localMoment(meal.eatenAt, timeZone),
               photo: image !== undefined,
             }),
             schema: estimationJsonSchema(),

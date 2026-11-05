@@ -9,3 +9,15 @@ export function localHour(now: Date, timeZone: string): number {
   }
   return Number(hours.format(now));
 }
+
+const MINUTES = new Map<string, Intl.DateTimeFormat>();
+
+/** Minutes since midnight on the person's clock. */
+export function localMinuteOfDay(at: Date, timeZone: string): number {
+  let minutes = MINUTES.get(timeZone);
+  if (minutes === undefined) {
+    minutes = new Intl.DateTimeFormat('en-US', { minute: 'numeric', timeZone });
+    MINUTES.set(timeZone, minutes);
+  }
+  return localHour(at, timeZone) * 60 + Number(minutes.format(at));
+}

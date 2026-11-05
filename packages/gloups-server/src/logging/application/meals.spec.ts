@@ -100,6 +100,7 @@ const memory = Layer.mergeAll(
     MealRecords,
     MealRecords.of({
       alreadyLogged: () => Effect.succeed(null),
+      timeZone: () => Effect.succeed('Europe/Paris'),
       recent: () => Effect.succeed([]),
       find: () => Effect.sync(() => found),
       photoKey: () => Effect.undefined,

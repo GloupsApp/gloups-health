@@ -1,3 +1,4 @@
+import { localHour } from '../src/shared/domain/local-hour';
 import { insertMealFixture, requireRow } from './fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { startTestApi, type TestApi } from './test-api';
@@ -182,7 +183,8 @@ describe('analysis', () => {
 
     // Nothing known about this person's hours yet, so the usual breakfast hour.
     const placed = new Date(first.body.meal.eatenAt);
-    expect(placed.getHours()).toBe(8);
+    // Before onboarding, the person's clock is Paris.
+    expect(localHour(placed, 'Europe/Paris')).toBe(8);
     expect(first.body.meal.mealType).toBe('breakfast');
 
     claude.next = { ...breakfast, title: 'Un yaourt', items: [estimation.items[1]] };

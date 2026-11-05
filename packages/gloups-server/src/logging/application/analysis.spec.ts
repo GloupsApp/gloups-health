@@ -62,7 +62,7 @@ const memory = Layer.mergeAll(
     }),
   ),
   Layer.succeed(PersonalContexts, PersonalContexts.of({
-    read: () => Effect.succeed({ corrections: [], habits: '', portions: '' }),
+    read: () => Effect.succeed({ corrections: [], habits: '', portions: '', timeZone: 'Europe/Paris' }),
   })),
   Layer.succeed(
     EstimationWriter,
@@ -91,6 +91,7 @@ const memory = Layer.mergeAll(
     MealRecords,
     MealRecords.of({
       alreadyLogged: () => Effect.sync(() => logged),
+      timeZone: unused,
       recent: unused,
       find: unused,
       photoKey: unused,

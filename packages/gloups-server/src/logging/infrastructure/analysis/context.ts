@@ -2,6 +2,7 @@ import { Effect } from 'effect';
 import type { Database } from '../../../db/database';
 import { describeHabits, frequentHabits, matchingHabits } from '../../domain/habits';
 import { describePortions, learnedPortions } from '../../domain/portions';
+import { zoneOf } from '../meal-slot';
 
 /** Enough to cover a season of routine without dragging the whole journal in. */
 const LOOKBACK_MEALS = 120;
@@ -15,6 +16,8 @@ export interface PersonalContext {
   habits: string;
   /** The portions this person keeps putting right, in their own numbers. */
   portions: string;
+  /** The person's clock. */
+  timeZone: string;
 }
 
 /**
@@ -28,7 +31,7 @@ export const personalContext = Effect.fn('personalContext')(function* (
   userId: string,
   text?: string,
 ) {
-  const [corrections, meals, fixes] = yield* Effect.all(
+  const [corrections, meals, fixes, timeZone] = yield* Effect.all(
     [
       db.query.correction.findMany({
         where: { userId },
@@ -65,11 +68,14 @@ export const personalContext = Effect.fn('personalContext')(function* (
         limit: LOOKBACK_FIXES,
         columns: { name: true, unit: true, saidQuantity: true, realQuantity: true },
       }),
+
+      zoneOf(db, userId),
     ],
     { concurrency: 'unbounded' },
   );
 
   return {
+    timeZone,
     portions: describePortions(learnedPortions(fixes)),
     corrections: corrections.map((correction) => correction.text),
     habits: describeHabits(text === undefined ? frequentHabits(meals) : matchingHabits(meals, text)),
