@@ -1,0 +1,268 @@
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { AgentStub } from './agent-stub';
+import { request } from './http';
+import { startTestApi, type TestApi } from './test-api';
+
+const KEPT_ATTRIBUTES = new Set([
+  'db.operation.name',
+  'db.system.name',
+  'dependency.name',
+  'dependency.operation',
+  'dependency.outcome',
+  'dependency.provider',
+  'effect.fiber.interrupted',
+  'error.type',
+  'gloups.operation',
+  'gloups.outcome',
+  'http.request.method',
+  'http.response.status_code',
+  'http.route',
+]);
+const SECRET = /SYNTHETICSECRET|64\.25|71\.37|eyJ/;
+const METRICS_PORT = 39_464;
+
+interface OtlpEvent {
+  name: string;
+  attributes: { key: string; value: { stringValue?: string } }[];
+}
+
+interface OtlpBatch {
+  resourceSpans: {
+    resource: { attributes: { key: string; value: { stringValue?: string } }[] };
+    scopeSpans: { spans: { name: string; traceId: string; attributes: { key: string }[]; events: OtlpEvent[] }[] }[];
+  }[];
+}
+
+describe('telemetry', () => {
+  const bodies: string[] = [];
+  const lines: string[] = [];
+  let collector: ReturnType<typeof Bun.serve>;
+  let api: TestApi;
+  let log: ReturnType<typeof spyOn>;
+
+  const spans = () =>
+    bodies.flatMap((body) =>
+      (JSON.parse(body) as OtlpBatch).resourceSpans.flatMap((one) => one.scopeSpans.flatMap((scope) => scope.spans)),
+    );
+
+  beforeEach(async () => {
+    bodies.length = 0;
+    lines.length = 0;
+    collector = Bun.serve({
+      port: 0,
+      async fetch(incoming) {
+        bodies.push(await incoming.text());
+        return new Response('{}');
+      },
+    });
+    log = spyOn(console, 'log').mockImplementation((line: unknown) => {
+      lines.push(String(line));
+    });
+    const agent = new AgentStub();
+    agent.reply = 'SYNTHETICSECRET reply';
+    api = await startTestApi(agent, {
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${collector.port}/v1/traces`,
+      METRICS_PORT: String(METRICS_PORT),
+      RELEASE_REVISION: 'synthetic-release',
+    });
+  });
+
+  afterEach(async () => {
+    await api.close();
+    log.mockRestore();
+    await collector.stop(true);
+  });
+
+  async function exercise() {
+    const session = await request(api.url)
+      .post('/auth/anonymous')
+      .send({ installationId: 'SYNTHETICSECRET-install' })
+      .expect(201);
+    const auth = { authorization: `Bearer ${session.body.accessToken}` };
+    await request(api.url)
+      .put('/profile')
+      .set(auth)
+      .send({
+        sex: 'female',
+        birthYear: 1990,
+        heightCm: 170,
+        weightKg: 64.25,
+        activityLevel: 'light',
+        goal: 'lose',
+        rateKgPerWeek: 0.5,
+      });
+    await request(api.url).post('/analysis/text').set(auth).send({ text: 'SYNTHETICSECRET meal' });
+    await request(api.url).get('/foods?q=SYNTHETICSECRET').set(auth);
+    await request(api.url).post('/health/weight').set(auth).send({ kg: 71.37 });
+    await request(api.url).post('/coach/messages').set(auth).send({ text: 'SYNTHETICSECRET question' });
+    await request(api.url).get('/nowhere?secret=SYNTHETICSECRET').set(auth);
+    await request(api.url).get('/me').set({ authorization: 'Bearer SYNTHETICSECRET' });
+    return auth;
+  }
+
+  it('exports only what is listed, and no health data', async () => {
+    await exercise();
+    await api.close();
+
+    expect(spans().length).toBeGreaterThan(5);
+    const keys = new Set(spans().flatMap((span) => span.attributes.map(({ key }) => key)));
+    expect([...keys].filter((key) => !KEPT_ATTRIBUTES.has(key))).toEqual([]);
+    const exceptions = spans().flatMap((span) => span.events);
+    expect(exceptions.length).toBeGreaterThan(0);
+    for (const { name, attributes } of exceptions) {
+      expect(name).toBe('exception');
+      expect(new Set(attributes.map(({ value }) => value.stringValue?.split(':')[0])).size).toBe(1);
+    }
+    expect(bodies.join('\n')).not.toMatch(SECRET);
+  });
+
+  it('describes the service in every batch', async () => {
+    await request(api.url).post('/auth/anonymous').send({ installationId: 'synthetic-install' }).expect(201);
+    await api.close();
+
+    const attributes = (JSON.parse(bodies[0] ?? '{}') as OtlpBatch).resourceSpans[0]?.resource.attributes ?? [];
+    const value = (key: string) => attributes.find((one) => one.key === key)?.value.stringValue;
+    expect(value('service.name')).toBe('gloups-api');
+    expect(value('service.version')).toBe('synthetic-release');
+    expect(value('deployment.environment.name')).toBe('test');
+  });
+
+  it('ignores the trace a client asks for', async () => {
+    const chosen = 'a'.repeat(32);
+    // Plain fetch: the test client would replace this header with its own.
+    const answer = await fetch(`${api.url}/auth/anonymous`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', traceparent: `00-${chosen}-${'b'.repeat(16)}-01` },
+      body: JSON.stringify({ installationId: 'synthetic-install' }),
+    });
+    expect(answer.status).toBe(201);
+    await api.close();
+
+    expect(spans().length).toBeGreaterThan(0);
+    expect(spans().map((span) => span.traceId)).not.toContain(chosen);
+  });
+
+  it('logs one line per request, by route, with nothing the collector would drop', async () => {
+    await exercise();
+
+    const parsed = lines
+      .filter((line) => line.startsWith('{'))
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    const completed = parsed.filter((line) => line.event === 'HTTP_COMPLETED');
+    expect(completed.map((line) => line.route)).toContain('/foods');
+    expect(completed.find((line) => line.route === '/auth/anonymous')).toMatchObject({
+      observability: true,
+      service: 'gloups-api',
+      environment: 'test',
+      release: 'synthetic-release',
+      method: 'POST',
+      status_code: 201,
+    });
+    expect(lines.join('\n')).not.toMatch(SECRET);
+  });
+
+  it('serves metrics on their own port, labelled by route', async () => {
+    await exercise();
+
+    const metrics = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
+    expect(metrics).toContain('gloups_api_http_requests_total{');
+    expect(metrics).toContain('route="/auth/anonymous"');
+    expect(metrics).toContain('gloups_api_http_request_duration_seconds_bucket{');
+    expect(metrics).not.toMatch(SECRET);
+    await request(api.url).get('/metrics').expect(404);
+  });
+
+  describe('around the real model adapter', () => {
+    const seen: Headers[] = [];
+    let status = 200;
+    let provider: ReturnType<typeof Bun.serve>;
+
+    const chunk = (delta: Record<string, unknown>, finish: string | null) =>
+      `data: ${JSON.stringify({
+        id: 'chunk',
+        object: 'chat.completion.chunk',
+        created: 1,
+        model: 'stub',
+        choices: [{ index: 0, delta, finish_reason: finish }],
+      })}\n\n`;
+
+    beforeEach(async () => {
+      seen.length = 0;
+      status = 200;
+      provider = Bun.serve({
+        port: 0,
+        hostname: '127.0.0.1',
+        fetch(incoming) {
+          seen.push(incoming.headers);
+          if (status !== 200) {
+            return Response.json({ error: { message: 'SYNTHETICSECRET refused' } }, { status });
+          }
+          const body = chunk({ role: 'assistant', content: '{"title":"SYNTHETICSECRET"}' }, null);
+          return new Response(`${body}${chunk({}, 'stop')}data: [DONE]\n\n`, {
+            headers: { 'content-type': 'text/event-stream' },
+          });
+        },
+      });
+      await api.close();
+      api = await startTestApi(undefined, {
+        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${collector.port}/v1/traces`,
+        OPENCODE_API_KEY: 'synthetic-key',
+        OPENCODE_API_URL: `http://127.0.0.1:${provider.port}`,
+      });
+    });
+
+    afterEach(async () => {
+      await api.close();
+      await provider.stop(true);
+    });
+
+    async function askTheModel() {
+      const session = await request(api.url)
+        .post('/auth/anonymous')
+        .send({ installationId: 'synthetic-install' })
+        .expect(201);
+      await request(api.url)
+        .post('/analysis/text')
+        .set({ authorization: `Bearer ${session.body.accessToken}` })
+        .send({ text: 'SYNTHETICSECRET meal' });
+      await api.close();
+      expect(seen.length).toBeGreaterThan(0);
+    }
+
+    it('tells the provider nothing about our traces', async () => {
+      await askTheModel();
+
+      for (const headers of seen) {
+        expect(headers.has('traceparent')).toBe(false);
+        expect(headers.has('b3')).toBe(false);
+      }
+    });
+
+    it('records the call as a dependency, and neither prompt nor answer', async () => {
+      await askTheModel();
+
+      const keys = new Set(spans().flatMap((span) => span.attributes.map(({ key }) => key)));
+      expect(keys).toContain('dependency.name');
+      expect(keys).toContain('dependency.outcome');
+      expect([...keys].filter((key) => !KEPT_ATTRIBUTES.has(key))).toEqual([]);
+      expect(bodies.join('\n')).not.toMatch(SECRET);
+    });
+
+    it('keeps a provider failure to its kind', async () => {
+      status = 500;
+      await askTheModel();
+
+      expect(bodies.join('\n')).toContain('"dependency.outcome"');
+      expect(bodies.join('\n')).not.toMatch(SECRET);
+      expect(lines.join('\n')).not.toMatch(SECRET);
+    });
+  });
+
+  it('answers health checks untraced, and reports the database', async () => {
+    const answer = await request(api.url).get('/healthz').expect(200);
+    expect(answer.body).toEqual({ status: 'ok' });
+    await api.close();
+
+    expect(spans().filter((span) => span.attributes.some(({ key }) => key === 'http.route'))).toEqual([]);
+  });
+});
