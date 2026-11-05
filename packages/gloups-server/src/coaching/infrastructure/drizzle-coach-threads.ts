@@ -60,7 +60,7 @@ export const coachThreadsLayer = Layer.effect(
       db.query.coachMessage
         .findMany({
           where: { userId },
-          orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: 'desc', sequence: 'desc' },
           limit: HISTORY_SHOWN,
           columns: { id: true, role: true, content: true, createdAt: true, meals: true, plate: true },
         })

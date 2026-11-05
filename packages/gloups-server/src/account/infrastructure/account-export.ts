@@ -139,7 +139,7 @@ function readExport(db: Database, userId: string) {
           })
           .from(coachMessage)
           .where(eq(coachMessage.userId, userId))
-          .orderBy(coachMessage.createdAt);
+          .orderBy(coachMessage.createdAt, coachMessage.sequence);
 
         return {
           exportedAt: new Date(),

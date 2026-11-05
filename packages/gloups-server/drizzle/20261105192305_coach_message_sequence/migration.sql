@@ -1,0 +1,3 @@
+DROP INDEX "coach_message_user_id_created_at_idx";--> statement-breakpoint
+ALTER TABLE "coach_message" ADD COLUMN "sequence" bigint GENERATED ALWAYS AS IDENTITY (sequence name "coach_message_sequence_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1);--> statement-breakpoint
+CREATE INDEX "coach_message_user_id_created_at_sequence_idx" ON "coach_message" ("user_id","created_at","sequence");
