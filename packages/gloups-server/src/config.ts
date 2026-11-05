@@ -47,7 +47,7 @@ const billingConfig = Config.all({
 const catalogUserAgent = Config.String('GLOUPS_OFF_USER_AGENT');
 const catalogConfig = Config.all({
   directory: Config.String('GLOUPS_CATALOG_DIR').pipe(Config.withDefault('.catalog')),
-  lookupUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1 (contact@gloups.app)')),
+  lookupUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1 (hello@gloups.app)')),
   imageUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1')),
 });
 

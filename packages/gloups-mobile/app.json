@@ -69,7 +69,7 @@
       "expo-status-bar"
     ],
     "extra": {
-      "apiUrl": "https://mioum.arouillard.fr",
+      "apiUrl": "https://api.gloups.app",
       "revenueCatKey": ""
     }
   }
