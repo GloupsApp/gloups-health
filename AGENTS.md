@@ -26,8 +26,9 @@ directory.
 - Use synthetic accounts and fixtures. Keep secrets, signing material, and
   personal health data out of source, logs, and test artifacts. Follow
   [`.gitignore`](.gitignore) for local configuration and generated output.
-- Query production telemetry through private Grafana. Use PostHog for
-  anonymous operation and screen events.
+- Production telemetry is not wired up yet. Private Grafana lives in
+  `gloups/infra`, and self-hosted ClickHouse will hold anonymous operation and
+  screen events. Do not add PostHog.
 
 Report the checks you ran and any missing prerequisites. The
 [CI workflow](.github/workflows/ci.yml) lists the full gate.
