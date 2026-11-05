@@ -1,5 +1,6 @@
 import { parse, withDefault } from '@gloups/contracts';
 import { Effect, Schema } from 'effect';
+import type { OfflineCatalog } from '../application/offline-catalog';
 import { OfflineFileMissing } from '../domain/errors';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -16,8 +17,6 @@ const offlineManifestSchema = Schema.Struct({
   delta: withDefault(Schema.NullOr(Schema.Struct({ from: Schema.String, bytes: Schema.Finite })), null),
 });
 
-export type OfflineManifest = typeof offlineManifestSchema.Type;
-
 const FILE = 'catalog-fr.sqlite.gz';
 const DELTA = 'catalog-fr.delta.json.gz';
 const MANIFEST = 'catalog-fr.json';
@@ -26,33 +25,26 @@ const MANIFEST = 'catalog-fr.json';
  * The French catalogue as one downloadable file, built by scripts/build-offline-catalog.
  * The phone opens it as a SQLite database and never asks the server again.
  */
-export class OfflineCatalogService {
-  constructor(private readonly directory: string) {}
-
-  /** Written by the build alongside the file, so the two can never disagree. */
-  manifest() {
-    return Effect.tryPromise({
-      try: async (signal) =>
-        parse(offlineManifestSchema,
-          JSON.parse(await readFile(resolve(this.directory, MANIFEST), { encoding: 'utf8', signal })),
-        ),
-      catch: () => new OfflineFileMissing({ file: 'catalog' }),
-    });
-  }
-
-  catalogPath() {
-    return this.existingPath(FILE, 'catalog');
-  }
-
-  deltaPath() {
-    return this.existingPath(DELTA, 'delta');
-  }
-
-  private existingPath(name: string, file: 'catalog' | 'delta') {
-    const path = resolve(this.directory, name);
+export function diskOfflineCatalog(directory: string): OfflineCatalog['Service'] {
+  const existingPath = (name: string, file: 'catalog' | 'delta') => {
+    const path = resolve(directory, name);
     return Effect.tryPromise({
       try: () => stat(path),
       catch: () => new OfflineFileMissing({ file }),
     }).pipe(Effect.as(path));
-  }
+  };
+
+  return {
+    /** Written by the build alongside the file, so the two can never disagree. */
+    manifest: Effect.tryPromise({
+      try: async (signal) =>
+        parse(
+          offlineManifestSchema,
+          JSON.parse(await readFile(resolve(directory, MANIFEST), { encoding: 'utf8', signal })),
+        ),
+      catch: () => new OfflineFileMissing({ file: 'catalog' }),
+    }),
+    catalogPath: existingPath(FILE, 'catalog'),
+    deltaPath: existingPath(DELTA, 'delta'),
+  };
 }

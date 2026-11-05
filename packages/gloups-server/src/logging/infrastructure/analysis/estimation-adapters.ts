@@ -3,7 +3,6 @@ import { estimationSchema, safeParse } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import type { Agent } from '../../../ai/agent';
 import { Database } from '../../../db/database';
-import { Logger } from '../../../logger';
 import type { UserId } from '../../../shared/domain/user-id';
 import {
   EstimatedMeals,
@@ -24,7 +23,7 @@ import { personalContext } from './context';
 import { IncrementalItemParser } from './item-stream';
 import { persistEstimation } from './persist';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from './photo-prompt';
-import type { PhotoStorageService } from './photo-storage.service';
+import type { PhotoStorage } from '../../application/photo-storage';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from './prompt';
 import {
   UnparseableEstimation,
@@ -93,7 +92,6 @@ export const personalContextsLayer = Layer.effect(
 );
 
 export function estimationWriterLayer(agent: Agent) {
-  const logger = new Logger('EstimationWriter');
 
   const text = (request: TextRequest, context: PersonalContext) =>
     Effect.gen(function* () {
@@ -114,7 +112,7 @@ export function estimationWriterLayer(agent: Agent) {
 
       const parsed = safeParse(estimationSchema, answer.parsed);
       if (!parsed.success) {
-        yield* logger.error('Model returned no parseable estimation');
+        yield* Effect.logError('Model returned no parseable estimation');
         return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
       }
       return { estimation: ground(parsed.data), model: answer.model };
@@ -128,7 +126,7 @@ export function estimationWriterLayer(agent: Agent) {
     Effect.gen(function* () {
       const parser = new IncrementalItemParser();
       if (request.depth !== undefined) {
-        yield* logger.log(
+        yield* Effect.logInfo(
           `depth: ${request.depth.distanceCm.toFixed(1)} cm away, frame ${request.depth.frameWidthCm.toFixed(1)} cm wide`,
         );
       }
@@ -169,7 +167,7 @@ export function estimationWriterLayer(agent: Agent) {
   return Layer.succeed(EstimationWriter, EstimationWriter.of({ text, photo }));
 }
 
-export function estimatedMealsLayer(photos: PhotoStorageService) {
+export function estimatedMealsLayer(photos: PhotoStorage['Service']) {
   return Layer.effect(
     EstimatedMeals,
     Effect.gen(function* () {

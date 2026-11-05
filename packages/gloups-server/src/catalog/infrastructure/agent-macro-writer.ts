@@ -1,7 +1,6 @@
 import { safeParse, nonNegative, modelSchema } from '@gloups/contracts';
 import { Effect, Layer, Schema } from 'effect';
 import type { Agent } from '../../ai/agent';
-import { Logger } from '../../logger';
 import { MacroWriter } from '../application/macro-writer';
 import { knownMacros } from '../domain/macros';
 import type { CatalogProduct } from '../domain/product';
@@ -39,7 +38,6 @@ function jsonSchema(): Record<string, unknown> {
  * the line is still a product, so any failure here answers null.
  */
 export function macroWriterLayer(agent: Agent) {
-  const logger = new Logger('MacroWriter');
 
   const complete = (product: CatalogProduct, missing: readonly string[]) =>
     Effect.gen(function* () {
@@ -65,7 +63,7 @@ export function macroWriterLayer(agent: Agent) {
 
       const parsed = safeParse(answerSchema, answer.parsed);
       if (!parsed.success) {
-        yield* logger.warn(`no macros for ${product.barcode}`);
+        yield* Effect.logWarning(`no macros for ${product.barcode}`);
         return null;
       }
       return parsed.data;

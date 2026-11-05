@@ -67,6 +67,12 @@ field no schema lists is dropped in production, so tests refuse it. Answers are
 not checked against a contract's limits: a stored value outside them still
 reaches the app.
 
+Give every failure a home. A domain error stays in `domain/`, and a route turns it
+into an error from [`src/http/errors.ts`](src/http/errors.ts), declared on the
+endpoint as `error`. An undeclared failure does not compile. Nothing outside `http/`
+imports HTTP, and routes reach adapters through an application port;
+[`src/architecture.spec.ts`](src/architecture.spec.ts) holds both rules.
+
 ## API documentation
 
 [`openapi.json`](openapi.json) is generated from the endpoints. After changing

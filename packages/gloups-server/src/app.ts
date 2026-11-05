@@ -13,19 +13,20 @@ import { quotaLedgerLayer } from './account/infrastructure/drizzle-quota-ledger'
 import { subscriptionsLayer } from './account/infrastructure/drizzle-subscriptions';
 import { credentialsLayer } from './account/infrastructure/node-credentials';
 import { accountFilesLayer } from './account/infrastructure/photo-account-files';
-import { PhotoStorageService } from './logging/infrastructure/analysis/photo-storage.service';
+import { diskPhotoStorage } from './logging/infrastructure/analysis/disk-photo-storage';
 import { Catalog } from './catalog/application/catalog';
 import { macroWriterLayer } from './catalog/infrastructure/agent-macro-writer';
 import { productsLayer } from './catalog/infrastructure/drizzle-products';
-import { CatalogImagesService } from './catalog/infrastructure/images.service';
+import { diskCatalogImages } from './catalog/infrastructure/disk-catalog-images';
 import { productJournalLayer } from './catalog/infrastructure/meals-product-journal';
-import { OfflineCatalogService } from './catalog/infrastructure/offline.service';
+import { diskOfflineCatalog } from './catalog/infrastructure/disk-offline-catalog';
 import { productSourceLayer } from './catalog/infrastructure/open-food-facts-source';
 import { Coach } from './coaching/application/coach';
 import { coachMindLayer, coachQuestionsLayer } from './coaching/infrastructure/agent-coach-mind';
 import { coachThreadsLayer } from './coaching/infrastructure/drizzle-coach-threads';
 import { appConfig } from './config';
 import { Database, databaseLayer } from './db/database';
+import { accountExport } from './account/infrastructure/account-export';
 import { Analysis } from './logging/application/analysis';
 import { Days } from './logging/application/days';
 import { Favorites } from './logging/application/favorites';
@@ -83,7 +84,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           const db = yield* Database;
           const producerScope = yield* Scope.Scope;
           const agent = options.agent ?? makeOpenCodeAgent(config.agent, db);
-          const photoStorage = new PhotoStorageService(config.photoDirectory);
+          const photoStorage = diskPhotoStorage(config.photoDirectory);
           const account = yield* Effect.all({
             auth: Effect.service(Auth),
             billing: Effect.service(Billing),
@@ -229,7 +230,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               ),
             ),
           );
-          const catalogImages = new CatalogImagesService(db, config.catalog, producerScope);
+          const catalogImages = diskCatalogImages(db, config.catalog, producerScope);
           const catalog = yield* Effect.service(Catalog).pipe(
             Effect.provide(
               Catalog.layer.pipe(
@@ -277,11 +278,11 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               health,
               ideas,
               meals,
-              offlineCatalog: new OfflineCatalogService(config.catalog.directory),
+              offlineCatalog: diskOfflineCatalog(config.catalog.directory),
               photoStorage,
               planned,
               profile: account.profile,
-              db,
+              accountExport: accountExport(db),
               progress,
               quota,
               shopping,

@@ -1,7 +1,7 @@
 import { Effect, Layer } from 'effect';
 import type { Quota } from '../../account/application/quota';
 import { asUpstream } from '../../shared/domain/refusals';
-import type { PhotoStorageService } from './analysis/photo-storage.service';
+import type { PhotoStorage } from '../application/photo-storage';
 import { MealAllowance, MealPhotos } from '../application/meal-neighbours';
 import { MealUpstream } from '../domain/errors';
 
@@ -20,7 +20,7 @@ export function mealAllowanceLayer(quota: Quota['Service']) {
   );
 }
 
-export function mealPhotosLayer(photos: PhotoStorageService) {
+export function mealPhotosLayer(photos: PhotoStorage['Service']) {
   return Layer.succeed(
     MealPhotos,
     MealPhotos.of({

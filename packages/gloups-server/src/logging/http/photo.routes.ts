@@ -1,6 +1,5 @@
 import { Effect } from 'effect';
 import { BadRequest, Forbidden, Unavailable, Rejected } from '../../http/errors';
-import { Logger } from '../../logger';
 import { eventStream, typedEvent } from '../../ai/sse';
 import type { UserId } from '../../shared/domain/user-id';
 import type { Analysis } from '../application/analysis';
@@ -8,7 +7,6 @@ import { refuseMeal } from './failures';
 import type { AnalysePhotoRequest } from './analysis.api';
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const logger = new Logger('PhotoAnalysisRoutes');
 
 const readPhoto = Effect.fn('readPhoto')(function* (userId: UserId, request: AnalysePhotoRequest) {
   const image = Buffer.from(request.image, 'base64');
@@ -51,7 +49,7 @@ export const analysePhotoStream = Effect.fn('POST /analysis/photo')(function* (
         )
         .pipe(Effect.catch(refuseMeal));
       if (result.type === 'done') {
-        yield* logger.log(`photo: first item ${firstItem ?? '-'} ms, done ${Date.now() - started} ms`);
+        yield* Effect.logInfo(`photo: first item ${firstItem ?? '-'} ms, done ${Date.now() - started} ms`);
       }
       yield* send(typedEvent(result));
     }),

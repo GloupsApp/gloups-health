@@ -1,21 +1,18 @@
-import { randomBytes } from 'node:crypto';
-import { rename, rm, stat } from 'node:fs/promises';
 import { safeParse } from '@gloups/contracts';
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
-import sharp from 'sharp';
 import { GloupsApi } from '../../http/api';
 import { BadRequest, NotFound } from '../../http/errors';
 import { streamFile } from '../../http/files';
 import { CurrentUser } from '../../http/middleware';
 import type { UserId } from '../../shared/domain/user-id';
 import type { Meals } from '../application/meals';
-import type { PhotoStorageService } from '../infrastructure/analysis/photo-storage.service';
-import { THUMBNAIL_WIDTHS } from '../infrastructure/analysis/photo-storage.service';
+import type { PhotoStorage } from '../application/photo-storage';
+import { THUMBNAIL_WIDTHS } from '../domain/photo';
 import { refuseMeal } from './failures';
 import { RepeatBody } from './meals.api';
 
-export function mealsRoutes(meals: Meals['Service'], photos: PhotoStorageService) {
+export function mealsRoutes(meals: Meals['Service'], photos: PhotoStorage['Service']) {
   const send = Effect.fn('sendMealPhoto')(function* (
     userId: UserId,
     mealId: string,
@@ -28,30 +25,9 @@ export function mealsRoutes(meals: Meals['Service'], photos: PhotoStorageService
     const key = yield* meals.photoKey(userId, mealId, photoId).pipe(Effect.catch(refuseMeal));
     if (key === null) return yield* new NotFound({ message: 'no_photo' });
 
-    const original = photos.pathFor(key);
-    const path = width === undefined ? original : `${original}.w${width}.jpg`;
-    const exists = yield* Effect.tryPromise(() => stat(path)).pipe(
-      Effect.as(true),
-      Effect.orElseSucceed(() => false),
-    );
-    if (!exists) {
-      if (path === original) return yield* new NotFound({ message: 'photo_missing' });
-      // Written aside and moved, so a reader never opens a half-written copy.
-      const part = `${path}.${randomBytes(4).toString('hex')}.part`;
-      yield* Effect.tryPromise({
-        try: async () => {
-          await sharp(original)
-            .rotate()
-            .resize({ width: Number(width), withoutEnlargement: true })
-            .jpeg({ quality: 80, mozjpeg: true })
-            .toFile(part);
-          await rename(part, path);
-        },
-        catch: () => new NotFound({ message: 'photo_missing' }),
-      }).pipe(
-        Effect.tapError(() => Effect.tryPromise(() => rm(part, { force: true })).pipe(Effect.ignore)),
-      );
-    }
+    const path = yield* photos
+      .locate(key, width)
+      .pipe(Effect.mapError(() => new NotFound({ message: 'photo_missing' })));
 
     return streamFile(path, {
       'content-type': 'image/jpeg',

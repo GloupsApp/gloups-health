@@ -1,6 +1,7 @@
 import { Effect, Layer, type Scope } from 'effect';
 import { HttpRouter, HttpServerError, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
+import type { AccountExport } from '../account/application/account-export';
 import type { Auth } from '../account/application/auth';
 import type { Billing } from '../account/application/billing';
 import type { Profiles } from '../account/application/profiles';
@@ -10,13 +11,12 @@ import { billingRoutes, signedWebhookLayer } from '../account/http/billing.route
 import { profileRoutes } from '../account/http/profile.routes';
 import type { Catalog } from '../catalog/application/catalog';
 import { catalogRoutes } from '../catalog/http/catalog.routes';
-import type { CatalogImagesService } from '../catalog/infrastructure/images.service';
-import type { OfflineCatalogService } from '../catalog/infrastructure/offline.service';
+import type { CatalogImages } from '../catalog/application/catalog-images';
+import type { OfflineCatalog } from '../catalog/application/offline-catalog';
 import type { Coach } from '../coaching/application/coach';
 import type { Tips } from '../coaching/application/tips';
 import { coachRoutes } from '../coaching/http/coach.routes';
 import type { BillingConfig } from '../config';
-import type { Database } from '../db/database';
 import type { Analysis } from '../logging/application/analysis';
 import type { Days } from '../logging/application/days';
 import type { Favorites } from '../logging/application/favorites';
@@ -25,7 +25,7 @@ import { analysisRoutes } from '../logging/http/analysis.routes';
 import { daysRoutes } from '../logging/http/days.routes';
 import { favoritesRoutes } from '../logging/http/favorites.routes';
 import { mealsRoutes } from '../logging/http/meals.routes';
-import type { PhotoStorageService } from '../logging/infrastructure/analysis/photo-storage.service';
+import type { PhotoStorage } from '../logging/application/photo-storage';
 import type { Batches } from '../planning/application/batches';
 import type { Ideas } from '../planning/application/ideas';
 import type { Planning } from '../planning/application/planning';
@@ -54,18 +54,18 @@ export interface ApiServices {
   readonly billing: Billing['Service'];
   readonly billingConfig: BillingConfig;
   readonly catalog: Catalog['Service'];
-  readonly catalogImages: CatalogImagesService;
+  readonly catalogImages: CatalogImages['Service'];
   readonly coach: Coach['Service'];
   readonly days: Days['Service'];
   readonly favorites: Favorites['Service'];
   readonly health: Health['Service'];
   readonly ideas: Ideas['Service'];
   readonly meals: Meals['Service'];
-  readonly offlineCatalog: OfflineCatalogService;
-  readonly photoStorage: PhotoStorageService;
+  readonly offlineCatalog: OfflineCatalog['Service'];
+  readonly photoStorage: PhotoStorage['Service'];
   readonly planned: Planning['Service'];
   readonly profile: Profiles['Service'];
-  readonly db: Database;
+  readonly accountExport: AccountExport['Service'];
   readonly progress: ProgressReports['Service'];
   readonly quota: Quota['Service'];
   readonly shopping: Shopping['Service'];
@@ -89,7 +89,7 @@ export function apiRoutes(services: ApiServices, producerScope: Scope.Scope, thr
     mealsRoutes(services.meals, services.photoStorage),
     plannedRoutes(services.planned),
     HttpApiBuilder.group(GloupsApi, 'privacy', (handlers) => handlers.handle('page', () => privacyPage)),
-    profileRoutes(services.profile, services.quota, services.db),
+    profileRoutes(services.profile, services.quota, services.accountExport),
     progressRoutes(services.progress, services.adapt),
     shoppingRoutes(services.shopping),
     weekRoutes(services.week),

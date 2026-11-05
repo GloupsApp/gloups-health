@@ -1,3 +1,4 @@
+import type { AccountExport } from '../application/account-export';
 import { eq } from 'drizzle-orm';
 import { Effect } from 'effect';
 import type { Database } from '../../db/database';
@@ -6,7 +7,7 @@ import { AccountGone } from '../../shared/domain/refusals';
 import { kitchenColumns } from './kitchen-reader';
 
 /** Exports the fields a person can take with them from a single database snapshot. */
-export function readExport(db: Database, userId: string) {
+function readExport(db: Database, userId: string) {
   return db.transaction(
     (tx) =>
       Effect.gen(function* () {
@@ -156,4 +157,13 @@ export function readExport(db: Database, userId: string) {
       }),
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
+}
+
+export function accountExport(db: Database): AccountExport['Service'] {
+  return {
+    read: (userId) =>
+      readExport(db, userId).pipe(
+        Effect.catch((error) => (error._tag === 'AccountGone' ? Effect.fail(error) : Effect.die(error))),
+      ),
+  };
 }
