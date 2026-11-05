@@ -4,7 +4,7 @@ import { startTestApi, type TestApi } from './test-api';
 import { Effect, Schema } from 'effect';
 import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
-import request from 'supertest';
+import { request } from './http';
 import { readdir } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import sharp from 'sharp';

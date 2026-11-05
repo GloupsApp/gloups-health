@@ -4,7 +4,7 @@ import { startTestApi, type TestApi } from './test-api';
 import { Effect } from 'effect';
 import { like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
-import request from 'supertest';
+import { request } from './http';
 import { weightHistorySchema, parse } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 

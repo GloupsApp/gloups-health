@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { Data, Effect, Layer } from 'effect';
-import request from 'supertest';
+import { request } from './http';
 import { Database } from '../src/db/database';
 import * as tables from '../src/db/schema';
 import { PlannedMeals } from '../src/planning/application/planned-meals';

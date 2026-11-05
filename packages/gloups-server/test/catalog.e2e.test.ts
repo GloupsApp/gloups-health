@@ -5,7 +5,7 @@ import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import request from 'supertest';
+import { request } from './http';
 import type { Database } from '../src/db/database';
 
 const SKYR = {
