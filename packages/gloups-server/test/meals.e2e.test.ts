@@ -4,7 +4,7 @@ import { startTestApi, type TestApi } from './test-api';
 import { Effect } from 'effect';
 import { and, eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
-import { insertMeal } from '../src/meals/records';
+import { insertMeal } from '../src/logging/infrastructure/meal-records';
 import request from 'supertest';
 import type { Estimation } from '@mioum/contracts';
 import type { Database } from '../src/db/database';

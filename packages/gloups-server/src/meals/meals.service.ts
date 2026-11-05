@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { eq, inArray } from 'drizzle-orm';
 import * as tables from '../db/schema';
 import { requireRow } from '../db/rows';
-import { insertMeal, updateMeal } from './records';
+import { insertMeal, updateMeal } from '../logging/infrastructure/meal-records';
 import { BadRequestException, NotFoundException } from '../http/errors';
 import {
   COUNTED_CONFIDENCE,
@@ -11,7 +11,6 @@ import {
   eatenShares,
   scaleSizes,
   totalsFromEstimation,
-  type Estimation,
   type FavoriteLine,
   type Meal,
   type EatenShare,
@@ -28,33 +27,27 @@ import { CORRECTION_SYSTEM_PROMPT, buildCorrectionMessage } from '../analysis/co
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../analysis/prompt';
 import { personalContext } from '../analysis/context';
 import { CIQUAL_TOOL, ground } from '../analysis/ciqual';
-import { readAlternatives, toDomainMeal } from '../logging/infrastructure/meal-mapper';
+import {
+  declaredTotals,
+  FREQUENT_LOOKBACK,
+  frequentMeals,
+  readAlternatives,
+  removalCorrection,
+  rescaledLine,
+  resizedLine,
+  servedLine,
+  swapCorrection,
+  swappedAlternatives,
+  toEstimation,
+  totalsFor,
+} from '../logging/domain/meal';
+import { toDomainMeal } from '../logging/infrastructure/meal-mapper';
 import { localMoment } from '../analysis/clock';
-import { placeInSlot } from './slot';
-
-/** Enough to see a habit without dragging the whole journal in. */
-const FREQUENT_LOOKBACK = 120;
+import { placeInSlot } from '../logging/infrastructure/meal-slot';
 
 type MealTypeRow = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
 
-interface MacroLine {
-  /** Under the counting floor the line is shown but never summed. */
-  confidence: number;
-  kcal: number;
-  proteinG: number;
-  carbG: number;
-  fatG: number;
-  fiberG: number;
-  alcoholG: number;
-}
-
-export interface FrequentMeal {
-  /** The most recent instance, the one a repeat copies. */
-  id: string;
-  title: string;
-  totalKcal: number;
-  times: number;
-}
+export type { FrequentMeal } from '../logging/domain/meal';
 
 export interface CorrectionResult {
   meal: Meal;
@@ -90,22 +83,7 @@ export class MealsService {
         columns: { id: true, title: true, totalKcal: true, eatenAt: true },
       });
 
-      const byTitle = new Map<string, FrequentMeal>();
-      for (const meal of recent) {
-        const key = meal.title.toLowerCase().replace(/[^a-z0-9]+/g, '');
-        const seen = byTitle.get(key);
-        // Newest first, so the first one carries the id worth repeating.
-        if (seen === undefined) {
-          byTitle.set(key, { id: meal.id, title: meal.title, totalKcal: meal.totalKcal, times: 1 });
-        } else {
-          seen.times += 1;
-        }
-      }
-
-      return [...byTitle.values()]
-        .filter((meal) => meal.times > 1)
-        .sort((a, b) => b.times - a.times)
-        .slice(0, limit);
+      return frequentMeals(recent, limit);
     },
   );
 
@@ -290,16 +268,6 @@ export class MealsService {
       const chosen = alternatives.find((candidate) => candidate.name === name);
       if (!chosen) return yield* Effect.fail(new NotFoundException('alternative_not_found'));
 
-      const wasHere = {
-        name: item.name,
-        kcal: item.kcal,
-        proteinG: item.proteinG,
-        carbG: item.carbG,
-        fatG: item.fatG,
-        fiberG: item.fiberG,
-        alcoholG: item.alcoholG,
-      };
-
       const swapped = meal.items.map((candidate) =>
         candidate.id === itemId ? { ...candidate, ...chosen, confidence: 1 } : candidate,
       );
@@ -312,7 +280,7 @@ export class MealsService {
               .set({
                 ...chosen,
                 confidence: 1,
-                alternatives: [...alternatives.filter((one) => one.name !== name), wasHere],
+                alternatives: swappedAlternatives(item, alternatives, name),
               })
               .where(eq(tables.mealItem.id, itemId))
               .returning(),
@@ -330,7 +298,7 @@ export class MealsService {
             .values({
               userId,
               mealId,
-              text: `Ce qui ressemblait à « ${item.name} » était en fait « ${chosen.name} ».`,
+              text: swapCorrection(item.name, chosen.name),
             })
             .returning(),
           (rows) => requireRow(rows[0]),
@@ -409,18 +377,7 @@ export class MealsService {
       if (!item) return yield* Effect.fail(new NotFoundException('item_not_found'));
       if (item.quantity <= 0) return yield* Effect.fail(new NotFoundException('item_not_measurable'));
 
-      const factor = unit !== undefined && unit !== item.unit ? 1 : quantity / item.quantity;
-      const scaled = {
-        quantity,
-        unit: unit ?? item.unit,
-        grams: item.grams === null ? null : round1(item.grams * factor),
-        kcal: Math.round(item.kcal * factor),
-        proteinG: round1(item.proteinG * factor),
-        carbG: round1(item.carbG * factor),
-        fatG: round1(item.fatG * factor),
-        fiberG: round1(item.fiberG * factor),
-        alcoholG: round1(item.alcoholG * factor),
-      };
+      const { factor, scaled } = resizedLine(item, quantity, unit);
 
       const lines = meal.items.map((line) => (line.id === itemId ? { ...line, ...scaled } : line));
 
@@ -490,18 +447,8 @@ export class MealsService {
       if (already !== null) return { meal: already };
 
       const eatenAt = input.eatenAt ?? now;
-      const totalKcal = Math.round(input.items.reduce((total, item) => total + item.kcal, 0));
       const mealType = input.mealType ?? mealTypeForHour(eatenAt.getHours());
-      const totals = {
-        totalKcal,
-        kcalLow: totalKcal,
-        kcalHigh: totalKcal,
-        proteinG: round1(input.items.reduce((total, item) => total + item.proteinG, 0)),
-        carbG: round1(input.items.reduce((total, item) => total + item.carbG, 0)),
-        fatG: round1(input.items.reduce((total, item) => total + item.fatG, 0)),
-        fiberG: round1(input.items.reduce((total, item) => total + item.fiberG, 0)),
-        alcoholG: round1(input.items.reduce((total, item) => total + item.alcoholG, 0)),
-      };
+      const totals = declaredTotals(input.items);
 
       const meal = yield* this.db.transaction((tx) =>
         insertMeal(
@@ -631,7 +578,7 @@ export class MealsService {
         yield* Effect.map(
           this.db
             .insert(tables.correction)
-            .values({ userId, mealId, text: `Il n'y avait pas de « ${item.name} », ne le compte pas.` })
+            .values({ userId, mealId, text: removalCorrection(item.name) })
             .returning(),
           (rows) => requireRow(rows[0]),
         );
@@ -733,15 +680,7 @@ export class MealsService {
       const factor = scaleSizes[size] / meal.scaleFactor;
       if (factor === 1) return toDomainMeal(meal);
 
-      const scaled = meal.items.map((item) => ({
-        ...item,
-        kcal: Math.round(item.kcal * factor),
-        proteinG: round1(item.proteinG * factor),
-        carbG: round1(item.carbG * factor),
-        fatG: round1(item.fatG * factor),
-        fiberG: round1(item.fiberG * factor),
-        alcoholG: round1(item.alcoholG * factor),
-      }));
+      const scaled = meal.items.map((item) => rescaledLine(item, factor));
 
       const [updated] = yield* this.db.transaction((tx) =>
         Effect.all([
@@ -864,17 +803,7 @@ export class MealsService {
       const factor = eatenShares[share] / meal.eatenShare;
       if (factor === 1) return toDomainMeal(meal);
 
-      const scaled = meal.items.map((item) => ({
-        ...item,
-        quantity: round1(item.quantity * factor),
-        grams: item.grams === null ? null : round1(item.grams * factor),
-        kcal: Math.round(item.kcal * factor),
-        proteinG: round1(item.proteinG * factor),
-        carbG: round1(item.carbG * factor),
-        fatG: round1(item.fatG * factor),
-        fiberG: round1(item.fiberG * factor),
-        alcoholG: round1(item.alcoholG * factor),
-      }));
+      const scaled = meal.items.map((item) => servedLine(item, factor));
 
       const [updated] = yield* this.db.transaction((tx) =>
         Effect.all([
@@ -1014,7 +943,7 @@ export class MealsService {
     { self: this },
     function* (
       this: MealsService,
-      existing: { eatenAt: Date; title: string; mealType: string; items: unknown[] },
+      existing: { eatenAt: Date } & Parameters<typeof toEstimation>[0],
       text: string,
       userId?: string,
       image?: AgentRequest['image'],
@@ -1061,91 +990,4 @@ export class MealsService {
       return ground(corrected.data);
     },
   );
-}
-
-interface StoredItem {
-  name: string;
-  quantity: number;
-  unit: string;
-  grams: number | null;
-  hidden: boolean;
-  kcal: number;
-  proteinG: number;
-  carbG: number;
-  fatG: number;
-  fiberG: number;
-  alcoholG: number;
-  alternatives: unknown;
-  confidence: number;
-  position: number;
-}
-
-function toEstimation(meal: { title: string; mealType: string; items: unknown[] }): Estimation {
-  const items = (meal.items as StoredItem[])
-    .slice()
-    .sort((a, b) => a.position - b.position)
-    .map((item) => ({
-      name: item.name,
-      quantity: item.quantity,
-      unit: item.unit,
-      grams: item.grams ?? 0,
-      ciqualCode: null,
-      hidden: item.hidden,
-      kcal: item.kcal,
-      proteinG: item.proteinG,
-      carbG: item.carbG,
-      fatG: item.fatG,
-      fiberG: item.fiberG,
-      alcoholG: item.alcoholG,
-      alternatives: readAlternatives(item.alternatives),
-      confidence: item.confidence,
-    }));
-
-  return {
-    title: meal.title,
-    mealType: meal.mealType.toLowerCase() as Estimation['mealType'],
-    items,
-    uncertainty: 0.15,
-    notFood: false,
-    scale: '',
-  };
-}
-
-/**
- * A meal is the sum of the lines it can name. The range keeps the width it
- * had: editing a line changes how much was eaten, not how sure the estimate
- * was.
- */
-function totalsFor(
-  meal: { totalKcal: number; kcalLow: number; kcalHigh: number },
-  all: MacroLine[],
-): {
-  totalKcal: number;
-  kcalLow: number;
-  kcalHigh: number;
-  proteinG: number;
-  carbG: number;
-  fatG: number;
-  fiberG: number;
-  alcoholG: number;
-} {
-  const sum = (pick: (line: MacroLine) => number) => all.reduce((total, line) => total + pick(line), 0);
-
-  const totalKcal = Math.round(sum((line) => line.kcal));
-  const ratio = meal.totalKcal === 0 ? 1 : totalKcal / meal.totalKcal;
-
-  return {
-    totalKcal,
-    kcalLow: Math.round(meal.kcalLow * ratio),
-    kcalHigh: Math.round(meal.kcalHigh * ratio),
-    proteinG: round1(sum((line) => line.proteinG)),
-    carbG: round1(sum((line) => line.carbG)),
-    fatG: round1(sum((line) => line.fatG)),
-    fiberG: round1(sum((line) => line.fiberG)),
-    alcoholG: round1(sum((line) => line.alcoholG)),
-  };
-}
-
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
 }

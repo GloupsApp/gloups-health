@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { Effect } from 'effect';
-import type { Database } from '../db/database';
-import { requireRow } from '../db/rows';
-import { meal, mealItem, mealPhoto } from '../db/schema';
+import type { Database } from '../../db/database';
+import { requireRow } from '../../db/rows';
+import { meal, mealItem, mealPhoto } from '../../db/schema';
 
 type MealWrites = Pick<Database, 'insert' | 'update' | 'query'>;
 type ItemValues = Omit<typeof mealItem.$inferInsert, 'mealId'>;

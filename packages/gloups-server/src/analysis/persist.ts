@@ -1,11 +1,11 @@
 import { Effect } from 'effect';
 import { eq } from 'drizzle-orm';
 import * as tables from '../db/schema';
-import { insertMeal } from '../meals/records';
+import { insertMeal } from '../logging/infrastructure/meal-records';
 import { mealTypeForHour, totalsFromEstimation, type Estimation } from '@mioum/contracts';
 import type { Database } from '../db/database';
 import { toDomainMeal } from '../logging/infrastructure/meal-mapper';
-import { placeInSlot } from '../meals/slot';
+import { placeInSlot } from '../logging/infrastructure/meal-slot';
 
 export interface PersistInput {
   userId: string;

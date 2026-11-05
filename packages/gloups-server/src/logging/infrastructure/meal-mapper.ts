@@ -1,12 +1,12 @@
 import type { meal, mealItem, mealPhoto } from '../../db/schema';
 import {
-  itemAlternativeSchema,
-  type ItemAlternative,
   type Meal,
   type MealSource,
   type MealStatus,
   type MealType,
 } from '@mioum/contracts';
+
+import { readAlternatives } from '../domain/meal';
 
 type MealWithItems = typeof meal.$inferSelect & {
   items: (typeof mealItem.$inferSelect)[];
@@ -59,10 +59,4 @@ export function toDomainMeal(meal: MealWithItems): Meal {
         photoId: item.photoId,
       })),
   };
-}
-
-/** Written by an older analysis, or by a schema since changed: treat as none. */
-export function readAlternatives(value: unknown): ItemAlternative[] {
-  const parsed = itemAlternativeSchema.array().safeParse(value);
-  return parsed.success ? parsed.data : [];
 }

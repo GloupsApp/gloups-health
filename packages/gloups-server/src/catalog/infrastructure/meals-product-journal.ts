@@ -3,7 +3,7 @@ import type { PhotoStorageService } from '../../analysis/photo-storage.service';
 import { alreadyLogged } from '../../analysis/persist';
 import { toDomainMeal } from '../../logging/infrastructure/meal-mapper';
 import { Database } from '../../db/database';
-import { insertMeal } from '../../meals/records';
+import { insertMeal } from '../../logging/infrastructure/meal-records';
 import type { UserId } from '../../shared/domain/user-id';
 import { ProductJournal, type LoggedProduct } from '../application/product-journal';
 import type { CatalogImagesService } from './images.service';
