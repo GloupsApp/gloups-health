@@ -1,7 +1,7 @@
 import { Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
 import { NotFoundException } from '../../http/errors';
-import type { MealsService } from '../../meals/meals.service';
+import type { MealsService } from '../../logging/http/meals';
 import type { UserId } from '../../shared/domain/user-id';
 import { MealJournal } from '../application/meal-journal';
 import type { MealEntry } from '../domain/planned-meal';

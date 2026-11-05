@@ -28,11 +28,15 @@ import { appConfig } from './config';
 import { Database, databaseLayer } from './db/database';
 import { Days } from './logging/application/days';
 import { Favorites } from './logging/application/favorites';
+import { Meals } from './logging/application/meals';
+import { mealsService } from './logging/http/meals';
+import { mealEstimatorLayer } from './logging/infrastructure/agent-meal-estimator';
+import { mealRecordsLayer } from './logging/infrastructure/drizzle-meal-records';
+import { mealAllowanceLayer, mealPhotosLayer } from './logging/infrastructure/meal-neighbours';
 import { dayNeighboursLayer } from './logging/infrastructure/context-day-neighbours';
 import { dayRecordsLayer } from './logging/infrastructure/drizzle-day-records';
 import { favoriteStoreLayer } from './logging/infrastructure/drizzle-favorite-store';
 import { apiRoutes } from './http/routes';
-import { MealsService } from './meals/meals.service';
 import { Batches } from './planning/application/batches';
 import { Ideas } from './planning/application/ideas';
 import { Planning } from './planning/application/planning';
@@ -101,7 +105,23 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
             ),
           );
           const quota = quotaService(account.quota);
-          const meals = new MealsService(db, agent, quota, photoStorage);
+          const meals = mealsService(
+            yield* Effect.service(Meals).pipe(
+              Effect.provide(
+                Meals.layer.pipe(
+                  Layer.provide(
+                    Layer.mergeAll(
+                      mealAllowanceLayer(quota),
+                      mealEstimatorLayer(agent),
+                      mealPhotosLayer(photoStorage),
+                      mealRecordsLayer,
+                    ),
+                  ),
+                  Layer.provide(Layer.succeed(Database, db)),
+                ),
+              ),
+            ),
+          );
           const favorites = yield* Effect.service(Favorites).pipe(
             Effect.provide(
               Favorites.layer.pipe(

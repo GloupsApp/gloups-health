@@ -12,7 +12,7 @@ import type { ProgressReports } from '../progress/application/progress-reports';
 import { UserId } from '../shared/domain/user-id';
 import type { Days } from '../logging/application/days';
 import { COACH_SYSTEM_PROMPT, buildCoachContext } from './coach-prompt';
-import { MealsService } from '../meals/meals.service';
+import type { MealsService } from '../logging/http/meals';
 import { personalContext } from '../analysis/context';
 import { describeKitchen } from '../account/domain/kitchen';
 import { readKitchen } from '../account/infrastructure/kitchen-reader';

@@ -6,7 +6,7 @@ import type { Agent } from '../ai/agent.service';
 import type { Days } from '../logging/application/days';
 import { UserId } from '../shared/domain/user-id';
 import { readAlternatives } from '../logging/domain/meal';
-import { MealsService } from '../meals/meals.service';
+import type { MealsService } from '../logging/http/meals';
 import type { Database } from '../db/database';
 import { buildTipsMessage, TIPS_SYSTEM_PROMPT } from './tips.prompt';
 
