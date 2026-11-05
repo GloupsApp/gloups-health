@@ -6,7 +6,6 @@ import { AnalysisService } from './analysis/analysis.service';
 import { PhotoAnalysisService } from './analysis/photo-analysis.service';
 import { PhotoStorageService } from './analysis/photo-storage.service';
 import { AuthService } from './auth/auth.service';
-import { BatchService } from './batch/batch.service';
 import { BillingService } from './billing/billing.service';
 import { CatalogService } from './catalog/catalog.service';
 import { CatalogImagesService } from './catalog/images.service';
@@ -22,12 +21,17 @@ import { apiRoutes } from './http/routes';
 import { IdeasService } from './ideas/ideas.service';
 import { MealsService } from './meals/meals.service';
 import { AdaptService } from './objective/adapt.service';
+import { Batches } from './planning/application/batches';
 import { Planning } from './planning/application/planning';
 import { Shopping } from './planning/application/shopping';
+import { batchWriterLayer } from './planning/infrastructure/agent-batch-writer';
+import { cookingContextLayer } from './planning/infrastructure/days-cooking-context';
+import { batchSessionsLayer } from './planning/infrastructure/drizzle-batch-sessions';
 import { plannedMealsLayer } from './planning/infrastructure/drizzle-planned-meals';
 import { shoppingItemsLayer } from './planning/infrastructure/drizzle-shopping-items';
 import { pantryLayer } from './planning/infrastructure/kitchen-pantry';
 import { mealJournalLayer } from './planning/infrastructure/meals-journal';
+import { coachAllowanceLayer } from './planning/infrastructure/quota-coach-allowance';
 import { ProfileService } from './profile/profile.service';
 import { ProgressService } from './progress/progress.service';
 import { QuotaService } from './quota/quota.service';
@@ -74,6 +78,24 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
             ),
           );
           const days = new DaysService(db, adapt, planned);
+          const batch = yield* Effect.service(Batches).pipe(
+            Effect.provide(
+              Batches.layer.pipe(
+                Layer.provide(
+                  Layer.mergeAll(
+                    batchSessionsLayer,
+                    batchWriterLayer(agent),
+                    coachAllowanceLayer(quota),
+                    cookingContextLayer(days),
+                    pantryLayer,
+                    plannedMealsLayer,
+                    shoppingItemsLayer,
+                  ),
+                ),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
           const analysis = new AnalysisService(db, agent, quota);
           const progress = new ProgressService(db);
           const catalogImages = new CatalogImagesService(db, config.catalog, producerScope);
@@ -83,7 +105,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               adapt,
               analysis,
               auth,
-              batch: new BatchService(agent, days, db, quota),
+              batch,
               billing: new BillingService(db, config.billing),
               catalog: new CatalogService(
                 db,
