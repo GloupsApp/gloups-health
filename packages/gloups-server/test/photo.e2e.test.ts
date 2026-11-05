@@ -11,7 +11,7 @@ import sharp from 'sharp';
 import type { Database } from '../src/db/database';
 import { mealSchema, type Estimation } from '@mioum/contracts';
 import { AgentStub } from './agent-stub';
-import { PhotoStorageService } from '../src/analysis/photo-storage.service';
+import { PhotoStorageService } from '../src/logging/infrastructure/analysis/photo-storage.service';
 
 const ESTIMATION_JSON = JSON.stringify({
   title: 'Poulet curry, riz basmati',

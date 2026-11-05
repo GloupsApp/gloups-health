@@ -7,13 +7,13 @@ import { Logger } from '../logger';
 import type { Database } from '../db/database';
 import { defineAgentTool, type Agent, type AgentConversationEvent } from '../ai/agent.service';
 import { QuotaExhaustedException, QuotaService, type QuotaState } from '../account/http/quota';
-import { AnalysisService } from '../analysis/analysis.service';
+import type { AnalysisService } from '../logging/http/analysis.routes';
 import type { ProgressReports } from '../progress/application/progress-reports';
 import { UserId } from '../shared/domain/user-id';
 import type { Days } from '../logging/application/days';
 import { COACH_SYSTEM_PROMPT, buildCoachContext } from './coach-prompt';
 import type { MealsService } from '../logging/http/meals';
-import { personalContext } from '../analysis/context';
+import { personalContext } from '../logging/infrastructure/analysis/context';
 import { describeKitchen } from '../account/domain/kitchen';
 import { readKitchen } from '../account/infrastructure/kitchen-reader';
 import { z } from 'zod';
@@ -32,7 +32,7 @@ import {
   type LeverKind,
   type Progress,
 } from '@mioum/contracts';
-import { localMoment } from '../analysis/clock';
+import { localMoment } from '../logging/infrastructure/analysis/clock';
 
 /** What the screen shows, newest last. Older turns stay in the table. */
 const HISTORY_SHOWN = 50;

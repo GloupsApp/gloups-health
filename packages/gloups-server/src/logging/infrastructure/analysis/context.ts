@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
-import type { Database } from '../db/database';
-import { describeHabits, frequentHabits, matchingHabits } from './habits';
-import { describePortions, learnedPortions } from './portions';
+import type { Database } from '../../../db/database';
+import { describeHabits, frequentHabits, matchingHabits } from '../../domain/habits';
+import { describePortions, learnedPortions } from '../../domain/portions';
 
 /** Enough to cover a season of routine without dragging the whole journal in. */
 const LOOKBACK_MEALS = 120;

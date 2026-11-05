@@ -1,9 +1,9 @@
 import { Effect } from 'effect';
 import { eq, sql } from 'drizzle-orm';
-import * as tables from '../db/schema';
-import { requireRow } from '../db/rows';
+import * as tables from '../../../db/schema';
+import { requireRow } from '../../../db/rows';
 import { estimationSchema, type Estimation } from '@mioum/contracts';
-import type { Database } from '../db/database';
+import type { Database } from '../../../db/database';
 
 /**
  * A hit is only a hit if it still parses: a row written before the estimation

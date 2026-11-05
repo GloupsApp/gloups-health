@@ -42,4 +42,8 @@ export class NotFood extends Schema.TaggedError<NotFood, { readonly brand: uniqu
  * A refusal from outside Logging, a spent quota or a provider failure, carried
  * whole so that the people asking can still tell one from the other.
  */
-export class MealUpstream extends Data.TaggedError('MealUpstream')<{ readonly cause: Error }> {}
+export class MealUpstream extends Data.TaggedError('MealUpstream')<{
+  readonly cause: Error;
+  /** The day's ceiling for everyone, which reads as a busy server rather than a spent quota. */
+  readonly busy?: boolean;
+}> {}

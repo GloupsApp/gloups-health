@@ -1,6 +1,6 @@
 import { Effect, Layer } from 'effect';
-import type { PhotoStorageService } from '../../analysis/photo-storage.service';
-import { alreadyLogged } from '../../analysis/persist';
+import type { PhotoStorageService } from '../../logging/infrastructure/analysis/photo-storage.service';
+import { alreadyLogged } from '../../logging/infrastructure/analysis/persist';
 import { toDomainMeal } from '../../logging/infrastructure/meal-mapper';
 import { Database } from '../../db/database';
 import { insertMeal } from '../../logging/infrastructure/meal-records';

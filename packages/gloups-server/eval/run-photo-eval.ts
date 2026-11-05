@@ -16,15 +16,15 @@ import { resolve } from 'node:path';
 import { openCodeConfig } from '../src/config';
 import { totalsFromEstimation } from '@mioum/contracts';
 import { makeOpenCodeAgent, type OpenCodeAgent } from '../src/ai/opencode-agent';
-import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/analysis/photo-prompt';
-import { IncrementalItemParser } from '../src/analysis/item-stream';
-import { CIQUAL_TOOL, ground } from '../src/analysis/ciqual';
+import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/logging/infrastructure/analysis/photo-prompt';
+import { IncrementalItemParser } from '../src/logging/infrastructure/analysis/item-stream';
+import { CIQUAL_TOOL, ground } from '../src/logging/infrastructure/analysis/ciqual';
 import {
   photoEstimationItemSchema,
   photoEstimationJsonSchema,
   photoEstimationSchema,
-} from '../src/analysis/schema';
-import { localMoment } from '../src/analysis/clock';
+} from '../src/logging/infrastructure/analysis/schema';
+import { localMoment } from '../src/logging/infrastructure/analysis/clock';
 
 class PhotoEvalError extends Data.TaggedError('PhotoEvalError')<{ readonly message: string }> {}
 

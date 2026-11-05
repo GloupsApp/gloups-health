@@ -13,9 +13,7 @@ import { quotaLedgerLayer } from './account/infrastructure/drizzle-quota-ledger'
 import { subscriptionsLayer } from './account/infrastructure/drizzle-subscriptions';
 import { credentialsLayer } from './account/infrastructure/node-credentials';
 import { accountFilesLayer } from './account/infrastructure/photo-account-files';
-import { AnalysisService } from './analysis/analysis.service';
-import { PhotoAnalysisService } from './analysis/photo-analysis.service';
-import { PhotoStorageService } from './analysis/photo-storage.service';
+import { PhotoStorageService } from './logging/infrastructure/analysis/photo-storage.service';
 import { Catalog } from './catalog/application/catalog';
 import { macroWriterLayer } from './catalog/infrastructure/agent-macro-writer';
 import { productsLayer } from './catalog/infrastructure/drizzle-products';
@@ -26,11 +24,19 @@ import { productSourceLayer } from './catalog/infrastructure/open-food-facts-sou
 import { CoachService } from './coach/coach.service';
 import { appConfig } from './config';
 import { Database, databaseLayer } from './db/database';
+import { Analysis } from './logging/application/analysis';
 import { Days } from './logging/application/days';
 import { Favorites } from './logging/application/favorites';
 import { Meals } from './logging/application/meals';
+import { analysisService } from './logging/http/analysis.routes';
 import { mealsService } from './logging/http/meals';
 import { mealEstimatorLayer } from './logging/infrastructure/agent-meal-estimator';
+import {
+  estimatedMealsLayer,
+  estimationCacheLayer,
+  estimationWriterLayer,
+  personalContextsLayer,
+} from './logging/infrastructure/analysis/estimation-adapters';
 import { mealRecordsLayer } from './logging/infrastructure/drizzle-meal-records';
 import { mealAllowanceLayer, mealPhotosLayer } from './logging/infrastructure/meal-neighbours';
 import { dayNeighboursLayer } from './logging/infrastructure/context-day-neighbours';
@@ -188,7 +194,24 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               ),
             ),
           );
-          const analysis = new AnalysisService(db, agent, quota);
+          const photoAnalysis = yield* Effect.service(Analysis).pipe(
+            Effect.provide(
+              Analysis.layer.pipe(
+                Layer.provide(
+                  Layer.mergeAll(
+                    estimatedMealsLayer(photoStorage),
+                    estimationCacheLayer,
+                    estimationWriterLayer(agent),
+                    mealAllowanceLayer(quota),
+                    mealRecordsLayer,
+                    personalContextsLayer,
+                  ),
+                ),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
+          const analysis = analysisService(photoAnalysis);
           const { health, progress } = yield* Effect.all({
             health: Effect.service(Health),
             progress: Effect.service(ProgressReports),
@@ -234,7 +257,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               ideas,
               meals,
               offlineCatalog: new OfflineCatalogService(config.catalog.directory),
-              photoAnalysis: new PhotoAnalysisService(db, agent, quota, photoStorage),
+              photoAnalysis,
               photoStorage,
               planned,
               profile: account.profile,

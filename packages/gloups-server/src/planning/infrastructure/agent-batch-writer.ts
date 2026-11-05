@@ -8,7 +8,7 @@ import { Effect, Layer } from 'effect';
 import { z } from 'zod';
 import type { Agent } from '../../ai/agent.service';
 import { inspiration } from '../../ai/variety';
-import { IncrementalItemParser } from '../../analysis/item-stream';
+import { IncrementalItemParser } from '../../logging/infrastructure/analysis/item-stream';
 import { Logger } from '../../logger';
 import { BatchWriter, type BatchBrief } from '../application/batch-writer';
 import { BATCH_SYSTEM_PROMPT, buildBatchMessage } from './batch-prompt';
