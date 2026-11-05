@@ -9,3 +9,8 @@ export class SourceMealNotFound extends Schema.TaggedError<SourceMealNotFound, {
   'SourceMealNotFound',
   {},
 ) {}
+
+export class ShoppingItemNotFound extends Schema.TaggedError<
+  ShoppingItemNotFound,
+  { readonly brand: unique symbol }
+>()('ShoppingItemNotFound', {}) {}
