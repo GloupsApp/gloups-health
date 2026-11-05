@@ -3,7 +3,7 @@ import { Effect, Layer } from 'effect';
 import { recentTitles } from '../../ai/variety';
 import type { DaysService } from '../../days/days.service';
 import { Database } from '../../db/database';
-import { readKitchen } from '../../profile/kitchen';
+import { readKitchen } from '../../account/infrastructure/kitchen-reader';
 import type { UserId } from '../../shared/domain/user-id';
 import { CookingContext } from '../application/cooking-context';
 

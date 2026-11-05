@@ -1,0 +1,102 @@
+import { dayKey, usualActivity, USUAL_WINDOW_DAYS, type Kitchen } from '@mioum/contracts';
+import { Clock, Context, Effect, Layer } from 'effect';
+import type { UserId } from '../../shared/domain/user-id';
+import { AccountGone, GoalRefused } from '../domain/errors';
+import { normalizeKitchen } from '../domain/kitchen';
+import {
+  fromStored,
+  goalRefusal,
+  profileView,
+  toStored,
+  type ProfileInput,
+  type ProfileView,
+} from '../domain/profile';
+import { startOfDay } from '../domain/quota';
+import { AccountFiles } from './account-files';
+import { ProfileStore } from './profile-store';
+
+const DAY_MS = 86_400_000;
+
+export class Profiles extends Context.Service<
+  Profiles,
+  {
+    /**
+     * Nothing derived is written down: a stored target goes stale the day a
+     * formula moves, and one profile then disagrees with the next.
+     */
+    save(userId: UserId, input: ProfileInput): Effect.Effect<ProfileView, GoalRefused>;
+    get(userId: UserId): Effect.Effect<ProfileView | null>;
+    tier(userId: UserId): Effect.Effect<'free' | 'paid', AccountGone>;
+    kitchen(userId: UserId): Effect.Effect<Kitchen>;
+    saveKitchen(userId: UserId, kitchen: Kitchen): Effect.Effect<Kitchen, AccountGone>;
+    /**
+     * Everything, at once. Files first, so a failure there still leaves a
+     * person whose deletion can be asked for again.
+     */
+    forget(userId: UserId): Effect.Effect<void>;
+  }
+>()('gloups/account/Profiles') {
+  static readonly layer = Layer.effect(
+    Profiles,
+    Effect.gen(function* () {
+      const store = yield* ProfileStore;
+      const files = yield* AccountFiles;
+
+      const usual = Effect.fnUntraced(function* (userId: UserId, timeZone: string, now: Date) {
+        const days = yield* store.activitySince(
+          userId,
+          new Date(now.getTime() - (USUAL_WINDOW_DAYS + 1) * DAY_MS),
+        );
+        return usualActivity(
+          days.map((day) => ({ date: day.date.toISOString().slice(0, 10), activeKcal: day.activeKcal })),
+          dayKey(now, timeZone),
+        ).usualKcal;
+      });
+
+      const save = Effect.fn('Profiles.save')(function* (userId: UserId, input: ProfileInput) {
+        const reason = goalRefusal(input);
+        if (reason !== null) return yield* new GoalRefused({ reason });
+
+        const now = new Date(yield* Clock.currentTimeMillis);
+        const data = toStored(input);
+        yield* store.save(userId, data, startOfDay(now));
+        return profileView(
+          { ...input, targetWeightKg: data.targetWeightKg },
+          yield* usual(userId, input.timeZone, now),
+          now,
+        );
+      });
+
+      const get = Effect.fn('Profiles.get')(function* (userId: UserId) {
+        const stored = yield* store.find(userId);
+        if (stored === undefined) return null;
+
+        const now = new Date(yield* Clock.currentTimeMillis);
+        return profileView(fromStored(stored), yield* usual(userId, stored.timeZone, now), now);
+      });
+
+      const tier = Effect.fn('Profiles.tier')(function* (userId: UserId) {
+        const found = yield* store.tier(userId);
+        if (found === undefined) return yield* new AccountGone();
+        return found === 'PAID' ? ('paid' as const) : ('free' as const);
+      });
+
+      const kitchen = Effect.fn('Profiles.kitchen')(function* (userId: UserId) {
+        return yield* store.kitchen(userId);
+      });
+
+      const saveKitchen = Effect.fn('Profiles.saveKitchen')(function* (userId: UserId, input: Kitchen) {
+        const tidy = normalizeKitchen(input);
+        const saved = yield* store.saveKitchen(userId, tidy);
+        if (!saved) return yield* new AccountGone();
+        return tidy;
+      });
+
+      const forget = Effect.fn('Profiles.forget')(function* (userId: UserId) {
+        yield* files.removeAll(userId).pipe(Effect.andThen(store.remove(userId)), Effect.uninterruptible);
+      });
+
+      return Profiles.of({ save, get, tier, kitchen, saveKitchen, forget });
+    }),
+  );
+}

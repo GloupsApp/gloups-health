@@ -4,12 +4,15 @@ import { HttpRouter, HttpServer } from 'effect/http';
 import { AgentService, type Agent } from './ai/agent.service';
 import { Auth } from './account/application/auth';
 import { Billing } from './account/application/billing';
+import { Profiles } from './account/application/profiles';
 import { Quota } from './account/application/quota';
 import { quotaService } from './account/http/quota';
 import { accountsLayer } from './account/infrastructure/drizzle-accounts';
+import { profileStoreLayer } from './account/infrastructure/drizzle-profile-store';
 import { quotaLedgerLayer } from './account/infrastructure/drizzle-quota-ledger';
 import { subscriptionsLayer } from './account/infrastructure/drizzle-subscriptions';
 import { credentialsLayer } from './account/infrastructure/node-credentials';
+import { accountFilesLayer } from './account/infrastructure/photo-account-files';
 import { AnalysisService } from './analysis/analysis.service';
 import { PhotoAnalysisService } from './analysis/photo-analysis.service';
 import { PhotoStorageService } from './analysis/photo-storage.service';
@@ -42,7 +45,6 @@ import { shoppingItemsLayer } from './planning/infrastructure/drizzle-shopping-i
 import { pantryLayer } from './planning/infrastructure/kitchen-pantry';
 import { mealJournalLayer } from './planning/infrastructure/meals-journal';
 import { coachAllowanceLayer } from './planning/infrastructure/quota-coach-allowance';
-import { ProfileService } from './profile/profile.service';
 import { Health } from './progress/application/health';
 import { Objective } from './progress/application/objective';
 import { ProgressReports } from './progress/application/progress-reports';
@@ -71,13 +73,21 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           const account = yield* Effect.all({
             auth: Effect.service(Auth),
             billing: Effect.service(Billing),
+            profile: Effect.service(Profiles),
             quota: Effect.service(Quota),
           }).pipe(
             Effect.provide(
-              Layer.mergeAll(Auth.layer(config.auth), Billing.layer, Quota.layer(config.quota)).pipe(
+              Layer.mergeAll(
+                Auth.layer(config.auth),
+                Billing.layer,
+                Profiles.layer,
+                Quota.layer(config.quota),
+              ).pipe(
                 Layer.provide(
                   Layer.mergeAll(
+                    accountFilesLayer(photoStorage),
                     accountsLayer,
+                    profileStoreLayer,
                     credentialsLayer(config.auth),
                     quotaLedgerLayer,
                     subscriptionsLayer,
@@ -189,7 +199,8 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               photoAnalysis: new PhotoAnalysisService(db, agent, quota, photoStorage),
               photoStorage,
               planned,
-              profile: new ProfileService(db),
+              profile: account.profile,
+              db,
               progress,
               quota,
               shopping,

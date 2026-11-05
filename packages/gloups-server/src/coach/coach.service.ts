@@ -14,7 +14,8 @@ import { DaysService } from '../days/days.service';
 import { COACH_SYSTEM_PROMPT, buildCoachContext } from './coach-prompt';
 import { MealsService } from '../meals/meals.service';
 import { personalContext } from '../analysis/context';
-import { describeKitchen, readKitchen } from '../profile/kitchen';
+import { describeKitchen } from '../account/domain/kitchen';
+import { readKitchen } from '../account/infrastructure/kitchen-reader';
 import { z } from 'zod';
 import {
   coachPlateSchema,

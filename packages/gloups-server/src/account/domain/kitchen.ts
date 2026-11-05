@@ -1,20 +1,4 @@
-import {
-  allergySchema,
-  applianceSchema,
-  cookingLevelSchema,
-  dietSchema,
-  type Allergy,
-  type Appliance,
-  type CookingLevel,
-  type Diet,
-  type Kitchen,
-} from '@mioum/contracts';
-import { eq } from 'drizzle-orm';
-import { Effect } from 'effect';
-import { z } from 'zod';
-import type { Database } from '../db/database';
-import { user } from '../db/schema';
-import { UnauthorizedException } from '../http/errors';
+import type { Allergy, Appliance, CookingLevel, Diet, Kitchen } from '@mioum/contracts';
 
 /** Named as a French kitchen names them, with the code a recipe must answer with. */
 export const APPLIANCE: Record<Appliance, string> = {
@@ -63,41 +47,15 @@ const ALLERGY: Record<Allergy, string> = {
   molluscs: 'mollusques',
 };
 
-// Columns hold plain strings: a value the contracts no longer know is dropped
-// rather than trusted.
-const equipmentColumn = z
-  .array(z.string())
-  .transform((list) => list.filter((one): one is Appliance => applianceSchema.safeParse(one).success));
-const allergyColumn = z
-  .array(z.string())
-  .transform((list) => list.filter((one): one is Allergy => allergySchema.safeParse(one).success));
-
-export const kitchenColumns = {
-  equipment: user.equipment,
-  household: user.household,
-  diet: user.diet,
-  allergies: user.allergies,
-  dislikes: user.dislikes,
-  pantry: user.pantry,
-  cookingLevel: user.cookingLevel,
-  novelty: user.novelty,
-};
-
-export function readKitchen(db: Pick<Database, 'select'>, userId: string) {
-  return Effect.gen(function* () {
-    const [account] = yield* db.select(kitchenColumns).from(user).where(eq(user.id, userId));
-    if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
-    return {
-      equipment: equipmentColumn.parse(account.equipment ?? []),
-      household: account.household,
-      diet: dietSchema.catch('omnivore').parse(account.diet),
-      allergies: allergyColumn.parse(account.allergies ?? []),
-      dislikes: account.dislikes,
-      pantry: account.pantry ?? [],
-      cookingLevel: cookingLevelSchema.catch('easy').parse(account.cookingLevel),
-      novelty: account.novelty,
-    };
-  });
+/** What a person's answers come to once tidied: no repeats, and a pantry in lower case. */
+export function normalizeKitchen(kitchen: Kitchen): Kitchen {
+  return {
+    ...kitchen,
+    equipment: [...new Set(kitchen.equipment)],
+    allergies: [...new Set(kitchen.allergies)],
+    dislikes: kitchen.dislikes.trim(),
+    pantry: [...new Set(kitchen.pantry.map((one) => one.toLowerCase()))],
+  };
 }
 
 /**

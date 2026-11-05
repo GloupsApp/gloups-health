@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { BadRequestException } from '../http/errors';
+import { BadRequestException, UnauthorizedException } from '../../http/errors';
 import { HttpServerResponse } from 'effect/http';
 import { z } from 'zod';
 import {
@@ -9,14 +9,17 @@ import {
   goalSchema,
   kitchenSchema,
   type Kitchen,
-  lowestHealthyKg,
   sexSchema,
   timeZoneSchema,
 } from '@mioum/contracts';
-import type { ProfileService, ProfileView } from './profile.service';
-import type { QuotaService, QuotaState } from '../account/http/quota';
-import type { PhotoStorageService } from '../analysis/photo-storage.service';
-import type { RouteRegistrar } from '../http/router';
+import type { RouteRegistrar } from '../../http/router';
+import { UserId } from '../../shared/domain/user-id';
+import type { Profiles } from '../application/profiles';
+import type { AccountGone } from '../domain/errors';
+import type { ProfileView } from '../domain/profile';
+import { readExport } from '../infrastructure/account-export';
+import type { Database } from '../../db/database';
+import type { QuotaService, QuotaState } from './quota';
 
 const profileSchema = z.object({
   sex: sexSchema,
@@ -49,21 +52,25 @@ export interface MeView {
   kitchen: Kitchen;
 }
 
+function accountGone<A, R>(effect: Effect.Effect<A, AccountGone, R>) {
+  return Effect.mapError(effect, () => new UnauthorizedException('user_no_longer_exists'));
+}
+
 export function registerProfileRoutes(
   routes: RouteRegistrar,
-  profile: ProfileService,
+  profile: Profiles['Service'],
   quota: QuotaService,
-  photos: PhotoStorageService,
+  db: Database,
 ): void {
   routes.authenticated('GET', '/me', ({ userId }) =>
     Effect.gen(function* () {
       const [tier, view, analyses, coach, kitchen] = yield* Effect.all(
         [
-          profile.tier(userId),
-          profile.get(userId),
+          profile.tier(UserId.make(userId)).pipe(accountGone),
+          profile.get(UserId.make(userId)),
           quota.peek(userId),
           quota.peekCoach(userId),
-          profile.kitchen(userId),
+          profile.kitchen(UserId.make(userId)),
         ],
         { concurrency: 'unbounded' },
       );
@@ -84,7 +91,7 @@ export function registerProfileRoutes(
     '/me/export',
     ({ userId }) =>
       Effect.gen(function* () {
-        const data = yield* profile.export(userId);
+        const data = yield* readExport(db, userId);
         const day = dayKey(data.exportedAt, data.profile?.timeZone ?? 'Europe/Paris');
         return HttpServerResponse.jsonUnsafe(data, {
           headers: {
@@ -98,17 +105,12 @@ export function registerProfileRoutes(
 
   /**
    * Everything, at once: the row cascades to meals, weights and tokens, and
-   * the photos go with it. Files first, so a failure there still leaves a
-   * person whose deletion can be asked for again.
+   * the photos go with it.
    */
   routes.authenticated(
     'DELETE',
     '/me',
-    ({ userId }) =>
-      Effect.gen(function* () {
-        yield* photos.removeAll(userId);
-        yield* profile.forget(userId);
-      }).pipe(Effect.uninterruptible),
+    ({ userId }) => profile.forget(UserId.make(userId)),
     { status: 204 },
   );
 
@@ -119,15 +121,7 @@ export function registerProfileRoutes(
       Effect.gen(function* () {
         const parsed = kitchenSchema.safeParse(body);
         if (!parsed.success) return yield* Effect.fail(new BadRequestException('invalid_body'));
-        const kitchen = {
-          ...parsed.data,
-          equipment: [...new Set(parsed.data.equipment)],
-          allergies: [...new Set(parsed.data.allergies)],
-          dislikes: parsed.data.dislikes.trim(),
-          pantry: [...new Set(parsed.data.pantry.map((one) => one.toLowerCase()))],
-        };
-        yield* profile.saveKitchen(userId, kitchen);
-        return kitchen;
+        return yield* profile.saveKitchen(UserId.make(userId), parsed.data).pipe(accountGone);
       }),
     { body: true },
   );
@@ -138,21 +132,9 @@ export function registerProfileRoutes(
     ({ userId, body }) => {
       const parsed = profileSchema.safeParse(body);
       if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      // Losing weight from an already low weight, or towards one, is not a goal
-      // this app will compute a deficit for.
-      const floor = lowestHealthyKg(parsed.data.heightCm);
-      if (
-        parsed.data.goal === 'lose' &&
-        (parsed.data.weightKg < floor ||
-          (parsed.data.targetWeightKg !== null && parsed.data.targetWeightKg < floor))
-      ) {
-        return Effect.fail(new BadRequestException('underweight'));
-      }
-      // A pregnancy or a baby at the breast needs more, never less.
-      if (parsed.data.goal === 'lose' && parsed.data.expecting) {
-        return Effect.fail(new BadRequestException('expecting'));
-      }
-      return profile.save(userId, parsed.data);
+      return profile
+        .save(UserId.make(userId), parsed.data)
+        .pipe(Effect.mapError((error) => new BadRequestException(error.reason)));
     },
     { body: true },
   );
