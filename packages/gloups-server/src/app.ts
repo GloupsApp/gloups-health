@@ -23,12 +23,14 @@ import { IdeasService } from './ideas/ideas.service';
 import { MealsService } from './meals/meals.service';
 import { AdaptService } from './objective/adapt.service';
 import { Planning } from './planning/application/planning';
+import { Shopping } from './planning/application/shopping';
 import { plannedMealsLayer } from './planning/infrastructure/drizzle-planned-meals';
+import { shoppingItemsLayer } from './planning/infrastructure/drizzle-shopping-items';
+import { pantryLayer } from './planning/infrastructure/kitchen-pantry';
 import { mealJournalLayer } from './planning/infrastructure/meals-journal';
 import { ProfileService } from './profile/profile.service';
 import { ProgressService } from './progress/progress.service';
 import { QuotaService } from './quota/quota.service';
-import { ShoppingService } from './shopping/shopping.service';
 import { TipsService } from './tips/tips.service';
 import { WeekService } from './week/week.service';
 
@@ -53,10 +55,20 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           const quota = new QuotaService(db, config.quota);
           const meals = new MealsService(db, agent, quota, photoStorage);
           const adapt = new AdaptService(db);
-          const planned = yield* Effect.service(Planning).pipe(
+          const { planned, shopping } = yield* Effect.all({
+            planned: Effect.service(Planning),
+            shopping: Effect.service(Shopping),
+          }).pipe(
             Effect.provide(
-              Planning.layer.pipe(
-                Layer.provide(Layer.merge(plannedMealsLayer, mealJournalLayer(meals))),
+              Layer.merge(Planning.layer, Shopping.layer).pipe(
+                Layer.provide(
+                  Layer.mergeAll(
+                    plannedMealsLayer,
+                    mealJournalLayer(meals),
+                    shoppingItemsLayer,
+                    pantryLayer,
+                  ),
+                ),
                 Layer.provide(Layer.succeed(Database, db)),
               ),
             ),
@@ -94,7 +106,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               profile: new ProfileService(db),
               progress,
               quota,
-              shopping: new ShoppingService(db),
+              shopping,
               tips: new TipsService(db, agent, days, meals),
               week: new WeekService(agent, days, planned, db, quota),
             },
