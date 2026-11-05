@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { z } from 'zod';
-import { NotFoundException } from '../http/errors';
+import { NotFoundException } from '../../http/errors';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 

@@ -13,7 +13,7 @@ import { inArray } from 'drizzle-orm';
 import { catalogEntry } from '../src/db/schema';
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { resolveGroups, type Entry } from '../src/catalog/grouping';
+import { resolveGroups, type Entry } from '../src/catalog/domain/grouping';
 
 /** Rows are compared inside a brand, and only there. */
 const PAGE = 20_000;

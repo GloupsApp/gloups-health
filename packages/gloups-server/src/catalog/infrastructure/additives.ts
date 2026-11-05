@@ -2,14 +2,7 @@ import { Effect } from 'effect';
 import { z } from 'zod';
 import { openFoodFactsJson } from './openfoodfacts';
 import type { AdditiveRisk } from '@mioum/contracts';
-
-export interface AdditiveFacts {
-  code: string;
-  name: string;
-  risk: AdditiveRisk;
-  adi: string | null;
-  sourceUrl: string | null;
-}
+import type { AdditiveFacts } from '../domain/product';
 
 const taxonomyEntrySchema = z
   .object({

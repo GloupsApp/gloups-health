@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { isValidBarcode, toCatalogProduct } from './openfoodfacts';
+import { isValidBarcode } from '../domain/product';
+import { toCatalogProduct } from './openfoodfacts';
 
 describe('isValidBarcode', () => {
   it('accepts the standard lengths', () => {

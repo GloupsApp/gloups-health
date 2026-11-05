@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { withPortions } from './catalog.service';
-import type { CatalogProduct } from './openfoodfacts';
+import { withPortions, type CatalogProduct } from './product';
 
 const base: CatalogProduct = {
   barcode: '1',

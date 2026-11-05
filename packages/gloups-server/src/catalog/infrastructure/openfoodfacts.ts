@@ -1,5 +1,6 @@
 import { Data, Effect } from 'effect';
 import { z } from 'zod';
+import type { Alternative, CatalogProduct } from '../domain/product';
 
 const offNumber = z.number().optional().catch(undefined);
 const offString = z.string().optional().catch(undefined);
@@ -66,36 +67,6 @@ export function openFoodFactsJson<A>(url: string, userAgent: string, schema: z.Z
     },
     catch: (cause) => new OpenFoodFactsError({ cause }),
   });
-}
-
-export interface CatalogProduct {
-  barcode: string;
-  name: string;
-  brand: string | null;
-  kcalPer100: number;
-  proteinPer100: number;
-  carbPer100: number;
-  fatPer100: number;
-  fiberPer100: number;
-  /** Grams of ethanol; the label's calories already count them. */
-  alcoholPer100: number;
-  sugarsPer100: number | null;
-  satFatPer100: number | null;
-  saltPer100: number | null;
-  nutriscoreGrade: string | null;
-  /** The official points behind the letter, the finer of the two. */
-  nutriscorePoints: number | null;
-  novaGroup: number | null;
-  additives: string[];
-  organic: boolean;
-  allergens: string[];
-  ingredients: string | null;
-  /** Open Food Facts shelves, narrowest first; alternatives walk outwards. */
-  categories: string[];
-  beverage: boolean;
-  servingG: number | null;
-  packageG: number | null;
-  imageUrl: string | null;
 }
 
 const BASE_URL = 'https://world.openfoodfacts.org/api/v2/product';
@@ -208,21 +179,6 @@ function toGrams(value: number | string | undefined): number | null {
 
   const parsed = Number.parseFloat(value.replace(',', '.'));
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
-/** A barcode is 8, 12, 13 or 14 digits depending on the standard. */
-export function isValidBarcode(code: string): boolean {
-  return /^\d{8}$|^\d{12,14}$/.test(code);
-}
-
-export interface Alternative {
-  barcode: string;
-  name: string;
-  brand: string | null;
-  nutriscoreGrade: string;
-  novaGroup: number | null;
-  kcalPer100: number;
-  imageUrl: string | null;
 }
 
 /**
