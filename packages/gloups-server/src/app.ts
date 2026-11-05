@@ -21,7 +21,9 @@ import { CatalogImagesService } from './catalog/infrastructure/images.service';
 import { productJournalLayer } from './catalog/infrastructure/meals-product-journal';
 import { OfflineCatalogService } from './catalog/infrastructure/offline.service';
 import { productSourceLayer } from './catalog/infrastructure/open-food-facts-source';
-import { CoachService } from './coach/coach.service';
+import { Coach } from './coaching/application/coach';
+import { coachMindLayer, coachQuestionsLayer } from './coaching/infrastructure/agent-coach-mind';
+import { coachThreadsLayer } from './coaching/infrastructure/drizzle-coach-threads';
 import { appConfig } from './config';
 import { Database, databaseLayer } from './db/database';
 import { Analysis } from './logging/application/analysis';
@@ -249,6 +251,21 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
             ),
           );
 
+          const coach = yield* Effect.service(Coach).pipe(
+            Effect.provide(
+              Coach.layer.pipe(
+                Layer.provide(
+                  Layer.mergeAll(
+                    coachMindLayer(agent, analysis, progress, days, meals),
+                    coachQuestionsLayer(quota),
+                  ),
+                ),
+                Layer.provideMerge(coachThreadsLayer),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
+
           return apiRoutes(
             {
               adapt,
@@ -259,7 +276,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               billingConfig: config.billing,
               catalog,
               catalogImages,
-              coach: new CoachService(db, agent, quota, analysis, progress, days, meals),
+              coach,
               days,
               favorites,
               health,
