@@ -1,0 +1,99 @@
+---
+import ContactInvitation from "./contact-invitation.astro";
+
+const activity = [
+  { icon: "M5 12.5 10 17.5 19 7", label: "Lunch added to your diary" },
+  {
+    icon: "M12 3.5s6.5 6.6 6.5 11a6.5 6.5 0 0 1-13 0c0-4.4 6.5-11 6.5-11Z",
+    label: "250 mL of water logged",
+  },
+  { icon: "M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12", label: "Barcode scanned" },
+  {
+    icon: "M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4 4v-4A2.5 2.5 0 0 1 4 13.5v-7Z",
+    label: "A dinner idea from Gloop",
+  },
+  { icon: "M4 18 9.5 12l4 3.5L20 7", label: "Your week at a glance" },
+];
+---
+
+<section class="hero-track" id="top" aria-labelledby="hero-title">
+  <div class="hero">
+    <div class="hero-backdrop" aria-hidden="true">
+      <img
+        src="/media/hero-water-poster.jpg"
+        alt=""
+        width="1600"
+        height="900"
+        fetchpriority="high"
+      />
+      <video
+        class="hero-video"
+        data-src="/media/hero-water.mp4"
+        poster="/media/hero-water-poster.jpg"
+        autoplay
+        muted
+        loop
+        playsinline
+        preload="none"
+        disablepictureinpicture
+        disableRemotePlayback
+        tabindex="-1"
+      ></video>
+    </div>
+    <div class="hero-copy">
+      <h1 id="hero-title" data-split>
+        Feel a little
+        <br />
+        <em>more like you.</em>
+      </h1>
+      <p class="hero-description">Let Gloups keep track of the little things</p>
+      <div class="hero-activity" aria-hidden="true">
+        {activity.map((item) => (
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d={item.icon} />
+            </svg>
+            {item.label}
+          </span>
+        ))}
+      </div>
+    </div>
+
+    <ContactInvitation placement="hero" />
+
+    <button
+      class="hero-motion"
+      type="button"
+      aria-label="Play background video"
+      data-playback="paused"
+      hidden
+    >
+      <svg
+        class="motion-pause"
+        width="14"
+        height="14"
+        viewBox="0 0 14 14"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M4.5 3v8M9.5 3v8"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+        />
+      </svg>
+      <svg
+        class="motion-play"
+        width="14"
+        height="14"
+        viewBox="0 0 14 14"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path d="m5 3 6 4-6 4V3Z" fill="currentColor" />
+      </svg>
+      <span class="hero-motion-label visually-hidden">Play motion</span>
+    </button>
+  </div>
+</section>
