@@ -1,1 +1,0 @@
-ALTER TABLE "User" ADD COLUMN "cookingLevel" TEXT NOT NULL DEFAULT 'easy';

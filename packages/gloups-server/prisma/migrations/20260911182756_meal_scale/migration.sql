@@ -1,3 +1,0 @@
--- AlterTable
-ALTER TABLE "Meal" ADD COLUMN     "scale" TEXT,
-ADD COLUMN     "scaleFactor" DOUBLE PRECISION NOT NULL DEFAULT 1;
