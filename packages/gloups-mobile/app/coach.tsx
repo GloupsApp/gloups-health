@@ -1,6 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ScrollViewInstance, TextInputInstance } from 'react-native';
 import Animated, {
   FadeIn,
   ReduceMotion,
@@ -335,7 +336,7 @@ const Composer = memo(function Composer({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const [draft, setDraft] = useState('');
   const remaining = useCoachStore((state) => state.remaining);
   // A sheet starts below the top of the screen, which throws KeyboardAvoidingView's
@@ -465,7 +466,7 @@ const Chips = memo(function Chips({
 export default function CoachScreen() {
   const theme = useTheme();
   const sheetTop = useSheetTop();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const [seed, setSeed] = useState<{ text: string; at: number } | null>(null);
   // A question handed over from another screen lands in the field, unsent.
   const { ask: handed } = useLocalSearchParams<{ ask?: string }>();

@@ -1,6 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -112,7 +113,7 @@ const Row = memo(function Row({
 const AddField = memo(function AddField({ onAdd, shop }: { onAdd: (name: string) => void; shop: boolean }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState('');
   // A sheet starts below the top of the screen, which throws KeyboardAvoidingView's
   // arithmetic off; the bar rides the keyboard's own height instead, frame by frame.

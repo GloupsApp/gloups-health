@@ -9,8 +9,7 @@ import { AccessibilityInfo, ActivityIndicator, Alert, ScrollView, StyleSheet, Te
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSheetTop } from '@/lib/sheet';
-import { router, useNavigation } from 'expo-router';
-import { usePreventRemove } from 'expo-router/react-navigation';
+import { router, usePreventRemove } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 import { useMeStore, type ProfileDraft } from '@/store/me';
@@ -70,7 +69,6 @@ export default function ProfileSettingsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const sheetTop = useSheetTop();
-  const navigation = useNavigation();
   const { profile, load, saveProfile } = useMeStore();
   const loadDay = useDayStore((state) => state.load);
 
@@ -81,6 +79,7 @@ export default function ProfileSettingsScreen() {
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<'body' | 'activity' | 'meals' | null>(null);
   const saved = useRef(false);
+  const [discarded, setDiscarded] = useState(false);
 
   useEffect(() => {
     if (profile === null) void load();
@@ -112,14 +111,15 @@ export default function ProfileSettingsScreen() {
   );
 
   // A swipe or the close button would otherwise drop every change without a word.
-  usePreventRemove(dirty, ({ data }) => {
+  usePreventRemove(dirty && !discarded, ({ repeat }) => {
     if (saved.current) {
-      navigation.dispatch(data.action);
+      setDiscarded(true);
+      repeat();
       return;
     }
     Alert.alert('Abandonner tes modifications\u202f?', "Ce que tu as changé ne sera pas enregistré.", [
       { text: 'Continuer', style: 'cancel' },
-      { text: 'Abandonner', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      { text: 'Abandonner', style: 'destructive', onPress: () => { setDiscarded(true); repeat(); } },
     ]);
   });
 

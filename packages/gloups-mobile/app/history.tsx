@@ -186,7 +186,7 @@ export default function HistoryScreen() {
           data={groups}
           keyExtractor={(group) => group.date}
           renderItem={renderGroup}
-          ListHeaderComponent={productHeader}
+          ListHeaderComponent={productHeader ?? undefined}
           keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.xs, paddingBottom: insets.bottom + theme.space.xl }}
           onEndReached={() => void useMealSearchStore.getState().loadMore()}
@@ -201,7 +201,7 @@ export default function HistoryScreen() {
               <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary, marginBottom: 20 }]}>
                 C&apos;est tout ton journal.
               </Text>
-            ) : null
+            ) : undefined
           }
         />
       )}
