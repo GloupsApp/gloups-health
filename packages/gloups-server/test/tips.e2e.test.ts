@@ -3,7 +3,7 @@ import { startTestApi, type TestApi } from './test-api';
 import { Effect } from 'effect';
 import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
-import request from 'supertest';
+import { request } from './http';
 import type { Estimation, TipAnswer } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';

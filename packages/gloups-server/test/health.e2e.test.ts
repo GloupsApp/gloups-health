@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { ConfigProvider } from 'effect';
 import { startApi } from '../src/app';
 import { startTestApi, type TestApi } from './test-api';
-import request from 'supertest';
+import { request } from './http';
 
 describe('health', () => {
   let app: TestApi;
