@@ -5,6 +5,9 @@ import { CoachAllowance } from '../application/coach-allowance';
 export function coachAllowanceLayer(quota: Quota['Service']) {
   return Layer.succeed(
     CoachAllowance,
-    CoachAllowance.of({ consume: quota.consumeCoach, release: quota.releaseCoach }),
+    CoachAllowance.of({
+      consume: (userId, now) => quota.consumeCoach(userId, now),
+      release: (userId, now) => quota.releaseCoach(userId, now),
+    }),
   );
 }
