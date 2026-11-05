@@ -1,0 +1,15 @@
+import { Context, type Effect } from 'effect';
+
+/** Keeps every secret and hash out of the use cases. */
+export class Credentials extends Context.Service<
+  Credentials,
+  {
+    hash(secret: string): string;
+    signAccessToken(userId: string): string;
+    /** Answers the user, or null when the token proves nothing. */
+    verifyAccessToken(token: string): Effect.Effect<string | null>;
+    newRefreshToken(): string;
+    /** Sixty bits drawn at random, so a plain hash keeps it out of reach of a leaked database. */
+    newRecoveryCode(): string;
+  }
+>()('gloups/account/Credentials') {}

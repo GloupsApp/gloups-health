@@ -7,8 +7,8 @@ import type { AnalysisService } from '../analysis/analysis.service';
 import { registerPhotoAnalysisRoutes } from '../analysis/photo.routes';
 import type { PhotoAnalysisService } from '../analysis/photo-analysis.service';
 import type { PhotoStorageService } from '../analysis/photo-storage.service';
-import { registerAuthRoutes } from '../auth/auth.routes';
-import type { AuthService } from '../auth/auth.service';
+import type { Auth } from '../account/application/auth';
+import { authenticator, registerAuthRoutes } from '../account/http/auth.routes';
 import type { Batches } from '../planning/application/batches';
 import { registerBatchRoutes } from '../planning/http/batch.routes';
 import type { Billing } from '../account/application/billing';
@@ -49,7 +49,7 @@ import { routeRegistrar } from './router';
 export interface ApiServices {
   readonly adapt: Objective['Service'];
   readonly analysis: AnalysisService;
-  readonly auth: AuthService;
+  readonly auth: Auth['Service'];
   readonly batch: Batches['Service'];
   readonly billing: Billing['Service'];
   readonly billingConfig: BillingConfig;
@@ -78,7 +78,11 @@ export function apiRoutes(
   producerScope: Scope.Scope,
   throttleRequests: boolean,
 ): Layer.Layer<never, never, HttpRouter.HttpRouter> {
-  const { registrar, routes } = routeRegistrar(services.auth, producerScope, throttleRequests);
+  const { registrar, routes } = routeRegistrar(
+    authenticator(services.auth),
+    producerScope,
+    throttleRequests,
+  );
   registerAnalysisRoutes(registrar, services.analysis);
   registerAuthRoutes(registrar, services.auth);
   registerBatchRoutes(registrar, services.batch);

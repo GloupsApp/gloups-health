@@ -2,15 +2,17 @@ import { BunHttpServer } from '@effect/platform-bun';
 import { ConfigProvider, Effect, Layer, ManagedRuntime, Scope } from 'effect';
 import { HttpRouter, HttpServer } from 'effect/http';
 import { AgentService, type Agent } from './ai/agent.service';
+import { Auth } from './account/application/auth';
 import { Billing } from './account/application/billing';
 import { Quota } from './account/application/quota';
 import { quotaService } from './account/http/quota';
+import { accountsLayer } from './account/infrastructure/drizzle-accounts';
 import { quotaLedgerLayer } from './account/infrastructure/drizzle-quota-ledger';
 import { subscriptionsLayer } from './account/infrastructure/drizzle-subscriptions';
+import { credentialsLayer } from './account/infrastructure/node-credentials';
 import { AnalysisService } from './analysis/analysis.service';
 import { PhotoAnalysisService } from './analysis/photo-analysis.service';
 import { PhotoStorageService } from './analysis/photo-storage.service';
-import { AuthService } from './auth/auth.service';
 import { Catalog } from './catalog/application/catalog';
 import { macroWriterLayer } from './catalog/infrastructure/agent-macro-writer';
 import { productsLayer } from './catalog/infrastructure/drizzle-products';
@@ -65,15 +67,22 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           const db = yield* Database;
           const producerScope = yield* Scope.Scope;
           const agent = options.agent ?? (yield* AgentService.make(config.agent, db));
-          const auth = new AuthService(db, config.auth);
           const photoStorage = new PhotoStorageService(config.photoDirectory);
           const account = yield* Effect.all({
+            auth: Effect.service(Auth),
             billing: Effect.service(Billing),
             quota: Effect.service(Quota),
           }).pipe(
             Effect.provide(
-              Layer.merge(Billing.layer, Quota.layer(config.quota)).pipe(
-                Layer.provide(Layer.merge(quotaLedgerLayer, subscriptionsLayer)),
+              Layer.mergeAll(Auth.layer(config.auth), Billing.layer, Quota.layer(config.quota)).pipe(
+                Layer.provide(
+                  Layer.mergeAll(
+                    accountsLayer,
+                    credentialsLayer(config.auth),
+                    quotaLedgerLayer,
+                    subscriptionsLayer,
+                  ),
+                ),
                 Layer.provide(Layer.succeed(Database, db)),
               ),
             ),
@@ -164,7 +173,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
             {
               adapt,
               analysis,
-              auth,
+              auth: account.auth,
               batch,
               billing: account.billing,
               billingConfig: config.billing,

@@ -4,7 +4,7 @@ import { ByteSize, Cause, Effect, Option, type Scope } from 'effect';
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { BadRequestException, HttpException, UnauthorizedException } from './errors';
 import { EventProducerScope } from '../ai/sse';
-import type { AuthService } from '../auth/auth.service';
+import type { Authenticator } from '../account/http/auth.routes';
 import { RateLimiter, clientIp, type Throttle } from './rate-limit';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -40,8 +40,6 @@ export interface RouteRegistrar {
     options?: RouteOptions,
   ) => void;
 }
-
-type Authenticator = Pick<AuthService, 'verifyAccessToken' | 'userExists'>;
 
 const bodyLimit = ByteSize.mebibytes(8);
 const decompressors = {
