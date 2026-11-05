@@ -110,6 +110,7 @@ const memory = Layer.mergeAll(
           budget: { baseBudgetKcal: 2000, proteinG: 100, carbG: 250, fatG: 70, fiberG: 30 },
           recentTitles: [],
         }),
+      readDays: () => Effect.die('unused'),
     }),
   ),
   Layer.succeed(Pantry, Pantry.of({ read: () => Effect.succeed([]) })),

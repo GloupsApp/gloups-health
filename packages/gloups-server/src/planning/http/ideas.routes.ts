@@ -1,17 +1,19 @@
 import { Effect } from 'effect';
-import { BadRequestException, HttpException } from '../http/errors';
-import { eventStream, typedEvent } from '../ai/sse';
+import { AiAnswerError } from '../../ai/errors';
+import { eventStream, typedEvent } from '../../ai/sse';
+import { BadRequestException, HttpException } from '../../http/errors';
 import { isoDateSchema, mealTypeSchema } from '@mioum/contracts';
 import { z } from 'zod';
-import type { IdeasService } from './ideas.service';
-import type { RouteRegistrar } from '../http/router';
+import type { RouteRegistrar } from '../../http/router';
+import { UserId } from '../../shared/domain/user-id';
+import type { Ideas } from '../application/ideas';
 
 const askSchema = z.object({
   date: isoDateSchema,
   mealType: mealTypeSchema,
 });
 
-export function registerIdeasRoutes(routes: RouteRegistrar, ideas: IdeasService): void {
+export function registerIdeasRoutes(routes: RouteRegistrar, ideas: Ideas['Service']): void {
   /**
    * Server-sent events rather than one response: three meals take the better
    * part of a minute to write, and a sheet that shows the first after a few
@@ -26,7 +28,11 @@ export function registerIdeasRoutes(routes: RouteRegistrar, ideas: IdeasService)
 
       return eventStream(
         (send) =>
-          ideas.stream(userId, parsed.data.mealType, parsed.data.date, (value) => send(typedEvent(value))),
+          ideas
+            .stream(UserId.make(userId), parsed.data.mealType, parsed.data.date, (value) =>
+              send(typedEvent(value)),
+            )
+            .pipe(Effect.mapError(() => new AiAnswerError({ workflow: 'ideas' }))),
         {
           heartbeat: 'still thinking',
           onError(error) {

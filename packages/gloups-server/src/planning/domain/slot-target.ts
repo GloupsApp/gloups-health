@@ -1,7 +1,11 @@
 import { dayKey, mealTargetKcal, mealTypeForHour, type DaySummary, type MealType } from '@mioum/contracts';
-import { localHour } from '../days/days.service';
+import { localHour } from '../../shared/domain/local-hour';
 
 const MAIN_MOMENTS: MealType[] = ['breakfast', 'lunch', 'dinner'];
+/** Below this, a slot is not worth a meal: its day is already full. */
+export const MIN_KCAL = 150;
+/** How far past its part a meal may go before it eats into the dessert. */
+const OVERSHOOT = 1.1;
 
 export interface SlotTarget {
   /** What the day has left, the meal being replaced counted back in. */
@@ -60,4 +64,9 @@ export function slotTarget(
     fatG: summary.fat.targetG * part,
     fiberG: summary.fiber.targetG * part,
   };
+}
+
+/** The most a meal may bring: a meal that does not fit is not a plan, whatever the model believes. */
+export function ceilingKcal(target: SlotTarget): number {
+  return Math.min(target.remainingKcal, Math.round(target.kcal * OVERSHOOT));
 }

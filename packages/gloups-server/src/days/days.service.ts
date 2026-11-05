@@ -23,6 +23,7 @@ import { toDomainMeal } from './mappers';
 import { AdaptService } from '../objective/adapt.service';
 import { adjustAt, weightAt } from '../objective/history';
 import type { Planning } from '../planning/application/planning';
+import { localHour } from '../shared/domain/local-hour';
 import { UserId } from '../shared/domain/user-id';
 import type { HungerLevel } from '@mioum/contracts';
 
@@ -30,18 +31,6 @@ import type { HungerLevel } from '@mioum/contracts';
 const LEVELS: HungerLevel[] = ['ok', 'hungry', 'veryHungry'];
 /** Before this, the evening has not happened yet. */
 const EVENING_HOUR = 19;
-
-/** One formatter per zone: building one costs far more than using it. */
-const HOURS = new Map<string, Intl.DateTimeFormat>();
-
-export function localHour(now: Date, timeZone: string): number {
-  let hours = HOURS.get(timeZone);
-  if (hours === undefined) {
-    hours = new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone });
-    HOURS.set(timeZone, hours);
-  }
-  return Number(hours.format(now));
-}
 
 const DAY_MS = 86_400_000;
 

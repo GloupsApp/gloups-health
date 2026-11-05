@@ -30,3 +30,21 @@ export class BatchNotWritten extends Schema.TaggedError<
   BatchNotWritten,
   { readonly brand: unique symbol }
 >()('BatchNotWritten', {}) {}
+
+/** Every slot asked for is on a day with nothing left to give. */
+export class WeekFull extends Schema.TaggedError<WeekFull, { readonly brand: unique symbol }>()(
+  'WeekFull',
+  {},
+) {}
+
+/** The model answered, but no meal of the week can be read from it. */
+export class WeekNotWritten extends Schema.TaggedError<WeekNotWritten, { readonly brand: unique symbol }>()(
+  'WeekNotWritten',
+  {},
+) {}
+
+/** The model answered, but no idea can be read from it. */
+export class IdeasNotWritten extends Schema.TaggedError<
+  IdeasNotWritten,
+  { readonly brand: unique symbol }
+>()('IdeasNotWritten', {}) {}
