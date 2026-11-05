@@ -15,7 +15,8 @@ import { z } from 'zod';
 import type { Agent } from '../ai/agent.service';
 import { IncrementalItemParser } from '../analysis/item-stream';
 import { DaysService } from '../days/days.service';
-import { PlannedService } from '../planned/planned.service';
+import type { Planning } from '../planning/application/planning';
+import { UserId } from '../shared/domain/user-id';
 import type { Database } from '../db/database';
 import { QuotaService, type QuotaState } from '../quota/quota.service';
 import { readKitchen } from '../profile/kitchen';
@@ -46,7 +47,7 @@ export class WeekService {
   constructor(
     private readonly agent: Agent,
     private readonly days: DaysService,
-    private readonly planned: PlannedService,
+    private readonly planned: Planning['Service'],
     private readonly db: Database,
     private readonly quota: QuotaService,
   ) {}
@@ -123,7 +124,7 @@ export class WeekService {
 
           return yield* this.db.transaction((tx) =>
             Effect.gen({ self: this }, function* () {
-              const planned = yield* this.planned.plan(userId, {
+              const planned = yield* this.planned.plan(UserId.make(userId), {
                 date: slot.date,
                 mealType: slot.mealType,
                 title: meal.title,

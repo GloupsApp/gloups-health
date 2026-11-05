@@ -9,7 +9,7 @@ const makeDatabase = makeWithDefaults({ relations });
 
 export type Database = Effect.Success<typeof makeDatabase>;
 
-export const Database = Context.Service<Database>('mioum/Database');
+export const Database = Context.Service<Database>('gloups/db/Database');
 
 export class DatabaseUrlError extends Data.TaggedError('DatabaseUrlError')<{ readonly message: string }> {}
 

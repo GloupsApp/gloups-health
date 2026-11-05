@@ -5,7 +5,7 @@ import { requireRow } from '../db/rows';
 import { NotFoundException } from '../http/errors';
 import { inPantry, type ShoppingInput, type ShoppingItem } from '@mioum/contracts';
 import { z } from 'zod';
-import { lockPlannedMeals } from '../planned/planned-lock';
+import { lockPlannedMeals } from '../planning/infrastructure/plan-lock';
 import { readKitchen } from '../profile/kitchen';
 import type { Database } from '../db/database';
 

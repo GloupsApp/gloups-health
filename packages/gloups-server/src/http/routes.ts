@@ -29,8 +29,8 @@ import { registerIdeasRoutes } from '../ideas/ideas.routes';
 import type { IdeasService } from '../ideas/ideas.service';
 import { registerMealsRoutes } from '../meals/meals.routes';
 import type { MealsService } from '../meals/meals.service';
-import { registerPlannedRoutes } from '../planned/planned.routes';
-import type { PlannedService } from '../planned/planned.service';
+import type { Planning } from '../planning/application/planning';
+import { registerPlanningRoutes } from '../planning/http/planning.routes';
 import { registerPrivacyRoutes } from '../privacy.routes';
 import { registerProfileRoutes } from '../profile/profile.routes';
 import type { ProfileService } from '../profile/profile.service';
@@ -62,7 +62,7 @@ export interface ApiServices {
   readonly offlineCatalog: OfflineCatalogService;
   readonly photoAnalysis: PhotoAnalysisService;
   readonly photoStorage: PhotoStorageService;
-  readonly planned: PlannedService;
+  readonly planned: Planning['Service'];
   readonly profile: ProfileService;
   readonly progress: ProgressService;
   readonly quota: QuotaService;
@@ -90,7 +90,7 @@ export function apiRoutes(
   registerMealsRoutes(registrar, services.meals, services.photoStorage);
   registerObjectiveRoutes(registrar, services.adapt);
   registerPhotoAnalysisRoutes(registrar, services.photoAnalysis);
-  registerPlannedRoutes(registrar, services.planned);
+  registerPlanningRoutes(registrar, services.planned);
   registerPrivacyRoutes(registrar);
   registerProfileRoutes(registrar, services.profile, services.quota, services.photoStorage);
   registerProgressRoutes(registrar, services.progress);

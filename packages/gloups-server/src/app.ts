@@ -22,7 +22,9 @@ import { apiRoutes } from './http/routes';
 import { IdeasService } from './ideas/ideas.service';
 import { MealsService } from './meals/meals.service';
 import { AdaptService } from './objective/adapt.service';
-import { PlannedService } from './planned/planned.service';
+import { Planning } from './planning/application/planning';
+import { plannedMealsLayer } from './planning/infrastructure/drizzle-planned-meals';
+import { mealJournalLayer } from './planning/infrastructure/meals-journal';
 import { ProfileService } from './profile/profile.service';
 import { ProgressService } from './progress/progress.service';
 import { QuotaService } from './quota/quota.service';
@@ -51,7 +53,14 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           const quota = new QuotaService(db, config.quota);
           const meals = new MealsService(db, agent, quota, photoStorage);
           const adapt = new AdaptService(db);
-          const planned = new PlannedService(db, meals);
+          const planned = yield* Effect.service(Planning).pipe(
+            Effect.provide(
+              Planning.layer.pipe(
+                Layer.provide(Layer.merge(plannedMealsLayer, mealJournalLayer(meals))),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
           const days = new DaysService(db, adapt, planned);
           const analysis = new AnalysisService(db, agent, quota);
           const progress = new ProgressService(db);

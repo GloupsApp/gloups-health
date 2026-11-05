@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Database } from '../db/database';
+import type { Database } from '../../db/database';
 
 /** Take this transaction lock before changing a user's plan, batch, or linked shopping lines. */
 export function lockPlannedMeals(tx: Pick<Database, 'execute'>, userId: string) {
