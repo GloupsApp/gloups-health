@@ -3,8 +3,9 @@ import { BadRequestException, NotFoundException } from '../http/errors';
 import { dayKey, tipAnswerSchema, type MealTip, type TipAction, type TipAnswer } from '@mioum/contracts';
 import { z } from 'zod';
 import type { Agent } from '../ai/agent.service';
-import { DaysService } from '../days/days.service';
-import { readAlternatives } from '../days/mappers';
+import type { Days } from '../logging/application/days';
+import { UserId } from '../shared/domain/user-id';
+import { readAlternatives } from '../logging/infrastructure/meal-mapper';
 import { MealsService } from '../meals/meals.service';
 import type { Database } from '../db/database';
 import { buildTipsMessage, TIPS_SYSTEM_PROMPT } from './tips.prompt';
@@ -42,7 +43,7 @@ export class TipsService {
   constructor(
     private readonly db: Database,
     private readonly agent: Agent,
-    private readonly days: DaysService,
+    private readonly days: Days['Service'],
     private readonly meals: MealsService,
   ) {}
 
@@ -71,8 +72,7 @@ export class TipsService {
       const lines = meal.items.filter((item) => !item.hidden);
       if (meal.status !== 'ANALYZED' || lines.length === 0) return [];
 
-      const day = yield* this.days.getDay(
-        userId,
+      const day = yield* this.days.getDay(UserId.make(userId),
         dayKey(meal.eatenAt, profile?.timeZone ?? 'Europe/Paris'),
         now,
       );

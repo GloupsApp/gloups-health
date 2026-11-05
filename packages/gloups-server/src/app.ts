@@ -25,9 +25,11 @@ import { OfflineCatalogService } from './catalog/infrastructure/offline.service'
 import { productSourceLayer } from './catalog/infrastructure/open-food-facts-source';
 import { CoachService } from './coach/coach.service';
 import { appConfig } from './config';
-import { DaysService } from './days/days.service';
 import { Database, databaseLayer } from './db/database';
+import { Days } from './logging/application/days';
 import { Favorites } from './logging/application/favorites';
+import { dayNeighboursLayer } from './logging/infrastructure/context-day-neighbours';
+import { dayRecordsLayer } from './logging/infrastructure/drizzle-day-records';
 import { favoriteStoreLayer } from './logging/infrastructure/drizzle-favorite-store';
 import { apiRoutes } from './http/routes';
 import { MealsService } from './meals/meals.service';
@@ -134,7 +136,14 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               ),
             ),
           );
-          const days = new DaysService(db, adapt, planned);
+          const days = yield* Effect.service(Days).pipe(
+            Effect.provide(
+              Days.layer.pipe(
+                Layer.provide(Layer.merge(dayRecordsLayer, dayNeighboursLayer(adapt, planned))),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
           const { batch, ideas, week } = yield* Effect.all({
             batch: Effect.service(Batches),
             ideas: Effect.service(Ideas),

@@ -1,4 +1,4 @@
-import type { meal, mealItem, mealPhoto } from '../db/schema';
+import type { meal, mealItem, mealPhoto } from '../../db/schema';
 import {
   itemAlternativeSchema,
   type ItemAlternative,

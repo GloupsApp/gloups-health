@@ -10,7 +10,7 @@ import { QuotaExhaustedException, QuotaService, type QuotaState } from '../accou
 import { AnalysisService } from '../analysis/analysis.service';
 import type { ProgressReports } from '../progress/application/progress-reports';
 import { UserId } from '../shared/domain/user-id';
-import { DaysService } from '../days/days.service';
+import type { Days } from '../logging/application/days';
 import { COACH_SYSTEM_PROMPT, buildCoachContext } from './coach-prompt';
 import { MealsService } from '../meals/meals.service';
 import { personalContext } from '../analysis/context';
@@ -123,7 +123,7 @@ export class CoachService {
     private readonly quota: QuotaService,
     private readonly analysis: AnalysisService,
     private readonly progress: ProgressReports['Service'],
-    private readonly days: DaysService,
+    private readonly days: Days['Service'],
     private readonly meals: MealsService,
   ) {}
 
@@ -595,7 +595,7 @@ export class CoachService {
       const [progress, day, personal, weights, kitchen, lever] = yield* Effect.all(
         [
           this.progress.get(UserId.make(userId), now),
-          this.days.getDay(userId, today, now),
+          this.days.getDay(UserId.make(userId), today, now),
           personalContext(this.db, userId),
           this.db.query.weightEntry.findMany({
             where: { userId, measuredAt: { gte: since } },

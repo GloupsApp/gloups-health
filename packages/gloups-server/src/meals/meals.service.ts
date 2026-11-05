@@ -28,7 +28,7 @@ import { CORRECTION_SYSTEM_PROMPT, buildCorrectionMessage } from '../analysis/co
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../analysis/prompt';
 import { personalContext } from '../analysis/context';
 import { CIQUAL_TOOL, ground } from '../analysis/ciqual';
-import { readAlternatives, toDomainMeal } from '../days/mappers';
+import { readAlternatives, toDomainMeal } from '../logging/infrastructure/meal-mapper';
 import { localMoment } from '../analysis/clock';
 import { placeInSlot } from './slot';
 

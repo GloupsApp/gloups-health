@@ -1,9 +1,10 @@
 import { Effect } from 'effect';
-import { BadRequestException } from '../http/errors';
-import type { DaysService } from './days.service';
+import { BadRequestException } from '../../http/errors';
+import { UserId } from '../../shared/domain/user-id';
+import type { Days } from '../application/days';
 import { hungerLevelSchema, isoDateSchema } from '@mioum/contracts';
 import { z } from 'zod';
-import type { RouteRegistrar } from '../http/router';
+import type { RouteRegistrar } from '../../http/router';
 
 const hungerSchema = z.object({ level: hungerLevelSchema });
 
@@ -13,7 +14,7 @@ const fastedSchema = z.object({
   fasted: z.boolean(),
 });
 
-export function registerDaysRoutes(routes: RouteRegistrar, days: DaysService): void {
+export function registerDaysRoutes(routes: RouteRegistrar, days: Days['Service']): void {
   /** One evening's answer about the day that is ending. */
   routes.authenticated(
     'POST',
@@ -22,7 +23,7 @@ export function registerDaysRoutes(routes: RouteRegistrar, days: DaysService): v
       Effect.gen(function* () {
         const parsed = hungerSchema.safeParse(body);
         if (!parsed.success) return yield* Effect.fail(new BadRequestException('invalid_body'));
-        yield* days.setHunger(userId, parsed.data.level);
+        yield* days.setHunger(UserId.make(userId), parsed.data.level);
       }),
     { body: true, status: 204 },
   );
@@ -37,7 +38,7 @@ export function registerDaysRoutes(routes: RouteRegistrar, days: DaysService): v
         const parsed = fastedSchema.safeParse(body);
         if (!isoDateSchema.safeParse(date).success || !parsed.success)
           return yield* Effect.fail(new BadRequestException('invalid_body'));
-        yield* days.setFasted(userId, date, parsed.data.mealType, parsed.data.fasted);
+        yield* days.setFasted(UserId.make(userId), date, parsed.data.mealType, parsed.data.fasted);
       }),
     { body: true, status: 204 },
   );
@@ -55,7 +56,7 @@ export function registerDaysRoutes(routes: RouteRegistrar, days: DaysService): v
       return Effect.fail(new BadRequestException('invalid_cursor'));
     }
 
-    return days.history(userId, {
+    return days.history(UserId.make(userId), {
       before: cursor,
       limit: Math.min(100, Math.max(10, Number(limit ?? '30') || 30)),
       query: query === undefined || query.trim().length < 2 ? undefined : query.trim(),
@@ -67,6 +68,6 @@ export function registerDaysRoutes(routes: RouteRegistrar, days: DaysService): v
     if (!isoDateSchema.safeParse(date).success) {
       return Effect.fail(new BadRequestException('invalid_date'));
     }
-    return days.getDay(userId, date);
+    return days.getDay(UserId.make(userId), date);
   });
 }
