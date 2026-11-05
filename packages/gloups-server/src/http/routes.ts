@@ -1,7 +1,7 @@
 import { Effect, Layer, type Scope } from 'effect';
 import { HttpRouter, HttpServerError, HttpServerResponse } from 'effect/http';
-import type { AdaptService } from '../objective/adapt.service';
-import { registerObjectiveRoutes } from '../objective/objective.routes';
+import type { Objective } from '../progress/application/objective';
+import { registerObjectiveRoutes } from '../progress/http/objective.routes';
 import { registerAnalysisRoutes } from '../analysis/analysis.routes';
 import type { AnalysisService } from '../analysis/analysis.service';
 import { registerPhotoAnalysisRoutes } from '../analysis/photo.routes';
@@ -46,7 +46,7 @@ import { registerWeekRoutes } from '../planning/http/week.routes';
 import { routeRegistrar } from './router';
 
 export interface ApiServices {
-  readonly adapt: AdaptService;
+  readonly adapt: Objective['Service'];
   readonly analysis: AnalysisService;
   readonly auth: AuthService;
   readonly batch: Batches['Service'];

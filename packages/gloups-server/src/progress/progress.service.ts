@@ -29,8 +29,8 @@ import {
   USUAL_WINDOW_DAYS,
 } from '@mioum/contracts';
 import type { Database } from '../db/database';
-import { adjustAt, weightAt } from '../objective/history';
-import { MIN_LOGGED_SHARE, MIN_WEIGH_INS, WINDOW_DAYS } from '../objective/adapt.service';
+import { MIN_LOGGED_SHARE, MIN_WEIGH_INS, WINDOW_DAYS } from './domain/budget-review';
+import { adjustAt, weightAt } from './domain/history';
 
 const DEFAULT_BUDGET_KCAL = 2000;
 const DAY_MS = 86_400_000;
