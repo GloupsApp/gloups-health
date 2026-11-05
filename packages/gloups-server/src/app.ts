@@ -27,7 +27,8 @@ import { CoachService } from './coach/coach.service';
 import { appConfig } from './config';
 import { DaysService } from './days/days.service';
 import { Database, databaseLayer } from './db/database';
-import { FavoritesService } from './favorites/favorites.service';
+import { Favorites } from './logging/application/favorites';
+import { favoriteStoreLayer } from './logging/infrastructure/drizzle-favorite-store';
 import { apiRoutes } from './http/routes';
 import { MealsService } from './meals/meals.service';
 import { Batches } from './planning/application/batches';
@@ -99,6 +100,14 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           );
           const quota = quotaService(account.quota);
           const meals = new MealsService(db, agent, quota, photoStorage);
+          const favorites = yield* Effect.service(Favorites).pipe(
+            Effect.provide(
+              Favorites.layer.pipe(
+                Layer.provide(favoriteStoreLayer),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
           const adapt = yield* Effect.service(Objective).pipe(
             Effect.provide(
               Objective.layer.pipe(
@@ -191,7 +200,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               catalogImages,
               coach: new CoachService(db, agent, quota, analysis, progress, days, meals),
               days,
-              favorites: new FavoritesService(db),
+              favorites,
               health,
               ideas,
               meals,

@@ -1,9 +1,12 @@
 import { Effect } from 'effect';
-import { BadRequestException } from '../http/errors';
+import { BadRequestException, NotFoundException } from '../../http/errors';
 import { z } from 'zod';
 import { favoriteLineSchema } from '@mioum/contracts';
-import type { FavoritesService } from './favorites.service';
-import type { RouteRegistrar } from '../http/router';
+import type { RouteRegistrar } from '../../http/router';
+import { UserId } from '../../shared/domain/user-id';
+import type { Favorites } from '../application/favorites';
+import type { FavoriteNotFound, ItemNotFound, MealNotFound } from '../domain/errors';
+import { FavoriteId } from '../domain/favorite';
 
 const retouchSchema = z
   .object({
@@ -20,9 +23,20 @@ const pinSchema = z.object({
   itemId: z.string().min(1).optional(),
 });
 
-export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: FavoritesService): void {
+const CODE = {
+  FavoriteNotFound: 'favorite_not_found',
+  ItemNotFound: 'item_not_found',
+  MealNotFound: 'meal_not_found',
+} as const;
+
+/** The one place a favourite failure takes on an HTTP shape. */
+function httpFailure(error: FavoriteNotFound | ItemNotFound | MealNotFound) {
+  return new NotFoundException(CODE[error._tag]);
+}
+
+export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: Favorites['Service']): void {
   routes.authenticated('GET', '/favorites', ({ userId }) => {
-    return favorites.list(userId);
+    return favorites.list(UserId.make(userId));
   });
 
   routes.authenticated(
@@ -31,7 +45,7 @@ export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: Favor
     ({ userId, body }) => {
       const parsed = pinSchema.safeParse(body);
       if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return favorites.pin(userId, parsed.data);
+      return favorites.pin(UserId.make(userId), parsed.data).pipe(Effect.mapError(httpFailure));
     },
     { body: true },
   );
@@ -40,10 +54,10 @@ export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: Favor
     'PATCH',
     '/favorites/:id',
     ({ userId, param, body }) => {
-      const id = param('id');
+      const id = FavoriteId.make(param('id'));
       const parsed = retouchSchema.safeParse(body);
       if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return favorites.retouch(userId, id, parsed.data);
+      return favorites.retouch(UserId.make(userId), id, parsed.data).pipe(Effect.mapError(httpFailure));
     },
     { body: true },
   );
@@ -53,8 +67,8 @@ export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: Favor
     '/favorites/:id/used',
     ({ userId, param }) =>
       Effect.gen(function* () {
-        const id = param('id');
-        yield* favorites.used(userId, id);
+        const id = FavoriteId.make(param('id'));
+        yield* favorites.used(UserId.make(userId), id).pipe(Effect.mapError(httpFailure));
       }),
     { status: 204 },
   );
@@ -64,8 +78,8 @@ export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: Favor
     '/favorites/:id',
     ({ userId, param }) =>
       Effect.gen(function* () {
-        const id = param('id');
-        yield* favorites.unpin(userId, id);
+        const id = FavoriteId.make(param('id'));
+        yield* favorites.unpin(UserId.make(userId), id).pipe(Effect.mapError(httpFailure));
       }),
     { status: 204 },
   );
@@ -73,6 +87,6 @@ export function registerFavoritesRoutes(routes: RouteRegistrar, favorites: Favor
   routes.authenticated('GET', '/foods', ({ userId, query: searchParam }) => {
     const query = searchParam('q');
     const needle = query?.trim() ?? '';
-    return favorites.foods(userId, needle.length < 2 ? undefined : needle);
+    return favorites.foods(UserId.make(userId), needle.length < 2 ? undefined : needle);
   });
 }
