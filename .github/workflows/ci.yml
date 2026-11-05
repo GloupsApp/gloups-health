@@ -77,3 +77,5 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://mioum:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/mioum_test
       - run: bun run ui:test:web
+      - run: bun run --filter @mioum/mobile test
+      - run: bun run --filter @mioum/mobile bundle
