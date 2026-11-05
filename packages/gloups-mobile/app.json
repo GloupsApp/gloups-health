@@ -63,10 +63,10 @@
         }
       ],
       "expo-sqlite",
-      "./plugins/with-uiscene-lifecycle",
       "./plugins/without-push-entitlement",
       "@react-native-community/datetimepicker",
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "expo-status-bar"
     ],
     "extra": {
       "apiUrl": "https://mioum.arouillard.fr",

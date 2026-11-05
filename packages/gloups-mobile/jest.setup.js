@@ -1,5 +1,7 @@
 // Jest has no native Worklets, and Reanimated's mock still loads them.
 jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+// Reanimated 4.7 runs its native initializer under Jest, which JSReanimated cannot serve.
+jest.mock('react-native-reanimated/src/initializers', () => ({ initializeReanimatedModule: () => undefined }));
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 
 jest.mock('expo-secure-store', () => {

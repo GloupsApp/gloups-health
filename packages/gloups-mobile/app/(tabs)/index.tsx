@@ -799,7 +799,7 @@ export default function TodayScreen() {
             <Text style={[theme.text.caption, { marginTop: theme.space.xl, textAlign: 'center', color: theme.color.inkSecondary }]}>
               C&apos;est tout ton journal.
             </Text>
-          ) : null
+          ) : undefined
         }
         contentContainerStyle={{ paddingBottom: theme.space.xl }}
         onScroll={onScroll}
