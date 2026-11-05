@@ -1,0 +1,142 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "fb7ad869-f0ed-4d0b-acf9-abd665db40cc",
+  "prevIds": [
+    "8375a8c6-8cfa-4968-b93a-8f68c38f5276"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "coach_message",
+        "coach_message_user_id_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.coach_message_user_id_created_at_idx",
+        "n|idx|public.coach_message_user_id_created_at_idx",
+        "e|idx|public.coach_message_user_id_created_at_idx",
+        "n|rel|public.coach_message_user_id_created_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.coach_message",
+        "n|sch|public",
+        "e|col|public.coach_message.user_id",
+        "e|col|public.coach_message.created_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "coach_message",
+        "sequence"
+      ],
+      "writes": [
+        "s|col|public.coach_message.sequence",
+        "n|col|public.coach_message.sequence",
+        "e|col|public.coach_message.sequence"
+      ],
+      "reads": [
+        "n|tbl|public.coach_message",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "coach_message",
+        "coach_message_user_id_created_at_sequence_idx"
+      ],
+      "writes": [
+        "s|idx|public.coach_message_user_id_created_at_sequence_idx",
+        "n|idx|public.coach_message_user_id_created_at_sequence_idx",
+        "e|idx|public.coach_message_user_id_created_at_sequence_idx",
+        "n|rel|public.coach_message_user_id_created_at_sequence_idx"
+      ],
+      "reads": [
+        "n|tbl|public.coach_message",
+        "n|sch|public",
+        "n|col|public.coach_message.user_id",
+        "n|col|public.coach_message.created_at",
+        "n|col|public.coach_message.sequence"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coach_message",
+        "name": "sequence",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "coach_message_sequence_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coach_message",
+        "name": "coach_message_user_id_created_at_sequence_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "sequence",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"coach_message_user_id_created_at_idx\"]"
+    }
+  ]
+}

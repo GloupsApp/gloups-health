@@ -98,7 +98,7 @@ class CoachMindAdapter {
       const context = yield* this.buildContext(userId, profile, timeZone);
       const past = yield* this.db.query.coachMessage.findMany({
         where: { userId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: 'desc', sequence: 'desc' },
         limit: HISTORY_TURNS,
       });
 

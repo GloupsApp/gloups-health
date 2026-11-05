@@ -8,6 +8,7 @@ import {
   jsonb,
   integer,
   doublePrecision,
+  bigint,
   boolean,
   index,
   uniqueIndex,
@@ -211,6 +212,8 @@ export const coachMessage = pgTable(
   'coach_message',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
+    /** Written order, which a timestamp cannot give within one millisecond. */
+    sequence: bigint({ mode: 'number' }).generatedAlwaysAsIdentity(),
     userId: text('user_id').notNull(),
     role: text().notNull(),
     content: text().notNull(),
@@ -228,7 +231,7 @@ export const coachMessage = pgTable(
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('coach_message_user_id_created_at_idx').on(table.userId, table.createdAt),
+    index('coach_message_user_id_created_at_sequence_idx').on(table.userId, table.createdAt, table.sequence),
   ],
 );
 

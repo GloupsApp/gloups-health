@@ -476,6 +476,33 @@ describe('coach', () => {
     expect(claude.lastPrompt).toContain('Défi de cette semaine: 90 g de protéines par jour');
   });
 
+  it('keeps a thread in the order it was said, even within one millisecond', async () => {
+    const fresh = await request(app.url)
+      .post('/auth/anonymous')
+      .send({ installationId: 'test-coach-same-instant' })
+      .expect(201);
+    const at = new Date('2026-11-05T12:00:00.000Z');
+    const said = Array.from({ length: 40 }, (_, index) => ({
+      userId: fresh.body.userId as string,
+      role: index % 2 === 0 ? 'user' : 'assistant',
+      content: `message ${index}`,
+      createdAt: at,
+    }));
+    // One at a time, as a thread is written, so the rows hold their true order.
+    for (const message of said) {
+      await Effect.runPromise(db.insert(tables.coachMessage).values(message));
+    }
+
+    const response = await request(app.url)
+      .get('/coach/messages')
+      .set({ Authorization: `Bearer ${fresh.body.accessToken}` })
+      .expect(200);
+
+    expect(response.body.messages.map((message: { content: string }) => message.content)).toEqual(
+      said.map(({ content }) => content),
+    );
+  });
+
   it('refuses once the weekly quota is spent', async () => {
     await Effect.runPromise(
       db
