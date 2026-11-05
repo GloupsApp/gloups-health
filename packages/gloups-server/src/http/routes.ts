@@ -20,8 +20,8 @@ import type { CatalogImagesService } from '../catalog/infrastructure/images.serv
 import type { OfflineCatalogService } from '../catalog/infrastructure/offline.service';
 import { registerCoachRoutes } from '../coach/coach.routes';
 import type { CoachService } from '../coach/coach.service';
-import { registerDaysRoutes } from '../days/days.routes';
-import type { DaysService } from '../days/days.service';
+import type { Days } from '../logging/application/days';
+import { registerDaysRoutes } from '../logging/http/days.routes';
 import type { Favorites } from '../logging/application/favorites';
 import { registerFavoritesRoutes } from '../logging/http/favorites.routes';
 import type { Health } from '../progress/application/health';
@@ -57,7 +57,7 @@ export interface ApiServices {
   readonly catalog: Catalog['Service'];
   readonly catalogImages: CatalogImagesService;
   readonly coach: CoachService;
-  readonly days: DaysService;
+  readonly days: Days['Service'];
   readonly favorites: Favorites['Service'];
   readonly health: Health['Service'];
   readonly ideas: Ideas['Service'];

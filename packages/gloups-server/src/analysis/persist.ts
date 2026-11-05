@@ -4,7 +4,7 @@ import * as tables from '../db/schema';
 import { insertMeal } from '../meals/records';
 import { mealTypeForHour, totalsFromEstimation, type Estimation } from '@mioum/contracts';
 import type { Database } from '../db/database';
-import { toDomainMeal } from '../days/mappers';
+import { toDomainMeal } from '../logging/infrastructure/meal-mapper';
 import { placeInSlot } from '../meals/slot';
 
 export interface PersistInput {

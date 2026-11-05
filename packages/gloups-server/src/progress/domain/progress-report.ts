@@ -26,7 +26,7 @@ import {
   type WeekRecap,
   usualActivity,
 } from '@mioum/contracts';
-import { adjustAt, weightAt } from './history';
+import { adjustAt, weightAt } from '../../shared/domain/body-history';
 import { MIN_LOGGED_SHARE, MIN_WEIGH_INS, WINDOW_DAYS } from './budget-review';
 
 const DEFAULT_BUDGET_KCAL = 2000;

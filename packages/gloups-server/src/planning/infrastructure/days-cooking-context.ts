@@ -1,14 +1,14 @@
 import { dayKey, type MealType } from '@mioum/contracts';
 import { Effect, Layer } from 'effect';
 import { recentTitles } from '../../ai/variety';
-import type { DaysService } from '../../days/days.service';
+import type { Days } from '../../logging/application/days';
 import { Database } from '../../db/database';
 import { readKitchen } from '../../account/infrastructure/kitchen-reader';
 import type { UserId } from '../../shared/domain/user-id';
 import { CookingContext } from '../application/cooking-context';
 
 /** Reads the day and the kitchen through their services until they have contexts of their own. */
-export function cookingContextLayer(days: DaysService) {
+export function cookingContextLayer(days: Days['Service']) {
   return Layer.effect(
     CookingContext,
     Effect.gen(function* () {

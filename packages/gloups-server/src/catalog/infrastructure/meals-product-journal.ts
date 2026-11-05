@@ -1,7 +1,7 @@
 import { Effect, Layer } from 'effect';
 import type { PhotoStorageService } from '../../analysis/photo-storage.service';
 import { alreadyLogged } from '../../analysis/persist';
-import { toDomainMeal } from '../../days/mappers';
+import { toDomainMeal } from '../../logging/infrastructure/meal-mapper';
 import { Database } from '../../db/database';
 import { insertMeal } from '../../meals/records';
 import type { UserId } from '../../shared/domain/user-id';
