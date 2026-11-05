@@ -148,7 +148,7 @@ private struct DayRings: View {
   }
 }
 
-struct MioumWidgetView: View {
+struct GloupsWidgetView: View {
   let entry: DayEntry
   @Environment(\.widgetFamily) private var family
 
@@ -223,10 +223,10 @@ struct MioumWidgetView: View {
 }
 
 @main
-struct MioumWidget: Widget {
+struct GloupsWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "MioumWidget", provider: Provider()) { entry in
-      MioumWidgetView(entry: entry)
+    StaticConfiguration(kind: "GloupsWidget", provider: Provider()) { entry in
+      GloupsWidgetView(entry: entry)
         .containerBackground(.background, for: .widget)
     }
     .configurationDisplayName("Ta journée")

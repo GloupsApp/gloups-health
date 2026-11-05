@@ -8,7 +8,7 @@ export interface HealthPreferences {
   writeWeights: boolean;
 }
 
-const KEY = 'mioum.healthPreferences';
+const KEY = 'gloups.healthPreferences';
 
 export const DEFAULT_PREFERENCES: HealthPreferences = {
   activity: true,

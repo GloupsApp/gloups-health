@@ -123,7 +123,7 @@ describe('profile and billing', () => {
         event: {
           type: 'INITIAL_PURCHASE',
           app_user_id: userId,
-          product_id: 'mioum_monthly',
+          product_id: 'gloups_monthly',
           expiration_at_ms: Date.now() + 30 * 86_400_000,
         },
       })

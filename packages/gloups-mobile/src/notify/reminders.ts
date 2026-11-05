@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { DaySummary, ShoppingItem } from '@gloups/contracts';
 
-const SETTING_KEY = 'mioum.reminders';
+const SETTING_KEY = 'gloups.reminders';
 
 /**
  * Late enough to be home from work, early enough to still pass a shop. A
@@ -16,8 +16,8 @@ const JOURNAL_HOUR = 20;
 const JOURNAL_MINUTE = 30;
 
 /** Fixed names: scheduling under one replaces what it held, so nothing doubles. */
-const SHOPPING_ID = 'mioum.reminder.shopping';
-const JOURNAL_ID = 'mioum.reminder.journal';
+const SHOPPING_ID = 'gloups.reminder.shopping';
+const JOURNAL_ID = 'gloups.reminder.journal';
 
 /** Every scheduling runs after the one before: launch reads the day several times at once. */
 let chain: Promise<unknown> = Promise.resolve();

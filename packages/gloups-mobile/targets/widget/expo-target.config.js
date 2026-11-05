@@ -1,7 +1,7 @@
 /** @type {import('@bacons/apple-targets/app.plugin').ConfigFunction} */
 module.exports = (config) => ({
   type: 'widget',
-  name: 'MioumWidget',
+  name: 'GloupsWidget',
   displayName: 'Gloups',
   bundleIdentifier: '.widget',
   deploymentTarget: '17.0',

@@ -28,7 +28,7 @@ const WHOLE = { label: 'Tout', days: null, spoken: 'depuis le début' };
 const DEFAULT_DAYS = 91;
 /** A step passed this recently is still worth a line. */
 const FRESH_MILESTONE_DAYS = 7;
-const SCRUBBED_KEY = 'mioum.progress.scrubbed';
+const SCRUBBED_KEY = 'gloups.progress.scrubbed';
 
 const time = (iso: string) => Date.parse(`${iso}T12:00:00.000Z`);
 

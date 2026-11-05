@@ -1,8 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 
-const INSTALLATION_KEY = 'mioum.installationId';
-const ACCESS_KEY = 'mioum.accessToken';
-const REFRESH_KEY = 'mioum.refreshToken';
+const INSTALLATION_KEY = 'gloups.installationId';
+const ACCESS_KEY = 'gloups.accessToken';
+const REFRESH_KEY = 'gloups.refreshToken';
 
 const HEX = '0123456789abcdef';
 

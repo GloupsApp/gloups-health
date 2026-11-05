@@ -2,8 +2,8 @@ jest.mock('expo-file-system/legacy', () => ({ documentDirectory: '/tmp/' }));
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   multiGet: jest.fn(async () => [
-    ['mioum.catalog.version', '2026-09-10T18:07:22.651Z'],
-    ['mioum.catalog.products', '869803'],
+    ['gloups.catalog.version', '2026-09-10T18:07:22.651Z'],
+    ['gloups.catalog.products', '869803'],
   ]),
 }));
 jest.mock('@/api/client', () => ({

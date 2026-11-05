@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { PendingEntry, QueueStore } from './pending';
 
-const KEY = 'mioum.pendingQueue';
+const KEY = 'gloups.pendingQueue';
 
 /**
  * Photos wait as files: a list holding megabytes of base64 outgrows what

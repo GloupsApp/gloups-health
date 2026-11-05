@@ -91,7 +91,7 @@ describe('useDayStore.load', () => {
 
   it('draws today from the last answer kept on the phone before the network speaks', async () => {
     const today = todayKey();
-    await AsyncStorage.setItem('mioum.day', JSON.stringify({ date: today, raw: summary(321) }));
+    await AsyncStorage.setItem('gloups.day', JSON.stringify({ date: today, raw: summary(321) }));
     mockedText.mockReturnValueOnce(new Promise(() => undefined));
 
     void useDayStore.getState().load(today);

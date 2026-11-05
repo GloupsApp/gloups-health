@@ -216,7 +216,7 @@ describe('pushMealToHealth', () => {
 
 describe('connectHealth', () => {
   it('remembers a yes, so the background sync may read', async () => {
-    await AsyncStorage.multiRemove(['mioum.health.connected', 'mioum.health.lastSync']);
+    await AsyncStorage.multiRemove(['gloups.health.connected', 'gloups.health.lastSync']);
     expect(await healthConnected()).toBe(false);
 
     expect(await connectHealth(bridgeStub())).toBe(true);
@@ -224,7 +224,7 @@ describe('connectHealth', () => {
   });
 
   it('remembers nothing on a no', async () => {
-    await AsyncStorage.multiRemove(['mioum.health.connected', 'mioum.health.lastSync']);
+    await AsyncStorage.multiRemove(['gloups.health.connected', 'gloups.health.lastSync']);
     await connectHealth(bridgeStub({ requestPermissions: async () => false }));
     expect(await healthConnected()).toBe(false);
   });
