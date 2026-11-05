@@ -9,8 +9,9 @@ directory.
 - Use the Bun version in [`.bun-version`](.bun-version) and the Node version in
   the [CI workflow](.github/workflows/ci.yml). Install with
   `bun install --frozen-lockfile`.
-- For code changes, run `bun run check`, `bun run typecheck`, and the behavior
-  checks in the affected guides. Fix lint findings in authored code without
+- For code changes, run `bun run check`, `bun run typecheck`, and the checks for
+  the affected packages. The API and UI guides describe theirs; the CI workflow
+  lists the rest. Fix lint findings in authored code without
   inline suppressions. For Markdown-only changes, run `bun run format:check`,
   verify local links, and run `git diff --check`.
 - Pin dependency versions exactly and declare internal dependencies as
@@ -25,8 +26,9 @@ directory.
 - Use synthetic accounts and fixtures. Keep secrets, signing material, and
   personal health data out of source, logs, and test artifacts. Follow
   [`.gitignore`](.gitignore) for local configuration and generated output.
-- Query production telemetry through private Grafana. Use PostHog for
-  anonymous operation and screen events.
+- Production telemetry is not wired up yet. Private Grafana lives in
+  `gloups/infra`, and self-hosted ClickHouse will hold anonymous operation and
+  screen events. Do not add PostHog.
 
 Report the checks you ran and any missing prerequisites. The
 [CI workflow](.github/workflows/ci.yml) lists the full gate.

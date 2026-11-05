@@ -25,11 +25,15 @@ Request `http://localhost:3000/health` to check that the server responds.
 Use the API's existing code for Gloups conventions. Start with
 [`src/app.ts`](src/app.ts) for HTTP wiring or
 [`src/db/database.ts`](src/db/database.ts) for PostgreSQL.
+[`src/architecture.spec.ts`](src/architecture.spec.ts) lists the contexts that
+follow the layered structure. Model new code on those, not on folders that have
+not moved yet.
 
 After `bun install --frozen-lockfile`, the published TypeScript source is under
 `packages/gloups-server/node_modules/effect/src`,
-`packages/gloups-server/node_modules/@effect/platform-bun/src`, and
-`packages/gloups-server/node_modules/@effect/sql-pg/src`.
+`packages/gloups-server/node_modules/@effect/platform-bun/src`,
+`packages/gloups-server/node_modules/@effect/sql-pg/src`, and
+`packages/gloups-server/node_modules/@effect/ai-openai-compat/src`.
 Point `rg --no-ignore` at the relevant source directory.
 
 For upstream tests and examples, reuse the checkout for the API's pinned
@@ -43,7 +47,8 @@ git clone --depth 1 --branch "effect@$effect_version" \
 
 Start with the relevant section of `LLMS.md` in the checkout. Look in
 `packages/effect/test/` for core Effect, Schema, and HTTP examples, in
-`packages/platform/bun/test/` for Bun, and in `packages/sql/pg/test/` for PostgreSQL.
+`packages/platform/bun/test/` for Bun, in `packages/sql/pg/test/` for PostgreSQL,
+and in `packages/ai/openai-compat/test/` for AI.
 Treat the checkout as read-only reference material. Keep imports pointed at the
 installed packages.
 
