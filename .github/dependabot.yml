@@ -15,6 +15,12 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    # vite-plus pins exact versions of oxlint and oxlint-tsgolint, and newer ultracite
+    # rules need a newer oxlint. Bump these by hand with vite-plus, then drop this list.
+    ignore:
+      - dependency-name: oxlint
+      - dependency-name: oxlint-tsgolint
+      - dependency-name: ultracite
     groups:
       expo-and-react:
         patterns:
@@ -23,6 +29,8 @@ updates:
           - "@expo/*"
           - react
           - react-dom
+          # Must match react exactly, so it moves with it.
+          - react-test-renderer
           - react-native
           - react-native-*
           - "@react-native/*"
