@@ -11,6 +11,16 @@ import { initPurchases } from '@/billing/purchases';
 
 void SplashScreen.preventAutoHideAsync();
 
+// Reminders nudge someone away from the app, so one arriving while it is open stays silent.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: false,
+    shouldShowList: false,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
+
 // A page sheet, not a formSheet with detents: react-native-screens lays a formSheet
 // out blank once it holds more than a ScrollView and one header, which every detail does.
 const DETAIL_SHEET = { presentation: 'modal' as const };

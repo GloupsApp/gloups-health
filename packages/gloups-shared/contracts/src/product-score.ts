@@ -28,7 +28,7 @@ export interface ScoreInput {
 }
 
 /**
- * Gloups's own reading, not Yuka's: nutrition weighs most, additives next, then
+ * Gloups's own reading: nutrition weighs most, additives next, then
  * how far the food is from the kitchen, then organic. Every part is shown to
  * the person, so a figure they disagree with can be traced back.
  */

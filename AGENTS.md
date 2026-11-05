@@ -26,6 +26,8 @@ directory.
 - Use synthetic accounts and fixtures. Keep secrets, signing material, and
   personal health data out of source, logs, and test artifacts. Follow
   [`.gitignore`](.gitignore) for local configuration and generated output.
+- Do not name competitors, or other companies' products used as inspiration, in
+  source, docs, commits, or pull requests. Describe the approach itself.
 - Production telemetry is not wired up yet. Private Grafana lives in
   `gloups/infra`, and self-hosted ClickHouse will hold anonymous operation and
   screen events. Do not add PostHog.

@@ -12,7 +12,7 @@ bun run contracts:build
 Start the local PostgreSQL container and copy the development settings.
 
 ```sh
-docker compose -f packages/gloups-server/docker-compose.yml up -d db
+make -C packages/gloups-docker dev-up
 cp packages/gloups-server/.env.example packages/gloups-server/.env
 bun run --filter @gloups/api db:migrate
 bun run --filter @gloups/api start:dev

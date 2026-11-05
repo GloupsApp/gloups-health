@@ -1,0 +1,71 @@
+---
+import { links } from "../data/links";
+import GloupMark from "./gloup-mark.astro";
+
+const letters = [..."Gloups"];
+---
+
+<header class="site-header">
+  <nav class="nav-group desktop-nav" aria-label="Main navigation" data-nav-group>
+    <span class="nav-frame"></span>
+    <span class="nav-indicator"></span>
+    <a class="nav-item brand" href="#top" aria-label="Gloups home">
+      <GloupMark class="brand-mark" />
+      <span class="brand-name">
+        <span>
+          {letters.map((letter) => <span class="brand-letter">{letter}</span>)}
+        </span>
+      </span>
+    </a>
+    <a class="nav-item" href={links.docs}>Docs</a>
+    <a
+      class="nav-item"
+      href={links.roadmap}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Roadmap
+    </a>
+  </nav>
+
+  <nav
+    class="nav-group desktop-actions"
+    aria-label="Get the app"
+    data-nav-group
+  >
+    <span class="nav-frame"></span>
+    <span class="nav-indicator"></span>
+    <a class="nav-item" href={links.ios}>iOS</a>
+    <a class="nav-item nav-cta" href={links.android}>Android</a>
+  </nav>
+
+  <nav class="nav-group mobile-navigation" aria-label="Main navigation">
+    <span class="nav-frame"></span>
+    <a class="nav-item brand" href="#top" aria-label="Gloups home">
+      <GloupMark class="brand-mark" />
+      <span class="brand-name">
+        <span>
+          {letters.map((letter) => <span class="brand-letter">{letter}</span>)}
+        </span>
+      </span>
+    </a>
+    <details class="mobile-menu">
+      <summary class="nav-item">
+        <span class="menu-open">Menu</span>
+        <span class="menu-close">Close</span>
+      </summary>
+      <div class="mobile-menu-panel">
+        <div class="mobile-menu-links">
+          <a href={links.docs}>Docs</a>
+          <a href={links.roadmap} target="_blank" rel="noopener noreferrer">
+            Roadmap
+          </a>
+          <div class="mobile-menu-stores">
+            <a class="button" href={links.ios}>iOS</a>
+            <a class="button nav-cta" href={links.android}>Android</a>
+          </div>
+        </div>
+      </div>
+    </details>
+  </nav>
+</header>

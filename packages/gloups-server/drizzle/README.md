@@ -2,7 +2,7 @@
 
 Run these commands from the repository root with the API database's
 `DATABASE_URL` set. For local development, start PostgreSQL with
-`docker compose -f packages/gloups-server/docker-compose.yml up -d db`.
+`make -C packages/gloups-docker dev-up`.
 The API uses the `public` schema. If the URL includes a `schema` parameter,
 it must be `schema=public`.
 
