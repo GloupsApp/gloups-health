@@ -58,16 +58,6 @@ export const additive = pgTable('Additive', {
     .notNull(),
 });
 
-export const aiCredential = pgTable('AiCredential', {
-  id: text().default('singleton').primaryKey(),
-  accessToken: text().notNull(),
-  refreshToken: text().notNull(),
-  expiresAt: timestamp({ precision: 3 }).notNull(),
-  updatedAt: timestamp({ precision: 3 })
-    .notNull()
-    .$onUpdateFn(() => new Date()),
-});
-
 export const aiSpend = pgTable(
   'AiSpend',
   {

@@ -1,0 +1,59 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e67575d3-97cd-4bf5-afad-97c89c09b08f",
+  "prevIds": [
+    "2219f612-bf9f-492c-8be3-9d977204f1f1"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "AiCredential"
+      ],
+      "writes": [
+        "s|tbl|public.AiCredential",
+        "n|tbl|public.AiCredential",
+        "e|tbl|public.AiCredential",
+        "n|rel|public.AiCredential",
+        "n|type|public.AiCredential"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"AiCredential\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"AiCredential\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"AiCredential\",\"accessToken\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"AiCredential\",\"refreshToken\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"AiCredential\",\"expiresAt\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"AiCredential\",\"updatedAt\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"AiCredential\",\"AiCredential_pkey\"]"
+    }
+  ]
+}
