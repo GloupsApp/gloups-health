@@ -21,7 +21,7 @@ import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal, formatMealType } from '@/lib/format';
 import { useDayStore, todayKey, type Trouble } from '@/store/day';
 import { useHistoryStore, groupByDay, type DayGroup } from '@/store/history';
-import { groupByMoment, type Meal, type MealType, type MomentGroup, type PlannedMeal } from '@mioum/contracts';
+import { groupByMoment, type Meal, type MealType, type MomentGroup, type PlannedMeal } from '@gloups/contracts';
 import { quotaLabel, useMeStore } from '@/store/me';
 import { sendOrQueue, useAnalysisStore } from '@/store/analysis';
 import { announceLogged } from '@/lib/logged';

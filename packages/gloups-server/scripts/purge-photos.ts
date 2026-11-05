@@ -2,8 +2,8 @@
  * Removes the photos nothing points at any more: a meal deleted before the
  * file went with it, or a person who left before their folder did.
  *
- *   bun run --filter @mioum/api purge:photos            (reads and reports)
- *   bun run --filter @mioum/api purge:photos -- --apply
+ *   bun run --filter @gloups/api purge:photos            (reads and reports)
+ *   bun run --filter @gloups/api purge:photos -- --apply
  */
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';

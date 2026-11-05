@@ -2,7 +2,7 @@
  * Fills in the ethanol on meals logged before alcohol was counted.
  *
  * It spends real money, so it is run by hand:
- *   bun run --filter @mioum/api backfill:alcohol
+ *   bun run --filter @gloups/api backfill:alcohol
  *
  * Only meals whose every item is at zero are touched, so it is safe to run
  * twice, and the model is asked about drinks alone: a plate of pasta needs no

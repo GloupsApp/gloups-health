@@ -1,4 +1,4 @@
-import type { DayPoint } from '@mioum/contracts';
+import type { DayPoint } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { progressDays, progressReport, REPORT_LOOKBACK_DAYS } from '../domain/progress-report';

@@ -1,4 +1,4 @@
-import type { MealType } from '@mioum/contracts';
+import type { MealType } from '@gloups/contracts';
 import { Effect } from 'effect';
 import type { Database } from '../../db/database';
 import { clockAgrees, dayStartOf, LEARN_FROM, usualPlace } from '../domain/meal';

@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { leverWeek, mondayOf, type Lever, type Progress } from '@mioum/contracts';
+import { leverWeek, mondayOf, type Lever, type Progress } from '@gloups/contracts';
 import { Tap } from '@/components/Tap';
 import { Icon } from '@/components/Icon';
 import { useTheme } from '@/theme/useTheme';

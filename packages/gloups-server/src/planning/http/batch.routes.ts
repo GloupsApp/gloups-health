@@ -1,6 +1,6 @@
 import { BadRequestException, NotFoundException } from '../../http/errors';
 import { Effect } from 'effect';
-import { batchRequestSchema } from '@mioum/contracts';
+import { batchRequestSchema } from '@gloups/contracts';
 import { z } from 'zod';
 import { AiAnswerError } from '../../ai/errors';
 import { eventStream, typedEvent } from '../../ai/sse';

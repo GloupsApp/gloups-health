@@ -1,4 +1,4 @@
-import { dealBoxes, type Batch, type BatchAnswer, type BatchRecipe, type BatchRequest } from '@mioum/contracts';
+import { dealBoxes, type Batch, type BatchAnswer, type BatchRecipe, type BatchRequest } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { UserId } from '../../shared/domain/user-id';

@@ -1,6 +1,6 @@
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
-import type { PlannedMeal } from '@mioum/contracts';
+import type { PlannedMeal } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal, formatMealType } from '@/lib/format';
 import { DishArt } from '@/components/DishArt';

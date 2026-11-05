@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
-import { mealTypeForHour, type BatchSlot, type MealType } from '@mioum/contracts';
+import { mealTypeForHour, type BatchSlot, type MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { useMeStore } from '@/store/me';
 import { usePlannedStore } from '@/store/planned';

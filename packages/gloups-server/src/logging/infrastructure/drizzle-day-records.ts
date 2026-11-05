@@ -1,4 +1,4 @@
-import { USUAL_WINDOW_DAYS, type MealType } from '@mioum/contracts';
+import { USUAL_WINDOW_DAYS, type MealType } from '@gloups/contracts';
 import { and, eq } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { Database } from '../../db/database';

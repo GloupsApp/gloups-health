@@ -1,4 +1,4 @@
-import type { PlannedMeal, summariseDay } from '@mioum/contracts';
+import type { PlannedMeal, summariseDay } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 

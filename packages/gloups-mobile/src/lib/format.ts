@@ -1,4 +1,4 @@
-import type { MealType } from '@mioum/contracts';
+import type { MealType } from '@gloups/contracts';
 
 const NARROW_NO_BREAK_SPACE = ' ';
 const MINUS_SIGN = '−';

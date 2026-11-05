@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import ciqual from '../../../../data/ciqual.json';
 import { z } from 'zod';
-import { COUNTED_CONFIDENCE, type Estimation, type EstimationItem } from '@mioum/contracts';
+import { COUNTED_CONFIDENCE, type Estimation, type EstimationItem } from '@gloups/contracts';
 import type { PhotoEstimation, PhotoEstimationItem } from './schema';
 import { defineAgentTool } from '../../../ai/agent.service';
 

@@ -6,7 +6,7 @@
  * explicit time windows before applying changes to the journal.
  *
  * Reads only, unless told otherwise:
- *   bun run --filter @mioum/api merge:occasions --same-occasion-minutes N --aperitif-minutes N
+ *   bun run --filter @gloups/api merge:occasions --same-occasion-minutes N --aperitif-minutes N
  * Add --apply to write changes or --days N to limit the scan.
  */
 import { eq } from 'drizzle-orm';

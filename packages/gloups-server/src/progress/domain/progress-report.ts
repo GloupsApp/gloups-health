@@ -25,7 +25,7 @@ import {
   type Sex,
   type WeekRecap,
   usualActivity,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { adjustAt, weightAt } from '../../shared/domain/body-history';
 import { MIN_LOGGED_SHARE, MIN_WEIGH_INS, WINDOW_DAYS } from './budget-review';
 

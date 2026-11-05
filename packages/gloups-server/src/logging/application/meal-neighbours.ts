@@ -1,4 +1,4 @@
-import type { Estimation, FavoriteLine } from '@mioum/contracts';
+import type { Estimation, FavoriteLine } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { UserId } from '../../shared/domain/user-id';

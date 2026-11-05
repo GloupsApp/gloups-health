@@ -6,7 +6,7 @@ import { and, eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import { insertMeal } from '../src/logging/infrastructure/meal-records';
 import request from 'supertest';
-import type { Estimation } from '@mioum/contracts';
+import type { Estimation } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
 

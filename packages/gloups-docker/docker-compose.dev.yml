@@ -1,0 +1,29 @@
+# Development infrastructure only. The API runs from source against it.
+#
+# Usage, from the repository root:
+#   make -C packages/gloups-docker dev-up
+#   make -C packages/gloups-docker dev-down     # stop
+#   make -C packages/gloups-docker dev-reset    # stop and wipe data
+
+name: gloups-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    volumes:
+      - dev-db-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: gloups
+      POSTGRES_PASSWORD: gloups
+      POSTGRES_DB: gloups
+    healthcheck:
+      test: pg_isready -U gloups -h localhost -d gloups
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  dev-db-data:

@@ -9,7 +9,7 @@ import {
   type BatchRecipe,
   type BatchSlot,
   type MealType,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { Schema } from 'effect';
 import type { SlotContent } from './planned-meal';
 

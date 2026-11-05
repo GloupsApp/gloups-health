@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import type { DaySummary } from '@mioum/contracts';
+import type { DaySummary } from '@gloups/contracts';
 import { CalorieRing } from './CalorieRing';
 
 const summary: DaySummary = {

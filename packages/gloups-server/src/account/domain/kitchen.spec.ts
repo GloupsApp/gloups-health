@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { Kitchen } from '@mioum/contracts';
+import type { Kitchen } from '@gloups/contracts';
 import { describeKitchen, normalizeKitchen } from './kitchen';
 
 const kitchen: Kitchen = {

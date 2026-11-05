@@ -2,7 +2,7 @@
  * Fills in the fibre grams on meals logged before fibre was tracked.
  *
  * It spends real money, so it is run by hand:
- *   bun run --filter @mioum/api backfill:fiber
+ *   bun run --filter @gloups/api backfill:fiber
  *
  * Only meals whose every item is at zero are touched, so it is safe to run
  * twice and it never overwrites a figure the model or a product gave.

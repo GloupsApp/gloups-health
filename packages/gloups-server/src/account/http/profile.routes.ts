@@ -11,7 +11,7 @@ import {
   type Kitchen,
   sexSchema,
   timeZoneSchema,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import type { RouteRegistrar } from '../../http/router';
 import { UserId } from '../../shared/domain/user-id';
 import type { Profiles } from '../application/profiles';

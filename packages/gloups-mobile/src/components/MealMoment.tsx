@@ -6,7 +6,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Eyebrow } from '@/components/Eyebrow';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
-import type { Meal, MealType } from '@mioum/contracts';
+import type { Meal, MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatMealType, formatTime } from '@/lib/format';
 

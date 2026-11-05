@@ -22,7 +22,7 @@ describe('quotaLabel', () => {
 jest.mock('@/api/client', () => ({ apiFetch: jest.fn() }));
 
 import { apiFetch } from '@/api/client';
-import { DEFAULT_KITCHEN } from '@mioum/contracts';
+import { DEFAULT_KITCHEN } from '@gloups/contracts';
 
 const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
 

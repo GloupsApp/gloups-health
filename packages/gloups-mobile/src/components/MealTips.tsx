@@ -1,6 +1,6 @@
 import { Tap } from '@/components/Tap';
 import { StyleSheet, Text, View } from 'react-native';
-import type { MealTip } from '@mioum/contracts';
+import type { MealTip } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories } from '@/lib/format';
 import { Eyebrow } from '@/components/Eyebrow';

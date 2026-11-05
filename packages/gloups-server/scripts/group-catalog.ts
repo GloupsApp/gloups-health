@@ -7,7 +7,7 @@
  * returned; done here, it sees the whole catalogue and the search just reads
  * the answer.
  *
- *   bun run --filter @mioum/api catalog:group
+ *   bun run --filter @gloups/api catalog:group
  */
 import { inArray } from 'drizzle-orm';
 import { catalogEntry } from '../src/db/schema';

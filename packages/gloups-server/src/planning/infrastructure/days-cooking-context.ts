@@ -1,4 +1,4 @@
-import { dayKey, type MealType } from '@mioum/contracts';
+import { dayKey, type MealType } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { recentTitles } from '../../ai/variety';
 import type { Days } from '../../logging/application/days';

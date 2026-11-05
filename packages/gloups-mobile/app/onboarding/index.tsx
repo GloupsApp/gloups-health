@@ -11,7 +11,7 @@ import {
   computeDailyBudget,
   lowestHealthyKg,
   safeRateKgPerWeek,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { useMeStore, type ProfileDraft } from '@/store/me';
 import { useDayStore, todayKey } from '@/store/day';
 import { formatKcal } from '@/lib/format';

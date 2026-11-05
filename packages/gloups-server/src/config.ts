@@ -54,8 +54,8 @@ const billingConfig = Config.all({
 const catalogUserAgent = Config.String('MIOUM_OFF_USER_AGENT');
 const catalogConfig = Config.all({
   directory: Config.String('MIOUM_CATALOG_DIR').pipe(Config.withDefault('.catalog')),
-  lookupUserAgent: catalogUserAgent.pipe(Config.withDefault('Mioum/0.1 (contact@mioum.app)')),
-  imageUserAgent: catalogUserAgent.pipe(Config.withDefault('Mioum/0.1')),
+  lookupUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1 (contact@gloups.app)')),
+  imageUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1')),
 });
 
 export const appConfig = Config.all({

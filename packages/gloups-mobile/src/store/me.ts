@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { DEFAULT_KITCHEN, type Kitchen } from '@mioum/contracts';
+import { DEFAULT_KITCHEN, type Kitchen } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 
 export interface Quota {

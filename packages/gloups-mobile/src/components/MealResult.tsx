@@ -3,7 +3,7 @@ import Animated from 'react-native-reanimated';
 import { Rise } from '@/components/Rise';
 import { arrive, STAGGER_MS } from '@/theme/motion';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import type { Meal, MealTip, MealType } from '@mioum/contracts';
+import type { Meal, MealTip, MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { MACROS } from '@/lib/macros';
 import { Icon } from '@/components/Icon';

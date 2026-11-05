@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { shoppingItemSchema, shoppingListSchema, type ShoppingItem } from '@mioum/contracts';
+import { shoppingItemSchema, shoppingListSchema, type ShoppingItem } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 
 interface ShoppingState {

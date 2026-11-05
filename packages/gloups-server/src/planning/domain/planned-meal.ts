@@ -1,4 +1,4 @@
-import type { FavoriteLine, MealType, PlannedMeal, PlannedMealInput } from '@mioum/contracts';
+import type { FavoriteLine, MealType, PlannedMeal, PlannedMealInput } from '@gloups/contracts';
 import { Schema } from 'effect';
 
 export const PlannedMealId = Schema.String.pipe(Schema.brand('PlannedMealId'));

@@ -1,6 +1,6 @@
 import { Tap } from '@/components/Tap';
 import { StyleSheet, Text, View } from 'react-native';
-import type { Meal } from '@mioum/contracts';
+import type { Meal } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 
 /**

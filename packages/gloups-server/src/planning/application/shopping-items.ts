@@ -1,4 +1,4 @@
-import type { ShoppingInput, ShoppingItem } from '@mioum/contracts';
+import type { ShoppingInput, ShoppingItem } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import type { PlannedMealId } from '../domain/planned-meal';

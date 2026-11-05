@@ -1,4 +1,4 @@
-import type { MealIdea, MealType } from '@mioum/contracts';
+import type { MealIdea, MealType } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { UserId } from '../../shared/domain/user-id';

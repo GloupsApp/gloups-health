@@ -1,4 +1,4 @@
-import type { Estimation } from '@mioum/contracts';
+import type { Estimation } from '@gloups/contracts';
 import { ESTIMATION_SYSTEM_PROMPT } from './prompt';
 
 export const CORRECTION_SYSTEM_PROMPT = `${ESTIMATION_SYSTEM_PROMPT}

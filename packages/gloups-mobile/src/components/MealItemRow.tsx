@@ -3,7 +3,7 @@ import Animated, { FadeOut, LinearTransition, ReduceMotion } from 'react-native-
 import { arrive, STAGGER_MS } from '@/theme/motion';
 import { memo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { COUNTED_CONFIDENCE, formatPortion, type MealItem } from '@mioum/contracts';
+import { COUNTED_CONFIDENCE, formatPortion, type MealItem } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { MACROS } from '@/lib/macros';
 import { formatCalories } from '@/lib/format';

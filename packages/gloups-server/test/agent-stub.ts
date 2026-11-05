@@ -7,7 +7,7 @@ import type {
   AgentConversationEvent,
   AgentRequest,
 } from '../src/ai/agent.service';
-import type { Estimation } from '@mioum/contracts';
+import type { Estimation } from '@gloups/contracts';
 
 /**
  * Stands in for Claude Code in the end to end runs: the same three methods,

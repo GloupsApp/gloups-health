@@ -1,4 +1,4 @@
-import type { inPantry } from '@mioum/contracts';
+import type { inPantry } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 

@@ -5,7 +5,7 @@ import {
   dietSchema,
   type Allergy,
   type Appliance,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { eq } from 'drizzle-orm';
 import { Effect } from 'effect';
 import { z } from 'zod';

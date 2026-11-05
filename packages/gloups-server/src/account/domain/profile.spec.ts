@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { lowestHealthyKg } from '@mioum/contracts';
+import { lowestHealthyKg } from '@gloups/contracts';
 import { fromStored, goalRefusal, toStored, type ProfileInput } from './profile';
 
 const input: ProfileInput = {

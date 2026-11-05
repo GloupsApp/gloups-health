@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import type { Meal, MealType } from '@mioum/contracts';
+import type { Meal, MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { DishArt } from '@/components/DishArt';
 

@@ -4,7 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { router } from 'expo-router';
-import { formatQuantity, type Favorite } from '@mioum/contracts';
+import { formatQuantity, type Favorite } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { MACROS } from '@/lib/macros';
 import { useFavoritesStore } from '@/store/favorites';

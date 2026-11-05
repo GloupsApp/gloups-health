@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { plannedMealSchema, type BatchSlot, type PlannedMeal } from '@mioum/contracts';
+import { plannedMealSchema, type BatchSlot, type PlannedMeal } from '@gloups/contracts';
 import { authHeaders, streamPath } from '@/api/client';
 import { streamSse } from '@/api/sse';
 import { usePlannedStore } from '@/store/planned';

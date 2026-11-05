@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import type { Kitchen } from '@mioum/contracts';
+import type { Kitchen } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { AccountGone, GoalRefused } from '../domain/errors';
