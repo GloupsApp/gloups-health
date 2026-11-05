@@ -1,0 +1,42 @@
+// Local only. Keeps the same lines as the deployed agent: JSON marked as
+// operational, from the gloups-api compose project.
+discovery.docker "api" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=gloups-api", "com.docker.compose.service=api"]
+  }
+}
+
+loki.source.docker "api" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.docker.api.targets
+  labels     = { service_name = "gloups-api", service = "gloups-api" }
+  forward_to = [loki.process.operational.receiver]
+}
+
+loki.process "operational" {
+  forward_to = [loki.write.lgtm.receiver]
+
+  stage.json {
+    drop_malformed = true
+    expressions    = { observability = "observability", event = "event", level = "level" }
+  }
+
+  stage.drop {
+    source     = "observability"
+    expression = "^$"
+  }
+
+  stage.labels {
+    values = { event = "event", level = "level" }
+  }
+}
+
+loki.write "lgtm" {
+  endpoint {
+    url = "http://lgtm:3100/loki/api/v1/push"
+  }
+}
