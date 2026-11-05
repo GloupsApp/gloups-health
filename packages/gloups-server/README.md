@@ -20,8 +20,6 @@ bun run --filter @mioum/api start:dev
 
 Request `http://localhost:3000/health` to check that the server responds.
 
-For a database already managed by Prisma, follow the [migration guide](drizzle/README.md).
-
 ## Find Effect source and examples
 
 Use the API's existing code for Gloups conventions. Start with

@@ -1,6 +1,0 @@
--- AlterTable
-ALTER TABLE "Meal" ADD COLUMN     "eatenShare" DOUBLE PRECISION NOT NULL DEFAULT 1;
-
--- AlterTable
-ALTER TABLE "MealItem" ADD COLUMN     "grams" DOUBLE PRECISION,
-ADD COLUMN     "hidden" BOOLEAN NOT NULL DEFAULT false;
