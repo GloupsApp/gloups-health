@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Effect, Redacted, Schema } from 'effect';
 import { defineAgentTool, type AgentRequest } from './agent';
-import { AiProviderError, AiUnavailableException } from './errors';
+import { AiUnavailable } from '../shared/domain/refusals';
+import { AiProviderError } from './errors';
 import { makeOpenCodeAgent } from './opencode-agent';
 
 type Delta = Record<string, unknown>;
@@ -233,7 +234,7 @@ describe('makeOpenCodeAgent', () => {
     failure = 429;
     const error = await Effect.runPromise(Effect.flip(agent.run(request)));
 
-    expect(error).toBeInstanceOf(AiUnavailableException);
+    expect(error).toBeInstanceOf(AiUnavailable);
   });
 
   it('is unavailable without a key', () => {

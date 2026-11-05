@@ -1,3 +1,4 @@
+import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import type { PlannedMeal, WeekMeal, WeekRequest } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
@@ -29,7 +30,7 @@ export class WeekPlans extends Context.Service<
       userId: UserId,
       request: WeekRequest,
       emit: (event: WeekEvent) => Effect.Effect<void>,
-    ): Effect.Effect<void, WeekFull | WeekNotWritten>;
+    ): Effect.Effect<void, AccountGone | QuotaExhausted | WeekFull | WeekNotWritten>;
   }
 >()('gloups/planning/WeekPlans') {
   static readonly layer = Layer.effect(

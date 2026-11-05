@@ -3,17 +3,28 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { AiAnswerError } from '../../ai/errors';
 import { eventStream, typedEvent } from '../../ai/sse';
 import { GloupsApi } from '../../http/api';
-import { NotFoundException } from '../../http/errors';
+import { type Forbidden, NotFound, type Unauthorized, type Unavailable } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import { refuseUpstream } from '../../http/upstream';
+import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import type { Batches } from '../application/batches';
 import type { BatchNotFound, BatchNotWritten, RecipeNotFound } from '../domain/errors';
 
-type BatchFailure = BatchNotFound | BatchNotWritten | RecipeNotFound;
+type BatchFailure = AccountGone | BatchNotFound | BatchNotWritten | QuotaExhausted | RecipeNotFound;
 
 /** The one place a batch failure takes on an HTTP shape. */
-function httpFailure(error: BatchFailure) {
-  if (error._tag === 'BatchNotWritten') return new AiAnswerError({ workflow: 'batch' });
-  return new NotFoundException(error._tag === 'BatchNotFound' ? 'batch_not_found' : 'recipe_not_found');
+function refuseBatch(error: BatchFailure): Effect.Effect<never, Forbidden | NotFound | Unauthorized | Unavailable> {
+  switch (error._tag) {
+    case 'AccountGone':
+    case 'QuotaExhausted':
+      return refuseUpstream(error);
+    case 'BatchNotFound':
+      return Effect.fail(new NotFound({ message: 'batch_not_found' }));
+    case 'RecipeNotFound':
+      return Effect.fail(new NotFound({ message: 'recipe_not_found' }));
+    case 'BatchNotWritten':
+      return Effect.die(new AiAnswerError({ workflow: 'batch' }));
+  }
 }
 
 const stream = { preflight: 'skip', heartbeat: 'still cooking' } as const;
@@ -28,7 +39,7 @@ export function batchRoutes(batch: Batches['Service']) {
             (send) =>
               batch
                 .compose(userId, payload, (value) => send(typedEvent(value)))
-                .pipe(Effect.mapError(httpFailure)),
+                .pipe(Effect.catch(refuseBatch)),
             stream,
           ),
         ),
@@ -40,7 +51,7 @@ export function batchRoutes(batch: Batches['Service']) {
             (send) =>
               batch
                 .swap(userId, params.id, payload.recipe, (value) => send(typedEvent(value)))
-                .pipe(Effect.mapError(httpFailure)),
+                .pipe(Effect.catch(refuseBatch)),
             stream,
           ),
         ),
@@ -52,10 +63,10 @@ export function batchRoutes(batch: Batches['Service']) {
         CurrentUser.use((userId) => Effect.map(batch.current(userId), (current) => ({ batch: current }))),
       )
       .handle('confirm', ({ params }) =>
-        CurrentUser.use((userId) => batch.confirm(userId, params.id).pipe(Effect.mapError(httpFailure))),
+        CurrentUser.use((userId) => batch.confirm(userId, params.id).pipe(Effect.catch(refuseBatch))),
       )
       .handle('remove', ({ params }) =>
-        CurrentUser.use((userId) => batch.remove(userId, params.id).pipe(Effect.mapError(httpFailure))).pipe(
+        CurrentUser.use((userId) => batch.remove(userId, params.id).pipe(Effect.catch(refuseBatch))).pipe(
           Effect.asVoid,
         ),
       ),

@@ -14,6 +14,7 @@ import {
 } from '@gloups/contracts';
 import { Authenticated, Throttled } from '../../http/middleware';
 import { QuotaState } from '../../http/schemas';
+import { BadRequestBody, UnauthorizedBody } from '../../http/errors';
 
 const Profile = Schema.Struct({
   sex: sexSchema,
@@ -64,14 +65,14 @@ const Me = Schema.Struct({
 });
 
 export const profileApi = HttpApiGroup.make('profile')
-  .add(HttpApiEndpoint.get('me', '/me', { success: Me }))
+  .add(HttpApiEndpoint.get('me', '/me', { error: UnauthorizedBody, success: Me }))
   /** Heavy to build, so counted per person. */
   .add(
-    HttpApiEndpoint.get('export', '/me/export', { success: Schema.Unknown }).annotate(Throttled, {
+    HttpApiEndpoint.get('export', '/me/export', { error: UnauthorizedBody, success: Schema.Unknown }).annotate(Throttled, {
       long: { ttl: 3_600_000, limit: 3, byUser: true },
     }),
   )
   .add(HttpApiEndpoint.delete('forget', '/me'))
-  .add(HttpApiEndpoint.put('kitchen', '/kitchen', { success: kitchenSchema, payload: kitchenSchema }))
-  .add(HttpApiEndpoint.put('save', '/profile', { success: ProfileView, payload: Profile }))
+  .add(HttpApiEndpoint.put('kitchen', '/kitchen', { error: UnauthorizedBody, success: kitchenSchema, payload: kitchenSchema }))
+  .add(HttpApiEndpoint.put('save', '/profile', { error: BadRequestBody, success: ProfileView, payload: Profile }))
   .middleware(Authenticated);

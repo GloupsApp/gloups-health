@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
-import { ConflictException, UnauthorizedException } from '../../http/errors';
+import { Conflict, Unauthorized } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { Auth } from '../application/auth';
 import type {
@@ -23,15 +23,15 @@ type AuthFailure =
 function httpFailure(error: AuthFailure) {
   switch (error._tag) {
     case 'AccountGone':
-      return new UnauthorizedException('user_no_longer_exists');
+      return new Unauthorized({ message: 'user_no_longer_exists' });
     case 'InvalidAccessToken':
-      return new UnauthorizedException('invalid_access_token');
+      return new Unauthorized({ message: 'invalid_access_token' });
     case 'InvalidRecoveryCode':
-      return new UnauthorizedException('invalid_recovery_code');
+      return new Unauthorized({ message: 'invalid_recovery_code' });
     case 'InvalidRefreshToken':
-      return new UnauthorizedException('invalid_refresh_token');
+      return new Unauthorized({ message: 'invalid_refresh_token' });
     case 'InstallationInUse':
-      return new ConflictException({
+      return new Conflict({
         code: 'installation_in_use',
         message:
           'Ce téléphone a déjà ses propres repas ou pesées: efface ses données avant de récupérer ton compte.',
@@ -39,10 +39,13 @@ function httpFailure(error: AuthFailure) {
   }
 }
 
-/** What the router asks of authentication, with its failures in HTTP form. */
+/** What `Authenticated` asks of authentication, with its failures in HTTP form. */
 export function authenticator(auth: Auth['Service']) {
   return {
-    verifyAccessToken: (token: string) => auth.verifyAccessToken(token).pipe(Effect.mapError(httpFailure)),
+    verifyAccessToken: (token: string) =>
+      auth
+        .verifyAccessToken(token)
+        .pipe(Effect.mapError(() => new Unauthorized({ message: 'invalid_access_token' }))),
     userExists: (userId: string) => auth.userExists(userId),
   };
 }
@@ -57,7 +60,9 @@ export function authRoutes(auth: Auth['Service']) {
         auth.recover(payload.code, payload.installationId).pipe(Effect.mapError(httpFailure)),
       )
       .handle('refresh', ({ payload }) =>
-        auth.rotate(payload.refreshToken).pipe(Effect.mapError(httpFailure)),
+        auth
+          .rotate(payload.refreshToken)
+          .pipe(Effect.mapError(() => new Unauthorized({ message: 'invalid_refresh_token' }))),
       )
       .handle('recoveryCode', () =>
         CurrentUser.use((userId) =>

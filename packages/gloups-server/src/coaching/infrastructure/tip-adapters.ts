@@ -4,7 +4,8 @@ import type { Agent } from '../../ai/agent';
 import { Database } from '../../db/database';
 import type { Days } from '../../logging/application/days';
 import { readAlternatives } from '../../logging/domain/meal';
-import type { MealsService } from '../../logging/http/meals';
+import type { Meals } from '../../logging/application/meals';
+import { asUpstream } from '../../shared/domain/refusals';
 import type { UserId } from '../../shared/domain/user-id';
 import { TipJournal, TipUpstream, TipWriter, type TipBrief } from '../application/tip-ports';
 import { buildTipsMessage, TIPS_SYSTEM_PROMPT } from './tips-prompt';
@@ -25,10 +26,10 @@ function tipsJsonSchema(): Record<string, unknown> {
 }
 
 function upstream(cause: Error) {
-  return new TipUpstream({ cause });
+  return new TipUpstream({ cause: asUpstream(cause) });
 }
 
-export function tipJournalLayer(days: Days['Service'], meals: MealsService) {
+export function tipJournalLayer(days: Days['Service'], meals: Meals['Service']) {
   return Layer.effect(
     TipJournal,
     Effect.gen(function* () {

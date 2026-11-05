@@ -4,6 +4,7 @@ import { favoriteLineSchema, favoriteSchema, foodSuggestionSchema, list } from '
 import { Authenticated } from '../../http/middleware';
 import { QueryText, created } from '../../http/schemas';
 import { FavoriteId } from '../domain/favorite';
+import { NotFoundBody } from '../../http/errors';
 
 const Retouch = Schema.Struct({
   title: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80))),
@@ -26,9 +27,9 @@ const params = { id: FavoriteId };
 
 export const favoritesApi = HttpApiGroup.make('favorites')
   .add(HttpApiEndpoint.get('list', '/favorites', { success: list(favoriteSchema) }))
-  .add(HttpApiEndpoint.post('pin', '/favorites', { success: created(favoriteSchema), payload: Pin }))
-  .add(HttpApiEndpoint.patch('retouch', '/favorites/:id', { success: favoriteSchema, params, payload: Retouch }))
-  .add(HttpApiEndpoint.post('used', '/favorites/:id/used', { params }))
-  .add(HttpApiEndpoint.delete('unpin', '/favorites/:id', { params }))
+  .add(HttpApiEndpoint.post('pin', '/favorites', { error: NotFoundBody, success: created(favoriteSchema), payload: Pin }))
+  .add(HttpApiEndpoint.patch('retouch', '/favorites/:id', { error: NotFoundBody, success: favoriteSchema, params, payload: Retouch }))
+  .add(HttpApiEndpoint.post('used', '/favorites/:id/used', { params, error: NotFoundBody }))
+  .add(HttpApiEndpoint.delete('unpin', '/favorites/:id', { params, error: NotFoundBody }))
   .add(HttpApiEndpoint.get('foods', '/foods', { success: list(foodSuggestionSchema), query: { q: Schema.optionalKey(QueryText) } }))
   .middleware(Authenticated);

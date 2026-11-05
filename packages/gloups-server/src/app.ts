@@ -7,7 +7,6 @@ import { Auth } from './account/application/auth';
 import { Billing } from './account/application/billing';
 import { Profiles } from './account/application/profiles';
 import { Quota } from './account/application/quota';
-import { quotaService } from './account/http/quota';
 import { accountsLayer } from './account/infrastructure/drizzle-accounts';
 import { profileStoreLayer } from './account/infrastructure/drizzle-profile-store';
 import { quotaLedgerLayer } from './account/infrastructure/drizzle-quota-ledger';
@@ -31,8 +30,6 @@ import { Analysis } from './logging/application/analysis';
 import { Days } from './logging/application/days';
 import { Favorites } from './logging/application/favorites';
 import { Meals } from './logging/application/meals';
-import { analysisService } from './logging/http/analysis.routes';
-import { mealsService } from './logging/http/meals';
 import { mealEstimatorLayer } from './logging/infrastructure/agent-meal-estimator';
 import {
   estimatedMealsLayer,
@@ -114,9 +111,8 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               ),
             ),
           );
-          const quota = quotaService(account.quota);
-          const meals = mealsService(
-            yield* Effect.service(Meals).pipe(
+          const quota = account.quota;
+          const meals = yield* Effect.service(Meals).pipe(
               Effect.provide(
                 Meals.layer.pipe(
                   Layer.provide(
@@ -130,7 +126,6 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
                   Layer.provide(Layer.succeed(Database, db)),
                 ),
               ),
-            ),
           );
           const favorites = yield* Effect.service(Favorites).pipe(
             Effect.provide(
@@ -206,7 +201,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               ),
             ),
           );
-          const photoAnalysis = yield* Effect.service(Analysis).pipe(
+          const analysis = yield* Effect.service(Analysis).pipe(
             Effect.provide(
               Analysis.layer.pipe(
                 Layer.provide(
@@ -223,7 +218,6 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               ),
             ),
           );
-          const analysis = analysisService(photoAnalysis);
           const { health, progress } = yield* Effect.all({
             health: Effect.service(Health),
             progress: Effect.service(ProgressReports),
@@ -284,7 +278,6 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               ideas,
               meals,
               offlineCatalog: new OfflineCatalogService(config.catalog.directory),
-              photoAnalysis,
               photoStorage,
               planned,
               profile: account.profile,

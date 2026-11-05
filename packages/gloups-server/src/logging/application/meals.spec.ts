@@ -1,3 +1,4 @@
+import { UnexpectedFailure } from '../../shared/domain/refusals';
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { Estimation, FavoriteLine, Meal } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
@@ -80,7 +81,7 @@ const food: FavoriteLine = {
 };
 
 const meal = { id: 'meal-1' } as Meal;
-const refused = new MealUpstream({ cause: new Error('quota spent') });
+const refused = new MealUpstream({ cause: new UnexpectedFailure({ cause: 'quota spent' }) });
 
 let found: StoredMeal | undefined;
 let limit: number | null;

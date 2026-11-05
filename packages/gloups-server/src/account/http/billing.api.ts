@@ -1,13 +1,14 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from 'effect/http-api';
-import { HttpFailure, Public } from '../../http/middleware';
+import { UnauthorizedBody } from '../../http/errors';
+import { Public } from '../../http/middleware';
 
 /**
  * Checked before the body is decoded: a stranger learns nothing from its shape.
  * Declared on the endpoint, so it runs inside `Public` and outside the decoding.
  */
 export class SignedWebhook extends HttpApiMiddleware.Service<SignedWebhook>()('gloups/SignedWebhook', {
-  error: HttpFailure,
+  error: UnauthorizedBody,
 }) {}
 
 /** The slice of the RevenueCat webhook that decides whether someone is paying. */

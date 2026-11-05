@@ -3,8 +3,10 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { AiAnswerError } from '../../ai/errors';
 import { eventStream, typedEvent } from '../../ai/sse';
 import { GloupsApi } from '../../http/api';
-import { HttpException } from '../../http/errors';
+
+import { Forbidden } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import { refuseUpstream } from '../../http/upstream';
 import type { Ideas } from '../application/ideas';
 
 export function ideasRoutes(ideas: Ideas['Service']) {
@@ -20,12 +22,17 @@ export function ideasRoutes(ideas: Ideas['Service']) {
           (send) =>
             ideas
               .stream(userId, payload.mealType, payload.date, (value) => send(typedEvent(value)))
-              .pipe(Effect.mapError(() => new AiAnswerError({ workflow: 'ideas' }))),
+              .pipe(
+                Effect.catch((error) =>
+                  error._tag === 'AccountGone' || error._tag === 'QuotaExhausted'
+                    ? refuseUpstream(error)
+                    : Effect.die(new AiAnswerError({ workflow: 'ideas' })),
+                ),
+              ),
           {
             heartbeat: 'still thinking',
             onError(error) {
-              const code = error instanceof HttpException ? error.getResponse().code : undefined;
-              return typeof code === 'string' ? code : 'stream_failed';
+              return error instanceof Forbidden ? error.code : 'stream_failed';
             },
           },
         ),

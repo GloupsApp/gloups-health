@@ -1,3 +1,4 @@
+import { UnexpectedFailure } from '../../shared/domain/refusals';
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { CoachPlate } from '@gloups/contracts';
 import { Effect, Exit, Layer } from 'effect';
@@ -48,7 +49,7 @@ const memory = Layer.mergeAll(
     CoachMind,
     CoachMind.of({
       converse: () => {
-        if (turn === 'fails') return Effect.fail(new CoachUpstream({ cause: new Error('model') }));
+        if (turn === 'fails') return Effect.fail(new CoachUpstream({ cause: new UnexpectedFailure({ cause: 'model' }) }));
         if (turn === 'dies') return Effect.die('database');
         return note('converse').pipe(Effect.as({ text: 'Oui', meals: [], lever: null, plate: null }));
       },

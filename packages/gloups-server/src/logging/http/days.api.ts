@@ -3,6 +3,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from 'effect/http-api';
 import { hungerLevelSchema, daySummarySchema, mealSchema, list } from '@gloups/contracts';
 import { Authenticated } from '../../http/middleware';
 import { QueryText } from '../../http/schemas';
+import { BadRequestBody } from '../../http/errors';
 
 const params = { date: Schema.String };
 
@@ -24,9 +25,9 @@ export const daysApi = HttpApiGroup.make('days')
       payload: Schema.Struct({ level: hungerLevelSchema }),
     }),
   )
-  .add(HttpApiEndpoint.post('fasted', '/days/:date/fasted', { success: HttpApiSchema.NoContent, params, payload: Fasted }))
+  .add(HttpApiEndpoint.post('fasted', '/days/:date/fasted', { error: BadRequestBody, success: HttpApiSchema.NoContent, params, payload: Fasted }))
   .add(
-    HttpApiEndpoint.get('history', '/days', { success: History,
+    HttpApiEndpoint.get('history', '/days', { error: BadRequestBody, success: History,
       query: {
         before: Schema.optionalKey(QueryText),
         limit: Schema.optionalKey(QueryText),
@@ -34,5 +35,5 @@ export const daysApi = HttpApiGroup.make('days')
       },
     }),
   )
-  .add(HttpApiEndpoint.get('day', '/days/:date', { success: daySummarySchema, params }))
+  .add(HttpApiEndpoint.get('day', '/days/:date', { error: BadRequestBody, success: daySummarySchema, params }))
   .middleware(Authenticated);

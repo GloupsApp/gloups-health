@@ -1,9 +1,10 @@
+import type { Upstream } from '../../shared/domain/refusals';
 import type { DaySummary, ItemAlternative, Meal, TipAnswer } from '@gloups/contracts';
 import { Context, Data, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 
 /** A refusal from the journal, carried whole. */
-export class TipUpstream extends Data.TaggedError('TipUpstream')<{ readonly cause: Error }> {}
+export class TipUpstream extends Data.TaggedError('TipUpstream')<{ readonly cause: Upstream }> {}
 
 export interface MealToTip {
   readonly eatenAt: Date;

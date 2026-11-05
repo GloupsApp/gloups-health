@@ -15,6 +15,7 @@ import {
   type PhotoRequest,
   type TextRequest,
 } from '../../application/estimations';
+import { asUpstream } from '../../../shared/domain/refusals';
 import { MealUpstream } from '../../domain/errors';
 import { readCachedEstimation, writeCachedEstimation } from './cache';
 import { CIQUAL_TOOL, ground, groundItem } from './ciqual';
@@ -34,7 +35,7 @@ import {
 } from './schema';
 
 function upstream(cause: Error) {
-  return new MealUpstream({ cause });
+  return new MealUpstream({ cause: asUpstream(cause) });
 }
 
 /**

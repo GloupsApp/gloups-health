@@ -1,3 +1,4 @@
+import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import { dealBoxes, type Batch, type BatchAnswer, type BatchRecipe, type BatchRequest } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
@@ -40,14 +41,14 @@ export class Batches extends Context.Service<
       userId: UserId,
       request: BatchRequest,
       emit: Emit,
-    ): Effect.Effect<void, BatchNotWritten | BatchNotFound>;
+    ): Effect.Effect<void, AccountGone | BatchNotWritten | BatchNotFound | QuotaExhausted>;
     /** One dish of a proposal not yet said yes to, replaced by another. */
     swap(
       userId: UserId,
       id: BatchId,
       index: number,
       emit: Emit,
-    ): Effect.Effect<void, BatchNotWritten | BatchNotFound | RecipeNotFound>;
+    ): Effect.Effect<void, AccountGone | BatchNotWritten | BatchNotFound | QuotaExhausted | RecipeNotFound>;
     /**
      * The proposal composed in the last two hours and not yet said yes to: a
      * stream cut on the way still leaves its answer here, already paid for.
