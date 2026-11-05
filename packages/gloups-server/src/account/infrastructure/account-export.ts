@@ -163,7 +163,7 @@ export function accountExport(db: Database): AccountExport['Service'] {
   return {
     read: (userId) =>
       readExport(db, userId).pipe(
-        Effect.catch((error) => (error._tag === 'AccountGone' ? Effect.fail(error) : Effect.die(error))),
+        Effect.catchIf((error) => error._tag !== 'AccountGone', Effect.die),
       ),
   };
 }
