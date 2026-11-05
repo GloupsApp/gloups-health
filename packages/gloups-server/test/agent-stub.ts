@@ -6,12 +6,12 @@ import type {
   AgentConversation,
   AgentConversationEvent,
   AgentRequest,
-} from '../src/ai/agent.service';
+} from '../src/ai/agent';
 import type { Estimation } from '@gloups/contracts';
 
 /**
- * Stands in for Claude Code in the end to end runs: the same three methods,
- * answering from a script rather than from a subprocess.
+ * Stands in for the model in the end to end runs: the same methods, answering
+ * from a script rather than from a provider.
  */
 export class AgentStub implements Agent {
   calls = 0;
@@ -22,7 +22,7 @@ export class AgentStub implements Agent {
   lastImage: { base64: string; mediaType: string } | undefined = undefined;
   /** What the next estimation should return; the coach reads its own script. */
   next: Estimation | null = null;
-  readonly model = 'claude-opus-5-5';
+  readonly model = 'deepseek-v4.1-flash';
 
   /** What the coach should answer, and which of its tools to run on the way. */
   reply = 'Rien à ajouter.';
@@ -73,7 +73,7 @@ export class AgentStub implements Agent {
   }
 
   /**
-   * The real SDK owns the tool loop, so the stub runs whichever tools the
+   * The agent owns the tool loop, so the stub runs whichever tools the
    * test asked for and then answers, which is the shape the coach sees.
    */
   converse<E, R>(
@@ -94,7 +94,7 @@ export class AgentStub implements Agent {
           yield* tool
             .handler(call.input)
             .pipe(
-              Effect.mapError((cause) => new AiProviderError({ cause, message: 'Claude tool call failed' })),
+              Effect.mapError((cause) => new AiProviderError({ cause, message: 'Tool call failed' })),
             ),
         );
       }

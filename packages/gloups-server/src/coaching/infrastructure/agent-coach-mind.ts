@@ -2,7 +2,7 @@ import { Effect, Layer } from 'effect';
 import * as tables from '../../db/schema';
 import { NotFoundException } from '../../http/errors';
 import { Database } from '../../db/database';
-import { defineAgentTool, type Agent } from '../../ai/agent.service';
+import { defineAgentTool, type Agent } from '../../ai/agent';
 import { QuotaExhaustedException, type QuotaService } from '../../account/http/quota';
 import type { AnalysisService } from '../../logging/http/analysis.routes';
 import type { ProgressReports } from '../../progress/application/progress-reports';

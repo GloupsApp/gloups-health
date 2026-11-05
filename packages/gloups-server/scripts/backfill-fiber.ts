@@ -11,9 +11,9 @@ import { eq } from 'drizzle-orm';
 import { meal, mealItem } from '../src/db/schema';
 import { Console, Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { agentConfig } from '../src/config';
+import { openCodeConfig } from '../src/config';
 import { z } from 'zod';
-import { AgentService } from '../src/ai/agent.service';
+import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
 
 const SYSTEM_PROMPT = `Tu donnes la quantité de fibres alimentaires d'une liste d'aliments déjà pesés, pour une application française de suivi nutritionnel.
 
@@ -26,8 +26,7 @@ const answerSchema = z.object({
 });
 
 const main = Effect.fnUntraced(function* (db: Database) {
-  const config = yield* agentConfig;
-  const agent = yield* AgentService.make(config, db);
+  const agent = makeOpenCodeAgent(yield* openCodeConfig, db);
   const meals = yield* db.query.meal.findMany({
     where: { status: 'ANALYZED', NOT: { items: { fiberG: { ne: 0 } } } },
     with: { items: { orderBy: { position: 'asc' } } },

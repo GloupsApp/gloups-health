@@ -30,20 +30,13 @@ const quotaConfig = Config.all({
   freeCoachPerWeek: nonNegativeInt('MIOUM_FREE_COACH_PER_WEEK', 10),
 });
 
-export const agentConfig = Config.all({
-  concurrency: positiveInt('MIOUM_AI_CONCURRENCY', 4),
-  model: Config.String('MIOUM_AI_MODEL').pipe(Config.withDefault('claude-opus-5-5')),
-  oauthToken: optionalSecret('CLAUDE_CODE_OAUTH_TOKEN'),
-  accessToken: optionalSecret('ANTHROPIC_ACCESS_TOKEN'),
-  fallbackToken: optionalSecret('CLAUDE_CODE_OAUTH_TOKEN_FALLBACK'),
-});
-
 export const openCodeConfig = Config.all({
   apiKey: optionalSecret('OPENCODE_API_KEY'),
   apiUrl: Config.String('OPENCODE_API_URL').pipe(
     Config.withDefault('https://opencode.ai/inference/go/openai/v1'),
   ),
   model: Config.String('OPENCODE_MODEL').pipe(Config.withDefault('deepseek-v4.1-flash')),
+  concurrency: positiveInt('OPENCODE_CONCURRENCY', 4),
 });
 
 const billingConfig = Config.all({
@@ -64,14 +57,13 @@ export const appConfig = Config.all({
     Config.withDefault(3000),
   ),
   photoDirectory: Config.String('MIOUM_PHOTO_DIR').pipe(Config.withDefault('.photos')),
-  agent: agentConfig,
+  agent: openCodeConfig,
   auth: authConfig,
   billing: billingConfig,
   catalog: catalogConfig,
   quota: quotaConfig,
 });
 
-export type AgentConfig = Config.Success<typeof agentConfig>;
 export type OpenCodeConfig = Config.Success<typeof openCodeConfig>;
 export type AuthConfig = Config.Success<typeof authConfig>;
 export type BillingConfig = Config.Success<typeof billingConfig>;

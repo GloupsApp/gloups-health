@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { estimationSchema } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
-import type { Agent } from '../../../ai/agent.service';
+import type { Agent } from '../../../ai/agent';
 import { Database } from '../../../db/database';
 import { Logger } from '../../../logger';
 import type { UserId } from '../../../shared/domain/user-id';

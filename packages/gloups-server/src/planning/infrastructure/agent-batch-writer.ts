@@ -6,7 +6,7 @@ import {
 } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';
-import type { Agent } from '../../ai/agent.service';
+import type { Agent } from '../../ai/agent';
 import { inspiration } from '../../ai/variety';
 import { IncrementalItemParser } from '../../logging/infrastructure/analysis/item-stream';
 import { Logger } from '../../logger';

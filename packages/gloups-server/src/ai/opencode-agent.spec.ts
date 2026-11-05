@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Effect, Redacted } from 'effect';
 import { z } from 'zod';
-import { defineAgentTool, type AgentRequest } from './agent.service';
-import { AiProviderError } from './errors';
+import { defineAgentTool, type AgentRequest } from './agent';
+import { AiProviderError, AiUnavailableException } from './errors';
 import { makeOpenCodeAgent } from './opencode-agent';
 
 type Delta = Record<string, unknown>;
@@ -31,6 +31,8 @@ const toolCall = [
   chunk({}, 'tool_calls'),
 ];
 
+const toolCallAfterWords = [chunk({ role: 'assistant', content: 'Je regarde' }), ...toolCall];
+
 let replies: string[][] = [];
 let failure: number | null = null;
 const calls: { headers: Headers; body: Record<string, unknown> }[] = [];
@@ -52,6 +54,7 @@ const agent = makeOpenCodeAgent({
   apiKey: Redacted.make('synthetic-key'),
   apiUrl: `http://127.0.0.1:${server.port}`,
   model: 'stub-model',
+  concurrency: 4,
 });
 
 const request: AgentRequest = { system: 'Estime.', text: 'un œuf', schema: {}, effort: 'low' };
@@ -97,11 +100,91 @@ describe('makeOpenCodeAgent', () => {
     expect(result).toEqual({ parsed: { items: [1] }, model: 'stub-model' });
   });
 
-  it('answers null when the model does not write JSON', async () => {
-    reset(answer('pas du JSON'));
+  it('tries once more when the answer is not JSON', async () => {
+    reset(answer('pas du JSON'), answer('{"a":1}'));
+    const result = await Effect.runPromise(agent.run(request));
+
+    expect(result.parsed).toEqual({ a: 1 });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('gives up after one more try', async () => {
+    reset(answer('pas du JSON'), answer('toujours pas'));
     const result = await Effect.runPromise(agent.run(request));
 
     expect(result.parsed).toBeNull();
+    expect(calls).toHaveLength(2);
+  });
+
+  it('keeps a tool call written out as text away from a streaming reader', async () => {
+    reset(answer('<tool_call>', '{"name":"ciqual"}'), answer('{"items"', ':[1]}'));
+    const deltas: string[] = [];
+    await Effect.runPromise(agent.stream(request, (delta) => Effect.sync(() => void deltas.push(delta))));
+
+    expect(deltas).toEqual(['{"items"', ':[1]}']);
+  });
+
+  it('holds a conversation: tools, then an answer in plain words', async () => {
+    reset(toolCallAfterWords, answer('Voilà'));
+    const events: unknown[] = [];
+    const lookup = defineAgentTool({
+      name: 'lookup',
+      description: 'Cherche un aliment.',
+      input: { food: z.string() },
+      handler: () => Effect.succeed('130 kcal'),
+    });
+    const result = await Effect.runPromise(
+      agent.converse(
+        { system: 'Coach', text: 'Que manger ?', tools: [lookup], maxTurns: 6, effort: 'low' },
+        (event) => Effect.sync(() => void events.push(event)),
+      ),
+    );
+
+    expect(result.text).toBe('Voilà');
+    expect(events).toEqual(['Je regarde', null, { tool: 'lookup' }, 'Voilà']);
+  });
+
+  it('answers nothing when a conversation runs out of turns', async () => {
+    reset(toolCall, toolCall);
+    const lookup = defineAgentTool({
+      name: 'lookup',
+      description: 'Cherche un aliment.',
+      input: { food: z.string() },
+      handler: () => Effect.succeed('130 kcal'),
+    });
+    const result = await Effect.runPromise(
+      agent.converse(
+        { system: 'Coach', text: 'Que manger ?', tools: [lookup], maxTurns: 2, effort: 'low' },
+        () => Effect.void,
+      ),
+    );
+
+    expect(result.text).toBe('');
+    expect(calls).toHaveLength(2);
+  });
+
+  it('lets a coach tool ask the model while every permit is taken', async () => {
+    const narrow = makeOpenCodeAgent({
+      apiKey: Redacted.make('synthetic-key'),
+      apiUrl: `http://127.0.0.1:${server.port}`,
+      model: 'stub-model',
+      concurrency: 1,
+    });
+    reset(toolCall, answer('{"a":1}'), answer('Voilà'));
+    const lookup = defineAgentTool({
+      name: 'lookup',
+      description: 'Cherche un aliment.',
+      input: { food: z.string() },
+      handler: () => narrow.run(request).pipe(Effect.as('fait')),
+    });
+    const result = await Effect.runPromise(
+      narrow.converse(
+        { system: 'Coach', text: 'Note ça', tools: [lookup], maxTurns: 3, effort: 'low' },
+        () => Effect.void,
+      ),
+    );
+
+    expect(result.text).toBe('Voilà');
   });
 
   it('runs a tool and sends its result back before answering', async () => {
@@ -146,8 +229,21 @@ describe('makeOpenCodeAgent', () => {
     expect(error).toBeInstanceOf(AiProviderError);
   });
 
+  it('reads the cap on the subscription as a limit the person can be told about', async () => {
+    reset();
+    failure = 429;
+    const error = await Effect.runPromise(Effect.flip(agent.run(request)));
+
+    expect(error).toBeInstanceOf(AiUnavailableException);
+  });
+
   it('is unavailable without a key', () => {
-    const missing = makeOpenCodeAgent({ apiKey: Redacted.make(''), apiUrl: 'http://127.0.0.1', model: 'stub' });
+    const missing = makeOpenCodeAgent({
+      apiKey: Redacted.make(''),
+      apiUrl: 'http://127.0.0.1',
+      model: 'stub',
+      concurrency: 4,
+    });
 
     expect(missing.available()).toBe(false);
     expect(agent.available()).toBe(true);

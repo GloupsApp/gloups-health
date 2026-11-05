@@ -1,17 +1,38 @@
 import { randomUUID } from 'node:crypto';
 import { OpenAiClient, OpenAiLanguageModel } from '@effect/ai-openai-compat';
-import { Effect, Layer, Redacted, Schema, Stream } from 'effect';
-import { Chat, Tool, Toolkit, type Prompt } from 'effect/ai';
+import { Clock, Effect, Layer, Redacted, Schema, Semaphore, Stream } from 'effect';
+import { AiError, Chat, Tool, Toolkit, type Prompt } from 'effect/ai';
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
 import { z } from 'zod';
 import type { OpenCodeConfig } from '../config';
-import { parseAnswer, type Agent, type AgentRequest, type AgentTool } from './agent.service';
-import { AiProviderError } from './errors';
+import type { Database } from '../db/database';
+import * as tables from '../db/schema';
+import {
+  parseAnswer,
+  type Agent,
+  type AgentConversation,
+  type AgentConversationEvent,
+  type AgentRequest,
+  type AgentTool,
+  type EffortLevel,
+  type Spend,
+} from './agent';
+import { translateAiError } from './errors';
 
-/** Room to look things up and answer, the same limit as the Claude path. */
+/** Room to look things up and answer. */
 const MAX_TURNS = 3;
+/**
+ * Go is a flat subscription, so a call has no bill of its own. These are the
+ * list prices per token at off-peak hours, enough to compare what things cost.
+ */
+const INPUT_USD = 0.15 / 1_000_000;
+const OUTPUT_USD = 0.6 / 1_000_000;
 
-export type OpenCodeAgent = Pick<Agent, 'available' | 'run' | 'stream'>;
+interface Tokens {
+  input: number;
+  output: number;
+  cached: number;
+}
 
 function toolkitFor(tools: AgentTool[]) {
   const toolkit = Toolkit.make(
@@ -34,7 +55,7 @@ function toolkitFor(tools: AgentTool[]) {
   return { toolkit, layer: toolkit.toLayer(handlers as never) };
 }
 
-function promptFor(request: AgentRequest): Prompt.RawInput {
+function jsonPrompt(request: AgentRequest): Prompt.RawInput {
   const schema = JSON.stringify(request.schema);
   const system = `${request.system}\n\nRéponds uniquement avec un objet JSON conforme à ce schéma, sans bloc de code:\n${schema}`;
   const image =
@@ -53,9 +74,16 @@ function promptFor(request: AgentRequest): Prompt.RawInput {
   ];
 }
 
-/** Stands where `AgentService` does, for the calls that want a JSON answer. */
-export function makeOpenCodeAgent(config: OpenCodeConfig): OpenCodeAgent {
+function agentError<E>(cause: E) {
+  if (AiError.isAiError(cause)) return translateAiError(cause.reason._tag, cause);
+  return cause as Exclude<E, AiError.AiError>;
+}
+
+/** The model behind every feature: DeepSeek V4.1 Flash through OpenCode Go. */
+export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent {
   const apiKey = Redacted.value(config.apiKey);
+  const limiter = Semaphore.makeUnsafe(config.concurrency);
+
   /** Go refuses a call without a session, and routes and caches each conversation by it. */
   const clientFor = (session: string) =>
     OpenAiClient.layer({
@@ -66,38 +94,163 @@ export function makeOpenCodeAgent(config: OpenCodeConfig): OpenCodeAgent {
       ),
     }).pipe(Layer.provide(FetchHttpClient.layer));
 
-  function ask<T, E, R>(request: AgentRequest, emit: (delta: string) => Effect.Effect<void, E, R>) {
-    const { toolkit, layer } = toolkitFor(request.tools ?? []);
+  /**
+   * What the call used, kept as it is reported. An app open to everyone has to
+   * know the price of a photo before it promises anything.
+   */
+  const record = (spend: Spend | undefined, tokens: Tokens, durationMs: number) => {
+    if (spend === undefined || db === undefined) return Effect.void;
+    return db
+      .insert(tables.aiSpend)
+      .values({
+        userId: spend.userId,
+        purpose: spend.purpose,
+        model: config.model,
+        costUsd: tokens.input * INPUT_USD + tokens.output * OUTPUT_USD,
+        inputTokens: tokens.input,
+        outputTokens: tokens.output,
+        cachedTokens: tokens.cached,
+        durationMs,
+      })
+      .pipe(Effect.ignore);
+  };
+
+  /** Turns until the model answers without calling a tool, or the turns run out. */
+  const talk = <E, R>(input: {
+    prompt: Prompt.RawInput;
+    tools: AgentTool[];
+    maxTurns: number;
+    effort: EffortLevel;
+    spend: Spend | undefined;
+    /** Takes the tools away on the last turn, so an answer has to come. */
+    mustAnswer: boolean;
+    onTurn: () => void;
+    onText: (delta: string) => Effect.Effect<void, E, R>;
+    onTool: (name: string) => Effect.Effect<void, E, R>;
+  }) => {
+    const { toolkit, layer } = toolkitFor(input.tools);
+    const model = OpenAiLanguageModel.model(config.model, { reasoning_effort: input.effort });
     // No response_format: one of Go's upstreams refuses it at random, so the
     // shape rests on the prompt and on the caller validating the answer.
-    const model = OpenAiLanguageModel.model(config.model, { reasoning_effort: request.effort });
-
     return Effect.gen(function* () {
+      const startedAt = yield* Clock.currentTimeMillis;
+      const tokens: Tokens = { input: 0, output: 0, cached: 0 };
       const tools = yield* toolkit;
-      const session = yield* Chat.fromPrompt(promptFor(request));
-      for (let turn = 1; ; turn += 1) {
+      const session = yield* Chat.fromPrompt(input.prompt);
+
+      let answer = '';
+      for (let turn = 1; turn <= input.maxTurns; turn += 1) {
         let text = '';
         let called = false;
+        input.onTurn();
         yield* session
-          .streamText({ prompt: [], toolkit: tools, toolChoice: turn === MAX_TURNS ? 'none' : 'auto' })
+          .streamText({
+            prompt: [],
+            toolkit: tools,
+            toolChoice: input.mustAnswer && turn === input.maxTurns ? 'none' : 'auto',
+          })
           .pipe(
             Stream.runForEach((part) => {
-              if (part.type === 'tool-call') called = true;
+              if (part.type === 'finish') {
+                tokens.input += part.usage.inputTokens.total ?? 0;
+                tokens.output += part.usage.outputTokens.total ?? 0;
+                tokens.cached += part.usage.inputTokens.cacheRead ?? 0;
+                return Effect.void;
+              }
+              if (part.type === 'tool-call') {
+                called = true;
+                return input.onTool(part.name);
+              }
               if (part.type !== 'text-delta') return Effect.void;
               text += part.delta;
-              return emit(part.delta);
+              return input.onText(part.delta);
             }),
           );
-        if (!called) return { parsed: parseAnswer<T>(text), model: config.model };
+        if (!called) {
+          answer = text;
+          break;
+        }
       }
+
+      const finishedAt = yield* Clock.currentTimeMillis;
+      yield* record(input.spend, tokens, finishedAt - startedAt);
+      return answer;
     }).pipe(
       Effect.provide(Layer.merge(model, layer).pipe(Layer.provide(clientFor(randomUUID())))),
-      Effect.mapError((cause) =>
-        cause instanceof Error && '_tag' in cause && cause._tag === 'AiError'
-          ? new AiProviderError({ cause, message: 'OpenCode call failed' })
-          : (cause as E),
+      Effect.mapError(agentError),
+    );
+  };
+
+  function ask<T, E, R>(request: AgentRequest, emit: (delta: string) => Effect.Effect<void, E, R>) {
+    const attempt = Effect.suspend(() => {
+      let turnText = '';
+      return talk({
+        prompt: jsonPrompt(request),
+        tools: request.tools ?? [],
+        maxTurns: MAX_TURNS,
+        effort: request.effort,
+        spend: request.spend,
+        mustAnswer: true,
+        onTurn: () => {
+          turnText = '';
+        },
+        onText: (delta) => {
+          turnText += delta;
+          // Only what looks like the answer reaches the caller: a tool call
+          // written out as text would corrupt a parser reading the stream.
+          const start = turnText.trimStart()[0];
+          return start === '{' || start === '`' ? emit(delta) : Effect.void;
+        },
+        onTool: () => Effect.void,
+      }).pipe(Effect.map((text) => parseAnswer<T>(text)));
+    });
+
+    // One more try before the caller sees a failure: about one answer in twelve
+    // is not usable JSON, and the next one almost always is.
+    return limiter.withPermit(
+      attempt.pipe(
+        Effect.filterOrElse(
+          (parsed): parsed is T => parsed !== null,
+          () => attempt,
+        ),
+        Effect.map((parsed) => ({ parsed, model: config.model })),
       ),
     );
+  }
+
+  /**
+   * Holds no permit: a coach tool can start another question, and a turn
+   * waiting on a permit its own tool needs would never finish.
+   */
+  function converse<E, R>(
+    request: AgentConversation,
+    emit: (event: AgentConversationEvent) => Effect.Effect<void, E, R>,
+  ) {
+    let spoken = false;
+    return talk({
+      prompt: [
+        { role: 'system', content: request.system },
+        { role: 'user', content: request.text },
+      ],
+      tools: request.tools,
+      maxTurns: request.maxTurns,
+      effort: request.effort,
+      spend: request.spend,
+      mustAnswer: false,
+      onTurn: () => undefined,
+      onText: (delta) => {
+        spoken = true;
+        return emit(delta);
+      },
+      onTool: (name) =>
+        Effect.gen(function* () {
+          if (spoken) {
+            spoken = false;
+            yield* emit(null);
+          }
+          yield* emit({ tool: name });
+        }),
+    }).pipe(Effect.map((text) => ({ text, model: config.model })));
   }
 
   return {
@@ -107,5 +260,6 @@ export function makeOpenCodeAgent(config: OpenCodeConfig): OpenCodeAgent {
       request: AgentRequest,
       emit: (delta: string) => Effect.Effect<void, E, R>,
     ) => ask<T, E, R>({ ...request, streaming: true }, emit),
+    converse,
   };
 }

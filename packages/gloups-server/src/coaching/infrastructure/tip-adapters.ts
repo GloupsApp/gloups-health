@@ -1,7 +1,7 @@
 import { tipAnswerSchema } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';
-import type { Agent } from '../../ai/agent.service';
+import type { Agent } from '../../ai/agent';
 import { Database } from '../../db/database';
 import type { Days } from '../../logging/application/days';
 import { readAlternatives } from '../../logging/domain/meal';

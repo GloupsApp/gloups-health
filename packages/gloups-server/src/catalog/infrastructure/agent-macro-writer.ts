@@ -1,6 +1,6 @@
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';
-import type { Agent } from '../../ai/agent.service';
+import type { Agent } from '../../ai/agent';
 import { Logger } from '../../logger';
 import { MacroWriter } from '../application/macro-writer';
 import { knownMacros } from '../domain/macros';

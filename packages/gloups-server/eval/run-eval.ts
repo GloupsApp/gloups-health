@@ -16,7 +16,8 @@ import { estimationSchema, totalsFromEstimation } from '@gloups/contracts';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../src/logging/infrastructure/analysis/prompt';
 import { CIQUAL_TOOL, ground } from '../src/logging/infrastructure/analysis/ciqual';
 import { estimationJsonSchema } from '../src/logging/infrastructure/analysis/schema';
-import { makeOpenCodeAgent, type OpenCodeAgent } from '../src/ai/opencode-agent';
+import type { Agent } from '../src/ai/agent';
+import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
 import { localMoment } from '../src/logging/infrastructure/analysis/clock';
 
 interface EvalCase {
@@ -29,7 +30,7 @@ interface EvalCase {
   fatG: number;
 }
 
-const scoreCase = Effect.fnUntraced(function* (agent: OpenCodeAgent, testCase: EvalCase) {
+const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: EvalCase) {
   const eatenAt = new Date(2026, 8, 10, testCase.hour, 0, 0);
 
   const asked = agent.run<unknown>({
