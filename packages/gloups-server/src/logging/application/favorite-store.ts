@@ -14,7 +14,7 @@ export class FavoriteStore extends Context.Service<
     update(
       userId: UserId,
       id: FavoriteId,
-      patch: { title: string; items: FavoriteLine[]; totalKcal: number },
+      patch: { title: string; items: readonly FavoriteLine[]; totalKcal: number },
     ): Effect.Effect<Favorite>;
     /** Answers whether the favourite existed. */
     remove(userId: UserId, id: FavoriteId): Effect.Effect<boolean>;

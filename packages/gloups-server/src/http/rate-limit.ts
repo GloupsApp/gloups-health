@@ -1,7 +1,7 @@
 import { BlockList, isIP } from 'node:net';
 import { HttpException } from './errors';
 
-interface Limit {
+export interface Limit {
   readonly ttl: number;
   readonly limit: number;
   readonly byUser?: boolean;

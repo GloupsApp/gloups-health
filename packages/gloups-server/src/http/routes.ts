@@ -1,50 +1,50 @@
 import { Effect, Layer, type Scope } from 'effect';
 import { HttpRouter, HttpServerError, HttpServerResponse } from 'effect/http';
-import type { Objective } from '../progress/application/objective';
-import { registerObjectiveRoutes } from '../progress/http/objective.routes';
-import type { Analysis } from '../logging/application/analysis';
-import { registerAnalysisRoutes, type AnalysisService } from '../logging/http/analysis.routes';
-import { registerPhotoAnalysisRoutes } from '../logging/http/photo.routes';
-import type { PhotoStorageService } from '../logging/infrastructure/analysis/photo-storage.service';
+import { HttpApiBuilder } from 'effect/http-api';
 import type { Auth } from '../account/application/auth';
-import { authenticator, registerAuthRoutes } from '../account/http/auth.routes';
-import type { Batches } from '../planning/application/batches';
-import { registerBatchRoutes } from '../planning/http/batch.routes';
 import type { Billing } from '../account/application/billing';
-import type { BillingConfig } from '../config';
-import { registerBillingRoutes } from '../account/http/billing.routes';
+import type { Profiles } from '../account/application/profiles';
+import { authRoutes, authenticator } from '../account/http/auth.routes';
+import { billingRoutes, signedWebhookLayer } from '../account/http/billing.routes';
+import { profileRoutes } from '../account/http/profile.routes';
+import type { QuotaService } from '../account/http/quota';
 import type { Catalog } from '../catalog/application/catalog';
-import { registerCatalogRoutes } from '../catalog/http/catalog.routes';
+import { catalogRoutes } from '../catalog/http/catalog.routes';
 import type { CatalogImagesService } from '../catalog/infrastructure/images.service';
 import type { OfflineCatalogService } from '../catalog/infrastructure/offline.service';
 import type { Coach } from '../coaching/application/coach';
-import { registerCoachRoutes } from '../coaching/http/coach.routes';
-import type { Days } from '../logging/application/days';
-import { registerDaysRoutes } from '../logging/http/days.routes';
-import type { Favorites } from '../logging/application/favorites';
-import { registerFavoritesRoutes } from '../logging/http/favorites.routes';
-import type { Health } from '../progress/application/health';
-import { registerHealthRoutes } from '../progress/http/health.routes';
-import type { Ideas } from '../planning/application/ideas';
-import { registerIdeasRoutes } from '../planning/http/ideas.routes';
-import type { MealsService } from '../logging/http/meals';
-import { registerMealsRoutes } from '../logging/http/meals.routes';
-import type { Planning } from '../planning/application/planning';
-import { registerPlanningRoutes } from '../planning/http/planning.routes';
-import { registerPrivacyRoutes } from '../privacy.routes';
-import type { Profiles } from '../account/application/profiles';
-import type { Database } from '../db/database';
-import { registerProfileRoutes } from '../account/http/profile.routes';
-import type { ProgressReports } from '../progress/application/progress-reports';
-import { registerProgressRoutes } from '../progress/http/progress.routes';
-import type { QuotaService } from '../account/http/quota';
-import type { Shopping } from '../planning/application/shopping';
-import { registerShoppingRoutes } from '../planning/http/shopping.routes';
 import type { Tips } from '../coaching/application/tips';
-import { registerTipsRoutes } from '../coaching/http/tips.routes';
+import { coachRoutes } from '../coaching/http/coach.routes';
+import type { BillingConfig } from '../config';
+import type { Database } from '../db/database';
+import type { Analysis } from '../logging/application/analysis';
+import type { Days } from '../logging/application/days';
+import type { Favorites } from '../logging/application/favorites';
+import { analysisRoutes, type AnalysisService } from '../logging/http/analysis.routes';
+import { daysRoutes } from '../logging/http/days.routes';
+import { favoritesRoutes } from '../logging/http/favorites.routes';
+import type { MealsService } from '../logging/http/meals';
+import { mealsRoutes } from '../logging/http/meals.routes';
+import type { PhotoStorageService } from '../logging/infrastructure/analysis/photo-storage.service';
+import type { Batches } from '../planning/application/batches';
+import type { Ideas } from '../planning/application/ideas';
+import type { Planning } from '../planning/application/planning';
+import type { Shopping } from '../planning/application/shopping';
 import type { WeekPlans } from '../planning/application/week-plans';
-import { registerWeekRoutes } from '../planning/http/week.routes';
-import { routeRegistrar } from './router';
+import { batchRoutes } from '../planning/http/batch.routes';
+import { ideasRoutes } from '../planning/http/ideas.routes';
+import { plannedRoutes } from '../planning/http/planning.routes';
+import { shoppingRoutes } from '../planning/http/shopping.routes';
+import { weekRoutes } from '../planning/http/week.routes';
+import { privacyPage } from '../privacy.routes';
+import type { Health } from '../progress/application/health';
+import type { Objective } from '../progress/application/objective';
+import type { ProgressReports } from '../progress/application/progress-reports';
+import { healthRoutes } from '../progress/http/health.routes';
+import { progressRoutes } from '../progress/http/progress.routes';
+import { GloupsApi } from './api';
+import { middlewareLayer } from './middleware';
+import { RateLimiter } from './rate-limit';
 
 export interface ApiServices {
   readonly adapt: Objective['Service'];
@@ -74,38 +74,33 @@ export interface ApiServices {
   readonly week: WeekPlans['Service'];
 }
 
-export function apiRoutes(
-  services: ApiServices,
-  producerScope: Scope.Scope,
-  throttleRequests: boolean,
-): Layer.Layer<never, never, HttpRouter.HttpRouter> {
-  const { registrar, routes } = routeRegistrar(
-    authenticator(services.auth),
-    producerScope,
-    throttleRequests,
+export function apiRoutes(services: ApiServices, producerScope: Scope.Scope, throttleRequests: boolean) {
+  const limiter = throttleRequests ? new RateLimiter() : undefined;
+  const groups = Layer.mergeAll(
+    analysisRoutes(services.analysis, services.photoAnalysis),
+    authRoutes(services.auth),
+    batchRoutes(services.batch),
+    billingRoutes(services.billing),
+    catalogRoutes(services.catalog, services.offlineCatalog, services.catalogImages),
+    coachRoutes(services.coach, services.tips, services.quota),
+    daysRoutes(services.days),
+    favoritesRoutes(services.favorites),
+    healthRoutes(services.health),
+    ideasRoutes(services.ideas),
+    mealsRoutes(services.meals, services.photoStorage),
+    plannedRoutes(services.planned),
+    HttpApiBuilder.group(GloupsApi, 'privacy', (handlers) => handlers.handle('page', () => privacyPage)),
+    profileRoutes(services.profile, services.quota, services.db),
+    progressRoutes(services.progress, services.adapt),
+    shoppingRoutes(services.shopping),
+    weekRoutes(services.week),
   );
-  registerAnalysisRoutes(registrar, services.analysis);
-  registerAuthRoutes(registrar, services.auth);
-  registerBatchRoutes(registrar, services.batch);
-  registerBillingRoutes(registrar, services.billing, services.billingConfig);
-  registerCatalogRoutes(registrar, services.catalog, services.offlineCatalog, services.catalogImages);
-  registerCoachRoutes(registrar, services.coach, services.quota);
-  registerDaysRoutes(registrar, services.days);
-  registerFavoritesRoutes(registrar, services.favorites);
-  registerHealthRoutes(registrar, services.health);
-  registerIdeasRoutes(registrar, services.ideas);
-  registerMealsRoutes(registrar, services.meals, services.photoStorage);
-  registerObjectiveRoutes(registrar, services.adapt);
-  registerPhotoAnalysisRoutes(registrar, services.photoAnalysis);
-  registerPlanningRoutes(registrar, services.planned);
-  registerPrivacyRoutes(registrar);
-  registerProfileRoutes(registrar, services.profile, services.quota, services.db);
-  registerProgressRoutes(registrar, services.progress);
-  registerShoppingRoutes(registrar, services.shopping);
-  registerTipsRoutes(registrar, services.tips);
-  registerWeekRoutes(registrar, services.week);
+  const middleware = Layer.merge(
+    middlewareLayer(authenticator(services.auth), producerScope, limiter),
+    signedWebhookLayer(services.billingConfig),
+  );
   return Layer.merge(
-    HttpRouter.addAll(routes),
+    HttpApiBuilder.layer(GloupsApi).pipe(Layer.provide(groups), Layer.provide(middleware)),
     HttpRouter.middleware(
       (handle) =>
         handle.pipe(

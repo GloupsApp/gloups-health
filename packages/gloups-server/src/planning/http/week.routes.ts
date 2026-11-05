@@ -1,10 +1,10 @@
-import { BadRequestException, UnprocessableEntityException } from '../../http/errors';
 import { Effect } from 'effect';
-import { weekRequestSchema } from '@gloups/contracts';
+import { HttpApiBuilder } from 'effect/http-api';
 import { AiAnswerError } from '../../ai/errors';
 import { eventStream, typedEvent } from '../../ai/sse';
-import type { RouteRegistrar } from '../../http/router';
-import { UserId } from '../../shared/domain/user-id';
+import { GloupsApi } from '../../http/api';
+import { UnprocessableEntityException } from '../../http/errors';
+import { CurrentUser } from '../../http/middleware';
 import type { WeekPlans } from '../application/week-plans';
 import type { WeekFull, WeekNotWritten } from '../domain/errors';
 
@@ -15,22 +15,19 @@ function httpFailure(error: WeekFull | WeekNotWritten) {
     : new AiAnswerError({ workflow: 'week' });
 }
 
-export function registerWeekRoutes(routes: RouteRegistrar, week: WeekPlans['Service']): void {
-  /** Server-sent events: each meal shows, already planned, as it is written. */
-  routes.authenticated(
-    'POST',
-    '/week',
-    ({ userId, body }) => {
-      const parsed = weekRequestSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return eventStream(
-        (send) =>
-          week
-            .plan(UserId.make(userId), parsed.data, (value) => send(typedEvent(value)))
-            .pipe(Effect.mapError(httpFailure)),
-        { preflight: 'skip', heartbeat: 'still cooking' },
-      );
-    },
-    { body: true },
+export function weekRoutes(week: WeekPlans['Service']) {
+  return HttpApiBuilder.group(GloupsApi, 'week', (handlers) =>
+    /** Server-sent events: each meal shows, already planned, as it is written. */
+    handlers.handle('plan', ({ payload }) =>
+      CurrentUser.use((userId) =>
+        eventStream(
+          (send) =>
+            week
+              .plan(userId, payload, (value) => send(typedEvent(value)))
+              .pipe(Effect.mapError(httpFailure)),
+          { preflight: 'skip', heartbeat: 'still cooking' },
+        ),
+      ),
+    ),
   );
 }

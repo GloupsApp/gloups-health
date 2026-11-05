@@ -1,6 +1,7 @@
 import { Effect } from 'effect';
 import { HttpServerResponse } from 'effect/http';
-import type { RouteRegistrar } from './http/router';
+import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
+import { Public } from './http/middleware';
 
 /**
  * The privacy page, served by the API itself. The App Store asks for a URL
@@ -85,11 +86,13 @@ serveur. Tu n'as personne à contacter pour ça.</p>
 </body>
 </html>`;
 
-export function registerPrivacyRoutes(routes: RouteRegistrar): void {
-  routes.public('GET', '/privacy', () =>
-    Effect.succeed(HttpServerResponse.text(PAGE, {
-      contentType: 'text/html; charset=utf-8',
-      headers: { 'cache-control': 'public, max-age=3600' },
-    })),
-  );
-}
+export const privacyApi = HttpApiGroup.make('privacy')
+  .add(HttpApiEndpoint.get('page', '/privacy'))
+  .middleware(Public);
+
+export const privacyPage = Effect.succeed(
+  HttpServerResponse.text(PAGE, {
+    contentType: 'text/html; charset=utf-8',
+    headers: { 'cache-control': 'public, max-age=3600' },
+  }),
+);
