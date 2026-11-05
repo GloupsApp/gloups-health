@@ -21,7 +21,7 @@
       "buildNumber": "2",
       "entitlements": {
         "com.apple.security.application-groups": [
-          "group.com.mioum.app"
+          "group.app.gloups.health"
         ]
       }
     },

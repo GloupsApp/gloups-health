@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import type { DaySummary } from '@gloups/contracts';
 
 /** Shared with the widget target, see targets/widget. */
-const APP_GROUP = 'group.com.mioum.app';
+const APP_GROUP = 'group.app.gloups.health';
 const KIND = 'MioumWidget';
 
 /** What the widget holds, so an unchanged day costs neither a write nor a redraw. */
