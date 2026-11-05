@@ -1,11 +1,11 @@
 import { Effect, Layer } from 'effect';
-import type { QuotaService } from '../../account/http/quota';
-import type { PhotoStorageService } from '../../analysis/photo-storage.service';
+import { HouseFullException, type QuotaService } from '../../account/http/quota';
+import type { PhotoStorageService } from './analysis/photo-storage.service';
 import { MealAllowance, MealPhotos } from '../application/meal-neighbours';
 import { MealUpstream } from '../domain/errors';
 
 function upstream(cause: Error) {
-  return new MealUpstream({ cause });
+  return new MealUpstream({ cause, busy: cause instanceof HouseFullException });
 }
 
 export function mealAllowanceLayer(quota: QuotaService) {

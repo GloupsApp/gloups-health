@@ -7,7 +7,7 @@
  */
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { learnedPortions } from '../src/analysis/portions';
+import { learnedPortions } from '../src/logging/domain/portions';
 
 function percent(value: number): string {
   return `${value > 0 ? '+' : ''}${Math.round(value * 100)}%`;

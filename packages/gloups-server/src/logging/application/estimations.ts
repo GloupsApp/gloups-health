@@ -1,0 +1,87 @@
+import type { Estimation, EstimationItem, Meal } from '@mioum/contracts';
+import { Context, type Effect } from 'effect';
+import type { UserId } from '../../shared/domain/user-id';
+import type { MealUpstream } from '../domain/errors';
+
+/** Everything personal that reaches the prompt, and so the cache key. */
+export interface PersonalContext {
+  readonly corrections: string[];
+  readonly habits: string;
+  /** The portions this person keeps putting right, in their own numbers. */
+  readonly portions: string;
+}
+
+export interface EstimateRecord {
+  readonly estimation: Estimation;
+  /** Which model answered. */
+  readonly model: string;
+}
+
+export interface TextRequest {
+  readonly userId: UserId;
+  readonly text: string;
+  readonly eatenAt: Date;
+  readonly source: 'text' | 'voice';
+  /** What the phone called this send, so replaying it returns the same meal. */
+  readonly requestId?: string;
+}
+
+export interface PhotoRequest {
+  readonly userId: UserId;
+  readonly image: Buffer;
+  readonly mediaType: 'image/jpeg' | 'image/png' | 'image/webp';
+  readonly eatenAt: Date;
+  readonly note?: string;
+  /** What the depth sensor measured at the plate, when the phone has one. */
+  readonly depth?: { distanceCm: number; frameWidthCm: number };
+  /** What the phone called this send, so replaying it returns the same meal. */
+  readonly requestId?: string;
+}
+
+/** Answers already paid for. */
+export class EstimationCache extends Context.Service<
+  EstimationCache,
+  {
+    textKey(text: string, hour: number, context: PersonalContext): string;
+    photoKey(request: PhotoRequest): string;
+    /** A hit is only a hit if it still parses. */
+    read(key: string): Effect.Effect<EstimateRecord | null>;
+    write(key: string, record: EstimateRecord): Effect.Effect<void>;
+  }
+>()('gloups/logging/EstimationCache') {}
+
+/** What this person has already taught the model. */
+export class PersonalContexts extends Context.Service<
+  PersonalContexts,
+  {
+    /** Given a sentence, the habits its words point at; given none, the plates that come back most. */
+    read(userId: UserId, text?: string): Effect.Effect<PersonalContext>;
+  }
+>()('gloups/logging/PersonalContexts') {}
+
+/** Asks the model what is on the plate. */
+export class EstimationWriter extends Context.Service<
+  EstimationWriter,
+  {
+    text(request: TextRequest, context: PersonalContext): Effect.Effect<EstimateRecord, MealUpstream>;
+    /**
+     * Hands over each food the moment the model finishes writing it. The partial
+     * items are for display only: the meal stored comes from the final answer.
+     */
+    photo(
+      request: PhotoRequest,
+      context: PersonalContext,
+      onItem: (item: EstimationItem) => Effect.Effect<void>,
+    ): Effect.Effect<EstimateRecord, MealUpstream>;
+  }
+>()('gloups/logging/EstimationWriter') {}
+
+/** Turns an answer into a meal of the journal. */
+export class EstimatedMeals extends Context.Service<
+  EstimatedMeals,
+  {
+    saveText(request: TextRequest, record: EstimateRecord): Effect.Effect<Meal>;
+    /** Keeps the photo with the meal, and never a photo without one. */
+    savePhoto(request: PhotoRequest, record: EstimateRecord): Effect.Effect<Meal>;
+  }
+>()('gloups/logging/EstimatedMeals') {}

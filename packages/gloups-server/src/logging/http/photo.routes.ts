@@ -1,10 +1,12 @@
 import { Effect } from 'effect';
-import { BadRequestException, ForbiddenException, ServiceUnavailableException } from '../http/errors';
-import { Logger } from '../logger';
-import { eventStream, typedEvent } from '../ai/sse';
+import { BadRequestException, ForbiddenException, ServiceUnavailableException } from '../../http/errors';
+import { Logger } from '../../logger';
+import { eventStream, typedEvent } from '../../ai/sse';
 import { z } from 'zod';
-import type { PhotoAnalysisService } from './photo-analysis.service';
-import type { RouteRegistrar } from '../http/router';
+import type { RouteRegistrar } from '../../http/router';
+import { UserId } from '../../shared/domain/user-id';
+import type { Analysis } from '../application/analysis';
+import type { MealUpstream } from '../domain/errors';
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
@@ -27,10 +29,14 @@ const parsePhoto = Effect.fn('parsePhoto')(function* (userId: string, body: unkn
   if (image.byteLength === 0) return yield* Effect.fail(new BadRequestException('invalid_image'));
   if (image.byteLength > MAX_IMAGE_BYTES)
     return yield* Effect.fail(new BadRequestException('image_too_large'));
-  return { ...parsed.data, userId, image, eatenAt: parsed.data.eatenAt ?? new Date() };
+  return { ...parsed.data, userId: UserId.make(userId), image, eatenAt: parsed.data.eatenAt ?? new Date() };
 });
 
-export function registerPhotoAnalysisRoutes(routes: RouteRegistrar, photos: PhotoAnalysisService): void {
+function upstream(error: MealUpstream) {
+  return error.cause;
+}
+
+export function registerPhotoAnalysisRoutes(routes: RouteRegistrar, photos: Analysis['Service']): void {
   const logger = new Logger('PhotoAnalysisRoutes');
 
   /** The replay path for meals that were queued offline. */
@@ -39,7 +45,7 @@ export function registerPhotoAnalysisRoutes(routes: RouteRegistrar, photos: Phot
     '/analysis/photo-blocking',
     Effect.fn('POST /analysis/photo-blocking')(function* ({ userId, body }) {
       const input = yield* parsePhoto(userId, body);
-      const result = yield* photos.analyse(input, () => Effect.void);
+      const result = yield* photos.analysePhoto(input, () => Effect.void).pipe(Effect.mapError(upstream));
       if (result.type === 'done') return { meal: result.meal };
 
       const code = result.code;
@@ -60,11 +66,13 @@ export function registerPhotoAnalysisRoutes(routes: RouteRegistrar, photos: Phot
         Effect.gen(function* () {
           const started = Date.now();
           let firstItem: number | undefined;
-          const result = yield* photos.analyse(input, (value) =>
-            Effect.sync(() => {
-              firstItem ??= Date.now() - started;
-            }).pipe(Effect.andThen(send(typedEvent(value)))),
-          );
+          const result = yield* photos
+            .analysePhoto(input, (value) =>
+              Effect.sync(() => {
+                firstItem ??= Date.now() - started;
+              }).pipe(Effect.andThen(send(typedEvent(value)))),
+            )
+            .pipe(Effect.mapError(upstream));
           if (result.type === 'done') {
             yield* logger.log(
               `photo: first item ${firstItem ?? '-'} ms, done ${Date.now() - started} ms`,

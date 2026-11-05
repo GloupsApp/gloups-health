@@ -10,7 +10,7 @@ import { eq } from 'drizzle-orm';
 import { meal, mealItem } from '../src/db/schema';
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { search } from '../src/analysis/ciqual';
+import { search } from '../src/logging/infrastructure/analysis/ciqual';
 
 const apply = process.argv.includes('--apply');
 

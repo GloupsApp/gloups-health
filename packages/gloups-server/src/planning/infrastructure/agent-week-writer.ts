@@ -3,7 +3,7 @@ import { Effect, Layer } from 'effect';
 import { z } from 'zod';
 import type { Agent } from '../../ai/agent.service';
 import { inspiration } from '../../ai/variety';
-import { IncrementalItemParser } from '../../analysis/item-stream';
+import { IncrementalItemParser } from '../../logging/infrastructure/analysis/item-stream';
 import { WeekWriter, type WeekBrief } from '../application/week-writer';
 import { buildWeekMessage, WEEK_SYSTEM_PROMPT } from './week-prompt';
 

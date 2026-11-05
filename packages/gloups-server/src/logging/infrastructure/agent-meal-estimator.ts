@@ -1,12 +1,12 @@
 import { estimationSchema } from '@mioum/contracts';
 import { Effect, Layer } from 'effect';
 import type { Agent } from '../../ai/agent.service';
-import { CIQUAL_TOOL, ground } from '../../analysis/ciqual';
-import { localMoment } from '../../analysis/clock';
-import { personalContext } from '../../analysis/context';
-import { CORRECTION_SYSTEM_PROMPT, buildCorrectionMessage } from '../../analysis/correction-prompt';
-import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../../analysis/prompt';
-import { UnparseableEstimation, estimationJsonSchema } from '../../analysis/schema';
+import { CIQUAL_TOOL, ground } from './analysis/ciqual';
+import { localMoment } from './analysis/clock';
+import { personalContext } from './analysis/context';
+import { CORRECTION_SYSTEM_PROMPT, buildCorrectionMessage } from './analysis/correction-prompt';
+import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from './analysis/prompt';
+import { UnparseableEstimation, estimationJsonSchema } from './analysis/schema';
 import { Database } from '../../db/database';
 import type { UserId } from '../../shared/domain/user-id';
 import { MealEstimator, type MealImage } from '../application/meal-neighbours';

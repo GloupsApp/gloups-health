@@ -1,7 +1,7 @@
 import { totalsFromEstimation, type Estimation, type MealType } from '@mioum/contracts';
 import { eq, inArray } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
-import { alreadyLogged } from '../../analysis/persist';
+import { alreadyLogged } from './analysis/persist';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
