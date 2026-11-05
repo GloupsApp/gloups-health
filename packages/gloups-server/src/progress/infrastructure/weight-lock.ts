@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { Effect } from 'effect';
-import type { Database } from '../db/database';
-import { user } from '../db/schema';
-import { UnauthorizedException } from '../http/errors';
+import type { Database } from '../../db/database';
+import { user } from '../../db/schema';
+import { UnauthorizedException } from '../../http/errors';
 
 /** Serializes weight edits, deletion tombstones, and the corresponding profile update. */
 export function lockWeightHistory(db: Pick<Database, 'select'>, userId: string) {

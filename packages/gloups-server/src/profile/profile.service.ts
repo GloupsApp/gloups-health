@@ -19,7 +19,7 @@ import { and, eq, gte } from 'drizzle-orm';
 import { Effect } from 'effect';
 import type { Database } from '../db/database';
 import { activityDay, profile, user, weightEntry } from '../db/schema';
-import { lockWeightHistory } from '../health/weight-lock';
+import { lockWeightHistory } from '../progress/infrastructure/weight-lock';
 import { UnauthorizedException } from '../http/errors';
 import { readExport } from './export';
 import { readKitchen } from './kitchen';

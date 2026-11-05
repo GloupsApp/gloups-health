@@ -1,9 +1,12 @@
 import { Effect } from 'effect';
-import { BadRequestException } from '../http/errors';
+import { BadRequestException, NotFoundException } from '../../http/errors';
 import { z } from 'zod';
 import { isoDateSchema } from '@mioum/contracts';
-import type { HealthService } from './health.service';
-import type { RouteRegistrar } from '../http/router';
+import type { RouteRegistrar } from '../../http/router';
+import { UserId } from '../../shared/domain/user-id';
+import type { Health } from '../application/health';
+import type { WeightNotFound } from '../domain/errors';
+import { WeightEntryId } from '../domain/health';
 
 const syncSchema = z.object({
   activity: z
@@ -33,7 +36,12 @@ const weightSchema = z.object({
 
 const weightPatchSchema = z.object({ kg: z.number().min(20).max(400) });
 
-export function registerHealthRoutes(routes: RouteRegistrar, health: HealthService): void {
+/** The one place a health failure takes on an HTTP shape. */
+function weightNotFound<A, R>(effect: Effect.Effect<A, WeightNotFound, R>) {
+  return Effect.mapError(effect, () => new NotFoundException('weight_not_found'));
+}
+
+export function registerHealthRoutes(routes: RouteRegistrar, health: Health['Service']): void {
   routes.public('GET', '/health', () => Effect.succeed({ status: 'ok' }));
 
   routes.authenticated(
@@ -42,7 +50,7 @@ export function registerHealthRoutes(routes: RouteRegistrar, health: HealthServi
     ({ userId, body }) => {
       const parsed = syncSchema.safeParse(body);
       if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return health.sync(userId, parsed.data);
+      return health.sync(UserId.make(userId), parsed.data);
     },
     { body: true },
   );
@@ -55,7 +63,7 @@ export function registerHealthRoutes(routes: RouteRegistrar, health: HealthServi
         const parsed = weightSchema.safeParse(body);
         if (!parsed.success) return yield* Effect.fail(new BadRequestException('invalid_body'));
 
-        yield* health.recordWeight(userId, parsed.data.kg, parsed.data.measuredAt ?? new Date());
+        yield* health.recordWeight(UserId.make(userId), parsed.data.kg, parsed.data.measuredAt ?? new Date());
         return { ok: true };
       }),
     { body: true },
@@ -65,7 +73,7 @@ export function registerHealthRoutes(routes: RouteRegistrar, health: HealthServi
     Effect.gen(function* () {
       const days = searchParam('days');
       const window = Math.min(365, Math.max(7, Number(days ?? '365') || 365));
-      return { weights: yield* health.history(userId, window) };
+      return { weights: yield* health.history(UserId.make(userId), window) };
     }),
   );
 
@@ -73,10 +81,10 @@ export function registerHealthRoutes(routes: RouteRegistrar, health: HealthServi
     'PATCH',
     '/health/weight/:id',
     ({ userId, param, body }) => {
-      const id = param('id');
+      const id = WeightEntryId.make(param('id'));
       const parsed = weightPatchSchema.safeParse(body);
       if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return health.editWeight(userId, id, parsed.data.kg);
+      return health.editWeight(UserId.make(userId), id, parsed.data.kg).pipe(weightNotFound);
     },
     { body: true },
   );
@@ -86,8 +94,8 @@ export function registerHealthRoutes(routes: RouteRegistrar, health: HealthServi
     '/health/weight/:id',
     ({ userId, param }) =>
       Effect.gen(function* () {
-        const id = param('id');
-        yield* health.deleteWeight(userId, id);
+        const id = WeightEntryId.make(param('id'));
+        yield* health.deleteWeight(UserId.make(userId), id).pipe(weightNotFound);
       }),
     { status: 204 },
   );
