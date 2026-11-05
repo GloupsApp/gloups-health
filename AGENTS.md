@@ -9,8 +9,9 @@ directory.
 - Use the Bun version in [`.bun-version`](.bun-version) and the Node version in
   the [CI workflow](.github/workflows/ci.yml). Install with
   `bun install --frozen-lockfile`.
-- For code changes, run `bun run check`, `bun run typecheck`, and the behavior
-  checks in the affected guides. Fix lint findings in authored code without
+- For code changes, run `bun run check`, `bun run typecheck`, and the checks for
+  the affected packages. The API and UI guides describe theirs; the CI workflow
+  lists the rest. Fix lint findings in authored code without
   inline suppressions. For Markdown-only changes, run `bun run format:check`,
   verify local links, and run `git diff --check`.
 - Pin dependency versions exactly and declare internal dependencies as

@@ -5,7 +5,7 @@ Gloups is a wellness companion for iOS and Android.
 | Package         | Contents                                         |
 | --------------- | ------------------------------------------------ |
 | `gloups-server` | Effect HTTP API and PostgreSQL persistence       |
-| `gloups-mobile` | Mobile app placeholder                           |
+| `gloups-mobile` | Expo mobile app imported from Mioum              |
 | `gloups-e2e`    | Acceptance test placeholder                      |
 | `gloups-docker` | Docker configuration placeholder                 |
 | `gloups-front`  | Web frontend placeholder                         |
