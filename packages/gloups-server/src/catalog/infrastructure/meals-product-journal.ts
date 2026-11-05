@@ -4,6 +4,7 @@ import { alreadyLogged } from '../../logging/infrastructure/analysis/persist';
 import { toDomainMeal } from '../../logging/infrastructure/meal-mapper';
 import { Database } from '../../db/database';
 import { insertMeal } from '../../logging/infrastructure/meal-records';
+import { zoneOf } from '../../logging/infrastructure/meal-slot';
 import type { UserId } from '../../shared/domain/user-id';
 import { ProductJournal, type LoggedProduct } from '../application/product-journal';
 import type { CatalogImagesService } from './images.service';
@@ -46,6 +47,7 @@ export function productJournalLayer(photos: PhotoStorageService, images: Catalog
       return ProductJournal.of({
         alreadyLogged: (userId: UserId, requestId: string | undefined) =>
           alreadyLogged(db, userId, requestId).pipe(Effect.orDie),
+        timeZone: (userId: UserId) => zoneOf(db, userId).pipe(Effect.orDie),
         /**
          * Taken from the copy we already hold: fetching it from Open Food Facts
          * took fourteen seconds and the meal was often saved without it.

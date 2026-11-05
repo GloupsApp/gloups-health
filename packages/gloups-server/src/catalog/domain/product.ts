@@ -7,6 +7,7 @@ import {
   type NutrientFinding,
   type ProductScore,
 } from '@mioum/contracts';
+import { localHour } from '../../shared/domain/local-hour';
 import { groupProducts, type Entry } from './grouping';
 
 /** Products change rarely; a month-old copy is fine and saves a round trip. */
@@ -269,6 +270,7 @@ export function productMeal(
   grams: number,
   eatenAt: Date,
   mealType: MealType | undefined,
+  timeZone: string,
 ): ProductMeal {
   const ratio = grams / 100;
   const kcal = Math.round(product.kcalPer100 * ratio);
@@ -278,7 +280,7 @@ export function productMeal(
   const fiberG = round1(product.fiberPer100 * ratio);
   return {
     title: product.name,
-    mealType: mealType ?? mealTypeForHour(eatenAt.getUTCHours()),
+    mealType: mealType ?? mealTypeForHour(localHour(eatenAt, timeZone)),
     totalKcal: kcal,
     proteinG,
     carbG,

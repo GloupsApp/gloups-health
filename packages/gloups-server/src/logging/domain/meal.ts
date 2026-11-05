@@ -1,4 +1,6 @@
 import {
+  dayKey,
+  dayWindow,
   itemAlternativeSchema,
   mealTypeForHour,
   type Estimation,
@@ -9,6 +11,7 @@ import {
   type MealStatus,
   type MealType,
 } from '@mioum/contracts';
+import { localHour, localMinuteOfDay } from '../../shared/domain/local-hour';
 
 /** Enough to see a habit without dragging the whole journal in. */
 export const FREQUENT_LOOKBACK = 120;
@@ -297,10 +300,9 @@ export function toEstimation(meal: {
   };
 }
 
-function atMinutes(day: Date, minutes: number): Date {
-  const placed = new Date(day);
-  placed.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
-  return placed;
+function atMinutes(day: Date, minutes: number, timeZone: string): Date {
+  const { start } = dayWindow(dayKey(day, timeZone), timeZone);
+  return new Date(start.getTime() + minutes * 60_000);
 }
 
 function median(values: number[]): number {
@@ -308,26 +310,36 @@ function median(values: number[]): number {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-export function dayStartOf(loggedAt: Date): Date {
-  return atMinutes(loggedAt, 0);
+export function dayStartOf(loggedAt: Date, timeZone: string): Date {
+  return atMinutes(loggedAt, 0, timeZone);
+}
+
+/** The moment of the day on the person's own clock. */
+export function mealTypeAt(at: Date, timeZone: string): MealType {
+  return mealTypeForHour(localHour(at, timeZone));
 }
 
 /** The clock agrees with the moment, so it was eaten about now. */
-export function clockAgrees(mealType: MealType, loggedAt: Date): boolean {
-  return mealTypeForHour(loggedAt.getHours()) === mealType;
+export function clockAgrees(mealType: MealType, loggedAt: Date, timeZone: string): boolean {
+  return mealTypeAt(loggedAt, timeZone) === mealType;
 }
 
 /**
  * The hour this person usually keeps for the meal, or a sensible one. Only
  * ever earlier: nothing gets moved into the future.
  */
-export function usualPlace(mealType: MealType, loggedAt: Date, before: readonly Date[]): Date {
+export function usualPlace(
+  mealType: MealType,
+  loggedAt: Date,
+  before: readonly Date[],
+  timeZone: string,
+): Date {
   const minutes =
     before.length >= 3
-      ? median(before.map((eatenAt) => eatenAt.getHours() * 60 + eatenAt.getMinutes()))
+      ? median(before.map((eatenAt) => localMinuteOfDay(eatenAt, timeZone)))
       : DEFAULT_MINUTES[mealType];
 
-  const placed = atMinutes(loggedAt, minutes);
+  const placed = atMinutes(loggedAt, minutes, timeZone);
   return placed < loggedAt ? placed : loggedAt;
 }
 

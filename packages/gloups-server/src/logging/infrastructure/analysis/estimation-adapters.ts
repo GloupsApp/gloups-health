@@ -100,7 +100,7 @@ export function estimationWriterLayer(agent: Agent) {
         system: ESTIMATION_SYSTEM_PROMPT,
         text: buildEstimationMessage({
           text: request.text,
-          eatenAtLabel: localMoment(request.eatenAt),
+          eatenAtLabel: localMoment(request.eatenAt, context.timeZone),
           recentCorrections: context.corrections,
           habits: context.habits,
           portions: context.portions,
@@ -136,7 +136,7 @@ export function estimationWriterLayer(agent: Agent) {
         {
           system: PHOTO_SYSTEM_PROMPT,
           text: buildPhotoMessage({
-            eatenAtLabel: localMoment(request.eatenAt),
+            eatenAtLabel: localMoment(request.eatenAt, context.timeZone),
             note: request.note,
             depth: request.depth,
             recentCorrections: context.corrections,

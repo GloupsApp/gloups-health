@@ -1,7 +1,6 @@
 import {
   COUNTED_CONFIDENCE,
   eatenShares,
-  mealTypeForHour,
   scaleSizes,
   type EatenShare,
   type FavoriteLine,
@@ -26,6 +25,7 @@ import {
 import {
   declaredTotals,
   frequentMeals,
+  mealTypeAt,
   readAlternatives,
   removalCorrection,
   rescaledLine,
@@ -242,18 +242,19 @@ export class Meals extends Context.Service<
         mealId: string,
         now: Date,
         requestId?: string,
-        mealType: MealType = mealTypeForHour(now.getHours()),
+        mealType?: MealType,
       ) {
         const already = yield* records.alreadyLogged(userId, requestId);
         if (already !== null) return already;
 
         const source = yield* load(userId, mealId);
+        const moment = mealType ?? mealTypeAt(now, yield* records.timeZone(userId));
         return yield* records.insert(
           userId,
           {
             requestId: requestId ?? null,
             eatenAt: now,
-            mealType: mealType.toUpperCase(),
+            mealType: moment.toUpperCase(),
             source: source.source,
             title: source.title,
             totalKcal: source.totalKcal,
@@ -381,7 +382,7 @@ export class Meals extends Context.Service<
         if (already !== null) return { meal: already };
 
         const eatenAt = input.eatenAt ?? now;
-        const mealType = input.mealType ?? mealTypeForHour(eatenAt.getHours());
+        const mealType = input.mealType ?? mealTypeAt(eatenAt, yield* records.timeZone(userId));
         return {
           meal: yield* records.insert(
             userId,

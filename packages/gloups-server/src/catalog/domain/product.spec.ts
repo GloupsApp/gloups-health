@@ -77,6 +77,17 @@ describe('fromEntry', () => {
   });
 });
 
+describe('productMeal moment', () => {
+  const scanned = new Date('2026-09-10T18:30:00Z');
+  const product = { name: 'Skyr', brand: null, kcalPer100: 64 } as ProductView;
+
+  it('reads the hour on the person’s clock, not the server’s', () => {
+    expect(productMeal(product, 100, scanned, undefined, 'Europe/Paris').mealType).toBe('dinner');
+    expect(productMeal(product, 100, scanned, undefined, 'America/New_York').mealType).toBe('lunch');
+    expect(productMeal(product, 100, scanned, undefined, 'Asia/Tokyo').mealType).toBe('breakfast');
+  });
+});
+
 describe('productMeal', () => {
   const product = {
     name: 'Skyr',
@@ -90,7 +101,7 @@ describe('productMeal', () => {
   } as ProductView;
 
   it('weighs the figures out to the grams eaten', () => {
-    const meal = productMeal(product, 150, new Date('2026-09-10T12:00:00Z'), 'snack');
+    const meal = productMeal(product, 150, new Date('2026-09-10T12:00:00Z'), 'snack', 'Europe/Paris');
 
     expect(meal).toMatchObject({ mealType: 'snack', totalKcal: 96, proteinG: 16.5, fatG: 0.3 });
     expect(meal.line).toMatchObject({ name: 'Skyr (Danone)', quantity: 150, unit: 'g', grams: 150 });

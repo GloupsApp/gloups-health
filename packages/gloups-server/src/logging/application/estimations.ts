@@ -9,6 +9,8 @@ export interface PersonalContext {
   readonly habits: string;
   /** The portions this person keeps putting right, in their own numbers. */
   readonly portions: string;
+  /** The person's clock, which the model reads the hour on. */
+  readonly timeZone: string;
 }
 
 export interface EstimateRecord {

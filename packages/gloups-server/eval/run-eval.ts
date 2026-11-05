@@ -37,7 +37,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: OpenCodeAgent, testCase: E
     effort: 'low',
     text: buildEstimationMessage({
       text: testCase.text,
-      eatenAtLabel: localMoment(eatenAt),
+      eatenAtLabel: localMoment(eatenAt, 'Europe/Paris'),
       recentCorrections: [],
       habits: '',
       portions: '',

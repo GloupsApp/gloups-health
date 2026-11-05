@@ -2,10 +2,11 @@ import { Effect } from 'effect';
 import { eq } from 'drizzle-orm';
 import * as tables from '../../../db/schema';
 import { insertMeal } from '../meal-records';
-import { mealTypeForHour, totalsFromEstimation, type Estimation } from '@mioum/contracts';
+import { totalsFromEstimation, type Estimation } from '@mioum/contracts';
 import type { Database } from '../../../db/database';
 import { toDomainMeal } from '../meal-mapper';
-import { placeInSlot } from '../meal-slot';
+import { mealTypeAt } from '../../domain/meal';
+import { placeInSlot, zoneOf } from '../meal-slot';
 
 export interface PersistInput {
   userId: string;
@@ -52,7 +53,7 @@ export const persistEstimation = Effect.fn('persistEstimation')(function* (
   const fallback = input.model !== undefined && input.model !== null && input.model.includes('haiku');
   const totals = totalsFromEstimation(input.estimation, fallback ? FALLBACK_UNCERTAINTY : 0);
   const mealType = input.estimation.notFood
-    ? mealTypeForHour(input.eatenAt.getHours())
+    ? mealTypeAt(input.eatenAt, yield* zoneOf(db, input.userId))
     : input.estimation.mealType;
   // The moment comes from the food, so the hour has to follow it: a breakfast
   // noted at noon belongs to this morning, beside the one already there.

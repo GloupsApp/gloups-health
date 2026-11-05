@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import {
   clockAgrees,
+  dayStartOf,
   declaredTotals,
   frequentMeals,
+  mealTypeAt,
   readAlternatives,
   rescaledLine,
   resizedLine,
@@ -139,24 +141,62 @@ describe('toEstimation', () => {
 });
 
 describe('placement', () => {
-  const at = (hour: number, minute = 0) => new Date(2026, 8, 10, hour, minute);
+  const PARIS = 'Europe/Paris';
+  const at = (hour: number, minute = 0) => new Date(Date.UTC(2026, 8, 10, hour - 2, minute));
 
   it('trusts the clock when it agrees with the moment', () => {
-    expect(clockAgrees('dinner', at(20, 30))).toBe(true);
-    expect(clockAgrees('breakfast', at(12))).toBe(false);
+    expect(clockAgrees('dinner', at(20, 30), PARIS)).toBe(true);
+    expect(clockAgrees('breakfast', at(12), PARIS)).toBe(false);
   });
 
   it('moves a breakfast noted at noon to a sensible hour', () => {
-    expect(usualPlace('breakfast', at(12), [])).toEqual(at(8, 30));
+    expect(usualPlace('breakfast', at(12), [], PARIS)).toEqual(at(8, 30));
   });
 
   it('prefers the hour this person keeps, given three meals to learn from', () => {
     const before = [at(7), at(7, 15), at(7, 30)];
 
-    expect(usualPlace('breakfast', at(12), before)).toEqual(at(7, 15));
+    expect(usualPlace('breakfast', at(12), before, PARIS)).toEqual(at(7, 15));
   });
 
   it('never moves a meal into the future', () => {
-    expect(usualPlace('dinner', at(10), [])).toEqual(at(10));
+    expect(usualPlace('dinner', at(10), [], PARIS)).toEqual(at(10));
+  });
+});
+
+describe('placement on another clock', () => {
+  const noon = new Date('2026-09-10T16:00:00Z');
+  const NEW_YORK = 'America/New_York';
+
+  it('reads the moment on the person’s clock, not the server’s', () => {
+    expect(mealTypeAt(noon, NEW_YORK)).toBe('lunch');
+    expect(mealTypeAt(noon, 'Europe/Paris')).toBe('dinner');
+    expect(mealTypeAt(noon, 'Asia/Tokyo')).toBe('breakfast');
+  });
+
+  it('starts the day at the person’s midnight', () => {
+    expect(dayStartOf(noon, NEW_YORK).toISOString()).toBe('2026-09-10T04:00:00.000Z');
+  });
+
+  it('places a late breakfast at half past eight on their clock', () => {
+    expect(usualPlace('breakfast', noon, [], NEW_YORK).toISOString()).toBe('2026-09-10T12:30:00.000Z');
+  });
+
+  it('learns the hour they keep on their clock', () => {
+    const before = ['2026-09-07T11:00:00Z', '2026-09-08T11:00:00Z', '2026-09-09T11:00:00Z'].map(
+      (instant) => new Date(instant),
+    );
+
+    expect(usualPlace('breakfast', noon, before, NEW_YORK).toISOString()).toBe('2026-09-10T11:00:00.000Z');
+  });
+
+  it('keeps the half hour of a zone that has one', () => {
+    const before = ['2026-09-07T03:00:00Z', '2026-09-08T03:00:00Z', '2026-09-09T03:00:00Z'].map(
+      (instant) => new Date(instant),
+    );
+
+    expect(usualPlace('breakfast', new Date('2026-09-10T07:00:00Z'), before, 'Asia/Kolkata').toISOString()).toBe(
+      '2026-09-10T03:00:00.000Z',
+    );
   });
 });

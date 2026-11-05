@@ -3,6 +3,14 @@ import { Effect } from 'effect';
 import type { Database } from '../../db/database';
 import { clockAgrees, dayStartOf, LEARN_FROM, usualPlace } from '../domain/meal';
 
+const DEFAULT_ZONE = 'Europe/Paris';
+
+/** The person's clock, or the one the app stands in with before onboarding. */
+export const zoneOf = Effect.fn('zoneOf')(function* (db: Database, userId: string) {
+  const profile = yield* db.query.profile.findFirst({ where: { userId }, columns: { timeZone: true } });
+  return profile?.timeZone ?? DEFAULT_ZONE;
+});
+
 /**
  * When a meal is noted late, the clock says nothing useful: a breakfast typed
  * in at noon was eaten this morning, and left at noon it reads after the lunch
@@ -23,7 +31,8 @@ export const placeInSlot = Effect.fn('placeInSlot')(function* (
   // A snack has no hour of its own: it happened when it was noted.
   if (mealType === 'snack') return loggedAt;
 
-  const dayStart = dayStartOf(loggedAt);
+  const timeZone = yield* zoneOf(db, userId);
+  const dayStart = dayStartOf(loggedAt, timeZone);
   const row = mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER';
 
   const today = yield* db.query.meal.findFirst({
@@ -36,7 +45,7 @@ export const placeInSlot = Effect.fn('placeInSlot')(function* (
   // The clock agrees with the moment, so it was eaten about now: a dinner
   // noted at half past eight was eaten at half past eight, not at the hour
   // dinners usually start.
-  if (clockAgrees(mealType, loggedAt)) return loggedAt;
+  if (clockAgrees(mealType, loggedAt, timeZone)) return loggedAt;
 
   const before = yield* db.query.meal.findMany({
     where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { lt: dayStart } },
@@ -49,5 +58,6 @@ export const placeInSlot = Effect.fn('placeInSlot')(function* (
     mealType,
     loggedAt,
     before.map((meal) => meal.eatenAt),
+    timeZone,
   );
 });

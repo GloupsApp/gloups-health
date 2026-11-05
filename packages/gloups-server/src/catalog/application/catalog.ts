@@ -142,7 +142,8 @@ export class Catalog extends Context.Service<
         if (already !== null) return { meal: already };
 
         const product = yield* lookup(input.barcode);
-        const meal = productMeal(product, input.grams, input.eatenAt, input.mealType);
+        const timeZone = yield* journal.timeZone(input.userId);
+        const meal = productMeal(product, input.grams, input.eatenAt, input.mealType, timeZone);
         const photoKey = yield* journal.storePackaging(input.userId, input.barcode);
         return {
           meal: yield* journal.log({

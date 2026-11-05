@@ -92,6 +92,7 @@ const memory = Layer.mergeAll(
     ProductJournal,
     ProductJournal.of({
       alreadyLogged: () => Effect.sync(() => already),
+      timeZone: () => Effect.succeed('Europe/Paris'),
       storePackaging: () => Effect.succeed('photo-key'),
       log: (one) =>
         Effect.sync(() => {

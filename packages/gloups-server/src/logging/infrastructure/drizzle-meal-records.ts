@@ -15,7 +15,7 @@ import {
 } from '../application/meal-records';
 import { FREQUENT_LOOKBACK, toDomainMeal, type StoredLine } from '../domain/meal';
 import { insertMeal, updateMeal } from './meal-records';
-import { placeInSlot } from './meal-slot';
+import { placeInSlot, zoneOf } from './meal-slot';
 
 type MealTypeRow = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
 type MealRow = typeof tables.meal.$inferInsert;
@@ -258,6 +258,7 @@ export const mealRecordsLayer = Layer.effect(
 
     return MealRecords.of({
       alreadyLogged: (userId, requestId) => alreadyLogged(db, userId, requestId).pipe(Effect.orDie),
+      timeZone: (userId) => zoneOf(db, userId).pipe(Effect.orDie),
       recent,
       find,
       photoKey,
