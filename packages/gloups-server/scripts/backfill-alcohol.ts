@@ -12,9 +12,9 @@ import { eq } from 'drizzle-orm';
 import { meal, mealItem } from '../src/db/schema';
 import { Console, Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-import { agentConfig } from '../src/config';
+import { openCodeConfig } from '../src/config';
 import { z } from 'zod';
-import { AgentService } from '../src/ai/agent.service';
+import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
 
 const SYSTEM_PROMPT = `Tu donnes la quantité d'alcool pur d'une liste d'aliments et de boissons déjà mesurés, pour une application française de suivi nutritionnel.
 
@@ -31,8 +31,7 @@ const MAYBE_ALCOHOLIC =
   /(bi[eè]re|vin|rouge|blanc|ros[ée]|champagne|cr[ée]mant|cidre|whisky|vodka|rhum|gin|tequila|pastis|ricard|apero|ap[ée]ritif|cocktail|mojito|spritz|punch|liqueur|porto|martini|sangria|kir|calvados|cognac|armagnac|amaretto|baileys|alcool|IPA|lager|stout|pinte|shot|digestif|hydromel|sak[ée]|soju)/i;
 
 const main = Effect.fnUntraced(function* (db: Database) {
-  const config = yield* agentConfig;
-  const agent = yield* AgentService.make(config, db);
+  const agent = makeOpenCodeAgent(yield* openCodeConfig, db);
   const meals = yield* db.query.meal.findMany({
     where: { status: 'ANALYZED', NOT: { items: { alcoholG: { ne: 0 } } } },
     with: { items: { orderBy: { position: 'asc' } } },

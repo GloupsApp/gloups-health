@@ -15,7 +15,8 @@ import { Console, Data, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
 import { openCodeConfig } from '../src/config';
 import { totalsFromEstimation } from '@mioum/contracts';
-import { makeOpenCodeAgent, type OpenCodeAgent } from '../src/ai/opencode-agent';
+import type { Agent } from '../src/ai/agent';
+import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/logging/infrastructure/analysis/photo-prompt';
 import { IncrementalItemParser } from '../src/logging/infrastructure/analysis/item-stream';
 import { CIQUAL_TOOL, ground } from '../src/logging/infrastructure/analysis/ciqual';
@@ -38,7 +39,7 @@ interface PhotoCase {
   massG: number;
 }
 
-const scoreCase = Effect.fnUntraced(function* (agent: OpenCodeAgent, testCase: PhotoCase) {
+const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase) {
   const file = resolve(__dirname, 'photos', `${testCase.id}.png`);
   if (!existsSync(file))
     return yield* new PhotoEvalError({ message: `${testCase.id}: photo missing, run eval:photos first` });

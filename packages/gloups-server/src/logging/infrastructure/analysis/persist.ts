@@ -21,12 +21,6 @@ export interface PersistInput {
 }
 
 /**
- * A model outside the first choice is less accurate at the same stated
- * confidence, so its range never narrows below this.
- */
-const FALLBACK_UNCERTAINTY = 0.25;
-
-/**
  * The meal this send already made, if it made one. A lost answer is the one
  * failure a phone cannot tell from a refusal, so it sends again.
  */
@@ -50,8 +44,7 @@ export const persistEstimation = Effect.fn('persistEstimation')(function* (
   const already = yield* alreadyLogged(db, input.userId, input.requestId);
   if (already !== null) return { meal: already, photoStored: false };
 
-  const fallback = input.model !== undefined && input.model !== null && input.model.includes('haiku');
-  const totals = totalsFromEstimation(input.estimation, fallback ? FALLBACK_UNCERTAINTY : 0);
+  const totals = totalsFromEstimation(input.estimation);
   const mealType = input.estimation.notFood
     ? mealTypeAt(input.eatenAt, yield* zoneOf(db, input.userId))
     : input.estimation.mealType;

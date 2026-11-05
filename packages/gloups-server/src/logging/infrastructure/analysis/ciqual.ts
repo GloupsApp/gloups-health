@@ -3,7 +3,7 @@ import ciqual from '../../../../data/ciqual.json';
 import { z } from 'zod';
 import { COUNTED_CONFIDENCE, type Estimation, type EstimationItem } from '@mioum/contracts';
 import type { PhotoEstimation, PhotoEstimationItem } from './schema';
-import { defineAgentTool } from '../../../ai/agent.service';
+import { defineAgentTool } from '../../../ai/agent';
 
 /**
  * The ANSES Ciqual table, per hundred grams. The model says what is on the

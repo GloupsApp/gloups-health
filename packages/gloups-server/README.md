@@ -20,6 +20,29 @@ bun run --filter @mioum/api start:dev
 
 Request `http://localhost:3000/health` to check that the server responds.
 
+## Model provider
+
+The API calls DeepSeek V4.1 Flash through [OpenCode Go](https://opencode.ai/docs/go/)
+for every model feature. This is the MVP choice and is expected to change. If it
+does, update the privacy page in [`src/privacy.routes.ts`](src/privacy.routes.ts).
+
+Set `OPENCODE_API_KEY` to enable the model. Without it, model features are
+unavailable.
+
+OpenCode Go has limits that the API inherits:
+
+- Usage is capped per model in monthly dollars, with 5-hour (20%) and weekly (50%)
+  allowances inside the cap. The Go plan's cap for this model is $100 a month.
+- At the cap, requests stop. The API answers `ai_rate_limited` until the allowance
+  resets. Enabling Extra Usage in OpenCode falls back to the account's balance.
+- Go is designed for coding agents, and OpenCode monitors traffic for abuse.
+- Go and Go Plus are for a single-member workspace.
+
+Calls send a `gloups-api/1.0` user agent and a session ID per conversation, because
+Go refuses a call without `x-opencode-session`. They do not send `response_format`,
+because one of Go's upstreams refuses it at random, so answers are validated after
+they arrive. An answer that is not usable JSON is retried once.
+
 ## Find Effect source and examples
 
 Use the API's existing code for Gloups conventions. Start with

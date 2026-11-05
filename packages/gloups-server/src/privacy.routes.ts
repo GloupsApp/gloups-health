@@ -32,7 +32,7 @@ const PAGE = `<!doctype html>
 </head>
 <body>
 <h1>Mioum, et tes données</h1>
-<p class="date">Dernière mise à jour: 12 septembre 2026</p>
+<p class="date">Dernière mise à jour: 5 novembre 2026</p>
 
 <p>Mioum est une application de suivi alimentaire éditée par un particulier. Elle
 n'a ni compte, ni email, ni mot de passe: ton téléphone est identifié par un
@@ -58,9 +58,11 @@ utilisée à des fins publicitaires, jamais.</p>
 
 <h2>Qui d'autre y touche</h2>
 <ul>
-  <li><strong>Anthropic</strong>, pour l'estimation: la photo ou la phrase de ton
-  repas est envoyée au modèle Claude, qui nomme les aliments et leurs quantités.
-  Elle n'est pas utilisée pour entraîner le modèle.</li>
+  <li><strong>OpenCode</strong> et <strong>DeepSeek</strong>, pour l'estimation et
+  le coach: la photo ou la phrase de ton repas, ou ta question au coach, passe par
+  le service OpenCode Go jusqu'au modèle DeepSeek V4.1 Flash, qui nomme les
+  aliments et leurs quantités. Elle n'est pas utilisée pour entraîner le modèle.
+  Ce choix peut évoluer: si le prestataire change, cette page change avec lui.</li>
   <li><strong>ANSES/CIQUAL</strong> et <strong>Open Food Facts</strong>, d'où
   viennent les valeurs nutritionnelles. Ce sont des bases publiques consultées
   côté serveur: rien de personnel ne leur est envoyé.</li>

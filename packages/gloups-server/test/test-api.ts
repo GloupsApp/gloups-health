@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Agent } from '../src/ai/agent.service';
+import type { Agent } from '../src/ai/agent';
 import { startApi } from '../src/app';
 import { ConfigProvider } from 'effect';
 

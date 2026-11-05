@@ -22,64 +22,21 @@ export class AiAnswerError extends Data.TaggedError('AiAnswerError')<{
 
 export type AgentError = AiProviderError | AiUnavailableException;
 
-interface AnthropicLikeError {
-  status?: number;
-  message?: string;
-  headers?: Record<string, string> | Headers;
-  error?: { error?: { type?: string; message?: string } };
-}
-
 /**
- * Everything the API said about a refusal, in one line. Logging only our own
- * conclusion left "saturated" unexplained: which limit, for how long, and
- * whether it was a limit at all.
+ * What a provider refusal means to the person waiting. OpenCode Go's monthly
+ * cap arrives as a rate limit or a spent quota, so it reads as ai_rate_limited.
  */
-export function describeAiError(error: unknown): string {
-  const candidate = (error ?? {}) as AnthropicLikeError;
-  const headers = candidate.headers;
-  const read = (name: string): string | undefined =>
-    headers instanceof Headers ? (headers.get(name) ?? undefined) : headers?.[name];
-
-  const parts = [`status=${candidate.status ?? '?'}`, `type=${candidate.error?.error?.type ?? '?'}`];
-
-  for (const name of [
-    'retry-after',
-    'anthropic-ratelimit-requests-remaining',
-    'anthropic-ratelimit-input-tokens-remaining',
-    'anthropic-ratelimit-output-tokens-remaining',
-    'anthropic-ratelimit-unified-reset',
-    'anthropic-ratelimit-unified-status',
-  ]) {
-    const value = read(name);
-    if (value !== undefined) parts.push(`${name}=${value}`);
+export function translateAiError(reason: string, cause: unknown): AgentError {
+  switch (reason) {
+    case 'RateLimitError':
+    case 'QuotaExhaustedError':
+      return new AiUnavailableException('ai_rate_limited');
+    case 'AuthenticationError':
+      return new AiUnavailableException('ai_credential_invalid');
+    case 'InternalProviderError':
+    case 'NetworkError':
+      return new AiUnavailableException('ai_overloaded');
+    default:
+      return new AiProviderError({ cause, message: 'OpenCode call failed' });
   }
-
-  const message = candidate.error?.error?.message ?? candidate.message;
-  if (message !== undefined) parts.push(`message=${message.slice(0, 200)}`);
-
-  return parts.join(' ');
-}
-
-export function translateAiError(error: unknown): Error {
-  const candidate = (error ?? {}) as AnthropicLikeError;
-  const type = candidate.error?.error?.type;
-
-  if (type === 'rate_limit_error' || candidate.status === 429) {
-    return new AiUnavailableException('ai_rate_limited');
-  }
-  // permission_error covers a credential the organisation is not allowed to use,
-  // which is a configuration problem rather than a transient one.
-  if (
-    type === 'authentication_error' ||
-    type === 'permission_error' ||
-    candidate.status === 401 ||
-    candidate.status === 403
-  ) {
-    return new AiUnavailableException('ai_credential_invalid');
-  }
-  if (type === 'overloaded_error' || candidate.status === 529) {
-    return new AiUnavailableException('ai_overloaded');
-  }
-
-  return error instanceof Error ? error : new Error(String(error));
 }

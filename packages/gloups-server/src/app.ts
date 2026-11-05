@@ -1,7 +1,8 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { ConfigProvider, Effect, Layer, ManagedRuntime, Scope } from 'effect';
 import { HttpRouter, HttpServer } from 'effect/http';
-import { AgentService, type Agent } from './ai/agent.service';
+import type { Agent } from './ai/agent';
+import { makeOpenCodeAgent } from './ai/opencode-agent';
 import { Auth } from './account/application/auth';
 import { Billing } from './account/application/billing';
 import { Profiles } from './account/application/profiles';
@@ -84,7 +85,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
         Effect.gen(function* () {
           const db = yield* Database;
           const producerScope = yield* Scope.Scope;
-          const agent = options.agent ?? (yield* AgentService.make(config.agent, db));
+          const agent = options.agent ?? makeOpenCodeAgent(config.agent, db);
           const photoStorage = new PhotoStorageService(config.photoDirectory);
           const account = yield* Effect.all({
             auth: Effect.service(Auth),
