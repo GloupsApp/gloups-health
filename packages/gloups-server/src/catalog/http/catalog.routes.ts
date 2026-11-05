@@ -42,6 +42,8 @@ export function catalogRoutes(
             'content-encoding': 'gzip',
             'content-length': String(manifest.bytes),
             'cache-control': 'private, max-age=3600',
+            // Bun would otherwise name the file on disk here.
+            'content-disposition': 'inline',
           });
         }),
       )
