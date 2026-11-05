@@ -45,9 +45,9 @@ const line = (id: string, extra: Partial<StoredLine> = {}): StoredLine => ({
 const stored = (items: StoredLine[], extra: Partial<StoredMeal> = {}): StoredMeal => ({
   id: 'meal-1',
   eatenAt: now,
-  mealType: 'LUNCH',
-  source: 'PHOTO',
-  status: 'ANALYZED',
+  mealType: 'lunch',
+  source: 'photo',
+  status: 'analyzed',
   title: 'Déjeuner',
   totalKcal: 400,
   kcalLow: 300,

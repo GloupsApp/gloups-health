@@ -27,9 +27,9 @@ describe('account export and recovery', () => {
       {
         userId,
         eatenAt: new Date('2026-10-01T12:30:00.000Z'),
-        mealType: 'LUNCH',
-        source: 'TEXT',
-        status: 'ANALYZED',
+        mealType: 'lunch',
+        source: 'text',
+        status: 'analyzed',
         title,
         totalKcal: 520,
         proteinG: 30,
@@ -80,12 +80,12 @@ describe('account export and recovery', () => {
       await Effect.runPromise(
         db.insert(tables.profile).values({
           userId: alice.userId,
-          sex: 'FEMALE',
+          sex: 'female',
           birthYear: 1990,
           heightCm: 165,
           weightKg: 64,
-          activityLevel: 'LIGHT',
-          goal: 'LOSE',
+          activityLevel: 'light',
+          goal: 'lose',
           rateKgPerWeek: 0.3,
           timeZone: 'Europe/Paris',
         }),
@@ -106,7 +106,7 @@ describe('account export and recovery', () => {
         db.insert(tables.plannedMeal).values({
           userId: alice.userId,
           date: new Date('2026-10-12'),
-          mealType: 'DINNER',
+          mealType: 'dinner',
           title: 'Soupe',
           totalKcal: 350,
         }),
@@ -114,7 +114,7 @@ describe('account export and recovery', () => {
       await Effect.runPromise(
         db
           .insert(tables.favorite)
-          .values({ userId: alice.userId, kind: 'FOOD', title: 'Pomme', items: [], totalKcal: 80 }),
+          .values({ userId: alice.userId, kind: 'food', title: 'Pomme', items: [], totalKcal: 80 }),
       );
 
       const response = await request(app.url).get('/me/export').set(as(alice.accessToken)).expect(200);

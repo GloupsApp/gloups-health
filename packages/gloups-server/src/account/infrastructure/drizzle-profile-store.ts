@@ -26,7 +26,7 @@ export const profileStoreLayer = Layer.effect(
 
             yield* tx
               .insert(weightEntry)
-              .values({ userId, measuredAt: weighedOn, kg: data.weightKg, source: 'MANUAL' })
+              .values({ userId, measuredAt: weighedOn, kg: data.weightKg, source: 'manual' })
               .onConflictDoUpdate({
                 target: [weightEntry.userId, weightEntry.measuredAt],
                 set: { kg: data.weightKg },

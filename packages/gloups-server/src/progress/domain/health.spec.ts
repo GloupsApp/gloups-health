@@ -10,7 +10,7 @@ describe('weightsToWrite', () => {
   });
 
   it('never overrules a reading the person typed or put right', () => {
-    const stored = [{ measuredAt: at(8), kg: 79, source: 'MANUAL' as const }];
+    const stored = [{ measuredAt: at(8), kg: 79, source: 'manual' as const }];
 
     expect(weightsToWrite([reading(8, 80)], stored, [])).toEqual({ writes: [], skipped: 1 });
   });
@@ -20,13 +20,13 @@ describe('weightsToWrite', () => {
   });
 
   it('updates a synced reading that changed', () => {
-    const stored = [{ measuredAt: at(8), kg: 79, source: 'HEALTH' as const }];
+    const stored = [{ measuredAt: at(8), kg: 79, source: 'health' as const }];
 
     expect(weightsToWrite([reading(8, 80)], stored, []).writes).toEqual([reading(8, 80)]);
   });
 
   it('writes nothing for a synced reading that did not change, without counting it skipped', () => {
-    const stored = [{ measuredAt: at(8), kg: 80, source: 'HEALTH' as const }];
+    const stored = [{ measuredAt: at(8), kg: 80, source: 'health' as const }];
 
     expect(weightsToWrite([reading(8, 80)], stored, [])).toEqual({ writes: [], skipped: 0 });
   });

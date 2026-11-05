@@ -1,13 +1,4 @@
-import {
-  dayKey,
-  dayWindow,
-  leverWeek,
-  mondayOf,
-  type DayPoint,
-  type Lever,
-  type LeverKind,
-  type Progress,
-} from '@gloups/contracts';
+import { dayKey, dayWindow, leverWeek, mondayOf, type DayPoint, type Lever, type LeverKind, type Progress, type Goal, type MealType } from '@gloups/contracts';
 
 const DAY_MS = 86_400_000;
 /**
@@ -27,17 +18,17 @@ export interface CoachMeal {
   undone?: boolean;
 }
 
-export const MOMENT_LABEL: Record<string, string> = {
+export const MOMENT_LABEL: Record<MealType, string> = {
   breakfast: 'petit-déjeuner',
   lunch: 'déjeuner',
   dinner: 'dîner',
   snack: 'collation',
 };
 
-export const GOAL_LABEL: Record<string, string> = {
-  LOSE: 'perdre du poids',
-  MAINTAIN: 'maintenir son poids',
-  GAIN: 'prendre du muscle',
+export const GOAL_LABEL: Record<Goal, string> = {
+  lose: 'perdre du poids',
+  maintain: 'maintenir son poids',
+  gain: 'prendre du muscle',
 };
 
 export /** How each lever reads as a rule the model can quote back. */

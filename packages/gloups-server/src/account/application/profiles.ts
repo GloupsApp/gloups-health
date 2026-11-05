@@ -78,7 +78,7 @@ export class Profiles extends Context.Service<
       const tier = Effect.fn('Profiles.tier')(function* (userId: UserId) {
         const found = yield* store.tier(userId);
         if (found === undefined) return yield* new AccountGone();
-        return found === 'PAID' ? ('paid' as const) : ('free' as const);
+        return found === 'paid' ? ('paid' as const) : ('free' as const);
       });
 
       const kitchen = Effect.fn('Profiles.kitchen')(function* (userId: UserId) {

@@ -381,7 +381,7 @@ describe('coach', () => {
       const turn = read((await theirAsk('enlève le sucre').expect(200)).text);
       expect(turn.done?.meals).toEqual([]);
       expect(claude.results[0]).toContain("Plus d'analyse gratuite");
-      await Effect.runPromise(db.update(tables.user).set({ tier: 'PAID' }).where(eq(tables.user.id, theirId)));
+      await Effect.runPromise(db.update(tables.user).set({ tier: 'paid' }).where(eq(tables.user.id, theirId)));
     });
 
     it('puts right the meal it is pointed at rather than the last one', async () => {

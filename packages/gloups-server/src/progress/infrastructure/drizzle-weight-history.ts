@@ -30,7 +30,7 @@ export const weightHistoryLayer = Layer.effect(
             date: new Date(`${day.date}T00:00:00.000Z`),
             activeKcal: day.activeKcal,
             steps: day.steps,
-            source: 'HEALTH',
+            source: 'health',
           })),
         )
         .onConflictDoUpdate({
@@ -38,7 +38,7 @@ export const weightHistoryLayer = Layer.effect(
           set: {
             activeKcal: sql`excluded.${sql.identifier(activityDay.activeKcal.name)}`,
             steps: sql`excluded.${sql.identifier(activityDay.steps.name)}`,
-            source: 'HEALTH',
+            source: 'health',
           },
         })
         .pipe(Effect.asVoid, Effect.orDie);
@@ -70,7 +70,7 @@ export const weightHistoryLayer = Layer.effect(
           readings.map((reading): typeof weightEntry.$inferInsert => ({
             userId,
             ...reading,
-            source: 'HEALTH',
+            source: 'health',
           })),
         )
         .onConflictDoUpdate({
@@ -82,10 +82,10 @@ export const weightHistoryLayer = Layer.effect(
     const saveManual = (userId: UserId, kg: number, measuredAt: Date) =>
       db
         .insert(weightEntry)
-        .values({ userId, measuredAt, kg, source: 'MANUAL' })
+        .values({ userId, measuredAt, kg, source: 'manual' })
         .onConflictDoUpdate({
           target: [weightEntry.userId, weightEntry.measuredAt],
-          set: { kg, source: 'MANUAL' },
+          set: { kg, source: 'manual' },
         })
         .pipe(Effect.asVoid, Effect.orDie);
 
@@ -100,7 +100,7 @@ export const weightHistoryLayer = Layer.effect(
     const edit = (userId: UserId, id: WeightEntryId, kg: number) =>
       db
         .update(weightEntry)
-        .set({ kg, source: 'MANUAL' })
+        .set({ kg, source: 'manual' })
         .where(and(eq(weightEntry.userId, userId), eq(weightEntry.id, id)))
         .returning(weighInColumns)
         .pipe(

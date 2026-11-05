@@ -37,7 +37,7 @@ function toDomain(row: Row): PlannedMeal {
   return {
     id: row.id,
     date: row.date.toISOString().slice(0, 10),
-    mealType: row.mealType.toLowerCase() as MealType,
+    mealType: row.mealType as MealType,
     title: row.title,
     totalKcal: row.totalKcal,
     proteinG: row.proteinG,
@@ -90,7 +90,7 @@ export const plannedMealsLayer = Layer.effect(
         const key = {
           userId,
           date: dateColumn(slot.date),
-          mealType: slot.mealType.toUpperCase() as Uppercase<MealType>,
+          mealType: slot.mealType,
         };
         const previous = db
           .select({ id: plannedMeal.id })

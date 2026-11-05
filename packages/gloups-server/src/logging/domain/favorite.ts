@@ -18,7 +18,7 @@ export interface PinnableMeal {
 }
 
 export interface NewFavorite {
-  readonly kind: 'MEAL' | 'FOOD';
+  readonly kind: 'meal' | 'food';
   readonly title: string;
   readonly items: FavoriteLine[];
   readonly totalKcal: number;
@@ -57,7 +57,7 @@ export function snapshot(meal: PinnableMeal, itemId: string | undefined): NewFav
 
   const items = lines.map(toLine);
   return {
-    kind: itemId === undefined ? 'MEAL' : 'FOOD',
+    kind: itemId === undefined ? 'meal' : 'food',
     title: itemId === undefined ? meal.title : items[0].name,
     items,
     totalKcal: totalKcal(items),

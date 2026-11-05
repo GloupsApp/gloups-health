@@ -41,7 +41,7 @@ export const personalContext = Effect.fn('personalContext')(function* (
       }),
 
       db.query.meal.findMany({
-        where: { userId, status: 'ANALYZED' },
+        where: { userId, status: 'analyzed' },
         orderBy: { eatenAt: 'desc' },
         limit: LOOKBACK_MEALS,
         columns: { title: true },

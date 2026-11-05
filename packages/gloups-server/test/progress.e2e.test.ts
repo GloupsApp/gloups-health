@@ -33,12 +33,12 @@ describe('progress', () => {
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId,
-        sex: 'MALE',
+        sex: 'male',
         birthYear: 1992,
         heightCm: 180,
         weightKg: 75,
-        activityLevel: 'MODERATE',
-        goal: 'LOSE',
+        activityLevel: 'moderate',
+        goal: 'lose',
         rateKgPerWeek: 0.5,
       }),
     );
@@ -54,9 +54,9 @@ describe('progress', () => {
         db.insert(tables.meal).values({
           userId,
           eatenAt: new Date(`${dayOffset(offset)}T12:00:00.000Z`),
-          mealType: 'LUNCH',
-          source: 'TEXT',
-          status: 'ANALYZED',
+          mealType: 'lunch',
+          source: 'text',
+          status: 'analyzed',
           title: 'Repas',
           totalKcal: kcal,
           kcalLow: kcal - 100,
@@ -75,7 +75,7 @@ describe('progress', () => {
           userId,
           measuredAt: new Date(`${dayOffset(offset)}T07:00:00.000Z`),
           kg: 76 - (14 - offset) * 0.06,
-          source: 'HEALTH',
+          source: 'health',
         }),
       );
     }
@@ -99,18 +99,18 @@ describe('progress', () => {
   const weighed = async (
     installationId: string,
     kgs: number[],
-    profile: { goal?: 'LOSE' | 'GAIN' | 'MAINTAIN'; targetWeightKg?: number } = {},
+    profile: { goal?: 'lose' | 'gain' | 'maintain'; targetWeightKg?: number } = {},
   ) => {
     const signIn = await request(app.url).post('/auth/anonymous').send({ installationId });
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId: signIn.body.userId,
-        sex: 'FEMALE',
+        sex: 'female',
         birthYear: 1990,
         heightCm: 168,
         weightKg: kgs.at(-1) ?? 70,
-        activityLevel: 'LIGHT',
-        goal: profile.goal ?? 'LOSE',
+        activityLevel: 'light',
+        goal: profile.goal ?? 'lose',
         rateKgPerWeek: 0.5,
         targetWeightKg: profile.targetWeightKg ?? 64,
       }),
@@ -121,7 +121,7 @@ describe('progress', () => {
           userId: signIn.body.userId,
           measuredAt: new Date(`${dayOffset(kgs.length - 1 - index)}T07:00:00.000Z`),
           kg,
-          source: 'HEALTH',
+          source: 'health',
         }),
       );
     }
@@ -174,7 +174,7 @@ describe('progress', () => {
       db.insert(tables.portionFix).values(
         Array.from({ length: 10 }, (_, at) => ({
           userId,
-          source: 'PHOTO' as const,
+          source: 'photo' as const,
           name: 'Riz',
           unit: 'g',
           saidQuantity: 180,
@@ -196,9 +196,9 @@ describe('progress', () => {
       db.insert(tables.meal).values({
         userId,
         eatenAt: new Date(`${date}T12:00:00.000Z`),
-        mealType: 'LUNCH',
-        source: 'TEXT',
-        status: 'ANALYZED',
+        mealType: 'lunch',
+        source: 'text',
+        status: 'analyzed',
         title: 'Salade',
         totalKcal: 600,
         kcalLow: 550,
@@ -289,7 +289,7 @@ describe('progress', () => {
   });
 
   it('has no road to draw in maintenance', async () => {
-    const token = await weighed('test-progress-keep', [70, 70.2, 69.9], { goal: 'MAINTAIN' });
+    const token = await weighed('test-progress-keep', [70, 70.2, 69.9], { goal: 'maintain' });
     const response = await read(token);
 
     expect(response.body.noProjection).toBe('maintain');
@@ -327,9 +327,9 @@ describe('progress', () => {
         db.insert(tables.meal).values({
           userId: user.id,
           eatenAt: at,
-          mealType: 'LUNCH',
-          source: 'TEXT',
-          status: 'ANALYZED',
+          mealType: 'lunch',
+          source: 'text',
+          status: 'analyzed',
           title: 'Repas',
           totalKcal: 1200,
           kcalLow: 1100,

@@ -238,15 +238,15 @@ describe('analysis', () => {
 
   it('hands the model what this person already eats when the words match', async () => {
     // The quota tests above spent this account's free analyses.
-    await Effect.runPromise(db.update(tables.user).set({ tier: 'PAID' }).where(eq(tables.user.id, userId)));
+    await Effect.runPromise(db.update(tables.user).set({ tier: 'paid' }).where(eq(tables.user.id, userId)));
     await insertMealFixture(
       db,
       {
         userId,
         eatenAt: new Date('2026-09-08T07:30:00.000Z'),
-        mealType: 'BREAKFAST',
-        source: 'TEXT',
-        status: 'ANALYZED',
+        mealType: 'breakfast',
+        source: 'text',
+        status: 'analyzed',
         title: 'Chocolat chaud au lait demi-écrémé',
         totalKcal: 188,
         kcalLow: 188,

@@ -16,12 +16,12 @@ const account: ReviewAccount = {
   budgetAdjustKcal: 0,
 };
 const profile: ReviewProfile = {
-  sex: 'FEMALE',
+  sex: 'female',
   weightKg: 75,
   heightCm: 168,
   birthYear: 1990,
-  activityLevel: 'LIGHT',
-  goal: 'LOSE',
+  activityLevel: 'light',
+  goal: 'lose',
   rateKgPerWeek: 0.25,
   timeZone: 'Europe/Paris',
   skippedMoments: [],
@@ -33,7 +33,7 @@ function weeks(kcalPerDay: number, kgPerWeek: number, hungry = 0): ReviewWindow 
   return {
     weights: [...days].reverse().map((measuredAt, index) => ({ measuredAt, kg: 75 + (kgPerWeek * index) / 7 })),
     meals: days.flatMap((eatenAt) =>
-      (['BREAKFAST', 'LUNCH', 'DINNER'] as const).map((mealType) => ({
+      (['breakfast', 'lunch', 'dinner'] as const).map((mealType) => ({
         eatenAt,
         mealType,
         totalKcal: kcalPerDay / 3,
@@ -154,8 +154,8 @@ describe('reviewBudget', () => {
 
   it('counts a skipped moment as covered, not as a gap in the logging', () => {
     const window = weeks(2400, 0.75);
-    const noBreakfast = { ...window, meals: window.meals.filter(({ mealType }) => mealType !== 'BREAKFAST') };
+    const noBreakfast = { ...window, meals: window.meals.filter(({ mealType }) => mealType !== 'breakfast') };
 
-    expect(review(noBreakfast, { ...profile, skippedMoments: ['BREAKFAST'] }).verdict).toBeDefined();
+    expect(review(noBreakfast, { ...profile, skippedMoments: ['breakfast'] }).verdict).toBeDefined();
   });
 });

@@ -26,9 +26,9 @@ describe('meal history', () => {
         db.insert(tables.meal).values({
           userId,
           eatenAt: new Date(Date.UTC(2026, 7, 20 - day, 12, 0, 0)),
-          mealType: 'LUNCH',
-          source: 'TEXT',
-          status: 'ANALYZED',
+          mealType: 'lunch',
+          source: 'text',
+          status: 'analyzed',
           title: `Repas ${day}`,
           totalKcal: 500 + day,
           kcalLow: 450,
@@ -43,9 +43,9 @@ describe('meal history', () => {
       db.insert(tables.meal).values({
         userId,
         eatenAt: new Date(Date.UTC(2026, 7, 21, 12, 0, 0)),
-        mealType: 'LUNCH',
-        source: 'PHOTO',
-        status: 'PENDING',
+        mealType: 'lunch',
+        source: 'photo',
+        status: 'pending',
         title: 'Photo en attente',
       }),
     );

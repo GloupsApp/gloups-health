@@ -33,7 +33,7 @@ async function main(db: Database): Promise<void> {
 
     console.log(`\n${user.installationId}: ${fixes.length} rectifications`);
 
-    for (const source of ['PHOTO', 'TEXT', 'VOICE', 'BARCODE', 'MANUAL'] as const) {
+    for (const source of ['photo', 'text', 'voice', 'barcode', 'manual'] as const) {
       const group = resized.filter((fix) => fix.source === source);
       if (group.length === 0) continue;
 

@@ -73,7 +73,7 @@ export function hungerValue(level: HungerLevel): number {
 
 function bodyOf(profile: { sex: string; birthYear: number; heightCm: number; weightKg: number }, now: Date) {
   return {
-    sex: profile.sex.toLowerCase() as Sex,
+    sex: profile.sex as Sex,
     ageYears: ageFromBirthYear(profile.birthYear, now),
     heightCm: profile.heightCm,
     weightKg: profile.weightKg,
@@ -113,10 +113,10 @@ export function daySummary(input: DayInput): DaySummary {
             'measured' | 'estimated',
         }
       : computeDayObjective({
-          sex: profile.sex.toLowerCase() as Sex,
+          sex: profile.sex as Sex,
           basalMetabolicRate: computeBasalMetabolicRate(bodyOf({ ...profile, weightKg }, now)),
-          activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
-          goal: profile.goal.toLowerCase() as Goal,
+          activityLevel: profile.activityLevel as ActivityLevel,
+          goal: profile.goal as Goal,
           rateKgPerWeek: profile.rateKgPerWeek,
           adjustKcal: adjust,
           measuredKcal: activity?.activeKcal ?? null,
@@ -139,7 +139,7 @@ export function daySummary(input: DayInput): DaySummary {
     adjustKcal: objective.adjustKcal,
     adjustment: input.adjustment,
     hunger: hungerRow === undefined ? null : LEVELS[hungerRow.level],
-    fasted: fasted.map((one) => one.toLowerCase() as MealType),
+    fasted: fasted.map((one) => one as MealType),
     // Asked in the evening, when the day can be judged and the phone is in
     // hand anyway. Never twice, never on a day already answered for.
     asksHunger: today && hungerRow === undefined && localHour(now, timeZone) >= EVENING_HOUR,
@@ -195,10 +195,10 @@ export function dayObjectives(
       const weightKg =
         end >= now ? profile.weightKg : (weightAt(weights, end) ?? weights[0]?.kg ?? profile.weightKg);
       const objective = computeDayObjective({
-        sex: profile.sex.toLowerCase() as Sex,
+        sex: profile.sex as Sex,
         basalMetabolicRate: computeBasalMetabolicRate(bodyOf({ ...profile, weightKg }, now)),
-        activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
-        goal: profile.goal.toLowerCase() as Goal,
+        activityLevel: profile.activityLevel as ActivityLevel,
+        goal: profile.goal as Goal,
         rateKgPerWeek: profile.rateKgPerWeek,
         adjustKcal: adjustAt(adjustments, end, profile.budgetAdjustKcal),
         measuredKcal: byDate.get(date) ?? null,

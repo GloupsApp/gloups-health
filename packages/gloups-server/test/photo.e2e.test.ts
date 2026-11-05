@@ -179,7 +179,7 @@ describe('photo analysis', () => {
     expect(stored.photos[0].key).toMatch(/\.jpg$/);
     // And every line it read knows which shot it came from.
     expect(stored.items.every((item) => item.photoId === stored.photos[0].id)).toBe(true);
-    expect(stored.source).toBe('PHOTO');
+    expect(stored.source).toBe('photo');
     expect(done).toMatchObject({ meal: { hasPhoto: true } });
 
     const photo = await request(app.url)
@@ -193,7 +193,7 @@ describe('photo analysis', () => {
     const meal = await Effect.runPromise(
       Effect.map(
         db.query.meal.findFirst({
-          where: { source: 'PHOTO', user: { installationId: 'test-photo-1' } },
+          where: { source: 'photo', user: { installationId: 'test-photo-1' } },
           with: { photos: true },
         }),
         requireRow,

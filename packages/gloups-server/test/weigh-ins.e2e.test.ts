@@ -39,12 +39,12 @@ describe('weigh-ins', () => {
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId: alice.userId,
-        sex: 'FEMALE',
+        sex: 'female',
         birthYear: 1990,
         heightCm: 168,
         weightKg: 70,
-        activityLevel: 'LIGHT',
-        goal: 'LOSE',
+        activityLevel: 'light',
+        goal: 'lose',
         rateKgPerWeek: 0.5,
       }),
     );

@@ -107,12 +107,12 @@ describe('batch cooking', () => {
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId,
-        sex: 'FEMALE',
+        sex: 'female',
         birthYear: 1990,
         heightCm: 168,
         weightKg: 68,
-        activityLevel: 'LIGHT',
-        goal: 'LOSE',
+        activityLevel: 'light',
+        goal: 'lose',
         rateKgPerWeek: 0.4,
       }),
     );

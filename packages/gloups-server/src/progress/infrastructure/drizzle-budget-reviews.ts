@@ -103,7 +103,7 @@ export const budgetReviewsLayer = Layer.effect(
             columns: { measuredAt: true, kg: true },
           }),
           db.query.meal.findMany({
-            where: { userId, status: 'ANALYZED', eatenAt: { gte: since } },
+            where: { userId, status: 'analyzed', eatenAt: { gte: since } },
             columns: { eatenAt: true, mealType: true, totalKcal: true },
           }),
           db.query.hungerDay.findMany({

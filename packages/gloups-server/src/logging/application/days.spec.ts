@@ -9,12 +9,12 @@ import { Days } from './days';
 const user = UserId.make('user-1');
 const now = new Date(Date.UTC(2026, 8, 16, 21));
 const profile: DayProfile = {
-  sex: 'FEMALE',
+  sex: 'female',
   birthYear: 1990,
   heightCm: 168,
   weightKg: 75,
-  activityLevel: 'LIGHT',
-  goal: 'LOSE',
+  activityLevel: 'light',
+  goal: 'lose',
   rateKgPerWeek: 0.25,
   targetWeightKg: 70,
   timeZone: 'Europe/Paris',

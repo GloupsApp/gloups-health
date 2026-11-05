@@ -16,143 +16,143 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
-export const tier = pgEnum('Tier', ['FREE', 'PAID']);
-export const sex = pgEnum('Sex', ['MALE', 'FEMALE']);
-export const activityLevel = pgEnum('ActivityLevel', ['SEDENTARY', 'LIGHT', 'MODERATE', 'ACTIVE', 'ATHLETE']);
-export const goal = pgEnum('Goal', ['LOSE', 'MAINTAIN', 'GAIN']);
-export const mealType = pgEnum('MealType', ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK']);
-export const mealSource = pgEnum('MealSource', ['PHOTO', 'VOICE', 'TEXT', 'BARCODE', 'MANUAL']);
-export const mealStatus = pgEnum('MealStatus', ['PENDING', 'ANALYZED', 'FAILED']);
-export const dataSource = pgEnum('DataSource', ['MANUAL', 'HEALTH']);
-export const favoriteKind = pgEnum('FavoriteKind', ['MEAL', 'FOOD']);
+export const tier = pgEnum('tier', ['free', 'paid']);
+export const sex = pgEnum('sex', ['male', 'female']);
+export const activityLevel = pgEnum('activity_level', ['sedentary', 'light', 'moderate', 'active', 'athlete']);
+export const goal = pgEnum('goal', ['lose', 'maintain', 'gain']);
+export const mealType = pgEnum('meal_type', ['breakfast', 'lunch', 'dinner', 'snack']);
+export const mealSource = pgEnum('meal_source', ['photo', 'voice', 'text', 'barcode', 'manual']);
+export const mealStatus = pgEnum('meal_status', ['pending', 'analyzed', 'failed']);
+export const dataSource = pgEnum('data_source', ['manual', 'health']);
+export const favoriteKind = pgEnum('favorite_kind', ['meal', 'food']);
 
 export const activityDay = pgTable(
-  'ActivityDay',
+  'activity_day',
   {
-    userId: text().notNull(),
+    userId: text('user_id').notNull(),
     date: date({ mode: 'date' }).notNull(),
-    activeKcal: integer().default(0).notNull(),
+    activeKcal: integer('active_kcal').default(0).notNull(),
     steps: integer().default(0).notNull(),
-    source: dataSource().default('HEALTH').notNull(),
+    source: dataSource().default('health').notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.userId, table.date], name: 'ActivityDay_pkey' }),
+    primaryKey({ columns: [table.userId, table.date], name: 'activity_day_pkey' }),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'ActivityDay_userId_fkey',
+      name: 'activity_day_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
   ],
 );
 
-export const additive = pgTable('Additive', {
+export const additive = pgTable('additive', {
   code: text().primaryKey(),
   name: text().notNull(),
   risk: text().notNull(),
   adi: text(),
-  sourceUrl: text(),
-  fetchedAt: timestamp({ precision: 3 })
+  sourceUrl: text('source_url'),
+  fetchedAt: timestamp('fetched_at', { precision: 3 })
     .default(sql`CURRENT_TIMESTAMP`)
     .notNull(),
 });
 
 export const aiSpend = pgTable(
-  'AiSpend',
+  'ai_spend',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text(),
+    userId: text('user_id'),
     purpose: text().notNull(),
     model: text().notNull(),
-    costUsd: doublePrecision().notNull(),
-    inputTokens: integer().default(0).notNull(),
-    outputTokens: integer().default(0).notNull(),
-    cachedTokens: integer().default(0).notNull(),
-    durationMs: integer().default(0).notNull(),
-    createdAt: timestamp({ precision: 3 })
+    costUsd: doublePrecision('cost_usd').notNull(),
+    inputTokens: integer('input_tokens').default(0).notNull(),
+    outputTokens: integer('output_tokens').default(0).notNull(),
+    cachedTokens: integer('cached_tokens').default(0).notNull(),
+    durationMs: integer('duration_ms').default(0).notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
   },
   (table) => [
-    index('AiSpend_createdAt_idx').on(table.createdAt),
-    index('AiSpend_purpose_createdAt_idx').on(table.purpose, table.createdAt),
-    index('AiSpend_userId_createdAt_idx').on(table.userId, table.createdAt),
+    index('ai_spend_created_at_idx').on(table.createdAt),
+    index('ai_spend_purpose_created_at_idx').on(table.purpose, table.createdAt),
+    index('ai_spend_user_id_created_at_idx').on(table.userId, table.createdAt),
   ],
 );
 
-export const analysisCache = pgTable('AnalysisCache', {
+export const analysisCache = pgTable('analysis_cache', {
   hash: text().primaryKey(),
   result: jsonb().notNull(),
   model: text().notNull(),
   hits: integer().default(0).notNull(),
-  createdAt: timestamp({ precision: 3 })
+  createdAt: timestamp('created_at', { precision: 3 })
     .default(sql`CURRENT_TIMESTAMP`)
     .notNull(),
 });
 
 export const batchCook = pgTable(
-  'BatchCook',
+  'batch_cook',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
-    cookDate: date({ mode: 'date' }).notNull(),
+    userId: text('user_id').notNull(),
+    cookDate: date('cook_date', { mode: 'date' }).notNull(),
     minutes: integer().notNull(),
     plan: jsonb().notNull(),
     boxes: jsonb().notNull(),
     confirmed: boolean().default(false).notNull(),
-    createdAt: timestamp({ precision: 3 })
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     people: integer().default(1).notNull(),
     slots: jsonb().default([]).notNull(),
-    inBox: boolean().default(false).notNull(),
+    inBox: boolean('in_box').default(false).notNull(),
   },
   (table) => [
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'BatchCook_userId_fkey',
+      name: 'batch_cook_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('BatchCook_userId_cookDate_idx').on(table.userId, table.cookDate),
+    index('batch_cook_user_id_cook_date_idx').on(table.userId, table.cookDate),
   ],
 );
 
 export const budgetAdjustment = pgTable(
-  'BudgetAdjustment',
+  'budget_adjustment',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
-    createdAt: timestamp({ precision: 3 })
+    userId: text('user_id').notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
-    deltaKcal: integer().notNull(),
-    budgetKcal: integer().notNull(),
-    observedKgPerWeek: doublePrecision().notNull(),
-    askedKgPerWeek: doublePrecision().notNull(),
-    daysLogged: integer().notNull(),
-    weighIns: integer().notNull(),
-    acknowledgedAt: timestamp({ precision: 3 }),
-    undoneAt: timestamp({ precision: 3 }),
-    hungryDays: integer().default(0).notNull(),
+    deltaKcal: integer('delta_kcal').notNull(),
+    budgetKcal: integer('budget_kcal').notNull(),
+    observedKgPerWeek: doublePrecision('observed_kg_per_week').notNull(),
+    askedKgPerWeek: doublePrecision('asked_kg_per_week').notNull(),
+    daysLogged: integer('days_logged').notNull(),
+    weighIns: integer('weigh_ins').notNull(),
+    acknowledgedAt: timestamp('acknowledged_at', { precision: 3 }),
+    undoneAt: timestamp('undone_at', { precision: 3 }),
+    hungryDays: integer('hungry_days').default(0).notNull(),
     verdict: text().default('adjusted').notNull(),
   },
   (table) => [
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'BudgetAdjustment_userId_fkey',
+      name: 'budget_adjustment_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('BudgetAdjustment_userId_createdAt_idx').on(table.userId, table.createdAt),
+    index('budget_adjustment_user_id_created_at_idx').on(table.userId, table.createdAt),
   ],
 );
 
 export const catalogEntry = pgTable(
-  'CatalogEntry',
+  'catalog_entry',
   {
     barcode: text().primaryKey(),
     name: text().notNull(),
@@ -163,35 +163,35 @@ export const catalogEntry = pgTable(
     fat: doublePrecision(),
     fiber: doublePrecision(),
     sugars: doublePrecision(),
-    satFat: doublePrecision(),
+    satFat: doublePrecision('sat_fat'),
     salt: doublePrecision(),
     grade: text(),
     nova: integer(),
     additives: text(),
     allergens: text(),
     organic: boolean().default(false).notNull(),
-    servingG: doublePrecision(),
-    packageG: doublePrecision(),
-    imageUrl: text(),
+    servingG: doublePrecision('serving_g'),
+    packageG: doublePrecision('package_g'),
+    imageUrl: text('image_url'),
     scans: integer(),
-    canonicalId: text(),
+    canonicalId: text('canonical_id'),
   },
   (table) => [
-    index('CatalogEntry_canonicalId_idx').on(table.canonicalId),
-    index('CatalogEntry_name_trgm').using('gin', sql`lower(name) gin_trgm_ops`),
+    index('catalog_entry_canonical_id_idx').on(table.canonicalId),
+    index('catalog_entry_name_trgm').using('gin', sql`lower(name) gin_trgm_ops`),
   ],
 );
 
 export const coachLever = pgTable(
-  'CoachLever',
+  'coach_lever',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
-    weekOf: text().notNull(),
+    userId: text('user_id').notNull(),
+    weekOf: text('week_of').notNull(),
     title: text().notNull(),
     kind: text().notNull(),
     target: doublePrecision().notNull(),
-    createdAt: timestamp({ precision: 3 })
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
   },
@@ -199,22 +199,22 @@ export const coachLever = pgTable(
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'CoachLever_userId_fkey',
+      name: 'coach_lever_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    uniqueIndex('CoachLever_userId_weekOf_key').on(table.userId, table.weekOf),
+    uniqueIndex('coach_lever_user_id_week_of_key').on(table.userId, table.weekOf),
   ],
 );
 
 export const coachMessage = pgTable(
-  'CoachMessage',
+  'coach_message',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
+    userId: text('user_id').notNull(),
     role: text().notNull(),
     content: text().notNull(),
-    createdAt: timestamp({ precision: 3 })
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     meals: jsonb(),
@@ -224,22 +224,22 @@ export const coachMessage = pgTable(
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'CoachMessage_userId_fkey',
+      name: 'coach_message_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('CoachMessage_userId_createdAt_idx').on(table.userId, table.createdAt),
+    index('coach_message_user_id_created_at_idx').on(table.userId, table.createdAt),
   ],
 );
 
 export const correction = pgTable(
-  'Correction',
+  'correction',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
-    mealId: text(),
+    userId: text('user_id').notNull(),
+    mealId: text('meal_id'),
     text: text().notNull(),
-    createdAt: timestamp({ precision: 3 })
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
   },
@@ -247,22 +247,22 @@ export const correction = pgTable(
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'Correction_userId_fkey',
+      name: 'correction_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('Correction_userId_createdAt_idx').on(table.userId, table.createdAt),
+    index('correction_user_id_created_at_idx').on(table.userId, table.createdAt),
   ],
 );
 
 export const fastedMoment = pgTable(
-  'FastedMoment',
+  'fasted_moment',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
+    userId: text('user_id').notNull(),
     date: date({ mode: 'date' }).notNull(),
-    mealType: mealType().notNull(),
-    createdAt: timestamp({ precision: 3 })
+    mealType: mealType('meal_type').notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
   },
@@ -270,27 +270,27 @@ export const fastedMoment = pgTable(
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'FastedMoment_userId_fkey',
+      name: 'fasted_moment_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    uniqueIndex('FastedMoment_userId_date_mealType_key').on(table.userId, table.date, table.mealType),
+    uniqueIndex('fasted_moment_user_id_date_meal_type_key').on(table.userId, table.date, table.mealType),
   ],
 );
 
 export const favorite = pgTable(
-  'Favorite',
+  'favorite',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
+    userId: text('user_id').notNull(),
     kind: favoriteKind().notNull(),
     title: text().notNull(),
     items: jsonb().notNull(),
-    totalKcal: integer().notNull(),
-    sourceMealId: text(),
-    sourceItemId: text(),
+    totalKcal: integer('total_kcal').notNull(),
+    sourceMealId: text('source_meal_id'),
+    sourceItemId: text('source_item_id'),
     uses: integer().default(0).notNull(),
-    createdAt: timestamp({ precision: 3 })
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
   },
@@ -298,22 +298,22 @@ export const favorite = pgTable(
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'Favorite_userId_fkey',
+      name: 'favorite_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('Favorite_userId_kind_idx').on(table.userId, table.kind),
+    index('favorite_user_id_kind_idx').on(table.userId, table.kind),
   ],
 );
 
 export const hungerDay = pgTable(
-  'HungerDay',
+  'hunger_day',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
+    userId: text('user_id').notNull(),
     date: date({ mode: 'date' }).notNull(),
     level: integer().notNull(),
-    createdAt: timestamp({ precision: 3 })
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
   },
@@ -321,101 +321,101 @@ export const hungerDay = pgTable(
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'HungerDay_userId_fkey',
+      name: 'hunger_day_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    uniqueIndex('HungerDay_userId_date_key').on(table.userId, table.date),
+    uniqueIndex('hunger_day_user_id_date_key').on(table.userId, table.date),
   ],
 );
 
 export const meal = pgTable(
-  'Meal',
+  'meal',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
-    eatenAt: timestamp({ precision: 3 }).notNull(),
-    mealType: mealType().notNull(),
+    userId: text('user_id').notNull(),
+    eatenAt: timestamp('eaten_at', { precision: 3 }).notNull(),
+    mealType: mealType('meal_type').notNull(),
     source: mealSource().notNull(),
-    status: mealStatus().default('PENDING').notNull(),
+    status: mealStatus().default('pending').notNull(),
     title: text().notNull(),
-    totalKcal: integer().default(0).notNull(),
-    kcalLow: integer().default(0).notNull(),
-    kcalHigh: integer().default(0).notNull(),
-    proteinG: doublePrecision().default(0).notNull(),
-    carbG: doublePrecision().default(0).notNull(),
-    fatG: doublePrecision().default(0).notNull(),
-    createdAt: timestamp({ precision: 3 })
+    totalKcal: integer('total_kcal').default(0).notNull(),
+    kcalLow: integer('kcal_low').default(0).notNull(),
+    kcalHigh: integer('kcal_high').default(0).notNull(),
+    proteinG: doublePrecision('protein_g').default(0).notNull(),
+    carbG: doublePrecision('carb_g').default(0).notNull(),
+    fatG: doublePrecision('fat_g').default(0).notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
-    fiberG: doublePrecision().default(0).notNull(),
-    alcoholG: doublePrecision().default(0).notNull(),
+    fiberG: doublePrecision('fiber_g').default(0).notNull(),
+    alcoholG: doublePrecision('alcohol_g').default(0).notNull(),
     model: text(),
     scale: text(),
-    scaleFactor: doublePrecision().default(1).notNull(),
-    eatenShare: doublePrecision().default(1).notNull(),
-    requestId: text(),
+    scaleFactor: doublePrecision('scale_factor').default(1).notNull(),
+    eatenShare: doublePrecision('eaten_share').default(1).notNull(),
+    requestId: text('request_id'),
   },
   (table) => [
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'Meal_userId_fkey',
+      name: 'meal_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('Meal_userId_eatenAt_idx').on(table.userId, table.eatenAt),
-    uniqueIndex('Meal_userId_requestId_key').on(table.userId, table.requestId),
+    index('meal_user_id_eaten_at_idx').on(table.userId, table.eatenAt),
+    uniqueIndex('meal_user_id_request_id_key').on(table.userId, table.requestId),
   ],
 );
 
 export const mealItem = pgTable(
-  'MealItem',
+  'meal_item',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    mealId: text().notNull(),
+    mealId: text('meal_id').notNull(),
     name: text().notNull(),
     quantity: doublePrecision().notNull(),
     unit: text().notNull(),
     kcal: integer().notNull(),
-    proteinG: doublePrecision().notNull(),
-    carbG: doublePrecision().notNull(),
-    fatG: doublePrecision().notNull(),
+    proteinG: doublePrecision('protein_g').notNull(),
+    carbG: doublePrecision('carb_g').notNull(),
+    fatG: doublePrecision('fat_g').notNull(),
     confidence: doublePrecision().default(0.5).notNull(),
     position: integer().default(0).notNull(),
-    fiberG: doublePrecision().default(0).notNull(),
+    fiberG: doublePrecision('fiber_g').default(0).notNull(),
     alternatives: jsonb(),
-    alcoholG: doublePrecision().default(0).notNull(),
+    alcoholG: doublePrecision('alcohol_g').default(0).notNull(),
     grams: doublePrecision(),
     hidden: boolean().default(false).notNull(),
-    photoId: text(),
+    photoId: text('photo_id'),
   },
   (table) => [
     foreignKey({
       columns: [table.mealId],
       foreignColumns: [meal.id],
-      name: 'MealItem_mealId_fkey',
+      name: 'meal_item_meal_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
     foreignKey({
       columns: [table.photoId],
       foreignColumns: [mealPhoto.id],
-      name: 'MealItem_photoId_fkey',
+      name: 'meal_item_photo_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('set null'),
-    index('MealItem_mealId_idx').on(table.mealId),
+    index('meal_item_meal_id_idx').on(table.mealId),
   ],
 );
 
 export const mealPhoto = pgTable(
-  'MealPhoto',
+  'meal_photo',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    mealId: text().notNull(),
+    mealId: text('meal_id').notNull(),
     key: text().notNull(),
-    takenAt: timestamp({ precision: 3 })
+    takenAt: timestamp('taken_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     position: integer().default(0).notNull(),
@@ -424,34 +424,34 @@ export const mealPhoto = pgTable(
     foreignKey({
       columns: [table.mealId],
       foreignColumns: [meal.id],
-      name: 'MealPhoto_mealId_fkey',
+      name: 'meal_photo_meal_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('MealPhoto_mealId_position_idx').on(table.mealId, table.position),
+    index('meal_photo_meal_id_position_idx').on(table.mealId, table.position),
   ],
 );
 
 export const plannedMeal = pgTable(
-  'PlannedMeal',
+  'planned_meal',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
+    userId: text('user_id').notNull(),
     date: date({ mode: 'date' }).notNull(),
-    mealType: mealType().notNull(),
+    mealType: mealType('meal_type').notNull(),
     title: text().notNull(),
-    totalKcal: integer().default(0).notNull(),
-    proteinG: doublePrecision().default(0).notNull(),
-    carbG: doublePrecision().default(0).notNull(),
-    fatG: doublePrecision().default(0).notNull(),
-    fiberG: doublePrecision().default(0).notNull(),
+    totalKcal: integer('total_kcal').default(0).notNull(),
+    proteinG: doublePrecision('protein_g').default(0).notNull(),
+    carbG: doublePrecision('carb_g').default(0).notNull(),
+    fatG: doublePrecision('fat_g').default(0).notNull(),
+    fiberG: doublePrecision('fiber_g').default(0).notNull(),
     minutes: integer(),
     ingredients: jsonb().default([]).notNull(),
-    doneMealId: text(),
-    createdAt: timestamp({ precision: 3 })
+    doneMealId: text('done_meal_id'),
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
-    batchId: text(),
+    batchId: text('batch_id'),
     note: text(),
     description: text(),
     steps: jsonb().default([]).notNull(),
@@ -460,36 +460,36 @@ export const plannedMeal = pgTable(
     foreignKey({
       columns: [table.batchId],
       foreignColumns: [batchCook.id],
-      name: 'PlannedMeal_batchId_fkey',
+      name: 'planned_meal_batch_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('set null'),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'PlannedMeal_userId_fkey',
+      name: 'planned_meal_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    uniqueIndex('PlannedMeal_doneMealId_key').on(table.doneMealId),
-    index('PlannedMeal_userId_date_idx').on(table.userId, table.date),
-    uniqueIndex('PlannedMeal_userId_date_mealType_key').on(table.userId, table.date, table.mealType),
+    uniqueIndex('planned_meal_done_meal_id_key').on(table.doneMealId),
+    index('planned_meal_user_id_date_idx').on(table.userId, table.date),
+    uniqueIndex('planned_meal_user_id_date_meal_type_key').on(table.userId, table.date, table.mealType),
   ],
 );
 
 export const portionFix = pgTable(
-  'PortionFix',
+  'portion_fix',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
+    userId: text('user_id').notNull(),
     source: mealSource().notNull(),
     name: text().notNull(),
     unit: text().notNull(),
-    saidQuantity: doublePrecision().notNull(),
-    realQuantity: doublePrecision().notNull(),
-    saidKcal: integer().notNull(),
-    realKcal: integer().notNull(),
-    createdAt: timestamp({ precision: 3 })
+    saidQuantity: doublePrecision('said_quantity').notNull(),
+    realQuantity: doublePrecision('real_quantity').notNull(),
+    saidKcal: integer('said_kcal').notNull(),
+    realKcal: integer('real_kcal').notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
   },
@@ -497,72 +497,72 @@ export const portionFix = pgTable(
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'PortionFix_userId_fkey',
+      name: 'portion_fix_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('PortionFix_userId_createdAt_idx').on(table.userId, table.createdAt),
+    index('portion_fix_user_id_created_at_idx').on(table.userId, table.createdAt),
   ],
 );
 
-export const product = pgTable('Product', {
+export const product = pgTable('product', {
   barcode: text().primaryKey(),
   name: text().notNull(),
   brand: text(),
-  kcalPer100: doublePrecision().notNull(),
-  proteinPer100: doublePrecision().notNull(),
-  carbPer100: doublePrecision().notNull(),
-  fatPer100: doublePrecision().notNull(),
-  servingG: doublePrecision(),
-  packageG: doublePrecision(),
-  fetchedAt: timestamp({ precision: 3 })
+  kcalPer100: doublePrecision('kcal_per100').notNull(),
+  proteinPer100: doublePrecision('protein_per100').notNull(),
+  carbPer100: doublePrecision('carb_per100').notNull(),
+  fatPer100: doublePrecision('fat_per100').notNull(),
+  servingG: doublePrecision('serving_g'),
+  packageG: doublePrecision('package_g'),
+  fetchedAt: timestamp('fetched_at', { precision: 3 })
     .default(sql`CURRENT_TIMESTAMP`)
     .notNull(),
-  imageUrl: text(),
-  fiberPer100: doublePrecision().default(0).notNull(),
+  imageUrl: text('image_url'),
+  fiberPer100: doublePrecision('fiber_per100').default(0).notNull(),
   additives: text().array(),
   allergens: text().array(),
   ingredients: text(),
-  novaGroup: integer(),
-  nutriscoreGrade: text(),
-  nutriscorePoints: integer(),
+  novaGroup: integer('nova_group'),
+  nutriscoreGrade: text('nutriscore_grade'),
+  nutriscorePoints: integer('nutriscore_points'),
   organic: boolean().default(false).notNull(),
-  saltPer100: doublePrecision(),
-  satFatPer100: doublePrecision(),
-  sugarsPer100: doublePrecision(),
+  saltPer100: doublePrecision('salt_per100'),
+  satFatPer100: doublePrecision('sat_fat_per100'),
+  sugarsPer100: doublePrecision('sugars_per100'),
   version: integer().default(0).notNull(),
   beverage: boolean().default(false).notNull(),
   categories: text().array(),
-  macrosFilled: boolean().default(false).notNull(),
-  alcoholPer100: doublePrecision().default(0).notNull(),
+  macrosFilled: boolean('macros_filled').default(false).notNull(),
+  alcoholPer100: doublePrecision('alcohol_per100').default(0).notNull(),
 });
 
 export const profile = pgTable(
-  'Profile',
+  'profile',
   {
-    userId: text().primaryKey(),
+    userId: text('user_id').primaryKey(),
     sex: sex().notNull(),
-    birthYear: integer().notNull(),
-    heightCm: integer().notNull(),
-    weightKg: doublePrecision().notNull(),
-    activityLevel: activityLevel().notNull(),
+    birthYear: integer('birth_year').notNull(),
+    heightCm: integer('height_cm').notNull(),
+    weightKg: doublePrecision('weight_kg').notNull(),
+    activityLevel: activityLevel('activity_level').notNull(),
     goal: goal().notNull(),
-    rateKgPerWeek: doublePrecision().notNull(),
-    updatedAt: timestamp({ precision: 3 })
+    rateKgPerWeek: doublePrecision('rate_kg_per_week').notNull(),
+    updatedAt: timestamp('updated_at', { precision: 3 })
       .notNull()
       .$onUpdateFn(() => new Date()),
-    targetWeightKg: doublePrecision(),
-    timeZone: text().default('Europe/Paris').notNull(),
+    targetWeightKg: doublePrecision('target_weight_kg'),
+    timeZone: text('time_zone').default('Europe/Paris').notNull(),
     expecting: boolean().default(false).notNull(),
-    skippedMoments: mealType()
+    skippedMoments: mealType('skipped_moments')
       .array()
-      .default(sql`ARRAY[]::"MealType"[]`),
+      .default(sql`ARRAY[]::meal_type[]`),
   },
   (table) => [
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'Profile_userId_fkey',
+      name: 'profile_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
@@ -570,14 +570,14 @@ export const profile = pgTable(
 );
 
 export const refreshToken = pgTable(
-  'RefreshToken',
+  'refresh_token',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
-    tokenHash: text().notNull(),
-    expiresAt: timestamp({ precision: 3 }).notNull(),
-    revokedAt: timestamp({ precision: 3 }),
-    createdAt: timestamp({ precision: 3 })
+    userId: text('user_id').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    expiresAt: timestamp('expires_at', { precision: 3 }).notNull(),
+    revokedAt: timestamp('revoked_at', { precision: 3 }),
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
   },
@@ -585,84 +585,84 @@ export const refreshToken = pgTable(
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'RefreshToken_userId_fkey',
+      name: 'refresh_token_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    uniqueIndex('RefreshToken_tokenHash_key').on(table.tokenHash),
-    index('RefreshToken_userId_idx').on(table.userId),
+    uniqueIndex('refresh_token_token_hash_key').on(table.tokenHash),
+    index('refresh_token_user_id_idx').on(table.userId),
   ],
 );
 
 export const shoppingItem = pgTable(
-  'ShoppingItem',
+  'shopping_item',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
+    userId: text('user_id').notNull(),
     name: text().notNull(),
     quantity: text(),
     checked: boolean().default(false).notNull(),
-    plannedMealId: text(),
-    createdAt: timestamp({ precision: 3 })
+    plannedMealId: text('planned_meal_id'),
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
-    batchId: text(),
-    usedFor: text(),
+    batchId: text('batch_id'),
+    usedFor: text('used_for'),
     alternative: text(),
   },
   (table) => [
     foreignKey({
       columns: [table.batchId],
       foreignColumns: [batchCook.id],
-      name: 'ShoppingItem_batchId_fkey',
+      name: 'shopping_item_batch_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('set null'),
     foreignKey({
       columns: [table.plannedMealId],
       foreignColumns: [plannedMeal.id],
-      name: 'ShoppingItem_plannedMealId_fkey',
+      name: 'shopping_item_planned_meal_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('set null'),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'ShoppingItem_userId_fkey',
+      name: 'shopping_item_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    index('ShoppingItem_userId_checked_idx').on(table.userId, table.checked),
+    index('shopping_item_user_id_checked_idx').on(table.userId, table.checked),
   ],
 );
 
-export const subscription = pgTable('Subscription', {
-  userId: text().primaryKey(),
+export const subscription = pgTable('subscription', {
+  userId: text('user_id').primaryKey(),
   provider: text().notNull(),
   status: text().notNull(),
-  expiresAt: timestamp({ precision: 3 }),
-  updatedAt: timestamp({ precision: 3 })
+  expiresAt: timestamp('expires_at', { precision: 3 }),
+  updatedAt: timestamp('updated_at', { precision: 3 })
     .notNull()
     .$onUpdateFn(() => new Date()),
 });
 
 export const user = pgTable(
-  'User',
+  'users',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    installationId: text().notNull(),
-    appleSub: text(),
-    googleSub: text(),
-    tier: tier().default('FREE').notNull(),
-    quotaDate: date({ mode: 'date' }),
-    quotaUsed: integer().default(0).notNull(),
-    createdAt: timestamp({ precision: 3 })
+    installationId: text('installation_id').notNull(),
+    appleSub: text('apple_sub'),
+    googleSub: text('google_sub'),
+    tier: tier().default('free').notNull(),
+    quotaDate: date('quota_date', { mode: 'date' }),
+    quotaUsed: integer('quota_used').default(0).notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
-    coachUsed: integer().default(0).notNull(),
-    coachWeek: date({ mode: 'date' }),
-    budgetAdjustKcal: integer().default(0).notNull(),
-    reviewAfter: timestamp({ precision: 3 }),
+    coachUsed: integer('coach_used').default(0).notNull(),
+    coachWeek: date('coach_week', { mode: 'date' }),
+    budgetAdjustKcal: integer('budget_adjust_kcal').default(0).notNull(),
+    reviewAfter: timestamp('review_after', { precision: 3 }),
     equipment: text()
       .array()
       .default(sql`ARRAY['oven'::text, 'hob'::text, 'microwave'::text]`),
@@ -675,52 +675,52 @@ export const user = pgTable(
     pantry: text()
       .array()
       .default(sql`ARRAY[]::text[]`),
-    cookingLevel: text().default('easy').notNull(),
+    cookingLevel: text('cooking_level').default('easy').notNull(),
     novelty: boolean().default(false).notNull(),
-    recoveryCodeAt: timestamp({ precision: 3 }),
-    recoveryCodeHash: text(),
+    recoveryCodeAt: timestamp('recovery_code_at', { precision: 3 }),
+    recoveryCodeHash: text('recovery_code_hash'),
   },
   (table) => [
-    uniqueIndex('User_appleSub_key').on(table.appleSub),
-    uniqueIndex('User_googleSub_key').on(table.googleSub),
-    uniqueIndex('User_installationId_key').on(table.installationId),
-    uniqueIndex('User_recoveryCodeHash_key').on(table.recoveryCodeHash),
+    uniqueIndex('users_apple_sub_key').on(table.appleSub),
+    uniqueIndex('users_google_sub_key').on(table.googleSub),
+    uniqueIndex('users_installation_id_key').on(table.installationId),
+    uniqueIndex('users_recovery_code_hash_key').on(table.recoveryCodeHash),
   ],
 );
 
 export const weightEntry = pgTable(
-  'WeightEntry',
+  'weight_entry',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    userId: text().notNull(),
-    measuredAt: timestamp({ precision: 3 }).notNull(),
+    userId: text('user_id').notNull(),
+    measuredAt: timestamp('measured_at', { precision: 3 }).notNull(),
     kg: doublePrecision().notNull(),
-    source: dataSource().default('MANUAL').notNull(),
+    source: dataSource().default('manual').notNull(),
   },
   (table) => [
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'WeightEntry_userId_fkey',
+      name: 'weight_entry_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    uniqueIndex('WeightEntry_userId_measuredAt_key').on(table.userId, table.measuredAt),
+    uniqueIndex('weight_entry_user_id_measured_at_key').on(table.userId, table.measuredAt),
   ],
 );
 
 export const weightTombstone = pgTable(
-  'WeightTombstone',
+  'weight_tombstone',
   {
-    userId: text().notNull(),
-    measuredAt: timestamp({ precision: 3 }).notNull(),
+    userId: text('user_id').notNull(),
+    measuredAt: timestamp('measured_at', { precision: 3 }).notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.userId, table.measuredAt], name: 'WeightTombstone_pkey' }),
+    primaryKey({ columns: [table.userId, table.measuredAt], name: 'weight_tombstone_pkey' }),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'WeightTombstone_userId_fkey',
+      name: 'weight_tombstone_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),

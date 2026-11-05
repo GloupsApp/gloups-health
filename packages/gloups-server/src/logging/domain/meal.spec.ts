@@ -127,7 +127,7 @@ describe('toEstimation', () => {
     const item = { ...line, hidden: false, alternatives: null };
     const estimation = toEstimation({
       title: 'Déjeuner',
-      mealType: 'LUNCH',
+      mealType: 'lunch',
       items: [
         { ...item, name: 'Second', position: 1, grams: null },
         { ...item, name: 'Premier', position: 0 },
