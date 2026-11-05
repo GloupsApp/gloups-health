@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 /// Written by the app each time today's summary is read.
-private let appGroup = "group.com.mioum.app"
+private let appGroup = "group.app.gloups.health"
 private let dayKey = "day"
 
 /// The app's tint and movement green, each in its light and dark value.
