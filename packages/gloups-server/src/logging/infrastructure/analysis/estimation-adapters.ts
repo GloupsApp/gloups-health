@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { estimationSchema, safeParse } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
-import type { Agent } from '../../../ai/agent';
+import { Agent } from '../../../ai/agent';
 import { Database } from '../../../db/database';
 import type { UserId } from '../../../shared/domain/user-id';
 import {
@@ -23,7 +23,7 @@ import { personalContext } from './context';
 import { IncrementalItemParser } from './item-stream';
 import { persistEstimation } from './persist';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from './photo-prompt';
-import type { PhotoStorage } from '../../application/photo-storage';
+import { PhotoStorage } from '../../application/photo-storage';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from './prompt';
 import {
   UnparseableEstimation,
@@ -76,7 +76,8 @@ export const estimationCacheLayer = Layer.effect(
       textKey,
       photoKey,
       read: (key) => readCachedEstimation(db, key).pipe(Effect.orDie),
-      write: (key, record) => writeCachedEstimation(db, key, record.estimation, record.model).pipe(Effect.orDie),
+      write: (key, record) =>
+        writeCachedEstimation(db, key, record.estimation, record.model).pipe(Effect.orDie),
     });
   }),
 );
@@ -91,120 +92,121 @@ export const personalContextsLayer = Layer.effect(
   }),
 );
 
-export function estimationWriterLayer(agent: Agent) {
-
-  const text = (request: TextRequest, context: PersonalContext) =>
-    Effect.gen(function* () {
-      const answer = yield* agent.run<unknown>({
-        system: ESTIMATION_SYSTEM_PROMPT,
-        text: buildEstimationMessage({
-          text: request.text,
-          eatenAtLabel: localMoment(request.eatenAt, context.timeZone),
-          recentCorrections: context.corrections,
-          habits: context.habits,
-          portions: context.portions,
-        }),
-        schema: estimationJsonSchema(),
-        tools: [CIQUAL_TOOL],
-        effort: 'low',
-        spend: { userId: request.userId, purpose: 'text' },
-      });
-
-      const parsed = safeParse(estimationSchema, answer.parsed);
-      if (!parsed.success) {
-        yield* Effect.logError('Model returned no parseable estimation');
-        return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
-      }
-      return { estimation: ground(parsed.data), model: answer.model };
-    }).pipe(Effect.mapError(upstream));
-
-  const photo = (
-    request: PhotoRequest,
-    context: PersonalContext,
-    onItem: Parameters<EstimationWriter['Service']['photo']>[2],
-  ) =>
-    Effect.gen(function* () {
-      const parser = new IncrementalItemParser();
-      if (request.depth !== undefined) {
-        yield* Effect.logInfo(
-          `depth: ${request.depth.distanceCm.toFixed(1)} cm away, frame ${request.depth.frameWidthCm.toFixed(1)} cm wide`,
-        );
-      }
-
-      const answer = yield* agent.stream<unknown, never, never>(
-        {
-          system: PHOTO_SYSTEM_PROMPT,
-          text: buildPhotoMessage({
+export const estimationWriterLayer = Layer.unwrap(
+  Effect.gen(function* () {
+    const agent = yield* Agent;
+    const text = (request: TextRequest, context: PersonalContext) =>
+      Effect.gen(function* () {
+        const answer = yield* agent.run<unknown>({
+          system: ESTIMATION_SYSTEM_PROMPT,
+          text: buildEstimationMessage({
+            text: request.text,
             eatenAtLabel: localMoment(request.eatenAt, context.timeZone),
-            note: request.note,
-            depth: request.depth,
             recentCorrections: context.corrections,
             habits: context.habits,
             portions: context.portions,
           }),
-          image: { base64: request.image.toString('base64'), mediaType: request.mediaType },
-          schema: photoEstimationJsonSchema(),
+          schema: estimationJsonSchema(),
           tools: [CIQUAL_TOOL],
-          effort: 'medium',
-          spend: { userId: request.userId, purpose: 'photo' },
-        },
-        (delta) =>
-          Effect.gen(function* () {
-            for (const candidate of parser.push(delta)) {
-              const parsed = safeParse(photoEstimationItemSchema, candidate);
-              if (parsed.success) yield* onItem(groundItem(parsed.data));
-            }
-          }),
+          effort: 'low',
+          spend: { userId: request.userId, purpose: 'text' },
+        });
+
+        const parsed = safeParse(estimationSchema, answer.parsed);
+        if (!parsed.success) {
+          yield* Effect.logError('Model returned no parseable estimation');
+          return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
+        }
+        return { estimation: ground(parsed.data), model: answer.model };
+      }).pipe(Effect.mapError(upstream));
+
+    const photo = (
+      request: PhotoRequest,
+      context: PersonalContext,
+      onItem: Parameters<EstimationWriter['Service']['photo']>[2],
+    ) =>
+      Effect.gen(function* () {
+        const parser = new IncrementalItemParser();
+        if (request.depth !== undefined) {
+          yield* Effect.logInfo(
+            `depth: ${request.depth.distanceCm.toFixed(1)} cm away, frame ${request.depth.frameWidthCm.toFixed(1)} cm wide`,
+          );
+        }
+
+        const answer = yield* agent.stream<unknown, never, never>(
+          {
+            system: PHOTO_SYSTEM_PROMPT,
+            text: buildPhotoMessage({
+              eatenAtLabel: localMoment(request.eatenAt, context.timeZone),
+              note: request.note,
+              depth: request.depth,
+              recentCorrections: context.corrections,
+              habits: context.habits,
+              portions: context.portions,
+            }),
+            image: { base64: request.image.toString('base64'), mediaType: request.mediaType },
+            schema: photoEstimationJsonSchema(),
+            tools: [CIQUAL_TOOL],
+            effort: 'medium',
+            spend: { userId: request.userId, purpose: 'photo' },
+          },
+          (delta) =>
+            Effect.gen(function* () {
+              for (const candidate of parser.push(delta)) {
+                const parsed = safeParse(photoEstimationItemSchema, candidate);
+                if (parsed.success) yield* onItem(groundItem(parsed.data));
+              }
+            }),
+        );
+
+        const estimation = safeParse(photoEstimationSchema, answer.parsed);
+        if (!estimation.success) {
+          return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
+        }
+        return { estimation: ground(estimation.data), model: answer.model };
+      }).pipe(Effect.mapError(upstream));
+
+    return Layer.succeed(EstimationWriter, EstimationWriter.of({ text, photo }));
+  }),
+);
+
+export const estimatedMealsLayer = Layer.effect(
+  EstimatedMeals,
+  Effect.gen(function* () {
+    const photos = yield* PhotoStorage;
+    const db = yield* Database;
+
+    const saveText = (request: TextRequest, record: EstimateRecord) =>
+      persistEstimation(db, {
+        model: record.model,
+        userId: request.userId,
+        eatenAt: request.eatenAt,
+        source: request.source === 'voice' ? 'voice' : 'text',
+        estimation: record.estimation,
+        requestId: request.requestId,
+      }).pipe(
+        Effect.map(({ meal }) => meal),
+        Effect.orDie,
       );
 
-      const estimation = safeParse(photoEstimationSchema, answer.parsed);
-      if (!estimation.success) {
-        return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
-      }
-      return { estimation: ground(estimation.data), model: answer.model };
-    }).pipe(Effect.mapError(upstream));
-
-  return Layer.succeed(EstimationWriter, EstimationWriter.of({ text, photo }));
-}
-
-export function estimatedMealsLayer(photos: PhotoStorage['Service']) {
-  return Layer.effect(
-    EstimatedMeals,
-    Effect.gen(function* () {
-      const db = yield* Database;
-
-      const saveText = (request: TextRequest, record: EstimateRecord) =>
-        persistEstimation(db, {
+    /** The picture goes if the meal does not land: the failure is seen here, before it is a defect. */
+    const savePhoto = (request: PhotoRequest, record: EstimateRecord) =>
+      Effect.gen(function* () {
+        const key = yield* photos.save(request.userId, request.image);
+        const removePhoto = photos.remove(key);
+        const saved = yield* persistEstimation(db, {
           model: record.model,
           userId: request.userId,
           eatenAt: request.eatenAt,
-          source: request.source === 'voice' ? 'voice' : 'text',
+          source: 'photo',
+          photoKey: key,
           estimation: record.estimation,
           requestId: request.requestId,
-        }).pipe(
-          Effect.map(({ meal }) => meal),
-          Effect.orDie,
-        );
+        }).pipe(Effect.tapError(() => removePhoto));
+        if (!saved.photoStored) yield* removePhoto;
+        return saved.meal;
+      }).pipe(Effect.uninterruptible, Effect.orDie);
 
-      /** The picture goes if the meal does not land: the failure is seen here, before it is a defect. */
-      const savePhoto = (request: PhotoRequest, record: EstimateRecord) =>
-        Effect.gen(function* () {
-          const key = yield* photos.save(request.userId, request.image);
-          const removePhoto = photos.remove(key);
-          const saved = yield* persistEstimation(db, {
-            model: record.model,
-            userId: request.userId,
-            eatenAt: request.eatenAt,
-            source: 'photo',
-            photoKey: key,
-            estimation: record.estimation,
-            requestId: request.requestId,
-          }).pipe(Effect.tapError(() => removePhoto));
-          if (!saved.photoStored) yield* removePhoto;
-          return saved.meal;
-        }).pipe(Effect.uninterruptible, Effect.orDie);
-
-      return EstimatedMeals.of({ saveText, savePhoto });
-    }),
-  );
-}
+    return EstimatedMeals.of({ saveText, savePhoto });
+  }),
+);

@@ -7,13 +7,15 @@ import { type Forbidden, NotFound, type Unauthorized, type Unavailable } from '.
 import { CurrentUser } from '../../http/middleware';
 import { refuseUpstream } from '../../http/upstream';
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
-import type { Batches } from '../application/batches';
+import { Batches } from '../application/batches';
 import type { BatchNotFound, BatchNotWritten, RecipeNotFound } from '../domain/errors';
 
 type BatchFailure = AccountGone | BatchNotFound | BatchNotWritten | QuotaExhausted | RecipeNotFound;
 
 /** The one place a batch failure takes on an HTTP shape. */
-function refuseBatch(error: BatchFailure): Effect.Effect<never, Forbidden | NotFound | Unauthorized | Unavailable> {
+function refuseBatch(
+  error: BatchFailure,
+): Effect.Effect<never, Forbidden | NotFound | Unauthorized | Unavailable> {
   switch (error._tag) {
     case 'AccountGone':
     case 'QuotaExhausted':
@@ -29,46 +31,52 @@ function refuseBatch(error: BatchFailure): Effect.Effect<never, Forbidden | NotF
 
 const stream = { preflight: 'skip', heartbeat: 'still cooking' } as const;
 
-export function batchRoutes(batch: Batches['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'batch', (handlers) =>
-    handlers
-      /** Server-sent events: each dish shows as it is written, the boxes come last. */
-      .handle('compose', ({ payload }) =>
-        CurrentUser.use((userId) =>
-          eventStream(
-            (send) =>
-              batch
-                .compose(userId, payload, (value) => send(typedEvent(value)))
-                .pipe(Effect.catch(refuseBatch)),
-            stream,
+export const batchRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'batch',
+  Effect.fnUntraced(function* (handlers) {
+    const batch = yield* Batches;
+
+    return (
+      handlers
+        /** Server-sent events: each dish shows as it is written, the boxes come last. */
+        .handle('compose', ({ payload }) =>
+          CurrentUser.use((userId) =>
+            eventStream(
+              (send) =>
+                batch
+                  .compose(userId, payload, (value) => send(typedEvent(value)))
+                  .pipe(Effect.catch(refuseBatch)),
+              stream,
+            ),
           ),
-        ),
-      )
-      /** The same stream, rewritten around one new dish. */
-      .handle('swap', ({ params, payload }) =>
-        CurrentUser.use((userId) =>
-          eventStream(
-            (send) =>
-              batch
-                .swap(userId, params.id, payload.recipe, (value) => send(typedEvent(value)))
-                .pipe(Effect.catch(refuseBatch)),
-            stream,
+        )
+        /** The same stream, rewritten around one new dish. */
+        .handle('swap', ({ params, payload }) =>
+          CurrentUser.use((userId) =>
+            eventStream(
+              (send) =>
+                batch
+                  .swap(userId, params.id, payload.recipe, (value) => send(typedEvent(value)))
+                  .pipe(Effect.catch(refuseBatch)),
+              stream,
+            ),
           ),
-        ),
-      )
-      .handle('draft', () =>
-        CurrentUser.use((userId) => Effect.map(batch.draft(userId), (draft) => ({ batch: draft }))),
-      )
-      .handle('current', () =>
-        CurrentUser.use((userId) => Effect.map(batch.current(userId), (current) => ({ batch: current }))),
-      )
-      .handle('confirm', ({ params }) =>
-        CurrentUser.use((userId) => batch.confirm(userId, params.id).pipe(Effect.catch(refuseBatch))),
-      )
-      .handle('remove', ({ params }) =>
-        CurrentUser.use((userId) => batch.remove(userId, params.id).pipe(Effect.catch(refuseBatch))).pipe(
-          Effect.asVoid,
-        ),
-      ),
-  );
-}
+        )
+        .handle('draft', () =>
+          CurrentUser.use((userId) => Effect.map(batch.draft(userId), (draft) => ({ batch: draft }))),
+        )
+        .handle('current', () =>
+          CurrentUser.use((userId) => Effect.map(batch.current(userId), (current) => ({ batch: current }))),
+        )
+        .handle('confirm', ({ params }) =>
+          CurrentUser.use((userId) => batch.confirm(userId, params.id).pipe(Effect.catch(refuseBatch))),
+        )
+        .handle('remove', ({ params }) =>
+          CurrentUser.use((userId) => batch.remove(userId, params.id).pipe(Effect.catch(refuseBatch))).pipe(
+            Effect.asVoid,
+          ),
+        )
+    );
+  }),
+);

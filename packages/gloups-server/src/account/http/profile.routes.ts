@@ -6,12 +6,11 @@ import { GloupsApi } from '../../http/api';
 import { BadRequest, Unauthorized } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { QuotaState } from '../../shared/domain/quota';
-import type { AccountExport } from '../application/account-export';
-import type { Profiles } from '../application/profiles';
-import type { Quota } from '../application/quota';
+import { AccountExport } from '../application/account-export';
+import { Profiles } from '../application/profiles';
+import { Quota } from '../application/quota';
 import type { AccountGone } from '../domain/errors';
 import type { ProfileView } from '../domain/profile';
-
 
 export interface MeView {
   tier: 'free' | 'paid';
@@ -25,50 +24,60 @@ function accountGone<A, R>(effect: Effect.Effect<A, AccountGone, R>) {
   return Effect.mapError(effect, () => new Unauthorized({ message: 'user_no_longer_exists' }));
 }
 
-export function profileRoutes(profile: Profiles['Service'], quota: Quota['Service'], exports: AccountExport['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'profile', (handlers) =>
-    handlers
-      .handle('me', () =>
-        CurrentUser.use((userId) =>
-          Effect.all(
-            {
-              tier: profile.tier(userId).pipe(accountGone),
-              profile: profile.get(userId),
-              analyses: quota.peek(userId, new Date()).pipe(accountGone),
-              coach: quota.peekCoach(userId, new Date()).pipe(accountGone),
-              kitchen: profile.kitchen(userId),
-            },
-            { concurrency: 'unbounded' },
-          ),
-        ),
-      )
-      /** A copy of everything kept, to keep or take elsewhere. */
-      .handle('export', () =>
-        CurrentUser.use((userId) =>
-          Effect.gen(function* () {
-            const data = yield* exports.read(userId).pipe(accountGone);
-            const day = dayKey(data.exportedAt, data.profile?.timeZone ?? 'Europe/Paris');
-            return HttpServerResponse.jsonUnsafe(data, {
-              headers: {
-                'content-disposition': `attachment; filename="gloups-export-${day}.json"`,
-                'cache-control': 'no-store',
+export const profileRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'profile',
+  Effect.fnUntraced(function* (handlers) {
+    const profile = yield* Profiles;
+    const quota = yield* Quota;
+    const exports = yield* AccountExport;
+
+    return (
+      handlers
+        .handle('me', () =>
+          CurrentUser.use((userId) =>
+            Effect.all(
+              {
+                tier: profile.tier(userId).pipe(accountGone),
+                profile: profile.get(userId),
+                analyses: quota.peek(userId, new Date()).pipe(accountGone),
+                coach: quota.peekCoach(userId, new Date()).pipe(accountGone),
+                kitchen: profile.kitchen(userId),
               },
-            });
-          }),
-        ),
-      )
-      /**
-       * Everything, at once: the row cascades to meals, weights and tokens, and
-       * the photos go with it.
-       */
-      .handle('forget', () => CurrentUser.use((userId) => profile.forget(userId)).pipe(Effect.asVoid))
-      .handle('kitchen', ({ payload }) =>
-        CurrentUser.use((userId) => profile.saveKitchen(userId, payload).pipe(accountGone)),
-      )
-      .handle('save', ({ payload }) =>
-        CurrentUser.use((userId) =>
-          profile.save(userId, payload).pipe(Effect.mapError((error) => new BadRequest({ message: error.reason }))),
-        ),
-      ),
-  );
-}
+              { concurrency: 'unbounded' },
+            ),
+          ),
+        )
+        /** A copy of everything kept, to keep or take elsewhere. */
+        .handle('export', () =>
+          CurrentUser.use((userId) =>
+            Effect.gen(function* () {
+              const data = yield* exports.read(userId).pipe(accountGone);
+              const day = dayKey(data.exportedAt, data.profile?.timeZone ?? 'Europe/Paris');
+              return HttpServerResponse.jsonUnsafe(data, {
+                headers: {
+                  'content-disposition': `attachment; filename="gloups-export-${day}.json"`,
+                  'cache-control': 'no-store',
+                },
+              });
+            }),
+          ),
+        )
+        /**
+         * Everything, at once: the row cascades to meals, weights and tokens, and
+         * the photos go with it.
+         */
+        .handle('forget', () => CurrentUser.use((userId) => profile.forget(userId)).pipe(Effect.asVoid))
+        .handle('kitchen', ({ payload }) =>
+          CurrentUser.use((userId) => profile.saveKitchen(userId, payload).pipe(accountGone)),
+        )
+        .handle('save', ({ payload }) =>
+          CurrentUser.use((userId) =>
+            profile
+              .save(userId, payload)
+              .pipe(Effect.mapError((error) => new BadRequest({ message: error.reason }))),
+          ),
+        )
+    );
+  }),
+);

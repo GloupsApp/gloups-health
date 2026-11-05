@@ -1,6 +1,6 @@
 import { estimationSchema, safeParse } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
-import type { Agent } from '../../ai/agent';
+import { Agent } from '../../ai/agent';
 import { CIQUAL_TOOL, ground } from './analysis/ciqual';
 import { localMoment } from './analysis/clock';
 import { personalContext } from './analysis/context';
@@ -19,83 +19,82 @@ function upstream(cause: Error) {
   return new MealUpstream({ cause: asUpstream(cause) });
 }
 
-export function mealEstimatorLayer(agent: Agent) {
-  return Layer.effect(
-    MealEstimator,
-    Effect.gen(function* () {
-      const db = yield* Database;
+export const mealEstimatorLayer = Layer.effect(
+  MealEstimator,
+  Effect.gen(function* () {
+    const agent = yield* Agent;
+    const db = yield* Database;
 
-      /**
-       * Estimates a food on its own. The meal prompt does the job: it may well
-       * answer with two lines for "un naan et un lassi", which is what was asked.
-       * Its title and meal type are ignored, the lines are what matters.
-       */
-      const foods = (userId: UserId, text: string, eatenAt: Date) =>
-        Effect.gen(function* () {
-          const context = yield* personalContext(db, userId, text);
+    /**
+     * Estimates a food on its own. The meal prompt does the job: it may well
+     * answer with two lines for "un naan et un lassi", which is what was asked.
+     * Its title and meal type are ignored, the lines are what matters.
+     */
+    const foods = (userId: UserId, text: string, eatenAt: Date) =>
+      Effect.gen(function* () {
+        const context = yield* personalContext(db, userId, text);
 
-          const answer = yield* agent.run<unknown>({
-            system: ESTIMATION_SYSTEM_PROMPT,
-            text: buildEstimationMessage({
-              text,
-              eatenAtLabel: localMoment(eatenAt, context.timeZone),
-              recentCorrections: context.corrections,
-              habits: context.habits,
-              portions: context.portions,
-            }),
-            schema: estimationJsonSchema(),
-            tools: [CIQUAL_TOOL],
-            effort: 'low',
-            spend: { userId, purpose: 'text' },
-          });
+        const answer = yield* agent.run<unknown>({
+          system: ESTIMATION_SYSTEM_PROMPT,
+          text: buildEstimationMessage({
+            text,
+            eatenAtLabel: localMoment(eatenAt, context.timeZone),
+            recentCorrections: context.corrections,
+            habits: context.habits,
+            portions: context.portions,
+          }),
+          schema: estimationJsonSchema(),
+          tools: [CIQUAL_TOOL],
+          effort: 'low',
+          spend: { userId, purpose: 'text' },
+        });
 
-          const estimation = safeParse(estimationSchema, answer.parsed);
-          if (!estimation.success || estimation.data.notFood) return null;
+        const estimation = safeParse(estimationSchema, answer.parsed);
+        if (!estimation.success || estimation.data.notFood) return null;
 
-          return ground(estimation.data).items.map((item) => ({
-            name: item.name,
-            quantity: item.quantity,
-            unit: item.unit,
-            grams: item.grams,
-            hidden: item.hidden,
-            kcal: item.kcal,
-            proteinG: item.proteinG,
-            carbG: item.carbG,
-            fatG: item.fatG,
-            fiberG: item.fiberG,
-            alcoholG: item.alcoholG,
-          }));
-        }).pipe(Effect.mapError(upstream));
+        return ground(estimation.data).items.map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          unit: item.unit,
+          grams: item.grams,
+          hidden: item.hidden,
+          kcal: item.kcal,
+          proteinG: item.proteinG,
+          carbG: item.carbG,
+          fatG: item.fatG,
+          fiberG: item.fiberG,
+          alcoholG: item.alcoholG,
+        }));
+      }).pipe(Effect.mapError(upstream));
 
-      const correction = (meal: StoredMeal, text: string, userId: UserId, image: MealImage | undefined) =>
-        Effect.gen(function* () {
-          const timeZone = yield* zoneOf(db, userId);
-          const ask = agent.run<unknown>({
-            system: CORRECTION_SYSTEM_PROMPT,
-            image,
-            text: buildCorrectionMessage({
-              previous: toEstimation(meal),
-              correction: text,
-              eatenAtLabel: localMoment(meal.eatenAt, timeZone),
-              photo: image !== undefined,
-            }),
-            schema: estimationJsonSchema(),
-            tools: [CIQUAL_TOOL],
-            effort: 'low',
-            spend: { userId, purpose: 'correction' },
-          });
+    const correction = (meal: StoredMeal, text: string, userId: UserId, image: MealImage | undefined) =>
+      Effect.gen(function* () {
+        const timeZone = yield* zoneOf(db, userId);
+        const ask = agent.run<unknown>({
+          system: CORRECTION_SYSTEM_PROMPT,
+          image,
+          text: buildCorrectionMessage({
+            previous: toEstimation(meal),
+            correction: text,
+            eatenAtLabel: localMoment(meal.eatenAt, timeZone),
+            photo: image !== undefined,
+          }),
+          schema: estimationJsonSchema(),
+          tools: [CIQUAL_TOOL],
+          effort: 'low',
+          spend: { userId, purpose: 'correction' },
+        });
 
-          let corrected = safeParse(estimationSchema, (yield* ask).parsed);
-          // One more try before the person sees an error: a malformed answer is
-          // rare, and the second one almost never is.
-          if (!corrected.success) corrected = safeParse(estimationSchema, (yield* ask).parsed);
-          if (!corrected.success) {
-            return yield* new UnparseableEstimation({ message: 'correction_unparseable' });
-          }
-          return ground(corrected.data);
-        }).pipe(Effect.mapError(upstream));
+        let corrected = safeParse(estimationSchema, (yield* ask).parsed);
+        // One more try before the person sees an error: a malformed answer is
+        // rare, and the second one almost never is.
+        if (!corrected.success) corrected = safeParse(estimationSchema, (yield* ask).parsed);
+        if (!corrected.success) {
+          return yield* new UnparseableEstimation({ message: 'correction_unparseable' });
+        }
+        return ground(corrected.data);
+      }).pipe(Effect.mapError(upstream));
 
-      return MealEstimator.of({ foods, correction });
-    }),
-  );
-}
+    return MealEstimator.of({ foods, correction });
+  }),
+);

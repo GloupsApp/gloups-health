@@ -3,7 +3,7 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import type { Health } from '../application/health';
+import { Health } from '../application/health';
 import type { WeightNotFound } from '../domain/errors';
 import type { WeighIn } from '../domain/health';
 
@@ -17,9 +17,13 @@ function wire(weighIn: WeighIn) {
   return { ...weighIn, source: weighIn.source === 'manual' ? ('MANUAL' as const) : ('HEALTH' as const) };
 }
 
-export function healthRoutes(health: Health['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'health', (handlers) =>
-    handlers
+export const healthRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'health',
+  Effect.fnUntraced(function* (handlers) {
+    const health = yield* Health;
+
+    return handlers
       .handle('status', () => Effect.succeed({ status: 'ok' }))
       .handle('sync', ({ payload }) => CurrentUser.use((userId) => health.sync(userId, payload)))
       .handle('record', ({ payload }) =>
@@ -34,10 +38,12 @@ export function healthRoutes(health: Health['Service']) {
         }),
       )
       .handle('edit', ({ params, payload }) =>
-        CurrentUser.use((userId) => health.editWeight(userId, params.id, payload.kg).pipe(weightNotFound, Effect.map(wire))),
+        CurrentUser.use((userId) =>
+          health.editWeight(userId, params.id, payload.kg).pipe(weightNotFound, Effect.map(wire)),
+        ),
       )
       .handle('remove', ({ params }) =>
         CurrentUser.use((userId) => health.deleteWeight(userId, params.id).pipe(weightNotFound)),
-      ),
-  );
-}
+      );
+  }),
+);

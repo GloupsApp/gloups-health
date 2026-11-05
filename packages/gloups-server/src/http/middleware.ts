@@ -1,8 +1,9 @@
-import { Context, Effect, Layer, Option, type Scope } from 'effect';
+import { Context, Effect, Layer, Option } from 'effect';
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { type HttpApiEndpoint, HttpApiMiddleware, HttpApiSecurity } from 'effect/http-api';
 import { EventProducerScope } from '../ai/sse';
-import type { Authenticator } from '../account/http/auth.routes';
+import { Auth } from '../account/application/auth';
+import { authenticator } from '../account/http/authenticator';
 import { UserId } from '../shared/domain/user-id';
 import {
   BadRequestBody,
@@ -13,7 +14,7 @@ import {
   UnauthorizedBody,
   UnsupportedEncodingBody,
 } from './errors';
-import { type RateLimiter, type Throttle, clientIp } from './rate-limit';
+import { RateLimiter, type Throttle, clientIp } from './rate-limit';
 import { parseBody, settleFailure } from './request';
 
 export class CurrentUser extends Context.Service<CurrentUser, UserId>()('gloups/CurrentUser') {}
@@ -81,44 +82,48 @@ function count(limiter: RateLimiter | undefined, endpoint: HttpApiEndpoint.Top, 
   });
 }
 
-export function middlewareLayer(
-  auth: Authenticator,
-  producerScope: Scope.Scope,
-  limiter: RateLimiter | undefined,
-) {
-  return Layer.mergeAll(
-    Layer.succeed(Ingress)((handle, { endpoint }) =>
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const { text } = yield* parseBody(request);
-        if (endpoint.payload.size === 0) return yield* handle;
-        return yield* handle.pipe(
-          Effect.provideService(HttpServerRequest.HttpServerRequest, replay(request, text)),
-        );
-      }).pipe(
-        Effect.provideService(EventProducerScope, producerScope),
-        Effect.catchCause((cause) => settleFailure(cause, endpoint.method, endpoint.path)),
-      ),
-    ),
-    Layer.succeed(Authenticated)({
-      // The header is read here rather than taken as decoded: the scheme has to be
-      // written exactly, and a missing token has its own answer.
-      bearer: (handle, { endpoint }) =>
-        Effect.gen(function* () {
-          const { authorization } = (yield* HttpServerRequest.HttpServerRequest).headers;
-          if (!authorization?.startsWith('Bearer ')) {
-            return yield* new Unauthorized({ message: 'missing_access_token' });
-          }
-          const userId = yield* auth.verifyAccessToken(authorization.slice('Bearer '.length));
-          if (!(yield* auth.userExists(userId))) {
-            return yield* new Unauthorized({ message: 'user_no_longer_exists' });
-          }
-          yield* count(limiter, endpoint, UserId.make(userId));
-          return yield* handle.pipe(Effect.provideService(CurrentUser, UserId.make(userId)));
+/** One limiter for every route, or none when requests are not counted. */
+export function middlewareLayer(throttleRequests: boolean) {
+  const limiter = throttleRequests ? new RateLimiter() : undefined;
+  return Layer.unwrap(
+    Effect.gen(function* () {
+      const auth = authenticator(yield* Auth);
+      const producerScope = yield* EventProducerScope;
+      return Layer.mergeAll(
+        Layer.succeed(Ingress)((handle, { endpoint }) =>
+          Effect.gen(function* () {
+            const request = yield* HttpServerRequest.HttpServerRequest;
+            const { text } = yield* parseBody(request);
+            if (endpoint.payload.size === 0) return yield* handle;
+            return yield* handle.pipe(
+              Effect.provideService(HttpServerRequest.HttpServerRequest, replay(request, text)),
+            );
+          }).pipe(
+            Effect.provideService(EventProducerScope, producerScope),
+            Effect.catchCause((cause) => settleFailure(cause, endpoint.method, endpoint.path)),
+          ),
+        ),
+        Layer.succeed(Authenticated)({
+          // The header is read here rather than taken as decoded: the scheme has to be
+          // written exactly, and a missing token has its own answer.
+          bearer: (handle, { endpoint }) =>
+            Effect.gen(function* () {
+              const { authorization } = (yield* HttpServerRequest.HttpServerRequest).headers;
+              if (!authorization?.startsWith('Bearer ')) {
+                return yield* new Unauthorized({ message: 'missing_access_token' });
+              }
+              const userId = yield* auth.verifyAccessToken(authorization.slice('Bearer '.length));
+              if (!(yield* auth.userExists(userId))) {
+                return yield* new Unauthorized({ message: 'user_no_longer_exists' });
+              }
+              yield* count(limiter, endpoint, UserId.make(userId));
+              return yield* handle.pipe(Effect.provideService(CurrentUser, UserId.make(userId)));
+            }),
         }),
+        Layer.succeed(Public)((handle, { endpoint }) =>
+          count(limiter, endpoint).pipe(Effect.andThen(handle)),
+        ),
+      );
     }),
-    Layer.succeed(Public)((handle, { endpoint }) =>
-      count(limiter, endpoint).pipe(Effect.andThen(handle)),
-    ),
   );
 }

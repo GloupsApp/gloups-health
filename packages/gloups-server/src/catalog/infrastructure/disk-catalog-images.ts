@@ -1,11 +1,11 @@
-import { Data, Deferred, Effect, type Scope } from 'effect';
+import { Data, Deferred, Effect, Layer, Scope } from 'effect';
 import type { EffectDrizzleQueryError } from 'drizzle-orm/effect-core';
-import type { CatalogImages } from '../application/catalog-images';
+import { CatalogImages } from '../application/catalog-images';
 import { ImageNotFound } from '../domain/errors';
 import type { CatalogConfig } from '../../config';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import type { Database } from '../../db/database';
+import { Database } from '../../db/database';
 
 const FETCH_TIMEOUT_MS = 20_000;
 /**
@@ -26,7 +26,7 @@ function noImage(barcode: string) {
   return Effect.logWarning(`no image for ${barcode}`).pipe(Effect.annotateLogs('component', 'CatalogImages'));
 }
 
-export function diskCatalogImages(
+function diskCatalogImages(
   db: Database,
   config: CatalogConfig,
   scope: Scope.Scope,
@@ -118,7 +118,10 @@ export function diskCatalogImages(
     return yield* Deferred.await(waiting);
   });
 
-  const storedPath = Effect.fn('CatalogImages.storedPath')(function* (barcode: string, full: boolean = false) {
+  const storedPath = Effect.fn('CatalogImages.storedPath')(function* (
+    barcode: string,
+    full: boolean = false,
+  ) {
     const stored = yield* fetchOnce(barcode, full).pipe(Effect.orDie);
     if (stored === null) return yield* new ImageNotFound();
     return stored;
@@ -134,11 +137,20 @@ export function diskCatalogImages(
   });
 
   const warm = (barcodes: string[]) =>
-    Effect.forEach(
-      barcodes,
-      (code) => fetchOnce(code).pipe(Effect.catch(() => noImage(code))),
-      { concurrency: WARM_AT_ONCE, discard: true },
-    ).pipe(Effect.forkIn(scope), Effect.asVoid);
+    Effect.forEach(barcodes, (code) => fetchOnce(code).pipe(Effect.catch(() => noImage(code))), {
+      concurrency: WARM_AT_ONCE,
+      discard: true,
+    }).pipe(Effect.forkIn(scope), Effect.asVoid);
 
   return { storedPath, bytes, warm };
+}
+
+/** Downloads outlive the request that asked, so they belong to the server's scope. */
+export function catalogImagesLayer(config: CatalogConfig) {
+  return Layer.effect(
+    CatalogImages,
+    Effect.gen(function* () {
+      return diskCatalogImages(yield* Database, config, yield* Scope.Scope);
+    }),
+  );
 }

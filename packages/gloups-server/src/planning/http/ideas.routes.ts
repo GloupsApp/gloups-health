@@ -7,36 +7,42 @@ import { GloupsApi } from '../../http/api';
 import { Forbidden } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import { refuseUpstream } from '../../http/upstream';
-import type { Ideas } from '../application/ideas';
+import { Ideas } from '../application/ideas';
 
-export function ideasRoutes(ideas: Ideas['Service']) {
-  return HttpApiBuilder.group(GloupsApi, 'ideas', (handlers) =>
-    /**
-     * Server-sent events rather than one response: three meals take the better
-     * part of a minute to write, and a sheet that shows the first after a few
-     * seconds is a different thing from a spinner.
-     */
-    handlers.handle('ask', ({ payload }) =>
-      CurrentUser.use((userId) =>
-        eventStream(
-          (send) =>
-            ideas
-              .stream(userId, payload.mealType, payload.date, (value) => send(typedEvent(value)))
-              .pipe(
-                Effect.catch((error) =>
-                  error._tag === 'AccountGone' || error._tag === 'QuotaExhausted'
-                    ? refuseUpstream(error)
-                    : Effect.die(new AiAnswerError({ workflow: 'ideas' })),
+export const ideasRoutes = HttpApiBuilder.group(
+  GloupsApi,
+  'ideas',
+  Effect.fnUntraced(function* (handlers) {
+    const ideas = yield* Ideas;
+
+    return (
+      /**
+       * Server-sent events rather than one response: three meals take the better
+       * part of a minute to write, and a sheet that shows the first after a few
+       * seconds is a different thing from a spinner.
+       */
+      handlers.handle('ask', ({ payload }) =>
+        CurrentUser.use((userId) =>
+          eventStream(
+            (send) =>
+              ideas
+                .stream(userId, payload.mealType, payload.date, (value) => send(typedEvent(value)))
+                .pipe(
+                  Effect.catch((error) =>
+                    error._tag === 'AccountGone' || error._tag === 'QuotaExhausted'
+                      ? refuseUpstream(error)
+                      : Effect.die(new AiAnswerError({ workflow: 'ideas' })),
+                  ),
                 ),
-              ),
-          {
-            heartbeat: 'still thinking',
-            onError(error) {
-              return error instanceof Forbidden ? error.code : 'stream_failed';
+            {
+              heartbeat: 'still thinking',
+              onError(error) {
+                return error instanceof Forbidden ? error.code : 'stream_failed';
+              },
             },
-          },
+          ),
         ),
-      ),
-    ),
-  );
-}
+      )
+    );
+  }),
+);

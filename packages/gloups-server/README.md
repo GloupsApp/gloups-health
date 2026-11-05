@@ -73,6 +73,10 @@ endpoint as `error`. An undeclared failure does not compile. Nothing outside `ht
 imports HTTP, and routes reach adapters through an application port;
 [`src/architecture.spec.ts`](src/architecture.spec.ts) holds both rules.
 
+Route groups and adapters read what they need from the Effect context, so a new
+service is wired once, in `servicesLayer` in [`src/app.ts`](src/app.ts). The compiler
+reports anything left unprovided.
+
 ## API documentation
 
 [`openapi.json`](openapi.json) is generated from the endpoints. After changing

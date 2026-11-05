@@ -1,6 +1,6 @@
 import { parse, withDefault } from '@gloups/contracts';
-import { Effect, Schema } from 'effect';
-import type { OfflineCatalog } from '../application/offline-catalog';
+import { Effect, Layer, Schema } from 'effect';
+import { OfflineCatalog } from '../application/offline-catalog';
 import { OfflineFileMissing } from '../domain/errors';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -25,7 +25,7 @@ const MANIFEST = 'catalog-fr.json';
  * The French catalogue as one downloadable file, built by scripts/build-offline-catalog.
  * The phone opens it as a SQLite database and never asks the server again.
  */
-export function diskOfflineCatalog(directory: string): OfflineCatalog['Service'] {
+function diskOfflineCatalog(directory: string): OfflineCatalog['Service'] {
   const existingPath = (name: string, file: 'catalog' | 'delta') => {
     const path = resolve(directory, name);
     return Effect.tryPromise({
@@ -47,4 +47,8 @@ export function diskOfflineCatalog(directory: string): OfflineCatalog['Service']
     catalogPath: existingPath(FILE, 'catalog'),
     deltaPath: existingPath(DELTA, 'delta'),
   };
+}
+
+export function offlineCatalogLayer(directory: string) {
+  return Layer.succeed(OfflineCatalog, diskOfflineCatalog(directory));
 }

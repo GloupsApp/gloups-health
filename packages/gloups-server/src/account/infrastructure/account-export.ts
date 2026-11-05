@@ -1,8 +1,16 @@
-import type { AccountExport } from '../application/account-export';
+import { AccountExport } from '../application/account-export';
 import { eq } from 'drizzle-orm';
-import { Effect } from 'effect';
-import type { Database } from '../../db/database';
-import { activityDay, coachMessage, favorite, plannedMeal, profile, user, weightEntry } from '../../db/schema';
+import { Effect, Layer } from 'effect';
+import { Database } from '../../db/database';
+import {
+  activityDay,
+  coachMessage,
+  favorite,
+  plannedMeal,
+  profile,
+  user,
+  weightEntry,
+} from '../../db/schema';
 import { AccountGone } from '../../shared/domain/refusals';
 import { kitchenColumns } from './kitchen-reader';
 
@@ -174,11 +182,12 @@ function readExport(db: Database, userId: string) {
   );
 }
 
-export function accountExport(db: Database): AccountExport['Service'] {
-  return {
-    read: (userId) =>
-      readExport(db, userId).pipe(
-        Effect.catchIf((error) => error._tag !== 'AccountGone', Effect.die),
-      ),
-  };
-}
+export const accountExportLayer = Layer.effect(
+  AccountExport,
+  Effect.map(Effect.service(Database), (db) =>
+    AccountExport.of({
+      read: (userId) =>
+        readExport(db, userId).pipe(Effect.catchIf((error) => error._tag !== 'AccountGone', Effect.die)),
+    }),
+  ),
+);

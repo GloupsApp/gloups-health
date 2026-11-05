@@ -4,11 +4,11 @@ import { Clock, Effect, Layer, Redacted, Schema, Semaphore, Stream } from 'effec
 import { AiError, Chat, Tool, Toolkit, type Prompt } from 'effect/ai';
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
 import type { OpenCodeConfig } from '../config';
-import type { Database } from '../db/database';
+import { Database } from '../db/database';
 import * as tables from '../db/schema';
 import {
   parseAnswer,
-  type Agent,
+  Agent,
   type AgentConversation,
   type AgentConversationEvent,
   type AgentRequest,
@@ -262,4 +262,12 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
     ) => ask<T, E, R>({ ...request, streaming: true }, emit),
     converse,
   };
+}
+
+/** One agent for the whole server, so its limit on concurrent calls holds. */
+export function openCodeAgentLayer(config: OpenCodeConfig) {
+  return Layer.effect(
+    Agent,
+    Effect.map(Effect.service(Database), (db) => makeOpenCodeAgent(config, db)),
+  );
 }

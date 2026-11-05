@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
 import sharp from 'sharp';
-import type { PhotoStorage } from '../../application/photo-storage';
+import { PhotoStorage } from '../../application/photo-storage';
 import { PhotoMissing, PhotoStorageError, THUMBNAIL_WIDTHS } from '../../domain/photo';
 
 /**
@@ -89,4 +89,8 @@ export function diskPhotoStorage(directory: string): PhotoStorage['Service'] {
   });
 
   return { save, read, remove, removeAll, locate };
+}
+
+export function photoStorageLayer(directory: string) {
+  return Layer.succeed(PhotoStorage, diskPhotoStorage(directory));
 }

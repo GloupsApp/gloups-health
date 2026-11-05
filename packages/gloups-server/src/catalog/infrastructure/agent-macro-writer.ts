@@ -1,6 +1,6 @@
 import { safeParse, nonNegative, modelSchema } from '@gloups/contracts';
 import { Effect, Layer, Schema } from 'effect';
-import type { Agent } from '../../ai/agent';
+import { Agent } from '../../ai/agent';
 import { MacroWriter } from '../application/macro-writer';
 import { knownMacros } from '../domain/macros';
 import type { CatalogProduct } from '../domain/product';
@@ -37,37 +37,39 @@ function jsonSchema(): Record<string, unknown> {
  * it as zero, the model reads the product for what it is. A product without
  * the line is still a product, so any failure here answers null.
  */
-export function macroWriterLayer(agent: Agent) {
+export const macroWriterLayer = Layer.unwrap(
+  Effect.gen(function* () {
+    const agent = yield* Agent;
+    const complete = (product: CatalogProduct, missing: readonly string[]) =>
+      Effect.gen(function* () {
+        if (!agent.available()) return null;
 
-  const complete = (product: CatalogProduct, missing: readonly string[]) =>
-    Effect.gen(function* () {
-      if (!agent.available()) return null;
+        const known = [
+          `Produit: ${product.name}${product.brand === null ? '' : ` (${product.brand})`}.`,
+          `Calories pour 100 g: ${Math.round(product.kcalPer100)}.`,
+          `Connu pour 100 g: ${knownMacros(product)}.`,
+          `Manque: ${missing.join(', ')}.`,
+          product.ingredients === null ? '' : `Ingrédients: ${product.ingredients.slice(0, 400)}.`,
+        ]
+          .filter((line) => line.length > 0)
+          .join('\n');
 
-      const known = [
-        `Produit: ${product.name}${product.brand === null ? '' : ` (${product.brand})`}.`,
-        `Calories pour 100 g: ${Math.round(product.kcalPer100)}.`,
-        `Connu pour 100 g: ${knownMacros(product)}.`,
-        `Manque: ${missing.join(', ')}.`,
-        product.ingredients === null ? '' : `Ingrédients: ${product.ingredients.slice(0, 400)}.`,
-      ]
-        .filter((line) => line.length > 0)
-        .join('\n');
+        const answer = yield* agent.run<unknown>({
+          system: SYSTEM_PROMPT,
+          effort: 'low',
+          text: known,
+          schema: jsonSchema(),
+          spend: { purpose: 'macros' },
+        });
 
-      const answer = yield* agent.run<unknown>({
-        system: SYSTEM_PROMPT,
-        effort: 'low',
-        text: known,
-        schema: jsonSchema(),
-        spend: { purpose: 'macros' },
-      });
+        const parsed = safeParse(answerSchema, answer.parsed);
+        if (!parsed.success) {
+          yield* Effect.logWarning(`no macros for ${product.barcode}`);
+          return null;
+        }
+        return parsed.data;
+      }).pipe(Effect.orElseSucceed(() => null));
 
-      const parsed = safeParse(answerSchema, answer.parsed);
-      if (!parsed.success) {
-        yield* Effect.logWarning(`no macros for ${product.barcode}`);
-        return null;
-      }
-      return parsed.data;
-    }).pipe(Effect.orElseSucceed(() => null));
-
-  return Layer.succeed(MacroWriter, MacroWriter.of({ complete }));
-}
+    return Layer.succeed(MacroWriter, MacroWriter.of({ complete }));
+  }),
+);
