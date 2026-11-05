@@ -1,4 +1,4 @@
-import type { Estimation, EstimationItem, Meal } from '@mioum/contracts';
+import type { Estimation, EstimationItem, Meal } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import type { MealUpstream } from '../domain/errors';

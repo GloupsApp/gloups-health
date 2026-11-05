@@ -3,7 +3,7 @@
  * figures per hundred grams. The source is the XML export, kept out of the
  * repository; the result goes in, small enough to read at startup.
  *
- *   pnpm --filter @mioum/api build:ciqual data/ciqual-src
+ *   pnpm --filter @gloups/api build:ciqual data/ciqual-src
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

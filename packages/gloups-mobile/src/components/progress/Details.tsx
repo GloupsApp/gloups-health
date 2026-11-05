@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import { Icon } from '@/components/Icon';
 import { Segmented } from './Segmented';
-import type { Progress } from '@mioum/contracts';
+import type { Progress } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
 import { barHeights } from '@/store/progress';

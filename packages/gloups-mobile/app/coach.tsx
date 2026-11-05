@@ -26,7 +26,7 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { useMeStore } from '@/store/me';
-import type { CoachPlate } from '@mioum/contracts';
+import type { CoachPlate } from '@gloups/contracts';
 import { useCoachStore, suggestionsFor, type CoachMeal, type CoachMessage, type Suggestion } from '@/store/coach';
 import { useDayStore, todayKey } from '@/store/day';
 import { useProgressStore } from '@/store/progress';

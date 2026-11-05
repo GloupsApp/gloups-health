@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { Meal } from '@mioum/contracts';
+import type { Meal } from '@gloups/contracts';
 import { MealCard } from './MealCard';
 
 const meal: Meal = {

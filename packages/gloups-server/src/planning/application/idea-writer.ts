@@ -1,4 +1,4 @@
-import type { Kitchen, MealIdea, MealType } from '@mioum/contracts';
+import type { Kitchen, MealIdea, MealType } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import type { SlotTarget } from '../domain/slot-target';

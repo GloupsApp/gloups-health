@@ -11,7 +11,7 @@ import {
   type Meal,
   type MealTip,
   type ScaleSize,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { apiFetch, streamPath, authHeaders, newRequestId, renewSession } from '@/api/client';
 import {
   addMealItems,

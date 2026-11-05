@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import type { CoachPlate } from '@mioum/contracts';
+import type { CoachPlate } from '@gloups/contracts';
 import { Effect, Exit, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import type { CoachMeal } from '../domain/coach';

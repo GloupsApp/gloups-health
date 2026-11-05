@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import type { Batch, BatchAnswer, BatchRequest } from '@mioum/contracts';
+import type { Batch, BatchAnswer, BatchRequest } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { BatchId, type BatchLine } from '../domain/batch';

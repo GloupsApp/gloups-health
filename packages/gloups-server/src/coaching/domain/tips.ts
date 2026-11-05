@@ -1,4 +1,4 @@
-import type { MealTip, TipAnswer } from '@mioum/contracts';
+import type { MealTip, TipAnswer } from '@gloups/contracts';
 import { Schema } from 'effect';
 
 /** Below both of these, a proposal moves nothing anyone would notice. */

@@ -1,4 +1,4 @@
-import { estimationSchema } from '@mioum/contracts';
+import { estimationSchema } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import type { Agent } from '../../ai/agent';
 import { CIQUAL_TOOL, ground } from './analysis/ciqual';

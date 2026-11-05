@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { BadRequestException } from '../../http/errors';
 import { UserId } from '../../shared/domain/user-id';
 import type { Days } from '../application/days';
-import { hungerLevelSchema, isoDateSchema } from '@mioum/contracts';
+import { hungerLevelSchema, isoDateSchema } from '@gloups/contracts';
 import { z } from 'zod';
 import type { RouteRegistrar } from '../../http/router';
 

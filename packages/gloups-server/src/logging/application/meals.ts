@@ -7,7 +7,7 @@ import {
   type Meal,
   type MealType,
   type ScaleSize,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { UserId } from '../../shared/domain/user-id';

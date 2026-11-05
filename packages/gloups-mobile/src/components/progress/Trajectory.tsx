@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, Polygon, Polyline, Rect, Text as SvgText } from 'react-native-svg';
-import type { Progress } from '@mioum/contracts';
+import type { Progress } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatArrival, formatDay, formatKg, formatShortDay, formatTargetKg } from '@/lib/progress-format';
 import { Icon } from '@/components/Icon';

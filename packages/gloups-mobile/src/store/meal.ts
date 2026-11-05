@@ -7,7 +7,7 @@ import {
   type Meal,
   type MealType,
   type ScaleSize,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { getHealthBridge } from '@/health/bridge';
 import { forgetMealInHealth, mirrorMealToHealth } from '@/health/sync';

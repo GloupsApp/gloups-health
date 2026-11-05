@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { BadRequestException, ConflictException, UnauthorizedException } from '../../http/errors';
 import { z } from 'zod';
-import { recoverSchema } from '@mioum/contracts';
+import { recoverSchema } from '@gloups/contracts';
 import type { RouteRegistrar } from '../../http/router';
 import type { Auth } from '../application/auth';
 import type {

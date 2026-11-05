@@ -1,7 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SQLite from 'expo-sqlite';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { assessNutrients, scoreProduct } from '@mioum/contracts';
+import { assessNutrients, scoreProduct } from '@gloups/contracts';
 import type { Product } from '@/store/product';
 import { apiFetch, authHeaders, streamPath } from '@/api/client';
 

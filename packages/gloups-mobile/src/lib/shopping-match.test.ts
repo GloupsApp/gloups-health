@@ -1,5 +1,5 @@
 import { matchingItem } from './shopping-match';
-import type { ShoppingItem } from '@mioum/contracts';
+import type { ShoppingItem } from '@gloups/contracts';
 
 const item = (name: string, checked = false): ShoppingItem => ({
   id: name,

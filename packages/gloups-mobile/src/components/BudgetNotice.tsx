@@ -1,7 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
-import type { DaySummary } from '@mioum/contracts';
+import type { DaySummary } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories } from '@/lib/format';
 import { Icon } from '@/components/Icon';

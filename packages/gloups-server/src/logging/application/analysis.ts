@@ -1,4 +1,4 @@
-import type { EstimationItem, Meal } from '@mioum/contracts';
+import type { EstimationItem, Meal } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer, Result } from 'effect';
 import { localHour } from '../../shared/domain/local-hour';
 import type { QuotaState } from '../../shared/domain/quota';

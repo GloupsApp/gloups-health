@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { eq } from 'drizzle-orm';
 import * as tables from '../../../db/schema';
 import { insertMeal } from '../meal-records';
-import { totalsFromEstimation, type Estimation } from '@mioum/contracts';
+import { totalsFromEstimation, type Estimation } from '@gloups/contracts';
 import type { Database } from '../../../db/database';
 import { toDomainMeal } from '../meal-mapper';
 import { mealTypeAt } from '../../domain/meal';

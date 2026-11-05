@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import type { DaySummary } from '@mioum/contracts';
+import type { DaySummary } from '@gloups/contracts';
 
 /** Shared with the widget target, see targets/widget. */
 const APP_GROUP = 'group.com.mioum.app';

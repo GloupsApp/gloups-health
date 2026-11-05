@@ -4,7 +4,7 @@ import { Effect } from 'effect';
 import { like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import request from 'supertest';
-import type { Estimation } from '@mioum/contracts';
+import type { Estimation } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
 

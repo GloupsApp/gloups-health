@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ProductScore } from '@mioum/contracts';
+import type { ProductScore } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { lookupOffline } from '@/catalog/offline';
 import type { Product } from './product';

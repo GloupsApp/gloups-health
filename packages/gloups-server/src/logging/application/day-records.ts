@@ -1,4 +1,4 @@
-import type { Meal, MealType } from '@mioum/contracts';
+import type { Meal, MealType } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import type { ActivityReading, DayProfile, HistoryProfile, HistoryRecord } from '../domain/day';

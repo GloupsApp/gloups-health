@@ -1,4 +1,4 @@
-import { dayKey, usualActivity, USUAL_WINDOW_DAYS, type Kitchen } from '@mioum/contracts';
+import { dayKey, usualActivity, USUAL_WINDOW_DAYS, type Kitchen } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { AccountGone, GoalRefused } from '../domain/errors';

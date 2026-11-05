@@ -1,4 +1,4 @@
-import type { Meal, PlannedMeal, PlannedMealInput } from '@mioum/contracts';
+import type { Meal, PlannedMeal, PlannedMealInput } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { PlannedMealNotFound, SourceMealNotFound } from '../domain/errors';

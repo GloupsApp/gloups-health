@@ -8,7 +8,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, T
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
-import type { Allergy, Appliance } from '@mioum/contracts';
+import type { Allergy, Appliance } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { useMeStore } from '@/store/me';
 import { ALLERGIES, APPLIANCES, COOKING_LEVELS, DIETS } from '@/lib/kitchen';

@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { mealTypeForHour, type MealType } from '@mioum/contracts';
+import { mealTypeForHour, type MealType } from '@gloups/contracts';
 import type { LogResult } from '@/store/analysis';
 import { useDayStore, todayKey } from '@/store/day';
 import { useMealStore } from '@/store/meal';

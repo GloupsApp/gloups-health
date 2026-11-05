@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { BadRequestException, NotFoundException } from '../../http/errors';
 import { z } from 'zod';
-import { favoriteLineSchema } from '@mioum/contracts';
+import { favoriteLineSchema } from '@gloups/contracts';
 import type { RouteRegistrar } from '../../http/router';
 import { UserId } from '../../shared/domain/user-id';
 import type { Favorites } from '../application/favorites';

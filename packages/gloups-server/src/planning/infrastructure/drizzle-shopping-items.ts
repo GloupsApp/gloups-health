@@ -1,4 +1,4 @@
-import type { ShoppingInput, ShoppingItem } from '@mioum/contracts';
+import type { ShoppingInput, ShoppingItem } from '@gloups/contracts';
 import { and, eq } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';

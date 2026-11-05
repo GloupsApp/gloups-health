@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { mealSchema, type Meal } from '@mioum/contracts';
+import { mealSchema, type Meal } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { todayKey } from './day';
 

@@ -7,7 +7,7 @@ import {
   type MealType,
   type PlannedMeal,
   type PlannedMealInput,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { mirrorMealToHealth } from '@/health/sync';
 

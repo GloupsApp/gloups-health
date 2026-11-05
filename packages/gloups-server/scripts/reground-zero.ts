@@ -3,8 +3,8 @@
  * no calories is a food the table said was empty. Each is matched again by
  * name, refigured from the mended table, and its meal summed again.
  *
- *   bun run --filter @mioum/api reground:zero            (reads and reports)
- *   bun run --filter @mioum/api reground:zero -- --apply
+ *   bun run --filter @gloups/api reground:zero            (reads and reports)
+ *   bun run --filter @gloups/api reground:zero -- --apply
  */
 import { eq } from 'drizzle-orm';
 import { meal, mealItem } from '../src/db/schema';

@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { BadRequestException, NotFoundException } from '../../http/errors';
 import { streamFile } from '../../http/files';
 import { z } from 'zod';
-import { mealTypeSchema } from '@mioum/contracts';
+import { mealTypeSchema } from '@gloups/contracts';
 import type { RouteRegistrar } from '../../http/router';
 import { UserId } from '../../shared/domain/user-id';
 import type { Catalog } from '../application/catalog';

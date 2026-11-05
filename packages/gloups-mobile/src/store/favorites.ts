@@ -5,7 +5,7 @@ import {
   type Favorite,
   type FavoriteLine,
   type FoodSuggestion,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 
 interface FavoritesStore {

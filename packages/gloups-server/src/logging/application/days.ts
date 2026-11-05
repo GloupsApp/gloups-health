@@ -5,7 +5,7 @@ import {
   type HungerLevel,
   type Meal,
   type MealType,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import { adjustAt } from '../../shared/domain/body-history';
 import type { UserId } from '../../shared/domain/user-id';

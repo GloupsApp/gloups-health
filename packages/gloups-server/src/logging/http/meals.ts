@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import type { FavoriteLine, MealType } from '@mioum/contracts';
+import type { FavoriteLine, MealType } from '@gloups/contracts';
 import { BadRequestException, NotFoundException } from '../../http/errors';
 import { UserId } from '../../shared/domain/user-id';
 import type { MealEntry, Meals } from '../application/meals';

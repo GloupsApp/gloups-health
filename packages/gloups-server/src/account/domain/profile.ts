@@ -11,7 +11,7 @@ import {
   type Goal,
   type MealType,
   type Sex,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 
 export interface ProfileInput {
   sex: Sex;

@@ -1,4 +1,4 @@
-import { inPantry } from '@mioum/contracts';
+import { inPantry } from '@gloups/contracts';
 import { Schema } from 'effect';
 
 export const ShoppingItemId = Schema.String.pipe(Schema.brand('ShoppingItemId'));

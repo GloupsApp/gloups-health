@@ -1,0 +1,30 @@
+---
+import type { Question } from "../data/landing";
+
+interface Props {
+  questions: readonly Question[];
+}
+
+const { questions } = Astro.props;
+---
+
+<section
+  class="faq-section"
+  id="questions"
+  aria-labelledby="faq-title"
+>
+  <h2 id="faq-title" data-split>
+    FAQ
+  </h2>
+  <div class="faq-list">
+    {questions.map((item) => (
+      <details name="gloups-faq" data-reveal>
+        <summary>
+          {item.question}
+          <span class="faq-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="faq-answer"><p>{item.answer}</p></div>
+      </details>
+    ))}
+  </div>
+</section>

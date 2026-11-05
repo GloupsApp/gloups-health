@@ -5,7 +5,7 @@ import {
   type Batch,
   type BatchAnswer,
   type BatchMoment,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';

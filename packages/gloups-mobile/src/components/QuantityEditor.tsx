@@ -1,7 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { PICKABLE_UNITS, quantityInUnit, quantityStep } from '@mioum/contracts';
+import { PICKABLE_UNITS, quantityInUnit, quantityStep } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { Icon } from '@/components/Icon';
 

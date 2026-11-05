@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { DaySummary, ShoppingItem } from '@mioum/contracts';
+import type { DaySummary, ShoppingItem } from '@gloups/contracts';
 
 const SETTING_KEY = 'mioum.reminders';
 

@@ -3,8 +3,8 @@
  * takes in production, minus the person's own habits and corrections.
  *
  * Every run spends real money, so it is never part of the CI suite:
- *   bun run --filter @mioum/api eval:photos     (once, fetches the photos)
- *   bun run --filter @mioum/api eval:photo [runs]
+ *   bun run --filter @gloups/api eval:photos     (once, fetches the photos)
+ *   bun run --filter @gloups/api eval:photo [runs]
  *
  * Nutrition5k is a US cafeteria shot from above: the absolute error says little
  * about a French plate, the difference between two prompts says a lot.
@@ -14,7 +14,7 @@ import { readFile } from 'node:fs/promises';
 import { Console, Data, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
 import { openCodeConfig } from '../src/config';
-import { totalsFromEstimation } from '@mioum/contracts';
+import { totalsFromEstimation } from '@gloups/contracts';
 import type { Agent } from '../src/ai/agent';
 import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/logging/infrastructure/analysis/photo-prompt';

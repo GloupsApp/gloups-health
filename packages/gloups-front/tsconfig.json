@@ -1,0 +1,12 @@
+{
+  "extends": "../gloups-shared/config/typescript/library.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "jsx": "preserve",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "types": ["node", "astro/client"]
+  },
+  "include": ["astro.config.ts", "src/**/*.astro", "src/**/*.ts"]
+}

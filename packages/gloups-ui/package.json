@@ -14,6 +14,11 @@
       "types": "./dist/native-tabs.d.ts",
       "react-native": "./src/native-tabs.ts",
       "default": "./dist/native-tabs.js"
+    },
+    "./tokens": {
+      "types": "./dist/tokens.d.ts",
+      "react-native": "./src/tokens.ts",
+      "default": "./dist/tokens.js"
     }
   },
   "scripts": {

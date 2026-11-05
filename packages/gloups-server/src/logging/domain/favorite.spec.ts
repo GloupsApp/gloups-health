@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { Favorite, FavoriteLine } from '@mioum/contracts';
+import type { Favorite, FavoriteLine } from '@gloups/contracts';
 import { foodSuggestions, snapshot, totalKcal, type MealLine } from './favorite';
 
 const line = (name: string, kcal = 100): FavoriteLine => ({

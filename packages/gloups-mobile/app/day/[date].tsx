@@ -3,7 +3,7 @@ import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { daySummarySchema, groupByMoment, type DaySummary, type MealType, type MomentGroup } from '@mioum/contracts';
+import { daySummarySchema, groupByMoment, type DaySummary, type MealType, type MomentGroup } from '@gloups/contracts';
 import { apiText } from '@/api/client';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal, formatMealType } from '@/lib/format';
