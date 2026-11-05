@@ -1,13 +1,15 @@
 import { Effect } from 'effect';
-import { BadRequestException, NotFoundException } from '../http/errors';
-import { streamFile } from '../http/files';
+import { BadRequestException, NotFoundException } from '../../http/errors';
+import { streamFile } from '../../http/files';
 import { z } from 'zod';
 import { mealTypeSchema } from '@mioum/contracts';
-import type { CatalogService } from './catalog.service';
-import type { CatalogImagesService } from './images.service';
-import type { OfflineCatalogService } from './offline.service';
-import { isValidBarcode } from './openfoodfacts';
-import type { RouteRegistrar } from '../http/router';
+import type { RouteRegistrar } from '../../http/router';
+import { UserId } from '../../shared/domain/user-id';
+import type { Catalog } from '../application/catalog';
+import type { ProductNotFound } from '../domain/errors';
+import { isValidBarcode } from '../domain/product';
+import type { CatalogImagesService } from '../infrastructure/images.service';
+import type { OfflineCatalogService } from '../infrastructure/offline.service';
 
 const logSchema = z.object({
   requestId: z.string().min(8).max(64).optional(),
@@ -17,9 +19,14 @@ const logSchema = z.object({
   mealType: mealTypeSchema.optional(),
 });
 
+/** The one place a catalogue failure takes on an HTTP shape. */
+function productNotFound<A, R>(effect: Effect.Effect<A, ProductNotFound, R>) {
+  return Effect.mapError(effect, () => new NotFoundException('product_not_found'));
+}
+
 export function registerCatalogRoutes(
   routes: RouteRegistrar,
-  catalog: CatalogService,
+  catalog: Catalog['Service'],
   offline: OfflineCatalogService,
   images: CatalogImagesService,
 ): void {
@@ -101,13 +108,13 @@ export function registerCatalogRoutes(
   routes.authenticated('GET', '/catalog/barcode/:code', ({ param }) => {
     const code = param('code');
     if (!isValidBarcode(code)) return Effect.fail(new BadRequestException('invalid_barcode'));
-    return catalog.lookup(code);
+    return catalog.lookup(code).pipe(productNotFound);
   });
 
   routes.authenticated('GET', '/catalog/barcode/:code/alternatives', ({ param }) => {
     const code = param('code');
     if (!isValidBarcode(code)) return Effect.fail(new BadRequestException('invalid_barcode'));
-    return catalog.alternatives(code);
+    return catalog.alternatives(code).pipe(productNotFound);
   });
 
   routes.authenticated(
@@ -119,14 +126,16 @@ export function registerCatalogRoutes(
         return Effect.fail(new BadRequestException('invalid_body'));
       }
 
-      return catalog.logProduct({
-        userId,
-        requestId: parsed.data.requestId,
-        barcode: parsed.data.barcode,
-        grams: parsed.data.grams,
-        eatenAt: parsed.data.eatenAt ?? new Date(),
-        mealType: parsed.data.mealType,
-      });
+      return catalog
+        .logProduct({
+          userId: UserId.make(userId),
+          requestId: parsed.data.requestId,
+          barcode: parsed.data.barcode,
+          grams: parsed.data.grams,
+          eatenAt: parsed.data.eatenAt ?? new Date(),
+          mealType: parsed.data.mealType,
+        })
+        .pipe(productNotFound);
     },
     { body: true },
   );

@@ -7,10 +7,13 @@ import { PhotoAnalysisService } from './analysis/photo-analysis.service';
 import { PhotoStorageService } from './analysis/photo-storage.service';
 import { AuthService } from './auth/auth.service';
 import { BillingService } from './billing/billing.service';
-import { CatalogService } from './catalog/catalog.service';
-import { CatalogImagesService } from './catalog/images.service';
-import { ProductMacrosService } from './catalog/macros.service';
-import { OfflineCatalogService } from './catalog/offline.service';
+import { Catalog } from './catalog/application/catalog';
+import { macroWriterLayer } from './catalog/infrastructure/agent-macro-writer';
+import { productsLayer } from './catalog/infrastructure/drizzle-products';
+import { CatalogImagesService } from './catalog/infrastructure/images.service';
+import { productJournalLayer } from './catalog/infrastructure/meals-product-journal';
+import { OfflineCatalogService } from './catalog/infrastructure/offline.service';
+import { productSourceLayer } from './catalog/infrastructure/open-food-facts-source';
 import { CoachService } from './coach/coach.service';
 import { appConfig } from './config';
 import { DaysService } from './days/days.service';
@@ -107,6 +110,21 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           const analysis = new AnalysisService(db, agent, quota);
           const progress = new ProgressService(db);
           const catalogImages = new CatalogImagesService(db, config.catalog, producerScope);
+          const catalog = yield* Effect.service(Catalog).pipe(
+            Effect.provide(
+              Catalog.layer.pipe(
+                Layer.provide(
+                  Layer.mergeAll(
+                    macroWriterLayer(agent),
+                    productJournalLayer(photoStorage, catalogImages),
+                    productSourceLayer(config.catalog),
+                    productsLayer,
+                  ),
+                ),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
 
           return apiRoutes(
             {
@@ -115,13 +133,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               auth,
               batch,
               billing: new BillingService(db, config.billing),
-              catalog: new CatalogService(
-                db,
-                config.catalog,
-                photoStorage,
-                new ProductMacrosService(agent),
-                catalogImages,
-              ),
+              catalog,
               catalogImages,
               coach: new CoachService(db, agent, quota, analysis, progress, days, meals),
               days,

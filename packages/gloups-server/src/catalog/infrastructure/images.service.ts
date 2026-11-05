@@ -1,11 +1,11 @@
 import { Data, Deferred, Effect, type Scope } from 'effect';
 import type { EffectDrizzleQueryError } from 'drizzle-orm/effect-core';
-import { NotFoundException } from '../http/errors';
-import { Logger } from '../logger';
-import type { CatalogConfig } from '../config';
+import { NotFoundException } from '../../http/errors';
+import { Logger } from '../../logger';
+import type { CatalogConfig } from '../../config';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import type { Database } from '../db/database';
+import type { Database } from '../../db/database';
 
 const FETCH_TIMEOUT_MS = 20_000;
 /**
