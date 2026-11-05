@@ -3,13 +3,12 @@ import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import { favoriteLineSchema } from '@gloups/contracts';
 import { Authenticated } from '../../http/middleware';
 import { QueryText } from '../../http/schemas';
-import { fromZod } from '../../http/zod-bridge';
 import { FavoriteId } from '../domain/favorite';
 
 const Retouch = Schema.Struct({
   title: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80))),
   items: Schema.optionalKey(
-    Schema.Array(fromZod(favoriteLineSchema)).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+    Schema.Array(favoriteLineSchema).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
   ),
 }).check(
   Schema.makeFilter((patch) => patch.title !== undefined || patch.items !== undefined, {

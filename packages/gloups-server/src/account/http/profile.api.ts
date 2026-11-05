@@ -7,25 +7,26 @@ import {
   kitchenSchema,
   sexSchema,
   timeZoneSchema,
+  between,
+  integerBetween,
+  list,
 } from '@gloups/contracts';
 import { Authenticated, Throttled } from '../../http/middleware';
-import { between, integerBetween, list } from '../../http/schemas';
-import { fromZod } from '../../http/zod-bridge';
 
 const Profile = Schema.Struct({
-  sex: fromZod(sexSchema),
+  sex: sexSchema,
   birthYear: integerBetween(1920, new Date().getFullYear() - ADULT_AGE),
   heightCm: integerBetween(100, 250),
   weightKg: between(30, 400),
-  activityLevel: fromZod(activityLevelSchema),
-  goal: fromZod(goalSchema),
+  activityLevel: activityLevelSchema,
+  goal: goalSchema,
   rateKgPerWeek: between(0, 1.5),
   targetWeightKg: Schema.NullOr(between(30, 400)).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   /** IANA zone from the phone, so a day starts at the person's midnight. */
-  timeZone: fromZod(timeZoneSchema).pipe(Schema.withDecodingDefaultKey(Effect.succeed('Europe/Paris'))),
+  timeZone: timeZoneSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed('Europe/Paris'))),
   expecting: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   /** Meals usually gone without; at least one of the three is always eaten. */
-  skippedMoments: list(Schema.Literals(['breakfast', 'lunch', 'dinner']), 0, 2).pipe(
+  skippedMoments: list(Schema.Literals(['breakfast', 'lunch', 'dinner']), { max: 2 }).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
 });
@@ -39,6 +40,6 @@ export const profileApi = HttpApiGroup.make('profile')
     }),
   )
   .add(HttpApiEndpoint.delete('forget', '/me'))
-  .add(HttpApiEndpoint.put('kitchen', '/kitchen', { payload: fromZod(kitchenSchema) }))
+  .add(HttpApiEndpoint.put('kitchen', '/kitchen', { payload: kitchenSchema }))
   .add(HttpApiEndpoint.put('save', '/profile', { payload: Profile }))
   .middleware(Authenticated);

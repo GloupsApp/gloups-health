@@ -1,21 +1,20 @@
-import { Effect } from 'effect';
-import { z } from 'zod';
+import { Effect, Schema } from 'effect';
 import { openFoodFactsJson } from './openfoodfacts';
 import type { AdditiveRisk } from '@gloups/contracts';
 import type { AdditiveFacts } from '../domain/product';
 
-const taxonomyEntrySchema = z
-  .object({
-    name: z.record(z.string(), z.string()),
-    efsa_evaluation_overexposure_risk: z.record(z.string(), z.string()),
-    efsa_evaluation_adi: z.record(z.string(), z.string()),
-    efsa_evaluation_url: z.record(z.string(), z.string()),
-  })
-  .partial();
+const language = Schema.optionalKey(Schema.Record(Schema.String, Schema.String));
 
-type TaxonomyEntry = z.infer<typeof taxonomyEntrySchema>;
+const taxonomyEntrySchema = Schema.Struct({
+  name: language,
+  efsa_evaluation_overexposure_risk: language,
+  efsa_evaluation_adi: language,
+  efsa_evaluation_url: language,
+});
 
-const taxonomySchema = z.record(z.string(), taxonomyEntrySchema);
+type TaxonomyEntry = typeof taxonomyEntrySchema.Type;
+
+const taxonomySchema = Schema.Record(Schema.String, taxonomyEntrySchema);
 
 const TAXONOMY_URL = 'https://world.openfoodfacts.org/api/v2/taxonomy';
 

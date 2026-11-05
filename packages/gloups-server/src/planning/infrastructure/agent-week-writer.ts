@@ -1,21 +1,22 @@
-import { weekAnswerSchema, type WeekMeal } from '@gloups/contracts';
+import {
+  weekAnswerSchema,
+  type WeekMeal,
+  safeParse,
+  modelSchema,
+  weekMealSchema,
+} from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
-import { z } from 'zod';
 import type { Agent } from '../../ai/agent';
 import { inspiration } from '../../ai/variety';
 import { IncrementalItemParser } from '../../logging/infrastructure/analysis/item-stream';
 import { WeekWriter, type WeekBrief } from '../application/week-writer';
 import { buildWeekMessage, WEEK_SYSTEM_PROMPT } from './week-prompt';
 
-const itemSchema = weekAnswerSchema.shape.meals.element;
-
 let cachedSchema: Record<string, unknown> | null = null;
 
 function answerJsonSchema(): Record<string, unknown> {
   if (cachedSchema === null) {
-    const { $schema, ...rest } = z.toJSONSchema(weekAnswerSchema, { io: 'input' }) as Record<string, unknown>;
-    void $schema;
-    cachedSchema = rest;
+    cachedSchema = modelSchema(weekAnswerSchema);
   }
   return cachedSchema;
 }
@@ -40,13 +41,13 @@ export function weekWriterLayer(agent: Agent) {
         (delta) =>
           Effect.gen(function* () {
             for (const found of parser.push(delta)) {
-              const meal = itemSchema.safeParse(found);
+              const meal = safeParse(weekMealSchema, found);
               if (meal.success) yield* onMeal(meal.data);
             }
           }),
       );
 
-      const parsed = weekAnswerSchema.safeParse(answer.parsed);
+      const parsed = safeParse(weekAnswerSchema, answer.parsed);
       return parsed.success ? parsed.data.meals : null;
     }).pipe(Effect.orDie);
 

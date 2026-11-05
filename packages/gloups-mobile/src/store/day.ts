@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { daySummarySchema, type DaySummary, type HungerLevel, type MealType } from '@gloups/contracts';
+import {
+  daySummarySchema,
+  type DaySummary,
+  type HungerLevel,
+  type MealType,
+  parse,
+} from '@gloups/contracts';
 import { apiFetch, apiText } from '@/api/client';
 import { shareDay } from '@/lib/widget';
 
@@ -158,7 +164,7 @@ async function read(date: string, set: SetDay, get: () => DayState): Promise<voi
       .then((stored) => {
         if (stored === null || !current() || get().summary !== null) return;
         const cached = JSON.parse(stored) as { date: string; raw: string };
-        if (cached.date === date) set({ summary: daySummarySchema.parse(JSON.parse(cached.raw)), status: 'ready' });
+        if (cached.date === date) set({ summary: parse(daySummarySchema, JSON.parse(cached.raw)), status: 'ready' });
       })
       .catch(() => undefined);
   }
@@ -170,7 +176,7 @@ async function read(date: string, set: SetDay, get: () => DayState): Promise<voi
       if (get().status !== 'ready') set({ status: 'ready', trouble: null });
       return;
     }
-    const summary = daySummarySchema.parse(JSON.parse(raw));
+    const summary = parse(daySummarySchema, JSON.parse(raw));
     shownRaw = raw;
     set({ summary, date, status: 'ready', trouble: null });
     if (date === todayKey()) {

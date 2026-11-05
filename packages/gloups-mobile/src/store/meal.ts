@@ -7,6 +7,7 @@ import {
   type Meal,
   type MealType,
   type ScaleSize,
+  parse,
 } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { getHealthBridge } from '@/health/bridge';
@@ -68,7 +69,7 @@ export const useMealStore = create<MealStore>((set, get) => ({
   load: async (id) => {
     set({ status: 'loading', meal: null });
     try {
-      set({ status: 'ready', meal: mealSchema.parse(await apiFetch<unknown>(`/meals/${id}`)) });
+      set({ status: 'ready', meal: parse(mealSchema, await apiFetch<unknown>(`/meals/${id}`)) });
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       set({ status: message === 'api_error_404' ? 'gone' : 'error' });
@@ -222,7 +223,7 @@ export const useMealStore = create<MealStore>((set, get) => ({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ text }),
       });
-      set({ status: 'ready', meal: mirrored(mealSchema.parse(payload.meal)) });
+      set({ status: 'ready', meal: mirrored(parse(mealSchema, payload.meal)) });
     } catch {
       set({ status: 'error', meal: current });
     }

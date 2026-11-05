@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { weightHistorySchema, type WeightEntry } from '@gloups/contracts';
+import { weightHistorySchema, type WeightEntry, parse } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { useProgressStore } from '@/store/progress';
 
@@ -26,7 +26,7 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
   load: async () => {
     try {
       const payload = await apiFetch<unknown>('/health/weight?days=365');
-      set({ weights: weightHistorySchema.parse(payload).weights });
+      set({ weights: parse(weightHistorySchema, payload).weights });
     } catch {
       // The list is a convenience: the trend and the chart come from /progress.
     }

@@ -1,43 +1,45 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import { text, nonNegative, positive, nonNegativeInt, list, withDefault } from './schema';
 
 /**
  * A line as a favourite stores it: the values for that exact portion. A
  * snapshot, not a reference, so a favourite outlives the meal it came from.
  */
-export const favoriteLineSchema = z.object({
-  name: z.string().min(1).max(80),
-  quantity: z.number().positive(),
-  unit: z.string().min(1).max(24),
+export const favoriteLineSchema = Schema.Struct({
+  name: text(1, 80),
+  quantity: positive,
+  unit: text(1, 24),
   /** The same portion in grams, when something weighed it. */
-  grams: z.number().nonnegative().nullable().default(null),
-  hidden: z.boolean().default(false),
-  kcal: z.number().int().nonnegative(),
-  proteinG: z.number().nonnegative(),
-  carbG: z.number().nonnegative(),
-  fatG: z.number().nonnegative(),
-  fiberG: z.number().nonnegative().default(0),
-  alcoholG: z.number().nonnegative().default(0),
+  grams: withDefault(Schema.NullOr(nonNegative), null),
+  hidden: withDefault(Schema.Boolean, false),
+  kcal: nonNegativeInt,
+  proteinG: nonNegative,
+  carbG: nonNegative,
+  fatG: nonNegative,
+  fiberG: withDefault(nonNegative, 0),
+  alcoholG: withDefault(nonNegative, 0),
 });
 
-export const favoriteKindSchema = z.enum(['meal', 'food']);
+export const favoriteKindSchema = Schema.Literals(['meal', 'food']);
 
-export const favoriteSchema = z.object({
-  id: z.string(),
+export const favoriteSchema = Schema.Struct({
+  id: Schema.String,
   kind: favoriteKindSchema,
-  title: z.string(),
-  totalKcal: z.number().int().nonnegative(),
-  items: z.array(favoriteLineSchema),
+  title: Schema.String,
+  totalKcal: nonNegativeInt,
+  items: list(favoriteLineSchema),
   /** Where it was pinned from, so a screen can show the star already filled. */
-  sourceMealId: z.string().nullable().default(null),
-  sourceItemId: z.string().nullable().default(null),
+  sourceMealId: withDefault(Schema.NullOr(Schema.String), null),
+  sourceItemId: withDefault(Schema.NullOr(Schema.String), null),
 });
 
 /** What can be added to a meal in one tap: pinned foods, then recent ones. */
-export const foodSuggestionSchema = favoriteLineSchema.extend({
-  favoriteId: z.string().nullable().default(null),
+export const foodSuggestionSchema = Schema.Struct({
+  ...favoriteLineSchema.fields,
+  favoriteId: withDefault(Schema.NullOr(Schema.String), null),
 });
 
-export type FavoriteLine = z.infer<typeof favoriteLineSchema>;
-export type FavoriteKind = z.infer<typeof favoriteKindSchema>;
-export type Favorite = z.infer<typeof favoriteSchema>;
-export type FoodSuggestion = z.infer<typeof foodSuggestionSchema>;
+export type FavoriteLine = typeof favoriteLineSchema.Type;
+export type FavoriteKind = typeof favoriteKindSchema.Type;
+export type Favorite = typeof favoriteSchema.Type;
+export type FoodSuggestion = typeof foodSuggestionSchema.Type;

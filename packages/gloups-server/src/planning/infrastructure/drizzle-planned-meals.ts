@@ -1,9 +1,8 @@
 import type { MealType, PlannedMeal } from '@gloups/contracts';
-import { plannedIngredientSchema } from '@gloups/contracts';
+import { plannedIngredientSchema, list, orElse, parse } from '@gloups/contracts';
 import { and, between, eq, inArray, isNull, notExists, or } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { SqlError } from 'effect/sql';
-import { z } from 'zod';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import { batchCook, plannedMeal, shoppingItem } from '../../db/schema';
@@ -31,8 +30,8 @@ type Row = {
   note: string | null;
 };
 
-const ingredients = z.array(plannedIngredientSchema).catch([]);
-const steps = z.array(z.string()).catch([]);
+const ingredients = orElse(list(plannedIngredientSchema), []);
+const steps = orElse(list(Schema.String), []);
 
 function toDomain(row: Row): PlannedMeal {
   return {
@@ -46,9 +45,9 @@ function toDomain(row: Row): PlannedMeal {
     fatG: row.fatG,
     fiberG: row.fiberG,
     minutes: row.minutes,
-    ingredients: ingredients.parse(row.ingredients),
+    ingredients: parse(ingredients, row.ingredients),
     description: row.description,
-    steps: steps.parse(row.steps),
+    steps: parse(steps, row.steps),
     doneMealId: row.doneMealId,
     batchId: row.batchId,
     note: row.note,

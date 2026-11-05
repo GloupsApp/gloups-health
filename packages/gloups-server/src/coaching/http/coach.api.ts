@@ -1,9 +1,7 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import { tipActionSchema } from '@gloups/contracts';
+import { tipActionSchema, text } from '@gloups/contracts';
 import { Authenticated } from '../../http/middleware';
-import { text } from '../../http/schemas';
-import { fromZod } from '../../http/zod-bridge';
 
 const params = { id: Schema.String };
 
@@ -17,5 +15,5 @@ export const coachApi = HttpApiGroup.make('coach')
     }),
   )
   .add(HttpApiEndpoint.post('tips', '/meals/:id/tips', { params }))
-  .add(HttpApiEndpoint.post('applyTip', '/meals/:id/tips/apply', { params, payload: fromZod(tipActionSchema) }))
+  .add(HttpApiEndpoint.post('applyTip', '/meals/:id/tips/apply', { params, payload: tipActionSchema }))
   .middleware(Authenticated);

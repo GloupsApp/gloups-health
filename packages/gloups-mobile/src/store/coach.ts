@@ -7,6 +7,10 @@ import {
   type DaySummary,
   type Lever,
   type MealType,
+  safeParse,
+  nullable,
+  orElse,
+  parse,
 } from '@gloups/contracts';
 import { apiFetch, authHeaders, streamPath } from '@/api/client';
 import { streamSse } from '@/api/sse';
@@ -146,14 +150,14 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
         status: 'ready',
         messages: payload.messages.map((message) => ({
           id: message.id,
-          plate: coachPlateSchema.nullable().catch(null).parse(message.plate ?? null),
+          plate: parse(orElse(nullable(coachPlateSchema), null), message.plate ?? null),
           role: message.role === 'user' ? 'user' : 'assistant',
           content: message.content,
           createdAt: message.createdAt,
           meals: message.meals ?? [],
         })),
         remaining: payload.quota.remaining,
-        lever: leverSchema.nullable().catch(null).parse(payload.lever ?? null),
+        lever: parse(orElse(nullable(leverSchema), null), payload.lever ?? null),
       });
     } catch (error) {
       set({
@@ -211,7 +215,7 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
               writing: '',
               step: null,
               remaining: typeof answer.quota?.remaining === 'number' ? answer.quota.remaining : state.remaining,
-              lever: leverSchema.nullable().catch(null).parse(answer.lever ?? null) ?? state.lever,
+              lever: parse(orElse(nullable(leverSchema), null), answer.lever ?? null) ?? state.lever,
               messages: [
                 ...state.messages,
                 {
@@ -220,7 +224,7 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
                   content: String(answer.text ?? ''),
                   createdAt: new Date().toISOString(),
                   meals,
-                  plate: coachPlateSchema.nullable().catch(null).parse(answer.plate ?? null),
+                  plate: parse(orElse(nullable(coachPlateSchema), null), answer.plate ?? null),
                 },
               ],
             }));
@@ -253,7 +257,7 @@ async function mirrorCoachMeals(meals: CoachMeal[]): Promise<void> {
       continue;
     }
     try {
-      const parsed = mealSchema.safeParse(await apiFetch<unknown>(`/meals/${meal.id}`));
+      const parsed = safeParse(mealSchema, await apiFetch<unknown>(`/meals/${meal.id}`));
       if (parsed.success) mirrorMealToHealth(parsed.data);
     } catch {
       // Best effort, like every write to Health.

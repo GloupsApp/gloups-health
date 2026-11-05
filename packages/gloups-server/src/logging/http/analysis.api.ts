@@ -1,12 +1,13 @@
+import { coercedDate, positiveUpTo, text } from '@gloups/contracts';
 import { Effect, Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import { Authenticated } from '../../http/middleware';
-import { CoercedDate, RequestId, positiveUpTo, text } from '../../http/schemas';
+import { RequestId } from '../../http/schemas';
 
 const AnalyseText = Schema.Struct({
   requestId: Schema.optionalKey(RequestId),
   text: text(2, 1000),
-  eatenAt: Schema.optionalKey(CoercedDate),
+  eatenAt: Schema.optionalKey(coercedDate),
   source: Schema.Literals(['text', 'voice']).pipe(Schema.withDecodingDefaultKey(Effect.succeed('text' as const))),
 });
 
@@ -16,7 +17,7 @@ const AnalysePhoto = Schema.Struct({
   mediaType: Schema.Literals(['image/jpeg', 'image/png', 'image/webp']).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed('image/jpeg' as const)),
   ),
-  eatenAt: Schema.optionalKey(CoercedDate),
+  eatenAt: Schema.optionalKey(coercedDate),
   note: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(300))),
   /** What the depth sensor measured, when the phone has one. */
   depth: Schema.optionalKey(

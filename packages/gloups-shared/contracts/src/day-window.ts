@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import { text } from './schema';
 
 /**
  * A day is where the person lives, not where the server runs. Slicing days in
@@ -74,24 +75,28 @@ export function dayKey(at: Date, timeZone: string): string {
 }
 
 /** A calendar day, YYYY-MM-DD, that exists: no 2026-02-30. */
-export const isoDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((date) => {
-    const at = new Date(`${date}T00:00:00.000Z`);
-    return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(date);
-  }, 'invalid_date');
+export const isoDateSchema = Schema.String.check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/),
+  Schema.makeFilter(
+    (date) => {
+      const at = new Date(`${date}T00:00:00.000Z`);
+      return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(date);
+    },
+    { message: 'invalid_date' },
+  ),
+);
 
 /** An IANA zone this runtime can slice days in; anything else would fail every later read. */
-export const timeZoneSchema = z
-  .string()
-  .min(1)
-  .max(64)
-  .refine((timeZone) => {
-    try {
-      new Intl.DateTimeFormat('en-US', { timeZone });
-      return true;
-    } catch {
-      return false;
-    }
-  }, 'invalid_time_zone');
+export const timeZoneSchema = text(1, 64).check(
+  Schema.makeFilter(
+    (timeZone) => {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: 'invalid_time_zone' },
+  ),
+);

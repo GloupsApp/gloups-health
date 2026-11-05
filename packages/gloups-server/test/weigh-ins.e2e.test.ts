@@ -5,7 +5,7 @@ import { Effect } from 'effect';
 import { like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import request from 'supertest';
-import { weightHistorySchema } from '@gloups/contracts';
+import { weightHistorySchema, parse } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 
 describe('weigh-ins', () => {
@@ -25,7 +25,7 @@ describe('weigh-ins', () => {
   };
   const as = (who: { token: string }) => ({ Authorization: `Bearer ${who.token}` });
   const list = async (who: { token: string }) =>
-    weightHistorySchema.parse((await request(app.url).get('/health/weight?days=365').set(as(who)).expect(200)).body)
+    parse(weightHistorySchema, (await request(app.url).get('/health/weight?days=365').set(as(who)).expect(200)).body)
       .weights;
   const sync = (weights: { measuredAt: string; kg: number }[]) =>
     request(app.url).post('/health/sync').set(as(alice)).send({ activity: [], weights }).expect(201);

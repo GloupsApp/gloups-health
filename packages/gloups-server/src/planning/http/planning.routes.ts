@@ -1,6 +1,11 @@
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
-import { isoDateSchema, plannedFromMealSchema, plannedMealInputSchema } from '@gloups/contracts';
+import {
+  isoDateSchema,
+  plannedFromMealSchema,
+  plannedMealInputSchema,
+  safeParse,
+} from '@gloups/contracts';
 import { GloupsApi } from '../../http/api';
 import { BadRequestException, NotFoundException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
@@ -22,8 +27,8 @@ function readRange(query: { readonly from?: string | undefined; readonly to?: st
   if (
     from === undefined ||
     to === undefined ||
-    !isoDateSchema.safeParse(from).success ||
-    !isoDateSchema.safeParse(to).success
+    !safeParse(isoDateSchema, from).success ||
+    !safeParse(isoDateSchema, to).success
   ) {
     return Effect.fail(new BadRequestException('invalid_range'));
   }
@@ -44,13 +49,13 @@ export function plannedRoutes(planned: Planning['Service']) {
       /** Either the figures themselves, or a meal already eaten to copy them from. */
       .handle('plan', ({ payload }) =>
         CurrentUser.use((userId) => {
-          const fromMeal = plannedFromMealSchema.safeParse(payload);
-          if (fromMeal.success && isoDateSchema.safeParse(fromMeal.data.date).success) {
+          const fromMeal = safeParse(plannedFromMealSchema, payload);
+          if (fromMeal.success && safeParse(isoDateSchema, fromMeal.data.date).success) {
             return planned.planFromMeal(userId, fromMeal.data).pipe(sourceNotFound);
           }
 
-          const parsed = plannedMealInputSchema.safeParse(payload);
-          if (!parsed.success || !isoDateSchema.safeParse(parsed.data.date).success) {
+          const parsed = safeParse(plannedMealInputSchema, payload);
+          if (!parsed.success || !safeParse(isoDateSchema, parsed.data.date).success) {
             return Effect.fail(new BadRequestException('invalid_body'));
           }
           return planned.plan(userId, parsed.data);

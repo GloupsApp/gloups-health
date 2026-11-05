@@ -5,6 +5,8 @@ import {
   type Favorite,
   type FavoriteLine,
   type FoodSuggestion,
+  parse,
+  list,
 } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 
@@ -27,7 +29,7 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
   load: async () => {
     try {
       const rows = await apiFetch<unknown[]>('/favorites');
-      set({ favorites: favoriteSchema.array().parse(rows) });
+      set({ favorites: parse(list(favoriteSchema), rows) });
     } catch {
       // A missing list is not worth a message: the rest of the screen works.
     }
@@ -35,7 +37,7 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
 
   pin: async (mealId, itemId) => {
     try {
-      const created = favoriteSchema.parse(
+      const created = parse(favoriteSchema,
         await apiFetch<unknown>('/favorites', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -61,7 +63,7 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
 
   retouch: async (id, patch) => {
     try {
-      const updated = favoriteSchema.parse(
+      const updated = parse(favoriteSchema,
         await apiFetch<unknown>(`/favorites/${id}`, {
           method: 'PATCH',
           headers: { 'content-type': 'application/json' },
@@ -86,7 +88,7 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
   search: async (query) => {
     try {
       const path = query.trim().length < 2 ? '/foods' : `/foods?q=${encodeURIComponent(query.trim())}`;
-      return foodSuggestionSchema.array().parse(await apiFetch<unknown[]>(path));
+      return parse(list(foodSuggestionSchema), await apiFetch<unknown[]>(path));
     } catch {
       return [];
     }

@@ -1,7 +1,7 @@
 import { requireRow } from './fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { startTestApi, type TestApi } from './test-api';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import request from 'supertest';
@@ -9,7 +9,7 @@ import { readdir } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import sharp from 'sharp';
 import type { Database } from '../src/db/database';
-import { mealSchema, type Estimation } from '@gloups/contracts';
+import { mealSchema, type Estimation, parse } from '@gloups/contracts';
 import { AgentStub } from './agent-stub';
 import { PhotoStorageService } from '../src/logging/infrastructure/analysis/photo-storage.service';
 
@@ -71,7 +71,7 @@ const ESTIMATION_JSON = JSON.stringify({
   scale: 'assiette de 26 cm',
 });
 
-const mealIdSchema = mealSchema.pick({ id: true });
+const mealIdSchema = Schema.Struct({ id: mealSchema.fields.id });
 
 interface SseEvent {
   type: string;
@@ -171,7 +171,7 @@ describe('photo analysis', () => {
   it('keeps the photo on the meal it produced', async () => {
     const response = await send({ image: Buffer.from('b'.repeat(200)).toString('base64') }).expect(200);
     const done = parseSse(response.text).at(-1);
-    const { id: mealId } = mealIdSchema.parse(done?.meal);
+    const { id: mealId } = parse(mealIdSchema, done?.meal);
 
     const stored = await Effect.runPromise(
       Effect.map(db.query.meal.findFirst({ where: { id: mealId }, with: { photos: true, items: true } }), requireRow),
@@ -280,7 +280,7 @@ describe('photo analysis', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ requestId: 'send-sent-twice', image: shot })
       .expect(200);
-    const { id: made } = mealIdSchema.parse(parseSse(first.text).at(-1)?.meal);
+    const { id: made } = parse(mealIdSchema, parseSse(first.text).at(-1)?.meal);
 
     // The estimation cache is written when the answer lands, so replays that
     // left before it did find nothing there: the name of the send is all that

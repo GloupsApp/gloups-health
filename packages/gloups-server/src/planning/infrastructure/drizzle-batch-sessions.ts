@@ -5,10 +5,12 @@ import {
   type Batch,
   type BatchAnswer,
   type BatchMoment,
+  parse,
+  list,
+  orElse,
 } from '@gloups/contracts';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
-import { z } from 'zod';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import { batchCook, plannedMeal, shoppingItem } from '../../db/schema';
@@ -17,7 +19,7 @@ import { BatchSessions, type NewDraft } from '../application/batch-sessions';
 import { boxContent, type BatchId, type BatchLine } from '../domain/batch';
 import { dateColumn } from './drizzle-planned-meals';
 
-const boxesSchema = z.array(batchBoxSchema);
+const boxesSchema = list(batchBoxSchema);
 
 function toBatch(row: {
   id: string;
@@ -30,12 +32,12 @@ function toBatch(row: {
   inBox: boolean;
 }): Batch {
   return {
-    ...batchAnswerSchema.parse(row.plan),
+    ...parse(batchAnswerSchema, row.plan),
     id: row.id,
     cookDate: row.cookDate.toISOString().slice(0, 10),
     minutes: row.minutes,
     people: row.people,
-    boxes: boxesSchema.parse(row.boxes),
+    boxes: parse(boxesSchema, row.boxes),
     confirmed: row.confirmed,
     inBox: row.inBox,
   };
@@ -52,7 +54,7 @@ export const batchSessionsLayer = Layer.effect(
         Effect.map((row) =>
           row === undefined
             ? undefined
-            : { batch: toBatch(row), slots: z.array(batchSlotSchema).catch([]).parse(row.slots) },
+            : { batch: toBatch(row), slots: parse(orElse(list(batchSlotSchema), []), row.slots) },
         ),
         Effect.orDie,
       );

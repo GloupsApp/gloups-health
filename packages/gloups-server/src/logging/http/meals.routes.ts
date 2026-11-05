@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { rename, rm, stat } from 'node:fs/promises';
+import { safeParse } from '@gloups/contracts';
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import sharp from 'sharp';
@@ -11,6 +12,7 @@ import { created, ok } from '../../http/request';
 import type { PhotoStorageService } from '../infrastructure/analysis/photo-storage.service';
 import { THUMBNAIL_WIDTHS } from '../infrastructure/analysis/photo-storage.service';
 import type { MealsService } from './meals';
+import { RepeatBody } from './meals.api';
 
 export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
   const send = Effect.fn('sendMealPhoto')(function* (
@@ -62,9 +64,11 @@ export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
       .handle('frequent', () => CurrentUser.use((userId) => meals.frequent(userId)).pipe(ok))
       .handle('create', ({ payload }) => CurrentUser.use((userId) => meals.create(userId, payload)).pipe(created))
       .handle('repeat', ({ params, payload }) =>
-        CurrentUser.use((userId) =>
-          meals.repeat(userId, params.id, new Date(), payload?.requestId, payload?.mealType),
-        ).pipe(created),
+        CurrentUser.use((userId) => {
+          const body = safeParse(RepeatBody, payload);
+          const { requestId, mealType } = body.success ? body.data : {};
+          return meals.repeat(userId, params.id, new Date(), requestId, mealType);
+        }).pipe(created),
       )
       /**
        * Streamed from disk rather than inlined in the meal: a journal of ten meals

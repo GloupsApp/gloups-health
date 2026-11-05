@@ -1,3 +1,4 @@
+import { safeParse } from './schema';
 import { batchRequestSchema, dealBoxes, dishesFor, type BatchMoment, type BatchRecipe, type BatchSlot } from './batch';
 
 const recipe = (
@@ -144,11 +145,11 @@ describe('batchRequestSchema', () => {
   ];
 
   it('takes slots from the cooking day on', () => {
-    expect(batchRequestSchema.safeParse({ cookDate: '2026-09-28', slots }).success).toBe(true);
+    expect(safeParse(batchRequestSchema, { cookDate: '2026-09-28', slots }).success).toBe(true);
   });
 
   it('refuses a slot before the cooking day, and an impossible date', () => {
-    expect(batchRequestSchema.safeParse({ cookDate: '2026-09-29', slots }).success).toBe(false);
-    expect(batchRequestSchema.safeParse({ cookDate: '2026-02-30', slots }).success).toBe(false);
+    expect(safeParse(batchRequestSchema, { cookDate: '2026-09-29', slots }).success).toBe(false);
+    expect(safeParse(batchRequestSchema, { cookDate: '2026-02-30', slots }).success).toBe(false);
   });
 });

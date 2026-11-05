@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { progressSchema, type Progress } from '@gloups/contracts';
+import { progressSchema, type Progress, parse } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error' | 'offline';
@@ -18,7 +18,7 @@ export const useProgressStore = create<ProgressStore>((set) => ({
     set({ status: 'loading' });
     try {
       const payload = await apiFetch<unknown>('/progress');
-      set({ status: 'ready', progress: progressSchema.parse(payload) });
+      set({ status: 'ready', progress: parse(progressSchema, payload) });
     } catch (error) {
       // Told apart on purpose: "no network" and "something broke" ask for
       // different things from the person reading the screen.

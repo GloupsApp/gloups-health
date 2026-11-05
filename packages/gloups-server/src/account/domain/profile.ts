@@ -11,6 +11,7 @@ import {
   type Goal,
   type MealType,
   type Sex,
+  parse,
 } from '@gloups/contracts';
 
 export interface ProfileInput {
@@ -97,17 +98,17 @@ export function toStored(input: ProfileInput) {
 
 export function fromStored(stored: StoredProfile): ProfileInput {
   return {
-    sex: sexSchema.parse(stored.sex.toLowerCase()),
+    sex: parse(sexSchema, stored.sex.toLowerCase()),
     birthYear: stored.birthYear,
     heightCm: stored.heightCm,
     weightKg: stored.weightKg,
-    activityLevel: activityLevelSchema.parse(stored.activityLevel.toLowerCase()),
-    goal: goalSchema.parse(stored.goal.toLowerCase()),
+    activityLevel: parse(activityLevelSchema, stored.activityLevel.toLowerCase()),
+    goal: parse(goalSchema, stored.goal.toLowerCase()),
     rateKgPerWeek: stored.rateKgPerWeek,
     targetWeightKg: stored.targetWeightKg,
     timeZone: stored.timeZone,
     expecting: stored.expecting,
-    skippedMoments: (stored.skippedMoments ?? []).map((moment) => mealTypeSchema.parse(moment.toLowerCase())),
+    skippedMoments: (stored.skippedMoments ?? []).map((moment) => parse(mealTypeSchema, moment.toLowerCase())),
   };
 }
 

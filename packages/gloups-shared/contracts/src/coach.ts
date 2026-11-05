@@ -1,20 +1,18 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import { text, nonNegativeInt, list } from './schema';
 
 /** A plate the coach portions out: what goes on it, and how much of each. */
-export const coachPlateSchema = z.object({
+export const coachPlateSchema = Schema.Struct({
   /** "Ton dîner", "Ton déjeuner". */
-  title: z.string().min(1).max(40),
-  items: z
-    .array(z.object({ name: z.string().min(1).max(60), quantity: z.string().min(1).max(30) }))
-    .min(1)
-    .max(8),
-  totalKcal: z.number().int().nonnegative(),
-  proteinG: z.number().int().nonnegative(),
+  title: text(1, 40),
+  items: list(Schema.Struct({ name: text(1, 60), quantity: text(1, 30) }), { min: 1, max: 8 }),
+  totalKcal: nonNegativeInt,
+  proteinG: nonNegativeInt,
   /** The meal it became once noted from the thread. */
-  mealId: z.string().optional(),
+  mealId: Schema.optionalKey(Schema.String),
 });
 
-export type CoachPlate = z.infer<typeof coachPlateSchema>;
+export type CoachPlate = typeof coachPlateSchema.Type;
 
 /** The sentence the plate is noted from, in the words the analysis already reads. */
 export function plateDescription(plate: CoachPlate): string {

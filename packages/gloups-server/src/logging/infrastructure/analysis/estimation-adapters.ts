@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { estimationSchema } from '@gloups/contracts';
+import { estimationSchema, safeParse } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import type { Agent } from '../../../ai/agent';
 import { Database } from '../../../db/database';
@@ -111,7 +111,7 @@ export function estimationWriterLayer(agent: Agent) {
         spend: { userId: request.userId, purpose: 'text' },
       });
 
-      const parsed = estimationSchema.safeParse(answer.parsed);
+      const parsed = safeParse(estimationSchema, answer.parsed);
       if (!parsed.success) {
         yield* logger.error('Model returned no parseable estimation');
         return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
@@ -152,13 +152,13 @@ export function estimationWriterLayer(agent: Agent) {
         (delta) =>
           Effect.gen(function* () {
             for (const candidate of parser.push(delta)) {
-              const parsed = photoEstimationItemSchema.safeParse(candidate);
+              const parsed = safeParse(photoEstimationItemSchema, candidate);
               if (parsed.success) yield* onItem(groundItem(parsed.data));
             }
           }),
       );
 
-      const estimation = photoEstimationSchema.safeParse(answer.parsed);
+      const estimation = safeParse(photoEstimationSchema, answer.parsed);
       if (!estimation.success) {
         return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
       }

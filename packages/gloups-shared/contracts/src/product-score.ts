@@ -1,20 +1,21 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import { integerBetween } from './schema';
 
-export const additiveRiskSchema = z.enum(['high', 'moderate', 'none', 'unknown']);
+export const additiveRiskSchema = Schema.Literals(['high', 'moderate', 'none', 'unknown']);
 
-export const productScoreSchema = z.object({
-  value: z.number().int().min(0).max(100),
-  band: z.enum(['excellent', 'good', 'poor', 'bad']),
-  nutrition: z.number().int(),
-  additives: z.number().int(),
-  processing: z.number().int(),
-  organic: z.number().int(),
+export const productScoreSchema = Schema.Struct({
+  value: integerBetween(0, 100),
+  band: Schema.Literals(['excellent', 'good', 'poor', 'bad']),
+  nutrition: Schema.Int,
+  additives: Schema.Int,
+  processing: Schema.Int,
+  organic: Schema.Int,
   /** The additive that held the whole product down, if one did. */
-  cappedBy: z.string().nullable(),
+  cappedBy: Schema.NullOr(Schema.String),
 });
 
-export type AdditiveRisk = z.infer<typeof additiveRiskSchema>;
-export type ProductScore = z.infer<typeof productScoreSchema>;
+export type AdditiveRisk = typeof additiveRiskSchema.Type;
+export type ProductScore = typeof productScoreSchema.Type;
 
 export interface ScoreInput {
   /**

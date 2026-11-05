@@ -3,9 +3,10 @@ import {
   batchRecipeSchema,
   type BatchAnswer,
   type BatchRecipe,
+  safeParse,
+  modelSchema,
 } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
-import { z } from 'zod';
 import type { Agent } from '../../ai/agent';
 import { inspiration } from '../../ai/variety';
 import { IncrementalItemParser } from '../../logging/infrastructure/analysis/item-stream';
@@ -17,12 +18,7 @@ let cachedSchema: Record<string, unknown> | null = null;
 
 function answerJsonSchema(): Record<string, unknown> {
   if (cachedSchema === null) {
-    const { $schema, ...rest } = z.toJSONSchema(batchAnswerSchema, { io: 'input' }) as Record<
-      string,
-      unknown
-    >;
-    void $schema;
-    cachedSchema = rest;
+    cachedSchema = modelSchema(batchAnswerSchema);
   }
   return cachedSchema;
 }
@@ -68,13 +64,13 @@ export function batchWriterLayer(agent: Agent) {
         (delta) =>
           Effect.gen(function* () {
             for (const found of parser.push(delta)) {
-              const recipe = batchRecipeSchema.safeParse(found);
+              const recipe = safeParse(batchRecipeSchema, found);
               if (recipe.success) yield* onRecipe(recipe.data);
             }
           }),
       );
 
-      const parsed = batchAnswerSchema.safeParse(generated.parsed);
+      const parsed = safeParse(batchAnswerSchema, generated.parsed);
       if (!parsed.success || parsed.data.recipes.length === 0) {
         yield* logger.error('Model returned no parseable batch');
         return null;

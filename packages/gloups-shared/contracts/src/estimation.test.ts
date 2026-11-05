@@ -1,3 +1,4 @@
+import { parse } from './schema';
 import { estimationSchema, totalsFromEstimation, type Estimation } from './estimation';
 
 const estimation: Estimation = {
@@ -56,11 +57,11 @@ describe('totalsFromEstimation with a line nobody can name', () => {
 
 describe('estimationSchema', () => {
   it('rejects an empty item list', () => {
-    expect(() => estimationSchema.parse({ ...estimation, items: [] })).toThrow();
+    expect(() => parse(estimationSchema, { ...estimation, items: [] })).toThrow();
   });
 
   it('rejects an uncertainty above the allowed range', () => {
-    expect(() => estimationSchema.parse({ ...estimation, uncertainty: 0.9 })).toThrow();
+    expect(() => parse(estimationSchema, { ...estimation, uncertainty: 0.9 })).toThrow();
   });
 });
 

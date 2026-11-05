@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { shoppingItemSchema, shoppingListSchema, type ShoppingItem } from '@gloups/contracts';
+import {
+  shoppingItemSchema,
+  shoppingListSchema,
+  type ShoppingItem,
+  parse,
+} from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 
 interface ShoppingState {
@@ -22,7 +27,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
     set({ loading: true });
     try {
       const body = await apiFetch('/shopping');
-      set({ items: shoppingListSchema.parse(body).items, loading: false });
+      set({ items: parse(shoppingListSchema, body).items, loading: false });
     } catch {
       set({ loading: false });
     }
@@ -35,7 +40,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ name, quantity }),
       });
-      set((state) => ({ items: [...state.items, shoppingItemSchema.parse(body)] }));
+      set((state) => ({ items: [...state.items, parse(shoppingItemSchema, body)] }));
     } catch {
       // Nothing added, nothing to undo.
     }
@@ -44,7 +49,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   addFromPlanned: async (plannedMealId) => {
     try {
       const body = await apiFetch(`/shopping/planned/${plannedMealId}`, { method: 'POST' });
-      set({ items: shoppingListSchema.parse(body).items });
+      set({ items: parse(shoppingListSchema, body).items });
     } catch {
       // The list stays as it was.
     }

@@ -19,7 +19,7 @@
     "prepare": "husky",
     "commitlint": "commitlint",
     "contracts:build": "nx run @gloups/contracts:build",
-    "contracts:check": "bun run contracts:build && bun run --filter @gloups/contracts test --runInBand",
+    "contracts:check": "bun run contracts:build && bun run --filter @gloups/contracts test",
     "lint:frameworks": "eslint packages/gloups-ui/src --max-warnings 0",
     "ui:test:web": "nx run gloups-ui:test:web"
   },

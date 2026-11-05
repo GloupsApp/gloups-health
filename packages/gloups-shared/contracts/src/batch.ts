@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import { text, nonNegative, nonNegativeInt, positiveInt, integerBetween, list, withDefault } from './schema';
 import { mealTypeSchema, type MealType } from './meal';
 import { plannedIngredientSchema } from './planned';
 import { applianceSchema } from './kitchen';
@@ -8,105 +9,107 @@ import { isoDateSchema } from './day-window';
 export const FRIDGE_DAYS = 3;
 
 /** The moments a session fills: a snack box is the dessert. */
-export const batchMomentSchema = z.enum(['lunch', 'dinner', 'snack']);
+export const batchMomentSchema = Schema.Literals(['lunch', 'dinner', 'snack']);
 
 /** One dish cooked in quantity, then split into boxes of equal portions. */
-export const batchRecipeSchema = z.object({
-  title: z.string().min(1),
+export const batchRecipeSchema = Schema.Struct({
+  title: text(1),
   /** One line on what makes it good to eat; empty on sessions composed before it was asked for. */
-  why: z.string().default(''),
+  why: withDefault(Schema.String, ''),
   /**
    * The only moment its boxes fill, so each box is sized for that meal. Null on
    * sessions composed before dishes had one: they fill lunches and dinners alike.
    */
-  mealType: batchMomentSchema.nullable().default(null),
-  portions: z.number().int().positive(),
+  mealType: withDefault(Schema.NullOr(batchMomentSchema), null),
+  portions: positiveInt,
   /** Per portion, which is per box. */
-  totalKcal: z.number().int().nonnegative(),
-  proteinG: z.number().nonnegative(),
-  carbG: z.number().nonnegative(),
-  fatG: z.number().nonnegative(),
-  fiberG: z.number().nonnegative(),
-  appliances: z.array(applianceSchema),
+  totalKcal: nonNegativeInt,
+  proteinG: nonNegative,
+  carbG: nonNegative,
+  fatG: nonNegative,
+  fiberG: nonNegative,
+  appliances: list(applianceSchema),
   /** Whether a box of it survives the freezer. */
-  freezes: z.boolean(),
+  freezes: Schema.Boolean,
   /** How to bring a box back to the table: "3 min au micro-ondes, couvercle entrouvert". */
-  reheat: z.string().min(1),
+  reheat: text(1),
   /** Added on the day rather than in the box, or null: "la feta au moment de manger". */
-  finish: z.string().nullable(),
+  finish: Schema.NullOr(Schema.String),
 });
 
 /**
  * One line of the session, across all recipes. A passive step runs on its own
  * (the oven, a simmer) and is where the next active steps slot in.
  */
-export const batchStepSchema = z.object({
-  text: z.string().min(1),
-  minutes: z.number().int().positive(),
-  appliance: applianceSchema.nullable(),
-  passive: z.boolean(),
+export const batchStepSchema = Schema.Struct({
+  text: text(1),
+  minutes: positiveInt,
+  appliance: Schema.NullOr(applianceSchema),
+  passive: Schema.Boolean,
   /** Index into the recipes, or null for work shared by several. */
-  recipe: z.number().int().nonnegative().nullable(),
+  recipe: Schema.NullOr(nonNegativeInt),
 });
 
 /** A line of the session's shopping, with the dishes it goes into. */
-export const batchShoppingSchema = plannedIngredientSchema.extend({
+export const batchShoppingSchema = Schema.Struct({
+  ...plannedIngredientSchema.fields,
   /** Indices into the recipes. */
-  recipes: z.array(z.number().int().nonnegative()).default([]),
+  recipes: withDefault(list(nonNegativeInt), []),
 });
 
 /** What the model writes; the boxes are dealt out afterwards, by the server. */
-export const batchAnswerSchema = z.object({
-  recipes: z.array(batchRecipeSchema),
-  steps: z.array(batchStepSchema),
+export const batchAnswerSchema = Schema.Struct({
+  recipes: list(batchRecipeSchema),
+  steps: list(batchStepSchema),
   /** Every recipe's ingredients merged into one list, for all the portions. */
-  shopping: z.array(batchShoppingSchema),
+  shopping: list(batchShoppingSchema),
 });
 
-export const batchSlotSchema = z.object({
+export const batchSlotSchema = Schema.Struct({
   date: isoDateSchema,
   mealType: mealTypeSchema,
 });
 
-export const batchBoxSchema = batchSlotSchema.extend({
-  recipe: z.number().int().nonnegative(),
-  storage: z.enum(['fridge', 'freezer']),
+export const batchBoxSchema = Schema.Struct({
+  ...batchSlotSchema.fields,
+  recipe: nonNegativeInt,
+  storage: Schema.Literals(['fridge', 'freezer']),
 });
 
-export const batchRequestSchema = z
-  .object({
-    cookDate: isoDateSchema,
-    slots: z.array(batchSlotSchema).min(2).max(21),
-    /** Everyone the session cooks for; only the person's own boxes are planned. */
-    people: z.number().int().min(1).max(8).default(1),
-    /** Boxes filled raw or half done and cooked in the box on the day: a shorter session. */
-    inBox: z.boolean().default(false),
-  })
-  .refine((request) => request.slots.every((slot) => slot.date >= request.cookDate), {
+export const batchRequestSchema = Schema.Struct({
+  cookDate: isoDateSchema,
+  slots: list(batchSlotSchema, { min: 2, max: 21 }),
+  /** Everyone the session cooks for; only the person's own boxes are planned. */
+  people: withDefault(integerBetween(1, 8), 1),
+  /** Boxes filled raw or half done and cooked in the box on the day: a shorter session. */
+  inBox: withDefault(Schema.Boolean, false),
+}).check(
+  Schema.makeFilter((request) => request.slots.every((slot) => slot.date >= request.cookDate), {
     message: 'slot_before_cooking',
-    path: ['slots'],
-  });
+  }),
+);
 
-export const batchSchema = batchAnswerSchema.extend({
-  id: z.string(),
-  cookDate: z.string(),
+export const batchSchema = Schema.Struct({
+  ...batchAnswerSchema.fields,
+  id: Schema.String,
+  cookDate: Schema.String,
   /** How long the session may last, all steps included, set from the number of dishes. */
-  minutes: z.number().int(),
-  people: z.number().int().default(1),
-  inBox: z.boolean().default(false),
-  boxes: z.array(batchBoxSchema),
+  minutes: Schema.Int,
+  people: withDefault(Schema.Int, 1),
+  inBox: withDefault(Schema.Boolean, false),
+  boxes: list(batchBoxSchema),
   /** Set once the boxes are planned and the shopping is on the list. */
-  confirmed: z.boolean(),
+  confirmed: Schema.Boolean,
 });
 
-export type BatchMoment = z.infer<typeof batchMomentSchema>;
-export type BatchRecipe = z.infer<typeof batchRecipeSchema>;
-export type BatchStep = z.infer<typeof batchStepSchema>;
-export type BatchAnswer = z.infer<typeof batchAnswerSchema>;
-export type BatchSlot = z.infer<typeof batchSlotSchema>;
-export type BatchBox = z.infer<typeof batchBoxSchema>;
-export type BatchRequest = z.infer<typeof batchRequestSchema>;
-export type Batch = z.infer<typeof batchSchema>;
+export type BatchMoment = typeof batchMomentSchema.Type;
+export type BatchRecipe = typeof batchRecipeSchema.Type;
+export type BatchStep = typeof batchStepSchema.Type;
+export type BatchAnswer = typeof batchAnswerSchema.Type;
+export type BatchSlot = typeof batchSlotSchema.Type;
+export type BatchBox = typeof batchBoxSchema.Type;
+export type BatchRequest = typeof batchRequestSchema.Type;
+export type Batch = typeof batchSchema.Type;
 
 /**
  * How many dishes fill a moment's boxes: one up to three boxes, two beyond,

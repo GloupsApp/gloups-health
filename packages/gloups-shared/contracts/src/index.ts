@@ -1,3 +1,4 @@
+export * from './schema';
 export * from './nutrition';
 export * from './meal';
 export * from './units';

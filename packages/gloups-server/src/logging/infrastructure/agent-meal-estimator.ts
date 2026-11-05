@@ -1,4 +1,4 @@
-import { estimationSchema } from '@gloups/contracts';
+import { estimationSchema, safeParse } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import type { Agent } from '../../ai/agent';
 import { CIQUAL_TOOL, ground } from './analysis/ciqual';
@@ -48,7 +48,7 @@ export function mealEstimatorLayer(agent: Agent) {
             spend: { userId, purpose: 'text' },
           });
 
-          const estimation = estimationSchema.safeParse(answer.parsed);
+          const estimation = safeParse(estimationSchema, answer.parsed);
           if (!estimation.success || estimation.data.notFood) return null;
 
           return ground(estimation.data).items.map((item) => ({
@@ -84,10 +84,10 @@ export function mealEstimatorLayer(agent: Agent) {
             spend: { userId, purpose: 'correction' },
           });
 
-          let corrected = estimationSchema.safeParse((yield* ask).parsed);
+          let corrected = safeParse(estimationSchema, (yield* ask).parsed);
           // One more try before the person sees an error: a malformed answer is
           // rare, and the second one almost never is.
-          if (!corrected.success) corrected = estimationSchema.safeParse((yield* ask).parsed);
+          if (!corrected.success) corrected = safeParse(estimationSchema, (yield* ask).parsed);
           if (!corrected.success) {
             return yield* new UnparseableEstimation({ message: 'correction_unparseable' });
           }

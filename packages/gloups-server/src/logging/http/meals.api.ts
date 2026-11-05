@@ -1,13 +1,18 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import { favoriteLineSchema, mealTypeSchema } from '@gloups/contracts';
-import { z } from 'zod';
+import {
+  favoriteLineSchema,
+  mealTypeSchema,
+  coercedDate,
+  list,
+  positiveUpTo,
+  text,
+} from '@gloups/contracts';
 import { Authenticated } from '../../http/middleware';
-import { CoercedDate, QueryText, RequestId, list, positiveUpTo, text } from '../../http/schemas';
-import { fromZod } from '../../http/zod-bridge';
+import { QueryText, RequestId } from '../../http/schemas';
 
-const MealType = fromZod(mealTypeSchema);
-const Line = fromZod(favoriteLineSchema);
+const MealType = mealTypeSchema;
+const Line = favoriteLineSchema;
 
 const Resize = Schema.Struct({
   quantity: positiveUpTo(10000),
@@ -18,20 +23,20 @@ const Resize = Schema.Struct({
 const Create = Schema.Struct({
   requestId: Schema.optionalKey(RequestId),
   title: Schema.optionalKey(text(1, 80)),
-  eatenAt: Schema.optionalKey(CoercedDate),
+  eatenAt: Schema.optionalKey(coercedDate),
   mealType: Schema.optionalKey(MealType),
-  items: list(Line, 1, 20),
+  items: list(Line, { min: 1, max: 20 }),
 });
 
 const AddItems = Schema.Union([
   Schema.Struct({ text: text(2, 200) }),
-  Schema.Struct({ items: list(Line, 1, 10) }),
+  Schema.Struct({ items: list(Line, { min: 1, max: 10 }) }),
 ]);
 
 const Patch = Schema.Struct({
   mealType: Schema.optionalKey(MealType),
   title: Schema.optionalKey(text(1, 80)),
-  eatenAt: Schema.optionalKey(CoercedDate),
+  eatenAt: Schema.optionalKey(coercedDate),
 }).check(
   Schema.makeFilter(
     (patch) => patch.mealType !== undefined || patch.title !== undefined || patch.eatenAt !== undefined,
@@ -40,12 +45,10 @@ const Patch = Schema.Struct({
 );
 
 /** A repeat needs nothing from the body, so a body it cannot read counts as none. */
-const Repeat = fromZod(
-  z
-    .object({ requestId: z.string().min(8).max(64).optional(), mealType: mealTypeSchema.optional() })
-    .optional()
-    .catch(undefined),
-);
+export const RepeatBody = Schema.Struct({
+  requestId: Schema.optionalKey(RequestId),
+  mealType: Schema.optionalKey(mealTypeSchema),
+});
 
 const meal = { id: Schema.String };
 const item = { id: Schema.String, itemId: Schema.String };
@@ -54,7 +57,7 @@ const width = { w: Schema.optionalKey(QueryText) };
 export const mealsApi = HttpApiGroup.make('meals')
   .add(HttpApiEndpoint.get('frequent', '/meals/frequent'))
   .add(HttpApiEndpoint.post('create', '/meals', { payload: Create }))
-  .add(HttpApiEndpoint.post('repeat', '/meals/:id/repeat', { params: meal, payload: Repeat }))
+  .add(HttpApiEndpoint.post('repeat', '/meals/:id/repeat', { params: meal, payload: Schema.Any }))
   .add(HttpApiEndpoint.get('photo', '/meals/:id/photo', { params: meal, query: width }))
   .add(
     HttpApiEndpoint.get('onePhoto', '/meals/:id/photos/:photoId', {
@@ -96,7 +99,7 @@ export const mealsApi = HttpApiGroup.make('meals')
   .add(
     HttpApiEndpoint.post('split', '/meals/:id/split', {
       params: meal,
-      payload: Schema.Struct({ itemIds: list(Schema.NonEmptyString, 1, 20) }),
+      payload: Schema.Struct({ itemIds: list(Schema.NonEmptyString, { min: 1, max: 20 }) }),
     }),
   )
   .add(

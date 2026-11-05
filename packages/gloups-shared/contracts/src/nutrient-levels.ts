@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
 
-export const nutrientKeySchema = z.enum([
+export const nutrientKeySchema = Schema.Literals([
   'energy',
   'sugars',
   'saturatedFat',
@@ -10,17 +10,17 @@ export const nutrientKeySchema = z.enum([
   'protein',
 ]);
 
-export const nutrientFindingSchema = z.object({
+export const nutrientFindingSchema = Schema.Struct({
   key: nutrientKeySchema,
-  level: z.enum(['low', 'moderate', 'high']),
+  level: Schema.Literals(['low', 'moderate', 'high']),
   /** Grams per 100 g, or kilocalories per 100 g for energy. */
-  value: z.number(),
+  value: Schema.Finite,
   /** Whether this counts for the product or against it. */
-  tone: z.enum(['good', 'watch', 'bad']),
+  tone: Schema.Literals(['good', 'watch', 'bad']),
 });
 
-export type NutrientKey = z.infer<typeof nutrientKeySchema>;
-export type NutrientFinding = z.infer<typeof nutrientFindingSchema>;
+export type NutrientKey = typeof nutrientKeySchema.Type;
+export type NutrientFinding = typeof nutrientFindingSchema.Type;
 
 export interface NutrientInput {
   energyKcal: number;

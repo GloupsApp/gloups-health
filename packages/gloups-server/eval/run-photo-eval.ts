@@ -14,7 +14,7 @@ import { readFile } from 'node:fs/promises';
 import { Console, Data, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
 import { openCodeConfig } from '../src/config';
-import { totalsFromEstimation } from '@gloups/contracts';
+import { totalsFromEstimation, safeParse } from '@gloups/contracts';
 import type { Agent } from '../src/ai/agent';
 import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/logging/infrastructure/analysis/photo-prompt';
@@ -69,7 +69,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase
       Effect.sync(() => {
         if (firstItemMs !== null) return;
         for (const candidate of parser.push(delta)) {
-          if (photoEstimationItemSchema.safeParse(candidate).success) {
+          if (safeParse(photoEstimationItemSchema, candidate).success) {
             firstItemMs = Date.now() - started;
             break;
           }
@@ -84,10 +84,9 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase
   }
 
   if (answer.success.parsed === null) return { id: testCase.id, failed: true as const, reason: 'no json' };
-  const parsed = photoEstimationSchema.safeParse(answer.success.parsed);
+  const parsed = safeParse(photoEstimationSchema, answer.success.parsed);
   if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    return { id: testCase.id, failed: true as const, reason: `schema ${issue?.path.join('.')}` };
+    return { id: testCase.id, failed: true as const, reason: `schema ${parsed.error.message}` };
   }
 
   const totals = totalsFromEstimation(ground(parsed.data));

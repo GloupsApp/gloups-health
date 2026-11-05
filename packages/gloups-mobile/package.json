@@ -73,7 +73,7 @@
       "<rootDir>/jest.setup.js"
     ],
     "transformIgnorePatterns": [
-      "node_modules/(?!(\\.pnpm/|\\.bun/)?(@?react-native|@react-native-community|@react-navigation|react-navigation|expo|@expo|@unimodules|unimodules|standard-navigation|zustand))"
+      "node_modules/(?!(\\.pnpm/|\\.bun/)?(@?react-native|@react-native-community|@react-navigation|react-navigation|expo|@expo|@unimodules|unimodules|standard-navigation|zustand|effect))"
     ]
   }
 }

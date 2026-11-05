@@ -1,5 +1,5 @@
-import { Effect, Layer } from 'effect';
-import { z } from 'zod';
+import { safeParse, nonNegative, modelSchema } from '@gloups/contracts';
+import { Effect, Layer, Schema } from 'effect';
 import type { Agent } from '../../ai/agent';
 import { Logger } from '../../logger';
 import { MacroWriter } from '../application/macro-writer';
@@ -16,20 +16,18 @@ Reste cohérent avec les calories données: quatre par gramme de protéines et d
 
 Quand tu n'as vraiment aucune idée, mets 0 plutôt qu'un chiffre inventé.`;
 
-const answerSchema = z.object({
-  proteinG: z.number().nonnegative(),
-  carbG: z.number().nonnegative(),
-  fatG: z.number().nonnegative(),
-  fiberG: z.number().nonnegative(),
+const answerSchema = Schema.Struct({
+  proteinG: nonNegative,
+  carbG: nonNegative,
+  fatG: nonNegative,
+  fiberG: nonNegative,
 });
 
 let cachedSchema: Record<string, unknown> | null = null;
 
 function jsonSchema(): Record<string, unknown> {
   if (cachedSchema === null) {
-    const { $schema, ...rest } = z.toJSONSchema(answerSchema, { io: 'input' }) as Record<string, unknown>;
-    void $schema;
-    cachedSchema = rest;
+    cachedSchema = modelSchema(answerSchema);
   }
   return cachedSchema;
 }
@@ -65,7 +63,7 @@ export function macroWriterLayer(agent: Agent) {
         spend: { purpose: 'macros' },
       });
 
-      const parsed = answerSchema.safeParse(answer.parsed);
+      const parsed = safeParse(answerSchema, answer.parsed);
       if (!parsed.success) {
         yield* logger.warn(`no macros for ${product.barcode}`);
         return null;

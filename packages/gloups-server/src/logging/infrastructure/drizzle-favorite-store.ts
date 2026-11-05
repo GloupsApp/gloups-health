@@ -2,6 +2,8 @@ import {
   favoriteLineSchema,
   type Favorite,
   type FavoriteLine,
+  list,
+  safeParse,
 } from '@gloups/contracts';
 import { and, eq, sql } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
@@ -26,7 +28,7 @@ function toDomainFavorite(row: typeof tables.favorite.$inferSelect): Favorite {
 
 /** Written by an older shape of the snapshot: treat as nothing to reuse. */
 function readLines(value: unknown): FavoriteLine[] {
-  const parsed = favoriteLineSchema.array().safeParse(value);
+  const parsed = safeParse(list(favoriteLineSchema), value);
   if (!parsed.success) return [];
   return parsed.data;
 }

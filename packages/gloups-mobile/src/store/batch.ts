@@ -5,6 +5,8 @@ import {
   type Batch,
   type BatchRecipe,
   type BatchRequest,
+  parse,
+  safeParse,
 } from '@gloups/contracts';
 import { apiFetch, authHeaders, streamPath } from '@/api/client';
 import { streamSse } from '@/api/sse';
@@ -120,7 +122,7 @@ export const useBatchStore = create<BatchState>((set, get) => ({
     if (get().draft !== null || get().status !== 'idle') return;
     try {
       const body = await apiFetch<{ batch: unknown }>('/batch/draft');
-      const parsed = batchSchema.safeParse(body.batch);
+      const parsed = safeParse(batchSchema, body.batch);
       if (parsed.success && get().status === 'idle') set({ status: 'ready', draft: parsed.data });
     } catch {
       // Nothing waiting is the ordinary case.
@@ -142,7 +144,7 @@ export const useBatchStore = create<BatchState>((set, get) => ({
     const draft = get().draft;
     if (draft === null) return null;
     try {
-      const saved = batchSchema.parse(await apiFetch(`/batch/${draft.id}/confirm`, { method: 'POST' }));
+      const saved = parse(batchSchema, await apiFetch(`/batch/${draft.id}/confirm`, { method: 'POST' }));
       set({ current: saved, draft: null, recipes: [], status: 'idle', checked: [], timers: {}, shopped: false });
       return saved;
     } catch {
@@ -153,7 +155,7 @@ export const useBatchStore = create<BatchState>((set, get) => ({
   loadCurrent: async () => {
     try {
       const body = await apiFetch<{ batch: unknown }>('/batch/current');
-      const current = body.batch === null ? null : batchSchema.parse(body.batch);
+      const current = body.batch === null ? null : parse(batchSchema, body.batch);
       // Another session's ticks mean nothing for this one.
       set((state) =>
         state.current?.id === current?.id ? { current } : { current, checked: [], timers: {}, shopped: false },
@@ -200,13 +202,13 @@ async function stream(set: Set, get: () => BatchState, path: string, body: unkno
         const payload = JSON.parse(message.data) as Record<string, unknown>;
 
         if (message.event === 'recipe') {
-          const parsed = batchRecipeSchema.safeParse(payload.recipe);
+          const parsed = safeParse(batchRecipeSchema, payload.recipe);
           if (parsed.success) set((state) => ({ recipes: [...state.recipes, parsed.data] }));
           return;
         }
 
         if (message.event === 'done') {
-          const parsed = batchSchema.safeParse(payload.batch);
+          const parsed = safeParse(batchSchema, payload.batch);
           set(parsed.success ? { status: 'ready', draft: parsed.data } : { status: 'error' });
           return;
         }
@@ -237,7 +239,7 @@ async function stream(set: Set, get: () => BatchState, path: string, body: unkno
     try {
       const answer = await apiFetch<{ batch: unknown }>('/batch/draft');
       if (!waiting()) return;
-      const parsed = batchSchema.safeParse(answer.batch);
+      const parsed = safeParse(batchSchema, answer.batch);
       // The proposal that was on screen before is not the answer awaited.
       if (parsed.success && JSON.stringify(parsed.data.recipes) !== before) {
         set({ status: 'ready', draft: parsed.data });

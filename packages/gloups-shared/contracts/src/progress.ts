@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import { nonNegative, positive, nonNegativeInt, positiveInt, between, list, withDefault } from './schema';
 import { ACTIVITY_MULTIPLIER, activityLevelSchema, goalSchema, type ActivityLevel, type Goal } from './nutrition';
 import { mealTypeSchema, type MealType } from './meal';
 
@@ -11,118 +12,114 @@ const MAX_PROJECTION_DAYS = 104 * 7;
 /** Readings closer together than this say more about water than about a slope. */
 const MIN_TREND_SPAN_DAYS = 7;
 
-export const dayPointSchema = z.object({
-  date: z.string(),
-  consumedKcal: z.number().int().nonnegative(),
-  budgetKcal: z.number().int().nonnegative(),
-  proteinG: z.number().nonnegative(),
-  carbG: z.number().nonnegative(),
-  fatG: z.number().nonnegative(),
-  fiberG: z.number().nonnegative().default(0),
-  logged: z.boolean(),
+export const dayPointSchema = Schema.Struct({
+  date: Schema.String,
+  consumedKcal: nonNegativeInt,
+  budgetKcal: nonNegativeInt,
+  proteinG: nonNegative,
+  carbG: nonNegative,
+  fatG: nonNegative,
+  fiberG: withDefault(nonNegative, 0),
+  logged: Schema.Boolean,
   /** Written through to the end, see isCompleteDay: only such days speak for an average. */
-  complete: z.boolean().default(true),
+  complete: withDefault(Schema.Boolean, true),
   /** What the watch added to that day's objective past the usual day. */
-  movedBonusKcal: z.number().int().nonnegative().default(0),
+  movedBonusKcal: withDefault(nonNegativeInt, 0),
 });
 
-export const weightPointSchema = z.object({
-  date: z.string(),
-  kg: z.number().positive(),
-  smoothedKg: z.number().positive(),
+export const weightPointSchema = Schema.Struct({
+  date: Schema.String,
+  kg: positive,
+  smoothedKg: positive,
 });
 
 /** Why no date is given, so the top of the screen can say something true instead. */
-export const noProjectionSchema = z.enum(['maintain', 'reached', 'few_weights', 'plateau', 'wrong_way', 'too_far']);
+export const noProjectionSchema = Schema.Literals(['maintain', 'reached', 'few_weights', 'plateau', 'wrong_way', 'too_far']);
 
-export const recapStrengthSchema = z.enum(['protein_best', 'all_logged', 'on_target', 'better_trend']);
-export const recapSuggestionSchema = z.enum(['hunger_snack', 'hunger_protein', 'hunger', 'gaps', 'over_budget']);
+export const recapStrengthSchema = Schema.Literals(['protein_best', 'all_logged', 'on_target', 'better_trend']);
+export const recapSuggestionSchema = Schema.Literals(['hunger_snack', 'hunger_protein', 'hunger', 'gaps', 'over_budget']);
 
 /** The last full week, Monday to Sunday, read for the Monday recap. */
-export const weekRecapSchema = z.object({
+export const weekRecapSchema = Schema.Struct({
   /** Its Monday, YYYY-MM-DD. */
-  weekOf: z.string(),
-  completeDays: z.number().int().nonnegative(),
-  loggedDays: z.number().int().nonnegative(),
+  weekOf: Schema.String,
+  completeDays: nonNegativeInt,
+  loggedDays: nonNegativeInt,
   /** The trend at the end of the week against the end of the one before; null without readings. */
-  trendDeltaKg: z.number().nullable(),
-  averageKcal: z.number().int(),
-  budgetKcal: z.number().int(),
-  hungryEvenings: z.number().int().nonnegative(),
-  strength: recapStrengthSchema.nullable(),
-  suggestion: recapSuggestionSchema.nullable(),
+  trendDeltaKg: Schema.NullOr(Schema.Finite),
+  averageKcal: Schema.Int,
+  budgetKcal: Schema.Int,
+  hungryEvenings: nonNegativeInt,
+  strength: Schema.NullOr(recapStrengthSchema),
+  suggestion: Schema.NullOr(recapSuggestionSchema),
   /** The moment that went furthest past its share, for over_budget. */
-  suggestionMoment: mealTypeSchema.nullable(),
+  suggestionMoment: Schema.NullOr(mealTypeSchema),
   /** The three weeks before, most recent first. */
-  previous: z.array(z.number().nullable()),
+  previous: list(Schema.NullOr(Schema.Finite)),
 });
 
-export const progressSchema = z.object({
+export const progressSchema = Schema.Struct({
   goal: goalSchema,
   /** The day the account was made, local: the journey starts there, whatever Health knew before. */
-  startedOn: z.string(),
+  startedOn: Schema.String,
   activityLevel: activityLevelSchema,
   /** Every day's last reading, oldest first, with the smoothed trend. */
-  weights: z.array(weightPointSchema),
+  weights: list(weightPointSchema),
   /** The scale's last word, which swings a kilo a day on water alone. */
-  latestKg: z.number().nullable(),
+  latestKg: Schema.NullOr(Schema.Finite),
   /** Over the last four weeks. `rateErrorKg` is the slope's standard error, per week. */
-  trend: z.object({ kg: z.number(), ratePerWeekKg: z.number(), rateErrorKg: z.number() }).nullable(),
+  trend: Schema.NullOr(Schema.Struct({ kg: Schema.Finite, ratePerWeekKg: Schema.Finite, rateErrorKg: Schema.Finite })),
   /** Null in maintenance: there is no road to draw. */
-  target: z.object({ kg: z.number(), startKg: z.number(), startDate: z.string() }).nullable(),
-  projection: z.object({ onDate: z.string(), earliest: z.string(), latest: z.string().nullable() }).nullable(),
-  noProjection: noProjectionSchema.nullable(),
+  target: Schema.NullOr(Schema.Struct({ kg: Schema.Finite, startKg: Schema.Finite, startDate: Schema.String })),
+  projection: Schema.NullOr(Schema.Struct({ onDate: Schema.String, earliest: Schema.String, latest: Schema.NullOr(Schema.String) })),
+  noProjection: Schema.NullOr(noProjectionSchema),
   /** Readings still missing before a trend can be drawn. */
-  weighInsMissing: z.number().int().nonnegative(),
-  milestones: z.array(z.object({ kg: z.number(), reachedOn: z.string().nullable() })),
+  weighInsMissing: nonNegativeInt,
+  milestones: list(Schema.Struct({ kg: Schema.Finite, reachedOn: Schema.NullOr(Schema.String) })),
   /** Days logged over the last fourteen, today included. */
-  consistency: z.object({ logged: z.number().int().nonnegative(), of: z.number().int().positive() }),
+  consistency: Schema.Struct({ logged: nonNegativeInt, of: positiveInt }),
   /**
    * What the budget assumes the body spends against what was eaten, on the
    * complete days of the last four weeks. `observedKgPerWeek` is null while
    * the window is too thin to check the arithmetic against the scale.
    */
-  balance: z
-    .object({
-      spentKcal: z.number().int(),
-      eatenKcal: z.number().int(),
-      expectedKgPerWeek: z.number(),
-      observedKgPerWeek: z.number().nullable(),
-      nextReview: z.string().nullable(),
-    })
-    .nullable(),
+  balance: Schema.NullOr(Schema.Struct({
+      spentKcal: Schema.Int,
+      eatenKcal: Schema.Int,
+      expectedKgPerWeek: Schema.Finite,
+      observedKgPerWeek: Schema.NullOr(Schema.Finite),
+      nextReview: Schema.NullOr(Schema.String),
+    })),
   /** The last fourteen evenings answered for. */
-  hunger: z.object({
-    answered: z.number().int().nonnegative(),
-    hungry: z.number().int().nonnegative(),
-    factor: z.enum(['snack', 'protein']).nullable(),
+  hunger: Schema.Struct({
+    answered: nonNegativeInt,
+    hungry: nonNegativeInt,
+    factor: Schema.NullOr(Schema.Literals(['snack', 'protein'])),
   }),
   /**
    * What the estimates get wrong, measured against the portions this person
    * put right by hand. Null until there are enough of them to mean anything.
    */
-  corrections: z
-    .object({
-      count: z.number().int().nonnegative(),
+  corrections: Schema.NullOr(Schema.Struct({
+      count: nonNegativeInt,
       /** Signed: the estimate over what was served, minus one. +0.18 overshoots. */
-      bias: z.number(),
+      bias: Schema.Finite,
       /** Unsigned: how far off on average, whichever way. */
-      spread: z.number().nonnegative(),
-    })
-    .nullable(),
+      spread: nonNegative,
+    })),
   /** Monday to Sunday; the days still ahead come with nothing logged. */
-  week: z.object({ days: z.array(dayPointSchema), averageKcal: z.number().int(), budgetKcal: z.number().int() }),
-  recap: weekRecapSchema.nullable(),
+  week: Schema.Struct({ days: list(dayPointSchema), averageKcal: Schema.Int, budgetKcal: Schema.Int }),
+  recap: Schema.NullOr(weekRecapSchema),
   /** The last thirty days, today last. */
-  month: z.array(dayPointSchema),
+  month: list(dayPointSchema),
 });
 
-export type DayPoint = z.infer<typeof dayPointSchema>;
-export type WeightPoint = z.infer<typeof weightPointSchema>;
-export type Progress = z.infer<typeof progressSchema>;
-export type WeekRecap = z.infer<typeof weekRecapSchema>;
-export type RecapStrength = z.infer<typeof recapStrengthSchema>;
-export type RecapSuggestion = z.infer<typeof recapSuggestionSchema>;
+export type DayPoint = typeof dayPointSchema.Type;
+export type WeightPoint = typeof weightPointSchema.Type;
+export type Progress = typeof progressSchema.Type;
+export type WeekRecap = typeof weekRecapSchema.Type;
+export type RecapStrength = typeof recapStrengthSchema.Type;
+export type RecapSuggestion = typeof recapSuggestionSchema.Type;
 
 export interface WeightSample {
   date: string;

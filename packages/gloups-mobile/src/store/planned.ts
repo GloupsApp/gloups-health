@@ -7,6 +7,7 @@ import {
   type MealType,
   type PlannedMeal,
   type PlannedMealInput,
+  parse,
 } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { mirrorMealToHealth } from '@/health/sync';
@@ -34,7 +35,7 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
     set({ loading: true });
     try {
       const body = await apiFetch(`/planned?from=${from}&to=${to}`);
-      set({ planned: plannedListSchema.parse(body).planned, loading: false });
+      set({ planned: parse(plannedListSchema, body).planned, loading: false });
     } catch {
       set({ loading: false });
     }
@@ -47,7 +48,7 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(input),
       });
-      const saved = plannedMealSchema.parse(body);
+      const saved = parse(plannedMealSchema, body);
       // One meal per slot, here as on the server.
       set((state) => ({
         planned: [
@@ -70,7 +71,7 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ date, mealType, mealId }),
       });
-      const saved = plannedMealSchema.parse(body);
+      const saved = parse(plannedMealSchema, body);
       set((state) => ({
         planned: [
           ...state.planned.filter(
@@ -107,7 +108,7 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
 
   eaten: async (id) => {
     try {
-      const meal = mealSchema.parse(await apiFetch(`/planned/${id}/eaten`, { method: 'POST' }));
+      const meal = parse(mealSchema, await apiFetch(`/planned/${id}/eaten`, { method: 'POST' }));
       set((state) => ({ planned: state.planned.filter((one) => one.id !== id) }));
       mirrorMealToHealth(meal);
       return meal;

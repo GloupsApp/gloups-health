@@ -1,3 +1,4 @@
+import { safeParse } from './schema';
 import { dayKey, dayWindow, isoDateSchema, timeZoneSchema } from './day-window';
 
 const PARIS = 'Europe/Paris';
@@ -64,19 +65,19 @@ describe('dayWindow across clock changes', () => {
 
 describe('isoDateSchema', () => {
   it('takes a calendar date and refuses one that does not exist', () => {
-    expect(isoDateSchema.safeParse('2026-02-28').success).toBe(true);
-    expect(isoDateSchema.safeParse('2028-02-29').success).toBe(true);
-    expect(isoDateSchema.safeParse('2026-02-29').success).toBe(false);
-    expect(isoDateSchema.safeParse('2026-13-45').success).toBe(false);
-    expect(isoDateSchema.safeParse('2026-9-1').success).toBe(false);
+    expect(safeParse(isoDateSchema, '2026-02-28').success).toBe(true);
+    expect(safeParse(isoDateSchema, '2028-02-29').success).toBe(true);
+    expect(safeParse(isoDateSchema, '2026-02-29').success).toBe(false);
+    expect(safeParse(isoDateSchema, '2026-13-45').success).toBe(false);
+    expect(safeParse(isoDateSchema, '2026-9-1').success).toBe(false);
   });
 });
 
 describe('timeZoneSchema', () => {
   it('takes a zone the clock knows and refuses anything else', () => {
-    expect(timeZoneSchema.safeParse('Europe/Paris').success).toBe(true);
-    expect(timeZoneSchema.safeParse('UTC').success).toBe(true);
-    expect(timeZoneSchema.safeParse('Mars/Olympus').success).toBe(false);
-    expect(timeZoneSchema.safeParse('').success).toBe(false);
+    expect(safeParse(timeZoneSchema, 'Europe/Paris').success).toBe(true);
+    expect(safeParse(timeZoneSchema, 'UTC').success).toBe(true);
+    expect(safeParse(timeZoneSchema, 'Mars/Olympus').success).toBe(false);
+    expect(safeParse(timeZoneSchema, '').success).toBe(false);
   });
 });

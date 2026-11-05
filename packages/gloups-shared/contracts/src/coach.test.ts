@@ -1,8 +1,9 @@
+import { parse } from './schema';
 import { coachPlateSchema, plateDescription } from './coach';
 
 describe('plateDescription', () => {
   it('reads the plate back as the sentence a typed meal would be', () => {
-    const plate = coachPlateSchema.parse({
+    const plate = parse(coachPlateSchema, {
       title: 'Ton dîner',
       items: [
         { name: 'patate douce rôtie', quantity: '250 g' },

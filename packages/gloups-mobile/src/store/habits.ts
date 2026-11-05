@@ -1,5 +1,12 @@
 import { create } from 'zustand';
-import { favoriteSchema, formatPortion, mealTypeForHour, type Favorite } from '@gloups/contracts';
+import {
+  favoriteSchema,
+  formatPortion,
+  mealTypeForHour,
+  type Favorite,
+  list,
+  parse,
+} from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { sendOrQueue, type LogResult } from './analysis';
 
@@ -53,7 +60,7 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
         // Meals and foods both: starring a square of chocolate and not finding
         // it where meals are repeated is a star that did nothing. A food logs
         // as the one-line meal it is.
-        pinned = favoriteSchema.array().parse(favorites);
+        pinned = parse(list(favoriteSchema), favorites);
 
         const habits: Habit[] = pinned.map((favorite) => ({
           id: favorite.id,
