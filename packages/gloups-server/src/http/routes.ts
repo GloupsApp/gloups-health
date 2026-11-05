@@ -1,5 +1,6 @@
 import { Effect, Layer, type Scope } from 'effect';
 import { HttpRouter, HttpServerError, HttpServerResponse } from 'effect/http';
+import { HttpApiBuilder } from 'effect/http-api';
 import type { Objective } from '../progress/application/objective';
 import { registerObjectiveRoutes } from '../progress/http/objective.routes';
 import type { Analysis } from '../logging/application/analysis';
@@ -22,7 +23,7 @@ import { registerCoachRoutes } from '../coaching/http/coach.routes';
 import type { Days } from '../logging/application/days';
 import { registerDaysRoutes } from '../logging/http/days.routes';
 import type { Favorites } from '../logging/application/favorites';
-import { registerFavoritesRoutes } from '../logging/http/favorites.routes';
+import { favoritesRoutes } from '../logging/http/favorites.routes';
 import type { Health } from '../progress/application/health';
 import { registerHealthRoutes } from '../progress/http/health.routes';
 import type { Ideas } from '../planning/application/ideas';
@@ -44,6 +45,9 @@ import type { Tips } from '../coaching/application/tips';
 import { registerTipsRoutes } from '../coaching/http/tips.routes';
 import type { WeekPlans } from '../planning/application/week-plans';
 import { registerWeekRoutes } from '../planning/http/week.routes';
+import { GloupsApi } from './api';
+import { middlewareLayer } from './middleware';
+import { RateLimiter } from './rate-limit';
 import { routeRegistrar } from './router';
 
 export interface ApiServices {
@@ -78,12 +82,10 @@ export function apiRoutes(
   services: ApiServices,
   producerScope: Scope.Scope,
   throttleRequests: boolean,
-): Layer.Layer<never, never, HttpRouter.HttpRouter> {
-  const { registrar, routes } = routeRegistrar(
-    authenticator(services.auth),
-    producerScope,
-    throttleRequests,
-  );
+) {
+  const auth = authenticator(services.auth);
+  const limiter = throttleRequests ? new RateLimiter() : undefined;
+  const { registrar, routes } = routeRegistrar(auth, producerScope, limiter);
   registerAnalysisRoutes(registrar, services.analysis);
   registerAuthRoutes(registrar, services.auth);
   registerBatchRoutes(registrar, services.batch);
@@ -91,7 +93,6 @@ export function apiRoutes(
   registerCatalogRoutes(registrar, services.catalog, services.offlineCatalog, services.catalogImages);
   registerCoachRoutes(registrar, services.coach, services.quota);
   registerDaysRoutes(registrar, services.days);
-  registerFavoritesRoutes(registrar, services.favorites);
   registerHealthRoutes(registrar, services.health);
   registerIdeasRoutes(registrar, services.ideas);
   registerMealsRoutes(registrar, services.meals, services.photoStorage);
@@ -104,7 +105,12 @@ export function apiRoutes(
   registerShoppingRoutes(registrar, services.shopping);
   registerTipsRoutes(registrar, services.tips);
   registerWeekRoutes(registrar, services.week);
-  return Layer.merge(
+  const api = HttpApiBuilder.layer(GloupsApi).pipe(
+    Layer.provide(favoritesRoutes(services.favorites)),
+    Layer.provide(middlewareLayer(auth, producerScope, limiter)),
+  );
+  return Layer.mergeAll(
+    api,
     HttpRouter.addAll(routes),
     HttpRouter.middleware(
       (handle) =>

@@ -1,11 +1,10 @@
-import { promisify } from 'node:util';
-import { brotliDecompress, gunzip, inflate } from 'node:zlib';
-import { ByteSize, Cause, Effect, Option, type Scope } from 'effect';
-import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
-import { BadRequestException, HttpException, UnauthorizedException } from './errors';
+import { Effect, Option, type Scope } from 'effect';
+import { HttpRouter, type HttpServerRequest, HttpServerResponse } from 'effect/http';
+import { BadRequestException, UnauthorizedException } from './errors';
 import { EventProducerScope } from '../ai/sse';
 import type { Authenticator } from '../account/http/auth.routes';
 import { RateLimiter, clientIp, type Throttle } from './rate-limit';
+import { failureResponse, parseBody, toResponse } from './request';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 type Path = `/${string}`;
@@ -41,73 +40,15 @@ export interface RouteRegistrar {
   ) => void;
 }
 
-const bodyLimit = ByteSize.mebibytes(8);
-const decompressors = {
-  br: promisify(brotliDecompress),
-  deflate: promisify(inflate),
-  gzip: promisify(gunzip),
-};
-
-function bodyTooLarge(): HttpException {
-  return new HttpException({ statusCode: 413, message: 'request entity too large' }, 413);
-}
-
-function parseBody(request: HttpServerRequest.HttpServerRequest) {
-  const contentType = request.headers['content-type']?.split(';')[0].trim().toLowerCase();
-  if (contentType !== 'application/json') return Effect.undefined;
-  const encoding = request.headers['content-encoding']?.toLowerCase() ?? 'identity';
-  if (encoding !== 'identity' && encoding !== 'br' && encoding !== 'deflate' && encoding !== 'gzip') {
-    return Effect.fail(
-      new HttpException({ statusCode: 415, message: `unsupported content encoding "${encoding}"` }, 415),
-    );
-  }
-
-  return request.arrayBuffer.pipe(
-    Effect.provideService(HttpServerRequest.MaxBodySize, bodyLimit),
-    Effect.mapError(({ reason }) => {
-      if (reason instanceof HttpServerError.RequestParseError && reason.reason === 'BodyTooLarge') {
-        return bodyTooLarge();
-      }
-      return new BadRequestException('invalid_body');
-    }),
-    Effect.flatMap((bytes) =>
-      encoding === 'identity'
-        ? Effect.succeed(Buffer.from(bytes))
-        : Effect.tryPromise({
-            try: () =>
-              decompressors[encoding](Buffer.from(bytes), { maxOutputLength: Number(bodyLimit) }),
-            catch: (error) =>
-              error instanceof RangeError && 'code' in error && error.code === 'ERR_BUFFER_TOO_LARGE'
-                ? bodyTooLarge()
-                : new BadRequestException('invalid_body'),
-          }),
-    ),
-    Effect.flatMap((text) =>
-      Effect.try({
-        try: (): unknown => {
-          if (text.length === 0) return undefined;
-          const body: unknown = JSON.parse(new TextDecoder().decode(text));
-          if (body === null || typeof body !== 'object') throw new BadRequestException('invalid_body');
-          return body;
-        },
-        catch: () => new BadRequestException('invalid_body'),
-      }),
-    ),
-  );
-}
-
-function toResponse(value: unknown, status: number) {
-  if (HttpServerResponse.isHttpServerResponse(value)) return Effect.succeed(value);
-  if (status === 204 || value === undefined) return Effect.succeed(HttpServerResponse.empty({ status }));
-  return HttpServerResponse.json(value, { status });
-}
-
-export function routeRegistrar(auth: Authenticator, producerScope: Scope.Scope, throttleRequests: boolean): {
+export function routeRegistrar(
+  auth: Authenticator,
+  producerScope: Scope.Scope,
+  limiter: RateLimiter | undefined,
+): {
   readonly registrar: RouteRegistrar;
   readonly routes: readonly HttpRouter.Route[];
 } {
   const routes: HttpRouter.Route[] = [];
-  const limiter = throttleRequests ? new RateLimiter() : undefined;
 
   function authenticate(headers: RouteRequest['headers']) {
     return Effect.gen(function* () {
@@ -135,7 +76,7 @@ export function routeRegistrar(auth: Authenticator, producerScope: Scope.Scope, 
         Effect.gen(function* () {
           const responseHeaders: Record<string, string> = {};
           const result = yield* Effect.gen(function* () {
-            const body = yield* parseBody(request);
+            const { value: body } = yield* parseBody(request);
             const params = yield* HttpRouter.params;
             const query = new URL(request.url, 'http://localhost').searchParams;
             const peer = Option.getOrElse(request.peerAddress, () => 'unknown');
@@ -162,24 +103,7 @@ export function routeRegistrar(auth: Authenticator, producerScope: Scope.Scope, 
             return yield* toResponse(value, status);
           }).pipe(
             Effect.provideService(EventProducerScope, producerScope),
-            Effect.catchCause((cause) => {
-              if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
-              const error = Cause.squash(cause);
-              if (error instanceof HttpException) {
-                return Effect.succeed(
-                  HttpServerResponse.jsonUnsafe(error.getResponse(), { status: error.getStatus() }),
-                );
-              }
-              return Effect.logError('Unhandled HTTP request failure').pipe(
-                Effect.annotateLogs({ method, route: path }),
-                Effect.as(
-                  HttpServerResponse.jsonUnsafe(
-                    { statusCode: 500, message: 'Internal server error' },
-                    { status: 500 },
-                  ),
-                ),
-              );
-            }),
+            Effect.catchCause((cause) => failureResponse(cause, method, path)),
           );
           return HttpServerResponse.setHeaders(result, responseHeaders);
         }),

@@ -17,7 +17,7 @@ export class Favorites extends Context.Service<
     retouch(
       userId: UserId,
       id: FavoriteId,
-      patch: { title?: string; items?: FavoriteLine[] },
+      patch: { readonly title?: string; readonly items?: readonly FavoriteLine[] },
     ): Effect.Effect<Favorite, FavoriteNotFound>;
     unpin(userId: UserId, id: FavoriteId): Effect.Effect<void, FavoriteNotFound>;
     /** Counts one use, so what someone reaches for most rises to the top. */
@@ -49,7 +49,7 @@ export class Favorites extends Context.Service<
       const retouch = Effect.fn('Favorites.retouch')(function* (
         userId: UserId,
         id: FavoriteId,
-        patch: { title?: string; items?: FavoriteLine[] },
+        patch: { readonly title?: string; readonly items?: readonly FavoriteLine[] },
       ) {
         const existing = yield* store.find(userId, id);
         if (existing === undefined) return yield* new FavoriteNotFound();

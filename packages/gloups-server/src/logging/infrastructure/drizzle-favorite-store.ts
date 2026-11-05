@@ -74,7 +74,7 @@ export const favoriteStoreLayer = Layer.effect(
     const update = (
       userId: UserId,
       id: FavoriteId,
-      patch: { title: string; items: FavoriteLine[]; totalKcal: number },
+      patch: { title: string; items: readonly FavoriteLine[]; totalKcal: number },
     ) =>
       db
         .update(tables.favorite)
