@@ -18,13 +18,16 @@ import { Database, databaseLayer } from './db/database';
 import { FavoritesService } from './favorites/favorites.service';
 import { HealthService } from './health/health.service';
 import { apiRoutes } from './http/routes';
-import { IdeasService } from './ideas/ideas.service';
 import { MealsService } from './meals/meals.service';
 import { AdaptService } from './objective/adapt.service';
 import { Batches } from './planning/application/batches';
+import { Ideas } from './planning/application/ideas';
 import { Planning } from './planning/application/planning';
 import { Shopping } from './planning/application/shopping';
+import { WeekPlans } from './planning/application/week-plans';
 import { batchWriterLayer } from './planning/infrastructure/agent-batch-writer';
+import { ideaWriterLayer } from './planning/infrastructure/agent-idea-writer';
+import { weekWriterLayer } from './planning/infrastructure/agent-week-writer';
 import { cookingContextLayer } from './planning/infrastructure/days-cooking-context';
 import { batchSessionsLayer } from './planning/infrastructure/drizzle-batch-sessions';
 import { plannedMealsLayer } from './planning/infrastructure/drizzle-planned-meals';
@@ -36,7 +39,6 @@ import { ProfileService } from './profile/profile.service';
 import { ProgressService } from './progress/progress.service';
 import { QuotaService } from './quota/quota.service';
 import { TipsService } from './tips/tips.service';
-import { WeekService } from './week/week.service';
 
 interface ServerOptions {
   readonly port?: number;
@@ -78,13 +80,19 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
             ),
           );
           const days = new DaysService(db, adapt, planned);
-          const batch = yield* Effect.service(Batches).pipe(
+          const { batch, ideas, week } = yield* Effect.all({
+            batch: Effect.service(Batches),
+            ideas: Effect.service(Ideas),
+            week: Effect.service(WeekPlans),
+          }).pipe(
             Effect.provide(
-              Batches.layer.pipe(
+              Layer.mergeAll(Batches.layer, Ideas.layer, WeekPlans.layer).pipe(
                 Layer.provide(
                   Layer.mergeAll(
                     batchSessionsLayer,
                     batchWriterLayer(agent),
+                    ideaWriterLayer(agent),
+                    weekWriterLayer(agent),
                     coachAllowanceLayer(quota),
                     cookingContextLayer(days),
                     pantryLayer,
@@ -119,7 +127,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               days,
               favorites: new FavoritesService(db),
               health: new HealthService(db),
-              ideas: new IdeasService(agent, days, db, quota),
+              ideas,
               meals,
               offlineCatalog: new OfflineCatalogService(config.catalog.directory),
               photoAnalysis: new PhotoAnalysisService(db, agent, quota, photoStorage),
@@ -130,7 +138,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               quota,
               shopping,
               tips: new TipsService(db, agent, days, meals),
-              week: new WeekService(agent, days, planned, db, quota),
+              week,
             },
             producerScope,
             !testing,

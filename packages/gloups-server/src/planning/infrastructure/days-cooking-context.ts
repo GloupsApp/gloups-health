@@ -43,7 +43,30 @@ export function cookingContextLayer(days: DaysService) {
           };
         }).pipe(Effect.orDie);
 
-      return CookingContext.of({ read });
+      const readDays = (userId: UserId, dates: readonly string[], now: Date) =>
+        Effect.all(
+          [
+            Effect.forEach(dates, (date) => days.getDay(userId, date, now), { concurrency: 'unbounded' }),
+            db.query.profile.findFirst({
+              where: { userId },
+              columns: { skippedMoments: true, timeZone: true },
+            }),
+            readKitchen(db, userId),
+            recentTitles(db, userId, now),
+          ],
+          { concurrency: 'unbounded' },
+        ).pipe(
+          Effect.map(([summaries, profile, kitchen, recent]) => ({
+            kitchen,
+            skipped: profile?.skippedMoments?.map((one) => one.toLowerCase() as MealType) ?? [],
+            timeZone: profile?.timeZone ?? 'Europe/Paris',
+            summaries,
+            recentTitles: recent,
+          })),
+          Effect.orDie,
+        );
+
+      return CookingContext.of({ read, readDays });
     }),
   );
 }

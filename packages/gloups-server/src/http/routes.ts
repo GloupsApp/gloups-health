@@ -25,8 +25,8 @@ import { registerFavoritesRoutes } from '../favorites/favorites.routes';
 import type { FavoritesService } from '../favorites/favorites.service';
 import { registerHealthRoutes } from '../health/health.routes';
 import type { HealthService } from '../health/health.service';
-import { registerIdeasRoutes } from '../ideas/ideas.routes';
-import type { IdeasService } from '../ideas/ideas.service';
+import type { Ideas } from '../planning/application/ideas';
+import { registerIdeasRoutes } from '../planning/http/ideas.routes';
 import { registerMealsRoutes } from '../meals/meals.routes';
 import type { MealsService } from '../meals/meals.service';
 import type { Planning } from '../planning/application/planning';
@@ -41,8 +41,8 @@ import type { Shopping } from '../planning/application/shopping';
 import { registerShoppingRoutes } from '../planning/http/shopping.routes';
 import { registerTipsRoutes } from '../tips/tips.routes';
 import type { TipsService } from '../tips/tips.service';
-import { registerWeekRoutes } from '../week/week.routes';
-import type { WeekService } from '../week/week.service';
+import type { WeekPlans } from '../planning/application/week-plans';
+import { registerWeekRoutes } from '../planning/http/week.routes';
 import { routeRegistrar } from './router';
 
 export interface ApiServices {
@@ -57,7 +57,7 @@ export interface ApiServices {
   readonly days: DaysService;
   readonly favorites: FavoritesService;
   readonly health: HealthService;
-  readonly ideas: IdeasService;
+  readonly ideas: Ideas['Service'];
   readonly meals: MealsService;
   readonly offlineCatalog: OfflineCatalogService;
   readonly photoAnalysis: PhotoAnalysisService;
@@ -68,7 +68,7 @@ export interface ApiServices {
   readonly quota: QuotaService;
   readonly shopping: Shopping['Service'];
   readonly tips: TipsService;
-  readonly week: WeekService;
+  readonly week: WeekPlans['Service'];
 }
 
 export function apiRoutes(
