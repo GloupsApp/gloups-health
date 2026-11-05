@@ -6,12 +6,12 @@ const now = new Date(Date.UTC(2026, 8, 16, 12));
 const dayAt = (back: number) => new Date(Date.UTC(2026, 8, 16) - back * DAY);
 
 const profile: ProgressProfile = {
-  sex: 'FEMALE',
+  sex: 'female',
   birthYear: 1990,
   heightCm: 168,
   weightKg: 75,
-  activityLevel: 'LIGHT',
-  goal: 'LOSE',
+  activityLevel: 'light',
+  goal: 'lose',
   rateKgPerWeek: 0.25,
   targetWeightKg: 70,
   timeZone: 'Europe/Paris',
@@ -119,7 +119,7 @@ describe('progressDays', () => {
   it('adds up a day and marks it logged', () => {
     const meal = {
       eatenAt: new Date(dayAt(0).getTime() + 9 * 3_600_000),
-      mealType: 'BREAKFAST',
+      mealType: 'breakfast',
       totalKcal: 400,
       proteinG: 20.4,
       carbG: 50,

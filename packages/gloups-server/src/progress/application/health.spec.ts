@@ -9,7 +9,7 @@ import { WeightHistory } from './weight-history';
 const user = UserId.make('user-1');
 const id = WeightEntryId.make('weight-1');
 const at = new Date(Date.UTC(2026, 8, 10, 8));
-const entry: WeighIn = { id, measuredAt: at, kg: 80, source: 'MANUAL' };
+const entry: WeighIn = { id, measuredAt: at, kg: 80, source: 'manual' };
 
 let stored: StoredWeight[];
 let synced: WeightReading[][];
@@ -73,7 +73,7 @@ describe('Health.sync', () => {
   });
 
   it('reports what the person protected as skipped', async () => {
-    stored = [{ measuredAt: at, kg: 79, source: 'MANUAL' }];
+    stored = [{ measuredAt: at, kg: 79, source: 'manual' }];
     const weights = [{ measuredAt: at, kg: 80 }];
     const summary = await run((health) => health.sync(user, { activity: [], weights }));
 

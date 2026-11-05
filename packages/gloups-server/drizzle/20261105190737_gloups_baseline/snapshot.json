@@ -2,7 +2,7 @@
   "type": "base",
   "version": "9",
   "dialect": "postgres",
-  "id": "2219f612-bf9f-492c-8be3-9d977204f1f1",
+  "id": "8375a8c6-8cfa-4968-b93a-8f68c38f5276",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -12,30 +12,13 @@
       "statementTarget": [
         "enum",
         "public",
-        "ActivityLevel"
+        "activity_level"
       ],
       "writes": [
-        "s|enum|public.ActivityLevel",
-        "n|enum|public.ActivityLevel",
-        "e|enum|public.ActivityLevel",
-        "n|type|public.ActivityLevel"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "DataSource"
-      ],
-      "writes": [
-        "s|enum|public.DataSource",
-        "n|enum|public.DataSource",
-        "e|enum|public.DataSource",
-        "n|type|public.DataSource"
+        "s|enum|public.activity_level",
+        "n|enum|public.activity_level",
+        "e|enum|public.activity_level",
+        "n|type|public.activity_level"
       ],
       "reads": [
         "n|sch|public"
@@ -46,30 +29,13 @@
       "statementTarget": [
         "enum",
         "public",
-        "FavoriteKind"
+        "data_source"
       ],
       "writes": [
-        "s|enum|public.FavoriteKind",
-        "n|enum|public.FavoriteKind",
-        "e|enum|public.FavoriteKind",
-        "n|type|public.FavoriteKind"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "Goal"
-      ],
-      "writes": [
-        "s|enum|public.Goal",
-        "n|enum|public.Goal",
-        "e|enum|public.Goal",
-        "n|type|public.Goal"
+        "s|enum|public.data_source",
+        "n|enum|public.data_source",
+        "e|enum|public.data_source",
+        "n|type|public.data_source"
       ],
       "reads": [
         "n|sch|public"
@@ -80,30 +46,13 @@
       "statementTarget": [
         "enum",
         "public",
-        "MealSource"
+        "favorite_kind"
       ],
       "writes": [
-        "s|enum|public.MealSource",
-        "n|enum|public.MealSource",
-        "e|enum|public.MealSource",
-        "n|type|public.MealSource"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "MealStatus"
-      ],
-      "writes": [
-        "s|enum|public.MealStatus",
-        "n|enum|public.MealStatus",
-        "e|enum|public.MealStatus",
-        "n|type|public.MealStatus"
+        "s|enum|public.favorite_kind",
+        "n|enum|public.favorite_kind",
+        "e|enum|public.favorite_kind",
+        "n|type|public.favorite_kind"
       ],
       "reads": [
         "n|sch|public"
@@ -114,30 +63,13 @@
       "statementTarget": [
         "enum",
         "public",
-        "MealType"
+        "goal"
       ],
       "writes": [
-        "s|enum|public.MealType",
-        "n|enum|public.MealType",
-        "e|enum|public.MealType",
-        "n|type|public.MealType"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "Sex"
-      ],
-      "writes": [
-        "s|enum|public.Sex",
-        "n|enum|public.Sex",
-        "e|enum|public.Sex",
-        "n|type|public.Sex"
+        "s|enum|public.goal",
+        "n|enum|public.goal",
+        "e|enum|public.goal",
+        "n|type|public.goal"
       ],
       "reads": [
         "n|sch|public"
@@ -148,13 +80,81 @@
       "statementTarget": [
         "enum",
         "public",
-        "Tier"
+        "meal_source"
       ],
       "writes": [
-        "s|enum|public.Tier",
-        "n|enum|public.Tier",
-        "e|enum|public.Tier",
-        "n|type|public.Tier"
+        "s|enum|public.meal_source",
+        "n|enum|public.meal_source",
+        "e|enum|public.meal_source",
+        "n|type|public.meal_source"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "meal_status"
+      ],
+      "writes": [
+        "s|enum|public.meal_status",
+        "n|enum|public.meal_status",
+        "e|enum|public.meal_status",
+        "n|type|public.meal_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "meal_type"
+      ],
+      "writes": [
+        "s|enum|public.meal_type",
+        "n|enum|public.meal_type",
+        "e|enum|public.meal_type",
+        "n|type|public.meal_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "sex"
+      ],
+      "writes": [
+        "s|enum|public.sex",
+        "n|enum|public.sex",
+        "e|enum|public.sex",
+        "n|type|public.sex"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "tier"
+      ],
+      "writes": [
+        "s|enum|public.tier",
+        "n|enum|public.tier",
+        "e|enum|public.tier",
+        "n|type|public.tier"
       ],
       "reads": [
         "n|sch|public"
@@ -165,19 +165,19 @@
       "statementTarget": [
         "table",
         "public",
-        "ActivityDay"
+        "activity_day"
       ],
       "writes": [
-        "s|tbl|public.ActivityDay",
-        "n|tbl|public.ActivityDay",
-        "e|tbl|public.ActivityDay",
-        "n|rel|public.ActivityDay",
-        "n|type|public.ActivityDay",
-        "n|rel|public.ActivityDay_pkey"
+        "s|tbl|public.activity_day",
+        "n|tbl|public.activity_day",
+        "e|tbl|public.activity_day",
+        "n|rel|public.activity_day",
+        "n|type|public.activity_day",
+        "n|rel|public.activity_day_pkey"
       ],
       "reads": [
         "n|sch|public",
-        "n|enum|public.DataSource"
+        "n|enum|public.data_source"
       ]
     },
     {
@@ -185,15 +185,15 @@
       "statementTarget": [
         "table",
         "public",
-        "Additive"
+        "additive"
       ],
       "writes": [
-        "s|tbl|public.Additive",
-        "n|tbl|public.Additive",
-        "e|tbl|public.Additive",
-        "n|rel|public.Additive",
-        "n|type|public.Additive",
-        "n|rel|public.Additive_pkey"
+        "s|tbl|public.additive",
+        "n|tbl|public.additive",
+        "e|tbl|public.additive",
+        "n|rel|public.additive",
+        "n|type|public.additive",
+        "n|rel|public.additive_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -204,34 +204,15 @@
       "statementTarget": [
         "table",
         "public",
-        "AiCredential"
+        "ai_spend"
       ],
       "writes": [
-        "s|tbl|public.AiCredential",
-        "n|tbl|public.AiCredential",
-        "e|tbl|public.AiCredential",
-        "n|rel|public.AiCredential",
-        "n|type|public.AiCredential",
-        "n|rel|public.AiCredential_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "AiSpend"
-      ],
-      "writes": [
-        "s|tbl|public.AiSpend",
-        "n|tbl|public.AiSpend",
-        "e|tbl|public.AiSpend",
-        "n|rel|public.AiSpend",
-        "n|type|public.AiSpend",
-        "n|rel|public.AiSpend_pkey"
+        "s|tbl|public.ai_spend",
+        "n|tbl|public.ai_spend",
+        "e|tbl|public.ai_spend",
+        "n|rel|public.ai_spend",
+        "n|type|public.ai_spend",
+        "n|rel|public.ai_spend_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -242,34 +223,15 @@
       "statementTarget": [
         "table",
         "public",
-        "AnalysisCache"
+        "analysis_cache"
       ],
       "writes": [
-        "s|tbl|public.AnalysisCache",
-        "n|tbl|public.AnalysisCache",
-        "e|tbl|public.AnalysisCache",
-        "n|rel|public.AnalysisCache",
-        "n|type|public.AnalysisCache",
-        "n|rel|public.AnalysisCache_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "BatchCook"
-      ],
-      "writes": [
-        "s|tbl|public.BatchCook",
-        "n|tbl|public.BatchCook",
-        "e|tbl|public.BatchCook",
-        "n|rel|public.BatchCook",
-        "n|type|public.BatchCook",
-        "n|rel|public.BatchCook_pkey"
+        "s|tbl|public.analysis_cache",
+        "n|tbl|public.analysis_cache",
+        "e|tbl|public.analysis_cache",
+        "n|rel|public.analysis_cache",
+        "n|type|public.analysis_cache",
+        "n|rel|public.analysis_cache_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -280,34 +242,15 @@
       "statementTarget": [
         "table",
         "public",
-        "BudgetAdjustment"
+        "batch_cook"
       ],
       "writes": [
-        "s|tbl|public.BudgetAdjustment",
-        "n|tbl|public.BudgetAdjustment",
-        "e|tbl|public.BudgetAdjustment",
-        "n|rel|public.BudgetAdjustment",
-        "n|type|public.BudgetAdjustment",
-        "n|rel|public.BudgetAdjustment_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "CatalogEntry"
-      ],
-      "writes": [
-        "s|tbl|public.CatalogEntry",
-        "n|tbl|public.CatalogEntry",
-        "e|tbl|public.CatalogEntry",
-        "n|rel|public.CatalogEntry",
-        "n|type|public.CatalogEntry",
-        "n|rel|public.CatalogEntry_pkey"
+        "s|tbl|public.batch_cook",
+        "n|tbl|public.batch_cook",
+        "e|tbl|public.batch_cook",
+        "n|rel|public.batch_cook",
+        "n|type|public.batch_cook",
+        "n|rel|public.batch_cook_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -318,34 +261,15 @@
       "statementTarget": [
         "table",
         "public",
-        "CoachLever"
+        "budget_adjustment"
       ],
       "writes": [
-        "s|tbl|public.CoachLever",
-        "n|tbl|public.CoachLever",
-        "e|tbl|public.CoachLever",
-        "n|rel|public.CoachLever",
-        "n|type|public.CoachLever",
-        "n|rel|public.CoachLever_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "CoachMessage"
-      ],
-      "writes": [
-        "s|tbl|public.CoachMessage",
-        "n|tbl|public.CoachMessage",
-        "e|tbl|public.CoachMessage",
-        "n|rel|public.CoachMessage",
-        "n|type|public.CoachMessage",
-        "n|rel|public.CoachMessage_pkey"
+        "s|tbl|public.budget_adjustment",
+        "n|tbl|public.budget_adjustment",
+        "e|tbl|public.budget_adjustment",
+        "n|rel|public.budget_adjustment",
+        "n|type|public.budget_adjustment",
+        "n|rel|public.budget_adjustment_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -356,74 +280,15 @@
       "statementTarget": [
         "table",
         "public",
-        "Correction"
+        "catalog_entry"
       ],
       "writes": [
-        "s|tbl|public.Correction",
-        "n|tbl|public.Correction",
-        "e|tbl|public.Correction",
-        "n|rel|public.Correction",
-        "n|type|public.Correction",
-        "n|rel|public.Correction_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "FastedMoment"
-      ],
-      "writes": [
-        "s|tbl|public.FastedMoment",
-        "n|tbl|public.FastedMoment",
-        "e|tbl|public.FastedMoment",
-        "n|rel|public.FastedMoment",
-        "n|type|public.FastedMoment",
-        "n|rel|public.FastedMoment_pkey"
-      ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.MealType"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "Favorite"
-      ],
-      "writes": [
-        "s|tbl|public.Favorite",
-        "n|tbl|public.Favorite",
-        "e|tbl|public.Favorite",
-        "n|rel|public.Favorite",
-        "n|type|public.Favorite",
-        "n|rel|public.Favorite_pkey"
-      ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.FavoriteKind"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "HungerDay"
-      ],
-      "writes": [
-        "s|tbl|public.HungerDay",
-        "n|tbl|public.HungerDay",
-        "e|tbl|public.HungerDay",
-        "n|rel|public.HungerDay",
-        "n|type|public.HungerDay",
-        "n|rel|public.HungerDay_pkey"
+        "s|tbl|public.catalog_entry",
+        "n|tbl|public.catalog_entry",
+        "e|tbl|public.catalog_entry",
+        "n|rel|public.catalog_entry",
+        "n|type|public.catalog_entry",
+        "n|rel|public.catalog_entry_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -434,37 +299,15 @@
       "statementTarget": [
         "table",
         "public",
-        "Meal"
+        "coach_lever"
       ],
       "writes": [
-        "s|tbl|public.Meal",
-        "n|tbl|public.Meal",
-        "e|tbl|public.Meal",
-        "n|rel|public.Meal",
-        "n|type|public.Meal",
-        "n|rel|public.Meal_pkey"
-      ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.MealType",
-        "n|enum|public.MealSource",
-        "n|enum|public.MealStatus"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "MealItem"
-      ],
-      "writes": [
-        "s|tbl|public.MealItem",
-        "n|tbl|public.MealItem",
-        "e|tbl|public.MealItem",
-        "n|rel|public.MealItem",
-        "n|type|public.MealItem",
-        "n|rel|public.MealItem_pkey"
+        "s|tbl|public.coach_lever",
+        "n|tbl|public.coach_lever",
+        "e|tbl|public.coach_lever",
+        "n|rel|public.coach_lever",
+        "n|type|public.coach_lever",
+        "n|rel|public.coach_lever_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -475,15 +318,15 @@
       "statementTarget": [
         "table",
         "public",
-        "MealPhoto"
+        "coach_message"
       ],
       "writes": [
-        "s|tbl|public.MealPhoto",
-        "n|tbl|public.MealPhoto",
-        "e|tbl|public.MealPhoto",
-        "n|rel|public.MealPhoto",
-        "n|type|public.MealPhoto",
-        "n|rel|public.MealPhoto_pkey"
+        "s|tbl|public.coach_message",
+        "n|tbl|public.coach_message",
+        "e|tbl|public.coach_message",
+        "n|rel|public.coach_message",
+        "n|type|public.coach_message",
+        "n|rel|public.coach_message_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -494,55 +337,15 @@
       "statementTarget": [
         "table",
         "public",
-        "PlannedMeal"
+        "correction"
       ],
       "writes": [
-        "s|tbl|public.PlannedMeal",
-        "n|tbl|public.PlannedMeal",
-        "e|tbl|public.PlannedMeal",
-        "n|rel|public.PlannedMeal",
-        "n|type|public.PlannedMeal",
-        "n|rel|public.PlannedMeal_pkey"
-      ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.MealType"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "PortionFix"
-      ],
-      "writes": [
-        "s|tbl|public.PortionFix",
-        "n|tbl|public.PortionFix",
-        "e|tbl|public.PortionFix",
-        "n|rel|public.PortionFix",
-        "n|type|public.PortionFix",
-        "n|rel|public.PortionFix_pkey"
-      ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.MealSource"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "Product"
-      ],
-      "writes": [
-        "s|tbl|public.Product",
-        "n|tbl|public.Product",
-        "e|tbl|public.Product",
-        "n|rel|public.Product",
-        "n|type|public.Product",
-        "n|rel|public.Product_pkey"
+        "s|tbl|public.correction",
+        "n|tbl|public.correction",
+        "e|tbl|public.correction",
+        "n|rel|public.correction",
+        "n|type|public.correction",
+        "n|rel|public.correction_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -553,22 +356,19 @@
       "statementTarget": [
         "table",
         "public",
-        "Profile"
+        "fasted_moment"
       ],
       "writes": [
-        "s|tbl|public.Profile",
-        "n|tbl|public.Profile",
-        "e|tbl|public.Profile",
-        "n|rel|public.Profile",
-        "n|type|public.Profile",
-        "n|rel|public.Profile_pkey"
+        "s|tbl|public.fasted_moment",
+        "n|tbl|public.fasted_moment",
+        "e|tbl|public.fasted_moment",
+        "n|rel|public.fasted_moment",
+        "n|type|public.fasted_moment",
+        "n|rel|public.fasted_moment_pkey"
       ],
       "reads": [
         "n|sch|public",
-        "n|enum|public.Sex",
-        "n|enum|public.ActivityLevel",
-        "n|enum|public.Goal",
-        "n|enum|public.MealType"
+        "n|enum|public.meal_type"
       ]
     },
     {
@@ -576,15 +376,35 @@
       "statementTarget": [
         "table",
         "public",
-        "RefreshToken"
+        "favorite"
       ],
       "writes": [
-        "s|tbl|public.RefreshToken",
-        "n|tbl|public.RefreshToken",
-        "e|tbl|public.RefreshToken",
-        "n|rel|public.RefreshToken",
-        "n|type|public.RefreshToken",
-        "n|rel|public.RefreshToken_pkey"
+        "s|tbl|public.favorite",
+        "n|tbl|public.favorite",
+        "e|tbl|public.favorite",
+        "n|rel|public.favorite",
+        "n|type|public.favorite",
+        "n|rel|public.favorite_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.favorite_kind"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "hunger_day"
+      ],
+      "writes": [
+        "s|tbl|public.hunger_day",
+        "n|tbl|public.hunger_day",
+        "e|tbl|public.hunger_day",
+        "n|rel|public.hunger_day",
+        "n|type|public.hunger_day",
+        "n|rel|public.hunger_day_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -595,15 +415,37 @@
       "statementTarget": [
         "table",
         "public",
-        "ShoppingItem"
+        "meal"
       ],
       "writes": [
-        "s|tbl|public.ShoppingItem",
-        "n|tbl|public.ShoppingItem",
-        "e|tbl|public.ShoppingItem",
-        "n|rel|public.ShoppingItem",
-        "n|type|public.ShoppingItem",
-        "n|rel|public.ShoppingItem_pkey"
+        "s|tbl|public.meal",
+        "n|tbl|public.meal",
+        "e|tbl|public.meal",
+        "n|rel|public.meal",
+        "n|type|public.meal",
+        "n|rel|public.meal_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.meal_type",
+        "n|enum|public.meal_source",
+        "n|enum|public.meal_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meal_item"
+      ],
+      "writes": [
+        "s|tbl|public.meal_item",
+        "n|tbl|public.meal_item",
+        "e|tbl|public.meal_item",
+        "n|rel|public.meal_item",
+        "n|type|public.meal_item",
+        "n|rel|public.meal_item_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -614,15 +456,15 @@
       "statementTarget": [
         "table",
         "public",
-        "Subscription"
+        "meal_photo"
       ],
       "writes": [
-        "s|tbl|public.Subscription",
-        "n|tbl|public.Subscription",
-        "e|tbl|public.Subscription",
-        "n|rel|public.Subscription",
-        "n|type|public.Subscription",
-        "n|rel|public.Subscription_pkey"
+        "s|tbl|public.meal_photo",
+        "n|tbl|public.meal_photo",
+        "e|tbl|public.meal_photo",
+        "n|rel|public.meal_photo",
+        "n|type|public.meal_photo",
+        "n|rel|public.meal_photo_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -633,19 +475,19 @@
       "statementTarget": [
         "table",
         "public",
-        "User"
+        "planned_meal"
       ],
       "writes": [
-        "s|tbl|public.User",
-        "n|tbl|public.User",
-        "e|tbl|public.User",
-        "n|rel|public.User",
-        "n|type|public.User",
-        "n|rel|public.User_pkey"
+        "s|tbl|public.planned_meal",
+        "n|tbl|public.planned_meal",
+        "e|tbl|public.planned_meal",
+        "n|rel|public.planned_meal",
+        "n|type|public.planned_meal",
+        "n|rel|public.planned_meal_pkey"
       ],
       "reads": [
         "n|sch|public",
-        "n|enum|public.Tier"
+        "n|enum|public.meal_type"
       ]
     },
     {
@@ -653,19 +495,19 @@
       "statementTarget": [
         "table",
         "public",
-        "WeightEntry"
+        "portion_fix"
       ],
       "writes": [
-        "s|tbl|public.WeightEntry",
-        "n|tbl|public.WeightEntry",
-        "e|tbl|public.WeightEntry",
-        "n|rel|public.WeightEntry",
-        "n|type|public.WeightEntry",
-        "n|rel|public.WeightEntry_pkey"
+        "s|tbl|public.portion_fix",
+        "n|tbl|public.portion_fix",
+        "e|tbl|public.portion_fix",
+        "n|rel|public.portion_fix",
+        "n|type|public.portion_fix",
+        "n|rel|public.portion_fix_pkey"
       ],
       "reads": [
         "n|sch|public",
-        "n|enum|public.DataSource"
+        "n|enum|public.meal_source"
       ]
     },
     {
@@ -673,15 +515,154 @@
       "statementTarget": [
         "table",
         "public",
-        "WeightTombstone"
+        "product"
       ],
       "writes": [
-        "s|tbl|public.WeightTombstone",
-        "n|tbl|public.WeightTombstone",
-        "e|tbl|public.WeightTombstone",
-        "n|rel|public.WeightTombstone",
-        "n|type|public.WeightTombstone",
-        "n|rel|public.WeightTombstone_pkey"
+        "s|tbl|public.product",
+        "n|tbl|public.product",
+        "e|tbl|public.product",
+        "n|rel|public.product",
+        "n|type|public.product",
+        "n|rel|public.product_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "profile"
+      ],
+      "writes": [
+        "s|tbl|public.profile",
+        "n|tbl|public.profile",
+        "e|tbl|public.profile",
+        "n|rel|public.profile",
+        "n|type|public.profile",
+        "n|rel|public.profile_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.sex",
+        "n|enum|public.activity_level",
+        "n|enum|public.goal",
+        "n|enum|public.meal_type"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "refresh_token"
+      ],
+      "writes": [
+        "s|tbl|public.refresh_token",
+        "n|tbl|public.refresh_token",
+        "e|tbl|public.refresh_token",
+        "n|rel|public.refresh_token",
+        "n|type|public.refresh_token",
+        "n|rel|public.refresh_token_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "shopping_item"
+      ],
+      "writes": [
+        "s|tbl|public.shopping_item",
+        "n|tbl|public.shopping_item",
+        "e|tbl|public.shopping_item",
+        "n|rel|public.shopping_item",
+        "n|type|public.shopping_item",
+        "n|rel|public.shopping_item_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "subscription"
+      ],
+      "writes": [
+        "s|tbl|public.subscription",
+        "n|tbl|public.subscription",
+        "e|tbl|public.subscription",
+        "n|rel|public.subscription",
+        "n|type|public.subscription",
+        "n|rel|public.subscription_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|tbl|public.users",
+        "n|tbl|public.users",
+        "e|tbl|public.users",
+        "n|rel|public.users",
+        "n|type|public.users",
+        "n|rel|public.users_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.tier"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "weight_entry"
+      ],
+      "writes": [
+        "s|tbl|public.weight_entry",
+        "n|tbl|public.weight_entry",
+        "e|tbl|public.weight_entry",
+        "n|rel|public.weight_entry",
+        "n|type|public.weight_entry",
+        "n|rel|public.weight_entry_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.data_source"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "weight_tombstone"
+      ],
+      "writes": [
+        "s|tbl|public.weight_tombstone",
+        "n|tbl|public.weight_tombstone",
+        "e|tbl|public.weight_tombstone",
+        "n|rel|public.weight_tombstone",
+        "n|type|public.weight_tombstone",
+        "n|rel|public.weight_tombstone_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -692,19 +673,19 @@
       "statementTarget": [
         "index",
         "public",
-        "AiSpend",
-        "AiSpend_createdAt_idx"
+        "ai_spend",
+        "ai_spend_created_at_idx"
       ],
       "writes": [
-        "s|idx|public.AiSpend_createdAt_idx",
-        "n|idx|public.AiSpend_createdAt_idx",
-        "e|idx|public.AiSpend_createdAt_idx",
-        "n|rel|public.AiSpend_createdAt_idx"
+        "s|idx|public.ai_spend_created_at_idx",
+        "n|idx|public.ai_spend_created_at_idx",
+        "e|idx|public.ai_spend_created_at_idx",
+        "n|rel|public.ai_spend_created_at_idx"
       ],
       "reads": [
-        "n|tbl|public.AiSpend",
+        "n|tbl|public.ai_spend",
         "n|sch|public",
-        "n|col|public.AiSpend.createdAt"
+        "n|col|public.ai_spend.created_at"
       ]
     },
     {
@@ -712,20 +693,20 @@
       "statementTarget": [
         "index",
         "public",
-        "AiSpend",
-        "AiSpend_purpose_createdAt_idx"
+        "ai_spend",
+        "ai_spend_purpose_created_at_idx"
       ],
       "writes": [
-        "s|idx|public.AiSpend_purpose_createdAt_idx",
-        "n|idx|public.AiSpend_purpose_createdAt_idx",
-        "e|idx|public.AiSpend_purpose_createdAt_idx",
-        "n|rel|public.AiSpend_purpose_createdAt_idx"
+        "s|idx|public.ai_spend_purpose_created_at_idx",
+        "n|idx|public.ai_spend_purpose_created_at_idx",
+        "e|idx|public.ai_spend_purpose_created_at_idx",
+        "n|rel|public.ai_spend_purpose_created_at_idx"
       ],
       "reads": [
-        "n|tbl|public.AiSpend",
+        "n|tbl|public.ai_spend",
         "n|sch|public",
-        "n|col|public.AiSpend.purpose",
-        "n|col|public.AiSpend.createdAt"
+        "n|col|public.ai_spend.purpose",
+        "n|col|public.ai_spend.created_at"
       ]
     },
     {
@@ -733,20 +714,20 @@
       "statementTarget": [
         "index",
         "public",
-        "AiSpend",
-        "AiSpend_userId_createdAt_idx"
+        "ai_spend",
+        "ai_spend_user_id_created_at_idx"
       ],
       "writes": [
-        "s|idx|public.AiSpend_userId_createdAt_idx",
-        "n|idx|public.AiSpend_userId_createdAt_idx",
-        "e|idx|public.AiSpend_userId_createdAt_idx",
-        "n|rel|public.AiSpend_userId_createdAt_idx"
+        "s|idx|public.ai_spend_user_id_created_at_idx",
+        "n|idx|public.ai_spend_user_id_created_at_idx",
+        "e|idx|public.ai_spend_user_id_created_at_idx",
+        "n|rel|public.ai_spend_user_id_created_at_idx"
       ],
       "reads": [
-        "n|tbl|public.AiSpend",
+        "n|tbl|public.ai_spend",
         "n|sch|public",
-        "n|col|public.AiSpend.userId",
-        "n|col|public.AiSpend.createdAt"
+        "n|col|public.ai_spend.user_id",
+        "n|col|public.ai_spend.created_at"
       ]
     },
     {
@@ -754,20 +735,20 @@
       "statementTarget": [
         "index",
         "public",
-        "BatchCook",
-        "BatchCook_userId_cookDate_idx"
+        "batch_cook",
+        "batch_cook_user_id_cook_date_idx"
       ],
       "writes": [
-        "s|idx|public.BatchCook_userId_cookDate_idx",
-        "n|idx|public.BatchCook_userId_cookDate_idx",
-        "e|idx|public.BatchCook_userId_cookDate_idx",
-        "n|rel|public.BatchCook_userId_cookDate_idx"
+        "s|idx|public.batch_cook_user_id_cook_date_idx",
+        "n|idx|public.batch_cook_user_id_cook_date_idx",
+        "e|idx|public.batch_cook_user_id_cook_date_idx",
+        "n|rel|public.batch_cook_user_id_cook_date_idx"
       ],
       "reads": [
-        "n|tbl|public.BatchCook",
+        "n|tbl|public.batch_cook",
         "n|sch|public",
-        "n|col|public.BatchCook.userId",
-        "n|col|public.BatchCook.cookDate"
+        "n|col|public.batch_cook.user_id",
+        "n|col|public.batch_cook.cook_date"
       ]
     },
     {
@@ -775,20 +756,20 @@
       "statementTarget": [
         "index",
         "public",
-        "BudgetAdjustment",
-        "BudgetAdjustment_userId_createdAt_idx"
+        "budget_adjustment",
+        "budget_adjustment_user_id_created_at_idx"
       ],
       "writes": [
-        "s|idx|public.BudgetAdjustment_userId_createdAt_idx",
-        "n|idx|public.BudgetAdjustment_userId_createdAt_idx",
-        "e|idx|public.BudgetAdjustment_userId_createdAt_idx",
-        "n|rel|public.BudgetAdjustment_userId_createdAt_idx"
+        "s|idx|public.budget_adjustment_user_id_created_at_idx",
+        "n|idx|public.budget_adjustment_user_id_created_at_idx",
+        "e|idx|public.budget_adjustment_user_id_created_at_idx",
+        "n|rel|public.budget_adjustment_user_id_created_at_idx"
       ],
       "reads": [
-        "n|tbl|public.BudgetAdjustment",
+        "n|tbl|public.budget_adjustment",
         "n|sch|public",
-        "n|col|public.BudgetAdjustment.userId",
-        "n|col|public.BudgetAdjustment.createdAt"
+        "n|col|public.budget_adjustment.user_id",
+        "n|col|public.budget_adjustment.created_at"
       ]
     },
     {
@@ -796,19 +777,19 @@
       "statementTarget": [
         "index",
         "public",
-        "CatalogEntry",
-        "CatalogEntry_canonicalId_idx"
+        "catalog_entry",
+        "catalog_entry_canonical_id_idx"
       ],
       "writes": [
-        "s|idx|public.CatalogEntry_canonicalId_idx",
-        "n|idx|public.CatalogEntry_canonicalId_idx",
-        "e|idx|public.CatalogEntry_canonicalId_idx",
-        "n|rel|public.CatalogEntry_canonicalId_idx"
+        "s|idx|public.catalog_entry_canonical_id_idx",
+        "n|idx|public.catalog_entry_canonical_id_idx",
+        "e|idx|public.catalog_entry_canonical_id_idx",
+        "n|rel|public.catalog_entry_canonical_id_idx"
       ],
       "reads": [
-        "n|tbl|public.CatalogEntry",
+        "n|tbl|public.catalog_entry",
         "n|sch|public",
-        "n|col|public.CatalogEntry.canonicalId"
+        "n|col|public.catalog_entry.canonical_id"
       ]
     },
     {
@@ -816,17 +797,17 @@
       "statementTarget": [
         "index",
         "public",
-        "CatalogEntry",
-        "CatalogEntry_name_trgm"
+        "catalog_entry",
+        "catalog_entry_name_trgm"
       ],
       "writes": [
-        "s|idx|public.CatalogEntry_name_trgm",
-        "n|idx|public.CatalogEntry_name_trgm",
-        "e|idx|public.CatalogEntry_name_trgm",
-        "n|rel|public.CatalogEntry_name_trgm"
+        "s|idx|public.catalog_entry_name_trgm",
+        "n|idx|public.catalog_entry_name_trgm",
+        "e|idx|public.catalog_entry_name_trgm",
+        "n|rel|public.catalog_entry_name_trgm"
       ],
       "reads": [
-        "n|tbl|public.CatalogEntry",
+        "n|tbl|public.catalog_entry",
         "n|sch|public"
       ]
     },
@@ -835,20 +816,20 @@
       "statementTarget": [
         "index",
         "public",
-        "CoachLever",
-        "CoachLever_userId_weekOf_key"
+        "coach_lever",
+        "coach_lever_user_id_week_of_key"
       ],
       "writes": [
-        "s|idx|public.CoachLever_userId_weekOf_key",
-        "n|idx|public.CoachLever_userId_weekOf_key",
-        "e|idx|public.CoachLever_userId_weekOf_key",
-        "n|rel|public.CoachLever_userId_weekOf_key"
+        "s|idx|public.coach_lever_user_id_week_of_key",
+        "n|idx|public.coach_lever_user_id_week_of_key",
+        "e|idx|public.coach_lever_user_id_week_of_key",
+        "n|rel|public.coach_lever_user_id_week_of_key"
       ],
       "reads": [
-        "n|tbl|public.CoachLever",
+        "n|tbl|public.coach_lever",
         "n|sch|public",
-        "n|col|public.CoachLever.userId",
-        "n|col|public.CoachLever.weekOf"
+        "n|col|public.coach_lever.user_id",
+        "n|col|public.coach_lever.week_of"
       ]
     },
     {
@@ -856,20 +837,20 @@
       "statementTarget": [
         "index",
         "public",
-        "CoachMessage",
-        "CoachMessage_userId_createdAt_idx"
+        "coach_message",
+        "coach_message_user_id_created_at_idx"
       ],
       "writes": [
-        "s|idx|public.CoachMessage_userId_createdAt_idx",
-        "n|idx|public.CoachMessage_userId_createdAt_idx",
-        "e|idx|public.CoachMessage_userId_createdAt_idx",
-        "n|rel|public.CoachMessage_userId_createdAt_idx"
+        "s|idx|public.coach_message_user_id_created_at_idx",
+        "n|idx|public.coach_message_user_id_created_at_idx",
+        "e|idx|public.coach_message_user_id_created_at_idx",
+        "n|rel|public.coach_message_user_id_created_at_idx"
       ],
       "reads": [
-        "n|tbl|public.CoachMessage",
+        "n|tbl|public.coach_message",
         "n|sch|public",
-        "n|col|public.CoachMessage.userId",
-        "n|col|public.CoachMessage.createdAt"
+        "n|col|public.coach_message.user_id",
+        "n|col|public.coach_message.created_at"
       ]
     },
     {
@@ -877,20 +858,20 @@
       "statementTarget": [
         "index",
         "public",
-        "Correction",
-        "Correction_userId_createdAt_idx"
+        "correction",
+        "correction_user_id_created_at_idx"
       ],
       "writes": [
-        "s|idx|public.Correction_userId_createdAt_idx",
-        "n|idx|public.Correction_userId_createdAt_idx",
-        "e|idx|public.Correction_userId_createdAt_idx",
-        "n|rel|public.Correction_userId_createdAt_idx"
+        "s|idx|public.correction_user_id_created_at_idx",
+        "n|idx|public.correction_user_id_created_at_idx",
+        "e|idx|public.correction_user_id_created_at_idx",
+        "n|rel|public.correction_user_id_created_at_idx"
       ],
       "reads": [
-        "n|tbl|public.Correction",
+        "n|tbl|public.correction",
         "n|sch|public",
-        "n|col|public.Correction.userId",
-        "n|col|public.Correction.createdAt"
+        "n|col|public.correction.user_id",
+        "n|col|public.correction.created_at"
       ]
     },
     {
@@ -898,21 +879,21 @@
       "statementTarget": [
         "index",
         "public",
-        "FastedMoment",
-        "FastedMoment_userId_date_mealType_key"
+        "fasted_moment",
+        "fasted_moment_user_id_date_meal_type_key"
       ],
       "writes": [
-        "s|idx|public.FastedMoment_userId_date_mealType_key",
-        "n|idx|public.FastedMoment_userId_date_mealType_key",
-        "e|idx|public.FastedMoment_userId_date_mealType_key",
-        "n|rel|public.FastedMoment_userId_date_mealType_key"
+        "s|idx|public.fasted_moment_user_id_date_meal_type_key",
+        "n|idx|public.fasted_moment_user_id_date_meal_type_key",
+        "e|idx|public.fasted_moment_user_id_date_meal_type_key",
+        "n|rel|public.fasted_moment_user_id_date_meal_type_key"
       ],
       "reads": [
-        "n|tbl|public.FastedMoment",
+        "n|tbl|public.fasted_moment",
         "n|sch|public",
-        "n|col|public.FastedMoment.userId",
-        "n|col|public.FastedMoment.date",
-        "n|col|public.FastedMoment.mealType"
+        "n|col|public.fasted_moment.user_id",
+        "n|col|public.fasted_moment.date",
+        "n|col|public.fasted_moment.meal_type"
       ]
     },
     {
@@ -920,20 +901,20 @@
       "statementTarget": [
         "index",
         "public",
-        "Favorite",
-        "Favorite_userId_kind_idx"
+        "favorite",
+        "favorite_user_id_kind_idx"
       ],
       "writes": [
-        "s|idx|public.Favorite_userId_kind_idx",
-        "n|idx|public.Favorite_userId_kind_idx",
-        "e|idx|public.Favorite_userId_kind_idx",
-        "n|rel|public.Favorite_userId_kind_idx"
+        "s|idx|public.favorite_user_id_kind_idx",
+        "n|idx|public.favorite_user_id_kind_idx",
+        "e|idx|public.favorite_user_id_kind_idx",
+        "n|rel|public.favorite_user_id_kind_idx"
       ],
       "reads": [
-        "n|tbl|public.Favorite",
+        "n|tbl|public.favorite",
         "n|sch|public",
-        "n|col|public.Favorite.userId",
-        "n|col|public.Favorite.kind"
+        "n|col|public.favorite.user_id",
+        "n|col|public.favorite.kind"
       ]
     },
     {
@@ -941,20 +922,20 @@
       "statementTarget": [
         "index",
         "public",
-        "HungerDay",
-        "HungerDay_userId_date_key"
+        "hunger_day",
+        "hunger_day_user_id_date_key"
       ],
       "writes": [
-        "s|idx|public.HungerDay_userId_date_key",
-        "n|idx|public.HungerDay_userId_date_key",
-        "e|idx|public.HungerDay_userId_date_key",
-        "n|rel|public.HungerDay_userId_date_key"
+        "s|idx|public.hunger_day_user_id_date_key",
+        "n|idx|public.hunger_day_user_id_date_key",
+        "e|idx|public.hunger_day_user_id_date_key",
+        "n|rel|public.hunger_day_user_id_date_key"
       ],
       "reads": [
-        "n|tbl|public.HungerDay",
+        "n|tbl|public.hunger_day",
         "n|sch|public",
-        "n|col|public.HungerDay.userId",
-        "n|col|public.HungerDay.date"
+        "n|col|public.hunger_day.user_id",
+        "n|col|public.hunger_day.date"
       ]
     },
     {
@@ -962,20 +943,20 @@
       "statementTarget": [
         "index",
         "public",
-        "Meal",
-        "Meal_userId_eatenAt_idx"
+        "meal",
+        "meal_user_id_eaten_at_idx"
       ],
       "writes": [
-        "s|idx|public.Meal_userId_eatenAt_idx",
-        "n|idx|public.Meal_userId_eatenAt_idx",
-        "e|idx|public.Meal_userId_eatenAt_idx",
-        "n|rel|public.Meal_userId_eatenAt_idx"
+        "s|idx|public.meal_user_id_eaten_at_idx",
+        "n|idx|public.meal_user_id_eaten_at_idx",
+        "e|idx|public.meal_user_id_eaten_at_idx",
+        "n|rel|public.meal_user_id_eaten_at_idx"
       ],
       "reads": [
-        "n|tbl|public.Meal",
+        "n|tbl|public.meal",
         "n|sch|public",
-        "n|col|public.Meal.userId",
-        "n|col|public.Meal.eatenAt"
+        "n|col|public.meal.user_id",
+        "n|col|public.meal.eaten_at"
       ]
     },
     {
@@ -983,20 +964,20 @@
       "statementTarget": [
         "index",
         "public",
-        "Meal",
-        "Meal_userId_requestId_key"
+        "meal",
+        "meal_user_id_request_id_key"
       ],
       "writes": [
-        "s|idx|public.Meal_userId_requestId_key",
-        "n|idx|public.Meal_userId_requestId_key",
-        "e|idx|public.Meal_userId_requestId_key",
-        "n|rel|public.Meal_userId_requestId_key"
+        "s|idx|public.meal_user_id_request_id_key",
+        "n|idx|public.meal_user_id_request_id_key",
+        "e|idx|public.meal_user_id_request_id_key",
+        "n|rel|public.meal_user_id_request_id_key"
       ],
       "reads": [
-        "n|tbl|public.Meal",
+        "n|tbl|public.meal",
         "n|sch|public",
-        "n|col|public.Meal.userId",
-        "n|col|public.Meal.requestId"
+        "n|col|public.meal.user_id",
+        "n|col|public.meal.request_id"
       ]
     },
     {
@@ -1004,19 +985,19 @@
       "statementTarget": [
         "index",
         "public",
-        "MealItem",
-        "MealItem_mealId_idx"
+        "meal_item",
+        "meal_item_meal_id_idx"
       ],
       "writes": [
-        "s|idx|public.MealItem_mealId_idx",
-        "n|idx|public.MealItem_mealId_idx",
-        "e|idx|public.MealItem_mealId_idx",
-        "n|rel|public.MealItem_mealId_idx"
+        "s|idx|public.meal_item_meal_id_idx",
+        "n|idx|public.meal_item_meal_id_idx",
+        "e|idx|public.meal_item_meal_id_idx",
+        "n|rel|public.meal_item_meal_id_idx"
       ],
       "reads": [
-        "n|tbl|public.MealItem",
+        "n|tbl|public.meal_item",
         "n|sch|public",
-        "n|col|public.MealItem.mealId"
+        "n|col|public.meal_item.meal_id"
       ]
     },
     {
@@ -1024,20 +1005,20 @@
       "statementTarget": [
         "index",
         "public",
-        "MealPhoto",
-        "MealPhoto_mealId_position_idx"
+        "meal_photo",
+        "meal_photo_meal_id_position_idx"
       ],
       "writes": [
-        "s|idx|public.MealPhoto_mealId_position_idx",
-        "n|idx|public.MealPhoto_mealId_position_idx",
-        "e|idx|public.MealPhoto_mealId_position_idx",
-        "n|rel|public.MealPhoto_mealId_position_idx"
+        "s|idx|public.meal_photo_meal_id_position_idx",
+        "n|idx|public.meal_photo_meal_id_position_idx",
+        "e|idx|public.meal_photo_meal_id_position_idx",
+        "n|rel|public.meal_photo_meal_id_position_idx"
       ],
       "reads": [
-        "n|tbl|public.MealPhoto",
+        "n|tbl|public.meal_photo",
         "n|sch|public",
-        "n|col|public.MealPhoto.mealId",
-        "n|col|public.MealPhoto.position"
+        "n|col|public.meal_photo.meal_id",
+        "n|col|public.meal_photo.position"
       ]
     },
     {
@@ -1045,19 +1026,19 @@
       "statementTarget": [
         "index",
         "public",
-        "PlannedMeal",
-        "PlannedMeal_doneMealId_key"
+        "planned_meal",
+        "planned_meal_done_meal_id_key"
       ],
       "writes": [
-        "s|idx|public.PlannedMeal_doneMealId_key",
-        "n|idx|public.PlannedMeal_doneMealId_key",
-        "e|idx|public.PlannedMeal_doneMealId_key",
-        "n|rel|public.PlannedMeal_doneMealId_key"
+        "s|idx|public.planned_meal_done_meal_id_key",
+        "n|idx|public.planned_meal_done_meal_id_key",
+        "e|idx|public.planned_meal_done_meal_id_key",
+        "n|rel|public.planned_meal_done_meal_id_key"
       ],
       "reads": [
-        "n|tbl|public.PlannedMeal",
+        "n|tbl|public.planned_meal",
         "n|sch|public",
-        "n|col|public.PlannedMeal.doneMealId"
+        "n|col|public.planned_meal.done_meal_id"
       ]
     },
     {
@@ -1065,20 +1046,20 @@
       "statementTarget": [
         "index",
         "public",
-        "PlannedMeal",
-        "PlannedMeal_userId_date_idx"
+        "planned_meal",
+        "planned_meal_user_id_date_idx"
       ],
       "writes": [
-        "s|idx|public.PlannedMeal_userId_date_idx",
-        "n|idx|public.PlannedMeal_userId_date_idx",
-        "e|idx|public.PlannedMeal_userId_date_idx",
-        "n|rel|public.PlannedMeal_userId_date_idx"
+        "s|idx|public.planned_meal_user_id_date_idx",
+        "n|idx|public.planned_meal_user_id_date_idx",
+        "e|idx|public.planned_meal_user_id_date_idx",
+        "n|rel|public.planned_meal_user_id_date_idx"
       ],
       "reads": [
-        "n|tbl|public.PlannedMeal",
+        "n|tbl|public.planned_meal",
         "n|sch|public",
-        "n|col|public.PlannedMeal.userId",
-        "n|col|public.PlannedMeal.date"
+        "n|col|public.planned_meal.user_id",
+        "n|col|public.planned_meal.date"
       ]
     },
     {
@@ -1086,21 +1067,21 @@
       "statementTarget": [
         "index",
         "public",
-        "PlannedMeal",
-        "PlannedMeal_userId_date_mealType_key"
+        "planned_meal",
+        "planned_meal_user_id_date_meal_type_key"
       ],
       "writes": [
-        "s|idx|public.PlannedMeal_userId_date_mealType_key",
-        "n|idx|public.PlannedMeal_userId_date_mealType_key",
-        "e|idx|public.PlannedMeal_userId_date_mealType_key",
-        "n|rel|public.PlannedMeal_userId_date_mealType_key"
+        "s|idx|public.planned_meal_user_id_date_meal_type_key",
+        "n|idx|public.planned_meal_user_id_date_meal_type_key",
+        "e|idx|public.planned_meal_user_id_date_meal_type_key",
+        "n|rel|public.planned_meal_user_id_date_meal_type_key"
       ],
       "reads": [
-        "n|tbl|public.PlannedMeal",
+        "n|tbl|public.planned_meal",
         "n|sch|public",
-        "n|col|public.PlannedMeal.userId",
-        "n|col|public.PlannedMeal.date",
-        "n|col|public.PlannedMeal.mealType"
+        "n|col|public.planned_meal.user_id",
+        "n|col|public.planned_meal.date",
+        "n|col|public.planned_meal.meal_type"
       ]
     },
     {
@@ -1108,20 +1089,20 @@
       "statementTarget": [
         "index",
         "public",
-        "PortionFix",
-        "PortionFix_userId_createdAt_idx"
+        "portion_fix",
+        "portion_fix_user_id_created_at_idx"
       ],
       "writes": [
-        "s|idx|public.PortionFix_userId_createdAt_idx",
-        "n|idx|public.PortionFix_userId_createdAt_idx",
-        "e|idx|public.PortionFix_userId_createdAt_idx",
-        "n|rel|public.PortionFix_userId_createdAt_idx"
+        "s|idx|public.portion_fix_user_id_created_at_idx",
+        "n|idx|public.portion_fix_user_id_created_at_idx",
+        "e|idx|public.portion_fix_user_id_created_at_idx",
+        "n|rel|public.portion_fix_user_id_created_at_idx"
       ],
       "reads": [
-        "n|tbl|public.PortionFix",
+        "n|tbl|public.portion_fix",
         "n|sch|public",
-        "n|col|public.PortionFix.userId",
-        "n|col|public.PortionFix.createdAt"
+        "n|col|public.portion_fix.user_id",
+        "n|col|public.portion_fix.created_at"
       ]
     },
     {
@@ -1129,19 +1110,19 @@
       "statementTarget": [
         "index",
         "public",
-        "RefreshToken",
-        "RefreshToken_tokenHash_key"
+        "refresh_token",
+        "refresh_token_token_hash_key"
       ],
       "writes": [
-        "s|idx|public.RefreshToken_tokenHash_key",
-        "n|idx|public.RefreshToken_tokenHash_key",
-        "e|idx|public.RefreshToken_tokenHash_key",
-        "n|rel|public.RefreshToken_tokenHash_key"
+        "s|idx|public.refresh_token_token_hash_key",
+        "n|idx|public.refresh_token_token_hash_key",
+        "e|idx|public.refresh_token_token_hash_key",
+        "n|rel|public.refresh_token_token_hash_key"
       ],
       "reads": [
-        "n|tbl|public.RefreshToken",
+        "n|tbl|public.refresh_token",
         "n|sch|public",
-        "n|col|public.RefreshToken.tokenHash"
+        "n|col|public.refresh_token.token_hash"
       ]
     },
     {
@@ -1149,19 +1130,19 @@
       "statementTarget": [
         "index",
         "public",
-        "RefreshToken",
-        "RefreshToken_userId_idx"
+        "refresh_token",
+        "refresh_token_user_id_idx"
       ],
       "writes": [
-        "s|idx|public.RefreshToken_userId_idx",
-        "n|idx|public.RefreshToken_userId_idx",
-        "e|idx|public.RefreshToken_userId_idx",
-        "n|rel|public.RefreshToken_userId_idx"
+        "s|idx|public.refresh_token_user_id_idx",
+        "n|idx|public.refresh_token_user_id_idx",
+        "e|idx|public.refresh_token_user_id_idx",
+        "n|rel|public.refresh_token_user_id_idx"
       ],
       "reads": [
-        "n|tbl|public.RefreshToken",
+        "n|tbl|public.refresh_token",
         "n|sch|public",
-        "n|col|public.RefreshToken.userId"
+        "n|col|public.refresh_token.user_id"
       ]
     },
     {
@@ -1169,20 +1150,20 @@
       "statementTarget": [
         "index",
         "public",
-        "ShoppingItem",
-        "ShoppingItem_userId_checked_idx"
+        "shopping_item",
+        "shopping_item_user_id_checked_idx"
       ],
       "writes": [
-        "s|idx|public.ShoppingItem_userId_checked_idx",
-        "n|idx|public.ShoppingItem_userId_checked_idx",
-        "e|idx|public.ShoppingItem_userId_checked_idx",
-        "n|rel|public.ShoppingItem_userId_checked_idx"
+        "s|idx|public.shopping_item_user_id_checked_idx",
+        "n|idx|public.shopping_item_user_id_checked_idx",
+        "e|idx|public.shopping_item_user_id_checked_idx",
+        "n|rel|public.shopping_item_user_id_checked_idx"
       ],
       "reads": [
-        "n|tbl|public.ShoppingItem",
+        "n|tbl|public.shopping_item",
         "n|sch|public",
-        "n|col|public.ShoppingItem.userId",
-        "n|col|public.ShoppingItem.checked"
+        "n|col|public.shopping_item.user_id",
+        "n|col|public.shopping_item.checked"
       ]
     },
     {
@@ -1190,19 +1171,19 @@
       "statementTarget": [
         "index",
         "public",
-        "User",
-        "User_appleSub_key"
+        "users",
+        "users_apple_sub_key"
       ],
       "writes": [
-        "s|idx|public.User_appleSub_key",
-        "n|idx|public.User_appleSub_key",
-        "e|idx|public.User_appleSub_key",
-        "n|rel|public.User_appleSub_key"
+        "s|idx|public.users_apple_sub_key",
+        "n|idx|public.users_apple_sub_key",
+        "e|idx|public.users_apple_sub_key",
+        "n|rel|public.users_apple_sub_key"
       ],
       "reads": [
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.User.appleSub"
+        "n|col|public.users.apple_sub"
       ]
     },
     {
@@ -1210,19 +1191,19 @@
       "statementTarget": [
         "index",
         "public",
-        "User",
-        "User_googleSub_key"
+        "users",
+        "users_google_sub_key"
       ],
       "writes": [
-        "s|idx|public.User_googleSub_key",
-        "n|idx|public.User_googleSub_key",
-        "e|idx|public.User_googleSub_key",
-        "n|rel|public.User_googleSub_key"
+        "s|idx|public.users_google_sub_key",
+        "n|idx|public.users_google_sub_key",
+        "e|idx|public.users_google_sub_key",
+        "n|rel|public.users_google_sub_key"
       ],
       "reads": [
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.User.googleSub"
+        "n|col|public.users.google_sub"
       ]
     },
     {
@@ -1230,19 +1211,19 @@
       "statementTarget": [
         "index",
         "public",
-        "User",
-        "User_installationId_key"
+        "users",
+        "users_installation_id_key"
       ],
       "writes": [
-        "s|idx|public.User_installationId_key",
-        "n|idx|public.User_installationId_key",
-        "e|idx|public.User_installationId_key",
-        "n|rel|public.User_installationId_key"
+        "s|idx|public.users_installation_id_key",
+        "n|idx|public.users_installation_id_key",
+        "e|idx|public.users_installation_id_key",
+        "n|rel|public.users_installation_id_key"
       ],
       "reads": [
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.User.installationId"
+        "n|col|public.users.installation_id"
       ]
     },
     {
@@ -1250,19 +1231,19 @@
       "statementTarget": [
         "index",
         "public",
-        "User",
-        "User_recoveryCodeHash_key"
+        "users",
+        "users_recovery_code_hash_key"
       ],
       "writes": [
-        "s|idx|public.User_recoveryCodeHash_key",
-        "n|idx|public.User_recoveryCodeHash_key",
-        "e|idx|public.User_recoveryCodeHash_key",
-        "n|rel|public.User_recoveryCodeHash_key"
+        "s|idx|public.users_recovery_code_hash_key",
+        "n|idx|public.users_recovery_code_hash_key",
+        "e|idx|public.users_recovery_code_hash_key",
+        "n|rel|public.users_recovery_code_hash_key"
       ],
       "reads": [
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.User.recoveryCodeHash"
+        "n|col|public.users.recovery_code_hash"
       ]
     },
     {
@@ -1270,20 +1251,20 @@
       "statementTarget": [
         "index",
         "public",
-        "WeightEntry",
-        "WeightEntry_userId_measuredAt_key"
+        "weight_entry",
+        "weight_entry_user_id_measured_at_key"
       ],
       "writes": [
-        "s|idx|public.WeightEntry_userId_measuredAt_key",
-        "n|idx|public.WeightEntry_userId_measuredAt_key",
-        "e|idx|public.WeightEntry_userId_measuredAt_key",
-        "n|rel|public.WeightEntry_userId_measuredAt_key"
+        "s|idx|public.weight_entry_user_id_measured_at_key",
+        "n|idx|public.weight_entry_user_id_measured_at_key",
+        "e|idx|public.weight_entry_user_id_measured_at_key",
+        "n|rel|public.weight_entry_user_id_measured_at_key"
       ],
       "reads": [
-        "n|tbl|public.WeightEntry",
+        "n|tbl|public.weight_entry",
         "n|sch|public",
-        "n|col|public.WeightEntry.userId",
-        "n|col|public.WeightEntry.measuredAt"
+        "n|col|public.weight_entry.user_id",
+        "n|col|public.weight_entry.measured_at"
       ]
     },
     {
@@ -1291,22 +1272,22 @@
       "statementTarget": [
         "table",
         "public",
-        "ActivityDay"
+        "activity_day"
       ],
       "writes": [
-        "s|fk|public.ActivityDay.ActivityDay_userId_fkey",
-        "n|fk|public.ActivityDay.ActivityDay_userId_fkey",
-        "e|fk|public.ActivityDay.ActivityDay_userId_fkey",
-        "n|con|public.ActivityDay.ActivityDay_userId_fkey"
+        "s|fk|public.activity_day.activity_day_user_id_fkey",
+        "n|fk|public.activity_day.activity_day_user_id_fkey",
+        "e|fk|public.activity_day.activity_day_user_id_fkey",
+        "n|con|public.activity_day.activity_day_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.ActivityDay",
+        "n|tbl|public.activity_day",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.ActivityDay.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.activity_day.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1314,22 +1295,22 @@
       "statementTarget": [
         "table",
         "public",
-        "BatchCook"
+        "batch_cook"
       ],
       "writes": [
-        "s|fk|public.BatchCook.BatchCook_userId_fkey",
-        "n|fk|public.BatchCook.BatchCook_userId_fkey",
-        "e|fk|public.BatchCook.BatchCook_userId_fkey",
-        "n|con|public.BatchCook.BatchCook_userId_fkey"
+        "s|fk|public.batch_cook.batch_cook_user_id_fkey",
+        "n|fk|public.batch_cook.batch_cook_user_id_fkey",
+        "e|fk|public.batch_cook.batch_cook_user_id_fkey",
+        "n|con|public.batch_cook.batch_cook_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.BatchCook",
+        "n|tbl|public.batch_cook",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.BatchCook.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.batch_cook.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1337,22 +1318,22 @@
       "statementTarget": [
         "table",
         "public",
-        "BudgetAdjustment"
+        "budget_adjustment"
       ],
       "writes": [
-        "s|fk|public.BudgetAdjustment.BudgetAdjustment_userId_fkey",
-        "n|fk|public.BudgetAdjustment.BudgetAdjustment_userId_fkey",
-        "e|fk|public.BudgetAdjustment.BudgetAdjustment_userId_fkey",
-        "n|con|public.BudgetAdjustment.BudgetAdjustment_userId_fkey"
+        "s|fk|public.budget_adjustment.budget_adjustment_user_id_fkey",
+        "n|fk|public.budget_adjustment.budget_adjustment_user_id_fkey",
+        "e|fk|public.budget_adjustment.budget_adjustment_user_id_fkey",
+        "n|con|public.budget_adjustment.budget_adjustment_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.BudgetAdjustment",
+        "n|tbl|public.budget_adjustment",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.BudgetAdjustment.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.budget_adjustment.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1360,22 +1341,22 @@
       "statementTarget": [
         "table",
         "public",
-        "CoachLever"
+        "coach_lever"
       ],
       "writes": [
-        "s|fk|public.CoachLever.CoachLever_userId_fkey",
-        "n|fk|public.CoachLever.CoachLever_userId_fkey",
-        "e|fk|public.CoachLever.CoachLever_userId_fkey",
-        "n|con|public.CoachLever.CoachLever_userId_fkey"
+        "s|fk|public.coach_lever.coach_lever_user_id_fkey",
+        "n|fk|public.coach_lever.coach_lever_user_id_fkey",
+        "e|fk|public.coach_lever.coach_lever_user_id_fkey",
+        "n|con|public.coach_lever.coach_lever_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.CoachLever",
+        "n|tbl|public.coach_lever",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.CoachLever.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.coach_lever.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1383,22 +1364,22 @@
       "statementTarget": [
         "table",
         "public",
-        "CoachMessage"
+        "coach_message"
       ],
       "writes": [
-        "s|fk|public.CoachMessage.CoachMessage_userId_fkey",
-        "n|fk|public.CoachMessage.CoachMessage_userId_fkey",
-        "e|fk|public.CoachMessage.CoachMessage_userId_fkey",
-        "n|con|public.CoachMessage.CoachMessage_userId_fkey"
+        "s|fk|public.coach_message.coach_message_user_id_fkey",
+        "n|fk|public.coach_message.coach_message_user_id_fkey",
+        "e|fk|public.coach_message.coach_message_user_id_fkey",
+        "n|con|public.coach_message.coach_message_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.CoachMessage",
+        "n|tbl|public.coach_message",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.CoachMessage.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.coach_message.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1406,22 +1387,22 @@
       "statementTarget": [
         "table",
         "public",
-        "Correction"
+        "correction"
       ],
       "writes": [
-        "s|fk|public.Correction.Correction_userId_fkey",
-        "n|fk|public.Correction.Correction_userId_fkey",
-        "e|fk|public.Correction.Correction_userId_fkey",
-        "n|con|public.Correction.Correction_userId_fkey"
+        "s|fk|public.correction.correction_user_id_fkey",
+        "n|fk|public.correction.correction_user_id_fkey",
+        "e|fk|public.correction.correction_user_id_fkey",
+        "n|con|public.correction.correction_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.Correction",
+        "n|tbl|public.correction",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.Correction.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.correction.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1429,22 +1410,22 @@
       "statementTarget": [
         "table",
         "public",
-        "FastedMoment"
+        "fasted_moment"
       ],
       "writes": [
-        "s|fk|public.FastedMoment.FastedMoment_userId_fkey",
-        "n|fk|public.FastedMoment.FastedMoment_userId_fkey",
-        "e|fk|public.FastedMoment.FastedMoment_userId_fkey",
-        "n|con|public.FastedMoment.FastedMoment_userId_fkey"
+        "s|fk|public.fasted_moment.fasted_moment_user_id_fkey",
+        "n|fk|public.fasted_moment.fasted_moment_user_id_fkey",
+        "e|fk|public.fasted_moment.fasted_moment_user_id_fkey",
+        "n|con|public.fasted_moment.fasted_moment_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.FastedMoment",
+        "n|tbl|public.fasted_moment",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.FastedMoment.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.fasted_moment.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1452,22 +1433,22 @@
       "statementTarget": [
         "table",
         "public",
-        "Favorite"
+        "favorite"
       ],
       "writes": [
-        "s|fk|public.Favorite.Favorite_userId_fkey",
-        "n|fk|public.Favorite.Favorite_userId_fkey",
-        "e|fk|public.Favorite.Favorite_userId_fkey",
-        "n|con|public.Favorite.Favorite_userId_fkey"
+        "s|fk|public.favorite.favorite_user_id_fkey",
+        "n|fk|public.favorite.favorite_user_id_fkey",
+        "e|fk|public.favorite.favorite_user_id_fkey",
+        "n|con|public.favorite.favorite_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.Favorite",
+        "n|tbl|public.favorite",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.Favorite.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.favorite.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1475,22 +1456,22 @@
       "statementTarget": [
         "table",
         "public",
-        "HungerDay"
+        "hunger_day"
       ],
       "writes": [
-        "s|fk|public.HungerDay.HungerDay_userId_fkey",
-        "n|fk|public.HungerDay.HungerDay_userId_fkey",
-        "e|fk|public.HungerDay.HungerDay_userId_fkey",
-        "n|con|public.HungerDay.HungerDay_userId_fkey"
+        "s|fk|public.hunger_day.hunger_day_user_id_fkey",
+        "n|fk|public.hunger_day.hunger_day_user_id_fkey",
+        "e|fk|public.hunger_day.hunger_day_user_id_fkey",
+        "n|con|public.hunger_day.hunger_day_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.HungerDay",
+        "n|tbl|public.hunger_day",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.HungerDay.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.hunger_day.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1498,22 +1479,22 @@
       "statementTarget": [
         "table",
         "public",
-        "Meal"
+        "meal"
       ],
       "writes": [
-        "s|fk|public.Meal.Meal_userId_fkey",
-        "n|fk|public.Meal.Meal_userId_fkey",
-        "e|fk|public.Meal.Meal_userId_fkey",
-        "n|con|public.Meal.Meal_userId_fkey"
+        "s|fk|public.meal.meal_user_id_fkey",
+        "n|fk|public.meal.meal_user_id_fkey",
+        "e|fk|public.meal.meal_user_id_fkey",
+        "n|con|public.meal.meal_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.Meal",
+        "n|tbl|public.meal",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.Meal.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.meal.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1521,22 +1502,22 @@
       "statementTarget": [
         "table",
         "public",
-        "MealItem"
+        "meal_item"
       ],
       "writes": [
-        "s|fk|public.MealItem.MealItem_mealId_fkey",
-        "n|fk|public.MealItem.MealItem_mealId_fkey",
-        "e|fk|public.MealItem.MealItem_mealId_fkey",
-        "n|con|public.MealItem.MealItem_mealId_fkey"
+        "s|fk|public.meal_item.meal_item_meal_id_fkey",
+        "n|fk|public.meal_item.meal_item_meal_id_fkey",
+        "e|fk|public.meal_item.meal_item_meal_id_fkey",
+        "n|con|public.meal_item.meal_item_meal_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.MealItem",
+        "n|tbl|public.meal_item",
         "n|sch|public",
-        "n|tbl|public.Meal",
+        "n|tbl|public.meal",
         "n|sch|public",
-        "n|col|public.MealItem.mealId",
-        "n|col|public.Meal.id",
-        "e|uniqueness|public.Meal.id"
+        "n|col|public.meal_item.meal_id",
+        "n|col|public.meal.id",
+        "e|uniqueness|public.meal.id"
       ]
     },
     {
@@ -1544,22 +1525,22 @@
       "statementTarget": [
         "table",
         "public",
-        "MealItem"
+        "meal_item"
       ],
       "writes": [
-        "s|fk|public.MealItem.MealItem_photoId_fkey",
-        "n|fk|public.MealItem.MealItem_photoId_fkey",
-        "e|fk|public.MealItem.MealItem_photoId_fkey",
-        "n|con|public.MealItem.MealItem_photoId_fkey"
+        "s|fk|public.meal_item.meal_item_photo_id_fkey",
+        "n|fk|public.meal_item.meal_item_photo_id_fkey",
+        "e|fk|public.meal_item.meal_item_photo_id_fkey",
+        "n|con|public.meal_item.meal_item_photo_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.MealItem",
+        "n|tbl|public.meal_item",
         "n|sch|public",
-        "n|tbl|public.MealPhoto",
+        "n|tbl|public.meal_photo",
         "n|sch|public",
-        "n|col|public.MealItem.photoId",
-        "n|col|public.MealPhoto.id",
-        "e|uniqueness|public.MealPhoto.id"
+        "n|col|public.meal_item.photo_id",
+        "n|col|public.meal_photo.id",
+        "e|uniqueness|public.meal_photo.id"
       ]
     },
     {
@@ -1567,22 +1548,22 @@
       "statementTarget": [
         "table",
         "public",
-        "MealPhoto"
+        "meal_photo"
       ],
       "writes": [
-        "s|fk|public.MealPhoto.MealPhoto_mealId_fkey",
-        "n|fk|public.MealPhoto.MealPhoto_mealId_fkey",
-        "e|fk|public.MealPhoto.MealPhoto_mealId_fkey",
-        "n|con|public.MealPhoto.MealPhoto_mealId_fkey"
+        "s|fk|public.meal_photo.meal_photo_meal_id_fkey",
+        "n|fk|public.meal_photo.meal_photo_meal_id_fkey",
+        "e|fk|public.meal_photo.meal_photo_meal_id_fkey",
+        "n|con|public.meal_photo.meal_photo_meal_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.MealPhoto",
+        "n|tbl|public.meal_photo",
         "n|sch|public",
-        "n|tbl|public.Meal",
+        "n|tbl|public.meal",
         "n|sch|public",
-        "n|col|public.MealPhoto.mealId",
-        "n|col|public.Meal.id",
-        "e|uniqueness|public.Meal.id"
+        "n|col|public.meal_photo.meal_id",
+        "n|col|public.meal.id",
+        "e|uniqueness|public.meal.id"
       ]
     },
     {
@@ -1590,22 +1571,22 @@
       "statementTarget": [
         "table",
         "public",
-        "PlannedMeal"
+        "planned_meal"
       ],
       "writes": [
-        "s|fk|public.PlannedMeal.PlannedMeal_batchId_fkey",
-        "n|fk|public.PlannedMeal.PlannedMeal_batchId_fkey",
-        "e|fk|public.PlannedMeal.PlannedMeal_batchId_fkey",
-        "n|con|public.PlannedMeal.PlannedMeal_batchId_fkey"
+        "s|fk|public.planned_meal.planned_meal_batch_id_fkey",
+        "n|fk|public.planned_meal.planned_meal_batch_id_fkey",
+        "e|fk|public.planned_meal.planned_meal_batch_id_fkey",
+        "n|con|public.planned_meal.planned_meal_batch_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.PlannedMeal",
+        "n|tbl|public.planned_meal",
         "n|sch|public",
-        "n|tbl|public.BatchCook",
+        "n|tbl|public.batch_cook",
         "n|sch|public",
-        "n|col|public.PlannedMeal.batchId",
-        "n|col|public.BatchCook.id",
-        "e|uniqueness|public.BatchCook.id"
+        "n|col|public.planned_meal.batch_id",
+        "n|col|public.batch_cook.id",
+        "e|uniqueness|public.batch_cook.id"
       ]
     },
     {
@@ -1613,22 +1594,22 @@
       "statementTarget": [
         "table",
         "public",
-        "PlannedMeal"
+        "planned_meal"
       ],
       "writes": [
-        "s|fk|public.PlannedMeal.PlannedMeal_userId_fkey",
-        "n|fk|public.PlannedMeal.PlannedMeal_userId_fkey",
-        "e|fk|public.PlannedMeal.PlannedMeal_userId_fkey",
-        "n|con|public.PlannedMeal.PlannedMeal_userId_fkey"
+        "s|fk|public.planned_meal.planned_meal_user_id_fkey",
+        "n|fk|public.planned_meal.planned_meal_user_id_fkey",
+        "e|fk|public.planned_meal.planned_meal_user_id_fkey",
+        "n|con|public.planned_meal.planned_meal_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.PlannedMeal",
+        "n|tbl|public.planned_meal",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.PlannedMeal.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.planned_meal.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1636,22 +1617,22 @@
       "statementTarget": [
         "table",
         "public",
-        "PortionFix"
+        "portion_fix"
       ],
       "writes": [
-        "s|fk|public.PortionFix.PortionFix_userId_fkey",
-        "n|fk|public.PortionFix.PortionFix_userId_fkey",
-        "e|fk|public.PortionFix.PortionFix_userId_fkey",
-        "n|con|public.PortionFix.PortionFix_userId_fkey"
+        "s|fk|public.portion_fix.portion_fix_user_id_fkey",
+        "n|fk|public.portion_fix.portion_fix_user_id_fkey",
+        "e|fk|public.portion_fix.portion_fix_user_id_fkey",
+        "n|con|public.portion_fix.portion_fix_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.PortionFix",
+        "n|tbl|public.portion_fix",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.PortionFix.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.portion_fix.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1659,22 +1640,22 @@
       "statementTarget": [
         "table",
         "public",
-        "Profile"
+        "profile"
       ],
       "writes": [
-        "s|fk|public.Profile.Profile_userId_fkey",
-        "n|fk|public.Profile.Profile_userId_fkey",
-        "e|fk|public.Profile.Profile_userId_fkey",
-        "n|con|public.Profile.Profile_userId_fkey"
+        "s|fk|public.profile.profile_user_id_fkey",
+        "n|fk|public.profile.profile_user_id_fkey",
+        "e|fk|public.profile.profile_user_id_fkey",
+        "n|con|public.profile.profile_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.Profile",
+        "n|tbl|public.profile",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.Profile.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.profile.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1682,22 +1663,22 @@
       "statementTarget": [
         "table",
         "public",
-        "RefreshToken"
+        "refresh_token"
       ],
       "writes": [
-        "s|fk|public.RefreshToken.RefreshToken_userId_fkey",
-        "n|fk|public.RefreshToken.RefreshToken_userId_fkey",
-        "e|fk|public.RefreshToken.RefreshToken_userId_fkey",
-        "n|con|public.RefreshToken.RefreshToken_userId_fkey"
+        "s|fk|public.refresh_token.refresh_token_user_id_fkey",
+        "n|fk|public.refresh_token.refresh_token_user_id_fkey",
+        "e|fk|public.refresh_token.refresh_token_user_id_fkey",
+        "n|con|public.refresh_token.refresh_token_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.RefreshToken",
+        "n|tbl|public.refresh_token",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.RefreshToken.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.refresh_token.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1705,22 +1686,22 @@
       "statementTarget": [
         "table",
         "public",
-        "ShoppingItem"
+        "shopping_item"
       ],
       "writes": [
-        "s|fk|public.ShoppingItem.ShoppingItem_batchId_fkey",
-        "n|fk|public.ShoppingItem.ShoppingItem_batchId_fkey",
-        "e|fk|public.ShoppingItem.ShoppingItem_batchId_fkey",
-        "n|con|public.ShoppingItem.ShoppingItem_batchId_fkey"
+        "s|fk|public.shopping_item.shopping_item_batch_id_fkey",
+        "n|fk|public.shopping_item.shopping_item_batch_id_fkey",
+        "e|fk|public.shopping_item.shopping_item_batch_id_fkey",
+        "n|con|public.shopping_item.shopping_item_batch_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.ShoppingItem",
+        "n|tbl|public.shopping_item",
         "n|sch|public",
-        "n|tbl|public.BatchCook",
+        "n|tbl|public.batch_cook",
         "n|sch|public",
-        "n|col|public.ShoppingItem.batchId",
-        "n|col|public.BatchCook.id",
-        "e|uniqueness|public.BatchCook.id"
+        "n|col|public.shopping_item.batch_id",
+        "n|col|public.batch_cook.id",
+        "e|uniqueness|public.batch_cook.id"
       ]
     },
     {
@@ -1728,22 +1709,22 @@
       "statementTarget": [
         "table",
         "public",
-        "ShoppingItem"
+        "shopping_item"
       ],
       "writes": [
-        "s|fk|public.ShoppingItem.ShoppingItem_plannedMealId_fkey",
-        "n|fk|public.ShoppingItem.ShoppingItem_plannedMealId_fkey",
-        "e|fk|public.ShoppingItem.ShoppingItem_plannedMealId_fkey",
-        "n|con|public.ShoppingItem.ShoppingItem_plannedMealId_fkey"
+        "s|fk|public.shopping_item.shopping_item_planned_meal_id_fkey",
+        "n|fk|public.shopping_item.shopping_item_planned_meal_id_fkey",
+        "e|fk|public.shopping_item.shopping_item_planned_meal_id_fkey",
+        "n|con|public.shopping_item.shopping_item_planned_meal_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.ShoppingItem",
+        "n|tbl|public.shopping_item",
         "n|sch|public",
-        "n|tbl|public.PlannedMeal",
+        "n|tbl|public.planned_meal",
         "n|sch|public",
-        "n|col|public.ShoppingItem.plannedMealId",
-        "n|col|public.PlannedMeal.id",
-        "e|uniqueness|public.PlannedMeal.id"
+        "n|col|public.shopping_item.planned_meal_id",
+        "n|col|public.planned_meal.id",
+        "e|uniqueness|public.planned_meal.id"
       ]
     },
     {
@@ -1751,22 +1732,22 @@
       "statementTarget": [
         "table",
         "public",
-        "ShoppingItem"
+        "shopping_item"
       ],
       "writes": [
-        "s|fk|public.ShoppingItem.ShoppingItem_userId_fkey",
-        "n|fk|public.ShoppingItem.ShoppingItem_userId_fkey",
-        "e|fk|public.ShoppingItem.ShoppingItem_userId_fkey",
-        "n|con|public.ShoppingItem.ShoppingItem_userId_fkey"
+        "s|fk|public.shopping_item.shopping_item_user_id_fkey",
+        "n|fk|public.shopping_item.shopping_item_user_id_fkey",
+        "e|fk|public.shopping_item.shopping_item_user_id_fkey",
+        "n|con|public.shopping_item.shopping_item_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.ShoppingItem",
+        "n|tbl|public.shopping_item",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.ShoppingItem.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.shopping_item.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1774,22 +1755,22 @@
       "statementTarget": [
         "table",
         "public",
-        "WeightEntry"
+        "weight_entry"
       ],
       "writes": [
-        "s|fk|public.WeightEntry.WeightEntry_userId_fkey",
-        "n|fk|public.WeightEntry.WeightEntry_userId_fkey",
-        "e|fk|public.WeightEntry.WeightEntry_userId_fkey",
-        "n|con|public.WeightEntry.WeightEntry_userId_fkey"
+        "s|fk|public.weight_entry.weight_entry_user_id_fkey",
+        "n|fk|public.weight_entry.weight_entry_user_id_fkey",
+        "e|fk|public.weight_entry.weight_entry_user_id_fkey",
+        "n|con|public.weight_entry.weight_entry_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.WeightEntry",
+        "n|tbl|public.weight_entry",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.WeightEntry.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.weight_entry.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     },
     {
@@ -1797,283 +1778,277 @@
       "statementTarget": [
         "table",
         "public",
-        "WeightTombstone"
+        "weight_tombstone"
       ],
       "writes": [
-        "s|fk|public.WeightTombstone.WeightTombstone_userId_fkey",
-        "n|fk|public.WeightTombstone.WeightTombstone_userId_fkey",
-        "e|fk|public.WeightTombstone.WeightTombstone_userId_fkey",
-        "n|con|public.WeightTombstone.WeightTombstone_userId_fkey"
+        "s|fk|public.weight_tombstone.weight_tombstone_user_id_fkey",
+        "n|fk|public.weight_tombstone.weight_tombstone_user_id_fkey",
+        "e|fk|public.weight_tombstone.weight_tombstone_user_id_fkey",
+        "n|con|public.weight_tombstone.weight_tombstone_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.WeightTombstone",
+        "n|tbl|public.weight_tombstone",
         "n|sch|public",
-        "n|tbl|public.User",
+        "n|tbl|public.users",
         "n|sch|public",
-        "n|col|public.WeightTombstone.userId",
-        "n|col|public.User.id",
-        "e|uniqueness|public.User.id"
+        "n|col|public.weight_tombstone.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
       ]
     }
   ],
   "ddl": [
     {
       "schema": "public",
-      "name": "ActivityDay",
+      "name": "activity_day",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "Additive",
+      "name": "additive",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "AiCredential",
+      "name": "ai_spend",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "AiSpend",
+      "name": "analysis_cache",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "AnalysisCache",
+      "name": "batch_cook",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "BatchCook",
+      "name": "budget_adjustment",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "BudgetAdjustment",
+      "name": "catalog_entry",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "CatalogEntry",
+      "name": "coach_lever",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "CoachLever",
+      "name": "coach_message",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "CoachMessage",
+      "name": "correction",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "Correction",
+      "name": "fasted_moment",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "FastedMoment",
+      "name": "favorite",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "Favorite",
+      "name": "hunger_day",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "HungerDay",
+      "name": "meal",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "Meal",
+      "name": "meal_item",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "MealItem",
+      "name": "meal_photo",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "MealPhoto",
+      "name": "planned_meal",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "PlannedMeal",
+      "name": "portion_fix",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "PortionFix",
+      "name": "product",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "Product",
+      "name": "profile",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "Profile",
+      "name": "refresh_token",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "RefreshToken",
+      "name": "shopping_item",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "ShoppingItem",
+      "name": "subscription",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "Subscription",
+      "name": "users",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "User",
+      "name": "weight_entry",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "WeightEntry",
+      "name": "weight_tombstone",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "WeightTombstone",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "public",
-      "name": "ActivityLevel",
+      "name": "activity_level",
       "values": [
-        "SEDENTARY",
-        "LIGHT",
-        "MODERATE",
-        "ACTIVE",
-        "ATHLETE"
+        "sedentary",
+        "light",
+        "moderate",
+        "active",
+        "athlete"
       ],
       "entityType": "enums"
     },
     {
       "schema": "public",
-      "name": "DataSource",
+      "name": "data_source",
       "values": [
-        "MANUAL",
-        "HEALTH"
+        "manual",
+        "health"
       ],
       "entityType": "enums"
     },
     {
       "schema": "public",
-      "name": "FavoriteKind",
+      "name": "favorite_kind",
       "values": [
-        "MEAL",
-        "FOOD"
+        "meal",
+        "food"
       ],
       "entityType": "enums"
     },
     {
       "schema": "public",
-      "name": "Goal",
+      "name": "goal",
       "values": [
-        "LOSE",
-        "MAINTAIN",
-        "GAIN"
+        "lose",
+        "maintain",
+        "gain"
       ],
       "entityType": "enums"
     },
     {
       "schema": "public",
-      "name": "MealSource",
+      "name": "meal_source",
       "values": [
-        "PHOTO",
-        "VOICE",
-        "TEXT",
-        "BARCODE",
-        "MANUAL"
+        "photo",
+        "voice",
+        "text",
+        "barcode",
+        "manual"
       ],
       "entityType": "enums"
     },
     {
       "schema": "public",
-      "name": "MealStatus",
+      "name": "meal_status",
       "values": [
-        "PENDING",
-        "ANALYZED",
-        "FAILED"
+        "pending",
+        "analyzed",
+        "failed"
       ],
       "entityType": "enums"
     },
     {
       "schema": "public",
-      "name": "MealType",
+      "name": "meal_type",
       "values": [
-        "BREAKFAST",
-        "LUNCH",
-        "DINNER",
-        "SNACK"
+        "breakfast",
+        "lunch",
+        "dinner",
+        "snack"
       ],
       "entityType": "enums"
     },
     {
       "schema": "public",
-      "name": "Sex",
+      "name": "sex",
       "values": [
-        "MALE",
-        "FEMALE"
+        "male",
+        "female"
       ],
       "entityType": "enums"
     },
     {
       "schema": "public",
-      "name": "Tier",
+      "name": "tier",
       "values": [
-        "FREE",
-        "PAID"
+        "free",
+        "paid"
       ],
       "entityType": "enums"
     },
     {
       "schema": "public",
-      "table": "ActivityDay",
-      "name": "userId",
+      "table": "activity_day",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -2085,7 +2060,7 @@
     },
     {
       "schema": "public",
-      "table": "ActivityDay",
+      "table": "activity_day",
       "name": "date",
       "type": "date",
       "typeSchema": null,
@@ -2098,8 +2073,8 @@
     },
     {
       "schema": "public",
-      "table": "ActivityDay",
-      "name": "activeKcal",
+      "table": "activity_day",
+      "name": "active_kcal",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2111,7 +2086,7 @@
     },
     {
       "schema": "public",
-      "table": "ActivityDay",
+      "table": "activity_day",
       "name": "steps",
       "type": "integer",
       "typeSchema": null,
@@ -2124,20 +2099,20 @@
     },
     {
       "schema": "public",
-      "table": "ActivityDay",
+      "table": "activity_day",
       "name": "source",
-      "type": "DataSource",
+      "type": "data_source",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
-      "default": "'HEALTH'",
+      "default": "'health'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
     },
     {
       "schema": "public",
-      "table": "Additive",
+      "table": "additive",
       "name": "code",
       "type": "text",
       "typeSchema": null,
@@ -2150,7 +2125,7 @@
     },
     {
       "schema": "public",
-      "table": "Additive",
+      "table": "additive",
       "name": "name",
       "type": "text",
       "typeSchema": null,
@@ -2163,7 +2138,7 @@
     },
     {
       "schema": "public",
-      "table": "Additive",
+      "table": "additive",
       "name": "risk",
       "type": "text",
       "typeSchema": null,
@@ -2176,7 +2151,7 @@
     },
     {
       "schema": "public",
-      "table": "Additive",
+      "table": "additive",
       "name": "adi",
       "type": "text",
       "typeSchema": null,
@@ -2189,8 +2164,8 @@
     },
     {
       "schema": "public",
-      "table": "Additive",
-      "name": "sourceUrl",
+      "table": "additive",
+      "name": "source_url",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -2202,8 +2177,8 @@
     },
     {
       "schema": "public",
-      "table": "Additive",
-      "name": "fetchedAt",
+      "table": "additive",
+      "name": "fetched_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -2215,72 +2190,7 @@
     },
     {
       "schema": "public",
-      "table": "AiCredential",
-      "name": "id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "'singleton'",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "AiCredential",
-      "name": "accessToken",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "AiCredential",
-      "name": "refreshToken",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "AiCredential",
-      "name": "expiresAt",
-      "type": "timestamp(3)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "AiCredential",
-      "name": "updatedAt",
-      "type": "timestamp(3)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "AiSpend",
+      "table": "ai_spend",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -2293,8 +2203,8 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "userId",
+      "table": "ai_spend",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -2306,7 +2216,7 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
+      "table": "ai_spend",
       "name": "purpose",
       "type": "text",
       "typeSchema": null,
@@ -2319,7 +2229,7 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
+      "table": "ai_spend",
       "name": "model",
       "type": "text",
       "typeSchema": null,
@@ -2332,8 +2242,8 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "costUsd",
+      "table": "ai_spend",
+      "name": "cost_usd",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -2345,8 +2255,8 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "inputTokens",
+      "table": "ai_spend",
+      "name": "input_tokens",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2358,8 +2268,8 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "outputTokens",
+      "table": "ai_spend",
+      "name": "output_tokens",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2371,8 +2281,8 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "cachedTokens",
+      "table": "ai_spend",
+      "name": "cached_tokens",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2384,8 +2294,8 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "durationMs",
+      "table": "ai_spend",
+      "name": "duration_ms",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2397,8 +2307,8 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "createdAt",
+      "table": "ai_spend",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -2410,7 +2320,7 @@
     },
     {
       "schema": "public",
-      "table": "AnalysisCache",
+      "table": "analysis_cache",
       "name": "hash",
       "type": "text",
       "typeSchema": null,
@@ -2423,7 +2333,7 @@
     },
     {
       "schema": "public",
-      "table": "AnalysisCache",
+      "table": "analysis_cache",
       "name": "result",
       "type": "jsonb",
       "typeSchema": null,
@@ -2436,7 +2346,7 @@
     },
     {
       "schema": "public",
-      "table": "AnalysisCache",
+      "table": "analysis_cache",
       "name": "model",
       "type": "text",
       "typeSchema": null,
@@ -2449,7 +2359,7 @@
     },
     {
       "schema": "public",
-      "table": "AnalysisCache",
+      "table": "analysis_cache",
       "name": "hits",
       "type": "integer",
       "typeSchema": null,
@@ -2462,8 +2372,8 @@
     },
     {
       "schema": "public",
-      "table": "AnalysisCache",
-      "name": "createdAt",
+      "table": "analysis_cache",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -2475,7 +2385,7 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
+      "table": "batch_cook",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -2488,8 +2398,8 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
-      "name": "userId",
+      "table": "batch_cook",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -2501,8 +2411,8 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
-      "name": "cookDate",
+      "table": "batch_cook",
+      "name": "cook_date",
       "type": "date",
       "typeSchema": null,
       "notNull": true,
@@ -2514,7 +2424,7 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
+      "table": "batch_cook",
       "name": "minutes",
       "type": "integer",
       "typeSchema": null,
@@ -2527,7 +2437,7 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
+      "table": "batch_cook",
       "name": "plan",
       "type": "jsonb",
       "typeSchema": null,
@@ -2540,7 +2450,7 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
+      "table": "batch_cook",
       "name": "boxes",
       "type": "jsonb",
       "typeSchema": null,
@@ -2553,7 +2463,7 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
+      "table": "batch_cook",
       "name": "confirmed",
       "type": "boolean",
       "typeSchema": null,
@@ -2566,8 +2476,8 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
-      "name": "createdAt",
+      "table": "batch_cook",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -2579,7 +2489,7 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
+      "table": "batch_cook",
       "name": "people",
       "type": "integer",
       "typeSchema": null,
@@ -2592,7 +2502,7 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
+      "table": "batch_cook",
       "name": "slots",
       "type": "jsonb",
       "typeSchema": null,
@@ -2605,8 +2515,8 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
-      "name": "inBox",
+      "table": "batch_cook",
+      "name": "in_box",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -2618,7 +2528,7 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
+      "table": "budget_adjustment",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -2631,8 +2541,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "userId",
+      "table": "budget_adjustment",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -2644,8 +2554,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "createdAt",
+      "table": "budget_adjustment",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -2657,8 +2567,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "deltaKcal",
+      "table": "budget_adjustment",
+      "name": "delta_kcal",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2670,8 +2580,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "budgetKcal",
+      "table": "budget_adjustment",
+      "name": "budget_kcal",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2683,8 +2593,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "observedKgPerWeek",
+      "table": "budget_adjustment",
+      "name": "observed_kg_per_week",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -2696,8 +2606,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "askedKgPerWeek",
+      "table": "budget_adjustment",
+      "name": "asked_kg_per_week",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -2709,8 +2619,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "daysLogged",
+      "table": "budget_adjustment",
+      "name": "days_logged",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2722,8 +2632,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "weighIns",
+      "table": "budget_adjustment",
+      "name": "weigh_ins",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2735,8 +2645,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "acknowledgedAt",
+      "table": "budget_adjustment",
+      "name": "acknowledged_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": false,
@@ -2748,8 +2658,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "undoneAt",
+      "table": "budget_adjustment",
+      "name": "undone_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": false,
@@ -2761,8 +2671,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "hungryDays",
+      "table": "budget_adjustment",
+      "name": "hungry_days",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -2774,7 +2684,7 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
+      "table": "budget_adjustment",
       "name": "verdict",
       "type": "text",
       "typeSchema": null,
@@ -2787,7 +2697,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "barcode",
       "type": "text",
       "typeSchema": null,
@@ -2800,7 +2710,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "name",
       "type": "text",
       "typeSchema": null,
@@ -2813,7 +2723,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "brand",
       "type": "text",
       "typeSchema": null,
@@ -2826,7 +2736,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "kcal",
       "type": "double precision",
       "typeSchema": null,
@@ -2839,7 +2749,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "protein",
       "type": "double precision",
       "typeSchema": null,
@@ -2852,7 +2762,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "carb",
       "type": "double precision",
       "typeSchema": null,
@@ -2865,7 +2775,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "fat",
       "type": "double precision",
       "typeSchema": null,
@@ -2878,7 +2788,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "fiber",
       "type": "double precision",
       "typeSchema": null,
@@ -2891,7 +2801,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "sugars",
       "type": "double precision",
       "typeSchema": null,
@@ -2904,8 +2814,8 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
-      "name": "satFat",
+      "table": "catalog_entry",
+      "name": "sat_fat",
       "type": "double precision",
       "typeSchema": null,
       "notNull": false,
@@ -2917,7 +2827,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "salt",
       "type": "double precision",
       "typeSchema": null,
@@ -2930,7 +2840,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "grade",
       "type": "text",
       "typeSchema": null,
@@ -2943,7 +2853,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "nova",
       "type": "integer",
       "typeSchema": null,
@@ -2956,7 +2866,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "additives",
       "type": "text",
       "typeSchema": null,
@@ -2969,7 +2879,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "allergens",
       "type": "text",
       "typeSchema": null,
@@ -2982,7 +2892,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "organic",
       "type": "boolean",
       "typeSchema": null,
@@ -2995,8 +2905,8 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
-      "name": "servingG",
+      "table": "catalog_entry",
+      "name": "serving_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": false,
@@ -3008,8 +2918,8 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
-      "name": "packageG",
+      "table": "catalog_entry",
+      "name": "package_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": false,
@@ -3021,8 +2931,8 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
-      "name": "imageUrl",
+      "table": "catalog_entry",
+      "name": "image_url",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -3034,7 +2944,7 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
+      "table": "catalog_entry",
       "name": "scans",
       "type": "integer",
       "typeSchema": null,
@@ -3047,8 +2957,8 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
-      "name": "canonicalId",
+      "table": "catalog_entry",
+      "name": "canonical_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -3060,7 +2970,7 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
+      "table": "coach_lever",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -3073,8 +2983,8 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
-      "name": "userId",
+      "table": "coach_lever",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -3086,8 +2996,8 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
-      "name": "weekOf",
+      "table": "coach_lever",
+      "name": "week_of",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -3099,7 +3009,7 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
+      "table": "coach_lever",
       "name": "title",
       "type": "text",
       "typeSchema": null,
@@ -3112,7 +3022,7 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
+      "table": "coach_lever",
       "name": "kind",
       "type": "text",
       "typeSchema": null,
@@ -3125,7 +3035,7 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
+      "table": "coach_lever",
       "name": "target",
       "type": "double precision",
       "typeSchema": null,
@@ -3138,8 +3048,8 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
-      "name": "createdAt",
+      "table": "coach_lever",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -3151,7 +3061,7 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
+      "table": "coach_message",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -3164,8 +3074,8 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
-      "name": "userId",
+      "table": "coach_message",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -3177,7 +3087,7 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
+      "table": "coach_message",
       "name": "role",
       "type": "text",
       "typeSchema": null,
@@ -3190,7 +3100,7 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
+      "table": "coach_message",
       "name": "content",
       "type": "text",
       "typeSchema": null,
@@ -3203,8 +3113,8 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
-      "name": "createdAt",
+      "table": "coach_message",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -3216,7 +3126,7 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
+      "table": "coach_message",
       "name": "meals",
       "type": "jsonb",
       "typeSchema": null,
@@ -3229,7 +3139,7 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
+      "table": "coach_message",
       "name": "plate",
       "type": "jsonb",
       "typeSchema": null,
@@ -3242,7 +3152,7 @@
     },
     {
       "schema": "public",
-      "table": "Correction",
+      "table": "correction",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -3255,8 +3165,8 @@
     },
     {
       "schema": "public",
-      "table": "Correction",
-      "name": "userId",
+      "table": "correction",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -3268,8 +3178,8 @@
     },
     {
       "schema": "public",
-      "table": "Correction",
-      "name": "mealId",
+      "table": "correction",
+      "name": "meal_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -3281,7 +3191,7 @@
     },
     {
       "schema": "public",
-      "table": "Correction",
+      "table": "correction",
       "name": "text",
       "type": "text",
       "typeSchema": null,
@@ -3294,8 +3204,8 @@
     },
     {
       "schema": "public",
-      "table": "Correction",
-      "name": "createdAt",
+      "table": "correction",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -3307,7 +3217,7 @@
     },
     {
       "schema": "public",
-      "table": "FastedMoment",
+      "table": "fasted_moment",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -3320,8 +3230,8 @@
     },
     {
       "schema": "public",
-      "table": "FastedMoment",
-      "name": "userId",
+      "table": "fasted_moment",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -3333,7 +3243,7 @@
     },
     {
       "schema": "public",
-      "table": "FastedMoment",
+      "table": "fasted_moment",
       "name": "date",
       "type": "date",
       "typeSchema": null,
@@ -3346,9 +3256,9 @@
     },
     {
       "schema": "public",
-      "table": "FastedMoment",
-      "name": "mealType",
-      "type": "MealType",
+      "table": "fasted_moment",
+      "name": "meal_type",
+      "type": "meal_type",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -3359,8 +3269,8 @@
     },
     {
       "schema": "public",
-      "table": "FastedMoment",
-      "name": "createdAt",
+      "table": "fasted_moment",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -3372,7 +3282,7 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
+      "table": "favorite",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -3385,8 +3295,8 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
-      "name": "userId",
+      "table": "favorite",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -3398,9 +3308,9 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
+      "table": "favorite",
       "name": "kind",
-      "type": "FavoriteKind",
+      "type": "favorite_kind",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -3411,7 +3321,7 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
+      "table": "favorite",
       "name": "title",
       "type": "text",
       "typeSchema": null,
@@ -3424,7 +3334,7 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
+      "table": "favorite",
       "name": "items",
       "type": "jsonb",
       "typeSchema": null,
@@ -3437,8 +3347,8 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
-      "name": "totalKcal",
+      "table": "favorite",
+      "name": "total_kcal",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -3450,8 +3360,8 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
-      "name": "sourceMealId",
+      "table": "favorite",
+      "name": "source_meal_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -3463,8 +3373,8 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
-      "name": "sourceItemId",
+      "table": "favorite",
+      "name": "source_item_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -3476,7 +3386,7 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
+      "table": "favorite",
       "name": "uses",
       "type": "integer",
       "typeSchema": null,
@@ -3489,8 +3399,8 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
-      "name": "createdAt",
+      "table": "favorite",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -3502,7 +3412,7 @@
     },
     {
       "schema": "public",
-      "table": "HungerDay",
+      "table": "hunger_day",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -3515,8 +3425,8 @@
     },
     {
       "schema": "public",
-      "table": "HungerDay",
-      "name": "userId",
+      "table": "hunger_day",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -3528,7 +3438,7 @@
     },
     {
       "schema": "public",
-      "table": "HungerDay",
+      "table": "hunger_day",
       "name": "date",
       "type": "date",
       "typeSchema": null,
@@ -3541,7 +3451,7 @@
     },
     {
       "schema": "public",
-      "table": "HungerDay",
+      "table": "hunger_day",
       "name": "level",
       "type": "integer",
       "typeSchema": null,
@@ -3554,8 +3464,8 @@
     },
     {
       "schema": "public",
-      "table": "HungerDay",
-      "name": "createdAt",
+      "table": "hunger_day",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -3567,7 +3477,7 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
+      "table": "meal",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -3580,8 +3490,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "userId",
+      "table": "meal",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -3593,8 +3503,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "eatenAt",
+      "table": "meal",
+      "name": "eaten_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -3606,9 +3516,9 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "mealType",
-      "type": "MealType",
+      "table": "meal",
+      "name": "meal_type",
+      "type": "meal_type",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -3619,9 +3529,9 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
+      "table": "meal",
       "name": "source",
-      "type": "MealSource",
+      "type": "meal_source",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -3632,20 +3542,20 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
+      "table": "meal",
       "name": "status",
-      "type": "MealStatus",
+      "type": "meal_status",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
-      "default": "'PENDING'",
+      "default": "'pending'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
     },
     {
       "schema": "public",
-      "table": "Meal",
+      "table": "meal",
       "name": "title",
       "type": "text",
       "typeSchema": null,
@@ -3658,8 +3568,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "totalKcal",
+      "table": "meal",
+      "name": "total_kcal",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -3671,8 +3581,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "kcalLow",
+      "table": "meal",
+      "name": "kcal_low",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -3684,8 +3594,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "kcalHigh",
+      "table": "meal",
+      "name": "kcal_high",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -3697,8 +3607,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "proteinG",
+      "table": "meal",
+      "name": "protein_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3710,8 +3620,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "carbG",
+      "table": "meal",
+      "name": "carb_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3723,8 +3633,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "fatG",
+      "table": "meal",
+      "name": "fat_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3736,8 +3646,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "createdAt",
+      "table": "meal",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -3749,8 +3659,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "fiberG",
+      "table": "meal",
+      "name": "fiber_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3762,8 +3672,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "alcoholG",
+      "table": "meal",
+      "name": "alcohol_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3775,7 +3685,7 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
+      "table": "meal",
       "name": "model",
       "type": "text",
       "typeSchema": null,
@@ -3788,7 +3698,7 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
+      "table": "meal",
       "name": "scale",
       "type": "text",
       "typeSchema": null,
@@ -3801,8 +3711,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "scaleFactor",
+      "table": "meal",
+      "name": "scale_factor",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3814,8 +3724,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "eatenShare",
+      "table": "meal",
+      "name": "eaten_share",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3827,8 +3737,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "requestId",
+      "table": "meal",
+      "name": "request_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -3840,7 +3750,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -3853,8 +3763,8 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "mealId",
+      "table": "meal_item",
+      "name": "meal_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -3866,7 +3776,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "name",
       "type": "text",
       "typeSchema": null,
@@ -3879,7 +3789,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "quantity",
       "type": "double precision",
       "typeSchema": null,
@@ -3892,7 +3802,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "unit",
       "type": "text",
       "typeSchema": null,
@@ -3905,7 +3815,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "kcal",
       "type": "integer",
       "typeSchema": null,
@@ -3918,8 +3828,8 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "proteinG",
+      "table": "meal_item",
+      "name": "protein_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3931,8 +3841,8 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "carbG",
+      "table": "meal_item",
+      "name": "carb_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3944,8 +3854,8 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "fatG",
+      "table": "meal_item",
+      "name": "fat_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3957,7 +3867,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "confidence",
       "type": "double precision",
       "typeSchema": null,
@@ -3970,7 +3880,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "position",
       "type": "integer",
       "typeSchema": null,
@@ -3983,8 +3893,8 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "fiberG",
+      "table": "meal_item",
+      "name": "fiber_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -3996,7 +3906,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "alternatives",
       "type": "jsonb",
       "typeSchema": null,
@@ -4009,8 +3919,8 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "alcoholG",
+      "table": "meal_item",
+      "name": "alcohol_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4022,7 +3932,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "grams",
       "type": "double precision",
       "typeSchema": null,
@@ -4035,7 +3945,7 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
+      "table": "meal_item",
       "name": "hidden",
       "type": "boolean",
       "typeSchema": null,
@@ -4048,8 +3958,8 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "photoId",
+      "table": "meal_item",
+      "name": "photo_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -4061,7 +3971,7 @@
     },
     {
       "schema": "public",
-      "table": "MealPhoto",
+      "table": "meal_photo",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -4074,8 +3984,8 @@
     },
     {
       "schema": "public",
-      "table": "MealPhoto",
-      "name": "mealId",
+      "table": "meal_photo",
+      "name": "meal_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -4087,7 +3997,7 @@
     },
     {
       "schema": "public",
-      "table": "MealPhoto",
+      "table": "meal_photo",
       "name": "key",
       "type": "text",
       "typeSchema": null,
@@ -4100,8 +4010,8 @@
     },
     {
       "schema": "public",
-      "table": "MealPhoto",
-      "name": "takenAt",
+      "table": "meal_photo",
+      "name": "taken_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -4113,7 +4023,7 @@
     },
     {
       "schema": "public",
-      "table": "MealPhoto",
+      "table": "meal_photo",
       "name": "position",
       "type": "integer",
       "typeSchema": null,
@@ -4126,7 +4036,7 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
+      "table": "planned_meal",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -4139,8 +4049,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "userId",
+      "table": "planned_meal",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -4152,7 +4062,7 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
+      "table": "planned_meal",
       "name": "date",
       "type": "date",
       "typeSchema": null,
@@ -4165,9 +4075,9 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "mealType",
-      "type": "MealType",
+      "table": "planned_meal",
+      "name": "meal_type",
+      "type": "meal_type",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -4178,7 +4088,7 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
+      "table": "planned_meal",
       "name": "title",
       "type": "text",
       "typeSchema": null,
@@ -4191,8 +4101,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "totalKcal",
+      "table": "planned_meal",
+      "name": "total_kcal",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -4204,8 +4114,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "proteinG",
+      "table": "planned_meal",
+      "name": "protein_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4217,8 +4127,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "carbG",
+      "table": "planned_meal",
+      "name": "carb_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4230,8 +4140,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "fatG",
+      "table": "planned_meal",
+      "name": "fat_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4243,8 +4153,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "fiberG",
+      "table": "planned_meal",
+      "name": "fiber_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4256,7 +4166,7 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
+      "table": "planned_meal",
       "name": "minutes",
       "type": "integer",
       "typeSchema": null,
@@ -4269,7 +4179,7 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
+      "table": "planned_meal",
       "name": "ingredients",
       "type": "jsonb",
       "typeSchema": null,
@@ -4282,8 +4192,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "doneMealId",
+      "table": "planned_meal",
+      "name": "done_meal_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -4295,8 +4205,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "createdAt",
+      "table": "planned_meal",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -4308,8 +4218,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "batchId",
+      "table": "planned_meal",
+      "name": "batch_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -4321,7 +4231,7 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
+      "table": "planned_meal",
       "name": "note",
       "type": "text",
       "typeSchema": null,
@@ -4334,7 +4244,7 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
+      "table": "planned_meal",
       "name": "description",
       "type": "text",
       "typeSchema": null,
@@ -4347,7 +4257,7 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
+      "table": "planned_meal",
       "name": "steps",
       "type": "jsonb",
       "typeSchema": null,
@@ -4360,7 +4270,7 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
+      "table": "portion_fix",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -4373,8 +4283,8 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
-      "name": "userId",
+      "table": "portion_fix",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -4386,9 +4296,9 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
+      "table": "portion_fix",
       "name": "source",
-      "type": "MealSource",
+      "type": "meal_source",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -4399,7 +4309,7 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
+      "table": "portion_fix",
       "name": "name",
       "type": "text",
       "typeSchema": null,
@@ -4412,7 +4322,7 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
+      "table": "portion_fix",
       "name": "unit",
       "type": "text",
       "typeSchema": null,
@@ -4425,8 +4335,8 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
-      "name": "saidQuantity",
+      "table": "portion_fix",
+      "name": "said_quantity",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4438,8 +4348,8 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
-      "name": "realQuantity",
+      "table": "portion_fix",
+      "name": "real_quantity",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4451,8 +4361,8 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
-      "name": "saidKcal",
+      "table": "portion_fix",
+      "name": "said_kcal",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -4464,8 +4374,8 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
-      "name": "realKcal",
+      "table": "portion_fix",
+      "name": "real_kcal",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -4477,8 +4387,8 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
-      "name": "createdAt",
+      "table": "portion_fix",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -4490,7 +4400,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "barcode",
       "type": "text",
       "typeSchema": null,
@@ -4503,7 +4413,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "name",
       "type": "text",
       "typeSchema": null,
@@ -4516,7 +4426,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "brand",
       "type": "text",
       "typeSchema": null,
@@ -4529,8 +4439,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "kcalPer100",
+      "table": "product",
+      "name": "kcal_per100",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4542,8 +4452,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "proteinPer100",
+      "table": "product",
+      "name": "protein_per100",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4555,8 +4465,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "carbPer100",
+      "table": "product",
+      "name": "carb_per100",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4568,8 +4478,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "fatPer100",
+      "table": "product",
+      "name": "fat_per100",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4581,8 +4491,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "servingG",
+      "table": "product",
+      "name": "serving_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": false,
@@ -4594,8 +4504,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "packageG",
+      "table": "product",
+      "name": "package_g",
       "type": "double precision",
       "typeSchema": null,
       "notNull": false,
@@ -4607,8 +4517,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "fetchedAt",
+      "table": "product",
+      "name": "fetched_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -4620,8 +4530,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "imageUrl",
+      "table": "product",
+      "name": "image_url",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -4633,8 +4543,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "fiberPer100",
+      "table": "product",
+      "name": "fiber_per100",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4646,7 +4556,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "additives",
       "type": "text",
       "typeSchema": null,
@@ -4659,7 +4569,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "allergens",
       "type": "text",
       "typeSchema": null,
@@ -4672,7 +4582,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "ingredients",
       "type": "text",
       "typeSchema": null,
@@ -4685,8 +4595,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "novaGroup",
+      "table": "product",
+      "name": "nova_group",
       "type": "integer",
       "typeSchema": null,
       "notNull": false,
@@ -4698,8 +4608,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "nutriscoreGrade",
+      "table": "product",
+      "name": "nutriscore_grade",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -4711,8 +4621,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "nutriscorePoints",
+      "table": "product",
+      "name": "nutriscore_points",
       "type": "integer",
       "typeSchema": null,
       "notNull": false,
@@ -4724,7 +4634,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "organic",
       "type": "boolean",
       "typeSchema": null,
@@ -4737,8 +4647,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "saltPer100",
+      "table": "product",
+      "name": "salt_per100",
       "type": "double precision",
       "typeSchema": null,
       "notNull": false,
@@ -4750,8 +4660,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "satFatPer100",
+      "table": "product",
+      "name": "sat_fat_per100",
       "type": "double precision",
       "typeSchema": null,
       "notNull": false,
@@ -4763,8 +4673,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "sugarsPer100",
+      "table": "product",
+      "name": "sugars_per100",
       "type": "double precision",
       "typeSchema": null,
       "notNull": false,
@@ -4776,7 +4686,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "version",
       "type": "integer",
       "typeSchema": null,
@@ -4789,7 +4699,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "beverage",
       "type": "boolean",
       "typeSchema": null,
@@ -4802,7 +4712,7 @@
     },
     {
       "schema": "public",
-      "table": "Product",
+      "table": "product",
       "name": "categories",
       "type": "text",
       "typeSchema": null,
@@ -4815,8 +4725,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "macrosFilled",
+      "table": "product",
+      "name": "macros_filled",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -4828,8 +4738,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "alcoholPer100",
+      "table": "product",
+      "name": "alcohol_per100",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4841,8 +4751,8 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "userId",
+      "table": "profile",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -4854,9 +4764,9 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
+      "table": "profile",
       "name": "sex",
-      "type": "Sex",
+      "type": "sex",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -4867,8 +4777,8 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "birthYear",
+      "table": "profile",
+      "name": "birth_year",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -4880,8 +4790,8 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "heightCm",
+      "table": "profile",
+      "name": "height_cm",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -4893,8 +4803,8 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "weightKg",
+      "table": "profile",
+      "name": "weight_kg",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4906,9 +4816,9 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "activityLevel",
-      "type": "ActivityLevel",
+      "table": "profile",
+      "name": "activity_level",
+      "type": "activity_level",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -4919,9 +4829,9 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
+      "table": "profile",
       "name": "goal",
-      "type": "Goal",
+      "type": "goal",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -4932,8 +4842,8 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "rateKgPerWeek",
+      "table": "profile",
+      "name": "rate_kg_per_week",
       "type": "double precision",
       "typeSchema": null,
       "notNull": true,
@@ -4945,8 +4855,8 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "updatedAt",
+      "table": "profile",
+      "name": "updated_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -4958,8 +4868,8 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "targetWeightKg",
+      "table": "profile",
+      "name": "target_weight_kg",
       "type": "double precision",
       "typeSchema": null,
       "notNull": false,
@@ -4971,8 +4881,8 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "timeZone",
+      "table": "profile",
+      "name": "time_zone",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -4984,7 +4894,7 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
+      "table": "profile",
       "name": "expecting",
       "type": "boolean",
       "typeSchema": null,
@@ -4997,9 +4907,9 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "skippedMoments",
-      "type": "MealType",
+      "table": "profile",
+      "name": "skipped_moments",
+      "type": "meal_type",
       "typeSchema": "public",
       "notNull": false,
       "dimensions": 1,
@@ -5010,7 +4920,7 @@
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
+      "table": "refresh_token",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -5023,8 +4933,8 @@
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
-      "name": "userId",
+      "table": "refresh_token",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -5036,8 +4946,8 @@
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
-      "name": "tokenHash",
+      "table": "refresh_token",
+      "name": "token_hash",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -5049,8 +4959,8 @@
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
-      "name": "expiresAt",
+      "table": "refresh_token",
+      "name": "expires_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -5062,8 +4972,8 @@
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
-      "name": "revokedAt",
+      "table": "refresh_token",
+      "name": "revoked_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": false,
@@ -5075,8 +4985,8 @@
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
-      "name": "createdAt",
+      "table": "refresh_token",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -5088,7 +4998,7 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
+      "table": "shopping_item",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -5101,8 +5011,8 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
-      "name": "userId",
+      "table": "shopping_item",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -5114,7 +5024,7 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
+      "table": "shopping_item",
       "name": "name",
       "type": "text",
       "typeSchema": null,
@@ -5127,7 +5037,7 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
+      "table": "shopping_item",
       "name": "quantity",
       "type": "text",
       "typeSchema": null,
@@ -5140,7 +5050,7 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
+      "table": "shopping_item",
       "name": "checked",
       "type": "boolean",
       "typeSchema": null,
@@ -5153,8 +5063,8 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
-      "name": "plannedMealId",
+      "table": "shopping_item",
+      "name": "planned_meal_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -5166,8 +5076,8 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
-      "name": "createdAt",
+      "table": "shopping_item",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -5179,8 +5089,8 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
-      "name": "batchId",
+      "table": "shopping_item",
+      "name": "batch_id",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -5192,8 +5102,8 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
-      "name": "usedFor",
+      "table": "shopping_item",
+      "name": "used_for",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -5205,7 +5115,7 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
+      "table": "shopping_item",
       "name": "alternative",
       "type": "text",
       "typeSchema": null,
@@ -5218,8 +5128,8 @@
     },
     {
       "schema": "public",
-      "table": "Subscription",
-      "name": "userId",
+      "table": "subscription",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -5231,7 +5141,7 @@
     },
     {
       "schema": "public",
-      "table": "Subscription",
+      "table": "subscription",
       "name": "provider",
       "type": "text",
       "typeSchema": null,
@@ -5244,7 +5154,7 @@
     },
     {
       "schema": "public",
-      "table": "Subscription",
+      "table": "subscription",
       "name": "status",
       "type": "text",
       "typeSchema": null,
@@ -5257,8 +5167,8 @@
     },
     {
       "schema": "public",
-      "table": "Subscription",
-      "name": "expiresAt",
+      "table": "subscription",
+      "name": "expires_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": false,
@@ -5270,8 +5180,8 @@
     },
     {
       "schema": "public",
-      "table": "Subscription",
-      "name": "updatedAt",
+      "table": "subscription",
+      "name": "updated_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -5283,7 +5193,7 @@
     },
     {
       "schema": "public",
-      "table": "User",
+      "table": "users",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -5296,8 +5206,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "installationId",
+      "table": "users",
+      "name": "installation_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -5309,8 +5219,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "appleSub",
+      "table": "users",
+      "name": "apple_sub",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -5322,8 +5232,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "googleSub",
+      "table": "users",
+      "name": "google_sub",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -5335,21 +5245,21 @@
     },
     {
       "schema": "public",
-      "table": "User",
+      "table": "users",
       "name": "tier",
-      "type": "Tier",
+      "type": "tier",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
-      "default": "'FREE'",
+      "default": "'free'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "quotaDate",
+      "table": "users",
+      "name": "quota_date",
       "type": "date",
       "typeSchema": null,
       "notNull": false,
@@ -5361,8 +5271,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "quotaUsed",
+      "table": "users",
+      "name": "quota_used",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -5374,8 +5284,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "createdAt",
+      "table": "users",
+      "name": "created_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -5387,8 +5297,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "coachUsed",
+      "table": "users",
+      "name": "coach_used",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -5400,8 +5310,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "coachWeek",
+      "table": "users",
+      "name": "coach_week",
       "type": "date",
       "typeSchema": null,
       "notNull": false,
@@ -5413,8 +5323,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "budgetAdjustKcal",
+      "table": "users",
+      "name": "budget_adjust_kcal",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -5426,8 +5336,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "reviewAfter",
+      "table": "users",
+      "name": "review_after",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": false,
@@ -5439,7 +5349,7 @@
     },
     {
       "schema": "public",
-      "table": "User",
+      "table": "users",
       "name": "equipment",
       "type": "text",
       "typeSchema": null,
@@ -5452,7 +5362,7 @@
     },
     {
       "schema": "public",
-      "table": "User",
+      "table": "users",
       "name": "household",
       "type": "integer",
       "typeSchema": null,
@@ -5465,7 +5375,7 @@
     },
     {
       "schema": "public",
-      "table": "User",
+      "table": "users",
       "name": "diet",
       "type": "text",
       "typeSchema": null,
@@ -5478,7 +5388,7 @@
     },
     {
       "schema": "public",
-      "table": "User",
+      "table": "users",
       "name": "allergies",
       "type": "text",
       "typeSchema": null,
@@ -5491,7 +5401,7 @@
     },
     {
       "schema": "public",
-      "table": "User",
+      "table": "users",
       "name": "dislikes",
       "type": "text",
       "typeSchema": null,
@@ -5504,7 +5414,7 @@
     },
     {
       "schema": "public",
-      "table": "User",
+      "table": "users",
       "name": "pantry",
       "type": "text",
       "typeSchema": null,
@@ -5517,8 +5427,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "cookingLevel",
+      "table": "users",
+      "name": "cooking_level",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -5530,7 +5440,7 @@
     },
     {
       "schema": "public",
-      "table": "User",
+      "table": "users",
       "name": "novelty",
       "type": "boolean",
       "typeSchema": null,
@@ -5543,8 +5453,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "recoveryCodeAt",
+      "table": "users",
+      "name": "recovery_code_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": false,
@@ -5556,8 +5466,8 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "recoveryCodeHash",
+      "table": "users",
+      "name": "recovery_code_hash",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -5569,7 +5479,7 @@
     },
     {
       "schema": "public",
-      "table": "WeightEntry",
+      "table": "weight_entry",
       "name": "id",
       "type": "text",
       "typeSchema": null,
@@ -5582,8 +5492,8 @@
     },
     {
       "schema": "public",
-      "table": "WeightEntry",
-      "name": "userId",
+      "table": "weight_entry",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -5595,8 +5505,8 @@
     },
     {
       "schema": "public",
-      "table": "WeightEntry",
-      "name": "measuredAt",
+      "table": "weight_entry",
+      "name": "measured_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -5608,7 +5518,7 @@
     },
     {
       "schema": "public",
-      "table": "WeightEntry",
+      "table": "weight_entry",
       "name": "kg",
       "type": "double precision",
       "typeSchema": null,
@@ -5621,21 +5531,21 @@
     },
     {
       "schema": "public",
-      "table": "WeightEntry",
+      "table": "weight_entry",
       "name": "source",
-      "type": "DataSource",
+      "type": "data_source",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
-      "default": "'MANUAL'",
+      "default": "'manual'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
     },
     {
       "schema": "public",
-      "table": "WeightTombstone",
-      "name": "userId",
+      "table": "weight_tombstone",
+      "name": "user_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -5647,8 +5557,8 @@
     },
     {
       "schema": "public",
-      "table": "WeightTombstone",
-      "name": "measuredAt",
+      "table": "weight_tombstone",
+      "name": "measured_at",
       "type": "timestamp(3)",
       "typeSchema": null,
       "notNull": true,
@@ -5660,12 +5570,12 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "AiSpend_createdAt_idx",
+      "table": "ai_spend",
+      "name": "ai_spend_created_at_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "createdAt",
+          "value": "created_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5681,8 +5591,8 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "AiSpend_purpose_createdAt_idx",
+      "table": "ai_spend",
+      "name": "ai_spend_purpose_created_at_idx",
       "nameExplicit": true,
       "columns": [
         {
@@ -5693,7 +5603,7 @@
           "opclass": null
         },
         {
-          "value": "createdAt",
+          "value": "created_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5709,19 +5619,19 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "AiSpend_userId_createdAt_idx",
+      "table": "ai_spend",
+      "name": "ai_spend_user_id_created_at_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "createdAt",
+          "value": "created_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5737,19 +5647,19 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
-      "name": "BatchCook_userId_cookDate_idx",
+      "table": "batch_cook",
+      "name": "batch_cook_user_id_cook_date_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "cookDate",
+          "value": "cook_date",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5765,19 +5675,19 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "BudgetAdjustment_userId_createdAt_idx",
+      "table": "budget_adjustment",
+      "name": "budget_adjustment_user_id_created_at_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "createdAt",
+          "value": "created_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5793,12 +5703,12 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
-      "name": "CatalogEntry_canonicalId_idx",
+      "table": "catalog_entry",
+      "name": "catalog_entry_canonical_id_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "canonicalId",
+          "value": "canonical_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5814,8 +5724,8 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
-      "name": "CatalogEntry_name_trgm",
+      "table": "catalog_entry",
+      "name": "catalog_entry_name_trgm",
       "nameExplicit": true,
       "columns": [
         {
@@ -5835,19 +5745,19 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
-      "name": "CoachLever_userId_weekOf_key",
+      "table": "coach_lever",
+      "name": "coach_lever_user_id_week_of_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "weekOf",
+          "value": "week_of",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5863,19 +5773,19 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
-      "name": "CoachMessage_userId_createdAt_idx",
+      "table": "coach_message",
+      "name": "coach_message_user_id_created_at_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "createdAt",
+          "value": "created_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5891,19 +5801,19 @@
     },
     {
       "schema": "public",
-      "table": "Correction",
-      "name": "Correction_userId_createdAt_idx",
+      "table": "correction",
+      "name": "correction_user_id_created_at_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "createdAt",
+          "value": "created_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5919,12 +5829,12 @@
     },
     {
       "schema": "public",
-      "table": "FastedMoment",
-      "name": "FastedMoment_userId_date_mealType_key",
+      "table": "fasted_moment",
+      "name": "fasted_moment_user_id_date_meal_type_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5938,7 +5848,7 @@
           "opclass": null
         },
         {
-          "value": "mealType",
+          "value": "meal_type",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5954,12 +5864,12 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
-      "name": "Favorite_userId_kind_idx",
+      "table": "favorite",
+      "name": "favorite_user_id_kind_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5982,12 +5892,12 @@
     },
     {
       "schema": "public",
-      "table": "HungerDay",
-      "name": "HungerDay_userId_date_key",
+      "table": "hunger_day",
+      "name": "hunger_day_user_id_date_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6010,19 +5920,19 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "Meal_userId_eatenAt_idx",
+      "table": "meal",
+      "name": "meal_user_id_eaten_at_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "eatenAt",
+          "value": "eaten_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6038,19 +5948,19 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "Meal_userId_requestId_key",
+      "table": "meal",
+      "name": "meal_user_id_request_id_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "requestId",
+          "value": "request_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6066,12 +5976,12 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "MealItem_mealId_idx",
+      "table": "meal_item",
+      "name": "meal_item_meal_id_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "mealId",
+          "value": "meal_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6087,12 +5997,12 @@
     },
     {
       "schema": "public",
-      "table": "MealPhoto",
-      "name": "MealPhoto_mealId_position_idx",
+      "table": "meal_photo",
+      "name": "meal_photo_meal_id_position_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "mealId",
+          "value": "meal_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6115,12 +6025,12 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "PlannedMeal_doneMealId_key",
+      "table": "planned_meal",
+      "name": "planned_meal_done_meal_id_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "doneMealId",
+          "value": "done_meal_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6136,12 +6046,12 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "PlannedMeal_userId_date_idx",
+      "table": "planned_meal",
+      "name": "planned_meal_user_id_date_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6164,12 +6074,12 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "PlannedMeal_userId_date_mealType_key",
+      "table": "planned_meal",
+      "name": "planned_meal_user_id_date_meal_type_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6183,7 +6093,7 @@
           "opclass": null
         },
         {
-          "value": "mealType",
+          "value": "meal_type",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6199,19 +6109,19 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
-      "name": "PortionFix_userId_createdAt_idx",
+      "table": "portion_fix",
+      "name": "portion_fix_user_id_created_at_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "createdAt",
+          "value": "created_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6227,12 +6137,12 @@
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
-      "name": "RefreshToken_tokenHash_key",
+      "table": "refresh_token",
+      "name": "refresh_token_token_hash_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "tokenHash",
+          "value": "token_hash",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6248,12 +6158,12 @@
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
-      "name": "RefreshToken_userId_idx",
+      "table": "refresh_token",
+      "name": "refresh_token_user_id_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6269,12 +6179,12 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
-      "name": "ShoppingItem_userId_checked_idx",
+      "table": "shopping_item",
+      "name": "shopping_item_user_id_checked_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6297,12 +6207,12 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "User_appleSub_key",
+      "table": "users",
+      "name": "users_apple_sub_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "appleSub",
+          "value": "apple_sub",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6318,12 +6228,12 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "User_googleSub_key",
+      "table": "users",
+      "name": "users_google_sub_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "googleSub",
+          "value": "google_sub",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6339,12 +6249,12 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "User_installationId_key",
+      "table": "users",
+      "name": "users_installation_id_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "installationId",
+          "value": "installation_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6360,12 +6270,12 @@
     },
     {
       "schema": "public",
-      "table": "User",
-      "name": "User_recoveryCodeHash_key",
+      "table": "users",
+      "name": "users_recovery_code_hash_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "recoveryCodeHash",
+          "value": "recovery_code_hash",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6381,19 +6291,19 @@
     },
     {
       "schema": "public",
-      "table": "WeightEntry",
-      "name": "WeightEntry_userId_measuredAt_key",
+      "table": "weight_entry",
+      "name": "weight_entry_user_id_measured_at_key",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "userId",
+          "value": "user_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "measuredAt",
+          "value": "measured_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -6409,14 +6319,14 @@
     },
     {
       "schema": "public",
-      "table": "ActivityDay",
-      "name": "ActivityDay_userId_fkey",
+      "table": "activity_day",
+      "name": "activity_day_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6426,14 +6336,14 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
-      "name": "BatchCook_userId_fkey",
+      "table": "batch_cook",
+      "name": "batch_cook_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6443,14 +6353,14 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "BudgetAdjustment_userId_fkey",
+      "table": "budget_adjustment",
+      "name": "budget_adjustment_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6460,14 +6370,14 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
-      "name": "CoachLever_userId_fkey",
+      "table": "coach_lever",
+      "name": "coach_lever_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6477,14 +6387,14 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
-      "name": "CoachMessage_userId_fkey",
+      "table": "coach_message",
+      "name": "coach_message_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6494,14 +6404,14 @@
     },
     {
       "schema": "public",
-      "table": "Correction",
-      "name": "Correction_userId_fkey",
+      "table": "correction",
+      "name": "correction_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6511,14 +6421,14 @@
     },
     {
       "schema": "public",
-      "table": "FastedMoment",
-      "name": "FastedMoment_userId_fkey",
+      "table": "fasted_moment",
+      "name": "fasted_moment_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6528,14 +6438,14 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
-      "name": "Favorite_userId_fkey",
+      "table": "favorite",
+      "name": "favorite_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6545,14 +6455,14 @@
     },
     {
       "schema": "public",
-      "table": "HungerDay",
-      "name": "HungerDay_userId_fkey",
+      "table": "hunger_day",
+      "name": "hunger_day_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6562,14 +6472,14 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "Meal_userId_fkey",
+      "table": "meal",
+      "name": "meal_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6579,14 +6489,14 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "MealItem_mealId_fkey",
+      "table": "meal_item",
+      "name": "meal_item_meal_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "mealId"
+        "meal_id"
       ],
       "schemaTo": "public",
-      "tableTo": "Meal",
+      "tableTo": "meal",
       "columnsTo": [
         "id"
       ],
@@ -6596,14 +6506,14 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "MealItem_photoId_fkey",
+      "table": "meal_item",
+      "name": "meal_item_photo_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "photoId"
+        "photo_id"
       ],
       "schemaTo": "public",
-      "tableTo": "MealPhoto",
+      "tableTo": "meal_photo",
       "columnsTo": [
         "id"
       ],
@@ -6613,14 +6523,14 @@
     },
     {
       "schema": "public",
-      "table": "MealPhoto",
-      "name": "MealPhoto_mealId_fkey",
+      "table": "meal_photo",
+      "name": "meal_photo_meal_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "mealId"
+        "meal_id"
       ],
       "schemaTo": "public",
-      "tableTo": "Meal",
+      "tableTo": "meal",
       "columnsTo": [
         "id"
       ],
@@ -6630,14 +6540,14 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "PlannedMeal_batchId_fkey",
+      "table": "planned_meal",
+      "name": "planned_meal_batch_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "batchId"
+        "batch_id"
       ],
       "schemaTo": "public",
-      "tableTo": "BatchCook",
+      "tableTo": "batch_cook",
       "columnsTo": [
         "id"
       ],
@@ -6647,14 +6557,14 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "PlannedMeal_userId_fkey",
+      "table": "planned_meal",
+      "name": "planned_meal_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6664,14 +6574,14 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
-      "name": "PortionFix_userId_fkey",
+      "table": "portion_fix",
+      "name": "portion_fix_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6681,14 +6591,14 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "Profile_userId_fkey",
+      "table": "profile",
+      "name": "profile_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6698,14 +6608,14 @@
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
-      "name": "RefreshToken_userId_fkey",
+      "table": "refresh_token",
+      "name": "refresh_token_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6715,14 +6625,14 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
-      "name": "ShoppingItem_batchId_fkey",
+      "table": "shopping_item",
+      "name": "shopping_item_batch_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "batchId"
+        "batch_id"
       ],
       "schemaTo": "public",
-      "tableTo": "BatchCook",
+      "tableTo": "batch_cook",
       "columnsTo": [
         "id"
       ],
@@ -6732,14 +6642,14 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
-      "name": "ShoppingItem_plannedMealId_fkey",
+      "table": "shopping_item",
+      "name": "shopping_item_planned_meal_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "plannedMealId"
+        "planned_meal_id"
       ],
       "schemaTo": "public",
-      "tableTo": "PlannedMeal",
+      "tableTo": "planned_meal",
       "columnsTo": [
         "id"
       ],
@@ -6749,14 +6659,14 @@
     },
     {
       "schema": "public",
-      "table": "ShoppingItem",
-      "name": "ShoppingItem_userId_fkey",
+      "table": "shopping_item",
+      "name": "shopping_item_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6766,14 +6676,14 @@
     },
     {
       "schema": "public",
-      "table": "WeightEntry",
-      "name": "WeightEntry_userId_fkey",
+      "table": "weight_entry",
+      "name": "weight_entry_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6783,14 +6693,14 @@
     },
     {
       "schema": "public",
-      "table": "WeightTombstone",
-      "name": "WeightTombstone_userId_fkey",
+      "table": "weight_tombstone",
+      "name": "weight_tombstone_user_id_fkey",
       "nameExplicit": true,
       "columns": [
-        "userId"
+        "user_id"
       ],
       "schemaTo": "public",
-      "tableTo": "User",
+      "tableTo": "users",
       "columnsTo": [
         "id"
       ],
@@ -6800,10 +6710,10 @@
     },
     {
       "schema": "public",
-      "table": "ActivityDay",
-      "name": "ActivityDay_pkey",
+      "table": "activity_day",
+      "name": "activity_day_pkey",
       "columns": [
-        "userId",
+        "user_id",
         "date"
       ],
       "nameExplicit": true,
@@ -6811,19 +6721,19 @@
     },
     {
       "schema": "public",
-      "table": "WeightTombstone",
-      "name": "WeightTombstone_pkey",
+      "table": "weight_tombstone",
+      "name": "weight_tombstone_pkey",
       "columns": [
-        "userId",
-        "measuredAt"
+        "user_id",
+        "measured_at"
       ],
       "nameExplicit": true,
       "entityType": "pks"
     },
     {
       "schema": "public",
-      "table": "Additive",
-      "name": "Additive_pkey",
+      "table": "additive",
+      "name": "additive_pkey",
       "columns": [
         "code"
       ],
@@ -6832,8 +6742,8 @@
     },
     {
       "schema": "public",
-      "table": "AiCredential",
-      "name": "AiCredential_pkey",
+      "table": "ai_spend",
+      "name": "ai_spend_pkey",
       "columns": [
         "id"
       ],
@@ -6842,18 +6752,8 @@
     },
     {
       "schema": "public",
-      "table": "AiSpend",
-      "name": "AiSpend_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "AnalysisCache",
-      "name": "AnalysisCache_pkey",
+      "table": "analysis_cache",
+      "name": "analysis_cache_pkey",
       "columns": [
         "hash"
       ],
@@ -6862,8 +6762,8 @@
     },
     {
       "schema": "public",
-      "table": "BatchCook",
-      "name": "BatchCook_pkey",
+      "table": "batch_cook",
+      "name": "batch_cook_pkey",
       "columns": [
         "id"
       ],
@@ -6872,8 +6772,8 @@
     },
     {
       "schema": "public",
-      "table": "BudgetAdjustment",
-      "name": "BudgetAdjustment_pkey",
+      "table": "budget_adjustment",
+      "name": "budget_adjustment_pkey",
       "columns": [
         "id"
       ],
@@ -6882,8 +6782,8 @@
     },
     {
       "schema": "public",
-      "table": "CatalogEntry",
-      "name": "CatalogEntry_pkey",
+      "table": "catalog_entry",
+      "name": "catalog_entry_pkey",
       "columns": [
         "barcode"
       ],
@@ -6892,8 +6792,8 @@
     },
     {
       "schema": "public",
-      "table": "CoachLever",
-      "name": "CoachLever_pkey",
+      "table": "coach_lever",
+      "name": "coach_lever_pkey",
       "columns": [
         "id"
       ],
@@ -6902,8 +6802,8 @@
     },
     {
       "schema": "public",
-      "table": "CoachMessage",
-      "name": "CoachMessage_pkey",
+      "table": "coach_message",
+      "name": "coach_message_pkey",
       "columns": [
         "id"
       ],
@@ -6912,8 +6812,8 @@
     },
     {
       "schema": "public",
-      "table": "Correction",
-      "name": "Correction_pkey",
+      "table": "correction",
+      "name": "correction_pkey",
       "columns": [
         "id"
       ],
@@ -6922,8 +6822,8 @@
     },
     {
       "schema": "public",
-      "table": "FastedMoment",
-      "name": "FastedMoment_pkey",
+      "table": "fasted_moment",
+      "name": "fasted_moment_pkey",
       "columns": [
         "id"
       ],
@@ -6932,8 +6832,8 @@
     },
     {
       "schema": "public",
-      "table": "Favorite",
-      "name": "Favorite_pkey",
+      "table": "favorite",
+      "name": "favorite_pkey",
       "columns": [
         "id"
       ],
@@ -6942,8 +6842,8 @@
     },
     {
       "schema": "public",
-      "table": "HungerDay",
-      "name": "HungerDay_pkey",
+      "table": "hunger_day",
+      "name": "hunger_day_pkey",
       "columns": [
         "id"
       ],
@@ -6952,8 +6852,8 @@
     },
     {
       "schema": "public",
-      "table": "Meal",
-      "name": "Meal_pkey",
+      "table": "meal",
+      "name": "meal_pkey",
       "columns": [
         "id"
       ],
@@ -6962,8 +6862,8 @@
     },
     {
       "schema": "public",
-      "table": "MealItem",
-      "name": "MealItem_pkey",
+      "table": "meal_item",
+      "name": "meal_item_pkey",
       "columns": [
         "id"
       ],
@@ -6972,8 +6872,8 @@
     },
     {
       "schema": "public",
-      "table": "MealPhoto",
-      "name": "MealPhoto_pkey",
+      "table": "meal_photo",
+      "name": "meal_photo_pkey",
       "columns": [
         "id"
       ],
@@ -6982,8 +6882,8 @@
     },
     {
       "schema": "public",
-      "table": "PlannedMeal",
-      "name": "PlannedMeal_pkey",
+      "table": "planned_meal",
+      "name": "planned_meal_pkey",
       "columns": [
         "id"
       ],
@@ -6992,8 +6892,8 @@
     },
     {
       "schema": "public",
-      "table": "PortionFix",
-      "name": "PortionFix_pkey",
+      "table": "portion_fix",
+      "name": "portion_fix_pkey",
       "columns": [
         "id"
       ],
@@ -7002,8 +6902,8 @@
     },
     {
       "schema": "public",
-      "table": "Product",
-      "name": "Product_pkey",
+      "table": "product",
+      "name": "product_pkey",
       "columns": [
         "barcode"
       ],
@@ -7012,28 +6912,18 @@
     },
     {
       "schema": "public",
-      "table": "Profile",
-      "name": "Profile_pkey",
+      "table": "profile",
+      "name": "profile_pkey",
       "columns": [
-        "userId"
+        "user_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "schema": "public",
-      "table": "RefreshToken",
-      "name": "RefreshToken_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "ShoppingItem",
-      "name": "ShoppingItem_pkey",
+      "table": "refresh_token",
+      "name": "refresh_token_pkey",
       "columns": [
         "id"
       ],
@@ -7042,18 +6932,8 @@
     },
     {
       "schema": "public",
-      "table": "Subscription",
-      "name": "Subscription_pkey",
-      "columns": [
-        "userId"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "User",
-      "name": "User_pkey",
+      "table": "shopping_item",
+      "name": "shopping_item_pkey",
       "columns": [
         "id"
       ],
@@ -7062,8 +6942,28 @@
     },
     {
       "schema": "public",
-      "table": "WeightEntry",
-      "name": "WeightEntry_pkey",
+      "table": "subscription",
+      "name": "subscription_pkey",
+      "columns": [
+        "user_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "weight_entry",
+      "name": "weight_entry_pkey",
       "columns": [
         "id"
       ],

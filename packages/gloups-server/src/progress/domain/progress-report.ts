@@ -101,7 +101,7 @@ export function progressDays(snapshot: ProgressSnapshot, count: number, now: Dat
 export function progressReport(snapshot: ProgressSnapshot, now: Date) {
   const read = readSnapshot(snapshot, now);
   const { profile, today, startedOn, shift, point, weights, evenings } = read;
-  const goal = (profile?.goal.toLowerCase() ?? 'maintain') as Goal;
+  const goal = (profile?.goal ?? 'maintain') as Goal;
 
   // One reading per day, the last of the day, so a curious morning does not count twice.
   const daily = new Map<string, number>();
@@ -139,7 +139,7 @@ export function progressReport(snapshot: ProgressSnapshot, now: Date) {
     target,
     trend,
     windowCount: windowSamples.length,
-    activityLevel: (profile?.activityLevel.toLowerCase() ?? 'moderate') as ActivityLevel,
+    activityLevel: (profile?.activityLevel ?? 'moderate') as ActivityLevel,
     now,
   });
 
@@ -152,7 +152,7 @@ export function progressReport(snapshot: ProgressSnapshot, now: Date) {
   return {
     goal,
     startedOn,
-    activityLevel: (profile?.activityLevel.toLowerCase() ?? 'moderate') as ActivityLevel,
+    activityLevel: (profile?.activityLevel ?? 'moderate') as ActivityLevel,
     weights: smoothed,
     latestKg: samples.length > 0 ? round1(samples[samples.length - 1].kg) : null,
     trend:
@@ -217,7 +217,7 @@ function readSnapshot(snapshot: ProgressSnapshot, now: Date) {
     const measured = date > today ? null : (byDate.get(date) ?? null);
     // The body and the corrections of that day, not today's.
     const end = dayWindow(date, timeZone).end;
-    const sex = profile.sex.toLowerCase() as Sex;
+    const sex = profile.sex as Sex;
     const objective = computeDayObjective({
       sex,
       basalMetabolicRate: computeBasalMetabolicRate({
@@ -230,8 +230,8 @@ function readSnapshot(snapshot: ProgressSnapshot, now: Date) {
             ? profile.weightKg
             : (weightAt(weights, end) ?? weights[0]?.kg ?? profile.weightKg),
       }),
-      activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
-      goal: profile.goal.toLowerCase() as Goal,
+      activityLevel: profile.activityLevel as ActivityLevel,
+      goal: profile.goal as Goal,
       rateKgPerWeek: profile.rateKgPerWeek,
       adjustKcal: adjustAt(adjustments, end, profile.user.budgetAdjustKcal),
       measuredKcal: measured?.activeKcal ?? null,
@@ -257,13 +257,13 @@ function readSnapshot(snapshot: ProgressSnapshot, now: Date) {
   // The meals each day holds, eaten or said to be skipped, so a fast is not read as a gap.
   const covered = new Map<string, MealType[]>();
   const cover = (key: string, mealType: string) =>
-    covered.set(key, [...(covered.get(key) ?? []), mealType.toLowerCase() as MealType]);
+    covered.set(key, [...(covered.get(key) ?? []), mealType as MealType]);
   for (const fast of fasts) cover(isoDay(fast.date), fast.mealType);
   const eatenMoments = new Map<string, MealType[]>();
 
   for (const meal of meals) {
     const key = dayKey(meal.eatenAt, timeZone);
-    const moment = meal.mealType.toLowerCase() as MealType;
+    const moment = meal.mealType as MealType;
     cover(key, meal.mealType);
     eatenMoments.set(key, [...(eatenMoments.get(key) ?? []), moment]);
     const day = consumed.get(key) ?? {
@@ -283,7 +283,7 @@ function readSnapshot(snapshot: ProgressSnapshot, now: Date) {
     consumed.set(key, day);
   }
 
-  const skipped = (profile?.skippedMoments ?? []).map((moment) => moment.toLowerCase() as MealType);
+  const skipped = (profile?.skippedMoments ?? []).map((moment) => moment as MealType);
   const points = new Map<string, DayPoint>();
   const point = (date: string): DayPoint => {
     const known = points.get(date);
@@ -495,13 +495,13 @@ function dailyProteinTarget(
 ): number {
   return computeDailyBudget({
     body: {
-      sex: profile.sex.toLowerCase() as Sex,
+      sex: profile.sex as Sex,
       ageYears: ageFromBirthYear(profile.birthYear, now),
       heightCm: profile.heightCm,
       weightKg: profile.weightKg,
     },
-    activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
-    goal: profile.goal.toLowerCase() as Goal,
+    activityLevel: profile.activityLevel as ActivityLevel,
+    goal: profile.goal as Goal,
     rateKgPerWeek: profile.rateKgPerWeek,
     targetWeightKg: profile.targetWeightKg,
   }).proteinG;
@@ -532,8 +532,8 @@ function targetWeight(profile: {
   goal: string;
 }): number | null {
   if (profile.targetWeightKg !== null) return profile.targetWeightKg;
-  if (profile.goal === 'LOSE') return profile.weightKg - 2;
-  if (profile.goal === 'GAIN') return profile.weightKg + 2;
+  if (profile.goal === 'lose') return profile.weightKg - 2;
+  if (profile.goal === 'gain') return profile.weightKg + 2;
   return null;
 }
 

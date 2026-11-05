@@ -45,26 +45,6 @@ export interface ProfileView extends ProfileInput {
   usualMovingKcal: number | null;
 }
 
-const SEX = { male: 'MALE', female: 'FEMALE' } as const satisfies Record<Sex, Uppercase<Sex>>;
-const ACTIVITY = {
-  sedentary: 'SEDENTARY',
-  light: 'LIGHT',
-  moderate: 'MODERATE',
-  active: 'ACTIVE',
-  athlete: 'ATHLETE',
-} as const satisfies Record<ActivityLevel, Uppercase<ActivityLevel>>;
-const GOAL = {
-  lose: 'LOSE',
-  maintain: 'MAINTAIN',
-  gain: 'GAIN',
-} as const satisfies Record<Goal, Uppercase<Goal>>;
-const MOMENT = {
-  breakfast: 'BREAKFAST',
-  lunch: 'LUNCH',
-  dinner: 'DINNER',
-  snack: 'SNACK',
-} as const satisfies Record<MealType, Uppercase<MealType>>;
-
 /** The profile as it is stored. */
 export interface StoredProfile {
   readonly sex: string;
@@ -82,33 +62,33 @@ export interface StoredProfile {
 
 export function toStored(input: ProfileInput) {
   return {
-    sex: SEX[input.sex],
+    sex: input.sex,
     birthYear: input.birthYear,
     heightCm: input.heightCm,
     weightKg: input.weightKg,
-    activityLevel: ACTIVITY[input.activityLevel],
-    goal: GOAL[input.goal],
+    activityLevel: input.activityLevel,
+    goal: input.goal,
     rateKgPerWeek: input.rateKgPerWeek,
     targetWeightKg: input.goal === 'maintain' ? null : input.targetWeightKg,
     timeZone: input.timeZone,
     expecting: input.expecting,
-    skippedMoments: [...new Set(input.skippedMoments)].map((moment) => MOMENT[moment]),
+    skippedMoments: [...new Set(input.skippedMoments)],
   };
 }
 
 export function fromStored(stored: StoredProfile): ProfileInput {
   return {
-    sex: parse(sexSchema, stored.sex.toLowerCase()),
+    sex: parse(sexSchema, stored.sex),
     birthYear: stored.birthYear,
     heightCm: stored.heightCm,
     weightKg: stored.weightKg,
-    activityLevel: parse(activityLevelSchema, stored.activityLevel.toLowerCase()),
-    goal: parse(goalSchema, stored.goal.toLowerCase()),
+    activityLevel: parse(activityLevelSchema, stored.activityLevel),
+    goal: parse(goalSchema, stored.goal),
     rateKgPerWeek: stored.rateKgPerWeek,
     targetWeightKg: stored.targetWeightKg,
     timeZone: stored.timeZone,
     expecting: stored.expecting,
-    skippedMoments: (stored.skippedMoments ?? []).map((moment) => parse(mealTypeSchema, moment.toLowerCase())),
+    skippedMoments: (stored.skippedMoments ?? []).map((moment) => parse(mealTypeSchema, moment)),
   };
 }
 

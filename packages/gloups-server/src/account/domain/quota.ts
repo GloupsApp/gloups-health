@@ -16,13 +16,13 @@ export function metered(used: number, limit: number): QuotaState {
 }
 
 export function dailyState(account: QuotaAccount, now: Date, limit: number): QuotaState {
-  if (account.tier === 'PAID') return UNLIMITED;
+  if (account.tier === 'paid') return UNLIMITED;
   const used = sameDay(account.quotaDate, now) ? account.quotaUsed : 0;
   return metered(used, limit);
 }
 
 export function weeklyState(account: QuotaAccount, now: Date, limit: number): QuotaState {
-  if (account.tier === 'PAID') return UNLIMITED;
+  if (account.tier === 'paid') return UNLIMITED;
   const used = sameWeek(account.coachWeek, now) ? account.coachUsed : 0;
   return metered(used, limit);
 }

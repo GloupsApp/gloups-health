@@ -29,7 +29,7 @@ describe('totalKcal', () => {
 describe('snapshot', () => {
   it('pins a whole meal under its own title', () => {
     expect(snapshot(meal, undefined)).toMatchObject({
-      kind: 'MEAL',
+      kind: 'meal',
       title: 'Déjeuner',
       totalKcal: 351,
       sourceMealId: 'meal-1',
@@ -38,7 +38,7 @@ describe('snapshot', () => {
   });
 
   it('pins one food under its own name', () => {
-    expect(snapshot(meal, 'b')).toMatchObject({ kind: 'FOOD', title: 'Poulet', sourceItemId: 'b' });
+    expect(snapshot(meal, 'b')).toMatchObject({ kind: 'food', title: 'Poulet', sourceItemId: 'b' });
   });
 
   it('keeps a copy without the id of the line it came from', () => {

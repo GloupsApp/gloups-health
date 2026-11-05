@@ -12,9 +12,9 @@ const stored: MealToTip = {
   eatenAt: new Date(),
   title: 'Déjeuner',
   totalKcal: 400,
-  status: 'ANALYZED',
+  status: 'analyzed',
   items: [line],
-  goal: 'LOSE',
+  goal: 'lose',
   timeZone: 'Europe/Paris',
 };
 
@@ -73,7 +73,7 @@ describe('Tips.suggest', () => {
   });
 
   it('asks the model nothing about a meal still being analysed', async () => {
-    meal = { ...stored, status: 'PENDING' };
+    meal = { ...stored, status: 'pending' };
 
     expect(await run((tips) => tips.suggest(user, 'meal-1'))).toEqual([]);
     expect(asked).toBe(0);

@@ -50,7 +50,7 @@ describe('toStored', () => {
   });
 
   it('keeps a skipped moment once', () => {
-    expect(toStored({ ...input, skippedMoments: ['breakfast', 'breakfast'] }).skippedMoments).toEqual(['BREAKFAST']);
+    expect(toStored({ ...input, skippedMoments: ['breakfast', 'breakfast'] }).skippedMoments).toEqual(['breakfast']);
   });
 
   it('reads back what it wrote', () => {

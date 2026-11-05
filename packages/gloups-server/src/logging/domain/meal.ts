@@ -294,7 +294,7 @@ export function toEstimation(meal: {
 
   return {
     title: meal.title,
-    mealType: meal.mealType.toLowerCase() as Estimation['mealType'],
+    mealType: meal.mealType as Estimation['mealType'],
     items,
     uncertainty: 0.15,
     notFood: false,
@@ -349,9 +349,9 @@ export function toDomainMeal(meal: StoredMeal): Meal {
   return {
     id: meal.id,
     eatenAt: meal.eatenAt,
-    mealType: meal.mealType.toLowerCase() as MealType,
-    source: meal.source.toLowerCase() as MealSource,
-    status: meal.status.toLowerCase() as MealStatus,
+    mealType: meal.mealType as MealType,
+    source: meal.source as MealSource,
+    status: meal.status as MealStatus,
     title: meal.title,
     hasPhoto: (meal.photos ?? []).length > 0,
     photos: (meal.photos ?? [])

@@ -33,10 +33,10 @@ export const placeInSlot = Effect.fn('placeInSlot')(function* (
 
   const timeZone = yield* zoneOf(db, userId);
   const dayStart = dayStartOf(loggedAt, timeZone);
-  const row = mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER';
+  const row = mealType as 'breakfast' | 'lunch' | 'dinner';
 
   const today = yield* db.query.meal.findFirst({
-    where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { gte: dayStart, lte: loggedAt } },
+    where: { userId, status: 'analyzed', mealType: row, eatenAt: { gte: dayStart, lte: loggedAt } },
     orderBy: { eatenAt: 'asc' },
     columns: { eatenAt: true },
   });
@@ -48,7 +48,7 @@ export const placeInSlot = Effect.fn('placeInSlot')(function* (
   if (clockAgrees(mealType, loggedAt, timeZone)) return loggedAt;
 
   const before = yield* db.query.meal.findMany({
-    where: { userId, status: 'ANALYZED', mealType: row, eatenAt: { lt: dayStart } },
+    where: { userId, status: 'analyzed', mealType: row, eatenAt: { lt: dayStart } },
     orderBy: { eatenAt: 'desc' },
     limit: LEARN_FROM,
     columns: { eatenAt: true },

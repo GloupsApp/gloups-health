@@ -26,12 +26,12 @@ describe('planned meals', () => {
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId,
-        sex: 'MALE',
+        sex: 'male',
         birthYear: 1992,
         heightCm: 180,
         weightKg: 75,
-        activityLevel: 'MODERATE',
-        goal: 'LOSE',
+        activityLevel: 'moderate',
+        goal: 'lose',
         rateKgPerWeek: 0.5,
       }),
     );

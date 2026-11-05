@@ -44,7 +44,7 @@ export const recentTitles = Effect.fnUntraced(function* (db: Database, userId: s
   const [eaten, planned] = yield* Effect.all(
     [
       db.query.meal.findMany({
-        where: { userId, status: 'ANALYZED', eatenAt: { gte: since } },
+        where: { userId, status: 'analyzed', eatenAt: { gte: since } },
         orderBy: { eatenAt: 'desc' },
         limit: 40,
         columns: { title: true },

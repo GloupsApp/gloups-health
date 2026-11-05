@@ -8,13 +8,8 @@ import type { Meals } from '../../logging/application/meals';
 import { asUpstream } from '../../shared/domain/refusals';
 import type { UserId } from '../../shared/domain/user-id';
 import { TipJournal, TipUpstream, TipWriter, type TipBrief } from '../application/tip-ports';
+import { GOAL_LABEL } from '../domain/coach';
 import { buildTipsMessage, TIPS_SYSTEM_PROMPT } from './tips-prompt';
-
-const GOAL_LABEL: Record<string, string> = {
-  LOSE: 'perdre du poids',
-  MAINTAIN: 'maintenir son poids',
-  GAIN: 'prendre du muscle',
-};
 
 let cachedSchema: Record<string, unknown> | null = null;
 
@@ -83,7 +78,7 @@ export function tipWriterLayer(agent: Agent) {
         system: TIPS_SYSTEM_PROMPT,
         effort: 'low',
         text: buildTipsMessage({
-          goal: GOAL_LABEL[meal.goal ?? 'MAINTAIN'] ?? 'maintenir son poids',
+          goal: GOAL_LABEL[meal.goal ?? 'maintain'] ?? 'maintenir son poids',
           budgetKcal: day.budgetKcal,
           consumedKcal: day.consumedKcal,
           macros: [

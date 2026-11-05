@@ -178,7 +178,7 @@ export function estimatedMealsLayer(photos: PhotoStorage['Service']) {
           model: record.model,
           userId: request.userId,
           eatenAt: request.eatenAt,
-          source: request.source === 'voice' ? 'VOICE' : 'TEXT',
+          source: request.source === 'voice' ? 'voice' : 'text',
           estimation: record.estimation,
           requestId: request.requestId,
         }).pipe(
@@ -195,7 +195,7 @@ export function estimatedMealsLayer(photos: PhotoStorage['Service']) {
             model: record.model,
             userId: request.userId,
             eatenAt: request.eatenAt,
-            source: 'PHOTO',
+            source: 'photo',
             photoKey: key,
             estimation: record.estimation,
             requestId: request.requestId,

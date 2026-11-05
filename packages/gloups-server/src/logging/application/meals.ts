@@ -254,7 +254,7 @@ export class Meals extends Context.Service<
           {
             requestId: requestId ?? null,
             eatenAt: now,
-            mealType: moment.toUpperCase(),
+            mealType: moment,
             source: source.source,
             title: source.title,
             totalKcal: source.totalKcal,
@@ -303,14 +303,14 @@ export class Meals extends Context.Service<
         const moved =
           patch.eatenAt === undefined &&
           patch.mealType !== undefined &&
-          patch.mealType !== existing.mealType.toLowerCase()
+          patch.mealType !== existing.mealType
             ? yield* records.place(userId, patch.mealType, existing.eatenAt)
             : patch.eatenAt;
 
         return yield* records.update(mealId, {
           title: patch.title,
           eatenAt: moved,
-          mealType: patch.mealType?.toUpperCase(),
+          mealType: patch.mealType,
         });
       });
 
@@ -389,8 +389,8 @@ export class Meals extends Context.Service<
             {
               requestId: input.requestId ?? null,
               eatenAt,
-              mealType: mealType.toUpperCase(),
-              source: 'MANUAL',
+              mealType: mealType,
+              source: 'manual',
               title: input.title ?? input.items[0].name,
               ...declaredTotals(input.items),
             },

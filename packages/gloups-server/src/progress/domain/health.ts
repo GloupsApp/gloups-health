@@ -18,7 +18,7 @@ export interface WeighIn {
   id: string;
   measuredAt: Date;
   kg: number;
-  source: 'MANUAL' | 'HEALTH';
+  source: 'manual' | 'health';
 }
 
 export interface SyncSummary {
@@ -50,7 +50,7 @@ export function weightsToWrite(
   for (const reading of readings) {
     const instant = reading.measuredAt.getTime();
     const entry = byInstant.get(instant);
-    if (entry?.source === 'MANUAL' || gone.has(instant)) {
+    if (entry?.source === 'manual' || gone.has(instant)) {
       skipped += 1;
     } else if (entry ? entry.kg !== reading.kg : !writes.has(instant)) {
       writes.set(instant, reading);

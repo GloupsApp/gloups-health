@@ -25,12 +25,12 @@ describe('days', () => {
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId,
-        sex: 'MALE',
+        sex: 'male',
         birthYear: 1992,
         heightCm: 180,
         weightKg: 75,
-        activityLevel: 'MODERATE',
-        goal: 'LOSE',
+        activityLevel: 'moderate',
+        goal: 'lose',
         rateKgPerWeek: 0.5,
       }),
     );
@@ -65,9 +65,9 @@ describe('days', () => {
       {
         userId,
         eatenAt: new Date('2026-09-01T08:10:00.000Z'),
-        mealType: 'BREAKFAST',
-        source: 'PHOTO',
-        status: 'ANALYZED',
+        mealType: 'breakfast',
+        source: 'photo',
+        status: 'analyzed',
         title: 'Porridge banane',
         totalKcal: 420,
         kcalLow: 380,
@@ -136,9 +136,9 @@ describe('days', () => {
       db.insert(tables.meal).values({
         userId,
         eatenAt: new Date('2026-09-11T12:30:00.000Z'),
-        mealType: 'LUNCH',
-        source: 'PHOTO',
-        status: 'PENDING',
+        mealType: 'lunch',
+        source: 'photo',
+        status: 'pending',
         title: 'Photo de 12h30',
       }),
     );
@@ -170,12 +170,12 @@ describe('days', () => {
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId: signIn.body.userId,
-        sex: 'MALE',
+        sex: 'male',
         birthYear: 1992,
         heightCm: 180,
         weightKg: 85,
-        activityLevel: 'MODERATE',
-        goal: 'LOSE',
+        activityLevel: 'moderate',
+        goal: 'lose',
         rateKgPerWeek: 0.5,
       }),
     );
@@ -193,9 +193,9 @@ describe('days', () => {
         Array.from({ length: 26 }, (_, index) => ({
           userId: signIn.body.userId,
           eatenAt: new Date(now - (26 - index) * day),
-          mealType: 'LUNCH' as const,
-          source: 'TEXT' as const,
-          status: 'ANALYZED' as const,
+          mealType: 'lunch' as const,
+          source: 'text' as const,
+          status: 'analyzed' as const,
           title: 'La journée',
           totalKcal: input.eatenKcal,
           kcalLow: input.eatenKcal - 100,

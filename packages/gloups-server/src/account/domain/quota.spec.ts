@@ -3,7 +3,7 @@ import { dailyState, startOfNextWeek, startOfWeek, weeklyState, type QuotaAccoun
 
 const wednesday = new Date(Date.UTC(2026, 8, 9, 15));
 const free: QuotaAccount = {
-  tier: 'FREE',
+  tier: 'free',
   quotaDate: new Date(Date.UTC(2026, 8, 9)),
   quotaUsed: 2,
   coachWeek: new Date(Date.UTC(2026, 8, 7)),
@@ -24,7 +24,7 @@ describe('dailyState', () => {
   });
 
   it('does not count someone who pays', () => {
-    expect(dailyState({ ...free, tier: 'PAID' }, wednesday, 5)).toEqual({ used: 0, limit: null, remaining: null });
+    expect(dailyState({ ...free, tier: 'paid' }, wednesday, 5)).toEqual({ used: 0, limit: null, remaining: null });
   });
 });
 

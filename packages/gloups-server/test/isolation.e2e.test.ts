@@ -180,7 +180,7 @@ describe('tenant isolation', () => {
       const user = await Effect.runPromise(
         Effect.map(db.query.user.findFirst({ where: { id: mallory.userId } }), requireRow),
       );
-      expect(user.tier).toBe('FREE');
+      expect(user.tier).toBe('free');
     } finally {
       await production.close();
     }

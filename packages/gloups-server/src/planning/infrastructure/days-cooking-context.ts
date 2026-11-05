@@ -26,7 +26,7 @@ export function cookingContextLayer(days: Days['Service']) {
             ],
             { concurrency: 'unbounded' },
           );
-          const skipped = (profile?.skippedMoments ?? []).map((one) => one.toLowerCase() as MealType);
+          const skipped = (profile?.skippedMoments ?? []).map((one) => one as MealType);
           const today = dayKey(now, profile?.timeZone ?? 'Europe/Paris');
           const summary = yield* days.getDay(userId, today, now);
           return {
@@ -58,7 +58,7 @@ export function cookingContextLayer(days: Days['Service']) {
         ).pipe(
           Effect.map(([summaries, profile, kitchen, recent]) => ({
             kitchen,
-            skipped: profile?.skippedMoments?.map((one) => one.toLowerCase() as MealType) ?? [],
+            skipped: profile?.skippedMoments?.map((one) => one as MealType) ?? [],
             timeZone: profile?.timeZone ?? 'Europe/Paris',
             summaries,
             recentTitles: recent,

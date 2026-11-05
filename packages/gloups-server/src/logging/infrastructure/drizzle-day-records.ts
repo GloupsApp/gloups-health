@@ -84,7 +84,7 @@ export const dayRecordsLayer = Layer.effect(
         .findMany({
           where: {
             userId,
-            status: 'ANALYZED',
+            status: 'analyzed',
             ...(options.before === undefined ? {} : { eatenAt: { lt: options.before } }),
             ...(options.query === undefined
               ? {}
@@ -164,7 +164,7 @@ export const dayRecordsLayer = Layer.effect(
         .pipe(Effect.asVoid, Effect.orDie);
 
     const setFasted = (userId: UserId, date: Date, mealType: MealType, fasted: boolean) => {
-      const moment = mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER';
+      const moment = mealType as 'breakfast' | 'lunch' | 'dinner';
       return fasted
         ? db
             .insert(tables.fastedMoment)

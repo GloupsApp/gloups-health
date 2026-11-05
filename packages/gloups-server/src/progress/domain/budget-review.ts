@@ -132,7 +132,7 @@ export function reviewBudget(
   now: Date,
 ): ReviewOutcome {
   const { weights, meals, evenings, fasts, activity } = window;
-    const sex = profile.sex.toLowerCase() as Sex;
+    const sex = profile.sex as Sex;
     // The same arithmetic as the day screen, floor included, so a notice never
     // announces a figure the day does not show.
     const day = computeDayObjective({
@@ -143,8 +143,8 @@ export function reviewBudget(
         heightCm: profile.heightCm,
         ageYears: ageFromBirthYear(profile.birthYear, now),
       }),
-      activityLevel: profile.activityLevel.toLowerCase() as ActivityLevel,
-      goal: profile.goal.toLowerCase() as Goal,
+      activityLevel: profile.activityLevel as ActivityLevel,
+      goal: profile.goal as Goal,
       rateKgPerWeek: profile.rateKgPerWeek,
       measuredKcal: null,
       usualMovingKcal: usualActivity(
@@ -161,14 +161,14 @@ export function reviewBudget(
     const totals = new Map<string, number>();
     const covered = new Map<string, MealType[]>();
     const cover = (key: string, mealType: string) =>
-      covered.set(key, [...(covered.get(key) ?? []), mealType.toLowerCase() as MealType]);
+      covered.set(key, [...(covered.get(key) ?? []), mealType as MealType]);
     for (const meal of meals) {
       const key = dayKey(meal.eatenAt, profile.timeZone);
       totals.set(key, (totals.get(key) ?? 0) + meal.totalKcal);
       cover(key, meal.mealType);
     }
     for (const fast of fasts) cover(fast.date.toISOString().slice(0, 10), fast.mealType);
-    const skipped = (profile.skippedMoments ?? []).map((moment) => moment.toLowerCase() as MealType);
+    const skipped = (profile.skippedMoments ?? []).map((moment) => moment as MealType);
     const complete = [...totals.entries()].filter(([key, kcal]) =>
       isCompleteDay({ consumedKcal: kcal, budgetKcal: current, covered: covered.get(key) ?? [], skipped }),
     );
@@ -183,9 +183,9 @@ export function reviewBudget(
     const reviewAfter = new Date(now.getTime() + REVIEW_DAYS * DAY_MS);
 
     const asked =
-      profile.goal === 'LOSE'
+      profile.goal === 'lose'
         ? -profile.rateKgPerWeek
-        : profile.goal === 'GAIN'
+        : profile.goal === 'gain'
           ? profile.rateKgPerWeek
           : 0;
 

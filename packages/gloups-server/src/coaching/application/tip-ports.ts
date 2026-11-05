@@ -1,5 +1,5 @@
 import type { Upstream } from '../../shared/domain/refusals';
-import type { DaySummary, ItemAlternative, Meal, TipAnswer } from '@gloups/contracts';
+import type { DaySummary, ItemAlternative, Meal, TipAnswer, Goal } from '@gloups/contracts';
 import { Context, Data, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 
@@ -22,7 +22,7 @@ export interface MealToTip {
     hidden: boolean;
     alternatives: ItemAlternative[];
   }[];
-  readonly goal: string | undefined;
+  readonly goal: Goal | undefined;
   readonly timeZone: string | undefined;
 }
 

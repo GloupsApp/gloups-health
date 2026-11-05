@@ -50,12 +50,12 @@ const run = <A, E>(use: (objective: Objective['Service']) => Effect.Effect<A, E>
 beforeEach(() => {
   account = { createdAt: new Date(now.getTime() - 120 * DAY), reviewAfter: now, budgetAdjustKcal: 0 };
   profile = {
-    sex: 'FEMALE',
+    sex: 'female',
     weightKg: 75,
     heightCm: 168,
     birthYear: 1990,
-    activityLevel: 'LIGHT',
-    goal: 'LOSE',
+    activityLevel: 'light',
+    goal: 'lose',
     rateKgPerWeek: 0.5,
     timeZone: 'Europe/Paris',
     skippedMoments: [],

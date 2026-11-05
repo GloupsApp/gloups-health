@@ -62,7 +62,7 @@ const run = <A, E>(use: (profiles: Profiles['Service']) => Effect.Effect<A, E>) 
 
 beforeEach(() => {
   calls = [];
-  tier = 'FREE';
+  tier = 'free';
   exists = true;
   photosFail = false;
 });
@@ -91,7 +91,7 @@ describe('Profiles.tier', () => {
   it('reads paid and free', async () => {
     expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('free');
 
-    tier = 'PAID';
+    tier = 'paid';
     expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('paid');
   });
 

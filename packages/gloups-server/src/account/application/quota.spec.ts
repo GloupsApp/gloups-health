@@ -8,7 +8,7 @@ import { QuotaLedger } from './quota-ledger';
 
 const user = UserId.make('user-1');
 const now = new Date(Date.UTC(2026, 8, 9, 15));
-const free: QuotaAccount = { tier: 'FREE', quotaDate: null, quotaUsed: 0, coachWeek: null, coachUsed: 0 };
+const free: QuotaAccount = { tier: 'free', quotaDate: null, quotaUsed: 0, coachWeek: null, coachUsed: 0 };
 
 let account: QuotaAccount | undefined;
 let houseUsed: number;
@@ -77,7 +77,7 @@ describe('Quota.consume', () => {
   });
 
   it('never counts someone who pays', async () => {
-    account = { ...free, tier: 'PAID' };
+    account = { ...free, tier: 'paid' };
     const state = await run((quota) => quota.consume(user, now));
 
     expect(state.limit).toBeNull();
@@ -85,7 +85,7 @@ describe('Quota.consume', () => {
   });
 
   it('refuses everyone once the shared ceiling is reached, paying or not', async () => {
-    account = { ...free, tier: 'PAID' };
+    account = { ...free, tier: 'paid' };
     houseUsed = 10;
     const error = await run((quota) => Effect.flip(quota.consume(user, now)), { dailyAnalysesMax: 10 });
 

@@ -20,7 +20,7 @@ export const subscriptionsLayer = Layer.effect(
       return db
         .transaction((tx) =>
           Effect.gen(function* () {
-            yield* tx.update(user).set({ tier: 'PAID' }).where(eq(user.id, userId));
+            yield* tx.update(user).set({ tier: 'paid' }).where(eq(user.id, userId));
             yield* tx
               .insert(subscription)
               .values({ userId, ...values })
@@ -34,7 +34,7 @@ export const subscriptionsLayer = Layer.effect(
       db
         .transaction((tx) =>
           Effect.gen(function* () {
-            yield* tx.update(user).set({ tier: 'FREE' }).where(eq(user.id, userId));
+            yield* tx.update(user).set({ tier: 'free' }).where(eq(user.id, userId));
             yield* tx.update(subscription).set({ status: 'expired' }).where(eq(subscription.userId, userId));
           }),
         )

@@ -114,7 +114,7 @@ class CoachMindAdapter {
         Effect.gen({ self: this }, function* () {
           if (mealId !== undefined) return mealId;
           const latest = yield* this.db.query.meal.findFirst({
-            where: { userId, status: 'ANALYZED' },
+            where: { userId, status: 'analyzed' },
             orderBy: { eatenAt: 'desc' },
             columns: { id: true },
           });
@@ -361,7 +361,7 @@ class CoachMindAdapter {
 
       return buildCoachContext({
         now: localMoment(now, timeZone),
-        goal: GOAL_LABEL[profile?.goal ?? 'MAINTAIN'] ?? 'maintenir son poids',
+        goal: GOAL_LABEL[profile?.goal ?? 'maintain'] ?? 'maintenir son poids',
         // The day screen's own figures, so the coach never contradicts it.
         budgetKcal: day.budgetKcal,
         consumedKcal: day.consumedKcal,
@@ -397,7 +397,7 @@ class CoachMindAdapter {
         table: [
           ...(profile !== undefined && (profile.skippedMoments?.length ?? 0) > 0
             ? [
-                `Elle saute d'habitude: ${(profile.skippedMoments ?? []).map((moment) => MOMENT_LABEL[moment.toLowerCase()]).join(', ')}. C'est voulu, en jeûne par exemple: ne lui propose pas ce repas, et une journée sans lui est complète.`,
+                `Elle saute d'habitude: ${(profile.skippedMoments ?? []).map((moment) => MOMENT_LABEL[moment]).join(', ')}. C'est voulu, en jeûne par exemple: ne lui propose pas ce repas, et une journée sans lui est complète.`,
               ]
             : []),
           ...(day.fasted.length > 0

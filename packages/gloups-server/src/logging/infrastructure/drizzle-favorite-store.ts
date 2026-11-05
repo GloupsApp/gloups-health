@@ -17,7 +17,7 @@ import { RECENT_ITEMS, type FavoriteId, type NewFavorite } from '../domain/favor
 function toDomainFavorite(row: typeof tables.favorite.$inferSelect): Favorite {
   return {
     id: row.id,
-    kind: row.kind === 'MEAL' ? 'meal' : 'food',
+    kind: row.kind === 'meal' ? 'meal' : 'food',
     title: row.title,
     totalKcal: row.totalKcal,
     items: readLines(row.items),
@@ -112,7 +112,7 @@ export const favoriteStoreLayer = Layer.effect(
     const pinnedFoods = (userId: UserId) =>
       db.query.favorite
         .findMany({
-          where: { userId, kind: 'FOOD' },
+          where: { userId, kind: 'food' },
           orderBy: { uses: 'desc', createdAt: 'desc' },
         })
         .pipe(

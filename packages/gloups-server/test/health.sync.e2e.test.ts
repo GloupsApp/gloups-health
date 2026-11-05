@@ -24,12 +24,12 @@ describe('health sync', () => {
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId,
-        sex: 'MALE',
+        sex: 'male',
         birthYear: 1992,
         heightCm: 180,
         weightKg: 76,
-        activityLevel: 'MODERATE',
-        goal: 'LOSE',
+        activityLevel: 'moderate',
+        goal: 'lose',
         rateKgPerWeek: 0.5,
       }),
     );
@@ -99,7 +99,7 @@ describe('health sync', () => {
       ),
     );
     expect(stored.kg).toBe(74.2);
-    expect(stored.source).toBe('MANUAL');
+    expect(stored.source).toBe('manual');
   });
 
   it('accepts a scale reading on an instant the user never touched', async () => {

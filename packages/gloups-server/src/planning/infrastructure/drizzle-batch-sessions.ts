@@ -4,7 +4,6 @@ import {
   batchSlotSchema,
   type Batch,
   type BatchAnswer,
-  type BatchMoment,
   parse,
   list,
   orElse,
@@ -142,7 +141,7 @@ export const batchSessionsLayer = Layer.effect(
           const key = {
             userId,
             date: dateColumn(box.date),
-            mealType: box.mealType.toUpperCase() as Uppercase<BatchMoment>,
+            mealType: box.mealType,
           };
           const values = boxContent(batch, box);
           return db

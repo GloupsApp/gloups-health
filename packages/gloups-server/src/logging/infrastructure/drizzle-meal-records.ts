@@ -17,7 +17,7 @@ import { FREQUENT_LOOKBACK, toDomainMeal, type StoredLine } from '../domain/meal
 import { insertMeal, updateMeal } from './meal-records';
 import { placeInSlot, zoneOf } from './meal-slot';
 
-type MealTypeRow = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
+type MealTypeRow = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 type MealRow = typeof tables.meal.$inferInsert;
 
 function mealValues(userId: UserId, meal: NewMeal): MealRow {
@@ -26,7 +26,7 @@ function mealValues(userId: UserId, meal: NewMeal): MealRow {
     userId,
     mealType: meal.mealType as MealTypeRow,
     source: meal.source as MealRow['source'],
-    status: 'ANALYZED',
+    status: 'analyzed',
   };
 }
 
@@ -43,7 +43,7 @@ export const mealRecordsLayer = Layer.effect(
     const recent = (userId: UserId) =>
       db.query.meal
         .findMany({
-          where: { userId, status: 'ANALYZED' },
+          where: { userId, status: 'analyzed' },
           orderBy: { eatenAt: 'desc' },
           limit: FREQUENT_LOOKBACK,
           columns: { id: true, title: true, totalKcal: true, eatenAt: true },
@@ -217,7 +217,7 @@ export const mealRecordsLayer = Layer.effect(
               {
                 ...totalsFromEstimation(estimation),
                 title: estimation.title,
-                mealType: estimation.mealType.toUpperCase() as MealTypeRow,
+                mealType: estimation.mealType as MealTypeRow,
               },
               estimation.items.map((item, position) => ({ ...item, position })),
             );

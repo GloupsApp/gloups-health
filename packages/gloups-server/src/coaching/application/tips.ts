@@ -36,7 +36,7 @@ export class Tips extends Context.Service<
         // Fat the estimate only assumed is still being asked about: trimming it
         // before the answer proposes to cut what may not be on the plate.
         const lines = meal.items.filter((item) => !item.hidden);
-        if (meal.status !== 'ANALYZED' || lines.length === 0) return [];
+        if (meal.status !== 'analyzed' || lines.length === 0) return [];
 
         const day = yield* journal.day(userId, dayKey(meal.eatenAt, meal.timeZone ?? 'Europe/Paris'), now);
         const proposed = yield* writer.write({ userId, meal, lines, day });

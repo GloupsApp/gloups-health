@@ -6,6 +6,11 @@ import { activityDay, coachMessage, favorite, plannedMeal, profile, user, weight
 import { AccountGone } from '../../shared/domain/refusals';
 import { kitchenColumns } from './kitchen-reader';
 
+/** The export keeps the format people already hold copies of. */
+function capitals(value: string) {
+  return value.toUpperCase();
+}
+
 /** Exports the fields a person can take with them from a single database snapshot. */
 function readExport(db: Database, userId: string) {
   return db.transaction(
@@ -130,10 +135,13 @@ function readExport(db: Database, userId: string) {
 
         return {
           exportedAt: new Date(),
-          account: { createdAt: account.createdAt, tier: account.tier },
+          account: { createdAt: account.createdAt, tier: capitals(account.tier) },
           profile: account.profile && {
             ...account.profile,
-            skippedMoments: account.profile.skippedMoments ?? [],
+            sex: capitals(account.profile.sex),
+            activityLevel: capitals(account.profile.activityLevel),
+            goal: capitals(account.profile.goal),
+            skippedMoments: (account.profile.skippedMoments ?? []).map(capitals),
           },
           kitchen: {
             ...account.kitchen,
@@ -141,17 +149,24 @@ function readExport(db: Database, userId: string) {
             allergies: account.kitchen.allergies ?? [],
             pantry: account.kitchen.pantry ?? [],
           },
-          meals,
-          weighIns,
+          meals: meals.map((meal) => ({
+            ...meal,
+            mealType: capitals(meal.mealType),
+            source: capitals(meal.source),
+            status: capitals(meal.status),
+          })),
+          weighIns: weighIns.map((one) => ({ ...one, source: capitals(one.source) })),
           activityDays: activityDays.map((day) => ({
             ...day,
+            source: capitals(day.source),
             date: day.date.toISOString().slice(0, 10),
           })),
           plannedMeals: plannedMeals.map((meal) => ({
             ...meal,
+            mealType: capitals(meal.mealType),
             date: meal.date.toISOString().slice(0, 10),
           })),
-          favorites,
+          favorites: favorites.map((one) => ({ ...one, kind: capitals(one.kind) })),
           coachMessages,
         };
       }),

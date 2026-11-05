@@ -24,7 +24,7 @@ export const progressRecordsLayer = Layer.effect(
             with: { user: { columns: { budgetAdjustKcal: true, reviewAfter: true, createdAt: true } } },
           }),
           db.query.meal.findMany({
-            where: { userId, eatenAt: { gte: from }, status: 'ANALYZED' },
+            where: { userId, eatenAt: { gte: from }, status: 'analyzed' },
             columns: {
               eatenAt: true,
               mealType: true,

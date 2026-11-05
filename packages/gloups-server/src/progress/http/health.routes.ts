@@ -5,10 +5,16 @@ import { NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { Health } from '../application/health';
 import type { WeightNotFound } from '../domain/errors';
+import type { WeighIn } from '../domain/health';
 
 /** The one place a health failure takes on an HTTP shape. */
 function weightNotFound<A, R>(effect: Effect.Effect<A, WeightNotFound, R>) {
   return Effect.mapError(effect, () => new NotFound({ message: 'weight_not_found' }));
+}
+
+/** The app reads a reading's source in capitals, whatever the database calls it. */
+function wire(weighIn: WeighIn) {
+  return { ...weighIn, source: weighIn.source === 'manual' ? ('MANUAL' as const) : ('HEALTH' as const) };
 }
 
 export function healthRoutes(health: Health['Service']) {
@@ -24,11 +30,11 @@ export function healthRoutes(health: Health['Service']) {
       .handle('weights', ({ query }) =>
         CurrentUser.use((userId) => {
           const window = Math.min(365, Math.max(7, Number(query.days ?? '365') || 365));
-          return Effect.map(health.history(userId, window), (weights) => ({ weights }));
+          return Effect.map(health.history(userId, window), (weights) => ({ weights: weights.map(wire) }));
         }),
       )
       .handle('edit', ({ params, payload }) =>
-        CurrentUser.use((userId) => health.editWeight(userId, params.id, payload.kg).pipe(weightNotFound)),
+        CurrentUser.use((userId) => health.editWeight(userId, params.id, payload.kg).pipe(weightNotFound, Effect.map(wire))),
       )
       .handle('remove', ({ params }) =>
         CurrentUser.use((userId) => health.deleteWeight(userId, params.id).pipe(weightNotFound)),
