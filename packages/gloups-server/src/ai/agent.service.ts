@@ -406,7 +406,7 @@ export class AgentService {
                     return empty;
                   }
                   yield* this.record(request.spend, model, message);
-                  return { parsed: parse<T>(message.result), model };
+                  return { parsed: parseAnswer<T>(message.result), model };
                 }),
               empty,
             );
@@ -487,7 +487,7 @@ export class AgentService {
 }
 
 /** The model answers with the schema, but sometimes wrapped in a fenced block. */
-function parse<T>(text: string): T | null {
+export function parseAnswer<T>(text: string): T | null {
   const body = text
     .trim()
     .replace(/^```(?:json)?\s*/i, '')

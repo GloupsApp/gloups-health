@@ -38,6 +38,14 @@ export const agentConfig = Config.all({
   fallbackToken: optionalSecret('CLAUDE_CODE_OAUTH_TOKEN_FALLBACK'),
 });
 
+export const openCodeConfig = Config.all({
+  apiKey: optionalSecret('OPENCODE_API_KEY'),
+  apiUrl: Config.String('OPENCODE_API_URL').pipe(
+    Config.withDefault('https://opencode.ai/inference/go/openai/v1'),
+  ),
+  model: Config.String('OPENCODE_MODEL').pipe(Config.withDefault('deepseek-v4.1-flash')),
+});
+
 const billingConfig = Config.all({
   environment: Config.String('NODE_ENV').pipe(Config.withDefault('development')),
   webhookSecret: optionalSecret('REVENUECAT_WEBHOOK_SECRET'),
@@ -64,6 +72,7 @@ export const appConfig = Config.all({
 });
 
 export type AgentConfig = Config.Success<typeof agentConfig>;
+export type OpenCodeConfig = Config.Success<typeof openCodeConfig>;
 export type AuthConfig = Config.Success<typeof authConfig>;
 export type BillingConfig = Config.Success<typeof billingConfig>;
 export type CatalogConfig = Config.Success<typeof catalogConfig>;

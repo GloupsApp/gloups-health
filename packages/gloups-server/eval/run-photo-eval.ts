@@ -3,19 +3,19 @@
  * takes in production, minus the person's own habits and corrections.
  *
  * Every run spends real money, so it is never part of the CI suite:
- *   pnpm --filter @mioum/api eval:photos     (once, fetches the photos)
- *   pnpm --filter @mioum/api eval:photo [runs]
+ *   bun run --filter @mioum/api eval:photos     (once, fetches the photos)
+ *   bun run --filter @mioum/api eval:photo [runs]
  *
  * Nutrition5k is a US cafeteria shot from above: the absolute error says little
  * about a French plate, the difference between two prompts says a lot.
  */
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { Console, Data, Effect } from 'effect';
+import { Console, Data, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
-import { agentConfig } from '../src/config';
+import { openCodeConfig } from '../src/config';
 import { totalsFromEstimation } from '@mioum/contracts';
-import { AgentService } from '../src/ai/agent.service';
+import { makeOpenCodeAgent, type OpenCodeAgent } from '../src/ai/opencode-agent';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/analysis/photo-prompt';
 import { IncrementalItemParser } from '../src/analysis/item-stream';
 import { CIQUAL_TOOL, ground } from '../src/analysis/ciqual';
@@ -38,7 +38,7 @@ interface PhotoCase {
   massG: number;
 }
 
-const scoreCase = Effect.fnUntraced(function* (agent: AgentService, testCase: PhotoCase) {
+const scoreCase = Effect.fnUntraced(function* (agent: OpenCodeAgent, testCase: PhotoCase) {
   const file = resolve(__dirname, 'photos', `${testCase.id}.png`);
   if (!existsSync(file))
     return yield* new PhotoEvalError({ message: `${testCase.id}: photo missing, run eval:photos first` });
@@ -48,7 +48,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: AgentService, testCase: Ph
   const parser = new IncrementalItemParser();
 
   const image = yield* Effect.tryPromise(() => readFile(file));
-  const answer = yield* agent.stream<unknown>(
+  const asked = agent.stream<unknown>(
     {
       system: PHOTO_SYSTEM_PROMPT,
       effort: 'medium',
@@ -75,11 +75,19 @@ const scoreCase = Effect.fnUntraced(function* (agent: AgentService, testCase: Ph
         }
       }),
   );
+  // A refused call counts against the model, and the rest of the set still runs.
+  const answer = yield* Effect.result(asked);
   const totalMs = Date.now() - started;
+  if (Result.isFailure(answer)) {
+    return { id: testCase.id, failed: true as const, reason: 'provider error' };
+  }
 
-  if (answer.parsed === null) return { id: testCase.id, failed: true as const, reason: 'no answer' };
-  const parsed = photoEstimationSchema.safeParse(answer.parsed);
-  if (!parsed.success) return { id: testCase.id, failed: true as const, reason: 'unparseable' };
+  if (answer.success.parsed === null) return { id: testCase.id, failed: true as const, reason: 'no json' };
+  const parsed = photoEstimationSchema.safeParse(answer.success.parsed);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { id: testCase.id, failed: true as const, reason: `schema ${issue?.path.join('.')}` };
+  }
 
   const totals = totalsFromEstimation(ground(parsed.data));
   // Every line counts toward the weight, doubtful ones too: the scale weighed the whole plate.
@@ -101,7 +109,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: AgentService, testCase: Ph
     massBias: (grams - testCase.massG) / testCase.massG,
     firstItemMs,
     totalMs,
-    model: answer.model,
+    model: answer.success.model,
   };
 });
 
@@ -116,13 +124,12 @@ const main = Effect.gen(function* () {
     async () =>
       JSON.parse(await readFile(resolve(__dirname, 'photo-dataset.json'), 'utf8')) as { cases: PhotoCase[] },
   );
-  const config = yield* agentConfig;
-  const agent = yield* AgentService.make(config);
+  const agent = makeOpenCodeAgent(yield* openCodeConfig);
   // Without a token every call ends before any answer, and each dish would read as a failure.
   if (!agent.available()) {
     return yield* new PhotoEvalError({
       message:
-        'no model token: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_ACCESS_TOKEN in packages/gloups-server/.env',
+        'no model token: set OPENCODE_API_KEY in packages/gloups-server/.env',
     });
   }
   const results = [];
