@@ -64,7 +64,8 @@ import { ProgressReports } from './progress/application/progress-reports';
 import { budgetReviewsLayer } from './progress/infrastructure/drizzle-budget-reviews';
 import { progressRecordsLayer } from './progress/infrastructure/drizzle-progress-records';
 import { weightHistoryLayer } from './progress/infrastructure/drizzle-weight-history';
-import { TipsService } from './tips/tips.service';
+import { Tips } from './coaching/application/tips';
+import { tipJournalLayer, tipWriterLayer } from './coaching/infrastructure/tip-adapters';
 
 interface ServerOptions {
   readonly port?: number;
@@ -170,6 +171,14 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               ),
             ),
           );
+          const tips = yield* Effect.service(Tips).pipe(
+            Effect.provide(
+              Tips.layer.pipe(
+                Layer.provide(Layer.merge(tipJournalLayer(days, meals), tipWriterLayer(agent))),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
           const { batch, ideas, week } = yield* Effect.all({
             batch: Effect.service(Batches),
             ideas: Effect.service(Ideas),
@@ -265,7 +274,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               progress,
               quota,
               shopping,
-              tips: new TipsService(db, agent, days, meals),
+              tips,
               week,
             },
             producerScope,

@@ -40,8 +40,8 @@ import { registerProgressRoutes } from '../progress/http/progress.routes';
 import type { QuotaService } from '../account/http/quota';
 import type { Shopping } from '../planning/application/shopping';
 import { registerShoppingRoutes } from '../planning/http/shopping.routes';
-import { registerTipsRoutes } from '../tips/tips.routes';
-import type { TipsService } from '../tips/tips.service';
+import type { Tips } from '../coaching/application/tips';
+import { registerTipsRoutes } from '../coaching/http/tips.routes';
 import type { WeekPlans } from '../planning/application/week-plans';
 import { registerWeekRoutes } from '../planning/http/week.routes';
 import { routeRegistrar } from './router';
@@ -70,7 +70,7 @@ export interface ApiServices {
   readonly progress: ProgressReports['Service'];
   readonly quota: QuotaService;
   readonly shopping: Shopping['Service'];
-  readonly tips: TipsService;
+  readonly tips: Tips['Service'];
   readonly week: WeekPlans['Service'];
 }
 
