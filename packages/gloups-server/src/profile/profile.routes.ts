@@ -14,7 +14,7 @@ import {
   timeZoneSchema,
 } from '@mioum/contracts';
 import type { ProfileService, ProfileView } from './profile.service';
-import type { QuotaService, QuotaState } from '../quota/quota.service';
+import type { QuotaService, QuotaState } from '../account/http/quota';
 import type { PhotoStorageService } from '../analysis/photo-storage.service';
 import type { RouteRegistrar } from '../http/router';
 

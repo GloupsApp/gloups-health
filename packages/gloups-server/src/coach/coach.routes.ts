@@ -3,7 +3,7 @@ import { BadRequestException } from '../http/errors';
 import { event, eventStream } from '../ai/sse';
 import { z } from 'zod';
 import type { CoachService } from './coach.service';
-import type { QuotaService } from '../quota/quota.service';
+import type { QuotaService } from '../account/http/quota';
 import type { RouteRegistrar } from '../http/router';
 
 const askSchema = z.object({ text: z.string().min(2).max(500) });

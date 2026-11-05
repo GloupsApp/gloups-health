@@ -7,7 +7,7 @@ import type { Database } from '../db/database';
 import { readCachedEstimation, writeCachedEstimation } from './cache';
 import type { Agent } from '../ai/agent.service';
 import { UnparseableEstimation, estimationJsonSchema } from './schema';
-import { QuotaService, type QuotaState } from '../quota/quota.service';
+import { QuotaService, type QuotaState } from '../account/http/quota';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from './prompt';
 import { personalContext, type PersonalContext } from './context';
 import { CIQUAL_TOOL, ground } from './ciqual';

@@ -11,7 +11,7 @@ import {
   photoEstimationJsonSchema,
   photoEstimationSchema,
 } from './schema';
-import { HouseFullException, QuotaService, type QuotaState } from '../quota/quota.service';
+import { HouseFullException, QuotaService, type QuotaState } from '../account/http/quota';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from './photo-prompt';
 import { IncrementalItemParser } from './item-stream';
 import { alreadyLogged, persistEstimation } from './persist';

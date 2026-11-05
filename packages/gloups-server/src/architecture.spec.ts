@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 
 const source = import.meta.dirname;
 /** Every context that follows the layers. A new one joins this list as it moves. */
-const CONTEXTS = ['planning', 'catalog', 'progress'];
+const CONTEXTS = ['planning', 'catalog', 'progress', 'account'];
 
 function imports(context: string, folder: string) {
   return readdirSync(join(source, context, folder))
