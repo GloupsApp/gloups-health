@@ -19,7 +19,6 @@ import { appConfig } from './config';
 import { DaysService } from './days/days.service';
 import { Database, databaseLayer } from './db/database';
 import { FavoritesService } from './favorites/favorites.service';
-import { HealthService } from './health/health.service';
 import { apiRoutes } from './http/routes';
 import { MealsService } from './meals/meals.service';
 import { AdaptService } from './objective/adapt.service';
@@ -39,6 +38,8 @@ import { pantryLayer } from './planning/infrastructure/kitchen-pantry';
 import { mealJournalLayer } from './planning/infrastructure/meals-journal';
 import { coachAllowanceLayer } from './planning/infrastructure/quota-coach-allowance';
 import { ProfileService } from './profile/profile.service';
+import { Health } from './progress/application/health';
+import { weightHistoryLayer } from './progress/infrastructure/drizzle-weight-history';
 import { ProgressService } from './progress/progress.service';
 import { QuotaService } from './quota/quota.service';
 import { TipsService } from './tips/tips.service';
@@ -109,6 +110,14 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           );
           const analysis = new AnalysisService(db, agent, quota);
           const progress = new ProgressService(db);
+          const health = yield* Effect.service(Health).pipe(
+            Effect.provide(
+              Health.layer.pipe(
+                Layer.provide(weightHistoryLayer),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
           const catalogImages = new CatalogImagesService(db, config.catalog, producerScope);
           const catalog = yield* Effect.service(Catalog).pipe(
             Effect.provide(
@@ -138,7 +147,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               coach: new CoachService(db, agent, quota, analysis, progress, days, meals),
               days,
               favorites: new FavoritesService(db),
-              health: new HealthService(db),
+              health,
               ideas,
               meals,
               offlineCatalog: new OfflineCatalogService(config.catalog.directory),
