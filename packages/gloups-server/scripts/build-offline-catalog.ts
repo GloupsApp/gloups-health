@@ -238,7 +238,7 @@ async function build(target: string): Promise<{ products: number; skipped: numbe
 }
 
 async function main(): Promise<void> {
-  const directory = resolve(process.env.MIOUM_CATALOG_DIR ?? '.catalog');
+  const directory = resolve(process.env.GLOUPS_CATALOG_DIR ?? '.catalog');
   await mkdir(directory, { recursive: true });
 
   const working = resolve(directory, 'building.sqlite');

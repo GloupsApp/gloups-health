@@ -32,7 +32,7 @@ export const quotaLedgerLayer = Layer.effect(
       db.transaction(() => effect).pipe(Effect.catchIf(SqlError.isSqlError, Effect.die));
 
     const lockHouse = db
-      .execute(sql`select pg_advisory_xact_lock(hashtext('mioum:analysis-quota'))`)
+      .execute(sql`select pg_advisory_xact_lock(hashtext('gloups:analysis-quota'))`)
       .pipe(Effect.asVoid, Effect.orDie);
 
     const usedToday = (today: Date) =>

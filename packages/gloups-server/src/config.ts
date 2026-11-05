@@ -25,9 +25,9 @@ const authConfig = Config.all({
 });
 
 const quotaConfig = Config.all({
-  freeAnalysesPerDay: nonNegativeInt('MIOUM_FREE_ANALYSES_PER_DAY', 3),
-  dailyAnalysesMax: nonNegativeInt('MIOUM_DAILY_ANALYSES_MAX', 0),
-  freeCoachPerWeek: nonNegativeInt('MIOUM_FREE_COACH_PER_WEEK', 10),
+  freeAnalysesPerDay: nonNegativeInt('GLOUPS_FREE_ANALYSES_PER_DAY', 3),
+  dailyAnalysesMax: nonNegativeInt('GLOUPS_DAILY_ANALYSES_MAX', 0),
+  freeCoachPerWeek: nonNegativeInt('GLOUPS_FREE_COACH_PER_WEEK', 10),
 });
 
 export const openCodeConfig = Config.all({
@@ -44,9 +44,9 @@ const billingConfig = Config.all({
   webhookSecret: optionalSecret('REVENUECAT_WEBHOOK_SECRET'),
 });
 
-const catalogUserAgent = Config.String('MIOUM_OFF_USER_AGENT');
+const catalogUserAgent = Config.String('GLOUPS_OFF_USER_AGENT');
 const catalogConfig = Config.all({
-  directory: Config.String('MIOUM_CATALOG_DIR').pipe(Config.withDefault('.catalog')),
+  directory: Config.String('GLOUPS_CATALOG_DIR').pipe(Config.withDefault('.catalog')),
   lookupUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1 (contact@gloups.app)')),
   imageUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1')),
 });
@@ -56,7 +56,7 @@ export const appConfig = Config.all({
   port: Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65_535 })), 'PORT').pipe(
     Config.withDefault(3000),
   ),
-  photoDirectory: Config.String('MIOUM_PHOTO_DIR').pipe(Config.withDefault('.photos')),
+  photoDirectory: Config.String('GLOUPS_PHOTO_DIR').pipe(Config.withDefault('.photos')),
   agent: openCodeConfig,
   auth: authConfig,
   billing: billingConfig,

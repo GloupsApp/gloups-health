@@ -99,7 +99,7 @@ export type EatenShare = keyof typeof eatenShares;
 export type MealItem = z.infer<typeof mealItemSchema>;
 export type Meal = z.infer<typeof mealSchema>;
 
-/** The meal type Mioum assumes before the user changes it. */
+/** The meal type Gloups assumes before the user changes it. */
 export function mealTypeForHour(hour: number): MealType {
   if (hour < 11) return 'breakfast';
   if (hour < 15) return 'lunch';

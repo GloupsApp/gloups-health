@@ -95,7 +95,7 @@ export function registerProfileRoutes(
         const day = dayKey(data.exportedAt, data.profile?.timeZone ?? 'Europe/Paris');
         return HttpServerResponse.jsonUnsafe(data, {
           headers: {
-            'content-disposition': `attachment; filename="mioum-export-${day}.json"`,
+            'content-disposition': `attachment; filename="gloups-export-${day}.json"`,
             'cache-control': 'no-store',
           },
         });

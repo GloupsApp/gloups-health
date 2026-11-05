@@ -121,7 +121,7 @@ describe('account export and recovery', () => {
 
       expect(response.headers['content-type']).toContain('application/json');
       expect(response.headers['content-disposition']).toMatch(
-        /^attachment; filename="mioum-export-\d{4}-\d{2}-\d{2}\.json"$/,
+        /^attachment; filename="gloups-export-\d{4}-\d{2}-\d{2}\.json"$/,
       );
       const body = response.body;
       expect(body.profile).toMatchObject({ sex: 'FEMALE', heightCm: 165, goal: 'LOSE' });

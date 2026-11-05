@@ -43,6 +43,13 @@ Go refuses a call without `x-opencode-session`. They do not send `response_forma
 because one of Go's upstreams refuses it at random, so answers are validated after
 they arrive. An answer that is not usable JSON is retried once.
 
+After the backend migration, try TypeSafe's Jev through `@effect/ai-typesafe` as an
+optional first step for photos: `Decision.probability` for "is this food?" and
+`Decision.locate` to box the plate while DeepSeek writes the estimate. Jev returns
+typed decisions rather than meal estimates, so it adds to DeepSeek and does not
+replace it. TypeSafe labels images and Box as not production-ready, so check their
+status first.
+
 ## Find Effect source and examples
 
 Use the API's existing code for Gloups conventions. Start with

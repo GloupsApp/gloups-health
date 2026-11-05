@@ -86,7 +86,7 @@ export const Why = memo(function Why({ progress }: { progress: Progress }) {
 
         {corrections !== null && (
           <Text style={{ ...theme.font.bodyBold, fontSize: 13, lineHeight: 18, color: theme.color.inkTertiary }}>
-            {`${describeBias(corrections)} Mioum en tient compte.`}
+            {`${describeBias(corrections)} Gloups en tient compte.`}
           </Text>
         )}
       </View>

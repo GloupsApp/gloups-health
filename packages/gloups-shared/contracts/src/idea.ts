@@ -3,7 +3,7 @@ import { plannedIngredientSchema } from './planned';
 import { batchSlotSchema } from './batch';
 import { applianceSchema } from './kitchen';
 
-/** A meal Mioum proposes for a slot that is still empty. */
+/** A meal Gloups proposes for a slot that is still empty. */
 export const mealIdeaSchema = z.object({
   title: z.string().min(1),
   /** One line on what makes it good to eat: the sauce, the crunch, the spice. */

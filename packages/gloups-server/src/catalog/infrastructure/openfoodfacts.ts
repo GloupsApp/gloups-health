@@ -20,7 +20,7 @@ const offNutrimentsSchema = z.object({
   salt_100g: offNumber,
 });
 
-/** The slice Mioum reads. The crowd-sourced payload is often incomplete. */
+/** The slice Gloups reads. The crowd-sourced payload is often incomplete. */
 const offProductSchema = z.object({
   product_name: offString,
   product_name_fr: offString,

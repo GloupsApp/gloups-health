@@ -131,7 +131,7 @@ export default function OnboardingScreen() {
     draft.birthYear < 1920
       ? 'Une année à partir de 1920.'
       : draft.birthYear > youngest
-        ? `Mioum est fait pour les adultes, à partir de ${ADULT_AGE}\u00a0ans.`
+        ? `Gloups est fait pour les adultes, à partir de ${ADULT_AGE}\u00a0ans.`
         : null;
   const heightHint = draft.heightCm < 100 || draft.heightCm > 250 ? 'Entre 100 et 250\u00a0cm.' : null;
   const weightHint = draft.weightKg < 30 || draft.weightKg > 400 ? 'Entre 30 et 400\u00a0kg.' : null;
@@ -240,7 +240,7 @@ export default function OnboardingScreen() {
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
-                  {`Mioum peut lire ta taille et ton poids dans ${HEALTH}`}
+                  {`Gloups peut lire ta taille et ton poids dans ${HEALTH}`}
                 </Text>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
                   Tu n&apos;auras plus qu&apos;à vérifier.
@@ -325,7 +325,7 @@ export default function OnboardingScreen() {
             </View>
             {draft.expecting && (
               <Text style={warning}>
-                Pendant une grossesse ou un allaitement, Mioum ne calcule pas de déficit.
+                Pendant une grossesse ou un allaitement, Gloups ne calcule pas de déficit.
               </Text>
             )}
 

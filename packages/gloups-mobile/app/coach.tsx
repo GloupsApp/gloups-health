@@ -728,7 +728,7 @@ export default function CoachScreen() {
               Elles reviennent lundi.
             </Text>
             <Button
-              label="Découvrir Mioum illimité"
+              label="Découvrir Gloups illimité"
               variant="secondary"
               size="compact"
               style={{ alignSelf: 'flex-start', marginTop: 6 }}

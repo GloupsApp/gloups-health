@@ -186,7 +186,7 @@ function Alternatives({ barcode }: { barcode: string }) {
 }
 
 /**
- * What Mioum makes of a packaged product: the mark, then every reason for it,
+ * What Gloups makes of a packaged product: the mark, then every reason for it,
  * faults first. A row that stands on a nutrient opens the scale it was judged
  * against, because a level nobody can check is a level nobody should trust.
  */

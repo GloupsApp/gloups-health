@@ -200,7 +200,7 @@ describe('photo analysis', () => {
         requireRow,
       ),
     );
-    const original = new PhotoStorageService(app.env.MIOUM_PHOTO_DIR).pathFor(meal.photos[0].key);
+    const original = new PhotoStorageService(app.env.GLOUPS_PHOTO_DIR).pathFor(meal.photos[0].key);
     await sharp({ create: { width: 1024, height: 768, channels: 3, background: '#c86' } })
       .jpeg()
       .toFile(original);

@@ -42,7 +42,7 @@ interface Row {
 }
 
 async function main(db: Database): Promise<void> {
-  const directory = resolve(process.env.MIOUM_CATALOG_DIR ?? '.catalog');
+  const directory = resolve(process.env.GLOUPS_CATALOG_DIR ?? '.catalog');
   const file = resolve(directory, 'catalog-fr.sqlite');
 
   // The catalogue is kept gzipped, since that is the form the phones download.

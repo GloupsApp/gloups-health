@@ -178,7 +178,7 @@ export function mirrorMealToHealth(meal: Meal): void {
   void pushMealToHealth(getHealthBridge(), exportOf(meal));
 }
 
-/** Everything Mioum ever wrote, for an account being erased. */
+/** Everything Gloups ever wrote, for an account being erased. */
 export async function forgetAllMealsInHealth(): Promise<void> {
   const bridge = getHealthBridge();
   if (!bridge || !(await bridge.isAvailable())) return;

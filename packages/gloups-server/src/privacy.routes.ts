@@ -12,7 +12,7 @@ const PAGE = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mioum, confidentialité</title>
+<title>Gloups, confidentialité</title>
 <style>
   :root { color-scheme: light dark; }
   body { margin: 0 auto; padding: 40px 22px 80px; max-width: 40rem;
@@ -31,10 +31,10 @@ const PAGE = `<!doctype html>
 </style>
 </head>
 <body>
-<h1>Mioum, et tes données</h1>
+<h1>Gloups, et tes données</h1>
 <p class="date">Dernière mise à jour: 5 novembre 2026</p>
 
-<p>Mioum est une application de suivi alimentaire éditée par un particulier. Elle
+<p>Gloups est une application de suivi alimentaire éditée par un particulier. Elle
 n'a ni compte, ni email, ni mot de passe: ton téléphone est identifié par un
 numéro tiré au hasard à la première ouverture.</p>
 
@@ -45,7 +45,7 @@ numéro tiré au hasard à la première ouverture.</p>
   <li>Tes repas: le texte ou la photo, les aliments reconnus, leurs quantités et
   leurs valeurs nutritionnelles.</li>
   <li>Les données de santé que tu autorises: calories dépensées, pas, poids,
-  lues dans Apple Santé pour ajuster ton objectif du jour. Mioum y écrit aussi
+  lues dans Apple Santé pour ajuster ton objectif du jour. Gloups y écrit aussi
   les calories de tes repas si tu l'acceptes.</li>
   <li>Tes conversations avec le coach, que tu peux effacer à tout moment depuis
   l'écran du coach.</li>

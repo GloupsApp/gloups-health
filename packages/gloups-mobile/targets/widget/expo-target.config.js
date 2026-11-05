@@ -2,7 +2,7 @@
 module.exports = (config) => ({
   type: 'widget',
   name: 'MioumWidget',
-  displayName: 'Mioum',
+  displayName: 'Gloups',
   bundleIdentifier: '.widget',
   deploymentTarget: '17.0',
   frameworks: ['SwiftUI', 'WidgetKit'],

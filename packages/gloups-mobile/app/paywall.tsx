@@ -32,7 +32,7 @@ const COPY: Record<Reason, { title: string; body: string; closed: string; stay: 
     stay: 'Garder ma dernière analyse',
   },
   settings: {
-    title: 'Mioum illimité',
+    title: 'Gloups illimité',
     body: 'Gratuit, 3 analyses par jour. Abonné, tout est illimité.',
     closed: "Gratuit, 3 analyses par jour. L'illimité arrive bientôt.",
     stay: 'Rester en gratuit',
@@ -100,7 +100,7 @@ export default function PaywallScreen() {
           router.back();
           return;
         }
-        setNote("L'achat est passé. Il met un moment à arriver jusqu'à Mioum\u00a0: rouvre cet écran dans une minute.");
+        setNote("L'achat est passé. Il met un moment à arriver jusqu'à Gloups\u00a0: rouvre cet écran dans une minute.");
         return;
       }
       if (outcome.status === 'cancelled') return;
@@ -129,7 +129,7 @@ export default function PaywallScreen() {
         <SheetHeader onClose={() => router.back()} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, gap: theme.space.md }}>
           <Text accessibilityRole="header" style={[theme.text.title, { textAlign: 'center', color: theme.color.ink }]}>
-            {'Mioum illimité\nest à toi'}
+            {'Gloups illimité\nest à toi'}
           </Text>
           <Text style={[theme.text.body, { textAlign: 'center', color: theme.color.inkSecondary }]}>
             {`Analyses et coach sans limite. L'abonnement se gère dans ton compte ${STORE}.`}
@@ -160,7 +160,7 @@ export default function PaywallScreen() {
 
         <View style={[group, { marginTop: theme.space.xl }]}>
           <View style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingHorizontal: theme.space.lg }}>
-            <Text style={[theme.text.bodyStrong, { flex: 1, color: theme.color.ink }]}>Mioum illimité</Text>
+            <Text style={[theme.text.bodyStrong, { flex: 1, color: theme.color.ink }]}>Gloups illimité</Text>
             {/* No price where there is nothing to buy: a button that cannot
                 charge anyone must not name a sum. */}
             {purchases === null ? (

@@ -50,7 +50,7 @@ const TROUBLE: Partial<Record<AnalysisPhase, { icon: IconName; title: string; bo
   },
   unavailable: {
     icon: 'clock',
-    title: 'Mioum est débordé',
+    title: 'Gloups est débordé',
     body: 'Réessaie dans quelques minutes. Analyse non comptée.',
   },
   queued: {

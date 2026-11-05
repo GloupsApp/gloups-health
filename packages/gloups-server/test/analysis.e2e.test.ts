@@ -100,12 +100,12 @@ describe('analysis', () => {
       .send({ text, eatenAt: '2026-09-10T19:20:00.000Z' });
 
   it('rejects invalid quota configuration before listening', async () => {
-    await startTestApi(claude, { MIOUM_FREE_ANALYSES_PER_DAY: 'invalid' }).then(
+    await startTestApi(claude, { GLOUPS_FREE_ANALYSES_PER_DAY: 'invalid' }).then(
       async (started) => {
         await started.close();
         throw new Error('API started with an invalid quota');
       },
-      (error: unknown) => expect(String(error)).toContain('MIOUM_FREE_ANALYSES_PER_DAY'),
+      (error: unknown) => expect(String(error)).toContain('GLOUPS_FREE_ANALYSES_PER_DAY'),
     );
   });
 
@@ -204,7 +204,7 @@ describe('analysis', () => {
   });
 
   it('stops the whole house at the ceiling, not at one person quota', async () => {
-    const restricted = await startTestApi(claude, { MIOUM_DAILY_ANALYSES_MAX: '1' });
+    const restricted = await startTestApi(claude, { GLOUPS_DAILY_ANALYSES_MAX: '1' });
     try {
       const signIn = await request(restricted.url)
         .post('/auth/anonymous')

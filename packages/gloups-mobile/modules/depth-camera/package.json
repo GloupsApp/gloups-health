@@ -4,6 +4,6 @@
   "description": "Plate camera that measures the scale of the frame with the LiDAR",
   "main": "index.ts",
   "license": "UNLICENSED",
-  "author": "Mioum",
+  "author": "Gloups",
   "private": true
 }

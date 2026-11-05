@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Mioum",
+    "name": "Gloups",
     "slug": "mioum",
     "scheme": "mioum",
     "version": "0.1.0",
@@ -13,10 +13,10 @@
       "bundleIdentifier": "app.gloups.health",
       "appleTeamId": "67D7J237CV",
       "infoPlist": {
-        "NSCameraUsageDescription": "Mioum utilise l'appareil photo pour estimer tes repas.",
-        "NSPhotoLibraryUsageDescription": "Mioum ouvre ta photothèque pour la photo de repas que tu choisis, et rien d'autre.",
-        "NSHealthShareUsageDescription": "Mioum lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
-        "NSHealthUpdateUsageDescription": "Mioum écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit."
+        "NSCameraUsageDescription": "Gloups utilise l'appareil photo pour estimer tes repas.",
+        "NSPhotoLibraryUsageDescription": "Gloups ouvre ta photothèque pour la photo de repas que tu choisis, et rien d'autre.",
+        "NSHealthShareUsageDescription": "Gloups lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
+        "NSHealthUpdateUsageDescription": "Gloups écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit."
       },
       "buildNumber": "2",
       "entitlements": {
@@ -51,14 +51,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Mioum utilise l'appareil photo pour estimer tes repas."
+          "cameraPermission": "Gloups utilise l'appareil photo pour estimer tes repas."
         }
       ],
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Mioum lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
-          "NSHealthUpdateUsageDescription": "Mioum écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit.",
+          "NSHealthShareUsageDescription": "Gloups lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
+          "NSHealthUpdateUsageDescription": "Gloups écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit.",
           "background": false
         }
       ],

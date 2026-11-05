@@ -197,7 +197,7 @@ export function reviewBudget(
     const wanted = Math.round(((target - current) * GAIN) / 25) * 25;
 
     // The loop obeys the same limits as the profile: a quarter of what this
-    // person spends, and the floor Mioum does not prescribe under.
+    // person spends, and the floor Gloups does not prescribe under.
     const lowest = Math.max(MIN_BUDGET_KCAL[sex], Math.round(spends * (1 - MAX_SAFE_DEFICIT_RATIO)));
     const hungryDays = evenings.filter((evening) => evening.level > 0).length;
 

@@ -113,7 +113,7 @@ async function schedule(summary: DaySummary, shopping: ShoppingItem[], date: str
       identifier: JOURNAL_ID,
       content: {
         title: 'Ta journée est vide',
-        body: 'Une photo suffit, même tard\u00a0: Mioum compte pour toi.',
+        body: 'Une photo suffit, même tard\u00a0: Gloups compte pour toi.',
         data: { href: '/camera' },
       },
       trigger: {

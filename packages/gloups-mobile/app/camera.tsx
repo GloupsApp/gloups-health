@@ -409,7 +409,7 @@ export default function CameraScreen() {
           <Icon name="camera" size={24} color={theme.color.accentText} />
         </View>
         <Text accessibilityRole="header" style={[theme.text.heading, { marginTop: theme.space.md, textAlign: 'center', color: theme.color.ink }]}>
-          Mioum a besoin de l&apos;appareil photo
+          Gloups a besoin de l&apos;appareil photo
         </Text>
         <Text style={[theme.text.body, { marginTop: theme.space.sm, textAlign: 'center', color: theme.color.inkSecondary }]}>
           C&apos;est tout le principe&nbsp;: tu photographies ton assiette, on s&apos;occupe du reste.

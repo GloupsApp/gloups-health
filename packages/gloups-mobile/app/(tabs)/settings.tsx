@@ -17,7 +17,7 @@ import { getPurchasesBridge } from '@/billing/purchases';
 import { remindersBlocked, remindersOn, setReminders } from '@/notify/reminders';
 
 const STORE = Platform.OS === 'android' ? 'Google Play' : 'App Store';
-const VERSION = `Mioum ${Constants.expoConfig?.version ?? ''} (${
+const VERSION = `Gloups ${Constants.expoConfig?.version ?? ''} (${
   Platform.OS === 'ios' ? (Constants.expoConfig?.ios?.buildNumber ?? '') : (Constants.expoConfig?.android?.versionCode ?? '')
 })`;
 
@@ -28,7 +28,7 @@ const ENTRIES: { href: '/settings/profile' | '/settings/kitchen' | '/settings/fa
   { href: '/settings/kitchen', label: 'Ta cuisine', hint: 'À table, régime, allergies, appareils', icon: 'pan', tint: 'accent' },
   { href: '/settings/favorites', label: 'Tes favoris', hint: 'Tes repas et aliments habituels', icon: 'star', tint: 'accent' },
   { href: '/settings/offline', label: 'Scanner sans réseau', hint: 'Le catalogue français sur ton téléphone', icon: 'download', tint: 'inkSecondary' },
-  { href: '/settings/health', label: 'Montre et balance', hint: 'Ce que Mioum lit et écrit dans Santé', icon: 'heart', tint: 'accent' },
+  { href: '/settings/health', label: 'Montre et balance', hint: 'Ce que Gloups lit et écrit dans Santé', icon: 'heart', tint: 'accent' },
 ];
 
 /** Everything that is not the journal: the profile, the subscription, what Santé reads. */
@@ -51,7 +51,7 @@ export default function SettingsScreen() {
     if (next && !on && (await remindersBlocked())) {
       Alert.alert(
         'Notifications coupées',
-        'Ton téléphone bloque les notifications de Mioum. Tu peux les rouvrir dans ses réglages.',
+        'Ton téléphone bloque les notifications de Gloups. Tu peux les rouvrir dans ses réglages.',
         [
           { text: 'Plus tard', style: 'cancel' },
           { text: 'Ouvrir les réglages', onPress: () => void Linking.openSettings() },
@@ -75,7 +75,7 @@ export default function SettingsScreen() {
   const exportData = async () => {
     setBusy('export');
     try {
-      const uri = `${FileSystem.cacheDirectory}mioum-${todayKey()}.json`;
+      const uri = `${FileSystem.cacheDirectory}gloups-${todayKey()}.json`;
       await FileSystem.writeAsStringAsync(uri, await apiText('/me/export'));
       await Share.share({ url: uri });
     } catch {

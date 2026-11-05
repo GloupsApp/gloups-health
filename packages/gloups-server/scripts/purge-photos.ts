@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 const apply = process.argv.includes('--apply');
 
 async function main(db: Database): Promise<void> {
-  const root = resolve(process.env.MIOUM_PHOTO_DIR ?? '.photos');
+  const root = resolve(process.env.GLOUPS_PHOTO_DIR ?? '.photos');
 
   const users = new Set(
     (await Effect.runPromise(db.query.user.findMany({ columns: { id: true } }))).map((user) => user.id),

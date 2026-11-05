@@ -44,11 +44,11 @@ export interface HealthBridge {
   /** Calls back whenever new movement lands in the store; returns the unsubscribe. */
   watchActivity: (onChange: () => void) => () => void;
   writeMeal: (meal: MealExport) => Promise<void>;
-  /** A weigh-in typed in Mioum, at the very instant the server keeps for it. */
+  /** A weigh-in typed in Gloups, at the very instant the server keeps for it. */
   writeWeight: (reading: WeightReading) => Promise<void>;
   /** Removes whatever this meal wrote, when the meal itself is gone. */
   forgetMeal: (mealId: string) => Promise<void>;
-  /** Removes every meal Mioum ever wrote, for an account being erased. */
+  /** Removes every meal Gloups ever wrote, for an account being erased. */
   forgetAllMeals: () => Promise<void>;
 }
 
