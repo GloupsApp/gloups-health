@@ -1,20 +1,13 @@
 import { timingSafeEqual } from 'node:crypto';
-import { Effect, Redacted } from 'effect';
-import { z } from 'zod';
+import { Effect, Layer, Redacted } from 'effect';
+import { HttpServerRequest } from 'effect/http';
+import { HttpApiBuilder } from 'effect/http-api';
 import type { BillingConfig } from '../../config';
-import { BadRequestException, UnauthorizedException } from '../../http/errors';
-import type { RouteRegistrar } from '../../http/router';
+import { GloupsApi } from '../../http/api';
+import { UnauthorizedException } from '../../http/errors';
+import { ok } from '../../http/request';
 import type { Billing } from '../application/billing';
-
-/** The slice of the RevenueCat webhook that decides whether someone is paying. */
-const eventSchema = z.object({
-  event: z.object({
-    type: z.string(),
-    app_user_id: z.string().min(1),
-    product_id: z.string().optional(),
-    expiration_at_ms: z.number().optional().nullable(),
-  }),
-});
+import { SignedWebhook } from './billing.api';
 
 function assertAuthentic(config: BillingConfig, authorization: string | undefined) {
   return Effect.gen(function* () {
@@ -38,30 +31,21 @@ function assertAuthentic(config: BillingConfig, authorization: string | undefine
   });
 }
 
-export function registerBillingRoutes(
-  routes: RouteRegistrar,
-  billing: Billing['Service'],
-  config: BillingConfig,
-): void {
-  routes.public(
-    'POST',
-    '/billing/webhook',
-    ({ headers, body }) =>
-      Effect.gen(function* () {
-        // Checked before the body is read: a stranger learns nothing from its shape.
-        yield* assertAuthentic(config, headers.authorization);
+export function signedWebhookLayer(config: BillingConfig) {
+  return Layer.succeed(SignedWebhook)((handle) =>
+    HttpServerRequest.HttpServerRequest.use((request) =>
+      assertAuthentic(config, request.headers.authorization).pipe(Effect.andThen(handle)),
+    ),
+  );
+}
 
-        const parsed = eventSchema.safeParse(body);
-        if (!parsed.success) return yield* Effect.fail(new BadRequestException('invalid_body'));
-
-        const { type, app_user_id, product_id, expiration_at_ms } = parsed.data.event;
-        return yield* billing.handle({
-          type,
-          userId: app_user_id,
-          productId: product_id,
-          expiresAtMs: expiration_at_ms,
-        });
-      }),
-    { body: true, status: 200 },
+export function billingRoutes(billing: Billing['Service']) {
+  return HttpApiBuilder.group(GloupsApi, 'billing', (handlers) =>
+    handlers.handle('webhook', ({ payload }) => {
+      const { type, app_user_id, product_id, expiration_at_ms } = payload.event;
+      return billing
+        .handle({ type, userId: app_user_id, productId: product_id, expiresAtMs: expiration_at_ms })
+        .pipe(ok);
+    }),
   );
 }

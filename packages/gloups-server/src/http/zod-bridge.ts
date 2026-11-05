@@ -3,10 +3,10 @@ import type { z } from 'zod';
 
 /** Lets a shared contract, still written in Zod, sit inside an endpoint's schema. */
 export function fromZod<Output>(schema: z.ZodType<Output>) {
-  return Schema.Unknown.pipe(
+  return Schema.Any.pipe(
     Schema.decodeTo(
       Schema.declare((_value: unknown): _value is Output => true),
-      SchemaTransformation.transformEffect<Output, unknown>({
+      SchemaTransformation.transformEffect<Output, any>({
         decode: (input) => {
           const parsed = schema.safeParse(input);
           return parsed.success

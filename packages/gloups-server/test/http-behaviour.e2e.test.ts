@@ -77,6 +77,24 @@ describe('HTTP behaviour', () => {
     expect(await response.json()).toEqual(badRequest);
   });
 
+  it('refuses null where a field may only be left out', async () => {
+    const response = await send('/favorites', {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ mealId: 'gone', itemId: null }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual(badRequest);
+  });
+
+  it('lets a repeat go without a body, or with one it cannot read', async () => {
+    for (const init of [{}, { headers: json, body: '{"requestId":"short"}' }]) {
+      const response = await send('/meals/gone/repeat', { method: 'POST', ...init });
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ message: 'meal_not_found' });
+    }
+  });
+
   it('treats a body that is not JSON as missing', async () => {
     const response = await send('/favorites', {
       method: 'POST',
@@ -217,5 +235,38 @@ describe('HTTP behaviour', () => {
   it('counts each route on its own', async () => {
     const response = await send('/favorites');
     expect(response.status).toBe(200);
+  });
+});
+
+describe('the billing webhook', () => {
+  let api: TestApi;
+
+  beforeAll(async () => {
+    api = await startTestApi(undefined, { REVENUECAT_WEBHOOK_SECRET: 'synthetic-webhook-secret' });
+  });
+
+  afterAll(() => api.close());
+
+  function post(authorization: string | undefined, body: string) {
+    return fetch(`${api.url}/billing/webhook`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(authorization === undefined ? {} : { authorization }),
+      },
+      body,
+    });
+  }
+
+  it('tells a stranger nothing about the shape of the body', async () => {
+    const response = await post('wrong', '{}');
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ message: 'invalid_signature' });
+  });
+
+  it('reads the shape once the signature holds', async () => {
+    const response = await post('synthetic-webhook-secret', '{}');
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ message: 'invalid_body' });
   });
 });

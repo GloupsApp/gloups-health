@@ -50,6 +50,18 @@ typed decisions rather than meal estimates, so it adds to DeepSeek and does not
 replace it. TypeSafe labels images and Box as not production-ready, so check their
 status first.
 
+## Add a route
+
+Each context declares its endpoints in `http/*.api.ts` and implements them in
+`http/*.routes.ts`. [`src/http/api.ts`](src/http/api.ts) lists the groups, and
+[`src/http/routes.ts`](src/http/routes.ts) provides their handlers.
+
+Mark every endpoint `Authenticated` or `Public`. Use `Schema.optionalKey` for an
+optional field: `Schema.optional` also accepts `null`, because the JSON codec
+reads `null` as absent. [`src/http/middleware.ts`](src/http/middleware.ts) keeps
+the order the app relies on: the body is read first, then the token, the rate
+limit and the payload's shape.
+
 ## Find Effect source and examples
 
 Use the API's existing code for Gloups conventions. Start with

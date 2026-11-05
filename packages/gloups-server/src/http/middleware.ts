@@ -4,12 +4,12 @@ import { type HttpApiEndpoint, HttpApiMiddleware } from 'effect/http-api';
 import { EventProducerScope } from '../ai/sse';
 import type { Authenticator } from '../account/http/auth.routes';
 import { UserId } from '../shared/domain/user-id';
-import { HttpException, UnauthorizedException } from './errors';
+import { UnauthorizedException } from './errors';
 import { type RateLimiter, type Throttle, clientIp } from './rate-limit';
 import { failureResponse, parseBody } from './request';
 
 /** Any failure a handler may raise. `Ingress` renders them, so this schema never encodes. */
-const HttpFailure = Schema.declare((value: unknown): value is HttpException => value instanceof HttpException);
+export const HttpFailure = Schema.declare((value: unknown): value is Error => value instanceof Error);
 
 export class CurrentUser extends Context.Service<CurrentUser, UserId>()('gloups/CurrentUser') {}
 

@@ -1,69 +1,18 @@
-import { Effect } from 'effect';
-import { BadRequestException, NotFoundException } from '../../http/errors';
 import { randomBytes } from 'node:crypto';
 import { rename, rm, stat } from 'node:fs/promises';
-import { streamFile } from '../../http/files';
+import { Effect } from 'effect';
+import { HttpApiBuilder } from 'effect/http-api';
 import sharp from 'sharp';
-import { z } from 'zod';
-import { favoriteLineSchema, mealTypeSchema } from '@gloups/contracts';
-import type { MealsService } from './meals';
+import { GloupsApi } from '../../http/api';
+import { BadRequestException, NotFoundException } from '../../http/errors';
+import { streamFile } from '../../http/files';
+import { CurrentUser } from '../../http/middleware';
+import { created, ok } from '../../http/request';
 import type { PhotoStorageService } from '../infrastructure/analysis/photo-storage.service';
 import { THUMBNAIL_WIDTHS } from '../infrastructure/analysis/photo-storage.service';
-import type { RouteRegistrar } from '../../http/router';
+import type { MealsService } from './meals';
 
-const correctSchema = z.object({ text: z.string().min(2).max(300) });
-
-const swapSchema = z.object({ name: z.string().min(1).max(80) });
-
-const resizeSchema = z.object({
-  quantity: z.number().positive().max(10000),
-  /** Given to say the same portion in other words, not to change it. */
-  unit: z.string().min(1).max(24).optional(),
-});
-
-const requestIdSchema = z.string().min(8).max(64).optional();
-
-const repeatSchema = z
-  .object({ requestId: requestIdSchema, mealType: mealTypeSchema.optional() })
-  .optional();
-
-const createSchema = z.object({
-  requestId: requestIdSchema,
-  title: z.string().min(1).max(80).optional(),
-  eatenAt: z.coerce.date().optional(),
-  mealType: mealTypeSchema.optional(),
-  items: z.array(favoriteLineSchema).min(1).max(20),
-});
-
-const splitSchema = z.object({ itemIds: z.array(z.string().min(1)).min(1).max(20) });
-
-const scaleSchema = z.object({ size: z.enum(['smaller', 'asIs', 'larger']) });
-
-const cookingSchema = z.object({ fat: z.boolean() });
-
-const eatenSchema = z.object({ share: z.enum(['all', 'quarterLeft', 'halfLeft', 'mostLeft']) });
-
-const addItemsSchema = z.union([
-  z.object({ text: z.string().min(2).max(200) }),
-  z.object({ items: z.array(favoriteLineSchema).min(1).max(10) }),
-]);
-
-const patchSchema = z
-  .object({
-    mealType: mealTypeSchema.optional(),
-    title: z.string().min(1).max(80).optional(),
-    eatenAt: z.coerce.date().optional(),
-  })
-  .refine(
-    (patch) => patch.mealType !== undefined || patch.title !== undefined || patch.eatenAt !== undefined,
-    { message: 'empty_patch' },
-  );
-
-export function registerMealsRoutes(
-  routes: RouteRegistrar,
-  meals: MealsService,
-  photos: PhotoStorageService,
-): void {
+export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
   const send = Effect.fn('sendMealPhoto')(function* (
     userId: string,
     mealId: string,
@@ -108,191 +57,65 @@ export function registerMealsRoutes(
     });
   });
 
-  routes.authenticated('GET', '/meals/frequent', ({ userId }) => {
-    return meals.frequent(userId);
-  });
-
-  routes.authenticated(
-    'POST',
-    '/meals',
-    ({ userId, body }) => {
-      const parsed = createSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.create(userId, parsed.data);
-    },
-    { body: true },
-  );
-
-  routes.authenticated(
-    'POST',
-    '/meals/:id/repeat',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const parsed = repeatSchema.safeParse(body);
-      return meals.repeat(
-        userId,
-        id,
-        new Date(),
-        parsed.success ? parsed.data?.requestId : undefined,
-        parsed.success ? parsed.data?.mealType : undefined,
-      );
-    },
-    { body: true },
-  );
-
-  /**
-   * Streamed from disk rather than inlined in the meal: a journal of ten meals
-   * would otherwise carry ten images in one JSON payload.
-   */
-  /** The first photo, which is the one a thumbnail asks for. */
-  routes.authenticated('GET', '/meals/:id/photo', ({ userId, param, query: searchParam }) => {
-    const id = param('id');
-    const width = searchParam('w');
-    return send(userId, id, undefined, width);
-  });
-
-  /** One photo of an occasion noted in several goes. */
-  routes.authenticated('GET', '/meals/:id/photos/:photoId', ({ userId, param, query: searchParam }) => {
-    const id = param('id');
-    const photoId = param('photoId');
-    const width = searchParam('w');
-    return send(userId, id, photoId, width);
-  });
-
-  routes.authenticated('GET', '/meals/:id', ({ userId, param }) => {
-    const id = param('id');
-    return meals.get(userId, id);
-  });
-
-  routes.authenticated(
-    'PATCH',
-    '/meals/:id',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const parsed = patchSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.update(userId, id, parsed.data);
-    },
-    { body: true },
-  );
-
-  routes.authenticated(
-    'DELETE',
-    '/meals/:id',
-    ({ userId, param }) => {
-      const id = param('id');
-      return meals.remove(userId, id);
-    },
-    { status: 204 },
-  );
-
-  routes.authenticated(
-    'POST',
-    '/meals/:id/items/:itemId/swap',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const itemId = param('itemId');
-      const parsed = swapSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.swapItem(userId, id, itemId, parsed.data.name);
-    },
-    { body: true },
-  );
-
-  routes.authenticated('POST', '/meals/:id/items/:itemId/confirm', ({ userId, param }) => {
-    const id = param('id');
-    const itemId = param('itemId');
-    return meals.confirmItem(userId, id, itemId);
-  });
-
-  routes.authenticated(
-    'PATCH',
-    '/meals/:id/items/:itemId',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const itemId = param('itemId');
-      const parsed = resizeSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.resize(userId, id, itemId, parsed.data.quantity, parsed.data.unit);
-    },
-    { body: true },
-  );
-
-  routes.authenticated(
-    'POST',
-    '/meals/:id/items',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const parsed = addItemsSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.addItems(userId, id, parsed.data);
-    },
-    { body: true },
-  );
-
-  routes.authenticated('DELETE', '/meals/:id/items/:itemId', ({ userId, param }) => {
-    const id = param('id');
-    const itemId = param('itemId');
-    return meals.removeItem(userId, id, itemId);
-  });
-
-  routes.authenticated(
-    'POST',
-    '/meals/:id/scale',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const parsed = scaleSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.rescale(userId, id, parsed.data.size);
-    },
-    { body: true },
-  );
-
-  routes.authenticated(
-    'POST',
-    '/meals/:id/cooking',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const parsed = cookingSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.confirmCooking(userId, id, parsed.data.fat);
-    },
-    { body: true },
-  );
-
-  routes.authenticated(
-    'POST',
-    '/meals/:id/eaten',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const parsed = eatenSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.setEatenShare(userId, id, parsed.data.share);
-    },
-    { body: true },
-  );
-
-  routes.authenticated(
-    'POST',
-    '/meals/:id/split',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const parsed = splitSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.split(userId, id, parsed.data.itemIds);
-    },
-    { body: true },
-  );
-
-  routes.authenticated(
-    'POST',
-    '/meals/:id/correct',
-    ({ userId, param, body }) => {
-      const id = param('id');
-      const parsed = correctSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return meals.correct(userId, id, parsed.data.text);
-    },
-    { body: true },
+  return HttpApiBuilder.group(GloupsApi, 'meals', (handlers) =>
+    handlers
+      .handle('frequent', () => CurrentUser.use((userId) => meals.frequent(userId)).pipe(ok))
+      .handle('create', ({ payload }) => CurrentUser.use((userId) => meals.create(userId, payload)).pipe(created))
+      .handle('repeat', ({ params, payload }) =>
+        CurrentUser.use((userId) =>
+          meals.repeat(userId, params.id, new Date(), payload?.requestId, payload?.mealType),
+        ).pipe(created),
+      )
+      /**
+       * Streamed from disk rather than inlined in the meal: a journal of ten meals
+       * would otherwise carry ten images in one JSON payload. This is the first
+       * photo, which is the one a thumbnail asks for.
+       */
+      .handle('photo', ({ params, query }) =>
+        CurrentUser.use((userId) => send(userId, params.id, undefined, query.w)),
+      )
+      /** One photo of an occasion noted in several goes. */
+      .handle('onePhoto', ({ params, query }) =>
+        CurrentUser.use((userId) => send(userId, params.id, params.photoId, query.w)),
+      )
+      .handle('get', ({ params }) => CurrentUser.use((userId) => meals.get(userId, params.id)).pipe(ok))
+      .handle('update', ({ params, payload }) =>
+        CurrentUser.use((userId) => meals.update(userId, params.id, payload)).pipe(ok),
+      )
+      .handle('remove', ({ params }) =>
+        CurrentUser.use((userId) => meals.remove(userId, params.id)).pipe(Effect.asVoid),
+      )
+      .handle('swap', ({ params, payload }) =>
+        CurrentUser.use((userId) => meals.swapItem(userId, params.id, params.itemId, payload.name)).pipe(created),
+      )
+      .handle('confirm', ({ params }) =>
+        CurrentUser.use((userId) => meals.confirmItem(userId, params.id, params.itemId)).pipe(created),
+      )
+      .handle('resize', ({ params, payload }) =>
+        CurrentUser.use((userId) =>
+          meals.resize(userId, params.id, params.itemId, payload.quantity, payload.unit),
+        ).pipe(ok),
+      )
+      .handle('addItems', ({ params, payload }) =>
+        CurrentUser.use((userId) => meals.addItems(userId, params.id, payload)).pipe(created),
+      )
+      .handle('removeItem', ({ params }) =>
+        CurrentUser.use((userId) => meals.removeItem(userId, params.id, params.itemId)).pipe(ok),
+      )
+      .handle('scale', ({ params, payload }) =>
+        CurrentUser.use((userId) => meals.rescale(userId, params.id, payload.size)).pipe(created),
+      )
+      .handle('cooking', ({ params, payload }) =>
+        CurrentUser.use((userId) => meals.confirmCooking(userId, params.id, payload.fat)).pipe(created),
+      )
+      .handle('eaten', ({ params, payload }) =>
+        CurrentUser.use((userId) => meals.setEatenShare(userId, params.id, payload.share)).pipe(created),
+      )
+      .handle('split', ({ params, payload }) =>
+        CurrentUser.use((userId) => meals.split(userId, params.id, payload.itemIds)).pipe(created),
+      )
+      .handle('correct', ({ params, payload }) =>
+        CurrentUser.use((userId) => meals.correct(userId, params.id, payload.text)).pipe(created),
+      ),
   );
 }

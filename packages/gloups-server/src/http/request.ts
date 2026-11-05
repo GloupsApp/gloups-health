@@ -70,12 +70,6 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
   );
 }
 
-export function toResponse(value: unknown, status: number) {
-  if (HttpServerResponse.isHttpServerResponse(value)) return Effect.succeed(value);
-  if (status === 204 || value === undefined) return Effect.succeed(HttpServerResponse.empty({ status }));
-  return HttpServerResponse.json(value, { status });
-}
-
 /** What an endpoint answers while its schema does not yet describe the response. */
 export function respond(value: unknown, status = 200) {
   return value === undefined
@@ -83,18 +77,17 @@ export function respond(value: unknown, status = 200) {
     : HttpServerResponse.jsonUnsafe(value, { status });
 }
 
-const decodeFailure = {
-  Headers: 'invalid_body',
-  Params: 'invalid_parameter',
-  Payload: 'invalid_body',
-  Query: 'invalid_query',
-} as const;
+/** 200 with the value as JSON. */
+export const ok = Effect.map((value: unknown) => respond(value));
+
+/** 201 with the value as JSON. */
+export const created = Effect.map((value: unknown) => respond(value, 201));
 
 function httpFailure(error: unknown): HttpException | undefined {
   if (error instanceof HttpException) return error;
   if (!HttpApiError.HttpApiSchemaError.is(error)) return undefined;
   if (error.kind === 'Body' || error.kind === 'ResponseHeaders') return undefined;
-  return new BadRequestException(decodeFailure[error.kind]);
+  return new BadRequestException('invalid_body');
 }
 
 /** Every failure leaves here, so the app reads one shape of error whatever the route. */

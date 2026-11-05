@@ -1,8 +1,9 @@
 import { Effect } from 'effect';
-import { BadRequestException, ConflictException, UnauthorizedException } from '../../http/errors';
-import { z } from 'zod';
-import { recoverSchema } from '@gloups/contracts';
-import type { RouteRegistrar } from '../../http/router';
+import { HttpApiBuilder } from 'effect/http-api';
+import { GloupsApi } from '../../http/api';
+import { ConflictException, UnauthorizedException } from '../../http/errors';
+import { CurrentUser } from '../../http/middleware';
+import { created } from '../../http/request';
 import type { Auth } from '../application/auth';
 import type {
   AccountGone,
@@ -11,12 +12,6 @@ import type {
   InvalidRecoveryCode,
   InvalidRefreshToken,
 } from '../domain/errors';
-
-const anonymousSchema = z.object({
-  installationId: z.string().min(8).max(128),
-});
-
-const refreshSchema = z.object({ refreshToken: z.string().min(16) });
 
 type AuthFailure =
   | AccountGone
@@ -55,50 +50,23 @@ export function authenticator(auth: Auth['Service']) {
 
 export type Authenticator = ReturnType<typeof authenticator>;
 
-export function registerAuthRoutes(routes: RouteRegistrar, auth: Auth['Service']): void {
-  routes.public(
-    'POST',
-    '/auth/anonymous',
-    ({ body }) => {
-      const parsed = anonymousSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return auth.signInAnonymously(parsed.data.installationId);
-    },
-    { body: true, throttle: { short: { ttl: 60_000, limit: 5 } } },
-  );
-
-  /** Unauthenticated and guessable in principle, so held far tighter than sign-in. */
-  routes.public(
-    'POST',
-    '/auth/recover',
-    ({ body }) => {
-      const parsed = recoverSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return auth.recover(parsed.data.code, parsed.data.installationId).pipe(Effect.mapError(httpFailure));
-    },
-    {
-      body: true,
-      throttle: {
-        short: { ttl: 60_000, limit: 5 },
-        long: { ttl: 3_600_000, limit: 20 },
-      },
-    },
-  );
-
-  routes.public(
-    'POST',
-    '/auth/refresh',
-    ({ body }) => {
-      const parsed = refreshSchema.safeParse(body);
-      if (!parsed.success) return Effect.fail(new BadRequestException('invalid_body'));
-      return auth.rotate(parsed.data.refreshToken).pipe(Effect.mapError(httpFailure));
-    },
-    { body: true },
-  );
-
-  routes.authenticated('POST', '/me/recovery-code', ({ userId }) =>
-    Effect.gen(function* () {
-      return { code: yield* auth.createRecoveryCode(userId).pipe(Effect.mapError(httpFailure)) };
-    }),
+export function authRoutes(auth: Auth['Service']) {
+  return HttpApiBuilder.group(GloupsApi, 'auth', (handlers) =>
+    handlers
+      .handle('anonymous', ({ payload }) => auth.signInAnonymously(payload.installationId).pipe(created))
+      .handle('recover', ({ payload }) =>
+        auth.recover(payload.code, payload.installationId).pipe(Effect.mapError(httpFailure), created),
+      )
+      .handle('refresh', ({ payload }) =>
+        auth.rotate(payload.refreshToken).pipe(Effect.mapError(httpFailure), created),
+      )
+      .handle('recoveryCode', () =>
+        CurrentUser.use((userId) =>
+          auth.createRecoveryCode(userId).pipe(
+            Effect.mapError(httpFailure),
+            Effect.map((code) => ({ code })),
+          ),
+        ).pipe(created),
+      ),
   );
 }
