@@ -1,6 +1,6 @@
 import type { BatchMoment, Kitchen } from '@mioum/contracts';
 import type { BatchMomentTarget } from '../domain/batch';
-import { describeKitchen } from '../../profile/kitchen';
+import { describeKitchen } from '../../account/domain/kitchen';
 
 /**
  * Kept byte-stable so it sits in front of the prompt cache breakpoint. Anything

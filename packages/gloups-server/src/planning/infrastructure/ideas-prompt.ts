@@ -1,5 +1,5 @@
 import type { Kitchen, MealType } from '@mioum/contracts';
-import { describeKitchen } from '../../profile/kitchen';
+import { describeKitchen } from '../../account/domain/kitchen';
 
 const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' });
 

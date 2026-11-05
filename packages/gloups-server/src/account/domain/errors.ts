@@ -40,3 +40,9 @@ export class InstallationInUse extends Schema.TaggedError<
   InstallationInUse,
   { readonly brand: unique symbol }
 >()('InstallationInUse', {}) {}
+
+/** A goal the app will not compute a deficit for. */
+export class GoalRefused extends Schema.TaggedError<GoalRefused, { readonly brand: unique symbol }>()(
+  'GoalRefused',
+  { reason: Schema.Literals(['underweight', 'expecting']) },
+) {}

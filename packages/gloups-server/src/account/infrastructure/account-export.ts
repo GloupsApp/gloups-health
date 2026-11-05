@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { Effect } from 'effect';
-import type { Database } from '../db/database';
-import { activityDay, coachMessage, favorite, plannedMeal, profile, user, weightEntry } from '../db/schema';
-import { UnauthorizedException } from '../http/errors';
-import { kitchenColumns } from './kitchen';
+import type { Database } from '../../db/database';
+import { activityDay, coachMessage, favorite, plannedMeal, profile, user, weightEntry } from '../../db/schema';
+import { UnauthorizedException } from '../../http/errors';
+import { kitchenColumns } from './kitchen-reader';
 
 /** Exports the fields a person can take with them from a single database snapshot. */
 export function readExport(db: Database, userId: string) {

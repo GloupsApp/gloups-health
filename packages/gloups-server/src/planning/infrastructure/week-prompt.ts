@@ -1,5 +1,5 @@
 import type { Kitchen, MealType } from '@mioum/contracts';
-import { describeKitchen } from '../../profile/kitchen';
+import { describeKitchen } from '../../account/domain/kitchen';
 import type { SlotTarget } from '../domain/slot-target';
 
 const MOMENT: Record<MealType, string> = {

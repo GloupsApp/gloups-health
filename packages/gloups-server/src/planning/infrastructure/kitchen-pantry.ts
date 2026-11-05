@@ -1,6 +1,6 @@
 import { Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
-import { readKitchen } from '../../profile/kitchen';
+import { readKitchen } from '../../account/infrastructure/kitchen-reader';
 import type { UserId } from '../../shared/domain/user-id';
 import { Pantry } from '../application/pantry';
 
