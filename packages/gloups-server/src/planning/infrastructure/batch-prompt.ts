@@ -1,5 +1,6 @@
 import type { BatchMoment, Kitchen } from '@mioum/contracts';
-import { describeKitchen } from '../profile/kitchen';
+import type { BatchMomentTarget } from '../domain/batch';
+import { describeKitchen } from '../../profile/kitchen';
 
 /**
  * Kept byte-stable so it sits in front of the prompt cache breakpoint. Anything
@@ -42,18 +43,6 @@ const MOMENT_NAME: Record<BatchMoment, string> = {
   dinner: 'Dîners (dinner)',
   snack: 'Desserts (snack)',
 };
-
-export interface BatchMomentTarget {
-  mealType: BatchMoment;
-  boxes: number;
-  fridgeBoxes: number;
-  dishes: number;
-  kcalPerBox: number;
-  proteinPerBox: number;
-  carbPerBox: number;
-  fatPerBox: number;
-  fiberPerBox: number;
-}
 
 export function buildBatchMessage(input: {
   cookDate: string;
