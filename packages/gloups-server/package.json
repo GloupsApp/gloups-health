@@ -42,8 +42,8 @@
     "@types/node": "^24.0.0",
     "dotenv": "^17.4.2",
     "drizzle-kit": "1.0.0-rc.5",
-    "oxlint": "1.89.0",
-    "oxlint-tsgolint": "7.0.2004",
+    "oxlint": "1.90.0",
+    "oxlint-tsgolint": "7.0.2005",
     "typescript": "7.0.2"
   },
   "type": "module"
