@@ -1,0 +1,34 @@
+---
+import type { ProductChapter } from "../data/landing";
+
+interface Props {
+  chapter: ProductChapter;
+  detailed?: boolean;
+}
+
+const { chapter, detailed = false } = Astro.props;
+---
+
+<div class="sample-card" data-scene={chapter.id} aria-hidden="true">
+  <div class="sample-heading">
+    <img src="/media/gloup.svg" width="18" height="17" alt="" />
+    <span>{chapter.label}</span>
+    <span class="sample-badge">Example</span>
+  </div>
+  {detailed ? (
+    <ul class="sample-rows">
+      {chapter.rows.map((row) => (
+        <li class="sample-row">
+          <span>{row.label}</span>
+          <b>{row.value}</b>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <div class="sample-entry">
+      <span class="sample-status">✓</span>
+      <span>{chapter.sample}</span>
+      <small>{chapter.detail}</small>
+    </div>
+  )}
+</div>

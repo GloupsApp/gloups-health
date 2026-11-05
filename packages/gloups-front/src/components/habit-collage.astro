@@ -1,0 +1,40 @@
+---
+import type { ProductChapters } from "../data/landing";
+import SampleCard from "./sample-card.astro";
+
+interface Props {
+  chapters: ProductChapters;
+}
+
+const { chapters } = Astro.props;
+---
+
+<section class="pause-section" aria-labelledby="pause-title">
+  <div class="pause-composition">
+    <div class="collage-piece collage-meadow" aria-hidden="true">
+      <img src="/media/meadow.jpg" width="1800" height="2700" alt="" loading="lazy" />
+    </div>
+    <div class="collage-piece collage-water" aria-hidden="true">
+      <img src="/media/water.jpg" width="1600" height="1067" alt="" loading="lazy" />
+    </div>
+    <div class="collage-piece collage-meal" aria-hidden="true">
+      <img src="/media/salad.jpg" width="1300" height="867" alt="" loading="lazy" />
+    </div>
+    {chapters.map((chapter) => (
+      <div class="collage-note" data-scene={chapter.id}>
+        <SampleCard chapter={chapter} detailed />
+      </div>
+    ))}
+    <div class="pause-copy">
+      <div class="pause-stat" aria-hidden="true">
+        <strong data-habit-count>{chapters.length}</strong>
+        <p class="display-type">ways to check in<br />with yourself</p>
+      </div>
+      <h2 id="pause-title">
+        Life’s a little messy.
+        <br />
+        Your habits can feel simple.
+      </h2>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,63 @@
+# Gloups landing page
+
+A static Astro site for the public Gloups landing page. Blume stays reserved
+for documentation; this package doesn't use it.
+
+```sh
+nx run gloups-front:dev
+nx run gloups-front:typecheck
+nx run gloups-front:build
+```
+
+## Layout
+
+- [`src/pages/index.astro`](src/pages/index.astro) holds the document shell.
+- `src/components/` holds one component per section.
+- [`src/data/landing.ts`](src/data/landing.ts) holds product chapters and FAQ copy.
+- [`src/scripts/motion.ts`](src/scripts/motion.ts) holds the GSAP scroll animation and Lenis.
+- [`src/scripts/nav.ts`](src/scripts/nav.ts) drives the navbar and mobile menu.
+- [`src/scripts/logo.ts`](src/scripts/logo.ts) brings the navbar mark to life.
+- [`src/scripts/landing.ts`](src/scripts/landing.ts) drives the FAQ and the email form.
+- `public/media/` holds static assets. Record sources in the
+  [media credits](public/media/SOURCES.md).
+
+## Colors
+
+[`src/data/theme.ts`](src/data/theme.ts) turns the `@gloups/ui/tokens` palette
+into CSS variables. Keep literal colors out of
+[`landing.css`](src/styles/landing.css). Use a variable, or `color-mix()` for
+tints and transparency.
+
+## Links
+
+[`src/data/links.ts`](src/data/links.ts) holds the nav destinations. Docs, iOS,
+and Android point at the page until the real URLs exist.
+
+## Glass
+
+`--glass-filter`, `--glass-tint`, and `--glass-edge` in `landing.css` come from
+fitting CSS to pixels of a native glass material rendered on a device simulator,
+over the hero poster and a warm photo. The platform publishes no values, so
+re-measure against a native render rather than tuning by eye. Keep dark text on
+this material: it stays bright over any backdrop.
+
+The fit covers the resting material only. It leaves out edge refraction, adaptive
+tint, and motion highlights.
+
+## Motion
+
+The navbar mark is a small creature: "gloups" is the sound of a gulp, so it spits
+out its name on load and swallows it when the nav collapses. `logo.ts` rebuilds
+the path every frame from a `Creature` state, so tween that state rather than the
+SVG.
+
+GSAP ScrollTrigger scrubs the CSS variables that pinned sections read, so the
+choreography stays in `landing.css`. Add `data-split` for a masked line reveal
+and `data-reveal` for a fade-up.
+
+Every motion path needs a `prefers-reduced-motion` fallback. Register animation
+inside `gsap.matchMedia()` so it reverts with the preference. Update selectors in
+`motion.ts` and `landing.css` together. Use `--ease` for new transitions.
+
+The FAQ animates through `.is-expanded` rather than `open`, because WebKit
+hides `<details>` content as soon as `open` is removed.

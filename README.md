@@ -8,7 +8,7 @@ Gloups is a wellness companion for iOS and Android.
 | `gloups-mobile` | Expo mobile app imported from Mioum              |
 | `gloups-e2e`    | Acceptance test placeholder                      |
 | `gloups-docker` | Local development Docker services                |
-| `gloups-front`  | Web frontend placeholder                         |
+| `gloups-front`  | Astro landing page                               |
 | `gloups-cli`    | CLI placeholder                                  |
 | `gloups-shared` | Imported HTTP contracts and shared configuration |
 | `gloups-ui`     | Shared Expo UI components and theme              |
