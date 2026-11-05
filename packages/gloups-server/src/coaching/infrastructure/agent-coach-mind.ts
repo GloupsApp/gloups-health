@@ -1,16 +1,13 @@
-import { Effect } from 'effect';
-import { eq } from 'drizzle-orm';
-import * as tables from '../db/schema';
-import { requireRow } from '../db/rows';
-import { NotFoundException } from '../http/errors';
-import { Logger } from '../logger';
-import type { Database } from '../db/database';
-import { defineAgentTool, type Agent, type AgentConversationEvent } from '../ai/agent.service';
-import { QuotaExhaustedException, QuotaService, type QuotaState } from '../account/http/quota';
-import type { AnalysisService } from '../logging/http/analysis.routes';
-import type { ProgressReports } from '../progress/application/progress-reports';
-import { UserId } from '../shared/domain/user-id';
-import type { Days } from '../logging/application/days';
+import { Effect, Layer } from 'effect';
+import * as tables from '../../db/schema';
+import { NotFoundException } from '../../http/errors';
+import { Database } from '../../db/database';
+import { defineAgentTool, type Agent } from '../../ai/agent.service';
+import { QuotaExhaustedException, type QuotaService } from '../../account/http/quota';
+import type { AnalysisService } from '../../logging/http/analysis.routes';
+import type { ProgressReports } from '../../progress/application/progress-reports';
+import { UserId } from '../../shared/domain/user-id';
+import type { Days } from '../../logging/application/days';
 import {
   averageBy,
   eatenAt,
@@ -22,27 +19,34 @@ import {
   replyOf,
   threadWindow,
   type CoachMeal,
-} from '../coaching/domain/coach';
-import { COACH_SYSTEM_PROMPT, buildCoachContext } from '../coaching/infrastructure/coach-prompt';
-import type { MealsService } from '../logging/http/meals';
-import { personalContext } from '../logging/infrastructure/analysis/context';
-import { describeKitchen } from '../account/domain/kitchen';
-import { readKitchen } from '../account/infrastructure/kitchen-reader';
+} from '../domain/coach';
+import { COACH_SYSTEM_PROMPT, buildCoachContext } from './coach-prompt';
+import type { MealsService } from '../../logging/http/meals';
+import { personalContext } from '../../logging/infrastructure/analysis/context';
+import { describeKitchen } from '../../account/domain/kitchen';
+import { readKitchen } from '../../account/infrastructure/kitchen-reader';
 import { z } from 'zod';
+import {
+  CoachMind,
+  CoachQuestions,
+  CoachThreads,
+  CoachUpstream,
+  type CoachEvent,
+  type CoachTurn,
+} from '../application/coach-ports';
+import { readMeals } from './drizzle-coach-threads';
 import {
   coachPlateSchema,
   dayKey,
   leverKindSchema,
-  leverSchema,
   mondayOf,
   plateDescription,
   type CoachPlate,
   type Lever,
 } from '@mioum/contracts';
-import { localMoment } from '../logging/infrastructure/analysis/clock';
+import { localMoment } from '../../logging/infrastructure/analysis/clock';
 
-/** What the screen shows, newest last. Older turns stay in the table. */
-const HISTORY_SHOWN = 50;
+/** The turns read back into the prompt, before the character window applies. */
 const HISTORY_TURNS = 10;
 /** Room for a few meals noted one after the other, then the answer. */
 const MAX_TOOL_ROUNDS = 6;
@@ -54,201 +58,22 @@ const DEFAULT_ZONE = 'Europe/Paris';
 const NO_ANALYSIS_LEFT =
   "Plus d'analyse gratuite aujourd'hui, rien n'a été noté: dis-le-lui, le compteur repart demain et elle peut noter le repas à la main dans le journal.";
 
-export type { CoachMeal };
-
-export interface CoachReply {
-  text: string;
-  meals: CoachMeal[];
-  /** Set when this turn chose the week's lever. */
-  lever: Lever | null;
-  /** Set when this turn portioned out a plate. */
-  plate: CoachPlate | null;
-  /** The answer as stored, so the phone can note its plate later. */
-  messageId: string;
-  quota: QuotaState;
+function upstream(cause: Error) {
+  return new CoachUpstream({ cause });
 }
 
-const mealsColumn = z.array(
-  z.object({
-    id: z.string(),
-    title: z.string(),
-    totalKcal: z.number(),
-    action: z.enum(['logged', 'fixed', 'removed']),
-  }),
-);
-
-export class CoachService {
-  private readonly logger = new Logger(CoachService.name);
-
+class CoachMindAdapter {
   constructor(
     private readonly db: Database,
     private readonly agent: Agent,
-    private readonly quota: QuotaService,
     private readonly analysis: AnalysisService,
     private readonly progress: ProgressReports['Service'],
     private readonly days: Days['Service'],
     private readonly meals: MealsService,
+    private readonly threads: CoachThreads['Service'],
   ) {}
 
-  /**
-   * Closes the conversation. A chat log nobody scrolls is worth less than a
-   * clean slate: what the coach needs to know about someone lives in their
-   * meals and their corrections, not in last week's small talk.
-   */
-  clear(userId: string) {
-    return this.db
-      .delete(tables.coachMessage)
-      .where(eq(tables.coachMessage.userId, userId))
-      .pipe(Effect.asVoid);
-  }
-
-  /** Her latest lever, this week's or an older one the phone reads as past. */
-  lever(userId: string) {
-    return Effect.map(
-      this.db.query.coachLever.findFirst({
-        where: { userId },
-        orderBy: { weekOf: 'desc' },
-        columns: { weekOf: true, title: true, kind: true, target: true },
-      }),
-      (row) => {
-        const parsed = leverSchema.safeParse(row);
-        return parsed.success ? parsed.data : null;
-      },
-    );
-  }
-
-  history(userId: string) {
-    return Effect.gen({ self: this }, function* () {
-      const recent = yield* this.db.query.coachMessage.findMany({
-        where: { userId },
-        orderBy: { createdAt: 'desc' },
-        limit: HISTORY_SHOWN,
-        columns: { id: true, role: true, content: true, createdAt: true, meals: true, plate: true },
-      });
-      const thread = recent.reverse().map((message) => ({
-        id: message.id,
-        role: message.role,
-        content: message.content,
-        createdAt: message.createdAt,
-        meals: readMeals(message.meals),
-        plate: readPlate(message.plate),
-      }));
-
-      // An addition taken back since, from the bubble or the journal, reads as such.
-      const added = thread.flatMap((message) =>
-        message.meals.filter((meal) => meal.action === 'logged').map((meal) => meal.id),
-      );
-      if (added.length === 0) return thread;
-      const kept = yield* this.db.query.meal.findMany({
-        where: { userId, id: { in: added } },
-        columns: { id: true },
-      });
-      const still = new Set(kept.map((meal) => meal.id));
-      for (const message of thread) {
-        for (const meal of message.meals) {
-          if (meal.action === 'logged' && !still.has(meal.id)) meal.undone = true;
-        }
-      }
-      return thread;
-    });
-  }
-
-  /**
-   * Notes the plate an answer portioned out, once: the meal joins the answer's
-   * meals, so the thread shows it noted and can take it back like any other.
-   */
-  notePlate(userId: string, messageId: string) {
-    return Effect.gen({ self: this }, function* () {
-      const message = yield* this.db.query.coachMessage.findFirst({
-        where: { id: messageId, userId, role: 'assistant' },
-        columns: { meals: true, plate: true },
-      });
-      const plate = readPlate(message?.plate);
-      if (!message || plate === null) return yield* Effect.fail(new NotFoundException('plate_not_found'));
-
-      const meals = readMeals(message.meals);
-      if (plate.mealId !== undefined) {
-        const kept = yield* this.db.query.meal.findFirst({
-          where: { id: plate.mealId, userId },
-          columns: { id: true },
-        });
-        const noted = meals.find((meal) => meal.id === plate.mealId);
-        if (kept !== undefined && noted !== undefined) return noted;
-      }
-
-      const result = yield* this.analysis.analyseText({
-        userId,
-        text: plateDescription(plate),
-        eatenAt: new Date(),
-        source: 'text',
-      });
-      const meal: CoachMeal = {
-        id: result.meal.id,
-        title: result.meal.title,
-        totalKcal: result.meal.totalKcal,
-        action: 'logged',
-      };
-      const [saved] = yield* this.db
-        .update(tables.coachMessage)
-        .set({ meals: [...meals, meal], plate: { ...plate, mealId: meal.id } })
-        .where(eq(tables.coachMessage.id, messageId))
-        .returning({ id: tables.coachMessage.id });
-      requireRow(saved);
-      return meal;
-    });
-  }
-
-  ask(userId: string, question: string, emit: (event: AgentConversationEvent) => Effect.Effect<void>) {
-    return Effect.gen({ self: this }, function* () {
-      const askedAt = new Date();
-      const quota = yield* this.quota.consumeCoach(userId, askedAt);
-      const reply = yield* this.converse(userId, question, quota, emit).pipe(
-        Effect.tapError(() =>
-          Effect.gen({ self: this }, function* () {
-            if (quota.limit !== null) yield* this.quota.releaseCoach(userId, askedAt);
-            yield* this.logger.error('Coach turn failed');
-          }),
-        ),
-      );
-
-      // The question is stamped when it was asked rather than when the answer
-      // came back: written together they would share an instant, and a thread
-      // read back by time could hand over the answer before the question.
-      const [, answer] = yield* this.db.transaction((tx) =>
-        Effect.all([
-          Effect.map(
-            tx
-              .insert(tables.coachMessage)
-              .values({ userId, role: 'user', content: question, createdAt: askedAt })
-              .returning({ id: tables.coachMessage.id }),
-            (rows) => requireRow(rows[0]),
-          ),
-          Effect.map(
-            tx
-              .insert(tables.coachMessage)
-              .values({
-                userId,
-                role: 'assistant',
-                content: reply.text,
-                meals: reply.meals.length > 0 ? reply.meals : undefined,
-                plate: reply.plate === null ? undefined : reply.plate,
-              })
-              .returning({ id: tables.coachMessage.id }),
-            (rows) => requireRow(rows[0]),
-          ),
-        ]),
-      );
-
-      return { ...reply, messageId: answer.id } satisfies CoachReply;
-    });
-  }
-
-  private converse(
-    userId: string,
-    question: string,
-    quota: QuotaState,
-    emit: (event: AgentConversationEvent) => Effect.Effect<void>,
-  ) {
+  converse(userId: string, question: string, emit: (event: CoachEvent) => Effect.Effect<void>) {
     return Effect.gen({ self: this }, function* () {
       const profile = yield* this.db.query.profile.findFirst({ where: { userId } });
       const timeZone = profile?.timeZone ?? DEFAULT_ZONE;
@@ -519,7 +344,7 @@ export class CoachService {
       );
 
       const reply = replyOf(answer.text, touched);
-      return { text: reply, meals: touched, lever: chosen, plate, quota };
+      return { text: reply, meals: touched, lever: chosen, plate } satisfies CoachTurn;
     });
   }
 
@@ -546,7 +371,7 @@ export class CoachService {
             columns: { measuredAt: true, kg: true },
           }),
           readKitchen(this.db, userId),
-          this.lever(userId),
+          this.threads.lever(UserId.make(userId)),
         ],
         { concurrency: 'unbounded' },
       );
@@ -613,12 +438,46 @@ export class CoachService {
   }
 }
 
-function readPlate(column: unknown): CoachPlate | null {
-  const parsed = coachPlateSchema.safeParse(column);
-  return parsed.success ? parsed.data : null;
+export function coachMindLayer(
+  agent: Agent,
+  analysis: AnalysisService,
+  progress: ProgressReports['Service'],
+  days: Days['Service'],
+  meals: MealsService,
+) {
+  return Layer.effect(
+    CoachMind,
+    Effect.gen(function* () {
+      const db = yield* Database;
+      const threads = yield* CoachThreads;
+      const adapter = new CoachMindAdapter(db, agent, analysis, progress, days, meals, threads);
+
+      return CoachMind.of({
+        converse: (userId, question, emit) =>
+          adapter.converse(userId, question, emit).pipe(Effect.mapError(upstream)),
+        logPlate: (userId, plate) =>
+          analysis
+            .analyseText({ userId, text: plateDescription(plate), eatenAt: new Date(), source: 'text' })
+            .pipe(
+              Effect.map(({ meal }) => ({
+                id: meal.id,
+                title: meal.title,
+                totalKcal: meal.totalKcal,
+                action: 'logged' as const,
+              })),
+              Effect.mapError(upstream),
+            ),
+      });
+    }),
+  );
 }
 
-function readMeals(column: unknown): CoachMeal[] {
-  const parsed = mealsColumn.safeParse(column);
-  return parsed.success ? parsed.data : [];
+export function coachQuestionsLayer(quota: QuotaService) {
+  return Layer.succeed(
+    CoachQuestions,
+    CoachQuestions.of({
+      consume: (userId, now) => quota.consumeCoach(userId, now).pipe(Effect.mapError(upstream)),
+      release: (userId, now) => quota.releaseCoach(userId, now),
+    }),
+  );
 }
