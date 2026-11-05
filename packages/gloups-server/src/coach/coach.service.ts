@@ -11,7 +11,19 @@ import type { AnalysisService } from '../logging/http/analysis.routes';
 import type { ProgressReports } from '../progress/application/progress-reports';
 import { UserId } from '../shared/domain/user-id';
 import type { Days } from '../logging/application/days';
-import { COACH_SYSTEM_PROMPT, buildCoachContext } from './coach-prompt';
+import {
+  averageBy,
+  eatenAt,
+  GOAL_LABEL,
+  LEVER_RULE,
+  leverLine,
+  MOMENT_LABEL,
+  overview,
+  replyOf,
+  threadWindow,
+  type CoachMeal,
+} from '../coaching/domain/coach';
+import { COACH_SYSTEM_PROMPT, buildCoachContext } from '../coaching/infrastructure/coach-prompt';
 import type { MealsService } from '../logging/http/meals';
 import { personalContext } from '../logging/infrastructure/analysis/context';
 import { describeKitchen } from '../account/domain/kitchen';
@@ -20,29 +32,18 @@ import { z } from 'zod';
 import {
   coachPlateSchema,
   dayKey,
-  dayWindow,
   leverKindSchema,
   leverSchema,
-  leverWeek,
   mondayOf,
   plateDescription,
   type CoachPlate,
-  type DayPoint,
   type Lever,
-  type LeverKind,
-  type Progress,
 } from '@mioum/contracts';
 import { localMoment } from '../logging/infrastructure/analysis/clock';
 
 /** What the screen shows, newest last. Older turns stay in the table. */
 const HISTORY_SHOWN = 50;
 const HISTORY_TURNS = 10;
-/**
- * The thread of a conversation, not its transcript. An answer that ran long
- * must not push the day's numbers out of the prompt, so the window is counted
- * in characters and the oldest turns fall off first.
- */
-const HISTORY_CHARS = 2500;
 /** Room for a few meals noted one after the other, then the answer. */
 const MAX_TOOL_ROUNDS = 6;
 const DAY_MS = 86_400_000;
@@ -53,15 +54,7 @@ const DEFAULT_ZONE = 'Europe/Paris';
 const NO_ANALYSIS_LEFT =
   "Plus d'analyse gratuite aujourd'hui, rien n'a été noté: dis-le-lui, le compteur repart demain et elle peut noter le repas à la main dans le journal.";
 
-/** A meal the coach touched in a turn, kept with the answer so the thread can show it. */
-export interface CoachMeal {
-  id: string;
-  title: string;
-  totalKcal: number;
-  action: 'logged' | 'fixed' | 'removed';
-  /** Set on an addition taken back out of the journal since. */
-  undone?: boolean;
-}
+export type { CoachMeal };
 
 export interface CoachReply {
   text: string;
@@ -74,36 +67,6 @@ export interface CoachReply {
   messageId: string;
   quota: QuotaState;
 }
-
-const MOMENT_LABEL: Record<string, string> = {
-  breakfast: 'petit-déjeuner',
-  lunch: 'déjeuner',
-  dinner: 'dîner',
-  snack: 'collation',
-};
-
-const GOAL_LABEL: Record<string, string> = {
-  LOSE: 'perdre du poids',
-  MAINTAIN: 'maintenir son poids',
-  GAIN: 'prendre du muscle',
-};
-
-/** How each lever reads as a rule the model can quote back. */
-const LEVER_RULE: Record<LeverKind, (target: number) => string> = {
-  protein: (target) => `au moins ${target} g de protéines dans la journée`,
-  fiber: (target) => `au moins ${target} g de fibres dans la journée`,
-  budget: (target) =>
-    target > 0
-      ? `pas plus de ${target} kcal au-dessus de l'objectif du jour`
-      : "rester dans l'objectif du jour",
-  logged: () => 'noter sa journée en entier',
-};
-
-const ACTION_LABEL: Record<CoachMeal['action'], string> = {
-  logged: 'noté',
-  fixed: 'corrigé',
-  removed: 'retiré',
-};
 
 const mealsColumn = z.array(
   z.object({
@@ -296,20 +259,9 @@ export class CoachService {
         limit: HISTORY_TURNS,
       });
 
-      const kept: string[] = [];
-      let budget = HISTORY_CHARS;
-      for (const message of past) {
-        // What a turn did to the journal travels with its words, so "annule ça"
-        // has something to point at.
-        const done = readMeals(message.meals)
-          .map((meal) => `${ACTION_LABEL[meal.action]}: ${meal.title}, ${meal.totalKcal} kcal`)
-          .join('; ');
-        const line = `${message.role === 'user' ? 'Elle' : 'Toi'}: ${message.content}${done === '' ? '' : ` [${done}]`}`;
-        if (line.length > budget) break;
-        budget -= line.length;
-        kept.unshift(line);
-      }
-      const history = kept.join('\n\n');
+      const history = threadWindow(
+        past.map((message) => ({ ...message, meals: readMeals(message.meals) })),
+      );
 
       const touched: CoachMeal[] = [];
       let chosen: Lever | null = null;
@@ -566,16 +518,7 @@ export class CoachService {
         emit,
       );
 
-      let reply = answer.text;
-      if (reply.length === 0) {
-        // A turn that ran out of rounds may still have done what was asked.
-        reply =
-          touched.length > 0
-            ? touched
-                .map((meal) => `${meal.title} ${ACTION_LABEL[meal.action]}, ${meal.totalKcal} kcal.`)
-                .join(' ')
-            : "Je n'ai pas réussi à aller au bout, reformule ?";
-      }
+      const reply = replyOf(answer.text, touched);
       return { text: reply, meals: touched, lever: chosen, plate, quota };
     });
   }
@@ -670,120 +613,6 @@ export class CoachService {
   }
 }
 
-/** Where the week's lever stands, or the invitation to choose one. */
-function leverLine(lever: Lever | null, days: DayPoint[], today: string): string {
-  const thisWeek = mondayOf(today);
-  if (lever === null) {
-    return "Pas encore de défi de la semaine: quand elle demande un conseil de fond, propose-lui une habitude à tenir cette semaine et fixe-la avec set_lever si elle l'accepte.";
-  }
-  const week = leverWeek(lever, days, today);
-  const kept = week.filter((one) => one === 'kept').length;
-  const rule = `${lever.title} (${LEVER_RULE[lever.kind](lever.target)})`;
-  if (lever.weekOf === thisWeek) {
-    const past = week.filter((one) => one !== 'ahead').length;
-    return `Défi de cette semaine: ${rule}, tenu ${kept} ${kept === 1 ? 'jour' : 'jours'} sur ${past} déjà passés. Parles-en quand c'est utile, sans le ressasser.`;
-  }
-  return `Défi de la semaine du ${lever.weekOf}: ${rule}, tenu ${kept} jours sur 7. Rien de fixé cette semaine: propose de le garder, de le monter d'un cran ou d'en changer quand elle demande un conseil.`;
-}
-
-const NO_DATE: Record<string, string> = {
-  reached: 'objectif déjà atteint',
-  plateau: 'pas de date: la tendance est plate sur quatre semaines',
-  wrong_way: "pas de date: la tendance va dans l'autre sens que l'objectif",
-  too_far: 'pas de date: au rythme actuel, plus de deux ans',
-};
-
-/**
- * The long view, read from what the progress screen already computed: the
- * road to the goal, the last four weeks, and what keeps coming back.
- */
-function overview(progress: Progress): string[] {
-  const lines: string[] = [];
-
-  if (progress.target !== null) {
-    let road = `Départ ${progress.target.startKg} kg le ${progress.target.startDate}, objectif ${progress.target.kg} kg`;
-    if (progress.projection !== null) {
-      road += `, atteint vers le ${progress.projection.onDate} au rythme actuel (entre le ${progress.projection.earliest} et ${progress.projection.latest === null ? 'plus tard' : `le ${progress.projection.latest}`})`;
-    } else if (progress.noProjection === 'few_weights') {
-      road += `, pas encore de date: il manque ${progress.weighInsMissing} pesées pour une tendance`;
-    } else if (progress.noProjection !== null && NO_DATE[progress.noProjection] !== undefined) {
-      road += `, ${NO_DATE[progress.noProjection]}`;
-    }
-    lines.push(`${road}.`);
-  }
-
-  lines.push(
-    `Régularité: ${progress.consistency.logged} jours notés sur les ${progress.consistency.of} derniers.`,
-  );
-
-  // Four finished weeks, most recent first; today is still being eaten.
-  const finished = progress.month.slice(-29, -1);
-  for (let week = 3; week >= 0; week -= 1) {
-    const days = finished.slice(week * 7, week * 7 + 7);
-    const counted = days.filter((one) => one.logged && one.complete);
-    const label = `Semaine du ${days[0]?.date ?? '?'}`;
-    if (counted.length === 0) {
-      lines.push(`${label}: rien de complet noté.`);
-      continue;
-    }
-    lines.push(
-      `${label}: ${counted.length} jours complets, ${average(counted, (one) => one.consumedKcal)} kcal en moyenne pour un objectif du jour de ${average(counted, (one) => one.budgetKcal)}, ${average(counted, (one) => one.proteinG)} g de protéines, ${average(counted, (one) => one.fiberG)} g de fibres.`,
-    );
-  }
-
-  const counted = finished.filter((one) => one.logged && one.complete);
-  const weekend = counted.filter((one) => isWeekend(one.date));
-  const weekdays = counted.filter((one) => !isWeekend(one.date));
-  if (weekend.length >= 2 && weekdays.length >= 4) {
-    const gap = (days: DayPoint[]) => average(days, (one) => one.consumedKcal - one.budgetKcal);
-    lines.push(
-      `Écart à l'objectif du jour: ${signed(gap(weekdays))} kcal en semaine, ${signed(gap(weekend))} kcal le week-end.`,
-    );
-  }
-
-  if (progress.balance !== null) {
-    const observed = progress.balance.observedKgPerWeek;
-    lines.push(
-      `Bilan sur quatre semaines: dépense estimée ${progress.balance.spentKcal} kcal par jour, mangé ${progress.balance.eatenKcal}, soit ${signed(progress.balance.expectedKgPerWeek)} kg par semaine attendus${observed === null ? '' : `, ${signed(Math.round(observed * 10) / 10)} kg observés sur la balance`}.`,
-    );
-  }
-
-  if (progress.hunger.answered > 0) {
-    const why =
-      progress.hunger.factor === 'snack'
-        ? ', surtout les jours sans collation'
-        : progress.hunger.factor === 'protein'
-          ? ', surtout les jours où les protéines restent basses'
-          : '';
-    lines.push(
-      `Faim le soir: ${progress.hunger.hungry} soirs sur ${progress.hunger.answered} renseignés${why}.`,
-    );
-  }
-
-  if (progress.corrections !== null && Math.abs(progress.corrections.bias) >= 0.05) {
-    lines.push(
-      `Ses rectifications montrent que les estimations ${progress.corrections.bias > 0 ? 'surestiment' : 'sous-estiment'} ses portions d'environ ${Math.round(Math.abs(progress.corrections.bias) * 100)} %.`,
-    );
-  }
-
-  return lines;
-}
-
-function average(days: DayPoint[], value: (day: DayPoint) => number): number {
-  let total = 0;
-  for (const day of days) total += value(day);
-  return Math.round(total / days.length);
-}
-
-function isWeekend(date: string): boolean {
-  const weekday = new Date(`${date}T12:00:00.000Z`).getUTCDay();
-  return weekday === 0 || weekday === 6;
-}
-
-function signed(value: number): string {
-  return `${value > 0 ? '+' : ''}${value}`;
-}
-
 function readPlate(column: unknown): CoachPlate | null {
   const parsed = coachPlateSchema.safeParse(column);
   return parsed.success ? parsed.data : null;
@@ -792,31 +621,4 @@ function readPlate(column: unknown): CoachPlate | null {
 function readMeals(column: unknown): CoachMeal[] {
   const parsed = mealsColumn.safeParse(column);
   return parsed.success ? parsed.data : [];
-}
-
-/**
- * When a meal was eaten, from what she said: a day back and a time on her own
- * clock. Nothing said is now; a time still ahead today is now too.
- */
-function eatenAt(now: Date, timeZone: string, daysAgo: number, time: string | undefined): Date {
-  if (daysAgo === 0 && time === undefined) return now;
-  const { start } = dayWindow(dayKey(new Date(now.getTime() - daysAgo * DAY_MS), timeZone), timeZone);
-  const [hours, minutes] = (time ?? '12:00').split(':').map(Number);
-  const at = new Date(start.getTime() + (hours * 60 + minutes) * 60_000);
-  return at > now ? now : at;
-}
-
-/** One average per period, oldest first, for readings already in time order. */
-function averageBy(entries: { measuredAt: Date; kg: number }[], period: (date: Date) => string): string[] {
-  const sums = new Map<string, { total: number; count: number }>();
-  for (const entry of entries) {
-    const key = period(entry.measuredAt);
-    const sum = sums.get(key);
-    if (sum === undefined) sums.set(key, { total: entry.kg, count: 1 });
-    else {
-      sum.total += entry.kg;
-      sum.count += 1;
-    }
-  }
-  return [...sums].map(([key, sum]) => `${key}: ${Math.round((sum.total / sum.count) * 10) / 10} kg`);
 }
