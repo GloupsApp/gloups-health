@@ -85,6 +85,7 @@ describe('routes on the edge of the journal', () => {
     expect(response.headers.get('content-encoding')).toBe('gzip');
     expect(response.headers.get('content-length')).toBe(String(sqlite.length));
     expect(response.headers.get('cache-control')).toBe('private, max-age=3600');
+    expect(response.headers.get('content-disposition')).toBe('inline');
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(sqlite));
   });
 
@@ -94,6 +95,7 @@ describe('routes on the edge of the journal', () => {
     expect(response.headers.get('content-type')).toBe('application/json');
     expect(response.headers.get('content-encoding')).toBe('gzip');
     expect(response.headers.get('content-length')).toBe(String(delta.length));
+    expect(response.headers.get('content-disposition')).toBeNull();
   });
 
   it('serves the privacy page', async () => {
