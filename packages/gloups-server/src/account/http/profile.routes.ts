@@ -6,12 +6,11 @@ import { GloupsApi } from '../../http/api';
 import { BadRequest, Unauthorized } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { QuotaState } from '../../shared/domain/quota';
+import type { AccountExport } from '../application/account-export';
 import type { Profiles } from '../application/profiles';
 import type { Quota } from '../application/quota';
 import type { AccountGone } from '../domain/errors';
 import type { ProfileView } from '../domain/profile';
-import { readExport } from '../infrastructure/account-export';
-import type { Database } from '../../db/database';
 
 
 export interface MeView {
@@ -26,7 +25,7 @@ function accountGone<A, R>(effect: Effect.Effect<A, AccountGone, R>) {
   return Effect.mapError(effect, () => new Unauthorized({ message: 'user_no_longer_exists' }));
 }
 
-export function profileRoutes(profile: Profiles['Service'], quota: Quota['Service'], db: Database) {
+export function profileRoutes(profile: Profiles['Service'], quota: Quota['Service'], exports: AccountExport['Service']) {
   return HttpApiBuilder.group(GloupsApi, 'profile', (handlers) =>
     handlers
       .handle('me', () =>
@@ -47,13 +46,7 @@ export function profileRoutes(profile: Profiles['Service'], quota: Quota['Servic
       .handle('export', () =>
         CurrentUser.use((userId) =>
           Effect.gen(function* () {
-            const data = yield* readExport(db, userId).pipe(
-              Effect.catch((error) =>
-                error._tag === 'AccountGone'
-                  ? Effect.fail(new Unauthorized({ message: 'user_no_longer_exists' }))
-                  : Effect.die(error),
-              ),
-            );
+            const data = yield* exports.read(userId).pipe(accountGone);
             const day = dayKey(data.exportedAt, data.profile?.timeZone ?? 'Europe/Paris');
             return HttpServerResponse.jsonUnsafe(data, {
               headers: {

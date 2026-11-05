@@ -6,12 +6,11 @@ import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import request from 'supertest';
 import { readdir } from 'node:fs/promises';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import sharp from 'sharp';
 import type { Database } from '../src/db/database';
 import { mealSchema, type Estimation, parse } from '@gloups/contracts';
 import { AgentStub } from './agent-stub';
-import { PhotoStorageService } from '../src/logging/infrastructure/analysis/photo-storage.service';
 
 const ESTIMATION_JSON = JSON.stringify({
   title: 'Poulet curry, riz basmati',
@@ -200,7 +199,7 @@ describe('photo analysis', () => {
         requireRow,
       ),
     );
-    const original = new PhotoStorageService(app.env.GLOUPS_PHOTO_DIR).pathFor(meal.photos[0].key);
+    const original = resolve(app.env.GLOUPS_PHOTO_DIR, meal.photos[0].key);
     await sharp({ create: { width: 1024, height: 768, channels: 3, background: '#c86' } })
       .jpeg()
       .toFile(original);

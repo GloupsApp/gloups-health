@@ -1,5 +1,5 @@
 import { Effect, Layer } from 'effect';
-import type { PhotoStorageService } from '../../logging/infrastructure/analysis/photo-storage.service';
+import type { PhotoStorage } from '../../logging/application/photo-storage';
 import { alreadyLogged } from '../../logging/infrastructure/analysis/persist';
 import { toDomainMeal } from '../../logging/infrastructure/meal-mapper';
 import { Database } from '../../db/database';
@@ -7,10 +7,10 @@ import { insertMeal } from '../../logging/infrastructure/meal-records';
 import { zoneOf } from '../../logging/infrastructure/meal-slot';
 import type { UserId } from '../../shared/domain/user-id';
 import { ProductJournal, type LoggedProduct } from '../application/product-journal';
-import type { CatalogImagesService } from './images.service';
+import type { CatalogImages } from '../application/catalog-images';
 
 /** Reaches the journal directly until it has a context of its own. */
-export function productJournalLayer(photos: PhotoStorageService, images: CatalogImagesService) {
+export function productJournalLayer(photos: PhotoStorage['Service'], images: CatalogImages['Service']) {
   return Layer.effect(
     ProductJournal,
     Effect.gen(function* () {

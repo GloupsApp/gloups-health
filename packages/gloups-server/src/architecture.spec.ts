@@ -35,6 +35,11 @@ describe.each(CONTEXTS)('the dependency rule in %s', (context) => {
     expect(outsideOf(context, 'application', [...domain, `${context}/application/`])).toEqual([]);
   });
 
+  it('keeps the routes away from the adapters', () => {
+    const adapters = imports(context, 'http').filter(({ target }) => target.includes('/infrastructure/'));
+    expect(adapters).toEqual([]);
+  });
+
   it('leaves HTTP to the routes', () => {
     const http = imports(context, 'infrastructure').filter(({ target }) => /(^|\/)http\//.test(target));
     expect(http).toEqual([]);

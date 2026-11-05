@@ -10,7 +10,6 @@ import { Effect, Layer } from 'effect';
 import type { Agent } from '../../ai/agent';
 import { inspiration } from '../../ai/variety';
 import { IncrementalItemParser } from '../../logging/infrastructure/analysis/item-stream';
-import { Logger } from '../../logger';
 import { BatchWriter, type BatchBrief } from '../application/batch-writer';
 import { BATCH_SYSTEM_PROMPT, buildBatchMessage } from './batch-prompt';
 
@@ -36,7 +35,6 @@ function swapInstruction(message: string, swap: NonNullable<BatchBrief['swap']>)
 }
 
 export function batchWriterLayer(agent: Agent) {
-  const logger = new Logger('BatchWriter');
 
   const write = (brief: BatchBrief, onRecipe: (recipe: BatchRecipe) => Effect.Effect<void>) =>
     Effect.gen(function* () {
@@ -72,7 +70,7 @@ export function batchWriterLayer(agent: Agent) {
 
       const parsed = safeParse(batchAnswerSchema, generated.parsed);
       if (!parsed.success || parsed.data.recipes.length === 0) {
-        yield* logger.error('Model returned no parseable batch');
+        yield* Effect.logError('Model returned no parseable batch');
         return null;
       }
       return parsed.data satisfies BatchAnswer;

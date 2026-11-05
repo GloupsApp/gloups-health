@@ -7,8 +7,8 @@ import { CurrentUser } from '../../http/middleware';
 import type { Catalog } from '../application/catalog';
 import type { OfflineFileMissing, ProductNotFound } from '../domain/errors';
 import { isValidBarcode } from '../domain/product';
-import type { CatalogImagesService } from '../infrastructure/images.service';
-import type { OfflineCatalogService } from '../infrastructure/offline.service';
+import type { CatalogImages } from '../application/catalog-images';
+import type { OfflineCatalog } from '../application/offline-catalog';
 
 /** The one place a catalogue failure takes on an HTTP shape. */
 function productNotFound<A, R>(effect: Effect.Effect<A, ProductNotFound, R>) {
@@ -25,12 +25,12 @@ function readBarcode(code: string): Effect.Effect<string, BadRequest> {
 
 export function catalogRoutes(
   catalog: Catalog['Service'],
-  offline: OfflineCatalogService,
-  images: CatalogImagesService,
+  offline: OfflineCatalog['Service'],
+  images: CatalogImages['Service'],
 ) {
   return HttpApiBuilder.group(GloupsApi, 'catalog', (handlers) =>
     handlers
-      .handle('manifest', () => offline.manifest().pipe(Effect.catch(missingFile)))
+      .handle('manifest', () => offline.manifest.pipe(Effect.catch(missingFile)))
       /**
        * Streamed rather than loaded: the file is tens of megabytes and several
        * phones may pull it at once.
@@ -38,10 +38,10 @@ export function catalogRoutes(
       .handle(
         'offlineFile',
         Effect.fn('/catalog/offline/catalog.sqlite')(function* () {
-          const manifest = yield* offline.manifest().pipe(Effect.catch(missingFile));
+          const manifest = yield* offline.manifest.pipe(Effect.catch(missingFile));
           // Stored gzipped and declared as such, so the phone's HTTP stack inflates
           // it and no gzip implementation has to ship in the app.
-          return streamFile(yield* offline.catalogPath().pipe(Effect.catch(missingFile)), {
+          return streamFile(yield* offline.catalogPath.pipe(Effect.catch(missingFile)), {
             'content-type': 'application/vnd.sqlite3',
             'content-encoding': 'gzip',
             'content-length': String(manifest.bytes),
@@ -55,9 +55,9 @@ export function catalogRoutes(
       .handle(
         'delta',
         Effect.fn('/catalog/offline/delta.json')(function* () {
-          const manifest = yield* offline.manifest().pipe(Effect.catch(missingFile));
+          const manifest = yield* offline.manifest.pipe(Effect.catch(missingFile));
           if (manifest.delta === null) return yield* new NotFound({ message: 'delta_not_built' });
-          return streamFile(yield* offline.deltaPath().pipe(Effect.catch(missingFile)), {
+          return streamFile(yield* offline.deltaPath.pipe(Effect.catch(missingFile)), {
             'content-type': 'application/json',
             'content-encoding': 'gzip',
             'content-length': String(manifest.delta.bytes),
