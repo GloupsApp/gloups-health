@@ -22,6 +22,10 @@ class DepthCameraView: ExpoView, AVCaptureDepthDataOutputDelegate, AVCaptureMeta
   /// The API refuses a whole upload past these, so a wider reading is dropped here.
   private static let maxDistanceCm = 300.0
   private static let maxFrameWidthCm = 200.0
+  /// Off: on iOS 27.3 beta the LiDAR device turns the picture black while depth keeps flowing,
+  /// and every camera on the phone stays black until it restarts. Turn on once a release proves it.
+  private static let usesLidar = false
+  private static let maxPhotoWidth: Int32 = 4032
 
   private let session = AVCaptureSession()
   private let sessionQueue = DispatchQueue(label: "app.gloups.depth-camera.session")
@@ -110,7 +114,7 @@ class DepthCameraView: ExpoView, AVCaptureDepthDataOutputDelegate, AVCaptureMeta
   private func configureIfNeeded() {
     guard !configured, AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
 
-    let lidar = AVCaptureDevice.default(.builtInLiDARDepthCamera, for: .video, position: .back)
+    let lidar = Self.usesLidar ? AVCaptureDevice.default(.builtInLiDARDepthCamera, for: .video, position: .back) : nil
     guard
       let device = lidar ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
       let input = try? AVCaptureDeviceInput(device: device)
@@ -135,7 +139,9 @@ class DepthCameraView: ExpoView, AVCaptureDepthDataOutputDelegate, AVCaptureMeta
 
     if lidar != nil { configureDepth(device) }
 
-    if let largest = device.activeFormat.supportedMaxPhotoDimensions.last {
+    // 12 MP: analysis needs no more, and on iOS 27.3 beta a 48 MP capture comes back black.
+    let sizes = device.activeFormat.supportedMaxPhotoDimensions
+    if let largest = sizes.last(where: { $0.width <= Self.maxPhotoWidth }) ?? sizes.first {
       photoOutput.maxPhotoDimensions = largest
     }
     configured = true
