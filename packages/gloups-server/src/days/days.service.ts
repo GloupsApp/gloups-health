@@ -22,7 +22,8 @@ import type { Database } from '../db/database';
 import { toDomainMeal } from './mappers';
 import { AdaptService } from '../objective/adapt.service';
 import { adjustAt, weightAt } from '../objective/history';
-import { PlannedService } from '../planned/planned.service';
+import type { Planning } from '../planning/application/planning';
+import { UserId } from '../shared/domain/user-id';
 import type { HungerLevel } from '@mioum/contracts';
 
 /** Stored as a number, spoken as a word. */
@@ -52,7 +53,7 @@ export class DaysService {
   constructor(
     private readonly db: Database,
     private readonly adapt: AdaptService,
-    private readonly planned: PlannedService,
+    private readonly planned: Planning['Service'],
   ) {}
 
   history(userId: string, options: { before?: Date; limit: number; query?: string }) {
@@ -269,7 +270,7 @@ export class DaysService {
             where: { userId: { eq: userId }, date: { eq: new Date(`${date}T00:00:00.000Z`) } },
             columns: { level: true },
           }),
-          this.planned.list(userId, date, date),
+          this.planned.list(UserId.make(userId), date, date),
           this.db.query.fastedMoment.findMany({
             where: { userId, date: { eq: new Date(`${date}T00:00:00.000Z`) } },
             columns: { mealType: true },

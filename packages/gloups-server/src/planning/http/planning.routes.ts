@@ -1,10 +1,22 @@
 import { Effect } from 'effect';
-import { BadRequestException } from '../http/errors';
+import { BadRequestException, NotFoundException } from '../../http/errors';
 import { isoDateSchema, plannedFromMealSchema, plannedMealInputSchema } from '@mioum/contracts';
-import type { PlannedService } from './planned.service';
-import type { RouteRegistrar } from '../http/router';
+import type { RouteRegistrar } from '../../http/router';
+import { UserId } from '../../shared/domain/user-id';
+import type { Planning } from '../application/planning';
+import type { PlannedMealNotFound, SourceMealNotFound } from '../domain/errors';
+import { PlannedMealId } from '../domain/planned-meal';
 
-export function registerPlannedRoutes(routes: RouteRegistrar, planned: PlannedService): void {
+/** The one place a planning failure takes on an HTTP shape. */
+function plannedNotFound<A, R>(effect: Effect.Effect<A, PlannedMealNotFound, R>) {
+  return Effect.mapError(effect, () => new NotFoundException('planned_not_found'));
+}
+
+function sourceNotFound<A, R>(effect: Effect.Effect<A, SourceMealNotFound, R>) {
+  return Effect.mapError(effect, () => new NotFoundException('meal_not_found'));
+}
+
+export function registerPlanningRoutes(routes: RouteRegistrar, planned: Planning['Service']): void {
   routes.authenticated('GET', '/planned', ({ userId, query: searchParam }) =>
     Effect.gen(function* () {
       const from = searchParam('from');
@@ -17,7 +29,7 @@ export function registerPlannedRoutes(routes: RouteRegistrar, planned: PlannedSe
       ) {
         return yield* Effect.fail(new BadRequestException('invalid_range'));
       }
-      return { planned: yield* planned.list(userId, from, to) };
+      return { planned: yield* planned.list(UserId.make(userId), from, to) };
     }),
   );
 
@@ -28,14 +40,16 @@ export function registerPlannedRoutes(routes: RouteRegistrar, planned: PlannedSe
     ({ userId, body }) => {
       const fromMeal = plannedFromMealSchema.safeParse(body);
       if (fromMeal.success && isoDateSchema.safeParse(fromMeal.data.date).success) {
-        return planned.planFromMeal(userId, fromMeal.data);
+        return planned
+          .planFromMeal(UserId.make(userId), fromMeal.data)
+          .pipe(sourceNotFound);
       }
 
       const parsed = plannedMealInputSchema.safeParse(body);
       if (!parsed.success || !isoDateSchema.safeParse(parsed.data.date).success) {
         return Effect.fail(new BadRequestException('invalid_body'));
       }
-      return planned.plan(userId, parsed.data);
+      return planned.plan(UserId.make(userId), parsed.data);
     },
     { body: true },
   );
@@ -56,7 +70,7 @@ export function registerPlannedRoutes(routes: RouteRegistrar, planned: PlannedSe
         ) {
           return yield* Effect.fail(new BadRequestException('invalid_range'));
         }
-        yield* planned.clear(userId, from, to);
+        yield* planned.clear(UserId.make(userId), from, to);
       }),
     { status: 204 },
   );
@@ -66,15 +80,15 @@ export function registerPlannedRoutes(routes: RouteRegistrar, planned: PlannedSe
     '/planned/:id',
     ({ userId, param }) =>
       Effect.gen(function* () {
-        const id = param('id');
-        yield* planned.remove(userId, id);
+        const id = PlannedMealId.make(param('id'));
+        yield* planned.remove(UserId.make(userId), id).pipe(plannedNotFound);
       }),
     { status: 204 },
   );
 
   /** Cooked and eaten: the plan turns into a meal of the journal. */
   routes.authenticated('POST', '/planned/:id/eaten', ({ userId, param }) => {
-    const id = param('id');
-    return planned.eaten(userId, id);
+    const id = PlannedMealId.make(param('id'));
+    return planned.eaten(UserId.make(userId), id).pipe(plannedNotFound);
   });
 }
