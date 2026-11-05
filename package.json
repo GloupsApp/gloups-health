@@ -43,7 +43,6 @@
   },
   "overrides": {
     "@expo/plist>@xmldom/xmldom": "0.8.15",
-    "@gloups/api>sharp": "0.35.5",
     "@napi-rs/wasm-runtime>@emnapi/runtime": "1.11.3",
     "deepmerge": "npm:@stackline/deepmerge@1.1.0",
     "glob": "14.0.3",

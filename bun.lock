@@ -113,7 +113,7 @@
         "drizzle-orm": "1.0.0-rc.5",
         "effect": "4.1.2",
         "jsonwebtoken": "9.0.3",
-        "sharp": "^0.34.5",
+        "sharp": "0.35.5",
       },
       "devDependencies": {
         "@effect/tsgo": "0.67.1",
@@ -178,9 +178,6 @@
   "overrides": {
     "@expo/plist": {
       "@xmldom/xmldom": "0.8.15",
-    },
-    "@gloups/api": {
-      "sharp": "0.35.5",
     },
     "@napi-rs/wasm-runtime": {
       "@emnapi/runtime": "1.11.3",
