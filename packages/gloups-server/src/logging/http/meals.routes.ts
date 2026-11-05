@@ -1,15 +1,15 @@
 import { Effect } from 'effect';
-import { BadRequestException, NotFoundException } from '../http/errors';
+import { BadRequestException, NotFoundException } from '../../http/errors';
 import { randomBytes } from 'node:crypto';
 import { rename, rm, stat } from 'node:fs/promises';
-import { streamFile } from '../http/files';
+import { streamFile } from '../../http/files';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { favoriteLineSchema, mealTypeSchema } from '@mioum/contracts';
-import type { MealsService } from './meals.service';
-import type { PhotoStorageService } from '../analysis/photo-storage.service';
-import { THUMBNAIL_WIDTHS } from '../analysis/photo-storage.service';
-import type { RouteRegistrar } from '../http/router';
+import type { MealsService } from './meals';
+import type { PhotoStorageService } from '../../analysis/photo-storage.service';
+import { THUMBNAIL_WIDTHS } from '../../analysis/photo-storage.service';
+import type { RouteRegistrar } from '../../http/router';
 
 const correctSchema = z.object({ text: z.string().min(2).max(300) });
 

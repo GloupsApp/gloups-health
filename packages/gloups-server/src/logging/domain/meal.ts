@@ -4,6 +4,9 @@ import {
   type Estimation,
   type FavoriteLine,
   type ItemAlternative,
+  type Meal,
+  type MealSource,
+  type MealStatus,
   type MealType,
 } from '@mioum/contracts';
 
@@ -36,6 +39,43 @@ export interface FrequentMeal {
   title: string;
   totalKcal: number;
   times: number;
+}
+
+/** A line as it is kept. */
+export interface StoredLine extends MacroLine {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  grams: number | null;
+  hidden: boolean;
+  alternatives: unknown;
+  photoId: string | null;
+  position: number;
+}
+
+/** A meal as it is kept. */
+export interface StoredMeal {
+  id: string;
+  eatenAt: Date;
+  mealType: string;
+  source: string;
+  status: string;
+  title: string;
+  totalKcal: number;
+  kcalLow: number;
+  kcalHigh: number;
+  proteinG: number;
+  carbG: number;
+  fatG: number;
+  fiberG: number;
+  alcoholG: number;
+  model: string | null;
+  scale: string | null;
+  scaleFactor: number;
+  eatenShare: number;
+  items: StoredLine[];
+  photos?: { id: string; key: string; position: number; takenAt: Date }[];
 }
 
 export function round1(value: number): number {
@@ -289,4 +329,52 @@ export function usualPlace(mealType: MealType, loggedAt: Date, before: readonly 
 
   const placed = atMinutes(loggedAt, minutes);
   return placed < loggedAt ? placed : loggedAt;
+}
+
+export function toDomainMeal(meal: StoredMeal): Meal {
+  return {
+    id: meal.id,
+    eatenAt: meal.eatenAt,
+    mealType: meal.mealType.toLowerCase() as MealType,
+    source: meal.source.toLowerCase() as MealSource,
+    status: meal.status.toLowerCase() as MealStatus,
+    title: meal.title,
+    hasPhoto: (meal.photos ?? []).length > 0,
+    photos: (meal.photos ?? [])
+      .slice()
+      .sort((a, b) => a.position - b.position)
+      .map((photo) => ({ id: photo.id, takenAt: photo.takenAt })),
+    totalKcal: meal.totalKcal,
+    kcalLow: meal.kcalLow,
+    kcalHigh: meal.kcalHigh,
+    proteinG: meal.proteinG,
+    carbG: meal.carbG,
+    fatG: meal.fatG,
+    fiberG: meal.fiberG,
+    alcoholG: meal.alcoholG,
+    model: meal.model,
+    scale: meal.scale,
+    scaleFactor: meal.scaleFactor,
+    eatenShare: meal.eatenShare,
+    items: meal.items
+      .slice()
+      .sort((a, b) => a.position - b.position)
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
+        grams: item.grams,
+        hidden: item.hidden,
+        kcal: item.kcal,
+        proteinG: item.proteinG,
+        carbG: item.carbG,
+        fatG: item.fatG,
+        fiberG: item.fiberG,
+        alcoholG: item.alcoholG,
+        alternatives: readAlternatives(item.alternatives),
+        confidence: item.confidence,
+        photoId: item.photoId,
+      })),
+  };
 }

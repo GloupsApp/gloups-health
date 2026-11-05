@@ -1,0 +1,98 @@
+import { estimationSchema } from '@mioum/contracts';
+import { Effect, Layer } from 'effect';
+import type { Agent } from '../../ai/agent.service';
+import { CIQUAL_TOOL, ground } from '../../analysis/ciqual';
+import { localMoment } from '../../analysis/clock';
+import { personalContext } from '../../analysis/context';
+import { CORRECTION_SYSTEM_PROMPT, buildCorrectionMessage } from '../../analysis/correction-prompt';
+import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../../analysis/prompt';
+import { UnparseableEstimation, estimationJsonSchema } from '../../analysis/schema';
+import { Database } from '../../db/database';
+import type { UserId } from '../../shared/domain/user-id';
+import { MealEstimator, type MealImage } from '../application/meal-neighbours';
+import { MealUpstream } from '../domain/errors';
+import { toEstimation, type StoredMeal } from '../domain/meal';
+
+function upstream(cause: Error) {
+  return new MealUpstream({ cause });
+}
+
+export function mealEstimatorLayer(agent: Agent) {
+  return Layer.effect(
+    MealEstimator,
+    Effect.gen(function* () {
+      const db = yield* Database;
+
+      /**
+       * Estimates a food on its own. The meal prompt does the job: it may well
+       * answer with two lines for "un naan et un lassi", which is what was asked.
+       * Its title and meal type are ignored, the lines are what matters.
+       */
+      const foods = (userId: UserId, text: string, eatenAt: Date) =>
+        Effect.gen(function* () {
+          const context = yield* personalContext(db, userId, text);
+
+          const answer = yield* agent.run<unknown>({
+            system: ESTIMATION_SYSTEM_PROMPT,
+            text: buildEstimationMessage({
+              text,
+              eatenAtLabel: localMoment(eatenAt),
+              recentCorrections: context.corrections,
+              habits: context.habits,
+              portions: context.portions,
+            }),
+            schema: estimationJsonSchema(),
+            tools: [CIQUAL_TOOL],
+            effort: 'low',
+            spend: { userId, purpose: 'text' },
+          });
+
+          const estimation = estimationSchema.safeParse(answer.parsed);
+          if (!estimation.success || estimation.data.notFood) return null;
+
+          return ground(estimation.data).items.map((item) => ({
+            name: item.name,
+            quantity: item.quantity,
+            unit: item.unit,
+            grams: item.grams,
+            hidden: item.hidden,
+            kcal: item.kcal,
+            proteinG: item.proteinG,
+            carbG: item.carbG,
+            fatG: item.fatG,
+            fiberG: item.fiberG,
+            alcoholG: item.alcoholG,
+          }));
+        }).pipe(Effect.mapError(upstream));
+
+      const correction = (meal: StoredMeal, text: string, userId: UserId, image: MealImage | undefined) =>
+        Effect.gen(function* () {
+          const ask = agent.run<unknown>({
+            system: CORRECTION_SYSTEM_PROMPT,
+            image,
+            text: buildCorrectionMessage({
+              previous: toEstimation(meal),
+              correction: text,
+              eatenAtLabel: localMoment(meal.eatenAt),
+              photo: image !== undefined,
+            }),
+            schema: estimationJsonSchema(),
+            tools: [CIQUAL_TOOL],
+            effort: 'low',
+            spend: { userId, purpose: 'correction' },
+          });
+
+          let corrected = estimationSchema.safeParse((yield* ask).parsed);
+          // One more try before the person sees an error: a malformed answer is
+          // rare, and the second one almost never is.
+          if (!corrected.success) corrected = estimationSchema.safeParse((yield* ask).parsed);
+          if (!corrected.success) {
+            return yield* new UnparseableEstimation({ message: 'correction_unparseable' });
+          }
+          return ground(corrected.data);
+        }).pipe(Effect.mapError(upstream));
+
+      return MealEstimator.of({ foods, correction });
+    }),
+  );
+}
