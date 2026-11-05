@@ -82,6 +82,26 @@ reports anything left unprovided.
 [`openapi.json`](openapi.json) is generated from the endpoints. After changing
 one, run `bun run openapi`; a test fails until the file matches.
 
+## Observe the API
+
+The API sends nothing unless `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set. With an
+endpoint, it exports traces over OTLP and writes operational JSON lines to
+stdout. `METRICS_PORT` serves Prometheus metrics on a separate listener, bound to
+`METRICS_HOST`, which defaults to loopback. `OTEL_TRACES_SAMPLER_ARG` is the share
+of requests to trace, from 0 to 1. `GET /healthz` reports whether the API can
+reach its database, and sits outside the public API.
+
+Health data must never reach telemetry, so
+[`private-tracer.ts`](src/observability/private-tracer.ts) keeps a short list of
+span attributes and drops everything else. Effect records URLs with their query,
+SQL text, and model prompts, so add to that list only what can never hold a
+person's data. Failures leave as their kind, without a message. Metric labels and
+log fields take fixed names: the route template, never the path.
+
+[`telemetry.e2e.test.ts`](test/telemetry.e2e.test.ts) sends marked data through
+the API and checks that none of it reaches a collector. To run the stack locally,
+see the [Docker guide](../gloups-docker/README.md).
+
 ## Find Effect source and examples
 
 Use the API's existing code for Gloups conventions. Start with

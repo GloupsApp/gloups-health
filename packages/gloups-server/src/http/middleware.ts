@@ -1,9 +1,10 @@
-import { Context, Effect, Layer, Option } from 'effect';
+import { Clock, Context, Effect, Layer, Option } from 'effect';
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { type HttpApiEndpoint, HttpApiMiddleware, HttpApiSecurity } from 'effect/http-api';
 import { EventProducerScope } from '../ai/sse';
 import { Auth } from '../account/application/auth';
 import { authenticator } from '../account/http/authenticator';
+import { recordRequest } from '../observability/operations';
 import { UserId } from '../shared/domain/user-id';
 import {
   BadRequestBody,
@@ -93,6 +94,10 @@ export function middlewareLayer(throttleRequests: boolean) {
         Layer.succeed(Ingress)((handle, { endpoint }) =>
           Effect.gen(function* () {
             const request = yield* HttpServerRequest.HttpServerRequest;
+            const startedAt = yield* Clock.currentTimeMillis;
+            yield* HttpEffect.appendPreResponseHandler((_request, response) =>
+              recordRequest(endpoint.method, endpoint.path, response.status, startedAt).pipe(Effect.as(response)),
+            );
             const { text } = yield* parseBody(request);
             if (endpoint.payload.size === 0) return yield* handle;
             return yield* handle.pipe(

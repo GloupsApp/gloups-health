@@ -1,5 +1,6 @@
 import { safeParse, list, orElse, parse } from '@gloups/contracts';
 import { Data, Effect, Schema } from 'effect';
+import { observeDependency } from '../../observability/operations';
 import type { Alternative, CatalogProduct } from '../domain/product';
 
 /** Crowd-sourced fields: one of the wrong type reads as missing, and the rest of the product stands. */
@@ -72,7 +73,7 @@ export function openFoodFactsJson<A>(url: string, userAgent: string, schema: Sch
       return response.ok ? parse(schema, await response.json()) : null;
     },
     catch: (cause) => new OpenFoodFactsError({ cause }),
-  });
+  }).pipe(observeDependency({ dependency: 'catalog', operation: 'lookup', provider: 'open-food-facts' }));
 }
 
 const BASE_URL = 'https://world.openfoodfacts.org/api/v2/product';

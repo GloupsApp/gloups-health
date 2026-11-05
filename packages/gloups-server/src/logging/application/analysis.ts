@@ -123,7 +123,7 @@ export class Analysis extends Context.Service<
             Effect.result,
           );
         if (Result.isFailure(answer)) {
-          yield* Effect.logError(`Photo analysis failed: ${String(answer.failure.cause)}`);
+          yield* Effect.logError(`Photo analysis failed: ${answer.failure.cause._tag}`);
           return { type: 'error', code: 'analysis_failed' } satisfies PhotoAnalysis;
         }
 
