@@ -4,7 +4,7 @@ import { Effect } from 'effect';
 import { and, eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import request from 'supertest';
-import { dayKey, type BatchAnswer } from '@mioum/contracts';
+import { dayKey, type BatchAnswer } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
 

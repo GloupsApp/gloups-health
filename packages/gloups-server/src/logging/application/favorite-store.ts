@@ -1,4 +1,4 @@
-import type { Favorite, FavoriteLine } from '@mioum/contracts';
+import type { Favorite, FavoriteLine } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import type { FavoriteId, NewFavorite, PinnableMeal } from '../domain/favorite';

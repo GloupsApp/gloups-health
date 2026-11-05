@@ -24,7 +24,7 @@ import {
   safeRateKgPerWeek,
   ADULT_AGE,
   lowestHealthyKg,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 
 type Draft = ProfileDraft;
 

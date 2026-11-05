@@ -2,7 +2,7 @@ import {
   favoriteLineSchema,
   type Favorite,
   type FavoriteLine,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { and, eq, sql } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { Database } from '../../db/database';

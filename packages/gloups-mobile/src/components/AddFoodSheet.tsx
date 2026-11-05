@@ -2,7 +2,7 @@ import { Tap } from '@/components/Tap';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PICKABLE_UNITS, formatPortion, type FavoriteLine, type FoodSuggestion } from '@mioum/contracts';
+import { PICKABLE_UNITS, formatPortion, type FavoriteLine, type FoodSuggestion } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { useFavoritesStore } from '@/store/favorites';
 import { formatCalories } from '@/lib/format';

@@ -1,4 +1,4 @@
-import { totalsFromEstimation, type Estimation, type MealType } from '@mioum/contracts';
+import { totalsFromEstimation, type Estimation, type MealType } from '@gloups/contracts';
 import { eq, inArray } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { alreadyLogged } from './analysis/persist';

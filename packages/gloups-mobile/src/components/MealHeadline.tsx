@@ -1,6 +1,6 @@
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
-import { COUNTED_CONFIDENCE, type Meal } from '@mioum/contracts';
+import { COUNTED_CONFIDENCE, type Meal } from '@gloups/contracts';
 import { router } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
 import { formatGrams, formatKcal } from '@/lib/format';

@@ -1,4 +1,4 @@
-import type { CoachPlate, Lever } from '@mioum/contracts';
+import type { CoachPlate, Lever } from '@gloups/contracts';
 import { Context, Data, type Effect } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { UserId } from '../../shared/domain/user-id';

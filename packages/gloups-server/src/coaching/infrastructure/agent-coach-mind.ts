@@ -43,7 +43,7 @@ import {
   plateDescription,
   type CoachPlate,
   type Lever,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { localMoment } from '../../logging/infrastructure/analysis/clock';
 
 /** The turns read back into the prompt, before the character window applies. */

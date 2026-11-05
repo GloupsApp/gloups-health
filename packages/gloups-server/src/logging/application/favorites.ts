@@ -1,4 +1,4 @@
-import type { Favorite, FavoriteLine, FoodSuggestion } from '@mioum/contracts';
+import type { Favorite, FavoriteLine, FoodSuggestion } from '@gloups/contracts';
 import { Context, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { FavoriteNotFound, ItemNotFound, MealNotFound } from '../domain/errors';

@@ -1,4 +1,4 @@
-import type { Kitchen, MealType } from '@mioum/contracts';
+import type { Kitchen, MealType } from '@gloups/contracts';
 import { describeKitchen } from '../../account/domain/kitchen';
 import type { SlotTarget } from '../domain/slot-target';
 

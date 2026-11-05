@@ -11,7 +11,7 @@ import Animated, {
   ZoomIn,
 } from 'react-native-reanimated';
 import { arrive } from '@/theme/motion';
-import type { EstimationItem } from '@mioum/contracts';
+import type { EstimationItem } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
 import { Glass } from '@/components/Glass';

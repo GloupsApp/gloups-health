@@ -3,7 +3,7 @@
  * here rather than from Open Food Facts, whose rate limiter turns perfectly
  * ordinary products into "not in the base".
  *
- *   bun run --filter @mioum/api catalog:import
+ *   bun run --filter @gloups/api catalog:import
  */
 import { sql } from 'drizzle-orm';
 import { catalogEntry } from '../src/db/schema';

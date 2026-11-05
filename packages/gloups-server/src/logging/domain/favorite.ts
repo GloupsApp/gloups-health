@@ -1,4 +1,4 @@
-import type { Favorite, FavoriteLine, FoodSuggestion } from '@mioum/contracts';
+import type { Favorite, FavoriteLine, FoodSuggestion } from '@gloups/contracts';
 import { Schema } from 'effect';
 
 export const FavoriteId = Schema.String.pipe(Schema.brand('FavoriteId'));

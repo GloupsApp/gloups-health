@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { BadRequestException, NotFoundException } from '../../http/errors';
-import { shoppingInputSchema } from '@mioum/contracts';
+import { shoppingInputSchema } from '@gloups/contracts';
 import { z } from 'zod';
 import type { RouteRegistrar } from '../../http/router';
 import { UserId } from '../../shared/domain/user-id';

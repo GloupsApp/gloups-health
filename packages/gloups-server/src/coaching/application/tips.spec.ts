@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import type { DaySummary, Meal } from '@mioum/contracts';
+import type { DaySummary, Meal } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { InvalidTipAction } from '../domain/tips';

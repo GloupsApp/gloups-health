@@ -5,7 +5,7 @@ import { like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import request from 'supertest';
 import type { Database } from '../src/db/database';
-import { dayKey } from '@mioum/contracts';
+import { dayKey } from '@gloups/contracts';
 
 describe('planned meals', () => {
   let app: TestApi;

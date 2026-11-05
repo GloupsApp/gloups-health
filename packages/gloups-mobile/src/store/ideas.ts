@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { mealIdeaSchema, type MealIdea, type MealType } from '@mioum/contracts';
+import { mealIdeaSchema, type MealIdea, type MealType } from '@gloups/contracts';
 import { authHeaders, streamPath } from '@/api/client';
 import { streamSse } from '@/api/sse';
 

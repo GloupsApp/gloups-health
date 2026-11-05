@@ -1,4 +1,4 @@
-import { tipAnswerSchema } from '@mioum/contracts';
+import { tipAnswerSchema } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';
 import type { Agent } from '../../ai/agent.service';

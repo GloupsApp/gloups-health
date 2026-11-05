@@ -1,4 +1,4 @@
-import type { NutrientFinding, NutrientKey } from '@mioum/contracts';
+import type { NutrientFinding, NutrientKey } from '@gloups/contracts';
 import type { Product } from '@/store/product';
 
 export interface Row {

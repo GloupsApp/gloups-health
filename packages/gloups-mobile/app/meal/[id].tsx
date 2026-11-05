@@ -8,7 +8,7 @@ import { useSheetTop } from '@/lib/sheet';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useShallow } from 'zustand/react/shallow';
-import { COUNTED_CONFIDENCE, type FavoriteLine, type MealItem } from '@mioum/contracts';
+import { COUNTED_CONFIDENCE, type FavoriteLine, type MealItem } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { useMealStore } from '@/store/meal';
 import { useDayStore, todayKey } from '@/store/day';

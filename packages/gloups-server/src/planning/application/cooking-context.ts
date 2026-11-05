@@ -1,4 +1,4 @@
-import type { DaySummary, Kitchen, MealType } from '@mioum/contracts';
+import type { DaySummary, Kitchen, MealType } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import type { DayBudget } from '../domain/batch';

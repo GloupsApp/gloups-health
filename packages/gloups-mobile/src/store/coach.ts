@@ -7,7 +7,7 @@ import {
   type DaySummary,
   type Lever,
   type MealType,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { apiFetch, authHeaders, streamPath } from '@/api/client';
 import { streamSse } from '@/api/sse';
 import { getHealthBridge } from '@/health/bridge';

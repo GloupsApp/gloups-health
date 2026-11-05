@@ -1,4 +1,4 @@
-import type { Allergy, Appliance, CookingLevel, Diet, Kitchen } from '@mioum/contracts';
+import type { Allergy, Appliance, CookingLevel, Diet, Kitchen } from '@gloups/contracts';
 
 /** Named as a French kitchen names them, with the code a recipe must answer with. */
 export const APPLIANCE: Record<Appliance, string> = {

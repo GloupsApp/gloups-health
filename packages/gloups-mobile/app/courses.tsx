@@ -5,7 +5,7 @@ import type { TextInputInstance } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { AISLES, aisleFor, type Aisle, type ShoppingItem } from '@mioum/contracts';
+import { AISLES, aisleFor, type Aisle, type ShoppingItem } from '@gloups/contracts';
 import { mergeLines, type ShoppingLine } from '@/lib/shopping-merge';
 import { useMeStore } from '@/store/me';
 import { Button } from '@/components/Button';

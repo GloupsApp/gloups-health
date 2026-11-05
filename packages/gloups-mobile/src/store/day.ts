@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { daySummarySchema, type DaySummary, type HungerLevel, type MealType } from '@mioum/contracts';
+import { daySummarySchema, type DaySummary, type HungerLevel, type MealType } from '@gloups/contracts';
 import { apiFetch, apiText } from '@/api/client';
 import { shareDay } from '@/lib/widget';
 

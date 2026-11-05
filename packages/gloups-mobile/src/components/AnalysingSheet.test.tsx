@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import type { EstimationItem } from '@mioum/contracts';
+import type { EstimationItem } from '@gloups/contracts';
 import { AnalysingSheet } from './AnalysingSheet';
 
 const item = (name: string, kcal: number): EstimationItem => ({

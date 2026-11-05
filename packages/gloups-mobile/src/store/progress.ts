@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { progressSchema, type Progress } from '@mioum/contracts';
+import { progressSchema, type Progress } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error' | 'offline';

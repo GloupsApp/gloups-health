@@ -5,7 +5,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Choice';
 import { useShallow } from 'zustand/react/shallow';
-import type { MealIdea, MealType } from '@mioum/contracts';
+import type { MealIdea, MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { useIdeasStore } from '@/store/ideas';
 import { useHabitsStore } from '@/store/habits';

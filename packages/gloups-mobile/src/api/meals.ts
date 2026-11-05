@@ -4,7 +4,7 @@ import {
   type Meal,
   type MealType,
   type ScaleSize,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { apiFetch } from './client';
 import type { QuotaState } from '@/store/analysis';
 

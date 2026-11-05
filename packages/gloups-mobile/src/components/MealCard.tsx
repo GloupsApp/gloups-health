@@ -1,7 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { memo } from 'react';
 import { Text, View } from 'react-native';
-import type { Meal } from '@mioum/contracts';
+import type { Meal } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { MealPhoto } from './MealPhoto';
 import { Icon } from './Icon';

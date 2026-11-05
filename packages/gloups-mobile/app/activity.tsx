@@ -11,7 +11,7 @@ import { lastSyncedAt, syncHealth } from '@/health/auto-sync';
 import { formatKcal } from '@/lib/format';
 import { useMeStore } from '@/store/me';
 import { Icon } from '@/components/Icon';
-import { MIN_BUDGET_KCAL, WATCH_CREDIT } from '@mioum/contracts';
+import { MIN_BUDGET_KCAL, WATCH_CREDIT } from '@gloups/contracts';
 
 const STORE = 'Apple Santé';
 const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });

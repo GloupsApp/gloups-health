@@ -25,7 +25,7 @@ function outsideOf(context: string, folder: string, allowed: string[]) {
 }
 
 describe.each(CONTEXTS)('the dependency rule in %s', (context) => {
-  const domain = ['effect', '@mioum/contracts', `${context}/domain/`, 'shared/domain/'];
+  const domain = ['effect', '@gloups/contracts', `${context}/domain/`, 'shared/domain/'];
 
   it('keeps the domain free of everything but itself', () => {
     expect(outsideOf(context, 'domain', domain)).toEqual([]);

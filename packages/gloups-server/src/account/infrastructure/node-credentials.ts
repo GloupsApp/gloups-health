@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { RECOVERY_ALPHABET, RECOVERY_CODE_LENGTH } from '@mioum/contracts';
+import { RECOVERY_ALPHABET, RECOVERY_CODE_LENGTH } from '@gloups/contracts';
 import { Effect, Layer, Redacted } from 'effect';
 import jwt from 'jsonwebtoken';
 import type { AuthConfig } from '../../config';

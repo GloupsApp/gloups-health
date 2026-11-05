@@ -1,6 +1,6 @@
 import { Data } from 'effect';
 import { z } from 'zod';
-import { estimationItemSchema, estimationSchema } from '@mioum/contracts';
+import { estimationItemSchema, estimationSchema } from '@gloups/contracts';
 
 /**
  * The photo answer, lighter than the meal it becomes: a line matched to Ciqual

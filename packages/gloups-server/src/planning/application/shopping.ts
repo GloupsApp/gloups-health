@@ -1,4 +1,4 @@
-import type { ShoppingInput, ShoppingItem } from '@mioum/contracts';
+import type { ShoppingInput, ShoppingItem } from '@gloups/contracts';
 import { Context, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { PlannedMealNotFound, ShoppingItemNotFound } from '../domain/errors';

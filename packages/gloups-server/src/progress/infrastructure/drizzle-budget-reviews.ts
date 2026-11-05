@@ -1,4 +1,4 @@
-import { USUAL_WINDOW_DAYS } from '@mioum/contracts';
+import { USUAL_WINDOW_DAYS } from '@gloups/contracts';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { Database } from '../../db/database';

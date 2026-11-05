@@ -5,7 +5,7 @@ import { rename, rm, stat } from 'node:fs/promises';
 import { streamFile } from '../../http/files';
 import sharp from 'sharp';
 import { z } from 'zod';
-import { favoriteLineSchema, mealTypeSchema } from '@mioum/contracts';
+import { favoriteLineSchema, mealTypeSchema } from '@gloups/contracts';
 import type { MealsService } from './meals';
 import type { PhotoStorageService } from '../infrastructure/analysis/photo-storage.service';
 import { THUMBNAIL_WIDTHS } from '../infrastructure/analysis/photo-storage.service';

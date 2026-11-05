@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
-import type { Progress } from '@mioum/contracts';
+import type { Progress } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { Eyebrow } from '@/components/Eyebrow';
 import { formatKcal } from '@/lib/format';

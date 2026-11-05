@@ -12,7 +12,7 @@ import {
   type MealType,
   type Sex,
   usualActivity,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 
 /** How often the verdict is given. */
 const REVIEW_DAYS = 14;

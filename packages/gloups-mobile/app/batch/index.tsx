@@ -8,7 +8,7 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { BottomBar } from '@/components/BottomBar';
 import { Icon } from '@/components/Icon';
 import { SheetHeader } from '@/components/SheetHeader';
-import { dishesFor, type Batch, type BatchMoment, type BatchRecipe, type BatchStep } from '@mioum/contracts';
+import { dishesFor, type Batch, type BatchMoment, type BatchRecipe, type BatchStep } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { useBatchStore } from '@/store/batch';
 import { APPLIANCE_LABEL } from '@/lib/kitchen';

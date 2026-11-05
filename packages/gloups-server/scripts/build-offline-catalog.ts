@@ -5,7 +5,7 @@
  * dozen columns a fiche needs, and writes a SQLite file the phone opens as is.
  * Nothing is held in memory: the export is over a gigabyte.
  *
- *   bun run --filter @mioum/api catalog:build
+ *   bun run --filter @gloups/api catalog:build
  *
  * Requires SQLite with FTS5 support.
  */

@@ -5,7 +5,7 @@ import { Deferred, Effect } from 'effect';
 import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import request from 'supertest';
-import { dayKey, type Estimation } from '@mioum/contracts';
+import { dayKey, type Estimation } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
 

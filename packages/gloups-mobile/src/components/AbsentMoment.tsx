@@ -2,7 +2,7 @@ import { Tap } from '@/components/Tap';
 import { memo } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
-import type { MealType } from '@mioum/contracts';
+import type { MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatMealType } from '@/lib/format';
 import { Icon } from '@/components/Icon';

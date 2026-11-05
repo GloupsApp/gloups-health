@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { AiAnswerError } from '../../ai/errors';
 import { eventStream, typedEvent } from '../../ai/sse';
 import { BadRequestException, HttpException } from '../../http/errors';
-import { isoDateSchema, mealTypeSchema } from '@mioum/contracts';
+import { isoDateSchema, mealTypeSchema } from '@gloups/contracts';
 import { z } from 'zod';
 import type { RouteRegistrar } from '../../http/router';
 import { UserId } from '../../shared/domain/user-id';

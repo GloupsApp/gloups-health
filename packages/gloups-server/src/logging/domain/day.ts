@@ -15,7 +15,7 @@ import {
   type MealType,
   type PlannedMeal,
   type Sex,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { adjustAt, weightAt } from '../../shared/domain/body-history';
 import { localHour } from '../../shared/domain/local-hour';
 

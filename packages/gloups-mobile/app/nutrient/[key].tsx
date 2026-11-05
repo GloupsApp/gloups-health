@@ -7,7 +7,7 @@ import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
 import { Icon } from '@/components/Icon';
 import { SheetHeader } from '@/components/SheetHeader';
-import type { NutrientKey } from '@mioum/contracts';
+import type { NutrientKey } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { useProductStore } from '@/store/product';
 import { NUTRIENT_LABEL, NUTRIENT_SCALE, NUTRIENT_WHAT } from '@/lib/nutrients';

@@ -1,4 +1,4 @@
-import { mealIdeaSchema, mealIdeasSchema, type MealIdea } from '@mioum/contracts';
+import { mealIdeaSchema, mealIdeasSchema, type MealIdea } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';
 import type { Agent } from '../../ai/agent.service';

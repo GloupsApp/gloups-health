@@ -1,4 +1,4 @@
-import { mealSchema } from '@mioum/contracts';
+import { mealSchema } from '@gloups/contracts';
 import { useMealStore } from './meal';
 import { useDayStore } from './day';
 import { useHistoryStore } from './history';

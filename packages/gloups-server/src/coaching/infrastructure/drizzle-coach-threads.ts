@@ -1,4 +1,4 @@
-import { coachPlateSchema, leverSchema, type CoachPlate } from '@mioum/contracts';
+import { coachPlateSchema, leverSchema, type CoachPlate } from '@gloups/contracts';
 import { eq } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';

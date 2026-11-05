@@ -5,7 +5,7 @@ import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
 import { Icon } from '@/components/Icon';
 import { Tap } from '@/components/Tap';
-import type { PlannedMeal } from '@mioum/contracts';
+import type { PlannedMeal } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatGrams, formatKcal, formatMealType } from '@/lib/format';
 import { plateWeight } from '@/lib/planned';

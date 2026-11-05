@@ -12,7 +12,7 @@ export default {
       app: {
         appPath:
           "../gloups-mobile/android/app/build/outputs/apk/release/app-release.apk",
-        bundleId: "com.mioum.app",
+        bundleId: "app.gloups.health",
       },
       engine: mobile({ device: "Medium Phone", platform: "android" }),
       name: "android",
