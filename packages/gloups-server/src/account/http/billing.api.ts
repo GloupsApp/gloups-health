@@ -21,5 +21,5 @@ const Event = Schema.Struct({
 });
 
 export const billingApi = HttpApiGroup.make('billing')
-  .add(HttpApiEndpoint.post('webhook', '/billing/webhook', { payload: Event }).middleware(SignedWebhook))
+  .add(HttpApiEndpoint.post('webhook', '/billing/webhook', { success: Schema.Struct({ handled: Schema.Boolean }), payload: Event }).middleware(SignedWebhook))
   .middleware(Public);

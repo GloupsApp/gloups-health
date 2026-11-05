@@ -3,7 +3,6 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { NotFoundException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import { respond } from '../../http/request';
 import type { Favorites } from '../application/favorites';
 import type { FavoriteNotFound, ItemNotFound, MealNotFound } from '../domain/errors';
 
@@ -23,21 +22,19 @@ export function favoritesRoutes(favorites: Favorites['Service']) {
     handlers
       .handle('list', () =>
         Effect.gen(function* () {
-          return respond(yield* favorites.list(yield* CurrentUser));
+          return yield* favorites.list(yield* CurrentUser);
         }),
       )
       .handle('pin', ({ payload }) =>
         Effect.gen(function* () {
-          const favorite = yield* favorites.pin(yield* CurrentUser, payload).pipe(Effect.mapError(httpFailure));
-          return respond(favorite, 201);
+          return yield* favorites.pin(yield* CurrentUser, payload).pipe(Effect.mapError(httpFailure));
         }),
       )
       .handle('retouch', ({ params, payload }) =>
         Effect.gen(function* () {
-          const favorite = yield* favorites
+          return yield* favorites
             .retouch(yield* CurrentUser, params.id, payload)
             .pipe(Effect.mapError(httpFailure));
-          return respond(favorite);
         }),
       )
       .handle('used', ({ params }) =>
@@ -53,11 +50,7 @@ export function favoritesRoutes(favorites: Favorites['Service']) {
       .handle('foods', ({ query }) =>
         Effect.gen(function* () {
           const needle = query.q?.trim() ?? '';
-          const foods = yield* favorites.foods(
-            yield* CurrentUser,
-            needle.length < 2 ? undefined : needle,
-          );
-          return respond(foods);
+          return yield* favorites.foods(yield* CurrentUser, needle.length < 2 ? undefined : needle);
         }),
       ),
   );

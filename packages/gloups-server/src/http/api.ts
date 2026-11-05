@@ -1,4 +1,4 @@
-import { HttpApi } from 'effect/http-api';
+import { HttpApi, OpenApi } from 'effect/http-api';
 import { authApi } from '../account/http/auth.api';
 import { billingApi } from '../account/http/billing.api';
 import { profileApi } from '../account/http/profile.api';
@@ -37,4 +37,15 @@ export const GloupsApi = HttpApi.make('gloups')
   .add(progressApi)
   .add(shoppingApi)
   .add(weekApi)
-  .middleware(Ingress);
+  .middleware(Ingress)
+  .annotate(OpenApi.Title, 'Gloups API')
+  .annotate(OpenApi.Version, '0.1.0')
+  /**
+   * Answers are not re-validated: a stored value outside a contract's limits should
+   * still reach the app. Tests refuse a field no schema lists, because production
+   * would drop it without a word.
+   */
+  .annotate(HttpApi.SuccessParseOptions, {
+    disableChecks: true,
+    onExcessProperty: process.env.NODE_ENV === 'test' ? 'error' : 'ignore',
+  });

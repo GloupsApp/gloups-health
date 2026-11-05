@@ -5,7 +5,6 @@ import { HttpApiBuilder } from 'effect/http-api';
 import type { BillingConfig } from '../../config';
 import { GloupsApi } from '../../http/api';
 import { UnauthorizedException } from '../../http/errors';
-import { ok } from '../../http/request';
 import type { Billing } from '../application/billing';
 import { SignedWebhook } from './billing.api';
 
@@ -45,7 +44,7 @@ export function billingRoutes(billing: Billing['Service']) {
       const { type, app_user_id, product_id, expiration_at_ms } = payload.event;
       return billing
         .handle({ type, userId: app_user_id, productId: product_id, expiresAtMs: expiration_at_ms })
-        .pipe(ok);
+        ;
     }),
   );
 }

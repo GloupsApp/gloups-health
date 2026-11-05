@@ -5,7 +5,6 @@ import { eventStream, typedEvent } from '../../ai/sse';
 import { GloupsApi } from '../../http/api';
 import { NotFoundException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import { created, ok } from '../../http/request';
 import type { Batches } from '../application/batches';
 import type { BatchNotFound, BatchNotWritten, RecipeNotFound } from '../domain/errors';
 
@@ -47,13 +46,13 @@ export function batchRoutes(batch: Batches['Service']) {
         ),
       )
       .handle('draft', () =>
-        CurrentUser.use((userId) => Effect.map(batch.draft(userId), (draft) => ({ batch: draft }))).pipe(ok),
+        CurrentUser.use((userId) => Effect.map(batch.draft(userId), (draft) => ({ batch: draft }))),
       )
       .handle('current', () =>
-        CurrentUser.use((userId) => Effect.map(batch.current(userId), (current) => ({ batch: current }))).pipe(ok),
+        CurrentUser.use((userId) => Effect.map(batch.current(userId), (current) => ({ batch: current }))),
       )
       .handle('confirm', ({ params }) =>
-        CurrentUser.use((userId) => batch.confirm(userId, params.id).pipe(Effect.mapError(httpFailure))).pipe(created),
+        CurrentUser.use((userId) => batch.confirm(userId, params.id).pipe(Effect.mapError(httpFailure))),
       )
       .handle('remove', ({ params }) =>
         CurrentUser.use((userId) => batch.remove(userId, params.id).pipe(Effect.mapError(httpFailure))).pipe(

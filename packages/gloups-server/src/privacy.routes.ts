@@ -2,6 +2,7 @@ import { Effect } from 'effect';
 import { HttpServerResponse } from 'effect/http';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import { Public } from './http/middleware';
+import { Html } from './http/schemas';
 
 /**
  * The privacy page, served by the API itself. The App Store asks for a URL
@@ -87,7 +88,7 @@ serveur. Tu n'as personne à contacter pour ça.</p>
 </html>`;
 
 export const privacyApi = HttpApiGroup.make('privacy')
-  .add(HttpApiEndpoint.get('page', '/privacy'))
+  .add(HttpApiEndpoint.get('page', '/privacy', { success: Html }))
   .middleware(Public);
 
 export const privacyPage = Effect.succeed(

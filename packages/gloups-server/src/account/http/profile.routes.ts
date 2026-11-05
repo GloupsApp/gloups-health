@@ -5,7 +5,6 @@ import { dayKey, type Kitchen } from '@gloups/contracts';
 import { GloupsApi } from '../../http/api';
 import { BadRequestException, UnauthorizedException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import { ok } from '../../http/request';
 import type { Profiles } from '../application/profiles';
 import type { AccountGone } from '../domain/errors';
 import type { ProfileView } from '../domain/profile';
@@ -40,7 +39,7 @@ export function profileRoutes(profile: Profiles['Service'], quota: QuotaService,
             },
             { concurrency: 'unbounded' },
           ),
-        ).pipe(ok),
+        ),
       )
       /** A copy of everything kept, to keep or take elsewhere. */
       .handle('export', () =>
@@ -63,12 +62,12 @@ export function profileRoutes(profile: Profiles['Service'], quota: QuotaService,
        */
       .handle('forget', () => CurrentUser.use((userId) => profile.forget(userId)).pipe(Effect.asVoid))
       .handle('kitchen', ({ payload }) =>
-        CurrentUser.use((userId) => profile.saveKitchen(userId, payload).pipe(accountGone)).pipe(ok),
+        CurrentUser.use((userId) => profile.saveKitchen(userId, payload).pipe(accountGone)),
       )
       .handle('save', ({ payload }) =>
         CurrentUser.use((userId) =>
           profile.save(userId, payload).pipe(Effect.mapError((error) => new BadRequestException(error.reason))),
-        ).pipe(ok),
+        ),
       ),
   );
 }

@@ -3,7 +3,6 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { BadRequestException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
-import { created } from '../../http/request';
 import { UserId } from '../../shared/domain/user-id';
 import type { Analysis } from '../application/analysis';
 import type { TextRequest } from '../application/estimations';
@@ -37,11 +36,11 @@ export function analysisRoutes(analysis: AnalysisService, photos: Analysis['Serv
             eatenAt: payload.eatenAt ?? new Date(),
             source: payload.source,
           }),
-        ).pipe(created),
+        ),
       )
       /** The replay path for meals that were queued offline. */
       .handle('photoBlocking', ({ payload }) =>
-        CurrentUser.use((userId) => analysePhoto(photos, userId, payload)).pipe(created),
+        CurrentUser.use((userId) => analysePhoto(photos, userId, payload)),
       )
       /** The waiting screen shows each food as it is recognised. */
       .handle('photo', ({ payload }) =>

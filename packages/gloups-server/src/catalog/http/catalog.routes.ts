@@ -4,7 +4,6 @@ import { GloupsApi } from '../../http/api';
 import { BadRequestException, NotFoundException } from '../../http/errors';
 import { streamFile } from '../../http/files';
 import { CurrentUser } from '../../http/middleware';
-import { created, ok } from '../../http/request';
 import type { Catalog } from '../application/catalog';
 import type { ProductNotFound } from '../domain/errors';
 import { isValidBarcode } from '../domain/product';
@@ -27,7 +26,7 @@ export function catalogRoutes(
 ) {
   return HttpApiBuilder.group(GloupsApi, 'catalog', (handlers) =>
     handlers
-      .handle('manifest', () => offline.manifest().pipe(ok))
+      .handle('manifest', () => offline.manifest())
       /**
        * Streamed rather than loaded: the file is tens of megabytes and several
        * phones may pull it at once.
@@ -70,7 +69,7 @@ export function catalogRoutes(
           // Their pictures are pulled while the person reads the names.
           yield* images.warm(products.filter((one) => one.imageUrl !== null).map((one) => one.barcode));
           return { products };
-        }).pipe(ok),
+        }),
       )
       /**
        * A packaging shot, held here after the first person asks for it: it is
@@ -87,15 +86,11 @@ export function catalogRoutes(
       )
       .handle('barcode', ({ params }) =>
         readBarcode(params.code).pipe(
-          Effect.flatMap((code) => catalog.lookup(code).pipe(productNotFound)),
-          ok,
-        ),
+          Effect.flatMap((code) => catalog.lookup(code).pipe(productNotFound))),
       )
       .handle('alternatives', ({ params }) =>
         readBarcode(params.code).pipe(
-          Effect.flatMap((code) => catalog.alternatives(code).pipe(productNotFound)),
-          ok,
-        ),
+          Effect.flatMap((code) => catalog.alternatives(code).pipe(productNotFound))),
       )
       .handle('log', ({ payload }) =>
         CurrentUser.use((userId) => {
@@ -110,7 +105,7 @@ export function catalogRoutes(
               mealType: payload.mealType,
             })
             .pipe(productNotFound);
-        }).pipe(created),
+        }),
       ),
   );
 }

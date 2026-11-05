@@ -4,6 +4,7 @@ import {
   ADULT_AGE,
   activityLevelSchema,
   goalSchema,
+  mealTypeSchema,
   kitchenSchema,
   sexSchema,
   timeZoneSchema,
@@ -12,6 +13,7 @@ import {
   list,
 } from '@gloups/contracts';
 import { Authenticated, Throttled } from '../../http/middleware';
+import { QuotaState } from '../../http/schemas';
 
 const Profile = Schema.Struct({
   sex: sexSchema,
@@ -31,15 +33,45 @@ const Profile = Schema.Struct({
   ),
 });
 
+const ProfileView = Schema.Struct({
+  sex: sexSchema,
+  birthYear: Schema.Finite,
+  heightCm: Schema.Finite,
+  weightKg: Schema.Finite,
+  activityLevel: activityLevelSchema,
+  goal: goalSchema,
+  rateKgPerWeek: Schema.Finite,
+  targetWeightKg: Schema.NullOr(Schema.Finite),
+  timeZone: Schema.String,
+  expecting: Schema.Boolean,
+  skippedMoments: list(mealTypeSchema),
+  baseBudgetKcal: Schema.Finite,
+  proteinTargetG: Schema.Finite,
+  carbTargetG: Schema.Finite,
+  fatTargetG: Schema.Finite,
+  fiberTargetG: Schema.Finite,
+  maintenanceKcal: Schema.Finite,
+  safeRateKgPerWeek: Schema.Finite,
+  usualMovingKcal: Schema.NullOr(Schema.Finite),
+});
+
+const Me = Schema.Struct({
+  tier: Schema.Literals(['free', 'paid']),
+  profile: Schema.NullOr(ProfileView),
+  analyses: QuotaState,
+  coach: QuotaState,
+  kitchen: kitchenSchema,
+});
+
 export const profileApi = HttpApiGroup.make('profile')
-  .add(HttpApiEndpoint.get('me', '/me'))
+  .add(HttpApiEndpoint.get('me', '/me', { success: Me }))
   /** Heavy to build, so counted per person. */
   .add(
-    HttpApiEndpoint.get('export', '/me/export').annotate(Throttled, {
+    HttpApiEndpoint.get('export', '/me/export', { success: Schema.Unknown }).annotate(Throttled, {
       long: { ttl: 3_600_000, limit: 3, byUser: true },
     }),
   )
   .add(HttpApiEndpoint.delete('forget', '/me'))
-  .add(HttpApiEndpoint.put('kitchen', '/kitchen', { payload: kitchenSchema }))
-  .add(HttpApiEndpoint.put('save', '/profile', { payload: Profile }))
+  .add(HttpApiEndpoint.put('kitchen', '/kitchen', { success: kitchenSchema, payload: kitchenSchema }))
+  .add(HttpApiEndpoint.put('save', '/profile', { success: ProfileView, payload: Profile }))
   .middleware(Authenticated);

@@ -8,7 +8,6 @@ import { GloupsApi } from '../../http/api';
 import { BadRequestException, NotFoundException } from '../../http/errors';
 import { streamFile } from '../../http/files';
 import { CurrentUser } from '../../http/middleware';
-import { created, ok } from '../../http/request';
 import type { PhotoStorageService } from '../infrastructure/analysis/photo-storage.service';
 import { THUMBNAIL_WIDTHS } from '../infrastructure/analysis/photo-storage.service';
 import type { MealsService } from './meals';
@@ -61,14 +60,14 @@ export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
 
   return HttpApiBuilder.group(GloupsApi, 'meals', (handlers) =>
     handlers
-      .handle('frequent', () => CurrentUser.use((userId) => meals.frequent(userId)).pipe(ok))
-      .handle('create', ({ payload }) => CurrentUser.use((userId) => meals.create(userId, payload)).pipe(created))
+      .handle('frequent', () => CurrentUser.use((userId) => meals.frequent(userId)))
+      .handle('create', ({ payload }) => CurrentUser.use((userId) => meals.create(userId, payload)))
       .handle('repeat', ({ params, payload }) =>
         CurrentUser.use((userId) => {
           const body = safeParse(RepeatBody, payload);
           const { requestId, mealType } = body.success ? body.data : {};
           return meals.repeat(userId, params.id, new Date(), requestId, mealType);
-        }).pipe(created),
+        }),
       )
       /**
        * Streamed from disk rather than inlined in the meal: a journal of ten meals
@@ -82,44 +81,44 @@ export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
       .handle('onePhoto', ({ params, query }) =>
         CurrentUser.use((userId) => send(userId, params.id, params.photoId, query.w)),
       )
-      .handle('get', ({ params }) => CurrentUser.use((userId) => meals.get(userId, params.id)).pipe(ok))
+      .handle('get', ({ params }) => CurrentUser.use((userId) => meals.get(userId, params.id)))
       .handle('update', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.update(userId, params.id, payload)).pipe(ok),
+        CurrentUser.use((userId) => meals.update(userId, params.id, payload)),
       )
       .handle('remove', ({ params }) =>
         CurrentUser.use((userId) => meals.remove(userId, params.id)).pipe(Effect.asVoid),
       )
       .handle('swap', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.swapItem(userId, params.id, params.itemId, payload.name)).pipe(created),
+        CurrentUser.use((userId) => meals.swapItem(userId, params.id, params.itemId, payload.name)),
       )
       .handle('confirm', ({ params }) =>
-        CurrentUser.use((userId) => meals.confirmItem(userId, params.id, params.itemId)).pipe(created),
+        CurrentUser.use((userId) => meals.confirmItem(userId, params.id, params.itemId)),
       )
       .handle('resize', ({ params, payload }) =>
         CurrentUser.use((userId) =>
           meals.resize(userId, params.id, params.itemId, payload.quantity, payload.unit),
-        ).pipe(ok),
+        ),
       )
       .handle('addItems', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.addItems(userId, params.id, payload)).pipe(created),
+        CurrentUser.use((userId) => meals.addItems(userId, params.id, payload)),
       )
       .handle('removeItem', ({ params }) =>
-        CurrentUser.use((userId) => meals.removeItem(userId, params.id, params.itemId)).pipe(ok),
+        CurrentUser.use((userId) => meals.removeItem(userId, params.id, params.itemId)),
       )
       .handle('scale', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.rescale(userId, params.id, payload.size)).pipe(created),
+        CurrentUser.use((userId) => meals.rescale(userId, params.id, payload.size)),
       )
       .handle('cooking', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.confirmCooking(userId, params.id, payload.fat)).pipe(created),
+        CurrentUser.use((userId) => meals.confirmCooking(userId, params.id, payload.fat)),
       )
       .handle('eaten', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.setEatenShare(userId, params.id, payload.share)).pipe(created),
+        CurrentUser.use((userId) => meals.setEatenShare(userId, params.id, payload.share)),
       )
       .handle('split', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.split(userId, params.id, payload.itemIds)).pipe(created),
+        CurrentUser.use((userId) => meals.split(userId, params.id, payload.itemIds)),
       )
       .handle('correct', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.correct(userId, params.id, payload.text)).pipe(created),
+        CurrentUser.use((userId) => meals.correct(userId, params.id, payload.text)),
       ),
   );
 }

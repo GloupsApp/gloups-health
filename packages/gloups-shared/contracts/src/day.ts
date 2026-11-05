@@ -35,6 +35,9 @@ export const daySummarySchema = Schema.Struct({
   adjustKcal: withDefault(Schema.Int, 0),
   /** Set on the day a review moved the objective, until the notice is seen. */
   adjustment: withDefault(Schema.NullOr(Schema.Struct({
+      id: Schema.optionalKey(Schema.String),
+      daysLogged: Schema.optionalKey(Schema.Finite),
+      weighIns: Schema.optionalKey(Schema.Finite),
       deltaKcal: Schema.Int,
       budgetKcal: Schema.Int,
       observedKgPerWeek: Schema.Finite,

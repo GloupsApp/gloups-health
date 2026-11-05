@@ -1,8 +1,8 @@
-import { coercedDate, positiveUpTo, text } from '@gloups/contracts';
+import { coercedDate, positiveUpTo, text, mealSchema } from '@gloups/contracts';
 import { Effect, Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import { Authenticated } from '../../http/middleware';
-import { RequestId } from '../../http/schemas';
+import { RequestId, EventStream, QuotaState, created } from '../../http/schemas';
 
 const AnalyseText = Schema.Struct({
   requestId: Schema.optionalKey(RequestId),
@@ -28,7 +28,7 @@ const AnalysePhoto = Schema.Struct({
 export type AnalysePhotoRequest = typeof AnalysePhoto.Type;
 
 export const analysisApi = HttpApiGroup.make('analysis')
-  .add(HttpApiEndpoint.post('text', '/analysis/text', { payload: AnalyseText }))
-  .add(HttpApiEndpoint.post('photoBlocking', '/analysis/photo-blocking', { payload: AnalysePhoto }))
-  .add(HttpApiEndpoint.post('photo', '/analysis/photo', { payload: AnalysePhoto }))
+  .add(HttpApiEndpoint.post('text', '/analysis/text', { success: created(Schema.Struct({ meal: mealSchema, quota: QuotaState, cached: Schema.Boolean })), payload: AnalyseText }))
+  .add(HttpApiEndpoint.post('photoBlocking', '/analysis/photo-blocking', { success: created(Schema.Struct({ meal: mealSchema })), payload: AnalysePhoto }))
+  .add(HttpApiEndpoint.post('photo', '/analysis/photo', { success: EventStream, payload: AnalysePhoto }))
   .middleware(Authenticated);
