@@ -1,58 +1,74 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import { text, nonNegative, nonNegativeInt, positiveInt, list, withDefault } from './schema';
 import { mealTypeSchema, type MealType } from './meal';
 
 /** What a recipe needs, in the words a shopping list uses. */
-export const plannedIngredientSchema = z.object({
-  name: z.string().min(1),
+export const plannedIngredientSchema = Schema.Struct({
+  name: text(1),
   /** "300 g", "2", or nothing when the quantity goes without saying. */
-  quantity: z.string().nullable().default(null),
+  quantity: withDefault(Schema.NullOr(Schema.String), null),
   /** What to take if the shelf is empty, playing the same part: null when it never runs out. */
-  alternative: z.string().nullable().default(null),
+  alternative: withDefault(Schema.NullOr(Schema.String), null),
 });
 
-export const plannedMealSchema = z.object({
-  id: z.string(),
+export const plannedMealSchema = Schema.Struct({
+  id: Schema.String,
   /** The calendar day it is planned for, YYYY-MM-DD. */
-  date: z.string(),
+  date: Schema.String,
   mealType: mealTypeSchema,
-  title: z.string(),
-  totalKcal: z.number().int().nonnegative(),
-  proteinG: z.number().nonnegative(),
-  carbG: z.number().nonnegative(),
-  fatG: z.number().nonnegative(),
-  fiberG: z.number().nonnegative(),
+  title: Schema.String,
+  totalKcal: nonNegativeInt,
+  proteinG: nonNegative,
+  carbG: nonNegative,
+  fatG: nonNegative,
+  fiberG: nonNegative,
   /** How long it takes to cook; null when nobody knows. */
-  minutes: z.number().int().positive().nullable().default(null),
-  ingredients: z.array(plannedIngredientSchema).default([]),
+  minutes: withDefault(Schema.NullOr(positiveInt), null),
+  ingredients: withDefault(list(plannedIngredientSchema), []),
   /** What makes it good to eat, in one line; null for a meal copied from the journal. */
-  description: z.string().nullable().default(null),
+  description: withDefault(Schema.NullOr(Schema.String), null),
   /** How to cook it, one short sentence a step. */
-  steps: z.array(z.string()).default([]),
+  steps: withDefault(list(Schema.String), []),
   /** The meal it became, once eaten. */
-  doneMealId: z.string().nullable().default(null),
+  doneMealId: withDefault(Schema.NullOr(Schema.String), null),
   /** Set when it is a box from a batch session. */
-  batchId: z.string().nullable().default(null),
+  batchId: withDefault(Schema.NullOr(Schema.String), null),
   /** Where it waits and how it comes back: "Au congélateur, à sortir la veille. 3 min au micro-ondes". */
-  note: z.string().nullable().default(null),
+  note: withDefault(Schema.NullOr(Schema.String), null),
 });
 
-export const plannedListSchema = z.object({ planned: z.array(plannedMealSchema) });
+export const plannedListSchema = Schema.Struct({ planned: list(plannedMealSchema) });
 
-export const plannedMealInputSchema = plannedMealSchema
-  .omit({ id: true, doneMealId: true, batchId: true, note: true })
-  .partial({ proteinG: true, carbG: true, fatG: true, fiberG: true, description: true, steps: true });
+const planned = plannedMealSchema.fields;
+
+export const plannedMealInputSchema = Schema.Struct({
+  date: planned.date,
+  mealType: planned.mealType,
+  title: planned.title,
+  totalKcal: planned.totalKcal,
+  proteinG: Schema.optionalKey(planned.proteinG),
+  carbG: Schema.optionalKey(planned.carbG),
+  fatG: Schema.optionalKey(planned.fatG),
+  fiberG: Schema.optionalKey(planned.fiberG),
+  minutes: planned.minutes,
+  ingredients: planned.ingredients,
+  description: planned.description,
+  steps: planned.steps,
+});
 
 /** Planning what is already in the journal: the meal carries its own figures. */
-export const plannedFromMealSchema = z.object({
-  date: z.string(),
+export const plannedFromMealSchema = Schema.Struct({
+  date: Schema.String,
   mealType: mealTypeSchema,
-  mealId: z.string().min(1),
+  mealId: text(1),
 });
 
-export type PlannedFromMeal = z.infer<typeof plannedFromMealSchema>;
-export type PlannedIngredient = z.infer<typeof plannedIngredientSchema>;
-export type PlannedMeal = z.infer<typeof plannedMealSchema>;
-export type PlannedMealInput = z.infer<typeof plannedMealInputSchema>;
+export type PlannedFromMeal = typeof plannedFromMealSchema.Type;
+export type PlannedIngredient = typeof plannedIngredientSchema.Type;
+export type PlannedMeal = typeof plannedMealSchema.Type;
+/** Both are filled in on reading, so a caller building one by hand can leave them out. */
+export type PlannedMealInput = Omit<typeof plannedMealInputSchema.Type, 'description' | 'steps'> &
+  Partial<Pick<typeof plannedMealInputSchema.Type, 'description' | 'steps'>>;
 
 /** A slot holds one meal: planning a second one replaces the first. */
 export function plannedFor(planned: PlannedMeal[], date: string, mealType: string) {

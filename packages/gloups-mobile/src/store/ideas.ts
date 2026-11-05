@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { mealIdeaSchema, type MealIdea, type MealType } from '@gloups/contracts';
+import { mealIdeaSchema, type MealIdea, type MealType, safeParse } from '@gloups/contracts';
 import { authHeaders, streamPath } from '@/api/client';
 import { streamSse } from '@/api/sse';
 
@@ -44,7 +44,7 @@ export const useIdeasStore = create<IdeasState>((set, get) => ({
           const payload = JSON.parse(message.data) as Record<string, unknown>;
 
           if (message.event === 'idea') {
-            const parsed = mealIdeaSchema.safeParse(payload.idea);
+            const parsed = safeParse(mealIdeaSchema, payload.idea);
             // The first one landing is what turns a spinner into an answer.
             if (parsed.success) {
               set((state) => ({ ideas: [...state.ideas, parsed.data], status: 'ready' }));

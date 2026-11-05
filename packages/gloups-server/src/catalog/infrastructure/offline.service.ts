@@ -1,22 +1,22 @@
-import { Effect } from 'effect';
-import { z } from 'zod';
+import { parse, withDefault } from '@gloups/contracts';
+import { Effect, Schema } from 'effect';
 import { NotFoundException } from '../../http/errors';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-const offlineManifestSchema = z.object({
+const offlineManifestSchema = Schema.Struct({
   /** Changes whenever a new catalogue is built; the phone compares it to its own. */
-  version: z.string(),
-  products: z.number(),
-  bytes: z.number(),
+  version: Schema.String,
+  products: Schema.Finite,
+  bytes: Schema.Finite,
   /** The size once inflated, which is what a phone writes to disk. */
-  plainBytes: z.number().optional(),
-  country: z.string(),
+  plainBytes: Schema.optionalKey(Schema.Finite),
+  country: Schema.String,
   /** What changed since the build before, for a phone that holds that one. */
-  delta: z.object({ from: z.string(), bytes: z.number() }).nullable().default(null),
+  delta: withDefault(Schema.NullOr(Schema.Struct({ from: Schema.String, bytes: Schema.Finite })), null),
 });
 
-export type OfflineManifest = z.infer<typeof offlineManifestSchema>;
+export type OfflineManifest = typeof offlineManifestSchema.Type;
 
 const FILE = 'catalog-fr.sqlite.gz';
 const DELTA = 'catalog-fr.delta.json.gz';
@@ -33,7 +33,7 @@ export class OfflineCatalogService {
   manifest() {
     return Effect.tryPromise({
       try: async (signal) =>
-        offlineManifestSchema.parse(
+        parse(offlineManifestSchema,
           JSON.parse(await readFile(resolve(this.directory, MANIFEST), { encoding: 'utf8', signal })),
         ),
       catch: () => new NotFoundException('catalog_not_built'),

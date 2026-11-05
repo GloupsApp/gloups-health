@@ -1,6 +1,11 @@
-import { mealIdeaSchema, mealIdeasSchema, type MealIdea } from '@gloups/contracts';
+import {
+  mealIdeaSchema,
+  mealIdeasSchema,
+  type MealIdea,
+  safeParse,
+  modelSchema,
+} from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
-import { z } from 'zod';
 import type { Agent } from '../../ai/agent';
 import { inspiration } from '../../ai/variety';
 import { IncrementalItemParser } from '../../logging/infrastructure/analysis/item-stream';
@@ -11,9 +16,7 @@ let cachedSchema: Record<string, unknown> | null = null;
 
 function ideasJsonSchema(): Record<string, unknown> {
   if (cachedSchema === null) {
-    const { $schema, ...rest } = z.toJSONSchema(mealIdeasSchema, { io: 'input' }) as Record<string, unknown>;
-    void $schema;
-    cachedSchema = rest;
+    cachedSchema = modelSchema(mealIdeasSchema);
   }
   return cachedSchema;
 }
@@ -42,13 +45,13 @@ export function ideaWriterLayer(agent: Agent) {
         (delta) =>
           Effect.gen(function* () {
             for (const found of parser.push(delta)) {
-              const idea = mealIdeaSchema.safeParse(found);
+              const idea = safeParse(mealIdeaSchema, found);
               if (idea.success) yield* onIdea(idea.data);
             }
           }),
       );
 
-      const parsed = mealIdeasSchema.safeParse(answer.parsed);
+      const parsed = safeParse(mealIdeasSchema, answer.parsed);
       return parsed.success ? parsed.data.ideas : null;
     }).pipe(Effect.orDie);
 

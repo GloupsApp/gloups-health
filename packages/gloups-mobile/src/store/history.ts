@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { mealSchema, type Meal } from '@gloups/contracts';
+import { mealSchema, type Meal, parse } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { todayKey } from './day';
 
@@ -64,7 +64,7 @@ function mealList() {
           if (mine !== latest) return;
           set({
             status: 'ready',
-            meals: page.meals.map((meal) => mealSchema.parse(meal)),
+            meals: page.meals.map((meal) => parse(mealSchema, meal)),
             objectives: page.objectives,
             nextBefore: page.nextBefore,
           });
@@ -83,7 +83,7 @@ function mealList() {
         try {
           const page = await apiFetch<Page>(pagePath(query, nextBefore));
           if (mine !== latest) return;
-          const meals = page.meals.map((meal) => mealSchema.parse(meal));
+          const meals = page.meals.map((meal) => parse(mealSchema, meal));
           set((state) => ({
             meals: [...state.meals, ...meals],
             objectives: { ...state.objectives, ...page.objectives },

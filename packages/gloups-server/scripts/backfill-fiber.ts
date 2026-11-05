@@ -1,3 +1,4 @@
+import { between, list, modelSchema } from '@gloups/contracts';
 /**
  * Fills in the fibre grams on meals logged before fibre was tracked.
  *
@@ -9,10 +10,9 @@
  */
 import { eq } from 'drizzle-orm';
 import { meal, mealItem } from '../src/db/schema';
-import { Console, Effect } from 'effect';
+import { Console, Effect, Schema } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
 import { openCodeConfig } from '../src/config';
-import { z } from 'zod';
 import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
 
 const SYSTEM_PROMPT = `Tu donnes la quantité de fibres alimentaires d'une liste d'aliments déjà pesés, pour une application française de suivi nutritionnel.
@@ -21,8 +21,8 @@ Réponds une valeur en grammes par aliment, dans le même ordre, en te basant su
 
 Les légumes, fruits, légumineuses, céréales complètes et oléagineux en apportent. La viande, le poisson, les œufs, les produits laitiers, les huiles et le sucre n'en apportent pas: mets 0.`;
 
-const answerSchema = z.object({
-  fibers: z.array(z.object({ name: z.string(), fiberG: z.number().min(0).max(200) })),
+const answerSchema = Schema.Struct({
+  fibers: list(Schema.Struct({ name: Schema.String, fiberG: between(0, 200) })),
 });
 
 const main = Effect.fnUntraced(function* (db: Database) {
@@ -42,7 +42,7 @@ const main = Effect.fnUntraced(function* (db: Database) {
       .map((item) => `- ${item.name}: ${item.quantity} ${item.unit}`)
       .join('\n');
 
-    const answer = (yield* agent.run<z.infer<typeof answerSchema>>({
+    const answer = (yield* agent.run<typeof answerSchema.Type>({
       system: SYSTEM_PROMPT,
       effort: 'low',
       text: `Repas: ${loggedMeal.title}\n\n${listing}`,
@@ -74,7 +74,6 @@ void withDatabase((db) => Effect.runPromise(Effect.scoped(main(db))));
 
 /** The answer shape, as JSON Schema, without the dialect marker the CLI refuses. */
 function jsonSchema(): Record<string, unknown> {
-  const { $schema, ...rest } = z.toJSONSchema(answerSchema, { io: 'input' }) as Record<string, unknown>;
-  void $schema;
+  const rest = modelSchema(answerSchema);
   return rest;
 }

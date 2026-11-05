@@ -1,7 +1,6 @@
-import { coachPlateSchema, leverSchema, type CoachPlate } from '@gloups/contracts';
+import { coachPlateSchema, leverSchema, type CoachPlate, safeParse, list } from '@gloups/contracts';
 import { eq } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
-import { z } from 'zod';
+import { Effect, Layer, Schema } from 'effect';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
@@ -12,22 +11,22 @@ import type { CoachMeal } from '../domain/coach';
 /** What the screen shows, newest last. Older turns stay in the table. */
 const HISTORY_SHOWN = 50;
 
-const mealsColumn = z.array(
-  z.object({
-    id: z.string(),
-    title: z.string(),
-    totalKcal: z.number(),
-    action: z.enum(['logged', 'fixed', 'removed']),
+const mealsColumn = list(
+  Schema.Struct({
+    id: Schema.String,
+    title: Schema.String,
+    totalKcal: Schema.Finite,
+    action: Schema.Literals(['logged', 'fixed', 'removed']),
   }),
 );
 
 function readPlate(column: unknown): CoachPlate | null {
-  const parsed = coachPlateSchema.safeParse(column);
+  const parsed = safeParse(coachPlateSchema, column);
   return parsed.success ? parsed.data : null;
 }
 
 export function readMeals(column: unknown): CoachMeal[] {
-  const parsed = mealsColumn.safeParse(column);
+  const parsed = safeParse(mealsColumn, column);
   return parsed.success ? parsed.data : [];
 }
 
@@ -51,7 +50,7 @@ export const coachThreadsLayer = Layer.effect(
         })
         .pipe(
           Effect.map((row) => {
-            const parsed = leverSchema.safeParse(row);
+            const parsed = safeParse(leverSchema, row);
             return parsed.success ? parsed.data : null;
           }),
           Effect.orDie,

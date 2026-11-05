@@ -1,9 +1,7 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import { recoverSchema } from '@gloups/contracts';
+import { recoverSchema, text } from '@gloups/contracts';
 import { Authenticated, Public, Throttled } from '../../http/middleware';
-import { text } from '../../http/schemas';
-import { fromZod } from '../../http/zod-bridge';
 
 export const authApi = HttpApiGroup.make('auth')
   .add(
@@ -15,7 +13,7 @@ export const authApi = HttpApiGroup.make('auth')
   )
   /** Unauthenticated and guessable in principle, so held far tighter than sign-in. */
   .add(
-    HttpApiEndpoint.post('recover', '/auth/recover', { payload: fromZod(recoverSchema) })
+    HttpApiEndpoint.post('recover', '/auth/recover', { payload: recoverSchema })
       .annotate(Throttled, {
         short: { ttl: 60_000, limit: 5 },
         long: { ttl: 3_600_000, limit: 20 },

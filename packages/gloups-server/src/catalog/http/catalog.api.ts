@@ -1,16 +1,15 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import { mealTypeSchema } from '@gloups/contracts';
+import { mealTypeSchema, coercedDate, positiveUpTo } from '@gloups/contracts';
 import { Authenticated, Public } from '../../http/middleware';
-import { CoercedDate, QueryText, RequestId, positiveUpTo } from '../../http/schemas';
-import { fromZod } from '../../http/zod-bridge';
+import { QueryText, RequestId } from '../../http/schemas';
 
 const Log = Schema.Struct({
   requestId: Schema.optionalKey(RequestId),
   barcode: Schema.String,
   grams: positiveUpTo(5000),
-  eatenAt: Schema.optionalKey(CoercedDate),
-  mealType: Schema.optionalKey(fromZod(mealTypeSchema)),
+  eatenAt: Schema.optionalKey(coercedDate),
+  mealType: Schema.optionalKey(mealTypeSchema),
 });
 
 const params = { code: Schema.String };

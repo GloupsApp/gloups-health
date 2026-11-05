@@ -1,7 +1,7 @@
+import { text, list, orElse, parse, safeParse, withDefault } from '@gloups/contracts';
 import type { ShoppingInput, ShoppingItem } from '@gloups/contracts';
 import { and, eq } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
-import { z } from 'zod';
+import { Effect, Layer, Schema } from 'effect';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
@@ -10,10 +10,10 @@ import { ShoppingItems } from '../application/shopping-items';
 import type { PlannedMealId } from '../domain/planned-meal';
 import type { ShoppingItemId, ShoppingLine } from '../domain/shopping';
 
-const shoppingIngredient = z.object({
-  name: z.string().min(1),
-  quantity: z.string().nullable().catch(null),
-  alternative: z.string().nullable().catch(null),
+const shoppingIngredient = Schema.Struct({
+  name: text(1),
+  quantity: withDefault(orElse(Schema.NullOr(Schema.String), null), null),
+  alternative: withDefault(orElse(Schema.NullOr(Schema.String), null), null),
 });
 
 type Row = {
@@ -44,14 +44,10 @@ function toDomain(row: Row): ShoppingItem {
 
 /** A line the model wrote badly is left out, and the others still reach the list. */
 function readLines(ingredients: unknown): ShoppingLine[] {
-  return z
-    .array(z.unknown())
-    .catch([])
-    .parse(ingredients)
-    .flatMap((ingredient) => {
-      const parsed = shoppingIngredient.safeParse(ingredient);
-      return parsed.success ? [parsed.data] : [];
-    });
+  return parse(orElse(list(Schema.Unknown), []), ingredients).flatMap((ingredient) => {
+    const parsed = safeParse(shoppingIngredient, ingredient);
+    return parsed.success ? [parsed.data] : [];
+  });
 }
 
 export const shoppingItemsLayer = Layer.effect(

@@ -3,7 +3,6 @@ import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import { hungerLevelSchema } from '@gloups/contracts';
 import { Authenticated } from '../../http/middleware';
 import { QueryText } from '../../http/schemas';
-import { fromZod } from '../../http/zod-bridge';
 
 const params = { date: Schema.String };
 
@@ -16,7 +15,7 @@ const Fasted = Schema.Struct({
 export const daysApi = HttpApiGroup.make('days')
   .add(
     HttpApiEndpoint.post('hunger', '/days/hunger', {
-      payload: Schema.Struct({ level: fromZod(hungerLevelSchema) }),
+      payload: Schema.Struct({ level: hungerLevelSchema }),
     }),
   )
   .add(HttpApiEndpoint.post('fasted', '/days/:date/fasted', { params, payload: Fasted }))

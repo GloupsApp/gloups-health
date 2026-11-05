@@ -1,77 +1,73 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import { nonNegative, nonNegativeInt, list, withDefault } from './schema';
 import { mealSchema, mealTypeSchema, type Meal, type MealType } from './meal';
 import { plannedMealSchema, type PlannedMeal } from './planned';
 
 /** The only question a scale cannot answer: was the day liveable. */
-export const hungerLevelSchema = z.enum(['ok', 'hungry', 'veryHungry']);
-export type HungerLevel = z.infer<typeof hungerLevelSchema>;
+export const hungerLevelSchema = Schema.Literals(['ok', 'hungry', 'veryHungry']);
+export type HungerLevel = typeof hungerLevelSchema.Type;
 
-export const macroTargetsSchema = z.object({
-  proteinG: z.number().nonnegative(),
-  carbG: z.number().nonnegative(),
-  fatG: z.number().nonnegative(),
-  fiberG: z.number().nonnegative(),
+export const macroTargetsSchema = Schema.Struct({
+  proteinG: nonNegative,
+  carbG: nonNegative,
+  fatG: nonNegative,
+  fiberG: nonNegative,
 });
 
-export const daySummarySchema = z.object({
-  budgetKcal: z.number().int(),
-  baseBudgetKcal: z.number().int(),
-  activeKcal: z.number().int(),
+export const daySummarySchema = Schema.Struct({
+  budgetKcal: Schema.Int,
+  baseBudgetKcal: Schema.Int,
+  activeKcal: Schema.Int,
   /** What a device has recorded, counted or not: only a day above the profile counts it. */
-  activeDoneKcal: z.number().int().default(0),
+  activeDoneKcal: withDefault(Schema.Int, 0),
   /** The three figures the objective is made of, so it can be read as an addition. */
-  restingKcal: z.number().int().default(0),
-  movingKcal: z.number().int().default(0),
+  restingKcal: withDefault(Schema.Int, 0),
+  movingKcal: withDefault(Schema.Int, 0),
   /** The ordinary day's movement: movingKcal above it is the watch's share. */
-  usualMovingKcal: z.number().int().default(0),
-  usualSource: z.enum(['watch', 'profile']).default('profile'),
+  usualMovingKcal: withDefault(Schema.Int, 0),
+  usualSource: withDefault(Schema.Literals(['watch', 'profile']), 'profile'),
   /** Today, how much more the watch must record before the objective rises. */
-  untilRaiseKcal: z.number().int().default(0),
+  untilRaiseKcal: withDefault(Schema.Int, 0),
   /** The fortnight the usual day is read from, days off the wrist marked. */
-  recentActivity: z
-    .array(z.object({ date: z.string(), activeKcal: z.number(), worn: z.boolean() }))
-    .default([]),
-  deltaKcal: z.number().int().default(0),
+  recentActivity: withDefault(list(Schema.Struct({ date: Schema.String, activeKcal: Schema.Finite, worn: Schema.Boolean })), []),
+  deltaKcal: withDefault(Schema.Int, 0),
   /** What the fortnight reviews have added or taken off, on top of the formula. */
-  adjustKcal: z.number().int().default(0),
+  adjustKcal: withDefault(Schema.Int, 0),
   /** Set on the day a review moved the objective, until the notice is seen. */
-  adjustment: z
-    .object({
-      deltaKcal: z.number().int(),
-      budgetKcal: z.number().int(),
-      observedKgPerWeek: z.number(),
-      askedKgPerWeek: z.number(),
-      hungryDays: z.number().int(),
-      verdict: z.enum(['adjusted', 'held', 'strained', 'under_floor']),
-    })
-    .nullable()
-    .default(null),
+  adjustment: withDefault(Schema.NullOr(Schema.Struct({
+      deltaKcal: Schema.Int,
+      budgetKcal: Schema.Int,
+      observedKgPerWeek: Schema.Finite,
+      askedKgPerWeek: Schema.Finite,
+      hungryDays: Schema.Int,
+      verdict: Schema.Literals(['adjusted', 'held', 'strained', 'under_floor']),
+    })), null),
   /** What is planned for the rest of the day, and what it would add. */
-  planned: z.array(plannedMealSchema).default([]),
-  plannedKcal: z.number().int().default(0),
+  planned: withDefault(list(plannedMealSchema), []),
+  plannedKcal: withDefault(Schema.Int, 0),
   /** Tonight's answer, once given. */
-  hunger: hungerLevelSchema.nullable().default(null),
+  hunger: withDefault(Schema.NullOr(hungerLevelSchema), null),
   /** The meals said to have been skipped today, a fast rather than a gap. */
-  fasted: z.array(mealTypeSchema).default([]),
+  fasted: withDefault(list(mealTypeSchema), []),
   /** True in the evening, while the day has not been answered for. */
-  asksHunger: z.boolean().default(false),
-  steps: z.number().int().nonnegative(),
+  asksHunger: withDefault(Schema.Boolean, false),
+  steps: nonNegativeInt,
   /** Whether the day was measured by a device or estimated from the profile. */
-  objectiveSource: z.enum(['measured', 'estimated']),
-  consumedKcal: z.number().int(),
-  remainingKcal: z.number().int(),
-  protein: z.object({ consumedG: z.number(), targetG: z.number() }),
-  carb: z.object({ consumedG: z.number(), targetG: z.number() }),
-  fat: z.object({ consumedG: z.number(), targetG: z.number() }),
-  fiber: z.object({ consumedG: z.number(), targetG: z.number() }),
+  objectiveSource: Schema.Literals(['measured', 'estimated']),
+  consumedKcal: Schema.Int,
+  remainingKcal: Schema.Int,
+  protein: Schema.Struct({ consumedG: Schema.Finite, targetG: Schema.Finite }),
+  carb: Schema.Struct({ consumedG: Schema.Finite, targetG: Schema.Finite }),
+  fat: Schema.Struct({ consumedG: Schema.Finite, targetG: Schema.Finite }),
+  fiber: Schema.Struct({ consumedG: Schema.Finite, targetG: Schema.Finite }),
   /** Grams of ethanol and the calories they carry; no target, only a fact. */
-  alcoholG: z.number().nonnegative(),
-  pendingCount: z.number().int().nonnegative(),
-  meals: z.array(mealSchema),
+  alcoholG: nonNegative,
+  pendingCount: nonNegativeInt,
+  meals: list(mealSchema),
 });
 
-export type MacroTargets = z.infer<typeof macroTargetsSchema>;
-export type DaySummary = z.infer<typeof daySummarySchema>;
+export type MacroTargets = typeof macroTargetsSchema.Type;
+export type DaySummary = typeof daySummarySchema.Type;
 
 export interface DayInput {
   baseBudgetKcal: number;

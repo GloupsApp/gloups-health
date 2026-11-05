@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { Console, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
 import { openCodeConfig } from '../src/config';
-import { estimationSchema, totalsFromEstimation } from '@gloups/contracts';
+import { estimationSchema, totalsFromEstimation, safeParse } from '@gloups/contracts';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../src/logging/infrastructure/analysis/prompt';
 import { CIQUAL_TOOL, ground } from '../src/logging/infrastructure/analysis/ciqual';
 import { estimationJsonSchema } from '../src/logging/infrastructure/analysis/schema';
@@ -53,10 +53,9 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: EvalCase)
   }
 
   if (answer.success.parsed === null) return { id: testCase.id, failed: true as const, reason: 'no json' };
-  const parsed = estimationSchema.safeParse(answer.success.parsed);
+  const parsed = safeParse(estimationSchema, answer.success.parsed);
   if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    return { id: testCase.id, failed: true as const, reason: `schema ${issue?.path.join('.')}` };
+    return { id: testCase.id, failed: true as const, reason: `schema ${parsed.error.message}` };
   }
 
   const totals = totalsFromEstimation(ground(parsed.data));

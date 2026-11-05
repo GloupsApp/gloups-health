@@ -11,6 +11,9 @@ import {
   type Meal,
   type MealTip,
   type ScaleSize,
+  parse,
+  safeParse,
+  list,
 } from '@gloups/contracts';
 import { apiFetch, streamPath, authHeaders, newRequestId, renewSession } from '@/api/client';
 import {
@@ -140,7 +143,7 @@ function messageOf(error: unknown): string {
 /** The meal in a server answer: some endpoints wrap it, some send it bare. */
 function mealIn(answer: unknown): Meal | null {
   const wrapped = (answer as { meal?: unknown } | null)?.meal;
-  const parsed = mealSchema.safeParse(wrapped ?? answer);
+  const parsed = safeParse(mealSchema, wrapped ?? answer);
   return parsed.success ? parsed.data : null;
 }
 
@@ -269,7 +272,7 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(tip.action),
       });
-      set({ meal: kept(mealSchema.parse(updated)) });
+      set({ meal: kept(parse(mealSchema, updated)) });
     } catch {
       // The meal stays as it was; the proposal is not offered twice.
     }
@@ -354,7 +357,7 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
           body: JSON.stringify({ text }),
         },
       );
-      set({ phase: 'done', meal: kept(mealSchema.parse(payload.meal)), quota: payload.quota });
+      set({ phase: 'done', meal: kept(parse(mealSchema, payload.meal)), quota: payload.quota });
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       set(message === 'api_error_403' ? { phase: 'quota' } : { phase: 'error' });
@@ -440,7 +443,7 @@ function landed(set: SetAnalysis, meal: Meal, quota: QuotaState): void {
   void apiFetch<{ tips: unknown[] }>(`/meals/${meal.id}/tips`, { method: 'POST' })
     .then((answer) => {
       if (useAnalysisStore.getState().meal?.id !== meal.id) return;
-      const tips = mealTipSchema.array().safeParse(answer.tips);
+      const tips = safeParse(list(mealTipSchema), answer.tips);
       if (tips.success) useAnalysisStore.setState({ tips: tips.data });
     })
     .catch(() => undefined);
@@ -509,7 +512,7 @@ async function sendPhoto(attempt: Extract<Attempt, { kind: 'photo' }>): Promise<
     const payload = JSON.parse(message.data) as Record<string, unknown>;
 
     if (message.event === 'item') {
-      const parsed = estimationItemSchema.safeParse(payload.item);
+      const parsed = safeParse(estimationItemSchema, payload.item);
       if (parsed.success && mine === run) {
         useAnalysisStore.setState((state) => ({ streamedItems: [...state.streamedItems, parsed.data] }));
       }

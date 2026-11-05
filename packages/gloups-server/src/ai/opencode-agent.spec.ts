@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { Effect, Redacted } from 'effect';
-import { z } from 'zod';
+import { Effect, Redacted, Schema } from 'effect';
 import { defineAgentTool, type AgentRequest } from './agent';
 import { AiProviderError, AiUnavailableException } from './errors';
 import { makeOpenCodeAgent } from './opencode-agent';
@@ -130,7 +129,7 @@ describe('makeOpenCodeAgent', () => {
     const lookup = defineAgentTool({
       name: 'lookup',
       description: 'Cherche un aliment.',
-      input: { food: z.string() },
+      input: { food: Schema.String },
       handler: () => Effect.succeed('130 kcal'),
     });
     const result = await Effect.runPromise(
@@ -149,7 +148,7 @@ describe('makeOpenCodeAgent', () => {
     const lookup = defineAgentTool({
       name: 'lookup',
       description: 'Cherche un aliment.',
-      input: { food: z.string() },
+      input: { food: Schema.String },
       handler: () => Effect.succeed('130 kcal'),
     });
     const result = await Effect.runPromise(
@@ -174,7 +173,7 @@ describe('makeOpenCodeAgent', () => {
     const lookup = defineAgentTool({
       name: 'lookup',
       description: 'Cherche un aliment.',
-      input: { food: z.string() },
+      input: { food: Schema.String },
       handler: () => narrow.run(request).pipe(Effect.as('fait')),
     });
     const result = await Effect.runPromise(
@@ -193,7 +192,7 @@ describe('makeOpenCodeAgent', () => {
     const lookup = defineAgentTool({
       name: 'lookup',
       description: 'Cherche un aliment.',
-      input: { food: z.string() },
+      input: { food: Schema.String },
       handler: ({ food }) =>
         Effect.sync(() => {
           looked.push(food);
@@ -212,7 +211,7 @@ describe('makeOpenCodeAgent', () => {
     const lookup = defineAgentTool({
       name: 'lookup',
       description: 'Cherche un aliment.',
-      input: { food: z.string() },
+      input: { food: Schema.String },
       handler: () => Effect.succeed('130 kcal'),
     });
     await Effect.runPromise(agent.run({ ...request, tools: [lookup] }));

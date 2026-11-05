@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
-import { isoDateSchema } from '@gloups/contracts';
+import { isoDateSchema, safeParse } from '@gloups/contracts';
 import { GloupsApi } from '../../http/api';
 import { BadRequestException } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
@@ -17,7 +17,7 @@ export function daysRoutes(days: Days['Service']) {
       /** A meal of that day said to have been skipped, or taken back. */
       .handle('fasted', ({ params, payload }) =>
         CurrentUser.use((userId) => {
-          if (!isoDateSchema.safeParse(params.date).success) {
+          if (!safeParse(isoDateSchema, params.date).success) {
             return Effect.fail(new BadRequestException('invalid_body'));
           }
           return days.setFasted(userId, params.date, payload.mealType, payload.fasted);
@@ -43,7 +43,7 @@ export function daysRoutes(days: Days['Service']) {
       )
       .handle('day', ({ params }) =>
         CurrentUser.use((userId) => {
-          if (!isoDateSchema.safeParse(params.date).success) {
+          if (!safeParse(isoDateSchema, params.date).success) {
             return Effect.fail(new BadRequestException('invalid_date'));
           }
           return days.getDay(userId, params.date);

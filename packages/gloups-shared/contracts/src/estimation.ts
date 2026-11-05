@@ -1,43 +1,44 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import { text, maxText, positive, between, integerBetween, list, withDefault } from './schema';
 import { itemAlternativeSchema } from './meal';
 
 /**
  * What the model is asked to return. It never returns totals: the server sums
  * the items, so a meal's total can never disagree with its own lines.
  */
-export const estimationItemSchema = z.object({
-  name: z.string().min(1).max(80),
-  quantity: z.number().positive(),
-  unit: z.string().min(1).max(24),
+export const estimationItemSchema = Schema.Struct({
+  name: text(1, 80),
+  quantity: positive,
+  unit: text(1, 24),
   /** The same portion in grams, whatever it was counted in. */
-  grams: z.number().min(0).max(5000),
+  grams: between(0, 5000),
   /**
    * The Ciqual entry this food was matched to, or null when none fits. When
    * set, the figures come from the table and the grams, not from the model.
    */
-  ciqualCode: z.number().int().nullable(),
+  ciqualCode: Schema.NullOr(Schema.Int),
   /** Set on fat, oil or butter assumed from the cooking rather than seen. */
-  hidden: z.boolean().default(false),
-  kcal: z.number().int().min(0).max(5000),
-  proteinG: z.number().min(0).max(400),
-  carbG: z.number().min(0).max(800),
-  fatG: z.number().min(0).max(400),
-  fiberG: z.number().min(0).max(200),
+  hidden: withDefault(Schema.Boolean, false),
+  kcal: integerBetween(0, 5000),
+  proteinG: between(0, 400),
+  carbG: between(0, 800),
+  fatG: between(0, 400),
+  fiberG: between(0, 200),
   /** Pure ethanol, not the volume of the drink. */
-  alcoholG: z.number().min(0).max(300),
+  alcoholG: between(0, 300),
   /** Empty unless the food could honestly be something else. */
-  alternatives: z.array(itemAlternativeSchema).max(2),
-  confidence: z.number().min(0).max(1),
+  alternatives: list(itemAlternativeSchema, { max: 2 }),
+  confidence: between(0, 1),
 });
 
-export const estimationSchema = z.object({
-  title: z.string().min(1).max(80),
-  mealType: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
-  items: z.array(estimationItemSchema).min(1).max(20),
+export const estimationSchema = Schema.Struct({
+  title: text(1, 80),
+  mealType: Schema.Literals(['breakfast', 'lunch', 'dinner', 'snack']),
+  items: list(estimationItemSchema, { min: 1, max: 20 }),
   /** How wide the plausible range is, as a fraction of the total. */
-  uncertainty: z.number().min(0).max(0.6),
+  uncertainty: between(0, 0.6),
   /** Set when the input does not describe food at all. */
-  notFood: z.boolean(),
+  notFood: Schema.Boolean,
   /**
    * What the quantities were measured against on a photo, in the model's own
    * words. Empty from a sentence, where nothing was measured from an image.
@@ -45,11 +46,11 @@ export const estimationSchema = z.object({
    * Required rather than defaulted: a field the schema lets the model skip is
    * a field the model skips, and this one has to be thought about first.
    */
-  scale: z.string().max(80),
+  scale: maxText(80),
 });
 
-export type EstimationItem = z.infer<typeof estimationItemSchema>;
-export type Estimation = z.infer<typeof estimationSchema>;
+export type EstimationItem = typeof estimationItemSchema.Type;
+export type Estimation = typeof estimationSchema.Type;
 
 export interface EstimationTotals {
   totalKcal: number;

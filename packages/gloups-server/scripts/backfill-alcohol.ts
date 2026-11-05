@@ -1,3 +1,4 @@
+import { between, list, modelSchema } from '@gloups/contracts';
 /**
  * Fills in the ethanol on meals logged before alcohol was counted.
  *
@@ -10,10 +11,9 @@
  */
 import { eq } from 'drizzle-orm';
 import { meal, mealItem } from '../src/db/schema';
-import { Console, Effect } from 'effect';
+import { Console, Effect, Schema } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
 import { openCodeConfig } from '../src/config';
-import { z } from 'zod';
 import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
 
 const SYSTEM_PROMPT = `Tu donnes la quantité d'alcool pur d'une liste d'aliments et de boissons déjà mesurés, pour une application française de suivi nutritionnel.
@@ -22,8 +22,8 @@ Réponds une valeur en grammes d'éthanol par ligne, dans le même ordre, en te 
 
 Un verre de vin de 125 ml à 12 degrés contient 12 g d'éthanol, une bière de 330 ml à 5 degrés en contient 13 g, une dose de spiritueux de 40 ml à 40 degrés en contient 13 g. Donne une ligne par aliment, dans l'ordre, même celles à zéro: tout ce qui n'est pas une boisson alcoolisée vaut 0.`;
 
-const answerSchema = z.object({
-  drinks: z.array(z.object({ name: z.string(), alcoholG: z.number().min(0).max(300) })),
+const answerSchema = Schema.Struct({
+  drinks: list(Schema.Struct({ name: Schema.String, alcoholG: between(0, 300) })),
 });
 
 /** Only these are worth a round trip; everything else is water and food. */
@@ -53,7 +53,7 @@ const main = Effect.fnUntraced(function* (db: Database) {
       .map((item) => `- ${item.name}: ${item.quantity} ${item.unit}`)
       .join('\n');
 
-    const answer = (yield* agent.run<z.infer<typeof answerSchema>>({
+    const answer = (yield* agent.run<typeof answerSchema.Type>({
       system: SYSTEM_PROMPT,
       effort: 'low',
       text: `Repas: ${loggedMeal.title}\n\n${listing}`,
@@ -87,7 +87,6 @@ void withDatabase((db) => Effect.runPromise(Effect.scoped(main(db))));
 
 /** The answer shape, as JSON Schema, without the dialect marker the CLI refuses. */
 function jsonSchema(): Record<string, unknown> {
-  const { $schema, ...rest } = z.toJSONSchema(answerSchema, { io: 'input' }) as Record<string, unknown>;
-  void $schema;
+  const rest = modelSchema(answerSchema);
   return rest;
 }

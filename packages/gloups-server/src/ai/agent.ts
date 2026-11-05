@@ -1,5 +1,5 @@
-import { Effect } from 'effect';
-import { z } from 'zod';
+import { modelSchema } from '@gloups/contracts';
+import { Effect, Schema } from 'effect';
 import type { AgentError } from './errors';
 
 export type EffortLevel = 'low' | 'medium' | 'high';
@@ -46,24 +46,38 @@ export interface AgentAnswer<T> {
 export interface AgentTool {
   name: string;
   description: string;
-  input: z.ZodRawShape;
+  input: Schema.Struct.Fields;
   handler: (input: unknown) => Effect.Effect<string, Error>;
 }
 
-export function defineAgentTool<Shape extends z.ZodRawShape>(spec: {
+export function defineAgentTool<Fields extends Schema.Struct.Fields>(spec: {
   name: string;
   description: string;
-  input: Shape;
-  handler: (input: z.output<z.ZodObject<Shape>>) => Effect.Effect<string, Error>;
+  input: Fields;
+  handler: (input: Schema.Struct<Fields>['Type']) => Effect.Effect<string, Error>;
 }): AgentTool {
-  const schema = z.object(spec.input);
+  const decode = Schema.decodeUnknownEffect(Schema.Struct(spec.input) as unknown as Schema.Decoder<unknown>);
   return {
     ...spec,
-    handler: (input) =>
-      Effect.suspend(() => {
-        const parsed = schema.safeParse(input);
-        return parsed.success ? spec.handler(parsed.data) : Effect.fail(parsed.error);
-      }),
+    handler: (input) => decode(input).pipe(Effect.flatMap((value) => spec.handler(value as never))),
+  };
+}
+
+/** Tools are told, unlike answers, that nothing beyond the fields listed is expected. */
+function closed(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(closed);
+  if (typeof node !== 'object' || node === null) return node;
+  const entries = Object.entries(node).map(([key, value]) => [key, closed(value)]);
+  return Object.fromEntries(
+    'properties' in node ? [...entries, ['additionalProperties', false]] : entries,
+  );
+}
+
+/** A tool's input as the model is told about it. */
+export function toolParameters(tool: AgentTool): Record<string, unknown> {
+  return {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    ...(closed(modelSchema(Schema.Struct(tool.input))) as Record<string, unknown>),
   };
 }
 

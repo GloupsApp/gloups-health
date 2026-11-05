@@ -1,47 +1,46 @@
-import { Data } from 'effect';
-import { z } from 'zod';
-import { estimationItemSchema, estimationSchema } from '@gloups/contracts';
+import { Data, Schema } from 'effect';
+import {
+  estimationItemSchema,
+  estimationSchema,
+  between,
+  integerBetween,
+  list,
+  modelSchema,
+} from '@gloups/contracts';
 
 /**
  * The photo answer, lighter than the meal it becomes: a line matched to Ciqual
  * leaves its figures to the table, so no time goes into numbers that get replaced.
  */
-export const photoEstimationItemSchema = estimationItemSchema.extend({
-  kcal: z.number().int().min(0).max(5000).nullable(),
-  proteinG: z.number().min(0).max(400).nullable(),
-  carbG: z.number().min(0).max(800).nullable(),
-  fatG: z.number().min(0).max(400).nullable(),
-  fiberG: z.number().min(0).max(200).nullable(),
-  alcoholG: z.number().min(0).max(300).nullable(),
+export const photoEstimationItemSchema = Schema.Struct({
+  ...estimationItemSchema.fields,
+  kcal: Schema.NullOr(integerBetween(0, 5000)),
+  proteinG: Schema.NullOr(between(0, 400)),
+  carbG: Schema.NullOr(between(0, 800)),
+  fatG: Schema.NullOr(between(0, 400)),
+  fiberG: Schema.NullOr(between(0, 200)),
+  alcoholG: Schema.NullOr(between(0, 300)),
 });
 
-export const photoEstimationSchema = estimationSchema.extend({
-  items: z.array(photoEstimationItemSchema).min(1).max(20),
+export const photoEstimationSchema = Schema.Struct({
+  ...estimationSchema.fields,
+  items: list(photoEstimationItemSchema, { min: 1, max: 20 }),
 });
 
-export type PhotoEstimationItem = z.infer<typeof photoEstimationItemSchema>;
-export type PhotoEstimation = z.infer<typeof photoEstimationSchema>;
+export type PhotoEstimationItem = typeof photoEstimationItemSchema.Type;
+export type PhotoEstimation = typeof photoEstimationSchema.Type;
 
 let cached: Record<string, unknown> | null = null;
 let cachedPhoto: Record<string, unknown> | null = null;
 
-/** Built once per shape: it never varies, and it is a walk of the whole schema. */
-function toModelSchema(schema: z.ZodType): Record<string, unknown> {
-  // The dialect marker zod emits is refused: the reader resolves it as a
-  // remote reference and finds nothing.
-  const { $schema, ...rest } = z.toJSONSchema(schema, { io: 'input' }) as Record<string, unknown>;
-  void $schema;
-  return rest;
-}
-
-/** The estimation shape as JSON Schema, for the paths that cannot take a zod object. */
+/** The estimation shape as JSON Schema, for the prompt. */
 export function estimationJsonSchema(): Record<string, unknown> {
-  cached ??= toModelSchema(estimationSchema);
+  cached ??= modelSchema(estimationSchema);
   return cached;
 }
 
 export function photoEstimationJsonSchema(): Record<string, unknown> {
-  cachedPhoto ??= toModelSchema(photoEstimationSchema);
+  cachedPhoto ??= modelSchema(photoEstimationSchema);
   return cachedPhoto;
 }
 

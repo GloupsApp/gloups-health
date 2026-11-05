@@ -1,13 +1,18 @@
-import { Data, Effect } from 'effect';
-import { z } from 'zod';
+import { safeParse, list, orElse, parse } from '@gloups/contracts';
+import { Data, Effect, Schema } from 'effect';
 import type { Alternative, CatalogProduct } from '../domain/product';
 
-const offNumber = z.number().optional().catch(undefined);
-const offString = z.string().optional().catch(undefined);
-const offTags = z.array(z.string()).optional().catch(undefined);
-const offQuantity = z.union([z.number(), z.string()]).optional().catch(undefined);
+/** Crowd-sourced fields: one of the wrong type reads as missing, and the rest of the product stands. */
+function lenient<S extends Schema.Top>(schema: S) {
+  return Schema.optionalKey(orElse(Schema.UndefinedOr(schema), undefined));
+}
 
-const offNutrimentsSchema = z.object({
+const offNumber = lenient(Schema.Finite);
+const offString = lenient(Schema.String);
+const offTags = lenient(list(Schema.String));
+const offQuantity = lenient(Schema.Union([Schema.Finite, Schema.String]));
+
+const offNutrimentsSchema = Schema.Struct({
   'energy-kcal_100g': offNumber,
   proteins_100g: offNumber,
   carbohydrates_100g: offNumber,
@@ -21,11 +26,11 @@ const offNutrimentsSchema = z.object({
 });
 
 /** The slice Gloups reads. The crowd-sourced payload is often incomplete. */
-const offProductSchema = z.object({
+const offProductSchema = Schema.Struct({
   product_name: offString,
   product_name_fr: offString,
   brands: offString,
-  nutriments: offNutrimentsSchema.optional().catch(undefined),
+  nutriments: lenient(offNutrimentsSchema),
   nutriscore_grade: offString,
   nutriscore_score: offNumber,
   nova_group: offNumber,
@@ -42,28 +47,29 @@ const offProductSchema = z.object({
   image_url: offString,
 });
 
-type OffProduct = z.infer<typeof offProductSchema>;
+type OffProduct = typeof offProductSchema.Type;
 
-const productResponseSchema = z.object({
-  status: z.number().optional(),
-  product: offProductSchema.optional(),
+const productResponseSchema = Schema.Struct({
+  status: Schema.optionalKey(Schema.Finite),
+  product: Schema.optionalKey(offProductSchema),
 });
 
-const searchResponseSchema = z.object({
-  products: z.array(z.unknown()).optional(),
+const searchResponseSchema = Schema.Struct({
+  products: Schema.optionalKey(list(Schema.Unknown)),
 });
 
-const shelfProductSchema = offProductSchema.extend({ code: z.string().optional() });
+const shelfProductSchema = Schema.Struct({
+  ...offProductSchema.fields, code: Schema.optionalKey(Schema.String) });
 
 export class OpenFoodFactsError extends Data.TaggedError('OpenFoodFactsError')<{
   readonly cause: unknown;
 }> {}
 
-export function openFoodFactsJson<A>(url: string, userAgent: string, schema: z.ZodType<A>) {
+export function openFoodFactsJson<A>(url: string, userAgent: string, schema: Schema.Decoder<A>) {
   return Effect.tryPromise({
     try: async (signal) => {
       const response = await fetch(url, { headers: { 'user-agent': userAgent }, signal });
-      return response.ok ? schema.parse(await response.json()) : null;
+      return response.ok ? parse(schema, await response.json()) : null;
     },
     catch: (cause) => new OpenFoodFactsError({ cause }),
   });
@@ -221,7 +227,7 @@ const searchShelf = Effect.fn('searchShelf')(function* (
     searchResponseSchema,
   );
   const products = (body?.products ?? []).flatMap((entry) => {
-    const parsed = shelfProductSchema.safeParse(entry);
+    const parsed = safeParse(shelfProductSchema, entry);
     return parsed.success ? [parsed.data] : [];
   });
   return pickAlternatives(products, betterThan, limit);

@@ -1,6 +1,5 @@
-import { tipAnswerSchema } from '@gloups/contracts';
+import { tipAnswerSchema, safeParse, modelSchema } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
-import { z } from 'zod';
 import type { Agent } from '../../ai/agent';
 import { Database } from '../../db/database';
 import type { Days } from '../../logging/application/days';
@@ -20,9 +19,7 @@ let cachedSchema: Record<string, unknown> | null = null;
 
 function tipsJsonSchema(): Record<string, unknown> {
   if (cachedSchema === null) {
-    const { $schema, ...rest } = z.toJSONSchema(tipAnswerSchema, { io: 'input' }) as Record<string, unknown>;
-    void $schema;
-    cachedSchema = rest;
+    cachedSchema = modelSchema(tipAnswerSchema);
   }
   return cachedSchema;
 }
@@ -109,7 +106,7 @@ export function tipWriterLayer(agent: Agent) {
       })
       .pipe(
         Effect.map((answer) => {
-          const parsed = tipAnswerSchema.safeParse(answer.parsed);
+          const parsed = safeParse(tipAnswerSchema, answer.parsed);
           return parsed.success ? parsed.data.tips : [];
         }),
         Effect.orDie,

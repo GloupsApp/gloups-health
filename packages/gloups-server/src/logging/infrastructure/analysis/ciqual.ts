@@ -1,7 +1,12 @@
 import { Effect } from 'effect';
 import ciqual from '../../../../data/ciqual.json';
-import { z } from 'zod';
-import { COUNTED_CONFIDENCE, type Estimation, type EstimationItem } from '@gloups/contracts';
+import {
+  COUNTED_CONFIDENCE,
+  type Estimation,
+  type EstimationItem,
+  text,
+  list,
+} from '@gloups/contracts';
 import type { PhotoEstimation, PhotoEstimationItem } from './schema';
 import { defineAgentTool } from '../../../ai/agent';
 
@@ -104,7 +109,7 @@ export const CIQUAL_TOOL = defineAgentTool({
     'le nom simple de chaque aliment de l\'assiette, en français, avec sa cuisson: "riz blanc cuit", ' +
     '"patate douce cuite", "huile d\'olive", "feta". Renvoie pour chacun quelques entrées avec leur ' +
     'code et leurs valeurs pour 100 g.',
-  input: { names: z.array(z.string().min(1).max(60)).min(1).max(20) },
+  input: { names: list(text(1, 60), { min: 1, max: 20 }) },
   handler: ({ names }) => Effect.sync(() => describeCandidates(names)),
 });
 

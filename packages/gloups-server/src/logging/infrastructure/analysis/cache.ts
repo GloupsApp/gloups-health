@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { eq, sql } from 'drizzle-orm';
 import * as tables from '../../../db/schema';
 import { requireRow } from '../../../db/rows';
-import { estimationSchema, type Estimation } from '@gloups/contracts';
+import { estimationSchema, type Estimation, safeParse } from '@gloups/contracts';
 import type { Database } from '../../../db/database';
 
 /**
@@ -17,7 +17,7 @@ export const readCachedEstimation = Effect.fn('readCachedEstimation')(function* 
   const row = yield* db.query.analysisCache.findFirst({ where: { hash } });
   if (row === undefined) return null;
 
-  const parsed = estimationSchema.safeParse(row.result);
+  const parsed = safeParse(estimationSchema, row.result);
   if (!parsed.success) return null;
 
   yield* Effect.map(

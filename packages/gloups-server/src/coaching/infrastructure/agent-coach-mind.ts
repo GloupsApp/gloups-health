@@ -1,4 +1,4 @@
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import * as tables from '../../db/schema';
 import { NotFoundException } from '../../http/errors';
 import { Database } from '../../db/database';
@@ -25,7 +25,6 @@ import type { MealsService } from '../../logging/http/meals';
 import { personalContext } from '../../logging/infrastructure/analysis/context';
 import { describeKitchen } from '../../account/domain/kitchen';
 import { readKitchen } from '../../account/infrastructure/kitchen-reader';
-import { z } from 'zod';
 import {
   CoachMind,
   CoachQuestions,
@@ -43,6 +42,13 @@ import {
   plateDescription,
   type CoachPlate,
   type Lever,
+  safeParse,
+  text as boundedText,
+  maxText,
+  between,
+  integerBetween,
+  integerAtLeast,
+  list,
 } from '@gloups/contracts';
 import { localMoment } from '../../logging/infrastructure/analysis/clock';
 
@@ -126,21 +132,14 @@ class CoachMindAdapter {
               description:
                 "Ajoute un repas au journal de la personne. À utiliser dès qu'elle demande de noter quelque chose, un appel par repas.",
               input: {
-                description: z.string().describe("Le repas tel qu'elle le décrit."),
-                daysAgo: z
-                  .number()
-                  .int()
-                  .min(0)
-                  .max(6)
-                  .optional()
-                  .describe("0 pour aujourd'hui, 1 pour hier. À omettre si elle ne dit rien du jour."),
-                time: z
-                  .string()
-                  .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-                  .optional()
-                  .describe(
-                    "L'heure chez elle, HH:mm, quand elle la donne ou qu'elle dit 'ce matin', 'à midi', 'hier soir'.",
-                  ),
+                description: Schema.String.annotate({ description: "Le repas tel qu'elle le décrit." }),
+                daysAgo: Schema.optionalKey(integerBetween(0, 6).annotate({ description: "0 pour aujourd'hui, 1 pour hier. À omettre si elle ne dit rien du jour." })),
+                time: Schema.optionalKey(
+                  Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/u)).annotate({
+                    description:
+                      "L'heure chez elle, HH:mm, quand elle la donne ou qu'elle dit 'ce matin', 'à midi', 'hier soir'.",
+                  }),
+                ),
               },
               handler: (input) =>
                 this.analysis
@@ -171,13 +170,8 @@ class CoachMindAdapter {
               description:
                 "Corrige un repas déjà noté d'après ce que la personne dit: une portion, un aliment en trop ou en moins.",
               input: {
-                correction: z.string().describe('La correction, dans ses mots.'),
-                mealId: z
-                  .string()
-                  .optional()
-                  .describe(
-                    "L'identifiant du repas visé, pris dans la liste du jour. À omettre pour le dernier noté.",
-                  ),
+                correction: Schema.String.annotate({ description: 'La correction, dans ses mots.' }),
+                mealId: Schema.optionalKey(Schema.String).annotate({ description: "L'identifiant du repas visé, pris dans la liste du jour. À omettre pour le dernier noté." }),
               },
               handler: (input) =>
                 Effect.gen({ self: this }, function* () {
@@ -204,12 +198,7 @@ class CoachMindAdapter {
               description:
                 "Retire un repas du journal, quand elle dit qu'elle ne l'a pas mangé ou qu'il est en double.",
               input: {
-                mealId: z
-                  .string()
-                  .optional()
-                  .describe(
-                    "L'identifiant du repas visé, pris dans la liste du jour. À omettre pour le dernier noté.",
-                  ),
+                mealId: Schema.optionalKey(Schema.String).annotate({ description: "L'identifiant du repas visé, pris dans la liste du jour. À omettre pour le dernier noté." }),
               },
               handler: (input) =>
                 Effect.gen({ self: this }, function* () {
@@ -230,31 +219,20 @@ class CoachMindAdapter {
               description:
                 "Affiche une carte d'assiette sous ta réponse: les aliments, la quantité de chacun, le total. À utiliser dès que tu donnes des quantités pour un repas, une fois par réponse; elle pourra la noter d'un geste.",
               input: {
-                title: z
-                  .string()
-                  .max(40)
-                  .describe("Le repas, à la deuxième personne: 'Ton dîner', 'Ton déjeuner'."),
-                items: z
-                  .array(
-                    z.object({
-                      name: z
-                        .string()
-                        .max(60)
-                        .describe("L'aliment, précis: 'patate douce rôtie', 'viande hachée 5 %'."),
-                      quantity: z
-                        .string()
-                        .max(30)
-                        .describe("La quantité lisible: '250 g', '1 c. à c.', '2 œufs'."),
+                title: maxText(40).annotate({ description: "Le repas, à la deuxième personne: 'Ton dîner', 'Ton déjeuner'." }),
+                items: list(
+                    Schema.Struct({
+                      name: maxText(60).annotate({ description: "L'aliment, précis: 'patate douce rôtie', 'viande hachée 5 %'." }),
+                      quantity: maxText(30).annotate({ description: "La quantité lisible: '250 g', '1 c. à c.', '2 œufs'." }),
                     }),
-                  )
-                  .min(1)
-                  .max(8),
-                totalKcal: z.number().int().min(0).describe("Le total de l'assiette, en kcal."),
-                proteinG: z.number().int().min(0).describe("Les protéines de l'assiette, en grammes."),
+                  { min: 1, max: 8 },
+                  ),
+                totalKcal: integerAtLeast(0).annotate({ description: "Le total de l'assiette, en kcal." }),
+                proteinG: integerAtLeast(0).annotate({ description: "Les protéines de l'assiette, en grammes." }),
               },
               handler: (input) =>
                 Effect.sync(() => {
-                  const parsed = coachPlateSchema.safeParse(input);
+                  const parsed = safeParse(coachPlateSchema, input);
                   if (!parsed.success) return 'Carte refusée: vérifie les aliments et les quantités.';
                   plate = parsed.data;
                   return 'Carte affichée sous ta réponse. Ne répète pas les quantités dans ton texte.';
@@ -265,23 +243,9 @@ class CoachMindAdapter {
               description:
                 "Fixe le défi de la semaine: une seule habitude, mesurable chaque jour, qu'elle a acceptée. Remplace celui de cette semaine s'il y en a un.",
               input: {
-                title: z
-                  .string()
-                  .min(3)
-                  .max(60)
-                  .describe(
-                    "L'habitude en quelques mots, à la deuxième personne implicite: '90 g de protéines par jour'.",
-                  ),
-                kind: leverKindSchema.describe(
-                  "protein: grammes de protéines par jour; fiber: grammes de fibres par jour; budget: rester sous l'objectif du jour plus une marge en kcal; logged: noter la journée en entier.",
-                ),
-                target: z
-                  .number()
-                  .min(0)
-                  .max(500)
-                  .describe(
-                    "Grammes pour protein et fiber, marge en kcal pour budget (0 pour l'objectif du jour tout court), 0 pour logged.",
-                  ),
+                title: boundedText(3, 60).annotate({ description: "L'habitude en quelques mots, à la deuxième personne implicite: '90 g de protéines par jour'." }),
+                kind: leverKindSchema.annotate({ description: "protein: grammes de protéines par jour; fiber: grammes de fibres par jour; budget: rester sous l'objectif du jour plus une marge en kcal; logged: noter la journée en entier." }),
+                target: between(0, 500).annotate({ description: "Grammes pour protein et fiber, marge en kcal pour budget (0 pour l'objectif du jour tout court), 0 pour logged." }),
               },
               handler: (input) =>
                 Effect.gen({ self: this }, function* () {
@@ -307,7 +271,7 @@ class CoachMindAdapter {
               name: 'read_days',
               description:
                 "Lit les journées d'une période donnée quand la question porte au-delà des quatre semaines déjà résumées.",
-              input: { days: z.number().int().min(1).max(90).describe('Nombre de jours à remonter.') },
+              input: { days: integerBetween(1, 90).annotate({ description: 'Nombre de jours à remonter.' }) },
               handler: ({ days }) =>
                 Effect.gen({ self: this }, function* () {
                   const recent = yield* this.progress.days(UserId.make(userId), days);
@@ -323,7 +287,7 @@ class CoachMindAdapter {
               name: 'read_weights',
               description:
                 'Lit son poids semaine par semaine quand la question demande plus de détail que les moyennes par mois déjà fournies.',
-              input: { weeks: z.number().int().min(1).max(52).describe('Nombre de semaines à remonter.') },
+              input: { weeks: integerBetween(1, 52).annotate({ description: 'Nombre de semaines à remonter.' }) },
               handler: ({ weeks }) =>
                 Effect.gen({ self: this }, function* () {
                   const entries = yield* this.db.query.weightEntry.findMany({

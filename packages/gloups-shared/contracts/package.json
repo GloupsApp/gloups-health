@@ -7,19 +7,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "tsc -p tsconfig.json --noEmit",
-    "test": "jest"
+    "test": "bun test ./src"
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "effect": "4.1.2"
   },
   "devDependencies": {
-    "@types/jest": "^30.0.0",
-    "jest": "^30.0.0",
-    "ts-jest": "^29.4.0",
     "typescript": "^5.9.3"
-  },
-  "jest": {
-    "preset": "ts-jest",
-    "testEnvironment": "node"
   }
 }

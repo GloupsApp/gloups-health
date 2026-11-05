@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { plannedMealSchema, type BatchSlot, type PlannedMeal } from '@gloups/contracts';
+import { plannedMealSchema, type BatchSlot, type PlannedMeal, safeParse } from '@gloups/contracts';
 import { authHeaders, streamPath } from '@/api/client';
 import { streamSse } from '@/api/sse';
 import { usePlannedStore } from '@/store/planned';
@@ -38,7 +38,7 @@ export const useWeekStore = create<WeekState>((set) => ({
           }
           if (message.event !== 'meal') return;
 
-          const parsed = plannedMealSchema.safeParse((JSON.parse(message.data) as { meal: unknown }).meal);
+          const parsed = safeParse(plannedMealSchema, (JSON.parse(message.data) as { meal: unknown }).meal);
           if (!parsed.success) return;
           const meal = parsed.data;
           set((state) => ({ meals: [...state.meals, meal] }));

@@ -3,7 +3,6 @@ import { OpenAiClient, OpenAiLanguageModel } from '@effect/ai-openai-compat';
 import { Clock, Effect, Layer, Redacted, Schema, Semaphore, Stream } from 'effect';
 import { AiError, Chat, Tool, Toolkit, type Prompt } from 'effect/ai';
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
-import { z } from 'zod';
 import type { OpenCodeConfig } from '../config';
 import type { Database } from '../db/database';
 import * as tables from '../db/schema';
@@ -16,6 +15,7 @@ import {
   type AgentTool,
   type EffortLevel,
   type Spend,
+  toolParameters,
 } from './agent';
 import { translateAiError } from './errors';
 
@@ -39,7 +39,7 @@ function toolkitFor(tools: AgentTool[]) {
     ...tools.map((one) =>
       Tool.dynamic(one.name, {
         description: one.description,
-        parameters: z.toJSONSchema(z.object(one.input)) as Record<string, unknown>,
+        parameters: toolParameters(one),
         success: Schema.String,
       }),
     ),

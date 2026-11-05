@@ -1,4 +1,4 @@
-import { mealSchema } from '@gloups/contracts';
+import { mealSchema, parse } from '@gloups/contracts';
 import { useMealStore } from './meal';
 import { useDayStore } from './day';
 import { useHistoryStore } from './history';
@@ -98,8 +98,8 @@ describe('useMealStore', () => {
   });
 
   it('takes the meal out of the journal before the server has answered', async () => {
-    const kept = mealSchema.parse({ ...meal, id: 'm2' });
-    const gone = mealSchema.parse(meal);
+    const kept = parse(mealSchema, { ...meal, id: 'm2' });
+    const gone = parse(mealSchema, meal);
     useDayStore.setState({ summary: { meals: [gone, kept] } as never });
     useHistoryStore.setState({ meals: [gone, kept] });
     let answer: (value: unknown) => void = () => undefined;

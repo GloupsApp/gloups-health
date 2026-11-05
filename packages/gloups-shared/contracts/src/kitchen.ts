@@ -1,7 +1,9 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
+import * as SchemaTransformation from 'effect/SchemaTransformation';
+import { maxText, integerBetween, list, text, withDefault } from './schema';
 
 /** What a kitchen can cook with. Recipes only ever call for what is ticked here. */
-export const applianceSchema = z.enum([
+export const applianceSchema = Schema.Literals([
   'oven',
   'hob',
   'microwave',
@@ -16,7 +18,7 @@ export const applianceSchema = z.enum([
 /** What most French kitchens have, ticked before anyone is asked. */
 export const DEFAULT_EQUIPMENT: Appliance[] = ['oven', 'hob', 'microwave'];
 
-export const dietSchema = z.enum([
+export const dietSchema = Schema.Literals([
   'omnivore',
   'flexitarian',
   'pescatarian',
@@ -26,7 +28,7 @@ export const dietSchema = z.enum([
 ]);
 
 /** The fourteen allergens EU labelling names, plus lactose, which is an intolerance and not an allergy. */
-export const allergySchema = z.enum([
+export const allergySchema = Schema.Literals([
   'gluten',
   'crustaceans',
   'eggs',
@@ -45,22 +47,22 @@ export const allergySchema = z.enum([
 ]);
 
 /** How much cooking the person wants to do: the time, the steps and the technique a recipe asks for. */
-export const cookingLevelSchema = z.enum(['express', 'easy', 'keen']);
+export const cookingLevelSchema = Schema.Literals(['express', 'easy', 'keen']);
 
 /** Everything a recipe must respect before it is worth proposing. */
-export const kitchenSchema = z.object({
-  equipment: z.array(applianceSchema).max(9),
+export const kitchenSchema = Schema.Struct({
+  equipment: list(applianceSchema, { max: 9 }),
   /** How many eat at the table, so quantities cover everyone and calories stay one share. */
-  household: z.number().int().min(1).max(8),
+  household: integerBetween(1, 8),
   diet: dietSchema,
-  allergies: z.array(allergySchema).max(15),
+  allergies: list(allergySchema, { max: 15 }),
   /** In the person's words: "coriandre, champignons". */
-  dislikes: z.string().max(200),
+  dislikes: maxText(200),
   /** What is always at home and never goes on the list: "riz", "huile d'olive". */
-  pantry: z.array(z.string().trim().min(1).max(40)).max(80).default([]),
-  cookingLevel: cookingLevelSchema.default('easy'),
+  pantry: withDefault(list(Schema.String.pipe(Schema.decodeTo(text(1, 40), SchemaTransformation.trim())), { max: 80 }), []),
+  cookingLevel: withDefault(cookingLevelSchema, 'easy'),
   /** Now and then a dish from elsewhere, rather than only the classics. */
-  novelty: z.boolean().default(false),
+  novelty: withDefault(Schema.Boolean, false),
 });
 
 export const DEFAULT_KITCHEN: Kitchen = {
@@ -74,8 +76,8 @@ export const DEFAULT_KITCHEN: Kitchen = {
   novelty: false,
 };
 
-export type Appliance = z.infer<typeof applianceSchema>;
-export type Diet = z.infer<typeof dietSchema>;
-export type Allergy = z.infer<typeof allergySchema>;
-export type Kitchen = z.infer<typeof kitchenSchema>;
-export type CookingLevel = z.infer<typeof cookingLevelSchema>;
+export type Appliance = typeof applianceSchema.Type;
+export type Diet = typeof dietSchema.Type;
+export type Allergy = typeof allergySchema.Type;
+export type Kitchen = typeof kitchenSchema.Type;
+export type CookingLevel = typeof cookingLevelSchema.Type;

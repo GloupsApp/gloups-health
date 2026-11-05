@@ -3,7 +3,14 @@ import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { daySummarySchema, groupByMoment, type DaySummary, type MealType, type MomentGroup } from '@gloups/contracts';
+import {
+  daySummarySchema,
+  groupByMoment,
+  type DaySummary,
+  type MealType,
+  type MomentGroup,
+  parse,
+} from '@gloups/contracts';
 import { apiText } from '@/api/client';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal, formatMealType } from '@/lib/format';
@@ -65,7 +72,7 @@ export default function DayScreen() {
         setRead((current) => (current.status === 'ready' ? current : { ...current, status: 'ready', trouble: null }));
         return;
       }
-      const summary = daySummarySchema.parse(JSON.parse(raw));
+      const summary = parse(daySummarySchema, JSON.parse(raw));
       shown.current = { date, raw };
       setRead({ date, summary, status: 'ready', trouble: null });
       // A meal added or removed from here also changes that day in the journal on Today.

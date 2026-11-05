@@ -1,12 +1,12 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
 
-export const sexSchema = z.enum(['male', 'female']);
-export const activityLevelSchema = z.enum(['sedentary', 'light', 'moderate', 'active', 'athlete']);
-export const goalSchema = z.enum(['lose', 'maintain', 'gain']);
+export const sexSchema = Schema.Literals(['male', 'female']);
+export const activityLevelSchema = Schema.Literals(['sedentary', 'light', 'moderate', 'active', 'athlete']);
+export const goalSchema = Schema.Literals(['lose', 'maintain', 'gain']);
 
-export type Sex = z.infer<typeof sexSchema>;
-export type ActivityLevel = z.infer<typeof activityLevelSchema>;
-export type Goal = z.infer<typeof goalSchema>;
+export type Sex = typeof sexSchema.Type;
+export type ActivityLevel = typeof activityLevelSchema.Type;
+export type Goal = typeof goalSchema.Type;
 
 export interface BodyInput {
   sex: Sex;

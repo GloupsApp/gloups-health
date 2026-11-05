@@ -10,6 +10,8 @@ import {
   type MealSource,
   type MealStatus,
   type MealType,
+  list,
+  safeParse,
 } from '@gloups/contracts';
 import { localHour, localMinuteOfDay } from '../../shared/domain/local-hour';
 
@@ -217,7 +219,7 @@ export function servedLine<T extends Omit<Measured, 'unit'>>(item: T, factor: nu
 
 /** Written by an older analysis, or by a schema since changed: treat as none. */
 export function readAlternatives(value: unknown): ItemAlternative[] {
-  const parsed = itemAlternativeSchema.array().safeParse(value);
+  const parsed = safeParse(list(itemAlternativeSchema), value);
   return parsed.success ? parsed.data : [];
 }
 

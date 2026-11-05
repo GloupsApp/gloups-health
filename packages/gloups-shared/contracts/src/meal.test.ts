@@ -1,3 +1,4 @@
+import { parse } from './schema';
 import { mealTypeForHour, mealSchema } from './meal';
 
 describe('mealTypeForHour', () => {
@@ -11,7 +12,7 @@ describe('mealTypeForHour', () => {
 
 describe('mealSchema', () => {
   it('coerces an ISO string into a date', () => {
-    const parsed = mealSchema.parse({
+    const parsed = parse(mealSchema, {
       id: 'm1',
       eatenAt: '2026-09-09T08:10:00.000Z',
       mealType: 'breakfast',
@@ -31,7 +32,7 @@ describe('mealSchema', () => {
 
   it('rejects a negative calorie count', () => {
     expect(() =>
-      mealSchema.parse({
+      parse(mealSchema, {
         id: 'm1',
         eatenAt: '2026-09-09T08:10:00.000Z',
         mealType: 'breakfast',
