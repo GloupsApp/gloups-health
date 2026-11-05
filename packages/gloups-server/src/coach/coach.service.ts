@@ -6,7 +6,7 @@ import { NotFoundException } from '../http/errors';
 import { Logger } from '../logger';
 import type { Database } from '../db/database';
 import { defineAgentTool, type Agent, type AgentConversationEvent } from '../ai/agent.service';
-import { QuotaExhaustedException, QuotaService, type QuotaState } from '../quota/quota.service';
+import { QuotaExhaustedException, QuotaService, type QuotaState } from '../account/http/quota';
 import { AnalysisService } from '../analysis/analysis.service';
 import type { ProgressReports } from '../progress/application/progress-reports';
 import { UserId } from '../shared/domain/user-id';

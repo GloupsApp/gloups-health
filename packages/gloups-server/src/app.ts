@@ -2,11 +2,15 @@ import { BunHttpServer } from '@effect/platform-bun';
 import { ConfigProvider, Effect, Layer, ManagedRuntime, Scope } from 'effect';
 import { HttpRouter, HttpServer } from 'effect/http';
 import { AgentService, type Agent } from './ai/agent.service';
+import { Billing } from './account/application/billing';
+import { Quota } from './account/application/quota';
+import { quotaService } from './account/http/quota';
+import { quotaLedgerLayer } from './account/infrastructure/drizzle-quota-ledger';
+import { subscriptionsLayer } from './account/infrastructure/drizzle-subscriptions';
 import { AnalysisService } from './analysis/analysis.service';
 import { PhotoAnalysisService } from './analysis/photo-analysis.service';
 import { PhotoStorageService } from './analysis/photo-storage.service';
 import { AuthService } from './auth/auth.service';
-import { BillingService } from './billing/billing.service';
 import { Catalog } from './catalog/application/catalog';
 import { macroWriterLayer } from './catalog/infrastructure/agent-macro-writer';
 import { productsLayer } from './catalog/infrastructure/drizzle-products';
@@ -43,7 +47,6 @@ import { ProgressReports } from './progress/application/progress-reports';
 import { budgetReviewsLayer } from './progress/infrastructure/drizzle-budget-reviews';
 import { progressRecordsLayer } from './progress/infrastructure/drizzle-progress-records';
 import { weightHistoryLayer } from './progress/infrastructure/drizzle-weight-history';
-import { QuotaService } from './quota/quota.service';
 import { TipsService } from './tips/tips.service';
 
 interface ServerOptions {
@@ -64,7 +67,18 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
           const agent = options.agent ?? (yield* AgentService.make(config.agent, db));
           const auth = new AuthService(db, config.auth);
           const photoStorage = new PhotoStorageService(config.photoDirectory);
-          const quota = new QuotaService(db, config.quota);
+          const account = yield* Effect.all({
+            billing: Effect.service(Billing),
+            quota: Effect.service(Quota),
+          }).pipe(
+            Effect.provide(
+              Layer.merge(Billing.layer, Quota.layer(config.quota)).pipe(
+                Layer.provide(Layer.merge(quotaLedgerLayer, subscriptionsLayer)),
+                Layer.provide(Layer.succeed(Database, db)),
+              ),
+            ),
+          );
+          const quota = quotaService(account.quota);
           const meals = new MealsService(db, agent, quota, photoStorage);
           const adapt = yield* Effect.service(Objective).pipe(
             Effect.provide(
@@ -152,7 +166,8 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
               analysis,
               auth,
               batch,
-              billing: new BillingService(db, config.billing),
+              billing: account.billing,
+              billingConfig: config.billing,
               catalog,
               catalogImages,
               coach: new CoachService(db, agent, quota, analysis, progress, days, meals),

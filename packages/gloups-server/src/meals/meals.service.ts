@@ -21,7 +21,7 @@ import {
 import type { Database } from '../db/database';
 import type { Agent, AgentRequest } from '../ai/agent.service';
 import { UnparseableEstimation, estimationJsonSchema } from '../analysis/schema';
-import { QuotaService, type QuotaState } from '../quota/quota.service';
+import { QuotaService, type QuotaState } from '../account/http/quota';
 import { PhotoStorageService } from '../analysis/photo-storage.service';
 import { alreadyLogged } from '../analysis/persist';
 import { CORRECTION_SYSTEM_PROMPT, buildCorrectionMessage } from '../analysis/correction-prompt';

@@ -1,5 +1,5 @@
 import { Effect, Layer } from 'effect';
-import type { QuotaService } from '../../quota/quota.service';
+import type { QuotaService } from '../../account/http/quota';
 import type { UserId } from '../../shared/domain/user-id';
 import { CoachAllowance } from '../application/coach-allowance';
 
