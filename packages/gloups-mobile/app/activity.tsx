@@ -11,7 +11,7 @@ import { lastSyncedAt, syncHealth } from '@/health/auto-sync';
 import { formatKcal } from '@/lib/format';
 import { useMeStore } from '@/store/me';
 import { Icon } from '@/components/Icon';
-import { MIN_BUDGET_KCAL, WATCH_CREDIT } from '@mioum/contracts';
+import { MIN_BUDGET_KCAL, WATCH_CREDIT } from '@gloups/contracts';
 
 const STORE = 'Apple Santé';
 const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
@@ -358,7 +358,7 @@ export default function ActivityScreen() {
               )}
               {profile !== null && (
                 <Text style={paragraph}>
-                  {`Plancher de sécurité\u00a0: Mioum ne prescrit jamais moins de ${formatKcal(MIN_BUDGET_KCAL[profile.sex])}\u00a0cal par jour, quel que soit le rythme visé.`}
+                  {`Plancher de sécurité\u00a0: Gloups ne prescrit jamais moins de ${formatKcal(MIN_BUDGET_KCAL[profile.sex])}\u00a0cal par jour, quel que soit le rythme visé.`}
                 </Text>
               )}
               {fromWatch && (

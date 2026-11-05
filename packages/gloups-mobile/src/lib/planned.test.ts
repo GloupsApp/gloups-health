@@ -1,4 +1,4 @@
-import type { PlannedIngredient } from '@mioum/contracts';
+import type { PlannedIngredient } from '@gloups/contracts';
 import { plateWeight } from './planned';
 
 const line = (name: string, quantity: string | null): PlannedIngredient => ({

@@ -2,7 +2,7 @@ import { Cause, Context, Deferred, Effect, Queue, Scope, Stream } from 'effect';
 import { HttpServerResponse } from 'effect/http';
 
 export class EventProducerScope extends Context.Service<EventProducerScope, Scope.Scope>()(
-  'mioum/EventProducerScope',
+  'gloups/ai/EventProducerScope',
 ) {}
 
 type Send = (frame: string) => Effect.Effect<void>;

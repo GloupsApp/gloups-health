@@ -2,7 +2,7 @@ import { Tap } from '@/components/Tap';
 import { memo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatQuantity, type Favorite, type FavoriteLine } from '@mioum/contracts';
+import { formatQuantity, type Favorite, type FavoriteLine } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal } from '@/lib/format';
 import { QuantityEditor } from './QuantityEditor';

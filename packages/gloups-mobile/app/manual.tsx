@@ -6,7 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { formatQuantity, type FavoriteLine } from '@mioum/contracts';
+import { formatQuantity, type FavoriteLine } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal } from '@/lib/format';
 import { announceLogged } from '@/lib/logged';

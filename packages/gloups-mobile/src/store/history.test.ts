@@ -1,4 +1,4 @@
-import type { Meal } from '@mioum/contracts';
+import type { Meal } from '@gloups/contracts';
 import { groupByDay, useHistoryStore, useMealSearchStore } from './history';
 
 jest.mock('@/api/client', () => ({ apiFetch: jest.fn() }));

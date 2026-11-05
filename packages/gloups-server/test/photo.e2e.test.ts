@@ -9,7 +9,7 @@ import { readdir } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import sharp from 'sharp';
 import type { Database } from '../src/db/database';
-import { mealSchema, type Estimation } from '@mioum/contracts';
+import { mealSchema, type Estimation } from '@gloups/contracts';
 import { AgentStub } from './agent-stub';
 import { PhotoStorageService } from '../src/logging/infrastructure/analysis/photo-storage.service';
 
@@ -200,7 +200,7 @@ describe('photo analysis', () => {
         requireRow,
       ),
     );
-    const original = new PhotoStorageService(app.env.MIOUM_PHOTO_DIR).pathFor(meal.photos[0].key);
+    const original = new PhotoStorageService(app.env.GLOUPS_PHOTO_DIR).pathFor(meal.photos[0].key);
     await sharp({ create: { width: 1024, height: 768, channels: 3, background: '#c86' } })
       .jpeg()
       .toFile(original);

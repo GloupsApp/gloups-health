@@ -1,4 +1,4 @@
-import { normalise, type ShoppingItem } from '@mioum/contracts';
+import { normalise, type ShoppingItem } from '@gloups/contracts';
 
 /** One line on the list, standing for every item of the same thing. */
 export interface ShoppingLine {

@@ -44,13 +44,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: mioum
+          POSTGRES_USER: gloups
           POSTGRES_PASSWORD: synthetic-test-password
-          POSTGRES_DB: mioum_test
+          POSTGRES_DB: gloups_test
         ports:
           - 5432/tcp
         options: >-
-          --health-cmd "pg_isready -U mioum -d mioum_test"
+          --health-cmd "pg_isready -U gloups -d gloups_test"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
@@ -68,14 +68,14 @@ jobs:
       - run: bun run check
       - run: bun run contracts:check
       - run: bun run typecheck
-      - run: bun run nx run @mioum/api:build
-      - run: bun run --filter @mioum/api test
-      - run: bun run --filter @mioum/api db:migrate
+      - run: bun run nx run @gloups/api:build
+      - run: bun run --filter @gloups/api test
+      - run: bun run --filter @gloups/api db:migrate
         env:
-          DATABASE_URL: postgresql://mioum:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/mioum_test
-      - run: bun run --filter @mioum/api test:e2e
+          DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gloups_test
+      - run: bun run --filter @gloups/api test:e2e
         env:
-          TEST_DATABASE_URL: postgresql://mioum:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/mioum_test
+          TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gloups_test
       - run: bun run ui:test:web
       - run: bun run --filter @gloups/mobile test
       - run: bun run --filter @gloups/mobile bundle

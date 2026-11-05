@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { estimationSchema } from '@mioum/contracts';
+import { estimationSchema } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import type { Agent } from '../../../ai/agent';
 import { Database } from '../../../db/database';

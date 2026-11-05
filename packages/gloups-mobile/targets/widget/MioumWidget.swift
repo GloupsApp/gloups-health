@@ -185,7 +185,7 @@ struct MioumWidgetView: View {
       }
     } else {
       VStack(spacing: 4) {
-        Text("Mioum")
+        Text("Gloups")
           .font(.system(size: 17, weight: .bold, design: .rounded))
           .foregroundStyle(accent)
         Text("Ouvre l'app pour ta journée")

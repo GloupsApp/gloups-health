@@ -24,7 +24,7 @@ import {
   safeRateKgPerWeek,
   ADULT_AGE,
   lowestHealthyKg,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 
 type Draft = ProfileDraft;
 
@@ -298,7 +298,7 @@ export default function ProfileSettingsScreen() {
           {expectingLoss && (
             <Animated.View entering={appear} exiting={vanish} layout={settle}>
               <Text style={warning}>
-                Pendant une grossesse ou un allaitement, Mioum ne calcule pas de déficit. Choisis de maintenir.
+                Pendant une grossesse ou un allaitement, Gloups ne calcule pas de déficit. Choisis de maintenir.
               </Text>
             </Animated.View>
           )}
@@ -509,7 +509,7 @@ export default function ProfileSettingsScreen() {
                 ) : (
                   <>
                     <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                      Sans montre, Mioum part d&apos;une journée ordinaire.
+                      Sans montre, Gloups part d&apos;une journée ordinaire.
                     </Text>
                     <Button label="Relier Santé" variant="secondary" size="compact" onPress={() => router.push('/settings/health')} style={{ alignSelf: 'flex-start' }} />
                   </>
@@ -570,7 +570,7 @@ export default function ProfileSettingsScreen() {
           {minor && (
             <Animated.View entering={appear} exiting={vanish} layout={settle}>
               <Text style={warning}>
-                Mioum calcule pour les adultes, à partir de 18 ans.
+                Gloups calcule pour les adultes, à partir de 18 ans.
               </Text>
             </Animated.View>
           )}

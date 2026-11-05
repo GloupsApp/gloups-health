@@ -7,7 +7,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle } from 'react-native-svg';
 import { useShallow } from 'zustand/react/shallow';
-import type { BatchStep } from '@mioum/contracts';
+import type { BatchStep } from '@gloups/contracts';
 import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
 import { Glass } from '@/components/Glass';

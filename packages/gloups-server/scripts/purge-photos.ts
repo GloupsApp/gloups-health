@@ -2,8 +2,8 @@
  * Removes the photos nothing points at any more: a meal deleted before the
  * file went with it, or a person who left before their folder did.
  *
- *   bun run --filter @mioum/api purge:photos            (reads and reports)
- *   bun run --filter @mioum/api purge:photos -- --apply
+ *   bun run --filter @gloups/api purge:photos            (reads and reports)
+ *   bun run --filter @gloups/api purge:photos -- --apply
  */
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 const apply = process.argv.includes('--apply');
 
 async function main(db: Database): Promise<void> {
-  const root = resolve(process.env.MIOUM_PHOTO_DIR ?? '.photos');
+  const root = resolve(process.env.GLOUPS_PHOTO_DIR ?? '.photos');
 
   const users = new Set(
     (await Effect.runPromise(db.query.user.findMany({ columns: { id: true } }))).map((user) => user.id),

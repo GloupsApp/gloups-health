@@ -94,7 +94,7 @@ export default function ScannerScreen() {
         </View>
         <Icon name="camera" size={40} color={theme.color.accentText} />
         <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-          Mioum a besoin de la caméra
+          Gloups a besoin de la caméra
         </Text>
         <Text style={[theme.text.body, { color: theme.color.inkSecondary, marginBottom: theme.space.sm }]}>
           Pour lire le code-barres, rien d&apos;autre. Rien n&apos;est enregistré.

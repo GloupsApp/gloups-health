@@ -1,5 +1,5 @@
 import { streamPath } from '@/api/client';
-import type { ProductScore } from '@mioum/contracts';
+import type { ProductScore } from '@gloups/contracts';
 import type { Theme } from '@/theme/tokens';
 
 const BAND_LABEL: Record<ProductScore['band'], string> = {

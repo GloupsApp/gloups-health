@@ -5,7 +5,7 @@
  * dozen columns a fiche needs, and writes a SQLite file the phone opens as is.
  * Nothing is held in memory: the export is over a gigabyte.
  *
- *   bun run --filter @mioum/api catalog:build
+ *   bun run --filter @gloups/api catalog:build
  *
  * Requires SQLite with FTS5 support.
  */
@@ -238,7 +238,7 @@ async function build(target: string): Promise<{ products: number; skipped: numbe
 }
 
 async function main(): Promise<void> {
-  const directory = resolve(process.env.MIOUM_CATALOG_DIR ?? '.catalog');
+  const directory = resolve(process.env.GLOUPS_CATALOG_DIR ?? '.catalog');
   await mkdir(directory, { recursive: true });
 
   const working = resolve(directory, 'building.sqlite');

@@ -1,6 +1,6 @@
 import { BadRequestException, UnprocessableEntityException } from '../../http/errors';
 import { Effect } from 'effect';
-import { weekRequestSchema } from '@mioum/contracts';
+import { weekRequestSchema } from '@gloups/contracts';
 import { AiAnswerError } from '../../ai/errors';
 import { eventStream, typedEvent } from '../../ai/sse';
 import type { RouteRegistrar } from '../../http/router';

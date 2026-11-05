@@ -5,7 +5,7 @@ import {
   type Batch,
   type BatchRecipe,
   type BatchRequest,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { apiFetch, authHeaders, streamPath } from '@/api/client';
 import { streamSse } from '@/api/sse';
 

@@ -1,4 +1,4 @@
-import type { ShoppingItem } from '@mioum/contracts';
+import type { ShoppingItem } from '@gloups/contracts';
 
 /** Common words that match everything and therefore mean nothing here. */
 const NOISE = new Set([

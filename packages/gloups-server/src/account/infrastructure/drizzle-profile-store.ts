@@ -1,4 +1,4 @@
-import type { Kitchen } from '@mioum/contracts';
+import type { Kitchen } from '@gloups/contracts';
 import { and, eq, gte } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { Database } from '../../db/database';

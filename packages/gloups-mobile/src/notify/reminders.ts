@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { DaySummary, ShoppingItem } from '@mioum/contracts';
+import type { DaySummary, ShoppingItem } from '@gloups/contracts';
 
 const SETTING_KEY = 'mioum.reminders';
 
@@ -113,7 +113,7 @@ async function schedule(summary: DaySummary, shopping: ShoppingItem[], date: str
       identifier: JOURNAL_ID,
       content: {
         title: 'Ta journée est vide',
-        body: 'Une photo suffit, même tard\u00a0: Mioum compte pour toi.',
+        body: 'Une photo suffit, même tard\u00a0: Gloups compte pour toi.',
         data: { href: '/camera' },
       },
       trigger: {

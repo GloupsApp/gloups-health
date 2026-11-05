@@ -3,7 +3,7 @@
  * here rather than from Open Food Facts, whose rate limiter turns perfectly
  * ordinary products into "not in the base".
  *
- *   bun run --filter @mioum/api catalog:import
+ *   bun run --filter @gloups/api catalog:import
  */
 import { sql } from 'drizzle-orm';
 import { catalogEntry } from '../src/db/schema';
@@ -42,7 +42,7 @@ interface Row {
 }
 
 async function main(db: Database): Promise<void> {
-  const directory = resolve(process.env.MIOUM_CATALOG_DIR ?? '.catalog');
+  const directory = resolve(process.env.GLOUPS_CATALOG_DIR ?? '.catalog');
   const file = resolve(directory, 'catalog-fr.sqlite');
 
   // The catalogue is kept gzipped, since that is the form the phones download.

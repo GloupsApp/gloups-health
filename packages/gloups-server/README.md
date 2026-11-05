@@ -14,8 +14,8 @@ Start the local PostgreSQL container and copy the development settings.
 ```sh
 docker compose -f packages/gloups-server/docker-compose.yml up -d db
 cp packages/gloups-server/.env.example packages/gloups-server/.env
-bun run --filter @mioum/api db:migrate
-bun run --filter @mioum/api start:dev
+bun run --filter @gloups/api db:migrate
+bun run --filter @gloups/api start:dev
 ```
 
 Request `http://localhost:3000/health` to check that the server responds.
@@ -42,6 +42,13 @@ Calls send a `gloups-api/1.0` user agent and a session ID per conversation, beca
 Go refuses a call without `x-opencode-session`. They do not send `response_format`,
 because one of Go's upstreams refuses it at random, so answers are validated after
 they arrive. An answer that is not usable JSON is retried once.
+
+After the backend migration, try TypeSafe's Jev through `@effect/ai-typesafe` as an
+optional first step for photos: `Decision.probability` for "is this food?" and
+`Decision.locate` to box the plate while DeepSeek writes the estimate. Jev returns
+typed decisions rather than meal estimates, so it adds to DeepSeek and does not
+replace it. TypeSafe labels images and Box as not production-ready, so check their
+status first.
 
 ## Find Effect source and examples
 
@@ -83,7 +90,7 @@ installed packages.
 ## Lint the API
 
 `bun run check` includes the API's type-aware Effect rules. To run only the API lint,
-use `bun run nx run @mioum/api:lint`. The command uses the Oxlint binaries supplied
+use `bun run nx run @gloups/api:lint`. The command uses the Oxlint binaries supplied
 by `@effect/tsgo`.
 
 The API pins Effect's HTTP and PostgreSQL packages. Its lint config allows their
@@ -95,13 +102,13 @@ unstable APIs while enforcing the other recommended Effect rules.
 Run unit tests from the repository root.
 
 ```sh
-bun run nx run @mioum/api:test
+bun run nx run @gloups/api:test
 ```
 
 For end-to-end tests, set `TEST_DATABASE_URL` to a disposable PostgreSQL database.
 The suite creates and deletes synthetic records. Apply the schema and run the suite.
 
 ```sh
-DATABASE_URL="$TEST_DATABASE_URL" bun run --filter @mioum/api db:migrate
-bun run nx run @mioum/api:test:e2e
+DATABASE_URL="$TEST_DATABASE_URL" bun run --filter @gloups/api db:migrate
+bun run nx run @gloups/api:test:e2e
 ```

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import type { Estimation, EstimationItem, Meal } from '@mioum/contracts';
+import type { Estimation, EstimationItem, Meal } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { MealUpstream, NotFood } from '../domain/errors';

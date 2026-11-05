@@ -1,7 +1,7 @@
 import { memo, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
-import { dishVisual, type DishVisual, type MealType } from '@mioum/contracts';
+import { dishVisual, type DishVisual, type MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 
 const C = {

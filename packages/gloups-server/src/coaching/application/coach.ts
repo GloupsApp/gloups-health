@@ -1,4 +1,4 @@
-import type { Lever } from '@mioum/contracts';
+import type { Lever } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer, Schema } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { UserId } from '../../shared/domain/user-id';

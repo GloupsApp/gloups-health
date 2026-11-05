@@ -4,7 +4,7 @@ import {
   type Meal,
   type NutrientFinding,
   type ProductScore,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { lookupOffline } from '@/catalog/offline';
 import { sendOrQueue } from './analysis';

@@ -11,7 +11,7 @@ When the URL omits `sslmode`, the API and migration commands use
 
 ## New database
 
-Run `bun run --filter @mioum/api db:migrate`. The baseline creates the full
+Run `bun run --filter @gloups/api db:migrate`. The baseline creates the full
 schema, including `pg_trgm` and the catalog search index. The database role must
 be allowed to install `pg_trgm` if the extension is absent.
 
@@ -20,7 +20,7 @@ history does not match this baseline.
 
 ## Schema changes
 
-Update `src/db/schema.ts` and run `bun run --filter @mioum/api db:generate`.
+Update `src/db/schema.ts` and run `bun run --filter @gloups/api db:generate`.
 Review and commit the generated SQL and snapshot. Apply the migration to a
 disposable database before running the API tests.
 

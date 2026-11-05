@@ -149,7 +149,7 @@ export default function HealthSettingsScreen() {
         </View>
 
         <View style={{ gap: 6 }}>
-          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Mioum lit</Eyebrow>
+          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Gloups lit</Eyebrow>
           <View style={group}>
             {READ_ROWS.map((row, index) => (
               <View key={row.key} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: theme.space.lg }}>

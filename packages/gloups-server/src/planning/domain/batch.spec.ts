@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { Batch, BatchAnswer, BatchRecipe } from '@mioum/contracts';
+import type { Batch, BatchAnswer, BatchRecipe } from '@gloups/contracts';
 import {
   boxContent,
   momentTargets,

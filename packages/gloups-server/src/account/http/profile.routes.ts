@@ -11,7 +11,7 @@ import {
   type Kitchen,
   sexSchema,
   timeZoneSchema,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import type { RouteRegistrar } from '../../http/router';
 import { UserId } from '../../shared/domain/user-id';
 import type { Profiles } from '../application/profiles';
@@ -95,7 +95,7 @@ export function registerProfileRoutes(
         const day = dayKey(data.exportedAt, data.profile?.timeZone ?? 'Europe/Paris');
         return HttpServerResponse.jsonUnsafe(data, {
           headers: {
-            'content-disposition': `attachment; filename="mioum-export-${day}.json"`,
+            'content-disposition': `attachment; filename="gloups-export-${day}.json"`,
             'cache-control': 'no-store',
           },
         });

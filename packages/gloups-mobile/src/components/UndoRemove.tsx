@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Text, View } from 'react-native';
-import type { FavoriteLine } from '@mioum/contracts';
+import type { FavoriteLine } from '@gloups/contracts';
 import { Tap } from '@/components/Tap';
 import { useTheme } from '@/theme/useTheme';
 

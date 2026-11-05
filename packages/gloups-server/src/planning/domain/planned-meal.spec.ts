@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { PlannedMeal, PlannedMealInput } from '@mioum/contracts';
+import type { PlannedMeal, PlannedMealInput } from '@gloups/contracts';
 import { inputFromMeal, mealFromPlan, slotContent } from './planned-meal';
 
 const input: PlannedMealInput = {

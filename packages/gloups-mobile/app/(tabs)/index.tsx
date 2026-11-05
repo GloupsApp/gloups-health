@@ -21,7 +21,7 @@ import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal, formatMealType } from '@/lib/format';
 import { useDayStore, todayKey, type Trouble } from '@/store/day';
 import { useHistoryStore, groupByDay, type DayGroup } from '@/store/history';
-import { groupByMoment, type Meal, type MealType, type MomentGroup, type PlannedMeal } from '@mioum/contracts';
+import { groupByMoment, type Meal, type MealType, type MomentGroup, type PlannedMeal } from '@gloups/contracts';
 import { quotaLabel, useMeStore } from '@/store/me';
 import { sendOrQueue, useAnalysisStore } from '@/store/analysis';
 import { announceLogged } from '@/lib/logged';
@@ -683,7 +683,7 @@ export default function TodayScreen() {
               <View style={{ flex: 1, gap: 1 }}>
                 <Text style={[theme.text.label, { color: theme.color.ink }]}>Rien de prévu ce soir</Text>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                  {`Il te reste ${formatKcal(summary.remainingKcal)}\u00a0cal, Mioum a trois idées`}
+                  {`Il te reste ${formatKcal(summary.remainingKcal)}\u00a0cal, Gloups a trois idées`}
                 </Text>
               </View>
               <Text style={[theme.text.meta, { color: theme.color.accentText }]}>Voir</Text>

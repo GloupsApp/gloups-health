@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { MIN_BUDGET_KCAL } from '@mioum/contracts';
+import { MIN_BUDGET_KCAL } from '@gloups/contracts';
 import {
   reviewBudget,
   reviewSchedule,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import type { ShoppingItem } from '@mioum/contracts';
+import type { ShoppingItem } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { PlannedMealNotFound, ShoppingItemNotFound } from '../domain/errors';

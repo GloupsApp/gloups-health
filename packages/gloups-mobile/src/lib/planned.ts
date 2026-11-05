@@ -1,4 +1,4 @@
-import type { MealType, PlannedIngredient } from '@mioum/contracts';
+import type { MealType, PlannedIngredient } from '@gloups/contracts';
 
 const WEIGHT = /^(\d+(?:[.,]\d+)?)\s*(kg|kilos?|grammes?|gr|g)\b/i;
 const TO_GRAMS: Record<string, number> = { kg: 1000, kilo: 1000, kilos: 1000 };

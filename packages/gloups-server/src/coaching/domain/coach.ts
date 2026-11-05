@@ -7,7 +7,7 @@ import {
   type Lever,
   type LeverKind,
   type Progress,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 
 const DAY_MS = 86_400_000;
 /**

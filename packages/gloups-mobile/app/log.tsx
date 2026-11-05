@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
-import type { FavoriteLine, MealItem, MealType } from '@mioum/contracts';
+import type { FavoriteLine, MealItem, MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal } from '@/lib/format';
 import { announceLogged } from '@/lib/logged';
@@ -50,7 +50,7 @@ const TROUBLE: Partial<Record<AnalysisPhase, { icon: IconName; title: string; bo
   },
   unavailable: {
     icon: 'clock',
-    title: 'Mioum est débordé',
+    title: 'Gloups est débordé',
     body: 'Réessaie dans quelques minutes. Analyse non comptée.',
   },
   queued: {

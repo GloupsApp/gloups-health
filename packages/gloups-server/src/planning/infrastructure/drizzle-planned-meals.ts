@@ -1,5 +1,5 @@
-import type { MealType, PlannedMeal } from '@mioum/contracts';
-import { plannedIngredientSchema } from '@mioum/contracts';
+import type { MealType, PlannedMeal } from '@gloups/contracts';
+import { plannedIngredientSchema } from '@gloups/contracts';
 import { and, between, eq, inArray, isNull, notExists, or } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { SqlError } from 'effect/sql';

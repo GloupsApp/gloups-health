@@ -2,7 +2,7 @@ import { Tap } from '@/components/Tap';
 import { memo, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
-import { RECAP_MIN_DAYS, type MealType, type Progress, type WeekRecap } from '@mioum/contracts';
+import { RECAP_MIN_DAYS, type MealType, type Progress, type WeekRecap } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
 import { formatKg, formatShortDay } from '@/lib/progress-format';

@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { BadRequestException, NotFoundException } from '../../http/errors';
-import { isoDateSchema, plannedFromMealSchema, plannedMealInputSchema } from '@mioum/contracts';
+import { isoDateSchema, plannedFromMealSchema, plannedMealInputSchema } from '@gloups/contracts';
 import type { RouteRegistrar } from '../../http/router';
 import { UserId } from '../../shared/domain/user-id';
 import type { Planning } from '../application/planning';

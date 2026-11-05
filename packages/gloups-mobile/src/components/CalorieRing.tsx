@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { router } from 'expo-router';
-import type { DaySummary, HungerLevel } from '@mioum/contracts';
+import type { DaySummary, HungerLevel } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import type { Theme } from '@/theme/tokens';
 import { memo, useEffect, useState } from 'react';

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Meal } from '@mioum/contracts';
+import type { Meal } from '@gloups/contracts';
 import { getHealthBridge, type HealthBridge, type MealExport, type WeightReading } from './bridge';
 import { DEFAULT_PREFERENCES, readPreferences, type HealthPreferences } from './preferences';
 
@@ -178,7 +178,7 @@ export function mirrorMealToHealth(meal: Meal): void {
   void pushMealToHealth(getHealthBridge(), exportOf(meal));
 }
 
-/** Everything Mioum ever wrote, for an account being erased. */
+/** Everything Gloups ever wrote, for an account being erased. */
 export async function forgetAllMealsInHealth(): Promise<void> {
   const bridge = getHealthBridge();
   if (!bridge || !(await bridge.isAvailable())) return;

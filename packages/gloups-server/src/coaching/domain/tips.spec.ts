@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { TipAnswer } from '@mioum/contracts';
+import type { TipAnswer } from '@gloups/contracts';
 import { tipsWorthShowing, type TipLine } from './tips';
 
 const line: TipLine = {

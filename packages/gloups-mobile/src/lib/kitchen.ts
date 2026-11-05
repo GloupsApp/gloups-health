@@ -1,4 +1,4 @@
-import type { Allergy, Appliance, CookingLevel, Diet } from '@mioum/contracts';
+import type { Allergy, Appliance, CookingLevel, Diet } from '@gloups/contracts';
 
 /** In the order a French kitchen would list them, the everyday ones first. */
 export const APPLIANCES: { key: Appliance; label: string; detail: string; path: string }[] = [

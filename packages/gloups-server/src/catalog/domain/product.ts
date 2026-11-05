@@ -6,7 +6,7 @@ import {
   type MealType,
   type NutrientFinding,
   type ProductScore,
-} from '@mioum/contracts';
+} from '@gloups/contracts';
 import { localHour } from '../../shared/domain/local-hour';
 import { groupProducts, type Entry } from './grouping';
 

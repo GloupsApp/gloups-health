@@ -1,4 +1,4 @@
-import type { Batch, BatchAnswer, BatchRequest, BatchSlot } from '@mioum/contracts';
+import type { Batch, BatchAnswer, BatchRequest, BatchSlot } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import type { BatchId, BatchLine } from '../domain/batch';

@@ -1,4 +1,4 @@
-import { weekAnswerSchema, type WeekMeal } from '@mioum/contracts';
+import { weekAnswerSchema, type WeekMeal } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';
 import type { Agent } from '../../ai/agent';

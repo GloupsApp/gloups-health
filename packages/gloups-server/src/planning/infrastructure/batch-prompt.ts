@@ -1,4 +1,4 @@
-import type { BatchMoment, Kitchen } from '@mioum/contracts';
+import type { BatchMoment, Kitchen } from '@gloups/contracts';
 import type { BatchMomentTarget } from '../domain/batch';
 import { describeKitchen } from '../../account/domain/kitchen';
 

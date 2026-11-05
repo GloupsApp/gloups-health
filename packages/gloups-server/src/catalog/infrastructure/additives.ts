@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { z } from 'zod';
 import { openFoodFactsJson } from './openfoodfacts';
-import type { AdditiveRisk } from '@mioum/contracts';
+import type { AdditiveRisk } from '@gloups/contracts';
 import type { AdditiveFacts } from '../domain/product';
 
 const taxonomyEntrySchema = z

@@ -3,7 +3,7 @@ import { memo, useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
-import type { ProductScore } from '@mioum/contracts';
+import type { ProductScore } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import type { Product } from '@/store/product';
 import { fetchAlternatives, type Alternative } from '@/api/catalog';
@@ -186,7 +186,7 @@ function Alternatives({ barcode }: { barcode: string }) {
 }
 
 /**
- * What Mioum makes of a packaged product: the mark, then every reason for it,
+ * What Gloups makes of a packaged product: the mark, then every reason for it,
  * faults first. A row that stands on a nutrient opens the scale it was judged
  * against, because a level nobody can check is a level nobody should trust.
  */

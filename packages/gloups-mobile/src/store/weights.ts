@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { weightHistorySchema, type WeightEntry } from '@mioum/contracts';
+import { weightHistorySchema, type WeightEntry } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { useProgressStore } from '@/store/progress';
 

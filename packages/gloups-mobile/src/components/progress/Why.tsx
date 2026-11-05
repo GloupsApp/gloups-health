@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
-import type { Progress } from '@mioum/contracts';
+import type { Progress } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { Eyebrow } from '@/components/Eyebrow';
 import { formatKcal } from '@/lib/format';
@@ -86,7 +86,7 @@ export const Why = memo(function Why({ progress }: { progress: Progress }) {
 
         {corrections !== null && (
           <Text style={{ ...theme.font.bodyBold, fontSize: 13, lineHeight: 18, color: theme.color.inkTertiary }}>
-            {`${describeBias(corrections)} Mioum en tient compte.`}
+            {`${describeBias(corrections)} Gloups en tient compte.`}
           </Text>
         )}
       </View>

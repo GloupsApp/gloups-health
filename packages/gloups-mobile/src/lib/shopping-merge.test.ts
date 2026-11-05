@@ -1,4 +1,4 @@
-import type { ShoppingItem } from '@mioum/contracts';
+import type { ShoppingItem } from '@gloups/contracts';
 import { mergeLines } from './shopping-merge';
 
 const item = (name: string, quantity: string | null, extra: Partial<ShoppingItem> = {}): ShoppingItem => ({

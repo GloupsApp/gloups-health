@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { favoriteSchema, formatPortion, mealTypeForHour, type Favorite } from '@mioum/contracts';
+import { favoriteSchema, formatPortion, mealTypeForHour, type Favorite } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { sendOrQueue, type LogResult } from './analysis';
 

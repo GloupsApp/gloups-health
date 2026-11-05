@@ -1,4 +1,4 @@
-import { dayKey, mealTargetKcal, mealTypeForHour, type DaySummary, type MealType } from '@mioum/contracts';
+import { dayKey, mealTargetKcal, mealTypeForHour, type DaySummary, type MealType } from '@gloups/contracts';
 import { localHour } from '../../shared/domain/local-hour';
 
 const MAIN_MOMENTS: MealType[] = ['breakfast', 'lunch', 'dinner'];
