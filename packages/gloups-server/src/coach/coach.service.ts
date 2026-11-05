@@ -8,7 +8,8 @@ import type { Database } from '../db/database';
 import { defineAgentTool, type Agent, type AgentConversationEvent } from '../ai/agent.service';
 import { QuotaExhaustedException, QuotaService, type QuotaState } from '../quota/quota.service';
 import { AnalysisService } from '../analysis/analysis.service';
-import { ProgressService } from '../progress/progress.service';
+import type { ProgressReports } from '../progress/application/progress-reports';
+import { UserId } from '../shared/domain/user-id';
 import { DaysService } from '../days/days.service';
 import { COACH_SYSTEM_PROMPT, buildCoachContext } from './coach-prompt';
 import { MealsService } from '../meals/meals.service';
@@ -120,7 +121,7 @@ export class CoachService {
     private readonly agent: Agent,
     private readonly quota: QuotaService,
     private readonly analysis: AnalysisService,
-    private readonly progress: ProgressService,
+    private readonly progress: ProgressReports['Service'],
     private readonly days: DaysService,
     private readonly meals: MealsService,
   ) {}
@@ -531,7 +532,7 @@ export class CoachService {
               input: { days: z.number().int().min(1).max(90).describe('Nombre de jours à remonter.') },
               handler: ({ days }) =>
                 Effect.gen({ self: this }, function* () {
-                  const recent = yield* this.progress.days(userId, days);
+                  const recent = yield* this.progress.days(UserId.make(userId), days);
                   return recent
                     .map(
                       (day) =>
@@ -592,7 +593,7 @@ export class CoachService {
       const today = dayKey(now, timeZone);
       const [progress, day, personal, weights, kitchen, lever] = yield* Effect.all(
         [
-          this.progress.get(userId, now),
+          this.progress.get(UserId.make(userId), now),
           this.days.getDay(userId, today, now),
           personalContext(this.db, userId),
           this.db.query.weightEntry.findMany({

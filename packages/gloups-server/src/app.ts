@@ -39,9 +39,10 @@ import { coachAllowanceLayer } from './planning/infrastructure/quota-coach-allow
 import { ProfileService } from './profile/profile.service';
 import { Health } from './progress/application/health';
 import { Objective } from './progress/application/objective';
+import { ProgressReports } from './progress/application/progress-reports';
 import { budgetReviewsLayer } from './progress/infrastructure/drizzle-budget-reviews';
+import { progressRecordsLayer } from './progress/infrastructure/drizzle-progress-records';
 import { weightHistoryLayer } from './progress/infrastructure/drizzle-weight-history';
-import { ProgressService } from './progress/progress.service';
 import { QuotaService } from './quota/quota.service';
 import { TipsService } from './tips/tips.service';
 
@@ -117,11 +118,13 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
             ),
           );
           const analysis = new AnalysisService(db, agent, quota);
-          const progress = new ProgressService(db);
-          const health = yield* Effect.service(Health).pipe(
+          const { health, progress } = yield* Effect.all({
+            health: Effect.service(Health),
+            progress: Effect.service(ProgressReports),
+          }).pipe(
             Effect.provide(
-              Health.layer.pipe(
-                Layer.provide(weightHistoryLayer),
+              Layer.merge(Health.layer, ProgressReports.layer).pipe(
+                Layer.provide(Layer.merge(weightHistoryLayer, progressRecordsLayer)),
                 Layer.provide(Layer.succeed(Database, db)),
               ),
             ),
