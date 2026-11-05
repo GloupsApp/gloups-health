@@ -110,7 +110,7 @@ export class Analysis extends Context.Service<
           // The day's ceiling for everyone reads as a busy server.
           return {
             type: 'error',
-            code: reservation.failure.busy === true ? 'unavailable' : 'quota_exhausted',
+            code: reservation.failure.cause._tag === 'HouseFull' ? 'unavailable' : 'quota_exhausted',
           } satisfies PhotoAnalysis;
         }
 

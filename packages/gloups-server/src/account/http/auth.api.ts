@@ -3,6 +3,7 @@ import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import { recoverSchema, text, recoveryCodeSchema } from '@gloups/contracts';
 import { Authenticated, Public, Throttled } from '../../http/middleware';
 import { created } from '../../http/schemas';
+import { ConflictBody, UnauthorizedBody } from '../../http/errors';
 
 const Tokens = Schema.Struct({ accessToken: Schema.String, refreshToken: Schema.String });
 
@@ -18,7 +19,7 @@ export const authApi = HttpApiGroup.make('auth')
   )
   /** Unauthenticated and guessable in principle, so held far tighter than sign-in. */
   .add(
-    HttpApiEndpoint.post('recover', '/auth/recover', { success: created(SignedIn), payload: recoverSchema })
+    HttpApiEndpoint.post('recover', '/auth/recover', { error: [UnauthorizedBody, ConflictBody], success: created(SignedIn), payload: recoverSchema })
       .annotate(Throttled, {
         short: { ttl: 60_000, limit: 5 },
         long: { ttl: 3_600_000, limit: 20 },
@@ -26,8 +27,8 @@ export const authApi = HttpApiGroup.make('auth')
       .middleware(Public),
   )
   .add(
-    HttpApiEndpoint.post('refresh', '/auth/refresh', { success: created(Tokens),
+    HttpApiEndpoint.post('refresh', '/auth/refresh', { error: UnauthorizedBody, success: created(Tokens),
       payload: Schema.Struct({ refreshToken: text(16) }),
     }).middleware(Public),
   )
-  .add(HttpApiEndpoint.post('recoveryCode', '/me/recovery-code', { success: created(recoveryCodeSchema) }).middleware(Authenticated));
+  .add(HttpApiEndpoint.post('recoveryCode', '/me/recovery-code', { error: [UnauthorizedBody, ConflictBody], success: created(recoveryCodeSchema) }).middleware(Authenticated));

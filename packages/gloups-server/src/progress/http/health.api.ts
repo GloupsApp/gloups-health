@@ -4,6 +4,7 @@ import { isoDateSchema, coercedDate, between, integerBetween, list } from '@glou
 import { Authenticated, Public } from '../../http/middleware';
 import { QueryText, created } from '../../http/schemas';
 import { WeightEntryId } from '../domain/health';
+import { NotFoundBody } from '../../http/errors';
 
 const Kg = between(20, 400);
 
@@ -49,9 +50,9 @@ export const healthApi = HttpApiGroup.make('health')
     }).middleware(Authenticated),
   )
   .add(
-    HttpApiEndpoint.patch('edit', '/health/weight/:id', { success: WeighIn,
+    HttpApiEndpoint.patch('edit', '/health/weight/:id', { error: NotFoundBody, success: WeighIn,
       params,
       payload: Schema.Struct({ kg: Kg }),
     }).middleware(Authenticated),
   )
-  .add(HttpApiEndpoint.delete('remove', '/health/weight/:id', { params }).middleware(Authenticated));
+  .add(HttpApiEndpoint.delete('remove', '/health/weight/:id', { error: NotFoundBody, params }).middleware(Authenticated));

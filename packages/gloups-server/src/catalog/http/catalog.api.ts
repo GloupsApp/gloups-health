@@ -12,6 +12,7 @@ import {
 } from '@gloups/contracts';
 import { Authenticated, Public } from '../../http/middleware';
 import { QueryText, RequestId, created, file } from '../../http/schemas';
+import { BadRequestBody, NotFoundBody } from '../../http/errors';
 
 const Log = Schema.Struct({
   requestId: Schema.optionalKey(RequestId),
@@ -89,24 +90,24 @@ const Manifest = Schema.Struct({
 });
 
 export const catalogApi = HttpApiGroup.make('catalog')
-  .add(HttpApiEndpoint.get('manifest', '/catalog/offline/manifest', { success: Manifest }).middleware(Authenticated))
-  .add(HttpApiEndpoint.get('offlineFile', '/catalog/offline/catalog.sqlite', { success: file('application/vnd.sqlite3') }).middleware(Authenticated))
-  .add(HttpApiEndpoint.get('delta', '/catalog/offline/delta.json', { success: file('application/json') }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('manifest', '/catalog/offline/manifest', { error: NotFoundBody, success: Manifest }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('offlineFile', '/catalog/offline/catalog.sqlite', { error: NotFoundBody, success: file('application/vnd.sqlite3') }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('delta', '/catalog/offline/delta.json', { error: NotFoundBody, success: file('application/json') }).middleware(Authenticated))
   .add(
-    HttpApiEndpoint.get('search', '/catalog/search', { success: Schema.Struct({ products: list(Product) }),
+    HttpApiEndpoint.get('search', '/catalog/search', { error: BadRequestBody, success: Schema.Struct({ products: list(Product) }),
       query: { q: Schema.optionalKey(QueryText) },
     }).middleware(Authenticated),
   )
   .add(
-    HttpApiEndpoint.get('image', '/catalog/image/:code', { success: file('image/jpeg'),
+    HttpApiEndpoint.get('image', '/catalog/image/:code', { error: [BadRequestBody, NotFoundBody], success: file('image/jpeg'),
       params,
       query: { size: Schema.optionalKey(QueryText) },
     }).middleware(Public),
   )
-  .add(HttpApiEndpoint.get('barcode', '/catalog/barcode/:code', { success: Product, params }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('barcode', '/catalog/barcode/:code', { error: [BadRequestBody, NotFoundBody], success: Product, params }).middleware(Authenticated))
   .add(
-    HttpApiEndpoint.get('alternatives', '/catalog/barcode/:code/alternatives', { success: list(Alternative),
+    HttpApiEndpoint.get('alternatives', '/catalog/barcode/:code/alternatives', { error: [BadRequestBody, NotFoundBody], success: list(Alternative),
       params,
     }).middleware(Authenticated),
   )
-  .add(HttpApiEndpoint.post('log', '/catalog/log', { success: created(Schema.Struct({ meal: mealSchema })), payload: Log }).middleware(Authenticated));
+  .add(HttpApiEndpoint.post('log', '/catalog/log', { error: [BadRequestBody, NotFoundBody], success: created(Schema.Struct({ meal: mealSchema })), payload: Log }).middleware(Authenticated));

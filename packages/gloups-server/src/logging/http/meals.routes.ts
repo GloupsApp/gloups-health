@@ -5,26 +5,28 @@ import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import sharp from 'sharp';
 import { GloupsApi } from '../../http/api';
-import { BadRequestException, NotFoundException } from '../../http/errors';
+import { BadRequest, NotFound } from '../../http/errors';
 import { streamFile } from '../../http/files';
 import { CurrentUser } from '../../http/middleware';
+import type { UserId } from '../../shared/domain/user-id';
+import type { Meals } from '../application/meals';
 import type { PhotoStorageService } from '../infrastructure/analysis/photo-storage.service';
 import { THUMBNAIL_WIDTHS } from '../infrastructure/analysis/photo-storage.service';
-import type { MealsService } from './meals';
+import { refuseMeal } from './failures';
 import { RepeatBody } from './meals.api';
 
-export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
+export function mealsRoutes(meals: Meals['Service'], photos: PhotoStorageService) {
   const send = Effect.fn('sendMealPhoto')(function* (
-    userId: string,
+    userId: UserId,
     mealId: string,
     photoId: string | undefined,
     width: string | undefined,
   ) {
     if (width !== undefined && !THUMBNAIL_WIDTHS.includes(width)) {
-      return yield* Effect.fail(new BadRequestException('invalid_width'));
+      return yield* new BadRequest({ message: 'invalid_width' });
     }
-    const key = yield* meals.photoKey(userId, mealId, photoId);
-    if (key === null) return yield* Effect.fail(new NotFoundException('no_photo'));
+    const key = yield* meals.photoKey(userId, mealId, photoId).pipe(Effect.catch(refuseMeal));
+    if (key === null) return yield* new NotFound({ message: 'no_photo' });
 
     const original = photos.pathFor(key);
     const path = width === undefined ? original : `${original}.w${width}.jpg`;
@@ -33,7 +35,7 @@ export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
       Effect.orElseSucceed(() => false),
     );
     if (!exists) {
-      if (path === original) return yield* Effect.fail(new NotFoundException('photo_missing'));
+      if (path === original) return yield* new NotFound({ message: 'photo_missing' });
       // Written aside and moved, so a reader never opens a half-written copy.
       const part = `${path}.${randomBytes(4).toString('hex')}.part`;
       yield* Effect.tryPromise({
@@ -45,7 +47,7 @@ export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
             .toFile(part);
           await rename(part, path);
         },
-        catch: () => new NotFoundException('photo_missing'),
+        catch: () => new NotFound({ message: 'photo_missing' }),
       }).pipe(
         Effect.tapError(() => Effect.tryPromise(() => rm(part, { force: true })).pipe(Effect.ignore)),
       );
@@ -61,12 +63,12 @@ export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
   return HttpApiBuilder.group(GloupsApi, 'meals', (handlers) =>
     handlers
       .handle('frequent', () => CurrentUser.use((userId) => meals.frequent(userId)))
-      .handle('create', ({ payload }) => CurrentUser.use((userId) => meals.create(userId, payload)))
+      .handle('create', ({ payload }) => CurrentUser.use((userId) => meals.create(userId, payload, new Date())))
       .handle('repeat', ({ params, payload }) =>
         CurrentUser.use((userId) => {
           const body = safeParse(RepeatBody, payload);
           const { requestId, mealType } = body.success ? body.data : {};
-          return meals.repeat(userId, params.id, new Date(), requestId, mealType);
+          return meals.repeat(userId, params.id, new Date(), requestId, mealType).pipe(Effect.catch(refuseMeal));
         }),
       )
       /**
@@ -81,44 +83,44 @@ export function mealsRoutes(meals: MealsService, photos: PhotoStorageService) {
       .handle('onePhoto', ({ params, query }) =>
         CurrentUser.use((userId) => send(userId, params.id, params.photoId, query.w)),
       )
-      .handle('get', ({ params }) => CurrentUser.use((userId) => meals.get(userId, params.id)))
+      .handle('get', ({ params }) => CurrentUser.use((userId) => meals.get(userId, params.id).pipe(Effect.catch(refuseMeal))))
       .handle('update', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.update(userId, params.id, payload)),
+        CurrentUser.use((userId) => meals.update(userId, params.id, payload).pipe(Effect.catch(refuseMeal))),
       )
       .handle('remove', ({ params }) =>
-        CurrentUser.use((userId) => meals.remove(userId, params.id)).pipe(Effect.asVoid),
+        CurrentUser.use((userId) => meals.remove(userId, params.id).pipe(Effect.catch(refuseMeal))).pipe(Effect.asVoid),
       )
       .handle('swap', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.swapItem(userId, params.id, params.itemId, payload.name)),
+        CurrentUser.use((userId) => meals.swapItem(userId, params.id, params.itemId, payload.name).pipe(Effect.catch(refuseMeal))),
       )
       .handle('confirm', ({ params }) =>
-        CurrentUser.use((userId) => meals.confirmItem(userId, params.id, params.itemId)),
+        CurrentUser.use((userId) => meals.confirmItem(userId, params.id, params.itemId).pipe(Effect.catch(refuseMeal))),
       )
       .handle('resize', ({ params, payload }) =>
         CurrentUser.use((userId) =>
-          meals.resize(userId, params.id, params.itemId, payload.quantity, payload.unit),
+          meals.resize(userId, params.id, params.itemId, payload.quantity, payload.unit).pipe(Effect.catch(refuseMeal)),
         ),
       )
       .handle('addItems', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.addItems(userId, params.id, payload)),
+        CurrentUser.use((userId) => meals.addItems(userId, params.id, payload).pipe(Effect.catch(refuseMeal))),
       )
       .handle('removeItem', ({ params }) =>
-        CurrentUser.use((userId) => meals.removeItem(userId, params.id, params.itemId)),
+        CurrentUser.use((userId) => meals.removeItem(userId, params.id, params.itemId).pipe(Effect.catch(refuseMeal))),
       )
       .handle('scale', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.rescale(userId, params.id, payload.size)),
+        CurrentUser.use((userId) => meals.rescale(userId, params.id, payload.size).pipe(Effect.catch(refuseMeal))),
       )
       .handle('cooking', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.confirmCooking(userId, params.id, payload.fat)),
+        CurrentUser.use((userId) => meals.confirmCooking(userId, params.id, payload.fat).pipe(Effect.catch(refuseMeal))),
       )
       .handle('eaten', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.setEatenShare(userId, params.id, payload.share)),
+        CurrentUser.use((userId) => meals.setEatenShare(userId, params.id, payload.share).pipe(Effect.catch(refuseMeal))),
       )
       .handle('split', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.split(userId, params.id, payload.itemIds)),
+        CurrentUser.use((userId) => meals.split(userId, params.id, payload.itemIds).pipe(Effect.catch(refuseMeal))),
       )
       .handle('correct', ({ params, payload }) =>
-        CurrentUser.use((userId) => meals.correct(userId, params.id, payload.text)),
+        CurrentUser.use((userId) => meals.correct(userId, params.id, payload.text).pipe(Effect.catch(refuseMeal))),
       ),
   );
 }

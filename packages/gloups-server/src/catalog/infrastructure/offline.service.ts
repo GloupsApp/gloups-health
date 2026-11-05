@@ -1,6 +1,6 @@
 import { parse, withDefault } from '@gloups/contracts';
 import { Effect, Schema } from 'effect';
-import { NotFoundException } from '../../http/errors';
+import { OfflineFileMissing } from '../domain/errors';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -36,23 +36,23 @@ export class OfflineCatalogService {
         parse(offlineManifestSchema,
           JSON.parse(await readFile(resolve(this.directory, MANIFEST), { encoding: 'utf8', signal })),
         ),
-      catch: () => new NotFoundException('catalog_not_built'),
+      catch: () => new OfflineFileMissing({ file: 'catalog' }),
     });
   }
 
   catalogPath() {
-    return this.existingPath(FILE, 'catalog_not_built');
+    return this.existingPath(FILE, 'catalog');
   }
 
   deltaPath() {
-    return this.existingPath(DELTA, 'delta_not_built');
+    return this.existingPath(DELTA, 'delta');
   }
 
-  private existingPath(name: string, error: 'catalog_not_built' | 'delta_not_built') {
+  private existingPath(name: string, file: 'catalog' | 'delta') {
     const path = resolve(this.directory, name);
     return Effect.tryPromise({
       try: () => stat(path),
-      catch: () => new NotFoundException(error),
+      catch: () => new OfflineFileMissing({ file }),
     }).pipe(Effect.as(path));
   }
 }

@@ -1,22 +1,26 @@
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
-import { BadRequestException, NotFoundException } from '../../http/errors';
+import { BadRequest, NotFound } from '../../http/errors';
 import { streamFile } from '../../http/files';
 import { CurrentUser } from '../../http/middleware';
 import type { Catalog } from '../application/catalog';
-import type { ProductNotFound } from '../domain/errors';
+import type { OfflineFileMissing, ProductNotFound } from '../domain/errors';
 import { isValidBarcode } from '../domain/product';
 import type { CatalogImagesService } from '../infrastructure/images.service';
 import type { OfflineCatalogService } from '../infrastructure/offline.service';
 
 /** The one place a catalogue failure takes on an HTTP shape. */
 function productNotFound<A, R>(effect: Effect.Effect<A, ProductNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFoundException('product_not_found'));
+  return Effect.mapError(effect, () => new NotFound({ message: 'product_not_found' }));
 }
 
-function readBarcode(code: string): Effect.Effect<string, BadRequestException> {
-  return isValidBarcode(code) ? Effect.succeed(code) : Effect.fail(new BadRequestException('invalid_barcode'));
+function missingFile({ file }: OfflineFileMissing) {
+  return Effect.fail(new NotFound({ message: `${file}_not_built` }));
+}
+
+function readBarcode(code: string): Effect.Effect<string, BadRequest> {
+  return isValidBarcode(code) ? Effect.succeed(code) : Effect.fail(new BadRequest({ message: 'invalid_barcode' }));
 }
 
 export function catalogRoutes(
@@ -26,7 +30,7 @@ export function catalogRoutes(
 ) {
   return HttpApiBuilder.group(GloupsApi, 'catalog', (handlers) =>
     handlers
-      .handle('manifest', () => offline.manifest())
+      .handle('manifest', () => offline.manifest().pipe(Effect.catch(missingFile)))
       /**
        * Streamed rather than loaded: the file is tens of megabytes and several
        * phones may pull it at once.
@@ -34,10 +38,10 @@ export function catalogRoutes(
       .handle(
         'offlineFile',
         Effect.fn('/catalog/offline/catalog.sqlite')(function* () {
-          const manifest = yield* offline.manifest();
+          const manifest = yield* offline.manifest().pipe(Effect.catch(missingFile));
           // Stored gzipped and declared as such, so the phone's HTTP stack inflates
           // it and no gzip implementation has to ship in the app.
-          return streamFile(yield* offline.catalogPath(), {
+          return streamFile(yield* offline.catalogPath().pipe(Effect.catch(missingFile)), {
             'content-type': 'application/vnd.sqlite3',
             'content-encoding': 'gzip',
             'content-length': String(manifest.bytes),
@@ -51,9 +55,9 @@ export function catalogRoutes(
       .handle(
         'delta',
         Effect.fn('/catalog/offline/delta.json')(function* () {
-          const manifest = yield* offline.manifest();
-          if (manifest.delta === null) return yield* Effect.fail(new NotFoundException('delta_not_built'));
-          return streamFile(yield* offline.deltaPath(), {
+          const manifest = yield* offline.manifest().pipe(Effect.catch(missingFile));
+          if (manifest.delta === null) return yield* new NotFound({ message: 'delta_not_built' });
+          return streamFile(yield* offline.deltaPath().pipe(Effect.catch(missingFile)), {
             'content-type': 'application/json',
             'content-encoding': 'gzip',
             'content-length': String(manifest.delta.bytes),
@@ -65,7 +69,7 @@ export function catalogRoutes(
       .handle('search', ({ query }) =>
         Effect.gen(function* () {
           const trimmed = (query.q ?? '').trim();
-          if (trimmed.length < 2) return yield* Effect.fail(new BadRequestException('query_too_short'));
+          if (trimmed.length < 2) return yield* new BadRequest({ message: 'query_too_short' });
 
           const products = yield* catalog.search(trimmed);
           // Their pictures are pulled while the person reads the names.
@@ -80,7 +84,7 @@ export function catalogRoutes(
       .handle('image', ({ params, query }) =>
         Effect.gen(function* () {
           const code = yield* readBarcode(params.code);
-          return streamFile(yield* images.storedPath(code, query.size === 'full'), {
+          return streamFile(yield* images.storedPath(code, query.size === 'full').pipe(Effect.mapError(() => new NotFound({ message: 'image_not_found' }))), {
             'content-type': 'image/jpeg',
             'cache-control': 'public, max-age=2592000, immutable',
           });
@@ -95,11 +99,11 @@ export function catalogRoutes(
           Effect.flatMap((code) => catalog.alternatives(code).pipe(productNotFound))),
       )
       .handle('log', ({ payload }) =>
-        CurrentUser.use((userId) => {
-          if (!isValidBarcode(payload.barcode)) return Effect.fail(new BadRequestException('invalid_body'));
-          return catalog
+        Effect.gen(function* () {
+          if (!isValidBarcode(payload.barcode)) return yield* new BadRequest({ message: 'invalid_body' });
+          return yield* catalog
             .logProduct({
-              userId,
+              userId: yield* CurrentUser,
               requestId: payload.requestId,
               barcode: payload.barcode,
               grams: payload.grams,

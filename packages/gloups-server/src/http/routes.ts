@@ -4,10 +4,10 @@ import { HttpApiBuilder } from 'effect/http-api';
 import type { Auth } from '../account/application/auth';
 import type { Billing } from '../account/application/billing';
 import type { Profiles } from '../account/application/profiles';
+import type { Quota } from '../account/application/quota';
 import { authRoutes, authenticator } from '../account/http/auth.routes';
 import { billingRoutes, signedWebhookLayer } from '../account/http/billing.routes';
 import { profileRoutes } from '../account/http/profile.routes';
-import type { QuotaService } from '../account/http/quota';
 import type { Catalog } from '../catalog/application/catalog';
 import { catalogRoutes } from '../catalog/http/catalog.routes';
 import type { CatalogImagesService } from '../catalog/infrastructure/images.service';
@@ -20,10 +20,10 @@ import type { Database } from '../db/database';
 import type { Analysis } from '../logging/application/analysis';
 import type { Days } from '../logging/application/days';
 import type { Favorites } from '../logging/application/favorites';
-import { analysisRoutes, type AnalysisService } from '../logging/http/analysis.routes';
+import type { Meals } from '../logging/application/meals';
+import { analysisRoutes } from '../logging/http/analysis.routes';
 import { daysRoutes } from '../logging/http/days.routes';
 import { favoritesRoutes } from '../logging/http/favorites.routes';
-import type { MealsService } from '../logging/http/meals';
 import { mealsRoutes } from '../logging/http/meals.routes';
 import type { PhotoStorageService } from '../logging/infrastructure/analysis/photo-storage.service';
 import type { Batches } from '../planning/application/batches';
@@ -48,7 +48,7 @@ import { RateLimiter } from './rate-limit';
 
 export interface ApiServices {
   readonly adapt: Objective['Service'];
-  readonly analysis: AnalysisService;
+  readonly analysis: Analysis['Service'];
   readonly auth: Auth['Service'];
   readonly batch: Batches['Service'];
   readonly billing: Billing['Service'];
@@ -60,15 +60,14 @@ export interface ApiServices {
   readonly favorites: Favorites['Service'];
   readonly health: Health['Service'];
   readonly ideas: Ideas['Service'];
-  readonly meals: MealsService;
+  readonly meals: Meals['Service'];
   readonly offlineCatalog: OfflineCatalogService;
-  readonly photoAnalysis: Analysis['Service'];
   readonly photoStorage: PhotoStorageService;
   readonly planned: Planning['Service'];
   readonly profile: Profiles['Service'];
   readonly db: Database;
   readonly progress: ProgressReports['Service'];
-  readonly quota: QuotaService;
+  readonly quota: Quota['Service'];
   readonly shopping: Shopping['Service'];
   readonly tips: Tips['Service'];
   readonly week: WeekPlans['Service'];
@@ -77,7 +76,7 @@ export interface ApiServices {
 export function apiRoutes(services: ApiServices, producerScope: Scope.Scope, throttleRequests: boolean) {
   const limiter = throttleRequests ? new RateLimiter() : undefined;
   const groups = Layer.mergeAll(
-    analysisRoutes(services.analysis, services.photoAnalysis),
+    analysisRoutes(services.analysis),
     authRoutes(services.auth),
     batchRoutes(services.batch),
     billingRoutes(services.billing),

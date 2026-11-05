@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { isoDateSchema, safeParse } from '@gloups/contracts';
 import { GloupsApi } from '../../http/api';
-import { BadRequestException } from '../../http/errors';
+import { BadRequest } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { Days } from '../application/days';
 
@@ -17,7 +17,7 @@ export function daysRoutes(days: Days['Service']) {
       .handle('fasted', ({ params, payload }) =>
         CurrentUser.use((userId) => {
           if (!safeParse(isoDateSchema, params.date).success) {
-            return Effect.fail(new BadRequestException('invalid_body'));
+            return Effect.fail(new BadRequest({ message: 'invalid_body' }));
           }
           return days.setFasted(userId, params.date, payload.mealType, payload.fasted);
         }),
@@ -30,7 +30,7 @@ export function daysRoutes(days: Days['Service']) {
         CurrentUser.use((userId) => {
           const cursor = query.before === undefined ? undefined : new Date(query.before);
           if (cursor !== undefined && Number.isNaN(cursor.getTime())) {
-            return Effect.fail(new BadRequestException('invalid_cursor'));
+            return Effect.fail(new BadRequest({ message: 'invalid_cursor' }));
           }
           const needle = query.q?.trim() ?? '';
           return days.history(userId, {
@@ -43,7 +43,7 @@ export function daysRoutes(days: Days['Service']) {
       .handle('day', ({ params }) =>
         CurrentUser.use((userId) => {
           if (!safeParse(isoDateSchema, params.date).success) {
-            return Effect.fail(new BadRequestException('invalid_date'));
+            return Effect.fail(new BadRequest({ message: 'invalid_date' }));
           }
           return days.getDay(userId, params.date);
         }),

@@ -3,7 +3,8 @@ import { brotliDecompress, gunzip, inflate } from 'node:zlib';
 import { ByteSize, Cause, Effect } from 'effect';
 import { HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiError } from 'effect/http-api';
-import { BadRequestException, HttpException } from './errors';
+import { AccountGone } from '../shared/domain/refusals';
+import { BadRequest, PayloadTooLarge, UnsupportedEncoding } from './errors';
 
 const bodyLimit = ByteSize.mebibytes(8);
 const decompressors = {
@@ -12,8 +13,8 @@ const decompressors = {
   gzip: promisify(gunzip),
 };
 
-function bodyTooLarge(): HttpException {
-  return new HttpException({ statusCode: 413, message: 'request entity too large' }, 413);
+function bodyTooLarge() {
+  return new PayloadTooLarge({ message: 'request entity too large' });
 }
 
 interface ParsedBody {
@@ -31,7 +32,7 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
   const encoding = request.headers['content-encoding']?.toLowerCase() ?? 'identity';
   if (encoding !== 'identity' && encoding !== 'br' && encoding !== 'deflate' && encoding !== 'gzip') {
     return Effect.fail(
-      new HttpException({ statusCode: 415, message: `unsupported content encoding "${encoding}"` }, 415),
+      new UnsupportedEncoding({ message: `unsupported content encoding "${encoding}"` }),
     );
   }
 
@@ -41,7 +42,7 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
       if (reason instanceof HttpServerError.RequestParseError && reason.reason === 'BodyTooLarge') {
         return bodyTooLarge();
       }
-      return new BadRequestException('invalid_body');
+      return invalidBody;
     }),
     Effect.flatMap((bytes) =>
       encoding === 'identity'
@@ -52,7 +53,7 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
             catch: (error) =>
               error instanceof RangeError && 'code' in error && error.code === 'ERR_BUFFER_TOO_LARGE'
                 ? bodyTooLarge()
-                : new BadRequestException('invalid_body'),
+                : invalidBody,
           }),
     ),
     Effect.flatMap((bytes) =>
@@ -61,31 +62,37 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
           if (bytes.length === 0) return noBody;
           const text = new TextDecoder().decode(bytes);
           const value: unknown = JSON.parse(text);
-          if (value === null || typeof value !== 'object') throw new BadRequestException('invalid_body');
+          if (value === null || typeof value !== 'object') throw invalidBody;
           return { value, text };
         },
-        catch: () => new BadRequestException('invalid_body'),
+        catch: () => invalidBody,
       }),
     ),
   );
 }
 
-function httpFailure(error: unknown): HttpException | undefined {
-  if (error instanceof HttpException) return error;
-  if (!HttpApiError.HttpApiSchemaError.is(error)) return undefined;
-  if (error.kind === 'Body' || error.kind === 'ResponseHeaders') return undefined;
-  return new BadRequestException('invalid_body');
-}
+const invalidBody = new BadRequest({ message: 'invalid_body' });
 
-/** Every failure leaves here, so the app reads one shape of error whatever the route. */
-export function failureResponse(cause: Cause.Cause<unknown>, method: string, route: string) {
+/**
+ * What is left once an endpoint's own failures have been declared: a body that
+ * does not fit is the app's to fix, an account gone mid-request reads as signed
+ * out, and anything else is ours and is logged.
+ */
+export function settleFailure<E>(cause: Cause.Cause<E>, method: string, route: string) {
   if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
-  const failure = httpFailure(Cause.squash(cause));
-  if (failure !== undefined) {
+  const failure = Cause.squash(cause);
+  if (HttpApiError.HttpApiSchemaError.is(failure) && failure.kind !== 'Body' && failure.kind !== 'ResponseHeaders') {
+    return Effect.fail(invalidBody);
+  }
+  if (failure instanceof AccountGone) {
     return Effect.succeed(
-      HttpServerResponse.jsonUnsafe(failure.getResponse(), { status: failure.getStatus() }),
+      HttpServerResponse.jsonUnsafe(
+        { statusCode: 401, message: 'user_no_longer_exists', error: 'Unauthorized' },
+        { status: 401 },
+      ),
     );
   }
+  if (Cause.hasFails(cause) && !HttpApiError.HttpApiSchemaError.is(failure)) return Effect.failCause(cause);
   return Effect.logError('Unhandled HTTP request failure').pipe(
     Effect.annotateLogs({ method, route }),
     Effect.as(

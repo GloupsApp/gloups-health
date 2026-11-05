@@ -4,7 +4,7 @@ import { HttpServerRequest } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import type { BillingConfig } from '../../config';
 import { GloupsApi } from '../../http/api';
-import { UnauthorizedException } from '../../http/errors';
+import { Unauthorized } from '../../http/errors';
 import type { Billing } from '../application/billing';
 import { SignedWebhook } from './billing.api';
 
@@ -16,7 +16,7 @@ function assertAuthentic(config: BillingConfig, authorization: string | undefine
       // An unsigned webhook that grants paid tiers is an open door, so it is
       // only tolerated outside production.
       if (config.environment === 'production') {
-        return yield* Effect.fail(new UnauthorizedException('webhook_secret_not_configured'));
+        return yield* new Unauthorized({ message: 'webhook_secret_not_configured' });
       }
       return;
     }
@@ -25,7 +25,7 @@ function assertAuthentic(config: BillingConfig, authorization: string | undefine
     const a = Buffer.from(given);
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) {
-      return yield* Effect.fail(new UnauthorizedException('invalid_signature'));
+      return yield* new Unauthorized({ message: 'invalid_signature' });
     }
   });
 }

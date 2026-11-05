@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
-import { NotFoundException } from '../../http/errors';
+import { NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { Objective } from '../application/objective';
 import type { ProgressReports } from '../application/progress-reports';
@@ -13,7 +13,7 @@ export function progressRoutes(progress: ProgressReports['Service'], objective: 
       .handle('seen', () => CurrentUser.use((userId) => objective.acknowledge(userId)).pipe(Effect.asVoid))
       .handle('undo', () =>
         CurrentUser.use((userId) =>
-          objective.undo(userId).pipe(Effect.mapError(() => new NotFoundException('adjustment_not_found'))),
+          objective.undo(userId).pipe(Effect.mapError(() => new NotFound({ message: 'adjustment_not_found' }))),
         ).pipe(Effect.asVoid),
       ),
   );

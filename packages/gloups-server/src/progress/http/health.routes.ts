@@ -1,14 +1,14 @@
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
-import { NotFoundException } from '../../http/errors';
+import { NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { Health } from '../application/health';
 import type { WeightNotFound } from '../domain/errors';
 
 /** The one place a health failure takes on an HTTP shape. */
 function weightNotFound<A, R>(effect: Effect.Effect<A, WeightNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFoundException('weight_not_found'));
+  return Effect.mapError(effect, () => new NotFound({ message: 'weight_not_found' }));
 }
 
 export function healthRoutes(health: Health['Service']) {

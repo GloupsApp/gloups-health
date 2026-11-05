@@ -10,12 +10,13 @@ import { UnparseableEstimation, estimationJsonSchema } from './analysis/schema';
 import { Database } from '../../db/database';
 import type { UserId } from '../../shared/domain/user-id';
 import { MealEstimator, type MealImage } from '../application/meal-neighbours';
+import { asUpstream } from '../../shared/domain/refusals';
 import { MealUpstream } from '../domain/errors';
 import { toEstimation, type StoredMeal } from '../domain/meal';
 import { zoneOf } from './meal-slot';
 
 function upstream(cause: Error) {
-  return new MealUpstream({ cause });
+  return new MealUpstream({ cause: asUpstream(cause) });
 }
 
 export function mealEstimatorLayer(agent: Agent) {

@@ -1,3 +1,4 @@
+import type { Upstream } from '../../shared/domain/refusals';
 import type { CoachPlate, Lever } from '@gloups/contracts';
 import { Context, Data, type Effect } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
@@ -5,7 +6,7 @@ import type { UserId } from '../../shared/domain/user-id';
 import type { CoachMeal } from '../domain/coach';
 
 /** A refusal from outside Coaching, carried whole. */
-export class CoachUpstream extends Data.TaggedError('CoachUpstream')<{ readonly cause: Error }> {}
+export class CoachUpstream extends Data.TaggedError('CoachUpstream')<{ readonly cause: Upstream }> {}
 
 export interface CoachMessage {
   readonly id: string;

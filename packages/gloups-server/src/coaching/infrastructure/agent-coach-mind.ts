@@ -1,10 +1,10 @@
 import { Effect, Layer, Schema } from 'effect';
 import * as tables from '../../db/schema';
-import { NotFoundException } from '../../http/errors';
 import { Database } from '../../db/database';
 import { defineAgentTool, type Agent } from '../../ai/agent';
-import { QuotaExhaustedException, type QuotaService } from '../../account/http/quota';
-import type { AnalysisService } from '../../logging/http/analysis.routes';
+import type { Quota } from '../../account/application/quota';
+import { asUpstream, type Upstream } from '../../shared/domain/refusals';
+import type { Analysis } from '../../logging/application/analysis';
 import type { ProgressReports } from '../../progress/application/progress-reports';
 import { UserId } from '../../shared/domain/user-id';
 import type { Days } from '../../logging/application/days';
@@ -21,7 +21,8 @@ import {
   type CoachMeal,
 } from '../domain/coach';
 import { COACH_SYSTEM_PROMPT, buildCoachContext } from './coach-prompt';
-import type { MealsService } from '../../logging/http/meals';
+import type { Meals } from '../../logging/application/meals';
+import { MEAL_FAILURE_CODE, MealUpstream } from '../../logging/domain/errors';
 import { personalContext } from '../../logging/infrastructure/analysis/context';
 import { describeKitchen } from '../../account/domain/kitchen';
 import { readKitchen } from '../../account/infrastructure/kitchen-reader';
@@ -65,21 +66,32 @@ const NO_ANALYSIS_LEFT =
   "Plus d'analyse gratuite aujourd'hui, rien n'a été noté: dis-le-lui, le compteur repart demain et elle peut noter le repas à la main dans le journal.";
 
 function upstream(cause: Error) {
-  return new CoachUpstream({ cause });
+  return new CoachUpstream({ cause: asUpstream(cause) });
+}
+
+/** Spent quota aside, a tool that fails tells the model what went wrong in a word. */
+function toolFailure(error: Error & { readonly _tag?: string }): Error {
+  if (error instanceof MealUpstream) return error.cause;
+  const code = MEAL_FAILURE_CODE[error._tag as keyof typeof MEAL_FAILURE_CODE];
+  return code === undefined ? error : new Error(code);
+}
+
+function spentQuota(cause: Upstream) {
+  return cause._tag === 'QuotaExhausted';
 }
 
 class CoachMindAdapter {
   constructor(
     private readonly db: Database,
     private readonly agent: Agent,
-    private readonly analysis: AnalysisService,
+    private readonly analysis: Analysis['Service'],
     private readonly progress: ProgressReports['Service'],
     private readonly days: Days['Service'],
-    private readonly meals: MealsService,
+    private readonly meals: Meals['Service'],
     private readonly threads: CoachThreads['Service'],
   ) {}
 
-  converse(userId: string, question: string, emit: (event: CoachEvent) => Effect.Effect<void>) {
+  converse(userId: UserId, question: string, emit: (event: CoachEvent) => Effect.Effect<void>) {
     return Effect.gen({ self: this }, function* () {
       const profile = yield* this.db.query.profile.findFirst({ where: { userId } });
       const timeZone = profile?.timeZone ?? DEFAULT_ZONE;
@@ -159,9 +171,10 @@ class CoachMindAdapter {
                       });
                       return `Ajouté: ${meal.title}, ${meal.totalKcal} kcal.`;
                     }),
-                    Effect.catchIf(
-                      (error) => error instanceof QuotaExhaustedException,
-                      () => Effect.succeed(NO_ANALYSIS_LEFT),
+                    Effect.catch((error) =>
+                      error._tag === 'MealUpstream' && spentQuota(error.cause)
+                        ? Effect.succeed(NO_ANALYSIS_LEFT)
+                        : Effect.fail(toolFailure(error)),
                     ),
                   ),
             }),
@@ -187,9 +200,11 @@ class CoachMindAdapter {
                   return `Corrigé: ${meal.title}, ${meal.totalKcal} kcal maintenant.`;
                 }).pipe(
                   Effect.catch((error) => {
-                    if (error instanceof NotFoundException) return Effect.succeed("Ce repas n'existe pas.");
-                    if (error instanceof QuotaExhaustedException) return Effect.succeed(NO_ANALYSIS_LEFT);
-                    return Effect.fail(error);
+                    if (error._tag === 'MealNotFound') return Effect.succeed("Ce repas n'existe pas.");
+                    if (error._tag === 'MealUpstream' && spentQuota(error.cause)) {
+                      return Effect.succeed(NO_ANALYSIS_LEFT);
+                    }
+                    return Effect.fail(toolFailure(error));
                   }),
                 ),
             }),
@@ -313,7 +328,7 @@ class CoachMindAdapter {
   }
 
   private buildContext(
-    userId: string,
+    userId: UserId,
     profile: typeof tables.profile.$inferSelect | undefined,
     timeZone: string,
   ) {
@@ -404,10 +419,10 @@ class CoachMindAdapter {
 
 export function coachMindLayer(
   agent: Agent,
-  analysis: AnalysisService,
+  analysis: Analysis['Service'],
   progress: ProgressReports['Service'],
   days: Days['Service'],
-  meals: MealsService,
+  meals: Meals['Service'],
 ) {
   return Layer.effect(
     CoachMind,
@@ -436,7 +451,7 @@ export function coachMindLayer(
   );
 }
 
-export function coachQuestionsLayer(quota: QuotaService) {
+export function coachQuestionsLayer(quota: Quota['Service']) {
   return Layer.succeed(
     CoachQuestions,
     CoachQuestions.of({

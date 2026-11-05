@@ -1,17 +1,17 @@
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
-import { NotFoundException } from '../../http/errors';
+import { NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { Shopping } from '../application/shopping';
 import type { PlannedMealNotFound, ShoppingItemNotFound } from '../domain/errors';
 
 function plannedNotFound<A, R>(effect: Effect.Effect<A, PlannedMealNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFoundException('planned_not_found'));
+  return Effect.mapError(effect, () => new NotFound({ message: 'planned_not_found' }));
 }
 
 function itemNotFound<A, R>(effect: Effect.Effect<A, ShoppingItemNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFoundException('item_not_found'));
+  return Effect.mapError(effect, () => new NotFound({ message: 'item_not_found' }));
 }
 
 export function shoppingRoutes(shopping: Shopping['Service']) {

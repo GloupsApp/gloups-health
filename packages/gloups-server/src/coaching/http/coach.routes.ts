@@ -1,10 +1,11 @@
 import { Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
-import type { QuotaService } from '../../account/http/quota';
+import type { Quota } from '../../account/application/quota';
 import { event, eventStream } from '../../ai/sse';
 import { GloupsApi } from '../../http/api';
-import { BadRequestException, NotFoundException } from '../../http/errors';
+import { BadRequest, type Forbidden, NotFound, type Unauthorized, type Unavailable } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import { refuseUpstream } from '../../http/upstream';
 import type { Coach, PlateNotFound } from '../application/coach';
 import type { CoachUpstream } from '../application/coach-ports';
 import type { TipUpstream } from '../application/tip-ports';
@@ -12,15 +13,23 @@ import type { Tips } from '../application/tips';
 import type { InvalidTipAction } from '../domain/tips';
 
 /** The one place a coach failure takes on an HTTP shape. */
-function httpFailure(error: CoachUpstream | PlateNotFound): Error {
-  return error._tag === 'CoachUpstream' ? error.cause : new NotFoundException('plate_not_found');
+function refuseCoach(
+  error: CoachUpstream | PlateNotFound,
+): Effect.Effect<never, Forbidden | NotFound | Unauthorized | Unavailable> {
+  return error._tag === 'CoachUpstream'
+    ? refuseUpstream(error.cause)
+    : Effect.fail(new NotFound({ message: 'plate_not_found' }));
 }
 
-function tipFailure(error: InvalidTipAction | TipUpstream): Error {
-  return error._tag === 'TipUpstream' ? error.cause : new BadRequestException('invalid_action');
+function refuseTip(
+  error: InvalidTipAction | TipUpstream,
+): Effect.Effect<never, BadRequest | Forbidden | Unauthorized | Unavailable> {
+  return error._tag === 'TipUpstream'
+    ? refuseUpstream(error.cause)
+    : Effect.fail(new BadRequest({ message: 'invalid_action' }));
 }
 
-export function coachRoutes(coach: Coach['Service'], tips: Tips['Service'], quota: QuotaService) {
+export function coachRoutes(coach: Coach['Service'], tips: Tips['Service'], quota: Quota['Service']) {
   return HttpApiBuilder.group(GloupsApi, 'coach', (handlers) =>
     handlers
       .handle('messages', () =>
@@ -29,7 +38,7 @@ export function coachRoutes(coach: Coach['Service'], tips: Tips['Service'], quot
             {
               messages: coach.history(userId),
               lever: coach.lever(userId),
-              quota: quota.peekCoach(userId),
+              quota: quota.peekCoach(userId, new Date()).pipe(Effect.catch(refuseUpstream)),
             },
             { concurrency: 'unbounded' },
           ),
@@ -41,7 +50,7 @@ export function coachRoutes(coach: Coach['Service'], tips: Tips['Service'], quot
         CurrentUser.use((userId) =>
           coach.notePlate(userId, params.id).pipe(
             Effect.map((meal) => ({ meal })),
-            Effect.mapError(httpFailure),
+            Effect.catch(refuseCoach),
           ),
         ),
       )
@@ -57,7 +66,7 @@ export function coachRoutes(coach: Coach['Service'], tips: Tips['Service'], quot
                     if (typeof value === 'string') return send(event('delta', { text: value }));
                     return send(event('status', value));
                   })
-                  .pipe(Effect.mapError(httpFailure));
+                  .pipe(Effect.catch(refuseCoach));
                 yield* send(event('done', reply));
               }),
             { preflight: 'forward' },
@@ -68,13 +77,13 @@ export function coachRoutes(coach: Coach['Service'], tips: Tips['Service'], quot
         CurrentUser.use((userId) =>
           tips.suggest(userId, params.id).pipe(
             Effect.map((list) => ({ tips: list })),
-            Effect.mapError(() => new NotFoundException('meal_not_found')),
+            Effect.mapError(() => new NotFound({ message: 'meal_not_found' })),
           ),
         ),
       )
       .handle('applyTip', ({ params, payload }) =>
         CurrentUser.use((userId) =>
-          tips.apply(userId, params.id, payload).pipe(Effect.mapError(tipFailure)),
+          tips.apply(userId, params.id, payload).pipe(Effect.catch(refuseTip)),
         ),
       ),
   );

@@ -1,5 +1,5 @@
 import { BlockList, isIP } from 'node:net';
-import { HttpException } from './errors';
+
 
 export interface Limit {
   readonly ttl: number;
@@ -66,7 +66,7 @@ export class RateLimiter {
     userId: string | undefined,
     headers: Record<string, string>,
     throttle: Throttle | undefined,
-  ): void {
+  ): boolean {
     const now = Date.now();
     if (now >= this.sweepAt) {
       for (const [key, bucket] of this.buckets) {
@@ -99,14 +99,12 @@ export class RateLimiter {
       }
       if (bucket.blockedUntil > now) {
         headers[`retry-after-${name}`] = String(Math.ceil((bucket.blockedUntil - now) / 1_000));
-        throw new HttpException(
-          { statusCode: 429, message: 'ThrottlerException: Too Many Requests' },
-          429,
-        );
+        return false;
       }
       headers[`x-ratelimit-limit-${name}`] = String(limit.limit);
       headers[`x-ratelimit-remaining-${name}`] = String(limit.limit - bucket.hits.length);
       headers[`x-ratelimit-reset-${name}`] = String(Math.ceil((bucket.expiresAt - now) / 1_000));
     }
+    return true;
   }
 }

@@ -34,4 +34,9 @@ describe.each(CONTEXTS)('the dependency rule in %s', (context) => {
   it('keeps the application away from the database and HTTP', () => {
     expect(outsideOf(context, 'application', [...domain, `${context}/application/`])).toEqual([]);
   });
+
+  it('leaves HTTP to the routes', () => {
+    const http = imports(context, 'infrastructure').filter(({ target }) => /(^|\/)http\//.test(target));
+    expect(http).toEqual([]);
+  });
 });

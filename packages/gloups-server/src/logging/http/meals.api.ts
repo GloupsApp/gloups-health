@@ -11,6 +11,7 @@ import {
 } from '@gloups/contracts';
 import { Authenticated } from '../../http/middleware';
 import { QueryText, RequestId, QuotaState, created, file } from '../../http/schemas';
+import { MealRefusals } from '../../http/errors';
 
 const MealType = mealTypeSchema;
 const Line = favoriteLineSchema;
@@ -67,53 +68,53 @@ const MealWithQuota = Schema.Struct({ meal: mealSchema, quota: QuotaState });
 export const mealsApi = HttpApiGroup.make('meals')
   .add(HttpApiEndpoint.get('frequent', '/meals/frequent', { success: list(FrequentMeal) }))
   .add(HttpApiEndpoint.post('create', '/meals', { success: created(Schema.Struct({ meal: mealSchema })), payload: Create }))
-  .add(HttpApiEndpoint.post('repeat', '/meals/:id/repeat', { success: created(mealSchema), params: meal, payload: Schema.Any }))
-  .add(HttpApiEndpoint.get('photo', '/meals/:id/photo', { success: file('image/jpeg'), params: meal, query: width }))
+  .add(HttpApiEndpoint.post('repeat', '/meals/:id/repeat', { error: MealRefusals, success: created(mealSchema), params: meal, payload: Schema.Any }))
+  .add(HttpApiEndpoint.get('photo', '/meals/:id/photo', { error: MealRefusals, success: file('image/jpeg'), params: meal, query: width }))
   .add(
-    HttpApiEndpoint.get('onePhoto', '/meals/:id/photos/:photoId', { success: file('image/jpeg'),
+    HttpApiEndpoint.get('onePhoto', '/meals/:id/photos/:photoId', { error: MealRefusals, success: file('image/jpeg'),
       params: { id: Schema.String, photoId: Schema.String },
       query: width,
     }),
   )
-  .add(HttpApiEndpoint.get('get', '/meals/:id', { success: mealSchema, params: meal }))
-  .add(HttpApiEndpoint.patch('update', '/meals/:id', { success: mealSchema, params: meal, payload: Patch }))
-  .add(HttpApiEndpoint.delete('remove', '/meals/:id', { params: meal }))
+  .add(HttpApiEndpoint.get('get', '/meals/:id', { error: MealRefusals, success: mealSchema, params: meal }))
+  .add(HttpApiEndpoint.patch('update', '/meals/:id', { error: MealRefusals, success: mealSchema, params: meal, payload: Patch }))
+  .add(HttpApiEndpoint.delete('remove', '/meals/:id', { params: meal, error: MealRefusals }))
   .add(
-    HttpApiEndpoint.post('swap', '/meals/:id/items/:itemId/swap', { success: created(mealSchema),
+    HttpApiEndpoint.post('swap', '/meals/:id/items/:itemId/swap', { error: MealRefusals, success: created(mealSchema),
       params: item,
       payload: Schema.Struct({ name: text(1, 80) }),
     }),
   )
-  .add(HttpApiEndpoint.post('confirm', '/meals/:id/items/:itemId/confirm', { success: created(mealSchema), params: item }))
-  .add(HttpApiEndpoint.patch('resize', '/meals/:id/items/:itemId', { success: mealSchema, params: item, payload: Resize }))
-  .add(HttpApiEndpoint.post('addItems', '/meals/:id/items', { success: created(MealWithQuota), params: meal, payload: AddItems }))
-  .add(HttpApiEndpoint.delete('removeItem', '/meals/:id/items/:itemId', { success: mealSchema, params: item }))
+  .add(HttpApiEndpoint.post('confirm', '/meals/:id/items/:itemId/confirm', { error: MealRefusals, success: created(mealSchema), params: item }))
+  .add(HttpApiEndpoint.patch('resize', '/meals/:id/items/:itemId', { error: MealRefusals, success: mealSchema, params: item, payload: Resize }))
+  .add(HttpApiEndpoint.post('addItems', '/meals/:id/items', { error: MealRefusals, success: created(MealWithQuota), params: meal, payload: AddItems }))
+  .add(HttpApiEndpoint.delete('removeItem', '/meals/:id/items/:itemId', { error: MealRefusals, success: mealSchema, params: item }))
   .add(
-    HttpApiEndpoint.post('scale', '/meals/:id/scale', { success: created(mealSchema),
+    HttpApiEndpoint.post('scale', '/meals/:id/scale', { error: MealRefusals, success: created(mealSchema),
       params: meal,
       payload: Schema.Struct({ size: Schema.Literals(['smaller', 'asIs', 'larger']) }),
     }),
   )
   .add(
-    HttpApiEndpoint.post('cooking', '/meals/:id/cooking', { success: created(mealSchema),
+    HttpApiEndpoint.post('cooking', '/meals/:id/cooking', { error: MealRefusals, success: created(mealSchema),
       params: meal,
       payload: Schema.Struct({ fat: Schema.Boolean }),
     }),
   )
   .add(
-    HttpApiEndpoint.post('eaten', '/meals/:id/eaten', { success: created(mealSchema),
+    HttpApiEndpoint.post('eaten', '/meals/:id/eaten', { error: MealRefusals, success: created(mealSchema),
       params: meal,
       payload: Schema.Struct({ share: Schema.Literals(['all', 'quarterLeft', 'halfLeft', 'mostLeft']) }),
     }),
   )
   .add(
-    HttpApiEndpoint.post('split', '/meals/:id/split', { success: created(Schema.Struct({ left: mealSchema, taken: mealSchema })),
+    HttpApiEndpoint.post('split', '/meals/:id/split', { error: MealRefusals, success: created(Schema.Struct({ left: mealSchema, taken: mealSchema })),
       params: meal,
       payload: Schema.Struct({ itemIds: list(Schema.NonEmptyString, { min: 1, max: 20 }) }),
     }),
   )
   .add(
-    HttpApiEndpoint.post('correct', '/meals/:id/correct', { success: created(MealWithQuota),
+    HttpApiEndpoint.post('correct', '/meals/:id/correct', { error: MealRefusals, success: created(MealWithQuota),
       params: meal,
       payload: Schema.Struct({ text: text(2, 300) }),
     }),

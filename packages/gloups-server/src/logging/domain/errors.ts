@@ -1,4 +1,5 @@
 import { Data, Schema } from 'effect';
+import type { Upstream } from '../../shared/domain/refusals';
 
 export class FavoriteNotFound extends Schema.TaggedError<
   FavoriteNotFound,
@@ -38,12 +39,17 @@ export class NothingMeasured extends Schema.TaggedError<
 
 export class NotFood extends Schema.TaggedError<NotFood, { readonly brand: unique symbol }>()('NotFood', {}) {}
 
-/**
- * A refusal from outside Logging, a spent quota or a provider failure, carried
- * whole so that the people asking can still tell one from the other.
- */
-export class MealUpstream extends Data.TaggedError('MealUpstream')<{
-  readonly cause: Error;
-  /** The day's ceiling for everyone, which reads as a busy server rather than a spent quota. */
-  readonly busy?: boolean;
-}> {}
+/** A refusal from outside Logging, kept whole so whoever asked can tell one from the other. */
+export class MealUpstream extends Data.TaggedError('MealUpstream')<{ readonly cause: Upstream }> {}
+
+/** What the app, and the coach reading its tools, call each way a meal can be refused. */
+export const MEAL_FAILURE_CODE = {
+  AlternativeNotFound: 'alternative_not_found',
+  ItemNotFound: 'item_not_found',
+  ItemNotMeasurable: 'item_not_measurable',
+  LastItem: 'last_item',
+  MealNotFound: 'meal_not_found',
+  NotFood: 'not_food',
+  NothingMeasured: 'nothing_measured',
+  WholeMeal: 'whole_meal',
+} as const;

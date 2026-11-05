@@ -3,14 +3,16 @@ import { HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { dayKey, type Kitchen } from '@gloups/contracts';
 import { GloupsApi } from '../../http/api';
-import { BadRequestException, UnauthorizedException } from '../../http/errors';
+import { BadRequest, Unauthorized } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import type { QuotaState } from '../../shared/domain/quota';
 import type { Profiles } from '../application/profiles';
+import type { Quota } from '../application/quota';
 import type { AccountGone } from '../domain/errors';
 import type { ProfileView } from '../domain/profile';
 import { readExport } from '../infrastructure/account-export';
 import type { Database } from '../../db/database';
-import type { QuotaService, QuotaState } from './quota';
+
 
 export interface MeView {
   tier: 'free' | 'paid';
@@ -21,10 +23,10 @@ export interface MeView {
 }
 
 function accountGone<A, R>(effect: Effect.Effect<A, AccountGone, R>) {
-  return Effect.mapError(effect, () => new UnauthorizedException('user_no_longer_exists'));
+  return Effect.mapError(effect, () => new Unauthorized({ message: 'user_no_longer_exists' }));
 }
 
-export function profileRoutes(profile: Profiles['Service'], quota: QuotaService, db: Database) {
+export function profileRoutes(profile: Profiles['Service'], quota: Quota['Service'], db: Database) {
   return HttpApiBuilder.group(GloupsApi, 'profile', (handlers) =>
     handlers
       .handle('me', () =>
@@ -33,8 +35,8 @@ export function profileRoutes(profile: Profiles['Service'], quota: QuotaService,
             {
               tier: profile.tier(userId).pipe(accountGone),
               profile: profile.get(userId),
-              analyses: quota.peek(userId),
-              coach: quota.peekCoach(userId),
+              analyses: quota.peek(userId, new Date()).pipe(accountGone),
+              coach: quota.peekCoach(userId, new Date()).pipe(accountGone),
               kitchen: profile.kitchen(userId),
             },
             { concurrency: 'unbounded' },
@@ -45,7 +47,13 @@ export function profileRoutes(profile: Profiles['Service'], quota: QuotaService,
       .handle('export', () =>
         CurrentUser.use((userId) =>
           Effect.gen(function* () {
-            const data = yield* readExport(db, userId);
+            const data = yield* readExport(db, userId).pipe(
+              Effect.catch((error) =>
+                error._tag === 'AccountGone'
+                  ? Effect.fail(new Unauthorized({ message: 'user_no_longer_exists' }))
+                  : Effect.die(error),
+              ),
+            );
             const day = dayKey(data.exportedAt, data.profile?.timeZone ?? 'Europe/Paris');
             return HttpServerResponse.jsonUnsafe(data, {
               headers: {
@@ -66,7 +74,7 @@ export function profileRoutes(profile: Profiles['Service'], quota: QuotaService,
       )
       .handle('save', ({ payload }) =>
         CurrentUser.use((userId) =>
-          profile.save(userId, payload).pipe(Effect.mapError((error) => new BadRequestException(error.reason))),
+          profile.save(userId, payload).pipe(Effect.mapError((error) => new BadRequest({ message: error.reason }))),
         ),
       ),
   );

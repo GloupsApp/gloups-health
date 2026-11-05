@@ -1,6 +1,6 @@
 import { Data, Deferred, Effect, type Scope } from 'effect';
 import type { EffectDrizzleQueryError } from 'drizzle-orm/effect-core';
-import { NotFoundException } from '../../http/errors';
+import { ImageNotFound } from '../domain/errors';
 import { Logger } from '../../logger';
 import type { CatalogConfig } from '../../config';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -45,7 +45,7 @@ export class CatalogImagesService {
     { self: this },
     function* (this: CatalogImagesService, barcode: string, full: boolean = false) {
       const stored = yield* this.fetchOnce(barcode, full);
-      if (stored === null) return yield* Effect.fail(new NotFoundException('image_not_found'));
+      if (stored === null) return yield* new ImageNotFound();
       return stored;
     },
   );

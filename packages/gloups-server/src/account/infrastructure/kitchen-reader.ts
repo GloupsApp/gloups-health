@@ -14,7 +14,7 @@ import { eq } from 'drizzle-orm';
 import { Effect, Schema } from 'effect';
 import type { Database } from '../../db/database';
 import { user } from '../../db/schema';
-import { UnauthorizedException } from '../../http/errors';
+import { AccountGone } from '../../shared/domain/refusals';
 
 // Columns hold plain strings: a value the contracts no longer know is dropped
 // rather than trusted.
@@ -42,7 +42,7 @@ export const kitchenColumns = {
 export function readKitchen(db: Pick<Database, 'select'>, userId: string) {
   return Effect.gen(function* () {
     const [account] = yield* db.select(kitchenColumns).from(user).where(eq(user.id, userId));
-    if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+    if (!account) return yield* new AccountGone();
     return {
       equipment: equipmentColumn(account.equipment ?? []),
       household: account.household,

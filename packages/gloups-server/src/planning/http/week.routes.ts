@@ -3,16 +3,26 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { AiAnswerError } from '../../ai/errors';
 import { eventStream, typedEvent } from '../../ai/sse';
 import { GloupsApi } from '../../http/api';
-import { UnprocessableEntityException } from '../../http/errors';
+import { type Forbidden, type Unauthorized, type Unavailable, UnprocessableEntity } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import { refuseUpstream } from '../../http/upstream';
+import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import type { WeekPlans } from '../application/week-plans';
 import type { WeekFull, WeekNotWritten } from '../domain/errors';
 
 /** The one place a week failure takes on an HTTP shape. */
-function httpFailure(error: WeekFull | WeekNotWritten) {
-  return error._tag === 'WeekFull'
-    ? new UnprocessableEntityException('week_full')
-    : new AiAnswerError({ workflow: 'week' });
+function refuseWeek(
+  error: AccountGone | QuotaExhausted | WeekFull | WeekNotWritten,
+): Effect.Effect<never, Forbidden | Unauthorized | Unavailable | UnprocessableEntity> {
+  switch (error._tag) {
+    case 'AccountGone':
+    case 'QuotaExhausted':
+      return refuseUpstream(error);
+    case 'WeekFull':
+      return Effect.fail(new UnprocessableEntity({ message: 'week_full' }));
+    case 'WeekNotWritten':
+      return Effect.die(new AiAnswerError({ workflow: 'week' }));
+  }
 }
 
 export function weekRoutes(week: WeekPlans['Service']) {
@@ -24,7 +34,7 @@ export function weekRoutes(week: WeekPlans['Service']) {
           (send) =>
             week
               .plan(userId, payload, (value) => send(typedEvent(value)))
-              .pipe(Effect.mapError(httpFailure)),
+              .pipe(Effect.catch(refuseWeek)),
           { preflight: 'skip', heartbeat: 'still cooking' },
         ),
       ),

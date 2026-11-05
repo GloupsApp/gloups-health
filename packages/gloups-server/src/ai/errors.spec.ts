@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { AiProviderError, AiUnavailableException, translateAiError } from './errors';
+import { AiUnavailable } from '../shared/domain/refusals';
+import { AiProviderError, translateAiError } from './errors';
 
 const code = (reason: string) => {
   const translated = translateAiError(reason, undefined);
-  return translated instanceof AiUnavailableException ? translated.getResponse() : null;
+  return translated instanceof AiUnavailable ? { code: translated.code } : null;
 };
 
 describe('translateAiError', () => {

@@ -7,18 +7,18 @@ import {
   safeParse,
 } from '@gloups/contracts';
 import { GloupsApi } from '../../http/api';
-import { BadRequestException, NotFoundException } from '../../http/errors';
+import { BadRequest, NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { Planning } from '../application/planning';
 import type { PlannedMealNotFound, SourceMealNotFound } from '../domain/errors';
 
 /** The one place a planning failure takes on an HTTP shape. */
 function plannedNotFound<A, R>(effect: Effect.Effect<A, PlannedMealNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFoundException('planned_not_found'));
+  return Effect.mapError(effect, () => new NotFound({ message: 'planned_not_found' }));
 }
 
 function sourceNotFound<A, R>(effect: Effect.Effect<A, SourceMealNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFoundException('meal_not_found'));
+  return Effect.mapError(effect, () => new NotFound({ message: 'meal_not_found' }));
 }
 
 function readRange(query: { readonly from?: string | undefined; readonly to?: string | undefined }) {
@@ -29,7 +29,7 @@ function readRange(query: { readonly from?: string | undefined; readonly to?: st
     !safeParse(isoDateSchema, from).success ||
     !safeParse(isoDateSchema, to).success
   ) {
-    return Effect.fail(new BadRequestException('invalid_range'));
+    return Effect.fail(new BadRequest({ message: 'invalid_range' }));
   }
   return Effect.succeed({ from, to });
 }
@@ -47,17 +47,18 @@ export function plannedRoutes(planned: Planning['Service']) {
       )
       /** Either the figures themselves, or a meal already eaten to copy them from. */
       .handle('plan', ({ payload }) =>
-        CurrentUser.use((userId) => {
+        Effect.gen(function* () {
+          const userId = yield* CurrentUser;
           const fromMeal = safeParse(plannedFromMealSchema, payload);
           if (fromMeal.success && safeParse(isoDateSchema, fromMeal.data.date).success) {
-            return planned.planFromMeal(userId, fromMeal.data).pipe(sourceNotFound);
+            return yield* planned.planFromMeal(userId, fromMeal.data).pipe(sourceNotFound);
           }
 
           const parsed = safeParse(plannedMealInputSchema, payload);
           if (!parsed.success || !safeParse(isoDateSchema, parsed.data.date).success) {
-            return Effect.fail(new BadRequestException('invalid_body'));
+            return yield* new BadRequest({ message: 'invalid_body' });
           }
-          return planned.plan(userId, parsed.data);
+          return yield* planned.plan(userId, parsed.data);
         }),
       )
       /** Starts the days asked for over: nothing planned and not yet eaten is left. */

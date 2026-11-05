@@ -1,3 +1,4 @@
+import { HouseFull, UnexpectedFailure } from '../../shared/domain/refusals';
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { Estimation, EstimationItem, Meal } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
@@ -69,11 +70,11 @@ const memory = Layer.mergeAll(
     EstimationWriter.of({
       text: () =>
         writerFails
-          ? Effect.fail(new MealUpstream({ cause: new Error('model') }))
+          ? Effect.fail(new MealUpstream({ cause: new UnexpectedFailure({ cause: 'model' }) }))
           : note('model').pipe(Effect.andThen(Effect.sync(() => written))),
       photo: (_, __, onItem) =>
         writerFails
-          ? Effect.fail(new MealUpstream({ cause: new Error('model') }))
+          ? Effect.fail(new MealUpstream({ cause: new UnexpectedFailure({ cause: 'model' }) }))
           : note('model').pipe(
               Effect.andThen(onItem(item)),
               Effect.andThen(Effect.sync(() => written)),
@@ -209,13 +210,13 @@ describe('Analysis.analysePhoto', () => {
   });
 
   it('reads a spent quota as exhausted, and the shared ceiling as a busy server', async () => {
-    refusal = new MealUpstream({ cause: new Error('spent') });
+    refusal = new MealUpstream({ cause: new UnexpectedFailure({ cause: 'spent' }) });
     expect(await run((analysis) => analysis.analysePhoto(photo, emit))).toEqual({
       type: 'error',
       code: 'quota_exhausted',
     });
 
-    refusal = new MealUpstream({ cause: new Error('full'), busy: true });
+    refusal = new MealUpstream({ cause: new HouseFull({ resetsAt: new Date(0) }) });
     expect(await run((analysis) => analysis.analysePhoto(photo, emit))).toEqual({
       type: 'error',
       code: 'unavailable',

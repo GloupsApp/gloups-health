@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { Effect } from 'effect';
 import type { Database } from '../../db/database';
 import { activityDay, coachMessage, favorite, plannedMeal, profile, user, weightEntry } from '../../db/schema';
-import { UnauthorizedException } from '../../http/errors';
+import { AccountGone } from '../../shared/domain/refusals';
 import { kitchenColumns } from './kitchen-reader';
 
 /** Exports the fields a person can take with them from a single database snapshot. */
@@ -32,7 +32,7 @@ export function readExport(db: Database, userId: string) {
           .from(user)
           .leftJoin(profile, eq(profile.userId, user.id))
           .where(eq(user.id, userId));
-        if (!account) return yield* Effect.fail(new UnauthorizedException('user_no_longer_exists'));
+        if (!account) return yield* new AccountGone();
 
         const meals = yield* tx.query.meal.findMany({
           where: { userId },
