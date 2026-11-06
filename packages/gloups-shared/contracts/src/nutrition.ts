@@ -24,6 +24,8 @@ export interface BudgetInput {
   targetWeightKg?: number | null;
   /** The watch's ordinary day, which replaces the activity level once known. */
   usualMovingKcal?: number | null;
+  /** What the fortnight reviews have added or taken off, as the day screen counts it. */
+  adjustKcal?: number;
 }
 
 export interface DailyBudget {
@@ -98,6 +100,7 @@ export function computeDailyBudget(input: BudgetInput): DailyBudget {
     rateKgPerWeek: input.rateKgPerWeek,
     measuredKcal: null,
     usualMovingKcal: input.usualMovingKcal ?? null,
+    adjustKcal: input.adjustKcal,
   });
 
   return {

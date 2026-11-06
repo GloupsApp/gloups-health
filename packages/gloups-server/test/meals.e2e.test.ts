@@ -560,6 +560,31 @@ describe('meals', () => {
     expect(new Date(copy.body.eatenAt).getFullYear()).toBe(new Date().getFullYear());
   });
 
+  it('narrows the habits to one moment, and refuses a moment that does not exist', async () => {
+    await Effect.runPromise(
+      db.insert(tables.meal).values(
+        [1, 2].map((days) => ({
+          userId,
+          eatenAt: new Date(Date.now() - days * 86_400_000),
+          mealType: 'snack' as const,
+          source: 'text' as const,
+          status: 'analyzed' as const,
+          title: 'Pomme du goûter',
+          totalKcal: 80,
+        })),
+      ),
+    );
+
+    const titles = async (mealType: string) =>
+      (await request(app.url).get(`/meals/frequent?mealType=${mealType}`).set(auth()).expect(200)).body.map(
+        (meal: { title: string }) => meal.title,
+      );
+
+    expect(await titles('snack')).toContain('Pomme du goûter');
+    expect(await titles('dinner')).not.toContain('Pomme du goûter');
+    await request(app.url).get('/meals/frequent?mealType=brunch').set(auth()).expect(400);
+  });
+
   it('resizes a portion by arithmetic, never by asking the model', async () => {
     const meal = await Effect.runPromise(
       Effect.map(

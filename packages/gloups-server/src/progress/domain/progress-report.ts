@@ -118,7 +118,10 @@ export function progressReport(snapshot: ProgressSnapshot, now: Date) {
   // Evenings are keyed on the calendar day they were answered for.
   const recentFrom = shift(today, -(RECENT_DAYS - 1));
   const recentEvenings = evenings.filter((evening) => isoDay(evening.date) >= recentFrom);
-  const proteinTarget = profile === undefined ? 0 : dailyProteinTarget(profile, now);
+  const proteinTarget =
+    profile === undefined
+      ? 0
+      : dailyProteinTarget(profile, read.usualKcal(today), profile.user.budgetAdjustKcal, now);
   const factor = hungerFactor(
     recentEvenings.map((evening) => {
       const date = isoDay(evening.date);
@@ -324,6 +327,7 @@ function readSnapshot(snapshot: ProgressSnapshot, now: Date) {
     point,
     objectiveFor,
     weights,
+    usualKcal: (date: string) => usualActivity(readings, date).usualKcal,
     evenings: evenings as Evening[],
     moments: (date: string) => eatenMoments.get(date) ?? [],
     byMoment: (date: string) => consumed.get(date)?.byMoment ?? new Map<MealType, number>(),
@@ -480,6 +484,7 @@ function heaviestMoment(
   return heaviest?.moment ?? null;
 }
 
+/** The profile's own figure, so the hunger factor reads the target the profile and Progrès show. */
 function dailyProteinTarget(
   profile: {
     sex: string;
@@ -491,6 +496,8 @@ function dailyProteinTarget(
     rateKgPerWeek: number;
     targetWeightKg: number | null;
   },
+  usualMovingKcal: number | null,
+  adjustKcal: number,
   now: Date,
 ): number {
   return computeDailyBudget({
@@ -504,6 +511,8 @@ function dailyProteinTarget(
     goal: profile.goal as Goal,
     rateKgPerWeek: profile.rateKgPerWeek,
     targetWeightKg: profile.targetWeightKg,
+    usualMovingKcal,
+    adjustKcal,
   }).proteinG;
 }
 

@@ -44,7 +44,7 @@ export const mealsRoutes = HttpApiBuilder.group(
 
     return (
       handlers
-        .handle('frequent', () => CurrentUser.use((userId) => meals.frequent(userId)))
+        .handle('frequent', ({ query }) => CurrentUser.use((userId) => meals.frequent(userId, query.mealType)))
         .handle('create', ({ payload }) =>
           CurrentUser.use((userId) => meals.create(userId, payload, new Date())),
         )

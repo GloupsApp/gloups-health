@@ -25,7 +25,7 @@ export class MealRecords extends Context.Service<
     alreadyLogged(userId: UserId, requestId: string | undefined): Effect.Effect<Meal | null>;
     /** The person's clock. */
     timeZone(userId: UserId): Effect.Effect<string>;
-    recent(userId: UserId): Effect.Effect<{ id: string; title: string; totalKcal: number }[]>;
+    recent(userId: UserId, mealType?: MealType): Effect.Effect<{ id: string; title: string; totalKcal: number }[]>;
     find(userId: UserId, mealId: string): Effect.Effect<StoredMeal | undefined>;
     /** Answers the key, null when the meal has no such photo, undefined without the meal. */
     photoKey(userId: UserId, mealId: string, photoId?: string): Effect.Effect<string | null | undefined>;

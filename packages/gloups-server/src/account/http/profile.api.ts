@@ -54,6 +54,7 @@ const ProfileView = Schema.Struct({
   maintenanceKcal: Schema.Finite,
   safeRateKgPerWeek: Schema.Finite,
   usualMovingKcal: Schema.NullOr(Schema.Finite),
+  adjustKcal: Schema.Finite,
 });
 
 const HealthConsent = Schema.Struct({ version: Schema.Finite, givenAt: Schema.Date });

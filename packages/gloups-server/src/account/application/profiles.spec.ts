@@ -37,7 +37,7 @@ const memory = Layer.merge(
   Layer.succeed(
     ProfileStore,
     ProfileStore.of({
-      save: () => note('save'),
+      save: () => note('save').pipe(Effect.as(0)),
       find: () => Effect.undefined,
       tier: () => Effect.sync(() => tier),
       kitchen: () => Effect.die('unused'),

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { startTestApi, type TestApi } from './test-api';
 import { Effect } from 'effect';
-import { like } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import { request } from './http';
 import type { Database } from '../src/db/database';
@@ -127,6 +127,40 @@ describe('profile and billing', () => {
       .set(auth())
       .send({ ...onboarding, heightCm: 180, weightKg: 58, targetWeightKg: null })
       .expect(400);
+  });
+
+  it('reads a typed weight as a reading and an unchanged one as none', async () => {
+    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-profile-weight' });
+    const headers = { Authorization: `Bearer ${signIn.body.accessToken}` };
+    const readings = () =>
+      Effect.runPromise(db.query.weightEntry.findMany({ where: { userId: signIn.body.userId }, orderBy: { measuredAt: 'asc' } }));
+
+    await request(app.url).put('/profile').set(headers).send(onboarding).expect(200);
+    await request(app.url).put('/profile').set(headers).send({ ...onboarding, heightCm: 181 }).expect(200);
+    expect((await readings()).map(({ kg }) => kg)).toEqual([75]);
+
+    await request(app.url).put('/profile').set(headers).send({ ...onboarding, weightKg: 74 }).expect(200);
+    expect((await readings()).map(({ kg }) => kg)).toEqual([75, 74]);
+  });
+
+  it('counts the fortnight review in the profile, as the day screen does', async () => {
+    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-profile-adjust' });
+    const headers = { Authorization: `Bearer ${signIn.body.accessToken}` };
+    const before = await request(app.url).put('/profile').set(headers).send(onboarding).expect(200);
+    expect(before.body.adjustKcal).toBe(0);
+
+    await Effect.runPromise(
+      db.update(tables.user).set({ budgetAdjustKcal: -100 }).where(eq(tables.user.id, signIn.body.userId)),
+    );
+
+    const saved = await request(app.url).put('/profile').set(headers).send(onboarding).expect(200);
+    const read = await request(app.url).get('/me').set(headers).expect(200);
+    expect(saved.body.adjustKcal).toBe(-100);
+    expect(saved.body.baseBudgetKcal).toBe(before.body.baseBudgetKcal - 100);
+    expect(read.body.profile).toMatchObject({
+      adjustKcal: -100,
+      baseBudgetKcal: saved.body.baseBudgetKcal,
+    });
   });
 
   it('rejects an age that cannot be right', async () => {
