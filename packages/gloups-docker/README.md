@@ -58,6 +58,9 @@ The API answers on port 4345. The entrypoint applies migrations before the API
 starts; set `DISABLE_DB_MIGRATIONS=true` to skip them. Set `PLATFORM` and `TAG` to
 build for another target.
 
+`CI Docker` builds this image on changes to it, starts this Compose file, and
+checks that the API answers.
+
 ## Deploy the API
 
 This package stays free of anything about a particular server. `gloups/infra`

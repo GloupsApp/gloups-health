@@ -1,0 +1,77 @@
+name: CI Docker
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ci-docker.yml
+      - bun.lock
+      - package.json
+      - packages/gloups-docker/**
+      - packages/gloups-server/**
+      - packages/gloups-shared/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ci-docker.yml
+      - bun.lock
+      - package.json
+      - packages/gloups-docker/**
+      - packages/gloups-server/**
+      - packages/gloups-shared/**
+
+permissions:
+  contents: read
+
+# The Compose project and its ports are fixed, and the runners share one Docker daemon.
+concurrency:
+  group: ci-docker
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: API image
+    runs-on: >-
+      ${{ fromJSON(
+        (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        && '["self-hosted","Linux","ARM64","gloups-health"]'
+        || '["ubuntu-latest"]'
+      ) }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/gloups-docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: make prod-build REVISION=${{ github.sha }} TAG=ci
+
+      - name: Start the stack
+        run: |
+          {
+            echo "API_IMAGE=gloups-api:ci"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+          } > .env
+          docker compose -f docker-compose.yml --env-file .env up -d --wait --wait-timeout 120
+
+      - name: Check the API answers
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:4345/healthz
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:4345/privacy
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:9464/metrics
+          revision=$(docker image inspect gloups-api:ci \
+            --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
+          test "$revision" = "$GITHUB_SHA"
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose -f docker-compose.yml --env-file .env logs --tail 50
+
+      - name: Stop the stack
+        if: always()
+        run: |
+          docker compose -f docker-compose.yml --env-file .env down -v
+          rm -f .env
