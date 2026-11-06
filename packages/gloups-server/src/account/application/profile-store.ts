@@ -3,6 +3,11 @@ import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import type { StoredProfile, toStored } from '../domain/profile';
 
+export interface HealthConsent {
+  version: number;
+  givenAt: Date;
+}
+
 /** Where profiles and kitchens are kept. */
 export class ProfileStore extends Context.Service<
   ProfileStore,
@@ -15,6 +20,9 @@ export class ProfileStore extends Context.Service<
     kitchen(userId: UserId): Effect.Effect<Kitchen>;
     /** Answers whether the account exists. */
     saveKitchen(userId: UserId, kitchen: Kitchen): Effect.Effect<boolean>;
+    healthConsent(userId: UserId): Effect.Effect<HealthConsent | null>;
+    /** Answers whether the account exists. */
+    saveHealthConsent(userId: UserId, consent: HealthConsent): Effect.Effect<boolean>;
     /** The watch's recent days, for the person's usual activity. */
     activitySince(userId: UserId, since: Date): Effect.Effect<{ date: Date; activeKcal: number }[]>;
     /** The row cascades to meals, weights and tokens. */

@@ -58,6 +58,8 @@ interface MeStore {
   coach: Quota | null;
   /** Appliances, table, diet and allergies: every recipe respects them. */
   kitchen: Kitchen;
+  /** The version of the health consent on record, null until there is one. */
+  healthConsentVersion: number | null;
   /** Joins a read already on its way; a screen showing the profile keeps it while it refreshes. */
   load: () => Promise<void>;
   /** After a purchase, reads until the server has heard from the store; true once paid. */
@@ -72,6 +74,7 @@ interface MePayload {
   analyses: Quota;
   coach: Quota;
   kitchen: Kitchen;
+  healthConsent: { version: number; givenAt: string } | null;
 }
 
 let loadInFlight: Promise<void> | null = null;
@@ -96,6 +99,7 @@ export const useMeStore = create<MeStore>((set, get) => ({
   analyses: null,
   coach: null,
   kitchen: DEFAULT_KITCHEN,
+  healthConsentVersion: null,
 
   load: () => {
     if (loadInFlight !== null) return loadInFlight;
@@ -109,6 +113,7 @@ export const useMeStore = create<MeStore>((set, get) => ({
         set({
           status: 'ready',
           tier: payload.tier,
+          healthConsentVersion: payload.healthConsent?.version ?? null,
           profile: sameOr(state.profile, payload.profile),
           analyses: sameOr(state.analyses, payload.analyses),
           coach: sameOr(state.coach, payload.coach),

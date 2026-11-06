@@ -666,6 +666,8 @@ export const user = pgTable(
     coachWeek: date('coach_week', { mode: 'date' }),
     budgetAdjustKcal: integer('budget_adjust_kcal').default(0).notNull(),
     reviewAfter: timestamp('review_after', { precision: 3 }),
+    healthConsentVersion: integer('health_consent_version'),
+    healthConsentAt: timestamp('health_consent_at', { precision: 3 }),
     equipment: text()
       .array()
       .default(sql`ARRAY['oven'::text, 'hob'::text, 'microwave'::text]`),

@@ -1,20 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { apiFetch } from '@/api/client';
 
 const CONSENT_KEY = 'gloups.consent.health';
 /** Raise this when what the person agrees to changes, so everyone is asked again. */
-const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 1;
 
+/** The phone's copy, so a background sync can answer without the network. */
 export async function hasHealthConsent(): Promise<boolean> {
   const stored = await AsyncStorage.getItem(CONSENT_KEY).catch(() => null);
-  if (stored === null) return false;
-  try {
-    return (JSON.parse(stored) as { version?: number }).version === CONSENT_VERSION;
-  } catch {
-    return false;
-  }
+  return stored === String(CONSENT_VERSION);
 }
 
-/** Erasing everything clears storage, so withdrawing consent needs no code of its own. */
+export async function rememberHealthConsent(): Promise<void> {
+  await AsyncStorage.setItem(CONSENT_KEY, String(CONSENT_VERSION));
+}
+
+/** The server holds the record. Erasing everything removes it with the account. */
 export async function recordHealthConsent(): Promise<void> {
-  await AsyncStorage.setItem(CONSENT_KEY, JSON.stringify({ version: CONSENT_VERSION, at: new Date().toISOString() }));
+  await apiFetch('/me/health-consent', { method: 'PUT', body: JSON.stringify({ version: CONSENT_VERSION }) });
+  await rememberHealthConsent();
 }

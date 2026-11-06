@@ -5,7 +5,7 @@ import { Database } from '../../db/database';
 import { activityDay, profile, user, weightEntry } from '../../db/schema';
 import { lockWeightHistory } from '../../progress/infrastructure/weight-lock';
 import type { UserId } from '../../shared/domain/user-id';
-import { ProfileStore } from '../application/profile-store';
+import { ProfileStore, type HealthConsent } from '../application/profile-store';
 import type { toStored } from '../domain/profile';
 import { readKitchen } from './kitchen-reader';
 
@@ -66,6 +66,31 @@ export const profileStoreLayer = Layer.effect(
           Effect.orDie,
         );
 
+    const healthConsent = (userId: UserId) =>
+      db
+        .select({ version: user.healthConsentVersion, givenAt: user.healthConsentAt })
+        .from(user)
+        .where(eq(user.id, userId))
+        .pipe(
+          Effect.map(([found]) =>
+            found?.version != null && found.givenAt !== null
+              ? { version: found.version, givenAt: found.givenAt }
+              : null,
+          ),
+          Effect.orDie,
+        );
+
+    const saveHealthConsent = (userId: UserId, consent: HealthConsent) =>
+      db
+        .update(user)
+        .set({ healthConsentVersion: consent.version, healthConsentAt: consent.givenAt })
+        .where(eq(user.id, userId))
+        .returning({ id: user.id })
+        .pipe(
+          Effect.map((rows) => rows.length > 0),
+          Effect.orDie,
+        );
+
     const activitySince = (userId: UserId, since: Date) =>
       db
         .select({ date: activityDay.date, activeKcal: activityDay.activeKcal })
@@ -83,6 +108,8 @@ export const profileStoreLayer = Layer.effect(
       /** A missing account stays a 401: the router reads it from the defect. */
       kitchen: (userId) => readKitchen(db, userId).pipe(Effect.orDie),
       saveKitchen,
+      healthConsent,
+      saveHealthConsent,
       activitySince,
       remove,
     });

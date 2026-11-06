@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { forgetEverything } from '@/api/forget';
 import { Button } from '@/components/Button';
 import { PRIVACY_URL } from '@/lib/links';
-import { recordHealthConsent } from '@/privacy/consent';
+import { CONSENT_VERSION, recordHealthConsent } from '@/privacy/consent';
 import { useMeStore } from '@/store/me';
 import { useTheme } from '@/theme/useTheme';
 
@@ -27,6 +27,7 @@ export default function ConsentScreen() {
     setSaving(true);
     try {
       await recordHealthConsent();
+      useMeStore.setState({ healthConsentVersion: CONSENT_VERSION });
       router.replace(hasProfile ? '/(tabs)' : '/onboarding');
     } catch {
       setSaving(false);
