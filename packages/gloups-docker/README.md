@@ -35,6 +35,9 @@ Grafana opens on <http://127.0.0.1:3001>, with Loki, Tempo, Prometheus-compatibl
 metrics, and ClickHouse as data sources. ClickHouse answers on port 8123, and the
 collector takes OTLP over HTTP on port 4318.
 
+GlitchTip opens on <http://127.0.0.1:8000> for crash reports, on the version
+deployed in `gloups/infra`. Register a local account there.
+
 Point an API running from source at the collector in its `.env`:
 
 ```sh
