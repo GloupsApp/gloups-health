@@ -98,12 +98,10 @@ describe('routes on the edge of the journal', () => {
     expect(response.headers.get('content-disposition')).toBeNull();
   });
 
-  it('serves the privacy page', async () => {
-    const response = await fetch(`${api.url}/privacy`);
-    expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
-    expect(response.headers.get('cache-control')).toBe('public, max-age=3600');
-    expect(await response.text()).toContain('Gloups, et tes données');
+  it('sends the privacy page to the website', async () => {
+    const response = await fetch(`${api.url}/privacy`, { redirect: 'manual' });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('https://gloups.app/privacy');
   });
 
   it('splits a meal in two', async () => {

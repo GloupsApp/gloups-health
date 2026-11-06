@@ -24,7 +24,7 @@ Request `http://localhost:3000/health` to check that the server responds.
 
 The API calls DeepSeek V4.1 Flash through [OpenCode Go](https://opencode.ai/docs/go/)
 for every model feature. This is the MVP choice and is expected to change. If it
-does, update the privacy page in [`src/privacy.routes.ts`](src/privacy.routes.ts).
+does, update the [privacy policy](../gloups-front/src/data/privacy.ts).
 
 Set `OPENCODE_API_KEY` to enable the model. Without it, model features are
 unavailable.

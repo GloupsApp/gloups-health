@@ -97,7 +97,7 @@ export const productChapters: ProductChapters = [
 export const questions: readonly Question[] = [
   {
     answer:
-      "Gloups is a calmer way to look after your daily habits. Record your meals, keep track of water, and talk things through with Gloop, your coach. It's still in development.",
+      "Gloups is a mobile health app for keeping a food diary, tracking water, and talking things through with Gloop, its AI coach. It's still in development.",
     question: "What is Gloups?",
   },
   {
@@ -119,6 +119,21 @@ export const questions: readonly Question[] = [
     answer:
       "Yes. Gloop reads your diary and your goals, so its answers fit the day you're actually having.",
     question: "Does Gloop know about my meals?",
+  },
+  {
+    answer:
+      "From public food databases: ANSES-CIQUAL and Open Food Facts. For a meal photo or description, AI names the foods and their quantities.",
+    question: "Where does the nutrition data come from?",
+  },
+  {
+    answer:
+      "No. Gloop isn't a doctor. For an eating disorder, a pregnancy, a treatment, or a medical condition, it says so plainly and points you to a professional.",
+    question: "Does Gloups give medical advice?",
+  },
+  {
+    answer:
+      "Your data sits on a private server in France and is never sold or shared with advertisers. Meal photos, coach messages, and the context Gloop needs, such as your recent meals and weight trend, go to an outside AI provider, which can process them outside the EU. You can erase everything from Settings at any time.",
+    question: "What happens to my health data?",
   },
   {
     answer:

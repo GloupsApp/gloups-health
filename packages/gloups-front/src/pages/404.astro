@@ -1,0 +1,25 @@
+---
+import "../styles/landing.css";
+
+import DocumentHead from "../components/document-head.astro";
+import { site } from "../data/site";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <DocumentHead
+      description="This page doesn't exist. Head back to the Gloups home page."
+      title={`Page not found — ${site.name}`}
+    />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <main class="not-found">
+      <img src="/media/gloup.svg" width="112" height="104" alt="" />
+      <h1 class="display-type">Gloups, <em>nothing here.</em></h1>
+      <p>This page doesn't exist, or it has moved.</p>
+      <a class="button button-dark" href="/">Back to the home page</a>
+    </main>
+  </body>
+</html>

@@ -22,6 +22,7 @@ import { formatCalories, formatKcal, formatMealType } from '@/lib/format';
 import { useDayStore, todayKey, type Trouble } from '@/store/day';
 import { useHistoryStore, groupByDay, type DayGroup } from '@/store/history';
 import { groupByMoment, type Meal, type MealType, type MomentGroup, type PlannedMeal } from '@gloups/contracts';
+import { hasHealthConsent } from '@/privacy/consent';
 import { quotaLabel, useMeStore } from '@/store/me';
 import { sendOrQueue, useAnalysisStore } from '@/store/analysis';
 import { announceLogged } from '@/lib/logged';
@@ -495,6 +496,14 @@ export default function TodayScreen() {
     // No profile means the person never finished onboarding, and every number
     // on this screen would be a default rather than theirs.
     if (meStatus === 'ready' && profile === null) router.replace('/welcome');
+  }, [meStatus, profile]);
+
+  // Anyone who set up the app before the consent screen existed is asked here.
+  useEffect(() => {
+    if (meStatus !== 'ready' || profile === null) return;
+    void hasHealthConsent().then((given) => {
+      if (!given) router.replace('/consent');
+    });
   }, [meStatus, profile]);
 
   const renderDay = useCallback(

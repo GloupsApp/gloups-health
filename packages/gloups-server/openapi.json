@@ -26043,15 +26043,8 @@
         "parameters": [],
         "security": [],
         "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
+          "302": {
+            "description": "<No Content>"
           },
           "400": {
             "description": "Error",

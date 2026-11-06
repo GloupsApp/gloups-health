@@ -1,5 +1,6 @@
 ---
 import type { ProductChapters } from "../data/landing";
+import { site } from "../data/site";
 import SampleCard from "./sample-card.astro";
 
 interface Props {
@@ -17,6 +18,7 @@ const { chapters } = Astro.props;
       <br />
       for your everyday.
     </h2>
+    <p class="intro-summary" data-reveal>{site.summary}</p>
   </header>
 
   <div

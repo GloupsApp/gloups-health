@@ -24,6 +24,11 @@ The source verification records are
 `docs/verification/2026-10-26-ios-feedback.md` and
 `docs/verification/2026-10-24-sunrise-page-backgrounds.md`.
 
+[og-card.jpg](og-card.jpg) is the 1200 × 630 share image. It combines the hero
+poster, the Gloup mark, and the tagline set in Source Serif 4.
+[`apple-touch-icon.png`](../apple-touch-icon.png) is
+[social-card.png](social-card.png) resized to 180 × 180.
+
 ## Photography
 
 | Asset                      | Photographer    | Source                                              |
