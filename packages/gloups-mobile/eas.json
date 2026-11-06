@@ -1,14 +1,26 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "local" },
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
   "build": {
     "production": {
       "autoIncrement": true,
+      "buildArtifactPaths": ["observability-artifacts/**", "ios/build/*.dSYM.zip"],
       "bun": "1.4.4",
       "node": "26.12.1",
       "credentialsSource": "remote",
       "distribution": "store",
-      "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" }
+      "environment": "production",
+      "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" },
+      "ios": {
+        "env": {
+          "COMPOSE_SOURCEMAP_PATH": "scripts/compose-sourcemaps.cjs",
+          "SOURCEMAP_FILE": "observability-artifacts/ios/main.jsbundle.map"
+        }
+      }
     }
   },
-  "submit": { "production": {} }
+  "submit": {
+    "production": {
+      "ios": { "appleTeamId": "67D7J237CV", "ascAppId": "6826825434" }
+    }
+  }
 }

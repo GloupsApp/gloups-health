@@ -4,7 +4,7 @@
     "owner": "gloups",
     "slug": "gloups",
     "scheme": "gloups",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -19,7 +19,6 @@
         "NSHealthShareUsageDescription": "Gloups lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
         "NSHealthUpdateUsageDescription": "Gloups écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit."
       },
-      "buildNumber": "2",
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.app.gloups.health"
