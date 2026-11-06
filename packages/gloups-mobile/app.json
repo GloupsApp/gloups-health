@@ -29,7 +29,7 @@
       "package": "app.gloups.health",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#F35F38"
+        "backgroundColor": "#D2E5FF"
       }
     },
     "web": {
