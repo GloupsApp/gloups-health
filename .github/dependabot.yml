@@ -21,6 +21,10 @@ updates:
       - dependency-name: oxlint
       - dependency-name: oxlint-tsgolint
       - dependency-name: ultracite
+      # React Native pins its renderer to one React version, so these move with it.
+      - dependency-name: react
+      - dependency-name: react-dom
+      - dependency-name: react-test-renderer
     groups:
       expo-and-react:
         patterns:
