@@ -594,6 +594,14 @@ summary {
   text-align: center;
 }
 
+.intro-summary {
+  max-width: 34rem;
+  margin: -44px 0 0;
+  color: var(--muted);
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
 .intro-mark {
   width: 88px;
   height: 92px;
@@ -1976,4 +1984,126 @@ summary {
 .split-line-mask {
   margin: -0.08em -0.1em -0.2em;
   padding: 0.08em 0.1em 0.2em;
+}
+
+.not-found {
+  display: grid;
+  min-height: 100svh;
+  place-content: center;
+  justify-items: center;
+  gap: 1.25rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.not-found h1 {
+  margin: 0;
+}
+
+.not-found p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.legal {
+  width: min(100%, 52rem);
+  margin-inline: auto;
+  padding: 32px var(--gutter) 96px;
+  line-height: 1.6;
+}
+
+.legal-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 64px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.375rem;
+  text-decoration: none;
+}
+
+.legal-home img {
+  width: 26px;
+  height: auto;
+}
+
+.legal h1 {
+  margin: 0;
+}
+
+.legal-date {
+  margin: 12px 0 32px;
+  color: var(--muted);
+}
+
+.legal-summary {
+  padding: 24px 28px;
+  border-radius: 24px;
+  background: var(--card);
+}
+
+.legal-summary h2 {
+  margin: 0 0 8px;
+}
+
+.legal-summary ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+
+.legal h2 {
+  margin: 56px 0 12px;
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
+
+.legal-summary h2 {
+  margin-top: 0;
+}
+
+.legal p {
+  margin: 12px 0;
+}
+
+.legal a:not(.legal-home) {
+  color: var(--accent);
+}
+
+.legal-table {
+  overflow-x: auto;
+  margin: 16px 0;
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.legal-table table {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.legal-table :is(th, td) {
+  padding: 12px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  text-align: start;
+  vertical-align: top;
+}
+
+.legal-table thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.legal-table tbody th {
+  font-weight: 600;
+}
+
+.legal-table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+.legal-contact {
+  margin-top: 56px;
 }

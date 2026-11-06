@@ -28,6 +28,26 @@ into CSS variables. Keep literal colors out of
 [`landing.css`](src/styles/landing.css). Use a variable, or `color-mix()` for
 tints and transparency.
 
+## Search and answer engines
+
+[`src/data/site.ts`](src/data/site.ts) holds the title, description, and share
+image. [`src/data/seo.ts`](src/data/seo.ts) builds the JSON-LD and `llms.txt`
+from the same data the page renders, so the FAQ markup can't drift from the
+visible FAQ. Update `updated` in `site.ts` when the copy changes.
+
+Keep structured data to what's true today. Add `offers` once a store listing has
+a price, and never add ratings before real ones exist. Back new health or privacy
+copy with the product: the coach prompt and the API's privacy page are the sources.
+
+`public/_headers` sets cache rules and keeps the `pages.dev` address out of search
+results.
+
+## Privacy policy
+
+[`src/data/privacy.ts`](src/data/privacy.ts) holds the policy served at `/privacy`.
+Update it in the same pull request as any new provider, data type, or retention
+period. The app links here, and the API's `/privacy` redirects here for older builds.
+
 ## Links
 
 [`src/data/links.ts`](src/data/links.ts) holds the nav destinations. Docs, iOS,

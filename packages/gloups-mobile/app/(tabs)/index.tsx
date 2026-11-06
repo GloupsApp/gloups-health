@@ -22,6 +22,7 @@ import { formatCalories, formatKcal, formatMealType } from '@/lib/format';
 import { useDayStore, todayKey, type Trouble } from '@/store/day';
 import { useHistoryStore, groupByDay, type DayGroup } from '@/store/history';
 import { groupByMoment, type Meal, type MealType, type MomentGroup, type PlannedMeal } from '@gloups/contracts';
+import { CONSENT_VERSION, rememberHealthConsent } from '@/privacy/consent';
 import { quotaLabel, useMeStore } from '@/store/me';
 import { sendOrQueue, useAnalysisStore } from '@/store/analysis';
 import { announceLogged } from '@/lib/logged';
@@ -266,6 +267,7 @@ export default function TodayScreen() {
   }, [summary]);
   let order = 0;
 
+  const consentVersion = useMeStore((state) => state.healthConsentVersion);
   const { meStatus, profile, tier, analyses } = useMeStore(
     useShallow((state) => ({ meStatus: state.status, profile: state.profile, tier: state.tier, analyses: state.analyses })),
   );
@@ -496,6 +498,14 @@ export default function TodayScreen() {
     // on this screen would be a default rather than theirs.
     if (meStatus === 'ready' && profile === null) router.replace('/welcome');
   }, [meStatus, profile]);
+
+  // The server's record decides, so a journal recovered on a new phone isn't asked
+  // again, and anyone who set up the app before this screen existed is.
+  useEffect(() => {
+    if (meStatus !== 'ready' || profile === null) return;
+    if (consentVersion === CONSENT_VERSION) void rememberHealthConsent().catch(() => undefined);
+    else router.replace('/consent');
+  }, [meStatus, profile, consentVersion]);
 
   const renderDay = useCallback(
     ({ section }: { section: EarlierDay }) => (

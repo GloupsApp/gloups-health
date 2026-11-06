@@ -42,6 +42,8 @@ const memory = Layer.merge(
       tier: () => Effect.sync(() => tier),
       kitchen: () => Effect.die('unused'),
       saveKitchen: () => Effect.sync(() => exists),
+      healthConsent: () => Effect.succeed(null),
+      saveHealthConsent: () => Effect.sync(() => exists),
       activitySince: () => Effect.succeed([]),
       remove: () => note('remove'),
     }),

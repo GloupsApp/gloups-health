@@ -98,7 +98,7 @@ export default function WelcomeScreen() {
       </ScrollView>
 
       <View style={{ gap: theme.space.xs, paddingHorizontal: 20, paddingBottom: insets.bottom + theme.space.md }}>
-        <Tap haptic onPress={() => router.replace('/onboarding')} accessibilityLabel="Commencer">
+        <Tap haptic onPress={() => router.replace('/consent')} accessibilityLabel="Commencer">
           <Glass
             interactive
             tint={theme.color.primaryFill}

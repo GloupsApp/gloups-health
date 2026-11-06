@@ -7,6 +7,7 @@ import { BadRequest, Unauthorized } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import type { QuotaState } from '../../shared/domain/quota';
 import { AccountExport } from '../application/account-export';
+import type { HealthConsent } from '../application/profile-store';
 import { Profiles } from '../application/profiles';
 import { Quota } from '../application/quota';
 import type { AccountGone } from '../domain/errors';
@@ -18,6 +19,7 @@ export interface MeView {
   analyses: QuotaState;
   coach: QuotaState;
   kitchen: Kitchen;
+  healthConsent: HealthConsent | null;
 }
 
 function accountGone<A, R>(effect: Effect.Effect<A, AccountGone, R>) {
@@ -43,6 +45,7 @@ export const profileRoutes = HttpApiBuilder.group(
                 analyses: quota.peek(userId, new Date()).pipe(accountGone),
                 coach: quota.peekCoach(userId, new Date()).pipe(accountGone),
                 kitchen: profile.kitchen(userId),
+                healthConsent: profile.healthConsent(userId),
               },
               { concurrency: 'unbounded' },
             ),
@@ -68,6 +71,9 @@ export const profileRoutes = HttpApiBuilder.group(
          * the photos go with it.
          */
         .handle('forget', () => CurrentUser.use((userId) => profile.forget(userId)).pipe(Effect.asVoid))
+        .handle('healthConsent', ({ payload }) =>
+          CurrentUser.use((userId) => profile.saveHealthConsent(userId, payload.version).pipe(accountGone)),
+        )
         .handle('kitchen', ({ payload }) =>
           CurrentUser.use((userId) => profile.saveKitchen(userId, payload).pipe(accountGone)),
         )

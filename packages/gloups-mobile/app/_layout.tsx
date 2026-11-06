@@ -98,6 +98,7 @@ export default function RootLayout() {
         <Stack.Screen name="macro/[key]" options={DETAIL_SHEET} />
         <Stack.Screen name="nutrient/[key]" options={DETAIL_SHEET} />
         <Stack.Screen name="activity" options={DETAIL_SHEET} />
+        <Stack.Screen name="consent" options={{ animation: 'fade' }} />
         <Stack.Screen name="onboarding/index" options={{ animation: 'fade' }} />
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       </Stack>

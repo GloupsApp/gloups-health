@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { rememberHealthConsent } from '@/privacy/consent';
 import { lastSyncedAt, syncHealth } from './auto-sync';
 
 jest.mock('@/api/client', () => ({ apiFetch: jest.fn(async () => ({ daysWritten: 1, weightsWritten: 0, weightsSkipped: 0 })) }));
@@ -23,6 +24,7 @@ describe('syncHealth', () => {
   beforeEach(async () => {
     await AsyncStorage.multiRemove(['gloups.health.lastSync', 'gloups.health.weightsBackfilled']);
     await AsyncStorage.setItem('gloups.health.connected', 'true');
+    await rememberHealthConsent();
     mockReadActivity.mockClear();
     mockReadWeights.mockClear();
   });
@@ -36,6 +38,12 @@ describe('syncHealth', () => {
     await syncHealth();
     expect(await syncHealth()).toBeNull();
     expect(mockReadActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads nothing before the person agrees to health data processing', async () => {
+    await AsyncStorage.removeItem('gloups.consent.health');
+    expect(await syncHealth({ force: true })).toBeNull();
+    expect(mockReadActivity).not.toHaveBeenCalled();
   });
 
   it('reads anyway when the person asks for it', async () => {

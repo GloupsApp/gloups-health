@@ -1,0 +1,40 @@
+---
+import { themeColor, themeStyles } from "../data/theme";
+
+interface Props {
+  description: string;
+  title: string;
+}
+
+const { description, title } = Astro.props;
+---
+
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content={themeColor} />
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="icon" type="image/svg+xml" href="/media/app-icon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link
+  rel="preload"
+  href="/media/fonts/source-serif-4.woff2"
+  as="font"
+  type="font/woff2"
+  crossorigin
+/>
+<link
+  rel="preload"
+  href="/media/fonts/source-serif-4-italic.woff2"
+  as="font"
+  type="font/woff2"
+  crossorigin
+/>
+<link
+  rel="preload"
+  href="/media/fonts/dm-sans.woff2"
+  as="font"
+  type="font/woff2"
+  crossorigin
+/>
+<style is:inline set:html={themeStyles}></style>
