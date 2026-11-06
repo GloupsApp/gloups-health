@@ -16,6 +16,7 @@ import { weekApi } from '../planning/http/week.api';
 import { privacyApi } from '../privacy.routes';
 import { healthApi } from '../progress/http/health.api';
 import { progressApi } from '../progress/http/progress.api';
+import { mobileEventsApi } from '../observability/mobile-events.api';
 import { Ingress } from './middleware';
 
 /** `Ingress` is added last, so it wraps every other middleware. */
@@ -31,6 +32,7 @@ export const GloupsApi = HttpApi.make('gloups')
   .add(healthApi)
   .add(ideasApi)
   .add(mealsApi)
+  .add(mobileEventsApi)
   .add(plannedApi)
   .add(privacyApi)
   .add(profileApi)

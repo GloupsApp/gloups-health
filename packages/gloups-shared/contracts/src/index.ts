@@ -22,3 +22,4 @@ export * from './lever';
 export * from './coach';
 export * from './weight';
 export * from './recovery';
+export * from './telemetry';

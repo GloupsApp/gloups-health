@@ -16,6 +16,7 @@ import { ideasRoutes } from '../planning/http/ideas.routes';
 import { plannedRoutes } from '../planning/http/planning.routes';
 import { shoppingRoutes } from '../planning/http/shopping.routes';
 import { weekRoutes } from '../planning/http/week.routes';
+import { mobileEventsRoutes } from '../observability/mobile-events.routes';
 import { privacyPage } from '../privacy.routes';
 import { healthRoutes } from '../progress/http/health.routes';
 import { progressRoutes } from '../progress/http/progress.routes';
@@ -35,6 +36,7 @@ const groups = Layer.mergeAll(
   healthRoutes,
   ideasRoutes,
   mealsRoutes,
+  mobileEventsRoutes,
   plannedRoutes,
   HttpApiBuilder.group(GloupsApi, 'privacy', (handlers) => handlers.handle('page', () => privacyPage)),
   profileRoutes,

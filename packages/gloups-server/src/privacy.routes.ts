@@ -34,7 +34,7 @@ const PAGE = `<!doctype html>
 </head>
 <body>
 <h1>Gloups, et tes données</h1>
-<p class="date">Dernière mise à jour: 5 novembre 2026</p>
+<p class="date">Dernière mise à jour: 6 novembre 2026</p>
 
 <p>Gloups est une application de suivi alimentaire éditée par un particulier. Elle
 n'a ni compte, ni email, ni mot de passe: ton téléphone est identifié par un
@@ -68,18 +68,32 @@ utilisée à des fins publicitaires, jamais.</p>
   <li><strong>ANSES/CIQUAL</strong> et <strong>Open Food Facts</strong>, d'où
   viennent les valeurs nutritionnelles. Ce sont des bases publiques consultées
   côté serveur: rien de personnel ne leur est envoyé.</li>
+  <li><strong>Cloudflare</strong>, qui achemine les échanges entre l'application
+  et le serveur, et garde une copie chiffrée des sauvegardes. Cette copie est
+  illisible sans une clé que seul l'éditeur détient.</li>
   <li><strong>Apple</strong>, si tu prends un abonnement: le paiement passe par
   l'App Store, l'application ne voit jamais ton moyen de paiement.</li>
 </ul>
 
+<h2>Savoir si l'application marche</h2>
+<p>L'application envoie des événements anonymes pour repérer ce qui est lent ou
+cassé: quel écran est ouvert, combien de temps une opération a pris, quel type
+d'erreur est survenu, sur iOS ou Android, et dans quelle version. Ils ne portent
+ni ton identifiant, ni ton adresse, ni tes repas, ni aucune donnée de santé: rien
+ne les relie à toi. Ils restent sur le même serveur, et sont effacés au bout de 90
+jours.</p>
 <h2>Combien de temps</h2>
 <p>Tant que tu gardes l'application. Une photo vit le temps de son repas:
 supprime le repas et la photo part avec lui, du serveur comme du téléphone.</p>
+<p>La base de données est sauvegardée chaque jour, pour survivre à une panne. Les
+sauvegardes sont conservées 90 jours au plus, puis effacées.</p>
 
 <h2>Tout effacer</h2>
 <p>Réglages, puis « Effacer toutes mes données ». Profil, repas, photos, poids et
 conversations partent immédiatement et définitivement, du téléphone comme du
-serveur. Tu n'as personne à contacter pour ça.</p>
+serveur. Tu n'as personne à contacter pour ça. Il en reste une trace dans les
+sauvegardes déjà faites, jusqu'à leur effacement, 90 jours au plus. Elles ne
+servent qu'à restaurer le service après une panne.</p>
 
 <h2>Nous écrire</h2>
 <p>Une question, une demande d'accès ou de suppression:

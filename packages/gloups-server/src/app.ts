@@ -45,6 +45,7 @@ import { dayNeighboursLayer } from './logging/infrastructure/context-day-neighbo
 import { dayRecordsLayer } from './logging/infrastructure/drizzle-day-records';
 import { favoriteStoreLayer } from './logging/infrastructure/drizzle-favorite-store';
 import { apiRoutes } from './http/routes';
+import { mobileEventSinkLayer } from './observability/mobile-events';
 import { runtimeMetricsLayer } from './observability/runtime-metrics';
 import { telemetryLayer } from './observability/telemetry';
 import { Batches } from './planning/application/batches';
@@ -189,7 +190,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
       const config = yield* appConfig.parse(provider);
       const testing = config.billing.environment === 'test';
       const routes = apiRoutes(config.billing, !testing).pipe(
-        Layer.provide(servicesLayer(config, options.agent)),
+        Layer.provide(Layer.merge(servicesLayer(config, options.agent), mobileEventSinkLayer(config.telemetry))),
       );
 
       return Layer.merge(

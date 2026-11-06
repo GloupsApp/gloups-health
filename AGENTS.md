@@ -31,8 +31,10 @@ directory.
 - The API exports traces, logs, and metrics as the
   [API guide](packages/gloups-server/README.md#observe-the-api) describes. Add a
   span attribute to its allowlist only if it can never hold personal data.
-  Private Grafana lives in `gloups/infra`, and self-hosted ClickHouse will hold
-  anonymous operation and screen events. Do not add PostHog.
+  Private Grafana lives in `gloups/infra`, and self-hosted ClickHouse holds
+  anonymous operation and screen events. Do not add PostHog. Keep every field of
+  a mobile event a closed list or a bounded number, and update the privacy page
+  when what the app sends changes.
 
 Report the checks you ran and any missing prerequisites. The
 [CI workflow](.github/workflows/ci.yml) lists the full gate.
