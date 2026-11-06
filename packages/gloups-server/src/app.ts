@@ -45,6 +45,7 @@ import { dayNeighboursLayer } from './logging/infrastructure/context-day-neighbo
 import { dayRecordsLayer } from './logging/infrastructure/drizzle-day-records';
 import { favoriteStoreLayer } from './logging/infrastructure/drizzle-favorite-store';
 import { apiRoutes } from './http/routes';
+import { runtimeMetricsLayer } from './observability/runtime-metrics';
 import { telemetryLayer } from './observability/telemetry';
 import { Batches } from './planning/application/batches';
 import { Ideas } from './planning/application/ideas';
@@ -191,10 +192,13 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
         Layer.provide(servicesLayer(config, options.agent)),
       );
 
-      return HttpRouter.serve(routes, {
-        disableLogger: true,
-        disableListenLog: testing,
-      }).pipe(
+      return Layer.merge(
+        HttpRouter.serve(routes, {
+          disableLogger: true,
+          disableListenLog: testing,
+        }),
+        runtimeMetricsLayer(config.telemetry),
+      ).pipe(
         Layer.provideMerge(BunHttpServer.layer({ port: options.port ?? config.port, hostname: options.hostname })),
         Layer.provideMerge(databaseLayer(config.databaseUrl)),
         Layer.provide(telemetryLayer(config.telemetry)),

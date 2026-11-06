@@ -1,7 +1,7 @@
 import { PgClient } from '@effect/sql-pg';
 import { sql } from 'drizzle-orm';
 import { makeWithDefaults } from 'drizzle-orm/effect-postgres';
-import { Context, Data, Effect, Layer, Redacted } from 'effect';
+import { Context, Data, Effect, Layer, type Pool, Redacted } from 'effect';
 import { databaseUrl } from '../config';
 import { relations } from './relations';
 
@@ -10,6 +10,11 @@ const makeDatabase = makeWithDefaults({ relations });
 export type Database = Effect.Success<typeof makeDatabase>;
 
 export const Database = Context.Service<Database>('gloups/db/Database');
+
+/** How the connections are being used, for metrics. */
+export class DatabasePool extends Context.Service<DatabasePool, { readonly stats: Effect.Effect<Pool.Stats> }>()(
+  'gloups/db/DatabasePool',
+) {}
 
 export class DatabaseUrlError extends Data.TaggedError('DatabaseUrlError')<{ readonly message: string }> {}
 
@@ -35,7 +40,11 @@ export function databaseLayer(url: Redacted.Redacted<string>) {
     }),
   );
   const connectedDatabase = Effect.tap(makeDatabase, (db) => db.execute(sql`select 1`));
-  return Layer.effect(Database, connectedDatabase).pipe(Layer.provide(client));
+  const pool = Layer.effect(
+    DatabasePool,
+    Effect.map(Effect.service(PgClient.PgClient), ({ poolStats }) => ({ stats: poolStats })),
+  );
+  return Layer.merge(Layer.effect(Database, connectedDatabase), pool).pipe(Layer.provide(client));
 }
 
 export function withDatabase<A>(use: (database: Database) => Promise<A>): Promise<A> {
