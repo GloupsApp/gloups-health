@@ -1,11 +1,11 @@
 import { Button } from '@/components/Button';
 import { DishArt } from '@/components/DishArt';
+import { GloupMark } from '@/components/GloupMark';
 import { Glass } from '@/components/Glass';
 import { Tap } from '@/components/Tap';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 import { recoverAccount } from '@/api/client';
 import { resetStores } from '@/api/forget';
@@ -31,25 +31,7 @@ export default function WelcomeScreen() {
         }}
       >
         <View style={{ alignItems: 'center', paddingHorizontal: theme.space.sm }}>
-          <View
-            style={{
-              width: 64,
-              height: 64,
-              borderRadius: 16,
-              backgroundColor: theme.color.accent,
-              alignItems: 'center',
-              justifyContent: 'center',
-              shadowColor: '#000000',
-              shadowOpacity: 0.12,
-              shadowRadius: 12,
-              shadowOffset: { width: 0, height: 6 },
-            }}
-          >
-            <Svg width={34} height={34} viewBox="0 0 24 24" fill="none" stroke={theme.color.onPrimary} strokeWidth={2} strokeLinecap="round">
-              <Path d="M5 12.5a7 7 0 0 0 14 0z" />
-              <Path d="M4 12.5h16" />
-            </Svg>
-          </View>
+          <GloupMark size={72} enter />
           <Text accessibilityRole="header" style={[theme.text.title, { marginTop: 20, textAlign: 'center', color: theme.color.ink }]}>
             Photographie.{'\n'}C&apos;est compté.
           </Text>

@@ -21,6 +21,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
+        "com.apple.developer.applesignin": ["Default"],
         "com.apple.security.application-groups": [
           "group.app.gloups.health"
         ]
