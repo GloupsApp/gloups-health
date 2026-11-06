@@ -51,6 +51,18 @@ const catalogConfig = Config.all({
   imageUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1')),
 });
 
+const telemetryConfig = Config.all({
+  tracesUrl: Config.String('OTEL_EXPORTER_OTLP_TRACES_ENDPOINT').pipe(Config.withDefault('')),
+  sampleRatio: Config.schema(
+    Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+    'OTEL_TRACES_SAMPLER_ARG',
+  ).pipe(Config.withDefault(1)),
+  metricsHost: Config.String('METRICS_HOST').pipe(Config.withDefault('127.0.0.1')),
+  metricsPort: nonNegativeInt('METRICS_PORT', 0),
+  release: Config.String('RELEASE_REVISION').pipe(Config.withDefault('development')),
+  environment: Config.String('NODE_ENV').pipe(Config.withDefault('development')),
+});
+
 export const appConfig = Config.all({
   databaseUrl,
   port: Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65_535 })), 'PORT').pipe(
@@ -62,10 +74,12 @@ export const appConfig = Config.all({
   billing: billingConfig,
   catalog: catalogConfig,
   quota: quotaConfig,
+  telemetry: telemetryConfig,
 });
 
 export type OpenCodeConfig = Config.Success<typeof openCodeConfig>;
 export type AuthConfig = Config.Success<typeof authConfig>;
 export type BillingConfig = Config.Success<typeof billingConfig>;
+export type TelemetryConfig = Config.Success<typeof telemetryConfig>;
 export type CatalogConfig = Config.Success<typeof catalogConfig>;
 export type QuotaConfig = Config.Success<typeof quotaConfig>;

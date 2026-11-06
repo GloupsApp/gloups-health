@@ -3,6 +3,7 @@ import { brotliDecompress, gunzip, inflate } from 'node:zlib';
 import { ByteSize, Cause, Effect } from 'effect';
 import { HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiError } from 'effect/http-api';
+import { recordFailure } from '../observability/operations';
 import { AccountGone } from '../shared/domain/refusals';
 import { BadRequest, PayloadTooLarge, UnsupportedEncoding } from './errors';
 
@@ -95,6 +96,7 @@ export function settleFailure<E>(cause: Cause.Cause<E>, method: string, route: s
   if (Cause.hasFails(cause) && !HttpApiError.HttpApiSchemaError.is(failure)) return Effect.failCause(cause);
   return Effect.logError('Unhandled HTTP request failure').pipe(
     Effect.annotateLogs({ method, route }),
+    Effect.andThen(recordFailure('http', cause)),
     Effect.as(
       HttpServerResponse.jsonUnsafe({ statusCode: 500, message: 'Internal server error' }, { status: 500 }),
     ),

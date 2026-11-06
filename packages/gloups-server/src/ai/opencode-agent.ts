@@ -17,6 +17,7 @@ import {
   type Spend,
   toolParameters,
 } from './agent';
+import { observeDependency } from '../observability/operations';
 import { translateAiError } from './errors';
 
 /** Room to look things up and answer. */
@@ -177,7 +178,14 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
       return answer;
     }).pipe(
       Effect.provide(Layer.merge(model, layer).pipe(Layer.provide(clientFor(randomUUID())))),
+      // The provider has no use for our trace ids.
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.mapError(agentError),
+      observeDependency({
+        dependency: 'model',
+        operation: input.spend?.purpose ?? 'unknown',
+        provider: 'opencode',
+      }),
     );
   };
 

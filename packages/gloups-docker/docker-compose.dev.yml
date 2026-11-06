@@ -4,6 +4,7 @@
 #   make -C packages/gloups-docker dev-up
 #   make -C packages/gloups-docker dev-down     # stop
 #   make -C packages/gloups-docker dev-reset    # stop and wipe data
+#   make -C packages/gloups-docker telemetry-up # add Grafana LGTM and ClickHouse
 
 name: gloups-dev
 
@@ -25,5 +26,71 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Grafana, Loki, Tempo and Prometheus-compatible metrics in one container.
+  lgtm:
+    profiles: [telemetry]
+    image: grafana/otel-lgtm:0.39.0
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      GF_PLUGINS_PREINSTALL: grafana-clickhouse-datasource
+    volumes:
+      - ./grafana/provisioning/datasources/clickhouse.yaml:/otel-lgtm/grafana/conf/provisioning/datasources/clickhouse.yaml:ro
+      - dev-lgtm-data:/data
+    restart: unless-stopped
+
+  clickhouse:
+    profiles: [telemetry]
+    image: clickhouse/clickhouse-server:26.8.36
+    ports:
+      - "127.0.0.1:8123:8123"
+    environment:
+      CLICKHOUSE_DB: telemetry
+      CLICKHOUSE_USER: gloups
+      CLICKHOUSE_PASSWORD: gloups
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes:
+      - dev-clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: clickhouse-client --user gloups --password gloups --query "select 1"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  otel-collector:
+    profiles: [telemetry]
+    image: otel/opentelemetry-collector-contrib:0.164.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    ports:
+      - "127.0.0.1:4318:4318"
+    volumes:
+      - ./otel-collector/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      lgtm:
+        condition: service_started
+    restart: unless-stopped
+
+  # Reads the containerised API's logs, as the deployed agent does.
+  alloy:
+    profiles: [telemetry]
+    image: grafana/alloy:v1.21.3
+    command:
+      ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      lgtm:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   dev-db-data:
+  dev-lgtm-data:
+  dev-clickhouse-data:

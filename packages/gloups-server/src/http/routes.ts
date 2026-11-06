@@ -20,6 +20,7 @@ import { privacyPage } from '../privacy.routes';
 import { healthRoutes } from '../progress/http/health.routes';
 import { progressRoutes } from '../progress/http/progress.routes';
 import { GloupsApi } from './api';
+import { healthzRoute } from './healthz';
 import { middlewareLayer } from './middleware';
 
 const groups = Layer.mergeAll(
@@ -44,8 +45,9 @@ const groups = Layer.mergeAll(
 
 export function apiRoutes(billing: BillingConfig, throttleRequests: boolean) {
   const middleware = Layer.merge(middlewareLayer(throttleRequests), signedWebhookLayer(billing));
-  return Layer.merge(
+  return Layer.mergeAll(
     HttpApiBuilder.layer(GloupsApi).pipe(Layer.provide(groups), Layer.provide(middleware)),
+    healthzRoute,
     HttpRouter.middleware(
       (handle) =>
         handle.pipe(

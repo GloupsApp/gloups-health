@@ -1,0 +1,64 @@
+# The API on any Docker host. It holds nothing about a particular server:
+# Ansible, in gloups/infra, adds what a host needs in its own override file.
+#
+#   make -C packages/gloups-docker prod-build
+#   make -C packages/gloups-docker prod-up
+
+name: gloups-api
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:18.6-bookworm@sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gloups
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: gloups
+    volumes: [postgres:/var/lib/postgresql]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U gloups -d gloups"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+    logging: *logging
+
+  api:
+    image: ${API_IMAGE:?Set API_IMAGE to an immutable release tag}
+    ports:
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-4345}:4345"
+      - "127.0.0.1:${METRICS_PORT:-9464}:9464"
+    environment:
+      DATABASE_URL: postgresql://gloups:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/gloups
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+      REVENUECAT_WEBHOOK_SECRET: ${REVENUECAT_WEBHOOK_SECRET:-}
+      # With no endpoint, nothing is sent.
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: "9464"
+      DISABLE_DB_MIGRATIONS: ${DISABLE_DB_MIGRATIONS:-false}
+    volumes: [api-data:/data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    init: true
+    mem_limit: 768m
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  postgres:
+  api-data:

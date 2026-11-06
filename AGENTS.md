@@ -28,9 +28,11 @@ directory.
   [`.gitignore`](.gitignore) for local configuration and generated output.
 - Do not name competitors, or other companies' products used as inspiration, in
   source, docs, commits, or pull requests. Describe the approach itself.
-- Production telemetry is not wired up yet. Private Grafana lives in
-  `gloups/infra`, and self-hosted ClickHouse will hold anonymous operation and
-  screen events. Do not add PostHog.
+- The API exports traces, logs, and metrics as the
+  [API guide](packages/gloups-server/README.md#observe-the-api) describes. Add a
+  span attribute to its allowlist only if it can never hold personal data.
+  Private Grafana lives in `gloups/infra`, and self-hosted ClickHouse will hold
+  anonymous operation and screen events. Do not add PostHog.
 
 Report the checks you ran and any missing prerequisites. The
 [CI workflow](.github/workflows/ci.yml) lists the full gate.

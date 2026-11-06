@@ -1,5 +1,6 @@
 import { Cause, Context, Deferred, Effect, Queue, Scope, Stream } from 'effect';
 import { HttpServerResponse } from 'effect/http';
+import { recordFailure } from '../observability/operations';
 
 export class EventProducerScope extends Context.Service<EventProducerScope, Scope.Scope>()(
   'gloups/ai/EventProducerScope',
@@ -61,6 +62,7 @@ export function eventStream<E>(
           }
           if (Cause.hasInterruptsOnly(cause)) return;
           yield* Effect.logError('Event stream failed');
+          yield* recordFailure('event-stream', cause);
           yield* offer(event('error', { code: options.onError?.(Cause.squash(cause)) ?? 'stream_failed' }));
         }),
       ),

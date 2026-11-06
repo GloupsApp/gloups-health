@@ -1,0 +1,56 @@
+# syntax=docker/dockerfile:1
+# Build from the repository root:
+#   docker build --target gloups -f packages/gloups-docker/gloups/Dockerfile .
+FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS base
+WORKDIR /app
+ENV DO_NOT_TRACK=1
+
+FROM base AS manifests
+# A frozen install needs every workspace manifest, to resolve the reviewed lockfile.
+COPY package.json bun.lock ./
+COPY patches ./patches
+COPY packages/gloups-e2e/package.json ./packages/gloups-e2e/package.json
+COPY packages/gloups-front/package.json ./packages/gloups-front/package.json
+COPY packages/gloups-mobile/package.json ./packages/gloups-mobile/package.json
+COPY packages/gloups-server/package.json ./packages/gloups-server/package.json
+COPY packages/gloups-shared/package.json ./packages/gloups-shared/package.json
+COPY packages/gloups-shared/contracts/package.json ./packages/gloups-shared/contracts/package.json
+COPY packages/gloups-ui/package.json ./packages/gloups-ui/package.json
+
+FROM manifests AS builder
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --ignore-scripts
+COPY nx.json tsconfig*.json ./
+COPY packages/gloups-shared ./packages/gloups-shared
+RUN NX_DAEMON=false bun run contracts:build
+
+FROM manifests AS production-dependencies
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --production --omit=peer --ignore-scripts \
+      --filter @gloups/api --filter @gloups/contracts \
+    && mkdir -p packages/gloups-server/node_modules packages/gloups-shared/contracts/node_modules
+
+FROM base AS gloups
+ARG REVISION=unknown
+LABEL org.opencontainers.image.source="https://github.com/GloupsApp/gloups-health" \
+      org.opencontainers.image.revision=$REVISION
+ENV NODE_ENV=production RELEASE_REVISION=$REVISION PORT=4345 \
+    GLOUPS_PHOTO_DIR=/data/photos GLOUPS_CATALOG_DIR=/data/catalog
+COPY --from=production-dependencies /app/node_modules ./node_modules
+COPY --from=production-dependencies /app/packages/gloups-server/node_modules ./packages/gloups-server/node_modules
+COPY --from=production-dependencies /app/packages/gloups-shared/contracts/node_modules ./packages/gloups-shared/contracts/node_modules
+COPY --from=builder /app/packages/gloups-shared/contracts/package.json ./packages/gloups-shared/contracts/package.json
+COPY --from=builder /app/packages/gloups-shared/contracts/dist ./packages/gloups-shared/contracts/dist
+COPY packages/gloups-server/package.json ./packages/gloups-server/package.json
+COPY packages/gloups-server/data ./packages/gloups-server/data
+COPY packages/gloups-server/drizzle ./packages/gloups-server/drizzle
+COPY packages/gloups-server/src ./packages/gloups-server/src
+COPY --chmod=0755 packages/gloups-docker/gloups/entrypoint.sh /app/entrypoint.sh
+RUN mkdir -p /data/photos /data/catalog && chown -R bun:bun /data
+WORKDIR /app/packages/gloups-server
+USER bun
+VOLUME ["/data"]
+EXPOSE 4345
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["bun", "-e", "const r = await fetch(`http://127.0.0.1:${process.env.PORT}/healthz`, { signal: AbortSignal.timeout(4000) }); process.exit(r.ok ? 0 : 1)"]
+ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["bun", "src/main.ts"]
