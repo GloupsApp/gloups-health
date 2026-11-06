@@ -172,6 +172,17 @@ describe('telemetry', () => {
     await request(api.url).get('/metrics').expect(404);
   });
 
+  it('reports the running release and what only the process can see', async () => {
+    const metrics = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
+    const value = (line: RegExp) => Number(metrics.match(line)?.[1]);
+
+    expect(metrics).toContain('gloups_api_build_info{revision="synthetic-release"} 1');
+    expect(value(/^gloups_api_process_resident_memory_bytes (\S+)$/m)).toBeGreaterThan(0);
+    expect(value(/^gloups_api_nodejs_eventloop_lag_p99_seconds (\S+)$/m)).toBeGreaterThanOrEqual(0);
+    expect(value(/^gloups_api_database_pool_connections\{state="max"\} (\S+)$/m)).toBeGreaterThan(0);
+    expect(metrics).toContain('gloups_api_database_pool_connections{state="used"}');
+  });
+
   describe('around the real model adapter', () => {
     const seen: Headers[] = [];
     let status = 200;
