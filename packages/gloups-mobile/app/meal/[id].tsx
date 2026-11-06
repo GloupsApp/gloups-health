@@ -1,22 +1,16 @@
 import { Tap } from '@/components/Tap';
-import Animated from 'react-native-reanimated';
-import { Rise } from '@/components/Rise';
-import { arrive, STAGGER_MS } from '@/theme/motion';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActionSheetIOS, ActivityIndicator, Alert, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSheetTop } from '@/lib/sheet';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useShallow } from 'zustand/react/shallow';
-import { COUNTED_CONFIDENCE, type FavoriteLine, type MealItem } from '@gloups/contracts';
+import type { FavoriteLine, MealItem, MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { useMealStore } from '@/store/meal';
 import { useDayStore, todayKey } from '@/store/day';
 import { CorrectionSheet } from '@/components/CorrectionSheet';
-import { MACROS } from '@/lib/macros';
-import { MealItemRow } from '@/components/MealItemRow';
-import { MealMoment } from '@/components/MealMoment';
-import { MealChecks } from '@/components/MealChecks';
+import { MealResult } from '@/components/MealResult';
 import { MealPhoto } from '@/components/MealPhoto';
 import { DishArt } from '@/components/DishArt';
 import { AddFoodSheet } from '@/components/AddFoodSheet';
@@ -26,11 +20,21 @@ import { Icon } from '@/components/Icon';
 import { Button } from '@/components/Button';
 import { BottomBar } from '@/components/BottomBar';
 import { UndoRemove } from '@/components/UndoRemove';
-import { formatCalories, formatGrams, formatKcal } from '@/lib/format';
+import { formatCalories } from '@/lib/format';
 import { announceLogged } from '@/lib/logged';
 import { sendOrQueue } from '@/store/analysis';
 import { useHistoryStore } from '@/store/history';
 import { showToast } from '@/components/Toast';
+
+/** The repeat keeps the meal's moment, so the button says which one it lands in. */
+const ADD_TO: Record<MealType, string> = {
+  breakfast: 'au petit-déjeuner',
+  lunch: 'au déjeuner',
+  dinner: 'au dîner',
+  snack: 'à la collation',
+};
+
+const isToday = (date: Date) => date.toDateString() === new Date().toDateString();
 
 const HERO = 250;
 
@@ -75,7 +79,6 @@ export default function MealScreen() {
     })),
   );
   const loadDay = useDayStore((state) => state.load);
-  const summary = useDayStore((state) => state.summary);
   const { favorites, load: loadFavorites, pin, unpin } = useFavoritesStore(
     useShallow((state) => ({ favorites: state.favorites, load: state.load, pin: state.pin, unpin: state.unpin })),
   );
@@ -100,21 +103,46 @@ export default function MealScreen() {
     void loadFavorites();
   }, [loadFavorites]);
 
-  /** The star is filled from what was pinned here, meal or single food. */
+  /** What was pinned here, meal or single food. */
   const pinnedMeal = favorites.find(
     (favorite) => favorite.kind === 'meal' && favorite.sourceMealId === id,
   );
-  const pinnedItem = (itemId: string) =>
-    favorites.find((favorite) => favorite.kind === 'food' && favorite.sourceItemId === itemId);
+  const pinnedItems = useMemo(
+    () => new Set(favorites.flatMap((favorite) => (favorite.kind === 'food' && favorite.sourceItemId !== null ? [favorite.sourceItemId] : []))),
+    [favorites],
+  );
 
-  const togglePin = (itemId?: string) => {
-    const already = itemId === undefined ? pinnedMeal : pinnedItem(itemId);
-    if (already !== undefined) {
-      void unpin(already.id);
-      return;
-    }
-    if (id) void pin(id, itemId);
-  };
+  const togglePin = useCallback(
+    (itemId?: string) => {
+      const already = favorites.find((favorite) =>
+        itemId === undefined
+          ? favorite.kind === 'meal' && favorite.sourceMealId === id
+          : favorite.kind === 'food' && favorite.sourceItemId === itemId,
+      );
+      if (already !== undefined) {
+        void unpin(already.id);
+        return;
+      }
+      if (id) void pin(id, itemId);
+    },
+    [favorites, id, pin, unpin],
+  );
+
+  // Stable, so a row that did not change is not redrawn when another one does.
+  const onSwap = useCallback((itemId: string, name: string) => void swapItem(itemId, name), [swapItem]);
+  const onConfirm = useCallback((itemId: string) => void confirmItem(itemId), [confirmItem]);
+  const onResize = useCallback((itemId: string, quantity: number, unit?: string) => void resizeItem(itemId, quantity, unit), [resizeItem]);
+  const onDetach = useCallback((itemId: string) => void detachItem(itemId), [detachItem]);
+  const onRemove = useCallback(
+    (itemId: string) => {
+      setRemoved(useMealStore.getState().meal?.items.find((item) => item.id === itemId) ?? null);
+      void removeItem(itemId);
+    },
+    [removeItem],
+  );
+  const onTime = useCallback((eatenAt: Date) => void setTime(eatenAt), [setTime]);
+  const onMealType = useCallback((type: MealType) => void setMealType(type), [setMealType]);
+  const onCooking = useCallback((fat: boolean) => void answerCooking(fat), [answerCooking]);
 
   const close = () => {
     reset();
@@ -181,6 +209,37 @@ export default function MealScreen() {
     ]);
   };
 
+  /** The rare actions, behind "..."; deleting sits apart at the bottom. */
+  const openMenu = () => {
+    if (meal === null) return;
+    const again = isToday(meal.eatenAt) ? ['Noter une deuxième fois'] : [];
+    const options = [
+      pinnedMeal === undefined ? 'Garder en favori' : 'Retirer des favoris',
+      ...again,
+      'Corriger en une phrase',
+      'Demander au coach',
+      'Supprimer le repas',
+      'Annuler',
+    ];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options, destructiveButtonIndex: options.length - 2, cancelButtonIndex: options.length - 1 },
+      (index) => {
+        const picked = options[index];
+        if (picked === options[0]) togglePin();
+        if (picked === 'Noter une deuxième fois') void repeat();
+        if (picked === 'Corriger en une phrase') setCorrecting(true);
+        // The question is written, not sent: a question is spent only on send.
+        if (picked === 'Demander au coach') {
+          router.navigate({
+            pathname: '/coach',
+            params: { ask: `Qu'est-ce que tu penses de mon repas «\u00a0${meal.title}\u00a0», ${formatCalories(meal.totalKcal)}, pour ma journée\u202f?` },
+          });
+        }
+        if (picked === 'Supprimer le repas') confirmDelete();
+      },
+    );
+  };
+
   if (status === 'loading' || status === 'idle') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.color.background, alignItems: 'center', justifyContent: 'center' }}>
@@ -200,25 +259,9 @@ export default function MealScreen() {
     );
   }
 
-  const pending = meal.items.filter((item) => item.confidence < COUNTED_CONFIDENCE);
-  const pendingKcal = pending.reduce((total, item) => total + item.kcal, 0);
-  const grams = meal.items.reduce((total, item) => total + (item.grams ?? 0), 0);
-  const allWeighed = meal.items.every((item) => item.grams !== null);
-  const separator = { height: StyleSheet.hairlineWidth, marginLeft: theme.space.lg, backgroundColor: theme.color.line };
-  const row = {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: theme.space.lg,
-  } as const;
-
   return (
     <View style={{ flex: 1, backgroundColor: theme.color.background }}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: correcting ? 28 : 24 }}
-      >
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: correcting ? 28 : 24 }}>
         <View style={{ height: HERO, overflow: 'hidden', justifyContent: 'center', alignItems: 'center', backgroundColor: theme.color.surface }}>
           <Tap
             disabled={!meal.hasPhoto}
@@ -237,19 +280,11 @@ export default function MealScreen() {
               <DishArt title={meal.title} mealType={meal.mealType} size={HERO - 40} radius={0} />
             )}
           </Tap>
-          <View style={{ position: 'absolute', left: theme.space.screen, right: theme.space.screen, bottom: 26 + theme.space.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <MealMoment
-              meal={meal}
-              floating
-              onMealType={(type) => void setMealType(type)}
-              onTime={(eatenAt) => void setTime(eatenAt)}
-            />
-            {meal.photos.length > 1 && (
-              <Glass style={{ borderRadius: theme.radius.pill, paddingHorizontal: 11, paddingVertical: 7 }}>
-                <Text style={[theme.text.meta, { color: theme.color.ink }]}>{`${meal.photos.length} photos`}</Text>
-              </Glass>
-            )}
-          </View>
+          {meal.photos.length > 1 && (
+            <Glass style={{ position: 'absolute', left: theme.space.screen, bottom: 26 + theme.space.md, borderRadius: theme.radius.pill, paddingHorizontal: 11, paddingVertical: 7 }}>
+              <Text style={[theme.text.meta, { color: theme.color.ink }]}>{`${meal.photos.length} photos`}</Text>
+            </Glass>
+          )}
         </View>
 
         <View
@@ -258,39 +293,11 @@ export default function MealScreen() {
             backgroundColor: theme.color.background,
             borderTopLeftRadius: theme.radius.card,
             borderTopRightRadius: theme.radius.card,
-            paddingHorizontal: theme.space.screen,
-            paddingTop: theme.space.lg,
+            paddingTop: theme.space.md,
           }}
         >
-          <Rise index={0}>
-            <View style={{ paddingHorizontal: theme.space.xs, gap: 2 }}>
-              <Text accessibilityRole="header" style={[theme.text.heading, { color: theme.color.ink }]}>
-                {meal.title}
-              </Text>
-              {/* A barcode meal has declared values, so it says nothing; a range says "environ". */}
-              <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-                <Text style={[theme.text.figure, { fontSize: 24, color: theme.color.ink }]}>{formatKcal(meal.totalKcal)}</Text>
-                {meal.kcalLow === meal.kcalHigh ? '\u00a0cal' : '\u00a0cal environ'}
-                {/* A line counted in pieces weighs nothing anyone measured, so the plate is heavier than the total. */}
-                {grams > 0 ? ` · ${allWeighed ? '' : 'environ '}${formatGrams(grams)}` : ''}
-              </Text>
-            </View>
-          </Rise>
-
-          {/* What is still unnamed is not in the total: the line saying so is the offer to settle it. */}
-          {pending.length > 0 && (
-            <View style={{ marginTop: theme.space.md, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: theme.color.card, borderRadius: theme.radius.tile, paddingHorizontal: 13, paddingVertical: 10 }}>
-              <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: theme.color.accent }} />
-              <Text style={[theme.text.caption, { flex: 1, color: theme.color.inkOnSurface }]}>
-                {pending.length === 1
-                  ? `Dont ${formatKcal(pendingKcal)}\u00a0cal à vérifier\u00a0: ${pending[0].name.toLowerCase()}`
-                  : `Dont ${formatKcal(pendingKcal)}\u00a0cal à vérifier, sur ${pending.length} lignes`}
-              </Text>
-            </View>
-          )}
-
           {status === 'error' && (
-            <View style={{ marginTop: theme.space.md, backgroundColor: theme.color.card, borderRadius: theme.radius.tile, padding: 14 }}>
+            <View style={{ marginHorizontal: theme.space.screen, marginBottom: theme.space.sm, backgroundColor: theme.color.card, borderRadius: theme.radius.tile, padding: 14 }}>
               <Text style={[theme.text.caption, { color: theme.color.inkOnSurface }]}>
                 La dernière modification n&apos;a pas abouti, rien n&apos;a changé.
               </Text>
@@ -298,129 +305,30 @@ export default function MealScreen() {
           )}
 
           {correcting ? (
-            <View style={{ marginHorizontal: -theme.space.screen }}>
-              <CorrectionSheet
-                onSubmit={(text) => {
-                  setCorrecting(false);
-                  void correct(text);
-                }}
-                onCancel={() => setCorrecting(false)}
-              />
-            </View>
+            <CorrectionSheet
+              onSubmit={(text) => {
+                setCorrecting(false);
+                void correct(text);
+              }}
+              onCancel={() => setCorrecting(false)}
+            />
           ) : (
-            <>
-              <MealChecks meal={meal} onCooking={(fat) => void answerCooking(fat)} />
-
-              <Animated.View
-                entering={arrive(STAGGER_MS)}
-                style={{ marginTop: theme.space.md, flexDirection: 'row', gap: theme.space.md, backgroundColor: theme.color.card, borderRadius: theme.radius.card, paddingHorizontal: theme.space.lg, paddingVertical: 14 }}
-              >
-                {MACROS.map((macro) => {
-                  const amount = meal[`${macro.key}G`];
-                  const target = summary?.[macro.key].targetG ?? 0;
-                  return (
-                    <View key={macro.key} accessible accessibilityLabel={`${macro.label}, ${Math.round(amount)}\u00a0g`} style={{ flex: 1, gap: 2 }}>
-                      <Text numberOfLines={1} style={[theme.text.caption, { fontSize: 12, color: theme.color.inkSecondary }]}>
-                        {macro.label}
-                      </Text>
-                      <Text style={[theme.text.label, { ...theme.font.bodyHeavy, color: theme.color.ink }]}>{formatGrams(amount)}</Text>
-                      {/* The meal's share of the day's target for this macro. */}
-                      {target > 0 && (
-                        <View style={{ height: 4, borderRadius: 2, marginTop: 4, backgroundColor: theme.color.track, overflow: 'hidden' }}>
-                          <View style={{ width: `${Math.min(1, amount / target) * 100}%`, height: '100%', borderRadius: 2, backgroundColor: theme.color[macro.key] }} />
-                        </View>
-                      )}
-                    </View>
-                  );
-                })}
-              </Animated.View>
-
-              <Animated.View entering={arrive(2 * STAGGER_MS)} style={{ marginTop: theme.space.md, paddingLeft: theme.space.lg, backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
-                {meal.items.map((item, index) => (
-                    <MealItemRow
-                      key={item.id}
-                      item={item}
-                      divider={index > 0}
-                      onSwap={(itemId, name) => void swapItem(itemId, name)}
-                      onConfirm={(itemId) => void confirmItem(itemId)}
-                      onResize={(itemId, quantity, unit) => void resizeItem(itemId, quantity, unit)}
-                      onRemove={
-                        meal.items.length > 1
-                          ? (itemId) => {
-                              setRemoved(item);
-                              void removeItem(itemId);
-                            }
-                          : undefined
-                      }
-                      onDetach={meal.items.length > 1 ? (itemId) => void detachItem(itemId) : undefined}
-                      onPin={(itemId) => togglePin(itemId)}
-                      pinned={pinnedItem(item.id) !== undefined}
-                    />
-                ))}
-                <Tap
-                  onPress={() => setAdding(true)}
-                  disabled={addingFood}
-                  dim={false}
-                  accessibilityLabel="Ajouter un aliment"
-                  accessibilityState={{ busy: addingFood }}
-                  style={[row, { paddingLeft: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.line }]}
-                >
-                  {addingFood ? (
-                    <ActivityIndicator color={theme.color.accentText} />
-                  ) : (
-                    <Icon name="plus" size={15} weight="bold" color={theme.color.accentText} />
-                  )}
-                  <Text style={[theme.text.body, { color: theme.color.accentText }]}>Ajouter un aliment</Text>
-                </Tap>
-              </Animated.View>
-
-              {removed !== null && (
-                <View style={{ marginTop: theme.space.sm }}>
-                  <UndoRemove
-                    key={removed.id}
-                    line={removed}
-                    onExpire={() => setRemoved(null)}
-                    onUndo={(line) => {
-                      setRemoved(null);
-                      // A removal that failed left the line where it was.
-                      if (!meal.items.some((item) => item.id === removed.id)) void add({ items: [line] });
-                    }}
-                  />
-                </View>
-              )}
-
-              {/*
-                A sentence rewrites the whole meal, which is why it is a row and
-                not the screen's button: a wrong portion is a stepper away, and
-                only what no edit can express needs the model.
-              */}
-              <Animated.View entering={arrive(3 * STAGGER_MS)} style={{ marginTop: theme.space.md, backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
-                <Tap onPress={() => setCorrecting(true)} disabled={status === 'saving'} dim={false} accessibilityState={{ busy: status === 'saving' }} style={row}>
-                  <Text style={[theme.text.body, { flex: 1, color: theme.color.accentText }]}>Corriger</Text>
-                  {status === 'saving' && !addingFood ? (
-                    <ActivityIndicator color={theme.color.inkSecondary} />
-                  ) : (
-                    <Icon name="chevron" size={14} weight="bold" color={theme.color.inkTertiary} />
-                  )}
-                </Tap>
-                <View style={separator} />
-                {/* Opens the coach with the question written, not sent: a question is spent only on send. */}
-                <Tap
-                  onPress={() =>
-                    router.navigate({
-                      pathname: '/coach',
-                      params: { ask: `Qu'est-ce que tu penses de mon repas «\u00a0${meal.title}\u00a0», ${formatCalories(meal.totalKcal)}, pour ma journée\u202f?` },
-                    })
-                  }
-                  dim={false}
-                  accessibilityLabel="Demander au coach"
-                  style={row}
-                >
-                  <Text style={[theme.text.body, { flex: 1, color: theme.color.accentText }]}>Demander au coach</Text>
-                  <Icon name="chevron" size={14} weight="bold" color={theme.color.inkTertiary} />
-                </Tap>
-              </Animated.View>
-            </>
+            <MealResult
+              meal={meal}
+              thumbnail={false}
+              onTime={onTime}
+              onMealType={onMealType}
+              onCooking={onCooking}
+              onSwap={onSwap}
+              onConfirm={onConfirm}
+              onResize={onResize}
+              onRemove={onRemove}
+              onDetach={onDetach}
+              onPin={togglePin}
+              pinned={pinnedItems}
+              onAdd={() => setAdding(true)}
+              adding={addingFood}
+            />
           )}
         </View>
       </ScrollView>
@@ -431,34 +339,42 @@ export default function MealScreen() {
             <Icon name="close" size={17} weight="bold" color={theme.color.ink} />
           </Glass>
         </Tap>
-        <Glass interactive style={{ height: 44, borderRadius: 22, flexDirection: 'row', paddingHorizontal: 2 }}>
-          <Tap
-            onPress={() => togglePin()}
-            accessibilityLabel={pinnedMeal === undefined ? 'Garder ce repas en favori' : 'Retirer ce repas des favoris'}
-            accessibilityState={{ selected: pinnedMeal !== undefined }}
-            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Icon
-              name="star"
-              size={18}
-              fill={pinnedMeal === undefined ? 'none' : theme.color.accent}
-              color={pinnedMeal === undefined ? theme.color.ink : theme.color.accent}
-            />
-          </Tap>
-          <Tap onPress={confirmDelete} accessibilityLabel="Supprimer" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="trash" size={18} color={theme.color.danger} />
-          </Tap>
-        </Glass>
+        {/* The menu holds the sentence correction, so its wait shows on the button. */}
+        <Tap
+          onPress={openMenu}
+          disabled={status === 'saving'}
+          dim={false}
+          accessibilityLabel="Plus d'actions"
+          accessibilityState={{ busy: status === 'saving' }}
+        >
+          <Glass interactive style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
+            {status === 'saving' && !addingFood ? (
+              <ActivityIndicator color={theme.color.inkSecondary} />
+            ) : (
+              <Icon name="more" size={18} weight="bold" color={theme.color.ink} />
+            )}
+          </Glass>
+        </Tap>
       </View>
 
-      {!correcting && (
+      {/* Today's meal has no call to repeat it: a second helping is rare, and lives in the menu. */}
+      {!correcting && (!isToday(meal.eatenAt) || removed !== null) && (
         <BottomBar>
-          <Button
-            label={meal.eatenAt.toDateString() === new Date().toDateString() ? 'Refaire ce repas' : "Remettre aujourd'hui"}
-            variant="secondary"
-            loading={repeating}
-            onPress={() => void repeat()}
-          />
+          {removed !== null && (
+            <UndoRemove
+              key={removed.id}
+              line={removed}
+              onExpire={() => setRemoved(null)}
+              onUndo={(line) => {
+                setRemoved(null);
+                // A removal that failed left the line where it was.
+                if (!meal.items.some((item) => item.id === removed.id)) void add({ items: [line] });
+              }}
+            />
+          )}
+          {!isToday(meal.eatenAt) && (
+            <Button label={`Ajouter ${ADD_TO[meal.mealType]} d'aujourd'hui`} loading={repeating} onPress={() => void repeat()} />
+          )}
         </BottomBar>
       )}
 

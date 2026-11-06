@@ -179,7 +179,7 @@ export default function DayScreen() {
         <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>
           {daysAgo === 1 ? 'Hier' : `Il y a ${daysAgo} jours`}
         </Text>
-        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[theme.text.title, { color: theme.color.ink }]}>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.title, { color: theme.color.ink }]}>
           {title}
         </Text>
       </View>
@@ -208,16 +208,16 @@ export default function DayScreen() {
         >
           <View
             accessible
-            accessibilityLabel={`${formatKcal(summary.consumedKcal)} calories mangées sur ${formatKcal(summary.budgetKcal)}${over ? `, ${formatKcal(-summary.remainingKcal)} de trop` : ''}`}
+            accessibilityLabel={`${formatKcal(summary.consumedKcal)} calories mangées sur ${formatKcal(summary.budgetKcal)} calories${over ? `, ${formatKcal(-summary.remainingKcal)} calories au-dessus de l'objectif` : ''}`}
             style={{ marginHorizontal: theme.space.screen, backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg, gap: theme.space.sm }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.space.sm }}>
-              <Text style={[theme.text.figure, { fontSize: 24, lineHeight: 29, color: theme.color.ink }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { flexShrink: 1, fontSize: 24, lineHeight: 30, color: theme.color.ink }]}>
                 {formatKcal(summary.consumedKcal)}
               </Text>
-              <Text style={[theme.text.body, { flex: 1, color: theme.color.inkSecondary }]}>mangées</Text>
+              <Text style={[theme.text.body, { flex: 1, color: theme.color.inkSecondary }]}>cal mangées</Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {`sur ${formatKcal(summary.budgetKcal)}${over ? ` · ${formatKcal(-summary.remainingKcal)} de trop` : ''}`}
+                {`sur ${formatKcal(summary.budgetKcal)}\u00a0cal${over ? ` · ${formatKcal(-summary.remainingKcal)}\u00a0cal au-dessus` : ''}`}
               </Text>
             </View>
             <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.color.surface, flexDirection: 'row', overflow: 'hidden' }}>

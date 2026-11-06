@@ -62,12 +62,18 @@ function mealList() {
         try {
           const page = await apiFetch<Page>(pagePath(query, null));
           if (mine !== latest) return;
-          set({
-            status: 'ready',
-            meals: page.meals.map((meal) => parse(mealSchema, meal)),
-            objectives: page.objectives,
-            nextBefore: page.nextBefore,
-          });
+          const meals = page.meals.map((meal) => parse(mealSchema, meal));
+          const state = get();
+          // The same page keeps the same objects: a refresh must not redraw every row of the journal.
+          if (
+            state.status === 'ready' &&
+            state.nextBefore === page.nextBefore &&
+            JSON.stringify(state.meals) === JSON.stringify(meals) &&
+            JSON.stringify(state.objectives) === JSON.stringify(page.objectives)
+          ) {
+            return;
+          }
+          set({ status: 'ready', meals, objectives: page.objectives, nextBefore: page.nextBefore });
         } catch (error) {
           if (mine === latest) set({ status: failure(error) });
         }

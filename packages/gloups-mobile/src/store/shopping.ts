@@ -9,7 +9,6 @@ import { apiFetch } from '@/api/client';
 
 interface ShoppingState {
   items: ShoppingItem[];
-  loading: boolean;
   load: () => Promise<void>;
   add: (name: string, quantity: string | null) => Promise<void>;
   /** Everything a planned meal needs, minus what is already waiting. */
@@ -21,15 +20,15 @@ interface ShoppingState {
 
 export const useShoppingStore = create<ShoppingState>((set, get) => ({
   items: [],
-  loading: false,
 
   load: async () => {
-    set({ loading: true });
     try {
       const body = await apiFetch('/shopping');
-      set({ items: parse(shoppingListSchema, body).items, loading: false });
+      const { items } = parse(shoppingListSchema, body);
+      // The same list keeps the same array, so nothing drawn from it redraws.
+      if (JSON.stringify(items) !== JSON.stringify(get().items)) set({ items });
     } catch {
-      set({ loading: false });
+      // The list on screen stays as it was.
     }
   },
 

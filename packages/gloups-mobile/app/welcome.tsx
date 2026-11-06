@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 import { recoverAccount } from '@/api/client';
+import { resetStores } from '@/api/forget';
 
 const SAMPLE = [
   { name: 'Riz basmati', kcal: 240, tint: 'carb' },
@@ -60,7 +61,7 @@ export default function WelcomeScreen() {
         <View style={{ flex: 1, justifyContent: 'center', paddingVertical: theme.space.xl }}>
           <View
             accessible
-            accessibilityLabel="Exemple&nbsp;: Poulet curry, 566 calories. Riz basmati 240, poulet grillé 198, sauce coco 128."
+            accessibilityLabel="Exemple&nbsp;: Poulet curry, 566 calories. Riz basmati 240 calories, poulet grillé 198 calories, sauce coco 128 calories."
             style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.md }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
@@ -69,7 +70,7 @@ export default function WelcomeScreen() {
                 <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>Poulet curry</Text>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>3 aliments</Text>
               </View>
-              <Text style={[theme.text.figure, { color: theme.color.ink }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { flexShrink: 1, color: theme.color.ink }]}>
                 566
                 <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}> cal</Text>
               </Text>
@@ -89,7 +90,7 @@ export default function WelcomeScreen() {
                 >
                   <View style={{ width: 6, height: 16, borderRadius: 3, backgroundColor: theme.color[item.tint] }} />
                   <Text style={[theme.text.label, { flex: 1, fontWeight: '400', color: theme.color.inkOnSurface }]}>{item.name}</Text>
-                  <Text style={[theme.text.label, { color: theme.color.ink }]}>{item.kcal}</Text>
+                  <Text style={[theme.text.label, { color: theme.color.ink }]}>{`${item.kcal}\u00a0cal`}</Text>
                 </View>
               ))}
             </View>
@@ -123,17 +124,24 @@ function askRecoveryCode() {
   Alert.prompt(
     'Retrouver ton journal',
     'Entre le code de récupération affiché dans Réglages sur ton ancien téléphone.',
-    async (code) => {
-      try {
-        if (await recoverAccount(code.trim())) {
-          router.replace('/(tabs)');
-          return;
-        }
-        Alert.alert('Ce code ne marche pas', 'Vérifie-le, ou crée un nouveau code sur ton ancien téléphone.');
-      } catch {
-        Alert.alert('Pas de réseau', 'Rien n\'a changé. Réessaie quand tu es connecté.');
-      }
-    },
+    [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Retrouver',
+        onPress: async (code?: string) => {
+          try {
+            if (await recoverAccount((code ?? '').trim())) {
+              resetStores();
+              router.replace('/(tabs)');
+              return;
+            }
+            Alert.alert('Ce code ne marche pas', 'Vérifie-le, ou crée un nouveau code sur ton ancien téléphone.');
+          } catch {
+            Alert.alert('Pas de réseau', 'Rien n\'a changé. Réessaie quand tu es connecté.');
+          }
+        },
+      },
+    ],
     'plain-text',
     '',
     'default',

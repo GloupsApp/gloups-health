@@ -76,9 +76,11 @@ function FloatingAccessory() {
 
 export default function TabsLayout() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={{ flex: 1 }}>
+      {/* The icons are drawn in their own duotone colours; the tint reaches only the labels. */}
       <NativeTabs minimizeBehavior="onScrollDown" tintColor={theme.color.accentText}>
         {ACCESSORY && (
           <NativeTabs.BottomAccessory>
@@ -87,33 +89,38 @@ export default function TabsLayout() {
         )}
         <NativeTabs.Trigger name="index">
           <NativeTabs.Trigger.Icon
-            renderingMode="template"
+            renderingMode="original"
             src={{ default: require('../../assets/tabs/bowl.png'), selected: require('../../assets/tabs/bowl-selected.png') }}
           />
           <NativeTabs.Trigger.Label>Journée</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="cuisine">
           <NativeTabs.Trigger.Icon
-            renderingMode="template"
+            renderingMode="original"
             src={{ default: require('../../assets/tabs/pan.png'), selected: require('../../assets/tabs/pan-selected.png') }}
           />
           <NativeTabs.Trigger.Label>Cuisine</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="progress">
           <NativeTabs.Trigger.Icon
-            renderingMode="template"
+            renderingMode="original"
             src={{ default: require('../../assets/tabs/curve.png'), selected: require('../../assets/tabs/curve-selected.png') }}
           />
           <NativeTabs.Trigger.Label>Progrès</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="settings">
           <NativeTabs.Trigger.Icon
-            renderingMode="template"
+            renderingMode="original"
             src={{ default: require('../../assets/tabs/sliders.png'), selected: require('../../assets/tabs/sliders-selected.png') }}
           />
           <NativeTabs.Trigger.Label>Réglages</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
+      {/* No tab has a navigation bar: without this, scrolled content runs under the clock. */}
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: theme.color.background }}
+      />
       {!ACCESSORY && <FloatingAccessory />}
     </View>
   );

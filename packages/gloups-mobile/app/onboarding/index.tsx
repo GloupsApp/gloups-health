@@ -409,7 +409,7 @@ export default function OnboardingScreen() {
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
                 {budget === null ? 'Ton objectif du jour serait' : 'Ton objectif du jour'}
               </Text>
-              <Text style={[theme.text.figure, { color: theme.color.ink }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { color: theme.color.ink }]}>
                 {formatKcal(budget ?? preview.baseKcal)}
                 <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>{'\u00a0cal'}</Text>
               </Text>

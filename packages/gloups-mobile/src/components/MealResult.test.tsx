@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { Meal } from '@gloups/contracts';
+import type { Meal, MealTip } from '@gloups/contracts';
 import { MealResult } from './MealResult';
 
 const meal: Meal = {
@@ -33,12 +33,20 @@ describe('MealResult', () => {
   it('shows one figure, and says it is an estimate', () => {
     render(<MealResult meal={meal} />);
     expect(screen.getByText('566')).toBeTruthy();
-    expect(screen.getByText('calories environ')).toBeTruthy();
+    expect(screen.getByText('cal environ')).toBeTruthy();
+  });
+
+  it('gives the macros on one line, fibre left to the opened rows', () => {
+    render(<MealResult meal={meal} />);
+    expect(screen.getByText('42\u00a0g prot.')).toBeTruthy();
+    expect(screen.getByText('56\u00a0g gluc.')).toBeTruthy();
+    expect(screen.getByText('17\u00a0g lip.')).toBeTruthy();
+    expect(screen.queryByText(/fibres/i)).toBeNull();
   });
 
   it('claims no estimate on declared values', () => {
     render(<MealResult meal={{ ...meal, kcalLow: 566, kcalHigh: 566 }} />);
-    expect(screen.getByText('calories')).toBeTruthy();
+    expect(screen.getByText('cal')).toBeTruthy();
   });
 
   it('lists every item with its quantity', () => {
@@ -68,12 +76,16 @@ describe('MealResult', () => {
     const onSwap = jest.fn();
     render(<MealResult meal={meal} onSwap={onSwap} />);
 
+    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
     fireEvent.press(screen.getByLabelText('Remplacer Riz basmati par Riz complet'));
     expect(onSwap).toHaveBeenCalledWith('i1', 'Riz complet');
   });
 
-  it('says nothing about alternatives on a food the model was sure of', () => {
+  it('keeps the alternatives of a food the model was sure of inside its opened line', () => {
     render(<MealResult meal={meal} onSwap={jest.fn()} />);
+    expect(screen.queryByText('Ou plutôt')).toBeNull();
+
+    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
     expect(screen.getAllByText('Ou plutôt')).toHaveLength(1);
   });
 
@@ -187,12 +199,50 @@ describe('MealResult', () => {
     expect(onRemove).toHaveBeenCalledWith('i3');
   });
 
-  it('counts an unnamed line at its estimate, and says how much is still to check', () => {
+  it('counts an unnamed line at its estimate, and puts it at the top of the plate', () => {
     render(<MealResult meal={{ ...unsure, totalKcal: 691 }} onSwap={jest.fn()} onConfirm={jest.fn()} />);
 
     expect(screen.getByText('691')).toBeTruthy();
-    expect(screen.getByText('Dont 125 cal à vérifier : jus de pomme')).toBeTruthy();
     expect(screen.getByText('125 cal')).toBeTruthy();
+    expect(screen.getAllByLabelText(/^Voir le détail de/)[0].props.accessibilityLabel).toBe('Voir le détail de Jus de pomme');
+  });
+
+  const cooked = {
+    ...meal,
+    items: [
+      ...meal.items,
+      { id: 'i4', name: "Huile d'olive", quantity: 10, unit: 'g', grams: 10, hidden: true, kcal: 90, proteinG: 0, carbG: 0, fatG: 10, fiberG: 0, alcoholG: 0, alternatives: [], confidence: 0.9, photoId: null },
+    ],
+  };
+
+  it('asks about the cooking fat on a line of the plate', () => {
+    const onCooking = jest.fn();
+    render(<MealResult meal={cooked} onCooking={onCooking} />);
+
+    expect(screen.getByText('Matière grasse')).toBeTruthy();
+    expect(screen.getByText("10\u00a0g d'huile ou de beurre")).toBeTruthy();
+    expect(screen.queryByText("Huile d'olive")).toBeNull();
+
+    fireEvent.press(screen.getByLabelText('Sans matière grasse'));
+    expect(onCooking).toHaveBeenCalledWith(false);
+  });
+
+  it('offers one tip, as the last line of the plate', () => {
+    const onTip = jest.fn();
+    const tip: MealTip = { text: 'Moitié moins de riz', deltaKcal: -120, deltaProteinG: 0, action: { kind: 'resize', itemId: 'i1', quantity: 90 } };
+    render(<MealResult meal={meal} tip={tip} onTip={onTip} />);
+
+    expect(screen.getByText('-120\u00a0cal')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Moitié moins de riz'));
+    expect(onTip).toHaveBeenCalledWith(tip);
+  });
+
+  it('corrects the whole meal in a sentence from the foot of the plate', () => {
+    const onCorrect = jest.fn();
+    render(<MealResult meal={meal} onCorrect={onCorrect} />);
+
+    fireEvent.press(screen.getByText('Corriger en une phrase'));
+    expect(onCorrect).toHaveBeenCalled();
   });
 
   it('counts the line once it is vouched for', () => {
@@ -205,14 +255,12 @@ describe('MealResult', () => {
 
   it("keeps a line's own macros folded away until it is touched", () => {
     render(<MealResult meal={meal} />);
-    // The meal's four totals are always up there; a line's own are not.
-    expect(screen.getAllByText('Protéines')).toHaveLength(1);
+    expect(screen.queryByText('Protéines')).toBeNull();
 
     fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
 
-    expect(screen.getAllByText('Protéines')).toHaveLength(2);
     expect(screen.getByText('52 g')).toBeTruthy();
     // Only the food that was touched opens.
-    expect(screen.getAllByText('Glucides')).toHaveLength(2);
+    expect(screen.getAllByText('Glucides')).toHaveLength(1);
   });
 });

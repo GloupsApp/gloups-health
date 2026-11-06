@@ -34,6 +34,8 @@ export interface Profile {
   safeRateKgPerWeek: number;
   /** The watch's ordinary day once Health holds a week of it; the activity level stands in until then. */
   usualMovingKcal: number | null;
+  /** The fortnight reviews' correction, already counted in baseBudgetKcal. */
+  adjustKcal: number;
 }
 
 /** What a person can actually change; everything else is derived on read. */
@@ -47,6 +49,7 @@ export type ProfileDraft = Omit<
   | 'maintenanceKcal'
   | 'safeRateKgPerWeek'
   | 'usualMovingKcal'
+  | 'adjustKcal'
   | 'timeZone'
 >;
 

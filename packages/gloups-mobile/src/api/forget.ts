@@ -59,6 +59,11 @@ const STORES: Resettable[] = [
   useWeekStore,
 ];
 
+/** Another account takes over this phone: nothing of the previous one may show. */
+export function resetStores(): void {
+  for (const store of STORES) store.setState(store.getInitialState() as never, true);
+}
+
 /**
  * Erases the account server side, then everything this phone kept. Throws a
  * ForgetError, and keeps everything, when the server could not be told: a
@@ -79,6 +84,6 @@ export async function forgetEverything(): Promise<void> {
   clearWidget();
   await forgetSession();
   await AsyncStorage.clear();
-  for (const store of STORES) store.setState(store.getInitialState() as never, true);
+  resetStores();
   router.replace('/welcome');
 }

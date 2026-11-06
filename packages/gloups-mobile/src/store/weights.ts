@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { weightHistorySchema, type WeightEntry, parse } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
 import { useProgressStore } from '@/store/progress';
+import { useMeStore } from '@/store/me';
 
 /** What a scale can plausibly read; the server accepts a wider range. */
 export const KG_RANGE = { min: 25, max: 350 };
@@ -26,7 +27,9 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
   load: async () => {
     try {
       const payload = await apiFetch<unknown>('/health/weight?days=365');
-      set({ weights: parse(weightHistorySchema, payload).weights });
+      const { weights } = parse(weightHistorySchema, payload);
+      // The same readings keep the same array, so the rows drawn from it stay still.
+      if (JSON.stringify(weights) !== JSON.stringify(get().weights)) set({ weights });
     } catch {
       // The list is a convenience: the trend and the chart come from /progress.
     }
@@ -43,6 +46,8 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
       return false;
     }
     void useProgressStore.getState().load();
+    // The profile weight follows the latest reading, server side.
+    void useMeStore.getState().load();
     return true;
   },
 
@@ -55,6 +60,7 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
       return false;
     }
     void useProgressStore.getState().load();
+    void useMeStore.getState().load();
     return true;
   },
 
@@ -73,6 +79,7 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
     // The server gives the entry a new id.
     void get().load();
     void useProgressStore.getState().load();
+    void useMeStore.getState().load();
     return true;
   },
 }));

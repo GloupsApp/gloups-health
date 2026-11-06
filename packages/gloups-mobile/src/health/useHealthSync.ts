@@ -18,7 +18,7 @@ export function useHealthSync(onSynced: () => void): Date | null {
     let lastLive = 0;
     const run = (force: boolean) => {
       void syncHealth({ force }).then(async (outcome) => {
-        if (outcome?.status === 'synced' && outcome.daysWritten > 0) onSynced();
+        if (outcome?.status === 'synced' && (outcome.daysWritten > 0 || outcome.weightsWritten > 0)) onSynced();
         const at = await lastSyncedAt();
         setReadAt((previous) => (previous?.getTime() === at?.getTime() ? previous : at));
       });

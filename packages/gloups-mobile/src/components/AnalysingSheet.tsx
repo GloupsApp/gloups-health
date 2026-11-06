@@ -173,7 +173,7 @@ function OnThePhoto({ photo, items }: { photo: string; items: EstimationItem[] }
           >
             <Glass style={{ borderRadius: theme.radius.pill, paddingHorizontal: 12, paddingVertical: 7 }}>
               <Text numberOfLines={1} style={[theme.text.meta, { color: theme.color.ink }]}>
-                {`${item.name} · ${item.kcal}`}
+                {`${item.name} · ${formatKcal(item.kcal)}\u00a0cal`}
               </Text>
             </Glass>
           </Animated.View>
@@ -193,7 +193,7 @@ function OnThePhoto({ photo, items }: { photo: string; items: EstimationItem[] }
             </>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-              <Text style={[theme.text.figure, { color: theme.color.ink }]}>{formatKcal(runningTotal)}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { flexShrink: 1, color: theme.color.ink }]}>{formatKcal(runningTotal)}</Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>cal et ça continue</Text>
             </View>
           )}
@@ -264,7 +264,7 @@ export function AnalysingSheet({
           >
             <Text style={[theme.text.label, { color: theme.color.inkSecondary }]}>Total en cours</Text>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
-              <Text style={[theme.text.figure, { color: theme.color.ink }]}>{formatKcal(runningTotal)}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { flexShrink: 1, color: theme.color.ink }]}>{formatKcal(runningTotal)}</Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>cal</Text>
             </View>
           </View>

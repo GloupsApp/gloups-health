@@ -4,11 +4,8 @@ import { router } from 'expo-router';
 import type { DaySummary } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories } from '@/lib/format';
+import { formatKg } from '@/lib/progress-format';
 import { Icon } from '@/components/Icon';
-
-function kg(value: number): string {
-  return Math.abs(value).toFixed(2).replace(/0$/, '').replace('.', ',');
-}
 
 /**
  * What the fortnight review did, said once on the day screen. The objective
@@ -27,8 +24,9 @@ export function BudgetNotice({
 }) {
   const theme = useTheme();
   const removed = adjustment.deltaKcal < 0;
-  const asked = kg(adjustment.askedKgPerWeek);
-  const observed = kg(adjustment.observedKgPerWeek);
+  // The pace chosen, as the profile offers it; the pace measured, as Progrès shows it.
+  const asked = String(Math.abs(adjustment.askedKgPerWeek)).replace('.', ',');
+  const observed = formatKg(Math.abs(adjustment.observedKgPerWeek));
   const hungry = adjustment.hungryDays;
 
   // held is the review where the weight allowed a deeper cut and the evenings

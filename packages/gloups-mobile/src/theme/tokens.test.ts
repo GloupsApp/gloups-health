@@ -18,9 +18,9 @@ describe('themes', () => {
     expect(Object.keys(darkTheme.color).sort()).toEqual(Object.keys(lightTheme.color).sort());
   });
 
-  it('uses the grouped grey background in light mode and black in dark mode', () => {
-    expect(lightTheme.color.background).toBe('#F2F2F7');
-    expect(darkTheme.color.background).toBe('#000000');
+  it('uses a warm cream background in light mode and a warm near-black in dark mode', () => {
+    expect(lightTheme.color.background).toBe('#F5F0E8');
+    expect(darkTheme.color.background).toBe('#17110D');
   });
 
   it('keeps the filled primary identical in both modes so white text stays readable', () => {
@@ -29,8 +29,8 @@ describe('themes', () => {
   });
 
   it.each([lightTheme, darkTheme])('reads every text colour at 4.5:1 on card and surface ($mode)', (theme) => {
-    const { card, surface, ink, inkSecondary, inkTertiary, danger, proteinText, carbText, fatText, fiberText, positiveText } = theme.color;
-    for (const colour of [ink, inkSecondary, inkTertiary, danger, proteinText, carbText, fatText, fiberText, positiveText]) {
+    const { card, surface, ink, inkSecondary, inkTertiary, accentText, danger, proteinText, carbText, fatText, fiberText, positiveText } = theme.color;
+    for (const colour of [ink, inkSecondary, inkTertiary, accentText, danger, proteinText, carbText, fatText, fiberText, positiveText]) {
       expect(contrast(colour, card)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colour, surface)).toBeGreaterThanOrEqual(4.5);
     }

@@ -6,6 +6,7 @@ import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeabl
 import { router } from 'expo-router';
 import { formatQuantity, type Favorite } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
+import { formatKcal } from '@/lib/format';
 import { MACROS } from '@/lib/macros';
 import { useFavoritesStore } from '@/store/favorites';
 import { useHabitsStore } from '@/store/habits';
@@ -14,6 +15,7 @@ import { Button } from '@/components/Button';
 import { DishArt } from '@/components/DishArt';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FavoriteEditor } from '@/components/FavoriteEditor';
+import { GloupMark } from '@/components/GloupMark';
 import { Icon } from '@/components/Icon';
 import { SheetHeader } from '@/components/SheetHeader';
 
@@ -89,7 +91,7 @@ const FavoriteRow = memo(function FavoriteRow({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
             <Tap
               onPress={() => setOpen((shown) => !shown)}
-              accessibilityLabel={`${favorite.title}, ${favorite.totalKcal} calories. ${open ? 'Masquer' : 'Voir'} le détail`}
+              accessibilityLabel={`${favorite.title}, ${formatKcal(favorite.totalKcal)} calories. ${open ? 'Masquer' : 'Voir'} le détail`}
               accessibilityState={{ expanded: open }}
               accessibilityActions={ROW_ACTIONS}
               onAccessibilityAction={(event) => {
@@ -104,7 +106,7 @@ const FavoriteRow = memo(function FavoriteRow({
                   {favorite.title}
                 </Text>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                  {detail === '' ? `${favorite.totalKcal}\u00a0cal` : `${favorite.totalKcal}\u00a0cal · ${detail}`}
+                  {detail === '' ? `${formatKcal(favorite.totalKcal)}\u00a0cal` : `${formatKcal(favorite.totalKcal)}\u00a0cal · ${detail}`}
                 </Text>
               </View>
               <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
@@ -134,7 +136,7 @@ const FavoriteRow = memo(function FavoriteRow({
                         <Text numberOfLines={1} style={[theme.text.caption, { flex: 1, color: theme.color.inkSecondary }]}>
                           {line.name}
                         </Text>
-                        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{line.kcal}</Text>
+                        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{`${formatKcal(line.kcal)}\u00a0cal`}</Text>
                       </View>
                     ))}
                 </View>
@@ -230,7 +232,7 @@ export default function FavoritesScreen() {
 
           {favorites.length === 0 ? (
             <View style={{ alignItems: 'center', paddingTop: theme.space.xxl, paddingHorizontal: theme.space.xl, gap: theme.space.sm }}>
-              <Icon name="star" size={40} color={theme.color.inkSecondary} />
+              <GloupMark size={64} enter />
               <Text style={[theme.text.heading, { textAlign: 'center', color: theme.color.ink }]}>Pas encore de favori</Text>
               <Text style={[theme.text.body, { textAlign: 'center', color: theme.color.inkSecondary }]}>
                 Touche l&apos;étoile d&apos;un repas ou d&apos;un aliment pour le garder ici.

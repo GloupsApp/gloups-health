@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useFonts, Baloo2_700Bold, Baloo2_800ExtraBold } from '@expo-google-fonts/baloo-2';
 import { router, Stack, type Href } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
@@ -31,10 +32,13 @@ const DETAIL_SHEET = { presentation: 'modal' as const };
 export default function RootLayout() {
   const theme = useTheme();
   useTelemetry();
+  const [fontsLoaded, fontError] = useFonts({ Baloo2_700Bold, Baloo2_800ExtraBold });
+  // A font that fails to load falls back to the system font rather than holding the splash.
+  const ready = fontsLoaded || fontError !== null;
 
   useEffect(() => {
-    void SplashScreen.hideAsync();
-  }, []);
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
   // Waits for the session itself: RevenueCat is configured under the server's id.
   useEffect(() => {
@@ -43,6 +47,7 @@ export default function RootLayout() {
 
   // A tapped reminder opens where it points, whether it woke the app or found it running.
   useEffect(() => {
+    if (!ready) return;
     let mounted = true;
     const open = (response: Notifications.NotificationResponse | null) => {
       const href = response?.notification.request.content.data?.href;
@@ -56,12 +61,14 @@ export default function RootLayout() {
       mounted = false;
       subscription.remove();
     };
-  }, []);
+  }, [ready]);
 
   // The root view shows behind every transition; in dark mode it must not flash light.
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(theme.color.background);
   }, [theme]);
+
+  if (!ready) return null;
 
   return (
     <SafeAreaProvider>
@@ -99,6 +106,7 @@ export default function RootLayout() {
         <Stack.Screen name="nutrient/[key]" options={DETAIL_SHEET} />
         <Stack.Screen name="activity" options={DETAIL_SHEET} />
         <Stack.Screen name="consent" options={{ animation: 'fade' }} />
+        <Stack.Screen name="weight" options={DETAIL_SHEET} />
         <Stack.Screen name="onboarding/index" options={{ animation: 'fade' }} />
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       </Stack>

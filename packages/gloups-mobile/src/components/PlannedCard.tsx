@@ -34,8 +34,8 @@ export function PlannedCard({
       dim={false}
       accessibilityLabel={
         usual
-          ? `Ajouter ${meal.mealType === 'snack' ? 'ta collation habituelle' : `ton ${formatMealType(meal.mealType).toLowerCase()} habituel`}, ${meal.title}`
-          : `${formatMealType(meal.mealType)} ${meal.mealType === 'snack' ? 'prévue' : 'prévu'}, ${meal.title}`
+          ? `Ajouter ${meal.mealType === 'snack' ? 'ta collation habituelle' : `ton ${formatMealType(meal.mealType).toLowerCase()} habituel`}, ${meal.title}, ${formatKcal(meal.totalKcal)} calories`
+          : `${formatMealType(meal.mealType)} ${meal.mealType === 'snack' ? 'prévue' : 'prévu'}, ${meal.title}, ${formatKcal(meal.totalKcal)} calories`
       }
       style={{
         minHeight: 64,

@@ -72,7 +72,7 @@ export function PlannedSheet({
                   accessibilityLabel={`${macro.label}, ${Math.round(meal[`${macro.key}G`])} grammes`}
                   style={{ flex: 1, alignItems: 'center' }}
                 >
-                  <Text style={[theme.text.figure, { fontSize: 17, lineHeight: 22, color: theme.color[`${macro.key}Text`] }]}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { fontSize: 17, lineHeight: 22, color: theme.color[`${macro.key}Text`] }]}>
                     {`${Math.round(meal[`${macro.key}G`])}\u00a0g`}
                   </Text>
                   <Text maxFontSizeMultiplier={1.3} style={[theme.text.caption, { fontSize: 12, color: theme.color.inkSecondary }]}>

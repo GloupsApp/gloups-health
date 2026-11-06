@@ -103,7 +103,7 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
           )}
         </Svg>
         <View accessible accessibilityLabel={done ? `${what}, c'est prêt` : `${what}, reste ${clock(left)}`} style={{ flex: 1 }}>
-          <Text style={[theme.text.figure, { color: done ? theme.color.positiveText : theme.color.ink, fontVariant: ['tabular-nums'] }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { color: done ? theme.color.positiveText : theme.color.ink, fontVariant: ['tabular-nums'] }]}>
             {done ? "C'est prêt" : clock(left)}
           </Text>
           <Text numberOfLines={1} style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: theme.color.inkSecondary }]}>

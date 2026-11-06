@@ -210,7 +210,7 @@ export function ProductVerdict({ product }: { product: Product }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.lg, backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', padding: theme.space.lg }}>
             <ScoreRing score={product.score} size={68} stroke={7} fontSize={26} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[theme.text.heading, { color: bandText(product.score.band, theme) }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.heading, { color: bandText(product.score.band, theme) }]}>
                 {bandLabel(product.score.band)}
               </Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>

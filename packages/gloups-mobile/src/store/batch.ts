@@ -158,7 +158,11 @@ export const useBatchStore = create<BatchState>((set, get) => ({
       const current = body.batch === null ? null : parse(batchSchema, body.batch);
       // Another session's ticks mean nothing for this one.
       set((state) =>
-        state.current?.id === current?.id ? { current } : { current, checked: [], timers: {}, shopped: false },
+        JSON.stringify(state.current) === JSON.stringify(current)
+          ? state
+          : state.current?.id === current?.id
+            ? { current }
+            : { current, checked: [], timers: {}, shopped: false },
       );
     } catch {
       // The card simply stays as it was.

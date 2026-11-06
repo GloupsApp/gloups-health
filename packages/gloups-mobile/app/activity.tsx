@@ -57,7 +57,7 @@ function Line({
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
         <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{label}</Text>
         <Text style={[theme.text.body, { color: sign === undefined ? theme.color.ink : theme.color.inkSecondary }]}>
-          {`${sign ?? ''}${value}`}
+          {`${sign ?? ''}${value}\u00a0cal`}
         </Text>
       </View>
       {detail !== undefined && (
@@ -269,8 +269,11 @@ export default function ActivityScreen() {
             accessibilityLabel={`Égal ton objectif du jour\u00a0: ${formatKcal(objective)} calories`}
             style={[linkRow, { alignItems: 'baseline' }]}
           >
-            <Text style={[theme.text.bodyStrong, { flex: 1, ...theme.font.displayHeavy, color: theme.color.ink }]}>= Ton objectif du jour</Text>
-            <Text style={[theme.text.figure, { color: theme.color.ink }]}>{formatKcal(objective)}</Text>
+            <Text style={[theme.text.bodyStrong, { flex: 1, fontWeight: '700', color: theme.color.ink }]}>= Ton objectif du jour</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.body, { flexShrink: 1, color: theme.color.inkSecondary }]}>
+              <Text style={[theme.text.figure, { color: theme.color.ink }]}>{formatKcal(objective)}</Text>
+              {'\u00a0cal'}
+            </Text>
           </View>
         </View>
 
@@ -280,7 +283,7 @@ export default function ActivityScreen() {
               {bonus > 0 ? (
                 <>
                   {'Ton objectif du jour monte\u00a0: '}
-                  <Text style={{ color: theme.color.positiveText }}>{`+ ${formatKcal(bonus)} à manger`}</Text>
+                  <Text style={{ color: theme.color.positiveText }}>{`+ ${formatKcal(bonus)}\u00a0cal à manger`}</Text>
                   {'.'}
                 </>
               ) : until > 0 ? (
@@ -297,7 +300,7 @@ export default function ActivityScreen() {
             </Text>
             <Road done={done} usual={usual} />
             <Text style={[theme.text.caption, { marginTop: -4, color: theme.color.inkSecondary }]}>
-              {`${formatKcal(done)}\u00a0cal bougées sur ${formatKcal(usual)} d'habitude`}
+              {`${formatKcal(done)}\u00a0cal bougées sur ${formatKcal(usual)}\u00a0cal d'habitude`}
             </Text>
           </View>
         ) : (
@@ -312,7 +315,7 @@ export default function ActivityScreen() {
           <View style={[card, { padding: theme.space.lg, gap: 10 }]}>
             <View accessible accessibilityLabel={`Ta moyenne bougée\u00a0: ${formatKcal(usual)} calories par jour`}>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Ta moyenne bougée</Text>
-              <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.body, { color: theme.color.inkSecondary }]}>
                 <Text style={[theme.text.figure, { color: theme.color.ink }]}>{formatKcal(usual)}</Text>
                 {'\u00a0cal par jour'}
               </Text>
@@ -363,7 +366,7 @@ export default function ActivityScreen() {
               )}
               {fromWatch && (
                 <Text style={paragraph}>
-                  {`Au-delà de ta journée habituelle, chaque 100\u00a0cal bougées t'en donnent ${formatKcal(100 * WATCH_CREDIT)} à manger\u00a0: les montres surestiment souvent l'effort.`}
+                  {`Au-delà de ta journée habituelle, chaque 100\u00a0cal bougées t'en donnent ${formatKcal(100 * WATCH_CREDIT)}\u00a0cal à manger\u00a0: les montres surestiment souvent l'effort.`}
                 </Text>
               )}
             </View>

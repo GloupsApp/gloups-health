@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { AISLES, aisleFor, type Aisle, type ShoppingItem } from '@gloups/contracts';
 import { mergeLines, type ShoppingLine } from '@/lib/shopping-merge';
 import { useMeStore } from '@/store/me';
+import { GloupMark } from '@/components/GloupMark';
 import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
 import { Glass } from '@/components/Glass';
@@ -318,9 +319,12 @@ export default function CoursesScreen() {
           ))}
 
           {items.length === 0 && (
-            <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-              Les ingrédients de tes repas prévus arrivent ici.
-            </Text>
+            <View style={{ alignItems: 'center', gap: theme.space.sm, paddingHorizontal: theme.space.xl }}>
+              <GloupMark size={64} enter />
+              <Text style={[theme.text.body, { textAlign: 'center', color: theme.color.inkSecondary }]}>
+                Les ingrédients de tes repas prévus arrivent ici.
+              </Text>
+            </View>
           )}
 
           <View style={{ gap: theme.space.sm }}>

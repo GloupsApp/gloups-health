@@ -106,7 +106,7 @@ const RecipeRow = memo(function RecipeRow({
                 accessibilityLabel={`${macro.label}, ${Math.round(recipe[`${macro.key}G`])} grammes`}
                 style={{ flex: 1, alignItems: 'center' }}
               >
-                <Text style={[theme.text.figure, { fontSize: 15, lineHeight: 20, color: theme.color[`${macro.key}Text`] }]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { fontSize: 15, lineHeight: 20, color: theme.color[`${macro.key}Text`] }]}>
                   {`${Math.round(recipe[`${macro.key}G`])}\u00a0g`}
                 </Text>
                 <Text maxFontSizeMultiplier={1.3} style={[theme.text.caption, { fontSize: 12, color: theme.color.inkSecondary }]}>

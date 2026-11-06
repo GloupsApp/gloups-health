@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTheme } from '@/theme/useTheme';
 import { useMealSearchStore, groupByDay, type DayGroup } from '@/store/history';
 import { MealCard, ROW_INSET } from '@/components/MealCard';
+import { GloupMark } from '@/components/GloupMark';
 import { Icon } from '@/components/Icon';
 import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
@@ -74,7 +75,7 @@ export default function HistoryScreen() {
           ) : (
             <Tap
               onPress={() => router.push({ pathname: '/day/[date]', params: { date: item.date } })}
-              accessibilityLabel={`${item.label}, ${formatKcal(item.totalKcal)} calories${objectives[item.date] === undefined ? '' : ` sur ${formatKcal(objectives[item.date])}`}`}
+              accessibilityLabel={`${item.label}, ${formatKcal(item.totalKcal)} calories${objectives[item.date] === undefined ? '' : ` sur ${formatKcal(objectives[item.date])} calories`}`}
               accessibilityHint="Ouvre cette journée"
               style={{ minHeight: 44, paddingLeft: theme.space.lg, paddingRight: theme.space.sm, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}
             >
@@ -171,8 +172,8 @@ export default function HistoryScreen() {
         </View>
       ) : groups.length === 0 && products.length === 0 ? (
         <View style={{ paddingHorizontal: theme.space.xxl, paddingTop: 40, gap: theme.space.xs, alignItems: 'center' }}>
-          <Icon name="search" size={34} color={theme.color.inkSecondary} />
-          <Text style={{ marginTop: theme.space.sm, ...theme.font.displayHeavy, fontSize: 20, lineHeight: 25, textAlign: 'center', color: theme.color.ink }}>
+          <GloupMark size={56} />
+          <Text style={[theme.text.heading, { marginTop: theme.space.sm, textAlign: 'center', color: theme.color.ink }]}>
             {query === '' ? 'Rien encore' : 'Rien de trouvé'}
           </Text>
           <Text style={[theme.text.body, { fontSize: 15, lineHeight: 20, textAlign: 'center', color: theme.color.inkSecondary }]}>

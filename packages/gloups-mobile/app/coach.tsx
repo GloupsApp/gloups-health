@@ -12,8 +12,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Sparkle } from '@/components/Sparkle';
+import { GloupMark } from '@/components/GloupMark';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSheetTop } from '@/lib/sheet';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -22,7 +21,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/components/Button';
 import { DishArt } from '@/components/DishArt';
-import { Eyebrow } from '@/components/Eyebrow';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { useMeStore } from '@/store/me';
@@ -31,27 +29,13 @@ import { useCoachStore, suggestionsFor, type CoachMeal, type CoachMessage, type 
 import { useDayStore, todayKey } from '@/store/day';
 import { useProgressStore } from '@/store/progress';
 import { CoachCompass } from '@/components/CoachCompass';
-import { formatTime } from '@/lib/format';
+import { formatKcal, formatTime } from '@/lib/format';
 
 const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
 /** A pause this long in the thread gets its time written above the next message. */
 const STAMP_GAP_MS = 60 * 60_000;
 const BUBBLE_RADIUS = 20;
-
-/** The coach's face: an M on the tint, the way a contact without a photo shows. */
-function Monogram({ size }: { size: number }) {
-  const theme = useTheme();
-  return (
-    <LinearGradient
-      colors={[theme.color.accent, theme.color.primaryFill]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <Text style={{ ...theme.font.rounded, fontSize: size * 0.46, color: theme.color.onPrimary }}>M</Text>
-    </LinearGradient>
-  );
-}
+const NO_CHIPS: Suggestion[] = [];
 
 /** A meal the coach touched, opened from the thread, and an addition taken back where it was made. */
 function MealCard({ meal, onUndo }: { meal: CoachMeal; onUndo: (mealId: string) => void }) {
@@ -111,13 +95,13 @@ function PlateCard({ plate, noted, onNote }: { plate: CoachPlate; noted: boolean
     <View style={{ backgroundColor: theme.color.card, borderRadius: BUBBLE_RADIUS, overflow: 'hidden' }}>
       <View
         accessible
-        accessibilityLabel={`${plate.title}, ${plate.totalKcal}\u00a0cal, ${plate.proteinG}\u00a0g de protéines`}
+        accessibilityLabel={`${plate.title}, ${formatKcal(plate.totalKcal)} calories, ${plate.proteinG} grammes de protéines`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}
       >
         <DishArt title={plate.title} size={48} radius={12} />
         <View style={{ flex: 1 }}>
           <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{plate.title}</Text>
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{`${plate.totalKcal}\u00a0cal · ${plate.proteinG}\u00a0g prot.`}</Text>
+          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{`${formatKcal(plate.totalKcal)}\u00a0cal · ${plate.proteinG}\u00a0g prot.`}</Text>
         </View>
       </View>
       {plate.items.map((item, index) => (
@@ -196,9 +180,7 @@ function Thinking({ step }: { step: string | null }) {
         paddingVertical: 8,
       }}
     >
-      <View style={{ width: 26, height: 26, borderRadius: 999, backgroundColor: theme.color.primaryFill, alignItems: 'center', justifyContent: 'center' }}>
-        <Sparkle size={16} color={theme.color.onPrimary} rest={900} />
-      </View>
+      <GloupMark size={26} />
       {/* Keyed on the words, so each new step fades in rather than snapping. */}
       <Animated.Text
         key={label}
@@ -295,18 +277,21 @@ const Bubble = memo(function Bubble({
         <Text style={[theme.text.caption, { fontSize: 12, textAlign: 'center', color: theme.color.inkSecondary, marginTop: 4 }]}>{stamp}</Text>
       )}
       <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: mine ? '78%' : '84%', gap: 6 }}>
-        <View
-          accessible
-          accessibilityLabel={`${mine ? 'Toi' : 'Ton coach'}\u00a0: ${message.content}`}
-          style={{
-            alignSelf: mine ? 'flex-end' : 'flex-start',
-            backgroundColor: mine ? theme.color.primaryFill : theme.color.card,
-            borderRadius: BUBBLE_RADIUS,
-            paddingHorizontal: 14,
-            paddingVertical: 9,
-          }}
-        >
-          <Text style={[theme.text.body, { color: mine ? theme.color.onPrimary : theme.color.ink }]}>{message.content}</Text>
+        <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+          {!mine && <GloupMark size={26} />}
+          <View
+            accessible
+            accessibilityLabel={`${mine ? 'Toi' : 'Ton coach'}\u00a0: ${message.content}`}
+            style={{
+              flexShrink: 1,
+              backgroundColor: mine ? theme.color.primaryFill : theme.color.card,
+              borderRadius: BUBBLE_RADIUS,
+              paddingHorizontal: 14,
+              paddingVertical: 9,
+            }}
+          >
+            <Text style={[theme.text.body, { color: mine ? theme.color.onPrimary : theme.color.ink }]}>{message.content}</Text>
+          </View>
         </View>
 
         {plate !== undefined && plate !== null && message.id !== undefined && (
@@ -321,6 +306,38 @@ const Bubble = memo(function Bubble({
   );
 });
 
+/** Next questions, one tap each, in a row above the field. */
+const Chips = memo(function Chips({
+  chips,
+  onPick,
+}: {
+  chips: Suggestion[];
+  onPick: (chip: Suggestion) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ marginHorizontal: -12 }}
+      contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4, gap: 6 }}
+    >
+      {chips.map((chip) => (
+        <Tap
+          key={chip.label}
+          onPress={() => onPick(chip)}
+          accessibilityHint={chip.draft !== undefined ? 'Commence la phrase dans le champ' : 'Envoie la question au coach'}
+          style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 13, borderRadius: theme.radius.pill, backgroundColor: theme.color.card }}
+          hitSlop={4}
+        >
+          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{chip.label}</Text>
+        </Tap>
+      ))}
+    </ScrollView>
+  );
+});
+
 /**
  * Keeps its own letters, so typing redraws this bar and not the thread. A
  * chip that starts a sentence hands its words in through seed.
@@ -328,10 +345,14 @@ const Bubble = memo(function Bubble({
 const Composer = memo(function Composer({
   busy,
   seed,
+  chips,
+  onPick,
   onSend,
 }: {
   busy: boolean;
   seed: { text: string; at: number } | null;
+  chips: Suggestion[];
+  onPick: (chip: Suggestion) => void;
   onSend: (text: string) => void;
 }) {
   const theme = useTheme();
@@ -374,6 +395,7 @@ const Composer = memo(function Composer({
         lift,
       ]}
     >
+      {chips.length > 0 && <Chips chips={chips} onPick={onPick} />}
       <View
         style={{
           backgroundColor: theme.color.card,
@@ -428,38 +450,13 @@ const Composer = memo(function Composer({
           </Svg>
         </Tap>
       </View>
-      {remaining !== null && Number.isFinite(remaining) && (
+      {/* The full count lives in the menu; the field only warns when it runs low. */}
+      {remaining !== null && remaining <= 2 && (
         <Text style={[theme.text.caption, { fontSize: 12, textAlign: 'center', color: theme.color.inkSecondary }]}>
-          {`${remaining} ${remaining === 1 ? 'demande restante' : 'demandes restantes'} cette semaine`}
+          {`${remaining} ${remaining > 1 ? 'demandes restantes' : 'demande restante'} cette semaine`}
         </Text>
       )}
     </Animated.View>
-  );
-});
-
-/** Next questions under the last answer, one tap each. */
-const Chips = memo(function Chips({
-  chips,
-  onPick,
-}: {
-  chips: Suggestion[];
-  onPick: (chip: Suggestion) => void;
-}) {
-  const theme = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      {chips.map((chip) => (
-        <Tap
-          key={chip.label}
-          onPress={() => onPick(chip)}
-          accessibilityHint={chip.draft !== undefined ? 'Commence la phrase dans le champ' : 'Envoie la question au coach'}
-          style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 13, borderRadius: theme.radius.pill, backgroundColor: theme.color.card }}
-          hitSlop={4}
-        >
-          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{chip.label}</Text>
-        </Tap>
-      ))}
-    </View>
   );
 });
 
@@ -488,7 +485,7 @@ export default function CoachScreen() {
     const remaining = useCoachStore.getState().remaining;
     Alert.alert(
       'Ton coach',
-      remaining !== null && Number.isFinite(remaining) ? `${remaining} ${remaining === 1 ? 'demande restante' : 'demandes restantes'} cette semaine.` : undefined,
+      remaining !== null && Number.isFinite(remaining) ? `${remaining} ${remaining > 1 ? 'demandes restantes' : 'demande restante'} cette semaine.` : undefined,
       [
         { text: 'Fermer', style: 'cancel' },
         ...(useCoachStore.getState().messages.length > 0
@@ -601,6 +598,11 @@ export default function CoachScreen() {
     const asked = new Set(messages.filter((message) => message.role === 'user').map((message) => message.content.trim()));
     return chips.filter((chip) => !asked.has(chip.label)).slice(0, 2);
   }, [chips, messages]);
+  const empty = messages.length === 0;
+  const shownChips = useMemo(() => {
+    if (empty) return status !== 'loading' && status !== 'error' ? chips : NO_CHIPS;
+    return status === 'ready' || status === 'idle' ? followUps : NO_CHIPS;
+  }, [empty, status, chips, followUps]);
   const stamps = useMemo(() => {
     const now = new Date();
     return messages.map((message, index) =>
@@ -610,7 +612,6 @@ export default function CoachScreen() {
     );
   }, [messages]);
 
-  const empty = messages.length === 0;
   const glassButton = { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' } as const;
 
   return (
@@ -621,34 +622,22 @@ export default function CoachScreen() {
             <Icon name="close" size={17} weight="bold" color={theme.color.ink} />
           </Glass>
         </Tap>
-        <View style={{ flex: 1, alignItems: 'center', gap: 1 }}>
-          {!empty && (
-            <>
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Monogram size={30} />
-              </View>
-              <Text accessibilityRole="header" style={[theme.text.caption, { fontSize: 12, ...theme.font.bodyHeavy, color: theme.color.ink }]}>
-                Ton coach
-              </Text>
-            </>
-          )}
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <GloupMark size={30} enter />
+          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.heading, { flexShrink: 1, color: theme.color.ink }]}>
+            Ton coach
+          </Text>
         </View>
-        {empty ? (
-          <View style={{ width: 44 }} />
-        ) : (
-          <Tap onPress={openMenu} accessibilityLabel="Plus d'options">
-            <Glass interactive style={glassButton}>
-              <Icon name="more" size={19} weight="bold" color={theme.color.ink} />
-            </Glass>
-          </Tap>
-        )}
+        <Tap onPress={openMenu} accessibilityLabel="Plus d'options">
+          <Glass interactive style={glassButton}>
+            <Icon name="more" size={19} weight="bold" color={theme.color.ink} />
+          </Glass>
+        </Tap>
       </View>
 
-      {!empty && (
-        <View style={{ marginHorizontal: theme.space.screen, marginBottom: theme.space.xs }}>
-          <CoachCompass progress={progress} lever={lever} today={todayKey()} onAsk={askFromCompass} />
-        </View>
-      )}
+      <View style={{ marginHorizontal: theme.space.screen, marginBottom: theme.space.xs }}>
+        <CoachCompass progress={progress} lever={lever} today={todayKey()} onAsk={askFromCompass} />
+      </View>
 
       <ScrollView
         ref={scroll}
@@ -659,51 +648,15 @@ export default function CoachScreen() {
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
       >
-        {empty && (
-          <>
-            <View style={{ alignItems: 'center', gap: 6, paddingHorizontal: theme.space.xl, marginBottom: theme.space.sm }}>
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Monogram size={64} />
-              </View>
-              <Text accessibilityRole="header" style={[theme.text.heading, { color: theme.color.ink }]}>
-                Ton coach
-              </Text>
-              {status !== 'loading' && status !== 'error' && (
-                <Text style={[theme.text.label, { ...theme.font.body, textAlign: 'center', color: theme.color.inkSecondary }]}>
-                  Pose-moi une question, ou dis-moi ce que tu as mangé.
-                </Text>
-              )}
-            </View>
-
-            <CoachCompass progress={progress} lever={lever} today={todayKey()} onAsk={askFromCompass} foldable={false} />
-
-            {status !== 'loading' && status !== 'error' && chips.length > 0 && (
-              <>
-                <Eyebrow style={{ marginTop: theme.space.md, marginHorizontal: theme.space.lg }}>Par exemple</Eyebrow>
-                <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
-                  {chips.map((suggestion, index) => (
-                    <Tap
-                      key={suggestion.label}
-                      onPress={() => pick(suggestion)}
-                      dim={false}
-                      accessibilityHint={suggestion.draft !== undefined ? 'Commence la phrase dans le champ' : 'Envoie la question au coach'}
-                      style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: theme.space.lg, paddingRight: theme.space.lg, paddingVertical: 11, borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth, borderTopColor: theme.color.line }}
-                    >
-                      <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{suggestion.label}</Text>
-                      <Icon name="chevron" color={theme.color.inkTertiary} size={14} weight="bold" />
-                    </Tap>
-                  ))}
-                </View>
-              </>
-            )}
-          </>
+        {empty && status !== 'loading' && status !== 'error' && (
+          <Text style={[theme.text.label, { ...theme.font.body, textAlign: 'center', color: theme.color.inkSecondary, marginTop: theme.space.lg }]}>
+            Pose-moi une question, ou dis-moi ce que tu as mangé.
+          </Text>
         )}
 
         {messages.map((message, index) => (
           <Bubble key={`${message.createdAt}-${index}`} message={message} stamp={stamps[index]} onUndo={takeBack} onNotePlate={notePlate} />
         ))}
-
-        {!empty && (status === 'ready' || status === 'idle') && <Chips chips={followUps} onPick={pick} />}
 
         {status === 'sending' && <Answer />}
 
@@ -738,7 +691,7 @@ export default function CoachScreen() {
         )}
       </ScrollView>
 
-      <Composer busy={status === 'sending'} seed={seed} onSend={send} />
+      <Composer busy={status === 'sending'} seed={seed} chips={shownChips} onPick={pick} onSend={send} />
     </View>
   );
 }

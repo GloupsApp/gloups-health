@@ -81,8 +81,8 @@ export default function NutrientScreen() {
           style={{ marginTop: theme.space.md, backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-            <View>
-              <Text style={[theme.text.figureLarge, { color: theme.color.ink }]}>{`${value} ${unit}`}</Text>
+            <View style={{ flexShrink: 1 }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figureLarge, { color: theme.color.ink }]}>{`${value} ${unit}`}</Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>pour 100&nbsp;g</Text>
             </View>
             <View style={{ backgroundColor: theme.color.surface, borderRadius: theme.radius.pill, paddingHorizontal: 11, paddingVertical: 5 }}>
