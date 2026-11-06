@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
-const EAS = ['bunx', '--bun', 'eas-cli@27.5.0'] as const;
+const EAS = ['bunx', 'eas-cli@27.5.0'] as const;
 const FORWARD_PORT = 3180;
 const SSH_HOST = process.env['GLOUPS_SSH_HOST'] ?? 'srv1';
 const exec = promisify(execFile);
