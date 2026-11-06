@@ -24161,6 +24161,263 @@
         }
       }
     },
+    "/api/telemetry/mobile": {
+      "post": {
+        "tags": [
+          "telemetry"
+        ],
+        "operationId": "telemetry.mobile",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accepted": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "accepted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "enum": [
+                        400
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "Bad Request"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "statusCode",
+                    "message",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "enum": [
+                        413
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "statusCode",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "enum": [
+                        415
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "statusCode",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "enum": [
+                        429
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "statusCode",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "screen",
+                            "http",
+                            "startup",
+                            "js_error",
+                            "queue_dropped"
+                          ]
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "activity",
+                            "batch",
+                            "camera",
+                            "coach",
+                            "courses",
+                            "day",
+                            "history",
+                            "home",
+                            "log",
+                            "macro",
+                            "manual",
+                            "meal",
+                            "nutrient",
+                            "onboarding",
+                            "paywall",
+                            "photo",
+                            "product",
+                            "products",
+                            "scanner",
+                            "session",
+                            "settings",
+                            "week",
+                            "welcome",
+                            "api",
+                            "app_start",
+                            "queue",
+                            "render_js",
+                            "unhandled_js",
+                            "unknown"
+                          ]
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "success",
+                            "error",
+                            "dropped",
+                            "http_2xx",
+                            "http_3xx",
+                            "http_4xx",
+                            "http_5xx",
+                            "network_error"
+                          ]
+                        },
+                        "platform": {
+                          "type": "string",
+                          "enum": [
+                            "ios",
+                            "android"
+                          ]
+                        },
+                        "release": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._+-]{1,64}$"
+                        },
+                        "timestamp": {},
+                        "durationMs": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 300000
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10000
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "operation",
+                        "outcome",
+                        "platform",
+                        "release",
+                        "timestamp"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 20
+                  }
+                },
+                "required": [
+                  "events"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/planned": {
       "get": {
         "tags": [
@@ -30509,6 +30766,9 @@
     },
     {
       "name": "meals"
+    },
+    {
+      "name": "telemetry"
     },
     {
       "name": "planned"
