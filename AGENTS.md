@@ -1,6 +1,6 @@
 # Gloups
 
-Gloups is a private Bun and TypeScript monorepo. Nx projects live directly under
+Gloups is a public Bun and TypeScript monorepo. Nx projects live directly under
 `packages/`. Work from the repository root unless a command names another
 directory.
 
