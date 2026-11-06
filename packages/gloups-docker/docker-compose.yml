@@ -1,65 +1,64 @@
-# The API as it is deployed: one image, migrated before it starts. Infrastructure
-# finds its logs by this project name, and reaches its collector and metrics over
-# the host's loopback, which is why the API shares the host network.
+# The API as it is deployed. `scripts/deploy.sh` copies this file to the API
+# guest, where the infrastructure finds it by this project name. The API shares
+# the host network to reach the guest's collector, and so the guest's forwards
+# reach its loopback ports.
 #
-#   make -C packages/gloups-docker api-build
-#   make -C packages/gloups-docker api-up
+#   make -C packages/gloups-docker prod-build
+#   make -C packages/gloups-docker prod-up
 
 name: gloups-api
 
-x-api: &api
-  image: ${API_IMAGE:-gloups-api:local}
-  network_mode: host
-  read_only: true
-  cap_drop: [ALL]
-  security_opt: ["no-new-privileges:true"]
-  tmpfs: [/tmp]
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
 
 services:
-  db:
-    image: postgres:18.6-bookworm
-    ports:
-      - "127.0.0.1:25445:5432"
+  postgres:
+    image: postgres:18.6-bookworm@sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8
+    restart: unless-stopped
     environment:
       POSTGRES_USER: gloups
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_DB: gloups
-    volumes:
-      - db-data:/var/lib/postgresql
+    ports: ["127.0.0.1:25445:5432"]
+    volumes: [postgres:/var/lib/postgresql]
     healthcheck:
-      test: pg_isready -U gloups -h localhost -d gloups
+      test: [CMD-SHELL, "pg_isready -U gloups -d gloups"]
       interval: 5s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-
-  migrate:
-    <<: *api
-    command: ["bun", "src/db/migrate.ts"]
-    environment:
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: "no"
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+    logging: *logging
 
   api:
-    <<: *api
+    image: ${API_IMAGE:?Set API_IMAGE to an immutable release tag}
+    network_mode: host
     environment:
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      DATABASE_URL: postgresql://gloups:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@127.0.0.1:25445/gloups
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
-      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      REVENUECAT_WEBHOOK_SECRET: ${REVENUECAT_WEBHOOK_SECRET:-}
+      # Set it empty to send nothing.
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT-http://127.0.0.1:4318/v1/traces}
       OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
       METRICS_PORT: "9464"
-    volumes:
-      - api-data:/data
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-    mem_limit: 768m
+      DISABLE_DB_MIGRATIONS: ${DISABLE_DB_MIGRATIONS:-false}
+    volumes: [api-data:/data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    init: true
+    mem_limit: 768m
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
 
 volumes:
-  db-data:
+  postgres:
   api-data:

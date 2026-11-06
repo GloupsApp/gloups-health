@@ -50,10 +50,28 @@ Docker. `telemetry-down` stops the stack, and `telemetry-reset` deletes its data
 
 ```sh
 cp packages/gloups-docker/.env.example packages/gloups-docker/.env
-make -C packages/gloups-docker api-build
-make -C packages/gloups-docker api-up
+make -C packages/gloups-docker prod-build
+make -C packages/gloups-docker prod-up
 ```
 
-The API answers on port 4345, after a one-off `migrate` container has run. Set
-`PLATFORM` and `TAG` to build for another target, and `API_IMAGE` to run a
-published image.
+The API answers on port 4345. The entrypoint applies migrations before the API
+starts; set `DISABLE_DB_MIGRATIONS=true` to skip them. Set `PLATFORM` and `TAG` to
+build for another target.
+
+## Deploy the API
+
+This repository owns the image, the Compose file, and the release. `gloups/infra`
+owns the guest: it creates the VM, its Docker daemon, and the agents that collect
+telemetry. Create root-only `/etc/gloups-api/secrets.env` in the guest from
+[`.env.example`](.env.example), without `API_IMAGE`, then run this from a clean
+checkout:
+
+```sh
+bun run api:deploy
+```
+
+The release builds an immutable image, sends it over SSH, and copies
+`docker-compose.yml` to `/etc/gloups-api/compose.yaml`. It then backs up
+PostgreSQL, starts the new image, and records it in `release.env`. If the new
+image fails its health check, the previous one comes back. The guest needs no
+registry token or checkout.
