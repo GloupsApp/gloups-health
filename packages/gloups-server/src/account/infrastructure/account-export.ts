@@ -28,6 +28,8 @@ function readExport(db: Database, userId: string) {
           .select({
             createdAt: user.createdAt,
             tier: user.tier,
+            healthConsentVersion: user.healthConsentVersion,
+            healthConsentAt: user.healthConsentAt,
             kitchen: kitchenColumns,
             profile: {
               sex: profile.sex,
@@ -143,7 +145,12 @@ function readExport(db: Database, userId: string) {
 
         return {
           exportedAt: new Date(),
-          account: { createdAt: account.createdAt, tier: capitals(account.tier) },
+          account: {
+            createdAt: account.createdAt,
+            tier: capitals(account.tier),
+            healthConsentVersion: account.healthConsentVersion,
+            healthConsentAt: account.healthConsentAt,
+          },
           profile: account.profile && {
             ...account.profile,
             sex: capitals(account.profile.sex),

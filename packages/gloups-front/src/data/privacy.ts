@@ -12,8 +12,8 @@ export const privacy = {
   sections: [
     {
       before: [
-        "This policy explains how Gloups handles your information when you use the Gloups mobile app and the website at gloups.app. Gloups is published by an individual based in France, who is the data controller.",
-        "Gloups has no accounts, emails, or passwords. Your phone is identified by a random number created the first time you open the app. The app asks for your explicit consent to health data processing before you set it up.",
+        "This policy explains how Gloups handles your information when you use the Gloups mobile app and the website at gloups.app. Gloups is published by Maxime Bourmaud, a sole trader (entrepreneur individuel) registered in France under SIREN 991 631 607 and based in La Garnache, who is the data controller.",
+        "Gloups has no accounts, emails, or passwords. Your phone is identified by a random number created the first time you open the app. The app asks for your explicit consent to health data processing before you set it up, and we record the date and version of that consent so we can show it was given.",
       ],
       id: "who",
       title: "Who we are",
@@ -129,16 +129,16 @@ export const privacy = {
         head: ["Provider", "What it does", "What it receives", "Location"],
         rows: [
           [
-            "OpenCode",
+            "OpenCode Go",
             "Routes requests to the AI model",
             "The AI inputs described in section 6",
             "United States",
           ],
           [
-            "DeepSeek V4.1 Flash, through OpenCode",
+            "DeepSeek V4.1 Flash, through OpenCode Go",
             "The AI model behind meal estimates and the coach",
             "The AI inputs described in section 6",
-            "May be outside the EU and the United States",
+            "OpenCode's Global region, which can be outside the EU and the United States",
           ],
           [
             "Cloudflare",
@@ -164,7 +164,7 @@ export const privacy = {
     },
     {
       after: [
-        "OpenCode's published terms list this model with no training on your data and zero retention, under an agreement it renews monthly. These are the provider's commitments. If the provider or its terms change, we'll update this page.",
+        "We currently use DeepSeek V4.1 Flash through OpenCode Go. OpenCode's documentation lists this model as not used for training, with 0 days of retention, under a zero-retention agreement it renews monthly. These are the provider's commitments. This choice may change, and if the provider or its terms change, we'll update this page.",
         "Your nutritional data comes from ANSES-CIQUAL and Open Food Facts, which are public databases. Our server queries them directly, so nothing personal is sent to them.",
         "AI can be wrong. Check estimates before you rely on them. Gloups and its coach don't give medical advice and don't replace a health professional. If you have an eating disorder, are pregnant, or have a medical condition or treatment, talk to a professional.",
       ],
@@ -215,6 +215,7 @@ export const privacy = {
         head: ["Information", "Kept for"],
         rows: [
           ["Profile, logs, and conversations", "Until you erase them"],
+          ["Record of your consent", "Until you erase your data"],
           ["Meal photos", "Until you delete the meal"],
           ["Backups", "Up to 90 days, then erased"],
           [

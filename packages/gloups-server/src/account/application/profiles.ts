@@ -13,7 +13,7 @@ import {
 } from '../domain/profile';
 import { startOfDay } from '../domain/quota';
 import { AccountFiles } from './account-files';
-import { ProfileStore } from './profile-store';
+import { ProfileStore, type HealthConsent } from './profile-store';
 
 const DAY_MS = 86_400_000;
 
@@ -29,6 +29,9 @@ export class Profiles extends Context.Service<
     tier(userId: UserId): Effect.Effect<'free' | 'paid', AccountGone>;
     kitchen(userId: UserId): Effect.Effect<Kitchen>;
     saveKitchen(userId: UserId, kitchen: Kitchen): Effect.Effect<Kitchen, AccountGone>;
+    healthConsent(userId: UserId): Effect.Effect<HealthConsent | null>;
+    /** Dated here rather than by the phone, so the record doesn't depend on its clock. */
+    saveHealthConsent(userId: UserId, version: number): Effect.Effect<HealthConsent, AccountGone>;
     /**
      * Everything, at once. Files first, so a failure there still leaves a
      * person whose deletion can be asked for again.
@@ -92,11 +95,22 @@ export class Profiles extends Context.Service<
         return tidy;
       });
 
+      const healthConsent = Effect.fn('Profiles.healthConsent')(function* (userId: UserId) {
+        return yield* store.healthConsent(userId);
+      });
+
+      const saveHealthConsent = Effect.fn('Profiles.saveHealthConsent')(function* (userId: UserId, version: number) {
+        const consent = { version, givenAt: new Date(yield* Clock.currentTimeMillis) };
+        const saved = yield* store.saveHealthConsent(userId, consent);
+        if (!saved) return yield* new AccountGone();
+        return consent;
+      });
+
       const forget = Effect.fn('Profiles.forget')(function* (userId: UserId) {
         yield* files.removeAll(userId).pipe(Effect.andThen(store.remove(userId)), Effect.uninterruptible);
       });
 
-      return Profiles.of({ save, get, tier, kitchen, saveKitchen, forget });
+      return Profiles.of({ save, get, tier, kitchen, saveKitchen, healthConsent, saveHealthConsent, forget });
     }),
   );
 }

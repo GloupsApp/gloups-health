@@ -23,6 +23,27 @@ describe('profile and billing', () => {
     rateKgPerWeek: 0.5,
   };
 
+  it('records health consent, dated by the server', async () => {
+    const auth = { Authorization: `Bearer ${accessToken}` };
+    expect((await request(app.url).get('/me').set(auth)).body.healthConsent).toBeNull();
+
+    const before = Date.now();
+    const saved = await request(app.url).put('/me/health-consent').set(auth).send({ version: 1 });
+    expect(saved.status).toBe(200);
+    expect(saved.body.version).toBe(1);
+    expect(new Date(saved.body.givenAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
+
+    expect((await request(app.url).get('/me').set(auth)).body.healthConsent).toEqual(saved.body);
+  });
+
+  it('refuses a health consent without a version', async () => {
+    const saved = await request(app.url)
+      .put('/me/health-consent')
+      .set({ Authorization: `Bearer ${accessToken}` })
+      .send({ version: 0 });
+    expect(saved.status).toBe(400);
+  });
+
   beforeAll(async () => {
     app = await startTestApi();
     db = app.db;

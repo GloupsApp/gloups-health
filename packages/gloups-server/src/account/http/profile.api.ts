@@ -56,12 +56,15 @@ const ProfileView = Schema.Struct({
   usualMovingKcal: Schema.NullOr(Schema.Finite),
 });
 
+const HealthConsent = Schema.Struct({ version: Schema.Finite, givenAt: Schema.Date });
+
 const Me = Schema.Struct({
   tier: Schema.Literals(['free', 'paid']),
   profile: Schema.NullOr(ProfileView),
   analyses: QuotaState,
   coach: QuotaState,
   kitchen: kitchenSchema,
+  healthConsent: Schema.NullOr(HealthConsent),
 });
 
 export const profileApi = HttpApiGroup.make('profile')
@@ -73,6 +76,13 @@ export const profileApi = HttpApiGroup.make('profile')
     }),
   )
   .add(HttpApiEndpoint.delete('forget', '/me'))
+  .add(
+    HttpApiEndpoint.put('healthConsent', '/me/health-consent', {
+      error: UnauthorizedBody,
+      success: HealthConsent,
+      payload: Schema.Struct({ version: integerBetween(1, 1000) }),
+    }),
+  )
   .add(HttpApiEndpoint.put('kitchen', '/kitchen', { error: UnauthorizedBody, success: kitchenSchema, payload: kitchenSchema }))
   .add(HttpApiEndpoint.put('save', '/profile', { error: BadRequestBody, success: ProfileView, payload: Profile }))
   .middleware(Authenticated);
