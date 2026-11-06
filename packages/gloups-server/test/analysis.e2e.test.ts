@@ -363,3 +363,42 @@ describe('analysis', () => {
     expect(again.body.meal.totalKcal).toBeGreaterThan(0);
   });
 });
+
+describe('an answer in the wrong shape', () => {
+  async function analyseAfter(badAnswers: number) {
+    const agent = new AgentStub();
+    agent.next = estimation;
+    const answer = agent.run.bind(agent);
+    let bad = badAnswers;
+    agent.run = <T>(prompt: Parameters<AgentStub['run']>[0]) =>
+      Effect.suspend(() => {
+        if (bad === 0) return answer<T>(prompt);
+        bad -= 1;
+        agent.calls += 1;
+        return Effect.succeed({ parsed: { title: 'sans items' } as T, model: agent.model });
+      });
+    const api = await startTestApi(agent);
+    const installationId = `analysis-shape-${badAnswers}-${Date.now()}`;
+    try {
+      const session = await request(api.url).post('/auth/anonymous').send({ installationId }).expect(201);
+      const { status } = await request(api.url)
+        .post('/analysis/text')
+        .set('Authorization', `Bearer ${session.body.accessToken}`)
+        .send({ text: `un repas ${installationId}` });
+      return { status, calls: agent.calls };
+    } finally {
+      await api.close(async () => {
+        await Effect.runPromise(api.db.delete(tables.user).where(eq(tables.user.installationId, installationId)));
+        await Effect.runPromise(api.db.delete(tables.analysisCache));
+      });
+    }
+  }
+
+  it('asks once more before the person sees an error', async () => {
+    expect(await analyseAfter(1)).toEqual({ status: 201, calls: 2 });
+  });
+
+  it('gives up after one more try', async () => {
+    expect(await analyseAfter(2)).toEqual({ status: 500, calls: 2 });
+  });
+});

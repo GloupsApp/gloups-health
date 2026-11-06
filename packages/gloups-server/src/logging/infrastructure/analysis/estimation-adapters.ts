@@ -97,7 +97,7 @@ export const estimationWriterLayer = Layer.unwrap(
     const agent = yield* Agent;
     const text = (request: TextRequest, context: PersonalContext) =>
       Effect.gen(function* () {
-        const answer = yield* agent.run<unknown>({
+        const ask = agent.run<unknown>({
           system: ESTIMATION_SYSTEM_PROMPT,
           text: buildEstimationMessage({
             text: request.text,
@@ -112,7 +112,14 @@ export const estimationWriterLayer = Layer.unwrap(
           spend: { userId: request.userId, purpose: 'text' },
         });
 
-        const parsed = safeParse(estimationSchema, answer.parsed);
+        let answer = yield* ask;
+        let parsed = safeParse(estimationSchema, answer.parsed);
+        // One more try before the person sees an error: an answer can be valid
+        // JSON in the wrong shape, and the next one almost never is.
+        if (!parsed.success) {
+          answer = yield* ask;
+          parsed = safeParse(estimationSchema, answer.parsed);
+        }
         if (!parsed.success) {
           yield* Effect.logError('Model returned no parseable estimation');
           return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
