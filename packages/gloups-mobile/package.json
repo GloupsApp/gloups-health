@@ -4,6 +4,7 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
+    "eas-build-post-install": "cd ../.. && bun run nx run @gloups/contracts:build",
     "start": "expo start",
     "build": "tsc --noEmit",
     "lint": "tsc --noEmit",
