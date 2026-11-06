@@ -83,7 +83,7 @@ serveur. Tu n'as personne à contacter pour ça.</p>
 
 <h2>Nous écrire</h2>
 <p>Une question, une demande d'accès ou de suppression:
-<a href="mailto:mioum@arouillard.fr">mioum@arouillard.fr</a>.</p>
+<a href="mailto:hello@gloups.app">hello@gloups.app</a>.</p>
 </body>
 </html>`;
 
