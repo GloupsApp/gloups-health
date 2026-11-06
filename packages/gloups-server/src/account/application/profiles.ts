@@ -11,7 +11,6 @@ import {
   type ProfileInput,
   type ProfileView,
 } from '../domain/profile';
-import { startOfDay } from '../domain/quota';
 import { AccountFiles } from './account-files';
 import { ProfileStore, type HealthConsent } from './profile-store';
 
@@ -62,10 +61,11 @@ export class Profiles extends Context.Service<
 
         const now = new Date(yield* Clock.currentTimeMillis);
         const data = toStored(input);
-        yield* store.save(userId, data, startOfDay(now));
+        const adjustKcal = yield* store.save(userId, data, now);
         return profileView(
           { ...input, targetWeightKg: data.targetWeightKg },
           yield* usual(userId, input.timeZone, now),
+          adjustKcal,
           now,
         );
       });
@@ -75,7 +75,12 @@ export class Profiles extends Context.Service<
         if (stored === undefined) return null;
 
         const now = new Date(yield* Clock.currentTimeMillis);
-        return profileView(fromStored(stored), yield* usual(userId, stored.timeZone, now), now);
+        return profileView(
+          fromStored(stored),
+          yield* usual(userId, stored.timeZone, now),
+          stored.budgetAdjustKcal,
+          now,
+        );
       });
 
       const tier = Effect.fn('Profiles.tier')(function* (userId: UserId) {

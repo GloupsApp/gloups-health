@@ -102,15 +102,12 @@ export default function CuisineScreen() {
   );
   const count = byDay.reduce((total, day) => total + day.meals.length, 0);
 
-  const add = useCallback(
-    (day: Day) =>
-      setSlot({
-        date: day.date,
-        label: day.label,
-        mealType: FIRST_OPEN.find((one) => day.meals.every((meal) => meal.mealType !== one)) ?? 'dinner',
-      }),
-    [],
-  );
+  const add = useCallback((day: Day) => {
+    // Today, a moment already eaten is not one left to plan.
+    const eatenToday = day.date === todayKey() ? (useDayStore.getState().summary?.meals ?? []) : [];
+    const mealType = FIRST_OPEN.find((one) => !day.meals.some((meal) => meal.mealType === one) && !eatenToday.some((meal) => meal.mealType === one));
+    setSlot({ date: day.date, label: day.label, mealType: mealType ?? 'dinner' });
+  }, []);
 
   const startOver = () =>
     Alert.alert(
@@ -138,7 +135,7 @@ export default function CuisineScreen() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={theme.color.accent} />}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
-          <Text accessibilityRole="header" style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
+          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
             Cuisine
           </Text>
           <CoachButton />

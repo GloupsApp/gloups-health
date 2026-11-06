@@ -35,7 +35,7 @@ const TitleField = memo(function TitleField({
         borderRadius: theme.radius.card,
         borderCurve: 'continuous',
         paddingHorizontal: theme.space.lg,
-        ...theme.font.display,
+        ...theme.font.bodyHeavy,
         fontSize: 17,
         color: theme.color.ink,
       }}

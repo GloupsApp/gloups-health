@@ -1,0 +1,5 @@
+{
+  "extends": "../../gloups-shared/config/typescript/node.json",
+  "compilerOptions": { "noEmit": true, "types": ["bun", "node"] },
+  "include": ["*.ts"]
+}

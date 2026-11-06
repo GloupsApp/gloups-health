@@ -15,7 +15,6 @@ import { mirrorMealToHealth } from '@/health/sync';
 interface PlannedState {
   /** What is planned over the days asked for, oldest first. */
   planned: PlannedMeal[];
-  loading: boolean;
   load: (from: string, to: string) => Promise<void>;
   plan: (input: PlannedMealInput) => Promise<PlannedMeal | null>;
   /** The same, from a meal already eaten: its figures come with it. */
@@ -29,15 +28,15 @@ interface PlannedState {
 
 export const usePlannedStore = create<PlannedState>((set, get) => ({
   planned: [],
-  loading: false,
 
   load: async (from, to) => {
-    set({ loading: true });
     try {
       const body = await apiFetch(`/planned?from=${from}&to=${to}`);
-      set({ planned: parse(plannedListSchema, body).planned, loading: false });
+      const { planned } = parse(plannedListSchema, body);
+      // The same week keeps the same array, so the days drawn from it stay still.
+      if (JSON.stringify(planned) !== JSON.stringify(get().planned)) set({ planned });
     } catch {
-      set({ loading: false });
+      // The week on screen stays as it was.
     }
   },
 

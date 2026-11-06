@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { progressSchema, type Progress, parse } from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
+import { apiText } from '@/api/client';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error' | 'offline';
 
@@ -10,15 +10,26 @@ interface ProgressStore {
   load: () => Promise<void>;
 }
 
-export const useProgressStore = create<ProgressStore>((set) => ({
+/** The raw answer behind the progress on screen: the same text needs no new objects. */
+let shownRaw: string | null = null;
+
+export const useProgressStore = create<ProgressStore>((set, get) => ({
   status: 'idle',
   progress: null,
 
   load: async () => {
-    set({ status: 'loading' });
+    // A refresh behind progress already shown stays silent: 'loading' spins the
+    // pull-to-refresh, which pushes the whole screen down and back.
+    if (get().progress === null) set({ status: 'loading' });
     try {
-      const payload = await apiFetch<unknown>('/progress');
-      set({ status: 'ready', progress: parse(progressSchema, payload) });
+      const raw = await apiText('/progress');
+      if (raw === shownRaw && get().progress !== null) {
+        if (get().status !== 'ready') set({ status: 'ready' });
+        return;
+      }
+      const progress = parse(progressSchema, JSON.parse(raw));
+      shownRaw = raw;
+      set({ status: 'ready', progress });
     } catch (error) {
       // Told apart on purpose: "no network" and "something broke" ask for
       // different things from the person reading the screen.

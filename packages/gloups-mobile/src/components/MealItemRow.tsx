@@ -20,18 +20,16 @@ function formatGrams(value: number): string {
 
 /**
  * One food of a meal, a row of a grouped list: the card around the rows is
- * the caller's. The macros stay folded away: four figures on every line turn
- * a three-food meal into a wall of numbers, and most of the time the calories
- * are the whole question. Unfolding it is also where the line is fixed, so a
- * wrong portion never costs a second analysis.
+ * the caller's. Closed, it is a name, a portion and a figure; touched, it
+ * opens in place on the portion, its macros, the other food it may be, and
+ * removal, so a wrong portion never costs a second analysis.
  *
- * A line nobody can name carries the tint dot of "à vérifier", the same one
- * the headline uses for the calories still waiting to be claimed.
+ * A line nobody can name carries the tint dot of "à vérifier" and its one-tap
+ * answers, without being opened.
  */
 export const MealItemRow = memo(function MealItemRow({
   item,
   divider = false,
-  fresh,
   onSwap,
   onConfirm,
   onResize,
@@ -43,8 +41,6 @@ export const MealItemRow = memo(function MealItemRow({
   item: MealItem;
   /** Draws the hairline above, inset like every grouped list. */
   divider?: boolean;
-  /** Just joined a meal that was already there, so it can be recognised. */
-  fresh?: boolean;
   onSwap?: (itemId: string, name: string) => void;
   /** Vouches for a line the model could not name, so its calories count. */
   onConfirm?: (itemId: string) => void;
@@ -58,6 +54,7 @@ export const MealItemRow = memo(function MealItemRow({
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const settled = item.confidence >= COUNTED_CONFIDENCE;
+  const alone = onPin === undefined && onDetach === undefined;
 
   const action = (icon: IconName, label: string, accessibilityLabel: string, onPress: () => void, colour: string, fill = 'none') => (
     <Tap
@@ -88,27 +85,37 @@ export const MealItemRow = memo(function MealItemRow({
         style={{ minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}
       >
         {!settled && <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: theme.color.accent }} />}
-        {/* The name owns its line: sharing it with the portion, the badges and
-            the figure left it four characters wide and six lines tall. */}
+        {/* The name owns its line: sharing it with the portion and the figure left it four characters wide. */}
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-          <Text numberOfLines={2} style={[theme.text.body, { color: theme.color.ink }]}>
+          <Text numberOfLines={2} style={[open ? theme.text.bodyStrong : theme.text.body, { color: theme.color.ink }]}>
             {item.name}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
             <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
               {formatPortion(item.quantity, item.unit, item.grams)}
             </Text>
-            {fresh === true && (
-              <Text style={[theme.text.meta, { color: theme.color.positiveText }]}>à l&apos;instant</Text>
-            )}
             {!settled && <Text style={[theme.text.meta, { color: theme.color.accentText }]}>À vérifier</Text>}
           </View>
         </View>
         <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{formatCalories(item.kcal)}</Text>
-        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
-          <Icon name="chevronDown" size={13} weight="bold" color={theme.color.inkTertiary} />
-        </View>
+        {open && (
+          <View style={{ transform: [{ rotate: '180deg' }] }}>
+            <Icon name="chevronDown" size={13} weight="bold" color={theme.color.inkTertiary} />
+          </View>
+        )}
       </Tap>
+
+      {/* The answers that settle an unnamed line sit on it, so checking the plate takes no opening. */}
+      {!settled && onSwap !== undefined && (
+        <View style={{ marginLeft: 15 }}>
+          <ItemAlternatives
+            item={item}
+            onPick={(name) => onSwap(item.id, name)}
+            onConfirm={onConfirm !== undefined ? () => onConfirm(item.id) : undefined}
+            onRemove={onRemove !== undefined ? () => onRemove(item.id) : undefined}
+          />
+        </View>
+      )}
 
       {open && onResize !== undefined && (
         <Animated.View entering={arrive()} exiting={LEAVE}>
@@ -142,9 +149,15 @@ export const MealItemRow = memo(function MealItemRow({
               <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.caption, { fontSize: 12, color: macro.colour }]}>
                 {macro.label}
               </Text>
-              <Text style={[theme.text.meta, { color: theme.color.ink }]}>{`${formatGrams(macro.grams)}\u00a0g`}</Text>
+              <Text style={[theme.text.meta, { color: theme.color.ink }]}>{`${formatGrams(macro.grams)} g`}</Text>
             </View>
           ))}
+        </Animated.View>
+      )}
+
+      {open && settled && onSwap !== undefined && item.alternatives.length > 0 && (
+        <Animated.View entering={arrive(STAGGER_MS)} exiting={LEAVE}>
+          <ItemAlternatives item={item} onPick={(name) => onSwap(item.id, name)} />
         </Animated.View>
       )}
 
@@ -162,17 +175,8 @@ export const MealItemRow = memo(function MealItemRow({
           {onDetach !== undefined &&
             action('external', 'Séparer', `Séparer, faire de ${item.name} un repas séparé`, () => onDetach(item.id), theme.color.inkOnSurface)}
           {onRemove !== undefined &&
-            action('trash', 'Retirer', `Retirer ${item.name} du repas`, () => onRemove(item.id), theme.color.danger)}
+            action('trash', alone ? 'Retirer du repas' : 'Retirer', `Retirer ${item.name} du repas`, () => onRemove(item.id), theme.color.danger)}
         </Animated.View>
-      )}
-
-      {onSwap !== undefined && (item.alternatives.length > 0 || !settled) && (
-        <ItemAlternatives
-          item={item}
-          onPick={(name) => onSwap(item.id, name)}
-          onConfirm={!settled && onConfirm !== undefined ? () => onConfirm(item.id) : undefined}
-          onRemove={!settled && onRemove !== undefined ? () => onRemove(item.id) : undefined}
-        />
       )}
     </Animated.View>
   );

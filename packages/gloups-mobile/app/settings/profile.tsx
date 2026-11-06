@@ -14,13 +14,16 @@ import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 import { useMeStore, type ProfileDraft } from '@/store/me';
 import { useDayStore, todayKey } from '@/store/day';
+import { useProgressStore } from '@/store/progress';
 import { formatKcal } from '@/lib/format';
+import { formatArrival, formatDay, formatKg, formatTargetKg } from '@/lib/progress-format';
 import {
   MAX_SAFE_DEFICIT_RATIO,
   MIN_BUDGET_KCAL,
   ageFromBirthYear,
   computeDailyBudget,
   dailyDeltaKcal,
+  project,
   safeRateKgPerWeek,
   ADULT_AGE,
   lowestHealthyKg,
@@ -36,26 +39,12 @@ const USUAL_MEALS: { type: Draft['skippedMoments'][number]; label: string }[] = 
 
 const RATES = [0.25, 0.5, 0.75] as const;
 
-const WHEN = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
-
 const FAILED = "L'enregistrement n'a pas abouti. Vérifie tes valeurs et réessaie.";
 
 /** What a toggle adds or removes slides in; the blocks below follow instead of jumping. */
 const settle = LinearTransition.duration(220).reduceMotion(ReduceMotion.System);
 const appear = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 const vanish = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
-
-/**
- * The date a rate arrives on, which is the only reason anyone picks one.
- * Null when no weight is aimed at: there is nothing to arrive at.
- */
-function arrivesOn(weightKg: number, targetKg: number | null, rate: number): string | null {
-  if (targetKg === null || rate <= 0) return null;
-
-  const weeks = Math.abs(weightKg - targetKg) / rate;
-  if (weeks <= 0 || weeks > 260) return null;
-  return WHEN.format(new Date(Date.now() + weeks * 7 * 24 * 60 * 60 * 1000));
-}
 
 const GOALS: { value: Draft['goal']; label: string; rate: number }[] = [
   { value: 'lose', label: 'Perdre', rate: 0.5 },
@@ -71,6 +60,7 @@ export default function ProfileSettingsScreen() {
   const sheetTop = useSheetTop();
   const { profile, load, saveProfile } = useMeStore();
   const loadDay = useDayStore((state) => state.load);
+  const projection = useProgressStore((state) => state.progress?.projection ?? null);
 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [initial, setInitial] = useState<Draft | null>(null);
@@ -81,12 +71,16 @@ export default function ProfileSettingsScreen() {
   const saved = useRef(false);
   const [discarded, setDiscarded] = useState(false);
 
+  // Always read afresh: a weigh-in or a review since the last read moves the figures shown here.
   useEffect(() => {
-    if (profile === null) void load();
-  }, [profile, load]);
+    void load();
+    // The arrival date shown here is the one Progrès projects.
+    void useProgressStore.getState().load();
+  }, [load]);
 
   useEffect(() => {
-    if (profile !== null && draft === null) {
+    // A fresher profile replaces the form as long as nothing was changed in it.
+    if (profile !== null && (draft === null || JSON.stringify(draft) === JSON.stringify(initial))) {
       const {
         baseBudgetKcal,
         proteinTargetG,
@@ -96,6 +90,7 @@ export default function ProfileSettingsScreen() {
         maintenanceKcal,
         safeRateKgPerWeek,
         usualMovingKcal,
+        adjustKcal,
         timeZone,
         ...rest
       } = profile;
@@ -103,7 +98,9 @@ export default function ProfileSettingsScreen() {
       setInitial(rest);
       setBudget(baseBudgetKcal);
     }
-  }, [profile, draft]);
+    // Only a new profile resets the form; the draft changing is the person typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
 
   const dirty = useMemo(
     () => draft !== null && initial !== null && JSON.stringify(draft) !== JSON.stringify(initial),
@@ -139,6 +136,7 @@ export default function ProfileSettingsScreen() {
 
     setBudget(result);
     void loadDay(todayKey());
+    void useProgressStore.getState().load();
     saved.current = true;
     router.back();
   };
@@ -148,6 +146,7 @@ export default function ProfileSettingsScreen() {
    * the budget pinned on top answers every change.
    */
   const usual = profile?.usualMovingKcal ?? null;
+  const adjust = profile?.adjustKcal ?? 0;
   const live = useMemo(() => {
     if (draft === null) return null;
 
@@ -168,6 +167,7 @@ export default function ProfileSettingsScreen() {
       rateKgPerWeek: draft.rateKgPerWeek,
       targetWeightKg: draft.targetWeightKg,
       usualMovingKcal: usual,
+      adjustKcal: adjust,
     });
 
     return {
@@ -175,7 +175,7 @@ export default function ProfileSettingsScreen() {
       safeRate: safeRateKgPerWeek(budget.maintenanceKcal),
       budget: budget.baseKcal,
     };
-  }, [draft, usual]);
+  }, [draft, usual, adjust]);
 
   if (draft === null) {
     return (
@@ -197,8 +197,10 @@ export default function ProfileSettingsScreen() {
   const expectingLoss = losing && draft.expecting;
   const underFloor = losing && draft.weightKg < floor;
   const aimsUnderFloor = losing && (draft.targetWeightKg ?? floor) < floor;
-  // The server refuses all of these, so Enregistrer says so before the round trip does.
-  const unsafe = minor || expectingLoss || underFloor || aimsUnderFloor;
+  // Without a weight to aim at, Progrès would have no road to draw.
+  const noTarget = draft.goal !== 'maintain' && draft.targetWeightKg === null;
+  // The server refuses the first four, so Enregistrer says so before the round trip does.
+  const unsafe = minor || expectingLoss || underFloor || aimsUnderFloor || noTarget;
   const suggested = losing ? Math.max(floor, Math.round(draft.weightKg - 5)) : Math.round(draft.weightKg + 5);
 
   const pickGoal = (next: Draft['goal']) => {
@@ -230,21 +232,32 @@ export default function ProfileSettingsScreen() {
     // A loss stops at the floor, so the day may give up less than the rate asks.
     const daily = losing ? Math.max(0, Math.min(asked, maintenance - MIN_BUDGET_KCAL[draft.sex])) : asked;
     const part = !losing || maintenance === 0 ? 0 : daily / maintenance;
-    const date = arrivesOn(draft.weightKg, draft.targetWeightKg, asked === 0 ? 0 : (rate * daily) / asked);
+    // The projection Progrès draws, run at this pace from the latest weigh-in.
+    const effective = asked === 0 ? 0 : (rate * daily) / asked;
+    const reached =
+      draft.targetWeightKg === null || effective <= 0
+        ? null
+        : project(draft.weightKg, losing ? -effective : effective, draft.targetWeightKg, draft.activityLevel, new Date());
+    const date = reached === null ? null : formatDay(reached.onDate);
 
     return {
       value: String(rate),
       label: date === null ? `${kg(rate)}\u00a0kg par semaine` : `Le ${date}`,
       // One shape whatever the figures, so a row keeps its height while they change.
       detail: losing
-        ? `${daily} calories de moins par jour${maintenance === 0 ? '' : `, ${Math.round(part * 100)}\u00a0% de ta dépense`}`
-        : `${daily} calories de plus par jour`,
+        ? `${formatKcal(daily)} calories de moins par jour${maintenance === 0 ? '' : `, ${Math.round(part * 100)}\u00a0% de ta dépense`}`
+        : `${formatKcal(daily)} calories de plus par jour`,
       aside: date === null ? undefined : `${kg(rate)}\u00a0kg par semaine`,
       tag: part > MAX_SAFE_DEFICIT_RATIO ? 'Trop rapide' : undefined,
       date,
     };
   });
   const arrival = rates.find((rate) => rate.value === String(draft.rateKgPerWeek))?.date ?? null;
+  // The road as saved is the one Progrès draws from the scale: same dates in both places.
+  // While the goal or the target is being changed, only the chosen pace can say where it leads.
+  const asSaved =
+    initial !== null && draft.goal === initial.goal && draft.targetWeightKg === initial.targetWeightKg;
+  const trendArrival = asSaved && projection !== null ? formatArrival(projection) : null;
 
   // A refused profile offers its own way out rather than a grey button alone.
   const fix = minor
@@ -253,7 +266,9 @@ export default function ProfileSettingsScreen() {
       ? { label: 'Choisir de maintenir', apply: () => pickGoal('maintain') }
       : aimsUnderFloor
         ? { label: `Viser ${floor}\u00a0kg`, apply: () => setDraft({ ...draft, targetWeightKg: floor }) }
-        : null;
+        : noTarget
+          ? { label: `Viser ${suggested}\u00a0kg`, apply: () => setDraft({ ...draft, targetWeightKg: suggested }) }
+          : null;
 
   const footer = [theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }];
   const warning = [theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.accentText }];
@@ -291,7 +306,7 @@ export default function ProfileSettingsScreen() {
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.xs, paddingBottom: insets.bottom + 24, gap: theme.space.xl }}
       >
-        {shown !== null && <Budget value={shown} maintenance={maintenance} goal={draft.goal} dim={unsafe} />}
+        {shown !== null && <Budget value={shown} maintenance={maintenance} adjust={adjust} goal={draft.goal} dim={unsafe} />}
 
         <Section label="Ton but">
           <Segmented options={GOALS} value={draft.goal} onChange={(goal) => pickGoal(goal as Draft['goal'])} />
@@ -307,14 +322,14 @@ export default function ProfileSettingsScreen() {
             {draft.goal === 'maintain' ? (
               <View>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Rester autour de</Text>
-                <Text style={[theme.text.figure, { color: theme.color.ink }]}>{`${kg(draft.weightKg)}\u00a0kg`}</Text>
+                <Text style={[theme.text.figure, { color: theme.color.ink }]}>{`${formatKg(draft.weightKg)}\u00a0kg`}</Text>
               </View>
             ) : (
               <>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.space.md }}>
-                  <View>
-                    <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Aujourd&apos;hui</Text>
-                    <Text style={[theme.text.figure, { color: theme.color.ink }]}>{`${kg(draft.weightKg)}\u00a0kg`}</Text>
+                  <View style={{ flexShrink: 1 }}>
+                    <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Ta pesée</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { color: theme.color.ink }]}>{`${formatKg(draft.weightKg)}\u00a0kg`}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Poids visé</Text>
@@ -334,7 +349,7 @@ export default function ProfileSettingsScreen() {
                       <NumberField
                         value={draft.targetWeightKg}
                         onChange={(targetWeightKg) => setDraft({ ...draft, targetWeightKg })}
-                        placeholder={kg(suggested)}
+                        placeholder={formatTargetKg(suggested)}
                         accessibilityLabel="Poids visé, en kilos"
                         style={[theme.text.figure, { flex: 1, minHeight: 44, padding: 0, textAlign: 'right', color: aimsUnderFloor ? theme.color.accentText : theme.color.ink }]}
                       />
@@ -354,13 +369,17 @@ export default function ProfileSettingsScreen() {
                   />
                 </Svg>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.space.md }}>
-                  <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Arrivée</Text>
+                  <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+                    {trendArrival === null ? 'À ce rythme' : 'À ton rythme actuel'}
+                  </Text>
                   <Text style={[theme.text.meta, { color: theme.color.ink }]}>
                     {draft.targetWeightKg === null
                       ? 'Choisis un poids visé'
-                      : arrival === null
-                        ? 'Pas de date à ce rythme'
-                        : `Le ${arrival}`}
+                      : trendArrival !== null
+                        ? `${trendArrival.charAt(0).toUpperCase()}${trendArrival.slice(1)}`
+                        : arrival === null
+                          ? 'Pas de date à ce rythme'
+                          : `Le ${arrival}`}
                   </Text>
                 </View>
               </>
@@ -382,7 +401,7 @@ export default function ProfileSettingsScreen() {
         </Section>
 
         {draft.goal !== 'maintain' && (
-          <Section label={arrival === null ? 'Ton rythme' : 'Arriver'}>
+          <Section label={arrival === null ? 'Ton rythme' : 'Si tu gardes ce rythme'}>
             <View accessibilityRole="radiogroup" style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
               {rates.map((option, index) => {
                 const active = option.value === String(draft.rateKgPerWeek);
@@ -445,8 +464,8 @@ export default function ProfileSettingsScreen() {
             <Disclosure
               first
               label="Toi"
-              value={`${sexLabel}, ${draft.heightCm}\u00a0cm, ${kg(draft.weightKg)}\u00a0kg`}
-              accessibilityValue={`${sexLabel}, ${kg(draft.weightKg)}\u00a0kg, ${draft.heightCm}\u00a0cm, ${draft.sex === 'female' ? 'née' : 'né'} en ${draft.birthYear}`}
+              value={`${sexLabel}, ${draft.heightCm}\u00a0cm, ${formatKg(draft.weightKg)}\u00a0kg`}
+              accessibilityValue={`${sexLabel}, ${formatKg(draft.weightKg)} kilos, ${draft.heightCm} centimètres, ${draft.sex === 'female' ? 'née' : 'né'} en ${draft.birthYear}`}
               open={open === 'body'}
               onPress={() => toggle('body')}
             />
@@ -587,7 +606,19 @@ export default function ProfileSettingsScreen() {
 }
 
 /** The figure every choice moves, what it is made of, and for a moment how far it moved. */
-function Budget({ value, maintenance, goal, dim }: { value: number; maintenance: number; goal: Draft['goal']; dim: boolean }) {
+function Budget({
+  value,
+  maintenance,
+  adjust,
+  goal,
+  dim,
+}: {
+  value: number;
+  maintenance: number;
+  adjust: number;
+  goal: Draft['goal'];
+  dim: boolean;
+}) {
   const theme = useTheme();
   const previous = useRef(value);
   const [delta, setDelta] = useState(0);
@@ -609,8 +640,8 @@ function Budget({ value, maintenance, goal, dim }: { value: number; maintenance:
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.space.sm }}>
         <Text style={[theme.text.caption, { flex: 1, color: theme.color.inkSecondary }]}>Ton objectif du jour</Text>
         {/* Its room is kept while empty, so the figure beside it never shifts. */}
-        <Text numberOfLines={1} style={[theme.text.meta, { width: 60, textAlign: 'right', color: theme.color.inkSecondary }]}>
-          {delta === 0 ? '' : delta > 0 ? `+${formatKcal(delta)}` : formatKcal(delta)}
+        <Text numberOfLines={1} style={[theme.text.meta, { width: 76, textAlign: 'right', color: theme.color.inkSecondary }]}>
+          {delta === 0 ? '' : `${delta > 0 ? '+' : ''}${formatKcal(delta)}\u00a0cal`}
         </Text>
         <AnimatedNumber value={value} format={(figure) => `${formatKcal(figure)}\u00a0cal`} style={[theme.text.figure, { color: theme.color.ink }]} />
       </View>
@@ -621,11 +652,11 @@ function Budget({ value, maintenance, goal, dim }: { value: number; maintenance:
       )}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.space.sm }}>
         <Text numberOfLines={1} style={[theme.text.caption, { flexShrink: 1, color: theme.color.inkSecondary }]}>
-          {goal === 'maintain' ? 'Autant que ce que ton corps dépense' : `Ta dépense ${formatKcal(maintenance)}`}
+          {goal === 'maintain' ? 'Autant que ce que ton corps dépense' : `Ta dépense ${formatKcal(maintenance)}\u00a0cal`}
         </Text>
         {goal !== 'maintain' && (
           <Text numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-            {`${goal === 'lose' ? 'moins' : 'plus'} ${formatKcal(gap)}`}
+            {`${goal === 'lose' ? 'moins' : 'plus'} ${formatKcal(gap)}\u00a0cal${adjust === 0 ? '' : ', ajustement compris'}`}
           </Text>
         )}
       </View>

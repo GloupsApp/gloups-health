@@ -19,7 +19,6 @@ import { UndoRemove } from '@/components/UndoRemove';
 import { Button } from '@/components/Button';
 import { Icon, type IconName } from '@/components/Icon';
 import { Eyebrow } from '@/components/Eyebrow';
-import { Glass } from '@/components/Glass';
 import { BottomBar } from '@/components/BottomBar';
 import { SheetHeader } from '@/components/SheetHeader';
 
@@ -329,9 +328,9 @@ export default function LogScreen() {
   const [addingFood, setAddingFood] = useState(false);
   const [removed, setRemoved] = useState<MealItem | null>(null);
   // A tip about a food taken off the plate, or answered away like the oil, has
-  // nothing left to act on.
-  const liveTips = useMemo(
-    () => tips.filter((tip) => meal?.items.some((item) => item.id === tip.action.itemId && !item.hidden)),
+  // nothing left to act on; of the rest, one is shown.
+  const tip = useMemo(
+    () => tips.find((candidate) => meal?.items.some((item) => item.id === candidate.action.itemId && !item.hidden)),
     [tips, meal],
   );
 
@@ -416,16 +415,6 @@ export default function LogScreen() {
       <SheetHeader
         onClose={close}
         title={phase === 'idle' ? 'Décrire un repas' : undefined}
-        right={
-          phase === 'done' && (
-            // The sentence correction is the last resort, since a line is now corrected on the line.
-            <Tap onPress={startCorrection} accessibilityLabel="Corriger ce repas">
-              <Glass interactive fallback={theme.color.surface} style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: theme.space.lg, justifyContent: 'center' }}>
-                <Text style={[theme.text.label, { color: theme.color.ink }]}>Corriger</Text>
-              </Glass>
-            </Tap>
-          )
-        }
       />
 
       {phase === 'idle' ? (
@@ -452,8 +441,9 @@ export default function LogScreen() {
                 onRemove={onRemove}
                 onAdd={() => setAdding(true)}
                 adding={addingFood}
-                tips={liveTips}
-                onTip={(tip) => void applyTip(tip)}
+                onCorrect={startCorrection}
+                tip={tip}
+                onTip={(picked) => void applyTip(picked)}
               />
             )}
 
@@ -523,10 +513,10 @@ export default function LogScreen() {
               )}
               {/* The meal is in the journal before this screen draws, so there is nothing to confirm: one button to leave. */}
               {summary !== null && date === undefined && (
-                <Text style={[theme.text.label, { textAlign: 'center', color: theme.color.inkOnSurface }]}>
+                <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary }]}>
                   {summary.remainingKcal < 0
-                    ? `Tu es à ${formatKcal(-summary.remainingKcal)} calories au-dessus aujourd'hui`
-                    : `Il te reste ${formatKcal(summary.remainingKcal)} calories aujourd'hui`}
+                    ? `Tu es à ${formatKcal(-summary.remainingKcal)}\u00a0cal au-dessus aujourd'hui`
+                    : `Il te reste ${formatKcal(summary.remainingKcal)}\u00a0cal aujourd'hui`}
                 </Text>
               )}
               <Button label="Terminé" icon="check" haptic onPress={confirm} />

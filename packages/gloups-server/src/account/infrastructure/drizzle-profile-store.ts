@@ -14,34 +14,49 @@ export const profileStoreLayer = Layer.effect(
   Effect.gen(function* () {
     const db = yield* Database;
 
-    const save = (userId: UserId, data: ReturnType<typeof toStored>, weighedOn: Date) =>
+    const save = (userId: UserId, data: ReturnType<typeof toStored>, now: Date) =>
       db
         .transaction((tx) =>
           Effect.gen(function* () {
             yield* lockWeightHistory(tx, userId);
+            const [before] = yield* tx
+              .select({ weightKg: profile.weightKg })
+              .from(profile)
+              .where(eq(profile.userId, userId));
             yield* tx
               .insert(profile)
               .values({ userId, ...data })
               .onConflictDoUpdate({ target: profile.userId, set: data });
 
-            yield* tx
-              .insert(weightEntry)
-              .values({ userId, measuredAt: weighedOn, kg: data.weightKg, source: 'manual' })
-              .onConflictDoUpdate({
-                target: [weightEntry.userId, weightEntry.measuredAt],
-                set: { kg: data.weightKg },
-              });
+            if (before?.weightKg !== data.weightKg) {
+              yield* tx
+                .insert(weightEntry)
+                .values({ userId, measuredAt: now, kg: data.weightKg, source: 'manual' })
+                .onConflictDoUpdate({
+                  target: [weightEntry.userId, weightEntry.measuredAt],
+                  set: { kg: data.weightKg, source: 'manual' },
+                });
+            }
+
+            const [account] = yield* tx
+              .select({ budgetAdjustKcal: user.budgetAdjustKcal })
+              .from(user)
+              .where(eq(user.id, userId));
+            return account?.budgetAdjustKcal ?? 0;
           }),
         )
         .pipe(Effect.orDie);
 
     const find = (userId: UserId) =>
       db
-        .select()
+        .select({ stored: profile, budgetAdjustKcal: user.budgetAdjustKcal })
         .from(profile)
+        .innerJoin(user, eq(user.id, profile.userId))
         .where(eq(profile.userId, userId))
         .pipe(
-          Effect.map(([stored]) => stored),
+          Effect.map(([found]) =>
+            found === undefined ? undefined : { ...found.stored, budgetAdjustKcal: found.budgetAdjustKcal },
+          ),
           Effect.orDie,
         );
 

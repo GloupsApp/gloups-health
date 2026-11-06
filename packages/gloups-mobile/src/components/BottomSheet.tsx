@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, Text, View, type DimensionValue } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { OkButton } from '@/components/OkButton';
 import { useTheme } from '@/theme/useTheme';
+
+/** The window's own inset: inside a tab, the screen's bottom inset also counts the tab bar the sheet covers. */
+const HOME_INDICATOR = initialWindowMetrics?.insets.bottom ?? 0;
 
 /**
  * A detached sheet floating over the screen, inset from its edges the way iOS
@@ -32,7 +35,6 @@ export function BottomSheet({
   children: ReactNode;
 }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
@@ -54,7 +56,7 @@ export function BottomSheet({
           borderCurve: 'continuous',
           paddingHorizontal: theme.space.xl,
           paddingTop: theme.space.sm,
-          paddingBottom: Math.max(insets.bottom - 8 - theme.space.md, 0) + theme.space.md,
+          paddingBottom: Math.max(HOME_INDICATOR - 8 - theme.space.md, 0) + theme.space.md,
           gap,
           shadowColor: '#000000',
           shadowOpacity: 0.18,

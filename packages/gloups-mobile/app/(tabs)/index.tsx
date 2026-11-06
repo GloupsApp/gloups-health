@@ -88,6 +88,11 @@ const openMeal = (id: string) => router.push({ pathname: '/meal/[id]', params: {
 const openJournal = () => router.push('/history');
 
 const reloadToday = () => void useDayStore.getState().load(todayKey());
+/** A reading from Santé moves the profile weight, and the objective with it. */
+const reloadAfterSync = () => {
+  reloadToday();
+  void useMeStore.getState().load();
+};
 
 /** Whether the large title has scrolled away; only the compact bar listens, so the list never redraws for it. */
 const useCompact = create(() => false);
@@ -150,11 +155,11 @@ const CompactBar = memo(function CompactBar({ remaining, ratio, onTop }: { remai
       ]}
     >
       <JournalButton />
-      <Tap onPress={onTop} accessibilityLabel={`${formatKcal(Math.abs(remaining))}\u00a0${remaining < 0 ? 'de trop' : 'restantes'}`} accessibilityHint="Remonte en haut de ta journée">
+      <Tap style={{ flexShrink: 1 }} onPress={onTop} accessibilityLabel={`${formatKcal(Math.abs(remaining))} calories ${remaining < 0 ? 'en plus' : 'restantes'}`} accessibilityHint="Remonte en haut de ta journée">
         <Glass
           interactive
           fallback={theme.color.card}
-          style={{ height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 9, paddingRight: 16 }}
+          style={{ flexShrink: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 9, paddingRight: 16 }}
         >
           <Svg width={size} height={size}>
             <Circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={theme.color.accent} strokeOpacity={0.18} strokeWidth={5} />
@@ -174,8 +179,8 @@ const CompactBar = memo(function CompactBar({ remaining, ratio, onTop }: { remai
               />
             )}
           </Svg>
-          <Text maxFontSizeMultiplier={1.3} style={[theme.text.label, { color: theme.color.ink }]}>
-            {`${formatKcal(Math.abs(remaining))}\u00a0${remaining < 0 ? 'de trop' : 'restantes'}`}
+          <Text maxFontSizeMultiplier={1.3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.label, { flexShrink: 1, color: theme.color.ink }]}>
+            {`${formatKcal(Math.abs(remaining))}\u00a0cal ${remaining < 0 ? 'en plus' : 'restantes'}`}
           </Text>
         </Glass>
       </Tap>
@@ -217,7 +222,7 @@ function TodayTitle() {
     <View style={{ paddingHorizontal: theme.space.screen }}>
       <Eyebrow>{FRENCH_DATE.format(new Date())}</Eyebrow>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
-        <Text accessibilityRole="header" style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
           Aujourd&apos;hui
         </Text>
         <JournalButton />
@@ -433,7 +438,7 @@ export default function TodayScreen() {
     setRefreshing(false);
   };
 
-  const readAt = useHealthSync(reloadToday);
+  const readAt = useHealthSync(reloadAfterSync);
 
   // Where the meals start in the list, so "Mangé" on the card can bring them
   // up. The tabs inset the list by the status bar, and the compact bar covers what is below it.
@@ -511,7 +516,7 @@ export default function TodayScreen() {
     ({ section }: { section: EarlierDay }) => (
       <Tap
         onPress={() => router.push({ pathname: '/day/[date]', params: { date: section.date } })}
-        accessibilityLabel={`${section.label}, ${formatKcal(section.totalKcal)} calories${objectives[section.date] === undefined ? '' : ` sur ${formatKcal(objectives[section.date])}`}`}
+        accessibilityLabel={`${section.label}, ${formatKcal(section.totalKcal)} calories${objectives[section.date] === undefined ? '' : ` sur ${formatKcal(objectives[section.date])} calories`}`}
         accessibilityHint="Ouvre cette journée"
         style={{
           marginTop: 28,
@@ -524,7 +529,7 @@ export default function TodayScreen() {
           gap: theme.space.sm,
         }}
       >
-        <Text style={[theme.text.heading, { flex: 1, color: theme.color.ink }]}>{section.label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.heading, { flex: 1, color: theme.color.ink }]}>{section.label}</Text>
         <DayTotal total={section.totalKcal} objective={objectives[section.date]} />
         <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
       </Tap>

@@ -17,6 +17,7 @@ import { streamSse } from '@/api/sse';
 import { getHealthBridge } from '@/health/bridge';
 import { readPreferences } from '@/health/preferences';
 import { forgetMealInHealth, mirrorMealToHealth } from '@/health/sync';
+import { formatKcal } from '@/lib/format';
 import { useDayStore } from './day';
 
 export interface CoachMessage {
@@ -143,7 +144,8 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
   },
 
   load: async () => {
-    set({ status: 'loading' });
+    // A thread already on screen refreshes behind it: 'loading' would take its chips away and back.
+    if (get().status !== 'ready') set({ status: 'loading' });
     try {
       const payload = await apiFetch<HistoryResponse>('/coach/messages');
       set({
@@ -295,13 +297,13 @@ export function suggestionsFor(
     } else if (left < 150) {
       chips.push({ label: "J'ai encore un peu faim, je prends quoi de léger\u202f?" });
     } else if (hour < 10.5 && !off.includes('breakfast')) {
-      chips.push({ label: `Un petit-déj qui tient jusqu'à midi, avec ${left}\u00a0cal pour la journée\u202f?` });
+      chips.push({ label: `Un petit-déj qui tient jusqu'à midi, avec ${formatKcal(left)}\u00a0cal pour la journée\u202f?` });
     } else if (hour < 14.5 && !off.includes('lunch')) {
-      chips.push({ label: `Il me reste ${left}\u00a0cal, je mange quoi à midi\u202f?` });
+      chips.push({ label: `Il me reste ${formatKcal(left)}\u00a0cal, je mange quoi à midi\u202f?` });
     } else if (hour < 17.5) {
       chips.push({ label: "Une collation qui tient jusqu'au dîner\u202f?" });
     } else {
-      chips.push({ label: `Il me reste ${left}\u00a0cal, une idée pour ce soir\u202f?` });
+      chips.push({ label: `Il me reste ${formatKcal(left)}\u00a0cal, une idée pour ce soir\u202f?` });
     }
   }
 

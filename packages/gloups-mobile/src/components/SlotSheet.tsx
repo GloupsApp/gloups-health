@@ -8,13 +8,15 @@ import { useShallow } from 'zustand/react/shallow';
 import type { MealIdea, MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { useIdeasStore } from '@/store/ideas';
-import { useHabitsStore } from '@/store/habits';
+import { apiFetch } from '@/api/client';
 import { useMeStore } from '@/store/me';
 import { formatKcal } from '@/lib/format';
 import { APPLIANCE_LABEL } from '@/lib/kitchen';
 import { CookingLoader, CookingSkeleton } from '@/components/CookingLoader';
 import { DishArt } from '@/components/DishArt';
 import { Icon } from '@/components/Icon';
+
+type FrequentMeal = { id: string; title: string; totalKcal: number; times: number };
 
 const IDEAS = 3;
 /** About how long one idea takes to write, for the bar to keep pace. */
@@ -50,9 +52,8 @@ export function SlotSheet({
   const { ideas, status, writing, asked, ask } = useIdeasStore(
     useShallow((state) => ({ ideas: state.ideas, status: state.status, writing: state.writing, asked: state.asked, ask: state.ask })),
   );
-  const habits = useHabitsStore((state) => state.habits);
+  const [habits, setHabits] = useState<FrequentMeal[]>([]);
   const free = useMeStore((state) => state.tier === 'free');
-  const loadHabits = useHabitsStore((state) => state.load);
   const [mealType, setMealType] = useState<MealType>('dinner');
   const [tab, setTab] = useState<'ideas' | 'mine'>('ideas');
   // The slot touched says the moment; changing it is the exception, folded away.
@@ -62,8 +63,19 @@ export function SlotSheet({
     if (slot === null) return;
     setMealType(slot.mealType);
     setChoosing(false);
-    void loadHabits();
-  }, [slot, loadHabits]);
+  }, [slot]);
+
+  // Planning a dinner, the breakfasts eaten most often are no help.
+  useEffect(() => {
+    if (slot === null) return;
+    let current = true;
+    apiFetch<FrequentMeal[]>(`/meals/frequent?mealType=${mealType}`)
+      .then((meals) => current && setHabits(meals))
+      .catch(() => current && setHabits([]));
+    return () => {
+      current = false;
+    };
+  }, [slot, mealType]);
 
   const answered = slot !== null && asked === `${slot.date}:${mealType}`;
 
@@ -232,7 +244,7 @@ export function SlotSheet({
                         <View style={{ flex: 1 }}>
                           <Text style={[theme.text.label, { color: theme.color.ink }]}>{habit.title}</Text>
                           <Text numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                            {habit.detail}
+                            {`${habit.times} fois`}
                           </Text>
                         </View>
                         <Text style={[theme.text.label, { color: theme.color.inkSecondary }]}>{`${formatKcal(habit.totalKcal)}\u00a0cal`}</Text>

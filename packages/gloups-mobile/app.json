@@ -8,7 +8,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#FBF4EA",
+    "backgroundColor": "#F5F0E8",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.gloups.health",
@@ -21,6 +21,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
+        "com.apple.developer.applesignin": ["Default"],
         "com.apple.security.application-groups": [
           "group.app.gloups.health"
         ]
@@ -42,7 +43,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FBF4EA",
+          "backgroundColor": "#F5F0E8",
           "dark": {
             "backgroundColor": "#17110D"
           }

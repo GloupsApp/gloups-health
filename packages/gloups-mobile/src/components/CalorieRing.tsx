@@ -2,11 +2,12 @@ import { Tap } from '@/components/Tap';
 import { StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import { router } from 'expo-router';
 import type { DaySummary, HungerLevel } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
-import type { Theme } from '@/theme/tokens';
+import { darkTheme } from '@/theme/tokens';
 import { memo, useEffect, useState } from 'react';
 import Animated, {
   FadeIn,
@@ -37,17 +38,27 @@ const INNER_STROKE = 10;
 const INNER_RADIUS = RADIUS - STROKE / 2 - 3 - INNER_STROKE / 2;
 const INNER_CIRCUMFERENCE = 2 * Math.PI * INNER_RADIUS;
 const BOLT_SIZE = 14;
-/** One small ring per macro, under the day's. */
-const MINI = 36;
-const MINI_STROKE = 5;
-const MINI_RADIUS = (MINI - MINI_STROKE) / 2;
-const MINI_CIRCUMFERENCE = 2 * Math.PI * MINI_RADIUS;
+/** Past the objective, a thin halo outside the day's ring grows with the overage. */
+const HALO_STROKE = 4;
+const HALO_RADIUS = RADIUS + STROKE / 2 + 3 + HALO_STROKE / 2;
+const HALO_CIRCUMFERENCE = 2 * Math.PI * HALO_RADIUS;
+const HALO_PAD = HALO_RADIUS + HALO_STROKE / 2 - SIZE / 2;
 
 const BOLT = 'M13 3 5 14h6l-1 7 8-11h-6z';
+/** The card is warm and dark in either mode, so it carries its own colours; data colours come from the dark palette. */
+const CARD_TOP = '#5A3A22';
+const CARD_DEEP = '#2B211A';
+const INK = '#F6EDE1';
+const DIM = 'rgba(246, 237, 225, 0.7)';
+const LINE = 'rgba(246, 237, 225, 0.14)';
+const ARC_START = '#FFC266';
+const ARC_END = '#EB7F3F';
+const RED = '#FF7A6B';
+const GREEN = darkTheme.color.positive;
+/** The movement ring's second lap, a green apart from the first. */
+const LAP = '#A6F0B8';
 /** Alcohol has no data colour of its own: it sits outside the four macros. */
 const WINE = '#D98BA8';
-/** The movement ring's second lap, a green apart from the first in either mode. */
-const LAP = { light: '#1F9E45', dark: '#A6F0B8' };
 
 /** Past this, the movement shown is an old reading and says so. */
 const STALE_MS = 60 * 60 * 1000;
@@ -55,10 +66,10 @@ const STALE_MS = 60 * 60 * 1000;
 const CELEBRATED_KEY = 'gloups.ring.celebrated';
 
 /** One tap each, and the strip is gone until tomorrow evening. */
-const HUNGER: { level: HungerLevel; label: string; colour: keyof Theme['color'] }[] = [
-  { level: 'ok', label: 'Ça allait', colour: 'positive' },
-  { level: 'hungry', label: "J'ai eu faim", colour: 'accent' },
-  { level: 'veryHungry', label: 'Très faim', colour: 'danger' },
+const HUNGER: { level: HungerLevel; label: string; colour: string }[] = [
+  { level: 'ok', label: 'Ça allait', colour: GREEN },
+  { level: 'hungry', label: "J'ai eu faim", colour: ARC_END },
+  { level: 'veryHungry', label: 'Très faim', colour: RED },
 ];
 
 /** The figure and its word live inside a ring that cannot grow with the text. */
@@ -87,17 +98,15 @@ function Term({
   const theme = useTheme();
   const content = (
     <>
-      <Text numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+      <Text numberOfLines={1} style={[theme.text.caption, { color: DIM }]}>
         {label}
       </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
         <AnimatedNumber value={value} format={formatKcal} style={[theme.text.figure, { color: colour }]} />
-        <Text numberOfLines={1} style={[theme.text.caption, { flexShrink: 1, color: asideColour ?? theme.color.inkSecondary }]}>
-          {aside}
-        </Text>
-      </View>
+        <Text style={[theme.text.caption, { color: asideColour ?? DIM }]}>{`\u00a0${aside}`}</Text>
+      </Text>
       {note !== undefined && (
-        <Text numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+        <Text numberOfLines={1} style={[theme.text.caption, { color: DIM }]}>
           {note}
         </Text>
       )}
@@ -142,7 +151,7 @@ function Arc({
   return <AnimatedCircle {...circle} animatedProps={animatedProps} />;
 }
 
-function Notch({ x, y, colour }: { x: number; y: number; colour: string }) {
+function Notch({ x, y }: { x: number; y: number }) {
   const opacity = useSharedValue(0);
 
   useEffect(() => {
@@ -151,7 +160,7 @@ function Notch({ x, y, colour }: { x: number; y: number; colour: string }) {
 
   const animatedProps = useAnimatedProps(() => ({ opacity: opacity.value }));
 
-  return <AnimatedCircle cx={x} cy={y} r={2.5} fill={colour} animatedProps={animatedProps} />;
+  return <AnimatedCircle cx={x} cy={y} r={2.5} fill={CARD_DEEP} animatedProps={animatedProps} />;
 }
 
 /**
@@ -193,18 +202,38 @@ export const CalorieRing = memo(function CalorieRing({
   const movedRatio = Math.min(1, summary.activeDoneKcal / usual);
   const lapRatio = Math.min(1, Math.max(0, summary.activeDoneKcal - usual) / usual);
   const stale = moved && readAt !== null && Date.now() - readAt.getTime() > STALE_MS;
-  const green = theme.color.positive;
-  const door = raised ? "Plus actif que d'habitude" : "D'où vient ce chiffre\u202f?";
-  const peekText = !moved
-    ? `${formatKcal(summary.consumedKcal)} mangées sur un objectif du jour de ${formatKcal(summary.budgetKcal)}.`
+  const over = summary.remainingKcal < 0;
+  // Ta dépense as the activity page adds it up: the body, the usual movement, and what the watch added.
+  const spentKcal = summary.restingKcal + summary.usualMovingKcal + bonus;
+  const pastSpent = over && summary.consumedKcal > spentKcal;
+  const door = over
+    ? pastSpent
+      ? `${formatKcal(summary.consumedKcal - spentKcal)}\u00a0cal au-dessus de l'équilibre`
+      : 'Toujours une journée de perte'
     : raised
-      ? `${formatKcal(summary.activeDoneKcal)} bougées, soit ${formatKcal(bonus)} de plus à manger.`
+      ? "Plus actif que d'habitude"
+      : "D'où vient ce chiffre\u202f?";
+  const doorNote = pastSpent
+    ? 'Un jour seul ne fait pas la semaine'
+    : `Encore ${formatKcal(spentKcal - summary.consumedKcal)}\u00a0cal avant l'équilibre`;
+  const peekText = !moved
+    ? `${formatKcal(summary.consumedKcal)}\u00a0cal mangées sur un objectif du jour de ${formatKcal(summary.budgetKcal)}\u00a0cal.`
+    : raised
+      ? `${formatKcal(summary.activeDoneKcal)}\u00a0cal bougées, soit ${formatKcal(bonus)}\u00a0cal de plus à manger.`
       : summary.untilRaiseKcal > 0
-        ? `${formatKcal(summary.activeDoneKcal)} bougées sur ${formatKcal(summary.usualMovingKcal)} d'habitude. Encore ${formatKcal(summary.untilRaiseKcal)} et ton objectif du jour monte.`
-        : `${formatKcal(summary.activeDoneKcal)} bougées sur ${formatKcal(summary.usualMovingKcal)} d'habitude.`;
-  const ringLabel = `${formatKcal(Math.abs(summary.remainingKcal))} ${summary.remainingKcal < 0 ? 'de trop' : 'restantes'} sur ton objectif du jour de ${formatKcal(summary.budgetKcal)}${
+        ? `${formatKcal(summary.activeDoneKcal)}\u00a0cal bougées sur ${formatKcal(summary.usualMovingKcal)}\u00a0cal d'habitude. Encore ${formatKcal(summary.untilRaiseKcal)}\u00a0cal et ton objectif du jour monte.`
+        : `${formatKcal(summary.activeDoneKcal)}\u00a0cal bougées sur ${formatKcal(summary.usualMovingKcal)}\u00a0cal d'habitude.`;
+  const ringLabel = `${
+    over
+      ? `${formatKcal(summary.consumedKcal)} calories mangées, ${formatKcal(-summary.remainingKcal)} calories au-dessus de l'objectif du jour, ${
+          pastSpent
+            ? `${formatKcal(summary.consumedKcal - spentKcal)} calories au-dessus de l'équilibre`
+            : `encore ${formatKcal(spentKcal - summary.consumedKcal)} calories avant l'équilibre`
+        }`
+      : `${formatKcal(summary.remainingKcal)} calories restantes sur ton objectif du jour de ${formatKcal(summary.budgetKcal)} calories`
+  }${
     moved ? `, ${formatKcal(summary.activeDoneKcal)} calories bougées sur ${formatKcal(summary.usualMovingKcal)} habituelles` : ''
-  }${moved && !raised && summary.untilRaiseKcal > 0 ? `. Encore ${formatKcal(summary.untilRaiseKcal)} et ton objectif du jour monte` : ''}`;
+  }${moved && !raised && summary.untilRaiseKcal > 0 ? `. Encore ${formatKcal(summary.untilRaiseKcal)} calories et ton objectif du jour monte` : ''}`;
 
   // The moment movement starts paying is felt once a day: a tap in the hand,
   // the inner ring breathing twice, and what it earned said for two seconds.
@@ -236,17 +265,19 @@ export const CalorieRing = memo(function CalorieRing({
 
   const pulseProps = useAnimatedProps(() => ({ strokeOpacity: pulse.value * 0.4 }));
   // Sized to clear the inner ring, which leaves less room once movement is drawn.
-  const long = formatKcal(Math.abs(summary.remainingKcal)).length > 3;
+  const centreKcal = over ? summary.consumedKcal : summary.remainingKcal;
+  const long = formatKcal(centreKcal).length > 3;
   const figureSize = moved ? (long ? 22 : 28) : long ? 28 : 34;
+  // The free disc inside the innermost ring, less 10 pt a side so no word touches a stroke.
+  const centreWidth = 2 * ((moved ? INNER_RADIUS - INNER_STROKE / 2 : RADIUS - STROKE / 2) - 10);
   const eaten = summary.meals.filter((meal) => meal.status === 'analyzed');
 
-  const over = summary.remainingKcal < 0;
   const consumedRatio =
     summary.budgetKcal > 0 ? Math.min(1, summary.consumedKcal / summary.budgetKcal) : 0;
-  // The overshoot rides on top of a full ring, as a second lap: a ring that
-  // simply stops full says nothing about how far past the day went.
-  const overRatio =
-    summary.budgetKcal > 0 ? Math.min(1, -summary.remainingKcal / summary.budgetKcal) : 0;
+  // The halo closes exactly at l'équilibre; only a day past it can reach here with ta dépense at or under the objective.
+  const haloRatio = pastSpent ? 1 : -summary.remainingKcal / (spentKcal - summary.budgetKcal);
+  const pastRatio =
+    pastSpent && summary.budgetKcal > 0 ? Math.min(1, (summary.consumedKcal - spentKcal) / summary.budgetKcal) : 0;
   const activityRatio = summary.budgetKcal > 0 ? Math.min(1, bonus / summary.budgetKcal) : 0;
   const consumedLength = CIRCUMFERENCE * consumedRatio;
   // What is planned rides just after what is eaten, thinner: it says where
@@ -276,17 +307,26 @@ export const CalorieRing = memo(function CalorieRing({
     });
   }
 
-  const rule = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.line };
+  const rule = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE };
 
   return (
-    <View
+    <LinearGradient
+      colors={[CARD_TOP, CARD_DEEP, CARD_DEEP]}
+      locations={[0, 0.6, 1]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={{
         marginHorizontal: theme.space.screen,
-        backgroundColor: theme.color.card,
+        // Opaque under the gradient so the shadow follows the card's shape without an offscreen pass.
+        backgroundColor: CARD_DEEP,
         borderRadius: theme.radius.card,
         padding: theme.space.lg,
         // The last row is a 44 pt target whose own space below its words stands for the padding.
         paddingBottom: theme.space.xs,
+        shadowColor: '#3C1E0A',
+        shadowOpacity: 0.25,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 10 },
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
@@ -302,16 +342,20 @@ export const CalorieRing = memo(function CalorieRing({
           accessibilityHint="Ouvre le détail de ton objectif du jour"
           style={{ width: SIZE, height: SIZE }}
         >
-          <Svg width={SIZE} height={SIZE}>
-            <Circle
-              cx={SIZE / 2}
-              cy={SIZE / 2}
-              r={RADIUS}
-              fill="none"
-              stroke={theme.color.accent}
-              strokeOpacity={0.18}
-              strokeWidth={STROKE}
-            />
+          {/* Wider than the ring by the halo, which spills over the margin without moving the layout. */}
+          <Svg
+            width={SIZE + 2 * HALO_PAD}
+            height={SIZE + 2 * HALO_PAD}
+            viewBox={`${-HALO_PAD} ${-HALO_PAD} ${SIZE + 2 * HALO_PAD} ${SIZE + 2 * HALO_PAD}`}
+            style={{ margin: -HALO_PAD }}
+          >
+            <Defs>
+              <SvgGradient id="dayArc" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor={ARC_START} />
+                <Stop offset="1" stopColor={ARC_END} />
+              </SvgGradient>
+            </Defs>
+            <Circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" stroke={LINE} strokeWidth={STROKE} />
             {raised && (
               <Arc
                 length={activityLength}
@@ -320,7 +364,7 @@ export const CalorieRing = memo(function CalorieRing({
                 cy={SIZE / 2}
                 r={RADIUS}
                 fill="none"
-                stroke={green}
+                stroke={GREEN}
                 strokeWidth={STROKE}
                 strokeLinecap="round"
                 originX={SIZE / 2}
@@ -336,7 +380,7 @@ export const CalorieRing = memo(function CalorieRing({
                 cy={SIZE / 2}
                 r={RADIUS}
                 fill="none"
-                stroke={theme.color.accent}
+                stroke="url(#dayArc)"
                 strokeWidth={STROKE}
                 strokeLinecap="round"
                 originX={SIZE / 2}
@@ -344,16 +388,36 @@ export const CalorieRing = memo(function CalorieRing({
                 rotation={-90}
               />
             )}
+            {/* Pale orange up to l'équilibre; past it the halo turns red and a lap grows over it. */}
             {over && (
               <Arc
-                length={CIRCUMFERENCE * overRatio}
+                length={HALO_CIRCUMFERENCE * haloRatio}
+                circumference={HALO_CIRCUMFERENCE}
                 delay={STAGGER_MS}
                 cx={SIZE / 2}
                 cy={SIZE / 2}
-                r={RADIUS}
+                r={HALO_RADIUS}
                 fill="none"
-                stroke={theme.color.primaryFill}
-                strokeWidth={STROKE}
+                stroke={pastSpent ? RED : ARC_START}
+                strokeOpacity={pastSpent ? 0.4 : 0.6}
+                strokeWidth={HALO_STROKE}
+                strokeLinecap="round"
+                originX={SIZE / 2}
+                originY={SIZE / 2}
+                rotation={-90}
+              />
+            )}
+            {pastRatio > 0 && (
+              <Arc
+                length={HALO_CIRCUMFERENCE * pastRatio}
+                circumference={HALO_CIRCUMFERENCE}
+                delay={2 * STAGGER_MS}
+                cx={SIZE / 2}
+                cy={SIZE / 2}
+                r={HALO_RADIUS}
+                fill="none"
+                stroke={RED}
+                strokeWidth={HALO_STROKE}
                 strokeLinecap="round"
                 originX={SIZE / 2}
                 originY={SIZE / 2}
@@ -368,8 +432,8 @@ export const CalorieRing = memo(function CalorieRing({
                 cy={SIZE / 2}
                 r={RADIUS}
                 fill="none"
-                stroke={theme.color.accent}
-                strokeOpacity={0.4}
+                stroke={ARC_START}
+                strokeOpacity={0.45}
                 strokeWidth={STROKE - 6}
                 strokeLinecap="round"
                 originX={SIZE / 2}
@@ -378,7 +442,7 @@ export const CalorieRing = memo(function CalorieRing({
               />
             )}
             {notches.map((notch) => (
-              <Notch key={notch.id} x={notch.x} y={notch.y} colour={theme.color.card} />
+              <Notch key={notch.id} x={notch.x} y={notch.y} />
             ))}
             {moved && (
               <>
@@ -387,7 +451,7 @@ export const CalorieRing = memo(function CalorieRing({
                   cy={SIZE / 2}
                   r={INNER_RADIUS}
                   fill="none"
-                  stroke={green}
+                  stroke={GREEN}
                   strokeWidth={INNER_STROKE + 8}
                   strokeOpacity={0}
                   animatedProps={pulseProps}
@@ -397,7 +461,7 @@ export const CalorieRing = memo(function CalorieRing({
                   cy={SIZE / 2}
                   r={INNER_RADIUS}
                   fill="none"
-                  stroke={green}
+                  stroke={GREEN}
                   strokeOpacity={0.18}
                   strokeWidth={INNER_STROKE}
                 />
@@ -410,7 +474,7 @@ export const CalorieRing = memo(function CalorieRing({
                     cy={SIZE / 2}
                     r={INNER_RADIUS}
                     fill="none"
-                    stroke={green}
+                    stroke={GREEN}
                     strokeOpacity={stale ? 0.45 : 1}
                     strokeWidth={INNER_STROKE}
                     strokeLinecap="round"
@@ -428,7 +492,7 @@ export const CalorieRing = memo(function CalorieRing({
                     cy={SIZE / 2}
                     r={INNER_RADIUS}
                     fill="none"
-                    stroke={LAP[theme.mode]}
+                    stroke={LAP}
                     strokeWidth={INNER_STROKE}
                     strokeLinecap="round"
                     originX={SIZE / 2}
@@ -451,62 +515,73 @@ export const CalorieRing = memo(function CalorieRing({
                 width: BOLT_SIZE,
                 height: BOLT_SIZE,
                 borderRadius: BOLT_SIZE / 2,
-                backgroundColor: green,
+                backgroundColor: GREEN,
                 opacity: stale && !raised ? 0.45 : 1,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Svg width={9} height={9} viewBox="0 0 24 24" fill={theme.color.onBand}>
+              <Svg width={9} height={9} viewBox="0 0 24 24" fill={CARD_DEEP}>
                 <Path d={BOLT} />
               </Svg>
             </View>
           )}
 
-          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-            <AnimatedNumber
-              value={Math.abs(summary.remainingKcal)}
-              format={formatKcal}
-              maxFontSizeMultiplier={RING_TEXT_SCALE}
-              style={{
-                ...theme.font.rounded,
-                fontSize: figureSize,
-                lineHeight: Math.round(figureSize * 1.2),
-                color: cheer ? theme.color.positiveText : theme.color.ink,
-              }}
-            />
-            {/* One word, which is all the inside of the movement ring can hold
-                beside the figure. The unit is written twice beside it. */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: SIZE / 2 - centreWidth / 2,
+              width: centreWidth,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
             <Text
               maxFontSizeMultiplier={RING_TEXT_SCALE}
               numberOfLines={1}
-              style={[
-                theme.text.caption,
-                {
-                  fontSize: 12,
-                  lineHeight: 15,
-                  maxWidth: 2 * (INNER_RADIUS - INNER_STROKE / 2) - 8,
-                  textAlign: 'center',
-                  color: theme.color.inkSecondary,
-                },
-              ]}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              style={{
+                ...theme.font.displayHeavy,
+                fontSize: figureSize,
+                lineHeight: Math.round(figureSize * 1.2),
+                color: cheer ? darkTheme.color.positiveText : INK,
+              }}
             >
-              {over ? 'de trop' : summary.consumedKcal === 0 ? 'à manger' : 'restantes'}
+              <AnimatedNumber value={centreKcal} format={formatKcal} maxFontSizeMultiplier={RING_TEXT_SCALE} />
+            </Text>
+            {/* The unit leads the word line: the inside of the movement ring is too narrow to hold it beside the figure. */}
+            <Text
+              maxFontSizeMultiplier={RING_TEXT_SCALE}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.55}
+              style={[theme.text.caption, { fontSize: 12, lineHeight: 15, color: DIM }]}
+            >
+              {over ? 'cal mangées' : summary.consumedKcal === 0 ? 'cal à manger' : 'cal restantes'}
             </Text>
             {cheer ? (
               <Animated.View
                 entering={FadeIn.duration(200)}
                 exiting={FadeOut.duration(300)}
-                style={{ marginTop: 3, borderRadius: theme.radius.pill, backgroundColor: green, paddingHorizontal: 7, paddingVertical: 1 }}
+                style={{ marginTop: 3, borderRadius: theme.radius.pill, backgroundColor: GREEN, paddingHorizontal: 7, paddingVertical: 1 }}
               >
-                <Text maxFontSizeMultiplier={RING_TEXT_SCALE} style={[theme.text.meta, { fontSize: 11, lineHeight: 14, color: theme.color.onBand }]}>
+                <Text maxFontSizeMultiplier={RING_TEXT_SCALE} style={[theme.text.meta, { fontSize: 11, lineHeight: 14, color: CARD_DEEP }]}>
                   {`+${formatKcal(bonus)}\u00a0cal`}
                 </Text>
               </Animated.View>
             ) : (
               !moved &&
               summary.steps > 0 && (
-                <Text maxFontSizeMultiplier={RING_TEXT_SCALE} style={[theme.text.caption, { fontSize: 11, lineHeight: 14, color: theme.color.inkSecondary }]}>
+                <Text
+                  maxFontSizeMultiplier={RING_TEXT_SCALE}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                  style={[theme.text.caption, { fontSize: 11, lineHeight: 14, color: DIM }]}
+                >
                   {`${formatKcal(summary.steps)} pas`}
                 </Text>
               )
@@ -518,7 +593,7 @@ export const CalorieRing = memo(function CalorieRing({
           <Term
             label="Objectif du jour"
             value={summary.budgetKcal}
-            colour={theme.color.ink}
+            colour={INK}
             onPress={() => router.push('/activity')}
             accessibilityLabel={`Objectif du jour, ${formatKcal(summary.budgetKcal)} calories. Ouvre le détail`}
           />
@@ -527,7 +602,7 @@ export const CalorieRing = memo(function CalorieRing({
             // here is how many times something was written down.
             label={eaten.length === 0 ? 'Mangé' : `Mangé · ${eaten.length} fois`}
             value={summary.consumedKcal}
-            colour={theme.color.ink}
+            colour={INK}
             onPress={onMeals}
             accessibilityLabel={onMeals === undefined ? undefined : `Mangé, ${formatKcal(summary.consumedKcal)} calories. Montre les repas`}
           />
@@ -535,9 +610,9 @@ export const CalorieRing = memo(function CalorieRing({
             <Term
               label="Bougé"
               value={summary.activeDoneKcal}
-              colour={theme.color.positiveText}
-              aside={raised ? `+${formatKcal(bonus)}` : `/ ${formatKcal(summary.usualMovingKcal)}`}
-              asideColour={raised ? theme.color.positiveText : undefined}
+              colour={darkTheme.color.positiveText}
+              aside={raised ? `+${formatKcal(bonus)}\u00a0cal` : `/ ${formatKcal(summary.usualMovingKcal)}\u00a0cal`}
+              asideColour={raised ? darkTheme.color.positiveText : undefined}
               note={
                 stale && readAt !== null
                   ? ago(readAt)
@@ -548,8 +623,8 @@ export const CalorieRing = memo(function CalorieRing({
               onPress={() => router.push('/activity')}
               accessibilityLabel={
                 raised
-                  ? `${formatKcal(summary.activeDoneKcal)}\u00a0cal bougées, ${formatKcal(bonus)} de plus à manger`
-                  : `${formatKcal(summary.activeDoneKcal)}\u00a0cal bougées sur ${formatKcal(summary.usualMovingKcal)} habituelles`
+                  ? `${formatKcal(summary.activeDoneKcal)} calories bougées, ${formatKcal(bonus)} calories de plus à manger`
+                  : `${formatKcal(summary.activeDoneKcal)} calories bougées sur ${formatKcal(summary.usualMovingKcal)} habituelles`
               }
             />
           )}
@@ -563,24 +638,23 @@ export const CalorieRing = memo(function CalorieRing({
               left: 0,
               top: -8,
               maxWidth: 240,
-              backgroundColor: theme.color.ink,
+              backgroundColor: INK,
               borderRadius: theme.radius.tile,
               paddingHorizontal: 12,
               paddingVertical: 9,
             }}
           >
-            <Text style={[theme.text.caption, { color: theme.color.card }]}>{peekText}</Text>
+            <Text style={[theme.text.caption, { color: CARD_DEEP }]}>{peekText}</Text>
           </View>
         )}
       </View>
 
-      {/* Four small rings, one per macro, each with its own figure beneath. */}
-      <View style={[{ flexDirection: 'row', marginTop: theme.space.lg, paddingTop: theme.space.md }, rule]}>
-        {MACROS.map((macro, index) => {
+      {/* One line, a thin gauge per macro: the figures stay, the rings would take twice the room. */}
+      <View style={[{ flexDirection: 'row', gap: theme.space.md, marginTop: theme.space.lg, paddingTop: theme.space.md }, rule]}>
+        {MACROS.map((macro) => {
           const { consumedG, targetG } = summary[macro.key];
-          // Under half a gram the figure reads 0, and the arc would be a lone round cap.
-          const ratio = targetG > 0 && consumedG >= 0.5 ? Math.min(1, consumedG / targetG) : 0;
-          // A full ring cannot say how far past it went: the figure turns heavy instead.
+          const ratio = targetG > 0 ? Math.min(1, consumedG / targetG) : 0;
+          // A full gauge cannot say how far past it went: the figure turns heavy instead.
           const past = targetG > 0 && Math.round(consumedG) > Math.round(targetG);
 
           return (
@@ -588,46 +662,27 @@ export const CalorieRing = memo(function CalorieRing({
               key={macro.key}
               onPress={() => router.push({ pathname: '/macro/[key]', params: { key: macro.key } })}
               accessibilityLabel={`${macro.label}, ${Math.round(consumedG)} grammes sur ${Math.round(targetG)}${past ? ', au-dessus' : ''}`}
-              style={{ flex: 1, alignItems: 'center', gap: 4, minHeight: 44 }}
+              style={{ flex: 1, minHeight: 44, justifyContent: 'center', gap: 4 }}
             >
-              <Svg width={MINI} height={MINI}>
-                <Circle
-                  cx={MINI / 2}
-                  cy={MINI / 2}
-                  r={MINI_RADIUS}
-                  fill="none"
-                  stroke={theme.color[macro.key]}
-                  strokeOpacity={0.2}
-                  strokeWidth={MINI_STROKE}
-                />
-                {ratio > 0 && (
-                  <Arc
-                    length={MINI_CIRCUMFERENCE * ratio}
-                    circumference={MINI_CIRCUMFERENCE}
-                    delay={index * STAGGER_MS}
-                    cx={MINI / 2}
-                    cy={MINI / 2}
-                    r={MINI_RADIUS}
-                    fill="none"
-                    stroke={theme.color[macro.key]}
-                    strokeWidth={MINI_STROKE}
-                    strokeLinecap="round"
-                    originX={MINI / 2}
-                    originY={MINI / 2}
-                    rotation={-90}
-                  />
-                )}
-              </Svg>
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: theme.color.inkSecondary }]}>
-                {macro.label}
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: DIM }]}>
+                {macro.key === 'fiber' ? macro.label : `${macro.short}.`}
               </Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3} style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: theme.color.inkSecondary }]}>
+              <View style={{ height: 5, borderRadius: 3, backgroundColor: LINE, overflow: 'hidden' }}>
+                {ratio > 0 && <View style={{ width: `${ratio * 100}%`, height: 5, borderRadius: 3, backgroundColor: darkTheme.color[macro.key] }} />}
+              </View>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+                maxFontSizeMultiplier={1.3}
+                style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: DIM }]}
+              >
                 <AnimatedNumber
                   value={consumedG}
                   format={formatKcal}
-                  style={{ ...(past ? theme.font.displayHeavy : theme.font.bodyHeavy), color: theme.color.ink }}
+                  style={{ ...(past ? theme.font.displayHeavy : theme.font.bodyHeavy), color: INK }}
                 />
-                {` / ${formatKcal(targetG)}\u00a0g`}
+                {`/${formatKcal(targetG)}\u00a0g`}
               </Text>
             </Tap>
           );
@@ -639,16 +694,16 @@ export const CalorieRing = memo(function CalorieRing({
       {summary.alcoholG > 0 && (
         <View
           accessible
-          accessibilityLabel={`Alcool, ${formatGrams(summary.alcoholG)}, ${formatKcal(Math.round(summary.alcoholG * 7))} calories comptées dans le mangé, hors macros`}
+          accessibilityLabel={`Alcool, ${Math.round(summary.alcoholG)} grammes, ${formatKcal(Math.round(summary.alcoholG * 7))} calories comptées dans le mangé, hors macros`}
           style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: theme.space.md, paddingTop: theme.space.md }, rule]}
         >
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: WINE }} />
-          <Text style={[theme.text.meta, { color: theme.color.ink }]}>Alcool</Text>
-          <Text numberOfLines={1} style={[theme.text.caption, { flex: 1, color: theme.color.inkSecondary }]}>
+          <Text style={[theme.text.meta, { color: INK }]}>Alcool</Text>
+          <Text numberOfLines={1} style={[theme.text.caption, { flex: 1, color: DIM }]}>
             hors macros
           </Text>
-          <Text style={[theme.text.meta, { color: theme.color.ink }]}>{formatGrams(summary.alcoholG)}</Text>
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          <Text style={[theme.text.meta, { color: INK }]}>{formatGrams(summary.alcoholG)}</Text>
+          <Text style={[theme.text.caption, { color: DIM }]}>
             {`${formatKcal(Math.round(summary.alcoholG * 7))}\u00a0cal`}
           </Text>
         </View>
@@ -661,7 +716,7 @@ export const CalorieRing = memo(function CalorieRing({
       */}
       {summary.asksHunger && onHunger !== undefined && (
         <View style={[{ marginTop: theme.space.md, paddingTop: theme.space.md, gap: theme.space.sm }, rule]}>
-          <Text style={[theme.text.label, { color: theme.color.ink }]}>Ta faim aujourd&apos;hui&#8239;?</Text>
+          <Text style={[theme.text.label, { color: INK }]}>Ta faim aujourd&apos;hui&#8239;?</Text>
           <View style={{ flexDirection: 'row', gap: theme.space.sm }}>
             {HUNGER.map((answer) => (
               <Tap
@@ -672,15 +727,15 @@ export const CalorieRing = memo(function CalorieRing({
                   flex: 1,
                   minHeight: 44,
                   borderRadius: theme.radius.pill,
-                  backgroundColor: theme.color.surface,
+                  backgroundColor: LINE,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 6,
                 }}
               >
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.color[answer.colour] }} />
-                <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: theme.color.ink }]}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: answer.colour }} />
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: INK }]}>
                   {answer.label}
                 </Text>
               </Tap>
@@ -693,12 +748,15 @@ export const CalorieRing = memo(function CalorieRing({
           scattered over the thing people look at twenty times a day. */}
       <Tap
         onPress={() => router.push('/activity')}
-        accessibilityLabel={door}
+        accessibilityLabel={over ? `${door}. ${doorNote}` : door}
         style={[{ marginTop: theme.space.md, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }, rule]}
       >
-        <Text style={[theme.text.meta, { flex: 1, color: theme.color.accentText }]}>{door}</Text>
-        <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
+        <View style={{ flex: 1, paddingVertical: over ? theme.space.xs : 0 }}>
+          <Text style={[theme.text.meta, { color: pastSpent ? RED : over ? INK : ARC_START }]}>{door}</Text>
+          {over && <Text style={[theme.text.caption, { color: DIM }]}>{doorNote}</Text>}
+        </View>
+        <Icon name="chevron" size={13} weight="bold" color={DIM} />
       </Tap>
-    </View>
+    </LinearGradient>
   );
 });

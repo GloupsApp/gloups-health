@@ -66,7 +66,7 @@ const FrequentMeal = Schema.Struct({
 const MealWithQuota = Schema.Struct({ meal: mealSchema, quota: QuotaState });
 
 export const mealsApi = HttpApiGroup.make('meals')
-  .add(HttpApiEndpoint.get('frequent', '/meals/frequent', { success: list(FrequentMeal) }))
+  .add(HttpApiEndpoint.get('frequent', '/meals/frequent', { success: list(FrequentMeal), query: { mealType: Schema.optionalKey(MealType) } }))
   .add(HttpApiEndpoint.post('create', '/meals', { success: created(Schema.Struct({ meal: mealSchema })), payload: Create }))
   .add(HttpApiEndpoint.post('repeat', '/meals/:id/repeat', { error: MealRefusals, success: created(mealSchema), params: meal, payload: Schema.Any }))
   .add(HttpApiEndpoint.get('photo', '/meals/:id/photo', { error: MealRefusals, success: file('image/jpeg'), params: meal, query: width }))

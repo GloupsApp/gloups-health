@@ -5,11 +5,9 @@ import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeabl
 import type { WeightEntry } from '@gloups/contracts';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
-import { Eyebrow } from '@/components/Eyebrow';
 import { NumberField } from '@/components/NumberField';
 import { showToast } from '@/components/Toast';
 import { formatKg, formatReadingDay } from '@/lib/progress-format';
-import { WeighIn } from './WeighIn';
 import { KG_RANGE, useWeightsStore } from '@/store/weights';
 import { useTheme } from '@/theme/useTheme';
 
@@ -20,10 +18,10 @@ const ROW_ACTIONS = [
 ];
 
 /**
- * The weigh-ins behind the curve, newest first, under the field that adds one;
+ * The weigh-ins behind the curve, newest first, drawn as rows of the group that holds them;
  * the ones typed here can be corrected or taken back.
  */
-export const WeighIns = memo(function WeighIns({ onWeighed }: { onWeighed: () => void }) {
+export const WeighIns = memo(function WeighIns() {
   const theme = useTheme();
   const weights = useWeightsStore((state) => state.weights);
   const [expanded, setExpanded] = useState(false);
@@ -67,36 +65,32 @@ export const WeighIns = memo(function WeighIns({ onWeighed }: { onWeighed: () =>
 
   return (
     <View>
-      <Eyebrow style={{ marginTop: 22, marginBottom: 6, paddingHorizontal: theme.space.lg }}>Tes pesées</Eyebrow>
-      <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' }}>
-        <WeighIn onSaved={onWeighed} divider={weights.length > 0} />
-        {/* The app has no gesture root of its own; the swipes need one around them. */}
-        <GestureHandlerRootView>
-          {shown.map((weight, index) => (
-            <WeighInRow
-              key={weight.id}
-              weight={weight}
-              divider={more || index < shown.length - 1}
-              onOpen={open}
-              onCorrect={correct}
-              onRemove={remove}
-            />
-          ))}
-        </GestureHandlerRootView>
-        {more && (
-          <Pressable
-            onPress={() => setExpanded((was) => !was)}
-            accessibilityRole="button"
-            accessibilityLabel={expanded ? 'Voir moins de pesées' : `Voir les ${weights.length} pesées`}
-            accessibilityState={{ expanded }}
-            style={({ pressed }) => [{ minHeight: 44, paddingHorizontal: theme.space.lg, justifyContent: 'center' }, pressed && { backgroundColor: theme.color.surface }]}
-          >
-            <Text style={[theme.text.body, { color: theme.color.accentText }]}>{expanded ? 'Voir moins' : 'Tout voir'}</Text>
-          </Pressable>
-        )}
-      </View>
+      {/* The app has no gesture root of its own; the swipes need one around them. */}
+      <GestureHandlerRootView>
+        {shown.map((weight, index) => (
+          <WeighInRow
+            key={weight.id}
+            weight={weight}
+            divider={more || fromHealth || index < shown.length - 1}
+            onOpen={open}
+            onCorrect={correct}
+            onRemove={remove}
+          />
+        ))}
+      </GestureHandlerRootView>
+      {more && (
+        <Pressable
+          onPress={() => setExpanded((was) => !was)}
+          accessibilityRole="button"
+          accessibilityLabel={expanded ? 'Voir moins de pesées' : `Voir les ${weights.length} pesées`}
+          accessibilityState={{ expanded }}
+          style={({ pressed }) => [{ minHeight: 44, paddingHorizontal: theme.space.lg, justifyContent: 'center' }, pressed && { backgroundColor: theme.color.surface }]}
+        >
+          <Text style={[theme.text.body, { color: theme.color.accentText }]}>{expanded ? 'Voir moins' : 'Tout voir'}</Text>
+        </Pressable>
+      )}
       {fromHealth && (
-        <Text style={[theme.text.caption, { marginTop: 6, paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
+        <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, paddingVertical: 10, color: theme.color.inkSecondary }]}>
           Les pesées Santé se modifient dans l&apos;app Santé.
         </Text>
       )}
@@ -255,7 +249,7 @@ function WeighInSheet({
               borderRadius: theme.radius.tile,
               paddingHorizontal: 14,
               backgroundColor: theme.color.surface,
-              ...theme.font.display,
+              ...theme.font.bodyHeavy,
               fontSize: 17,
               color: theme.color.ink,
             }}

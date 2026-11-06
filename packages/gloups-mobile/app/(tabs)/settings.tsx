@@ -157,7 +157,7 @@ export default function SettingsScreen() {
       contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingBottom: 32 }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
-        <Text accessibilityRole="header" style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
           Réglages
         </Text>
         <CoachButton />

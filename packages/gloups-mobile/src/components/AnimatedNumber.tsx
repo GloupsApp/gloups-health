@@ -24,7 +24,10 @@ export function AnimatedNumber({
   const [displayed, setDisplayed] = useState(value);
 
   useEffect(() => {
-    shown.value = withSpring(value, figure);
+    // A spring comes to rest within a threshold of its target, which can round one short.
+    shown.value = withSpring(value, figure, (finished) => {
+      if (finished) shown.value = value;
+    });
   }, [shown, value]);
 
   useAnimatedReaction(

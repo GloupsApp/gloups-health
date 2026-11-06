@@ -2,6 +2,8 @@ import { useWeightsStore } from './weights';
 
 jest.mock('@/api/client', () => ({ apiFetch: jest.fn() }));
 jest.mock('./progress', () => ({ useProgressStore: { getState: () => ({ load: jest.fn() }) } }));
+const mockLoadMe = jest.fn();
+jest.mock('./me', () => ({ useMeStore: { getState: () => ({ load: mockLoadMe }) } }));
 
 import { apiFetch } from '@/api/client';
 
@@ -14,6 +16,7 @@ describe('useWeightsStore', () => {
   beforeEach(() => {
     useWeightsStore.setState({ weights: [typed, synced] });
     mockedFetch.mockReset();
+    mockLoadMe.mockReset();
   });
 
   it('takes a weigh-in off at once and writes it back at its own instant', async () => {
@@ -32,6 +35,12 @@ describe('useWeightsStore', () => {
       body: JSON.stringify({ kg: 82.1, measuredAt: '2026-10-06T06:30:00.000Z' }),
     }));
     expect(useWeightsStore.getState().weights.map((weight) => weight.id)).toEqual(['w3', 'w1']);
+  });
+
+  it('reads the profile again once a correction lands, its weight follows the scale', async () => {
+    mockedFetch.mockResolvedValue(undefined as never);
+    expect(await useWeightsStore.getState().correct('w2', 81.5)).toBe(true);
+    expect(mockLoadMe).toHaveBeenCalledTimes(1);
   });
 
   it('puts the old figure back when a correction is refused', async () => {

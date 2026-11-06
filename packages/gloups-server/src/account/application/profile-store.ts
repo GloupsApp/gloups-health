@@ -12,9 +12,13 @@ export interface HealthConsent {
 export class ProfileStore extends Context.Service<
   ProfileStore,
   {
-    /** Keeps the profile, and the onboarding weight as the first point of the curve. */
-    save(userId: UserId, data: ReturnType<typeof toStored>, weighedOn: Date): Effect.Effect<void>;
-    find(userId: UserId): Effect.Effect<StoredProfile | undefined>;
+    /**
+     * Keeps the profile. A typed weight is a reading, the latest one, so the
+     * profile and the curve read the same figure; an unchanged one is no new
+     * reading. Answers the fortnight reviews' correction.
+     */
+    save(userId: UserId, data: ReturnType<typeof toStored>, now: Date): Effect.Effect<number>;
+    find(userId: UserId): Effect.Effect<(StoredProfile & { budgetAdjustKcal: number }) | undefined>;
     /** Answers undefined when the account is gone. */
     tier(userId: UserId): Effect.Effect<string | undefined>;
     kitchen(userId: UserId): Effect.Effect<Kitchen>;

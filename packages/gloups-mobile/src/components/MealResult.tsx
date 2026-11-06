@@ -2,135 +2,182 @@ import { Tap } from '@/components/Tap';
 import Animated from 'react-native-reanimated';
 import { Rise } from '@/components/Rise';
 import { arrive, STAGGER_MS } from '@/theme/motion';
+import { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import type { Meal, MealTip, MealType } from '@gloups/contracts';
+import { COUNTED_CONFIDENCE, type Meal, type MealItem, type MealTip, type MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
-import { MACROS } from '@/lib/macros';
+import { formatCalories } from '@/lib/format';
+import { Eyebrow } from '@/components/Eyebrow';
 import { Icon } from '@/components/Icon';
 import { MealHeadline } from './MealHeadline';
-import { MealMoment } from './MealMoment';
 import { MealItemRow } from './MealItemRow';
-import { MealChecks } from './MealChecks';
-import { MealTips } from './MealTips';
 
 /**
- * What came back from an analysis, in the order a person reads it: the figure
- * and the thumbnail first, which moment of the day it was filed under, the
- * macros, then what is still being asked, what could lighten it, then the
- * plate line by line.
+ * A meal as one sheet, the same after an analysis and in the journal: the
+ * headline, then the plate with the lines still to check on top, each with
+ * its one-tap answer, so checking the plate is reading it top down.
  */
 export function MealResult({
   meal,
+  thumbnail,
   onSwap,
   onConfirm,
   onResize,
   onRemove,
+  onDetach,
+  onPin,
+  pinned,
   onAdd,
   adding = false,
+  onCorrect,
   onTime,
   onMealType,
   onCooking,
-  tips = [],
+  tip,
   onTip,
 }: {
   meal: Meal;
+  /** Off when the screen already shows the photo above. */
+  thumbnail?: boolean;
   onSwap?: (itemId: string, name: string) => void;
   onConfirm?: (itemId: string) => void;
   onResize?: (itemId: string, quantity: number, unit?: string) => void;
   onRemove?: (itemId: string) => void;
+  onDetach?: (itemId: string) => void;
+  onPin?: (itemId: string) => void;
+  /** The items kept as favourite foods. */
+  pinned?: ReadonlySet<string>;
   onAdd?: () => void;
   /** True while the food picked in the sheet is on its way to the meal. */
   adding?: boolean;
+  onCorrect?: () => void;
   onTime?: (eatenAt: Date) => void;
   onMealType?: (type: MealType) => void;
   onCooking?: (fat: boolean) => void;
-  /** Ways to lighten the plate; they arrive after it, when they arrive at all. */
-  tips?: MealTip[];
+  /** The one way to lighten the plate worth showing; it arrives after the plate, when at all. */
+  tip?: MealTip;
   onTip?: (tip: MealTip) => void;
 }) {
   const theme = useTheme();
-  const card = { backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous' as const };
+  const card = { backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous' as const, paddingLeft: theme.space.lg, overflow: 'hidden' as const };
+
+  // The cooking fat the estimate assumed is one line however many items it
+  // takes; the lines nobody could name come first.
+  const plate = useMemo(() => {
+    const unsure: MealItem[] = [];
+    const settled: MealItem[] = [];
+    const assumed: MealItem[] = [];
+    for (const item of meal.items) {
+      if (item.hidden) assumed.push(item);
+      else if (item.confidence < COUNTED_CONFIDENCE) unsure.push(item);
+      else settled.push(item);
+    }
+    return { unsure, settled, assumed };
+  }, [meal.items]);
+
+  const removable = plate.unsure.length + plate.settled.length > 1 ? onRemove : undefined;
+  const row = (item: MealItem, divider: boolean) => (
+    <MealItemRow
+      key={item.id}
+      item={item}
+      divider={divider}
+      onSwap={onSwap}
+      onConfirm={onConfirm}
+      onResize={onResize}
+      onRemove={removable}
+      onDetach={removable === undefined ? undefined : onDetach}
+      onPin={onPin}
+      pinned={pinned?.has(item.id)}
+    />
+  );
+  const action = { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, paddingRight: theme.space.lg } as const;
 
   return (
     <View style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, gap: theme.space.xl }}>
       <Rise index={0}>
-        <View style={{ gap: theme.space.md }}>
-          <MealHeadline meal={meal} />
-          <MealMoment meal={meal} onMealType={onMealType} onTime={onTime} />
-        </View>
+        <MealHeadline meal={meal} thumbnail={thumbnail} onMealType={onMealType} onTime={onTime} />
       </Rise>
 
-      {/* Each bar is the macro's share of the meal's calories; fibre has no honest one. */}
-      <Animated.View entering={arrive(STAGGER_MS)} style={[card, { flexDirection: 'row', gap: theme.space.md, paddingHorizontal: theme.space.lg, paddingVertical: theme.space.md }]}>
-        {MACROS.map((macro) => {
-          const grams = meal[`${macro.key}G`];
-          const share = macro.kcalPerG === null || meal.totalKcal <= 0 ? null : Math.min(1, (grams * macro.kcalPerG) / meal.totalKcal);
-
-          return (
-            <View key={macro.key} style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.caption, { fontSize: 12, color: theme.color[`${macro.key}Text`] }]}>
-                {macro.label}
-              </Text>
-              <Text style={[theme.text.label, { color: theme.color.ink }]}>{`${Math.round(grams)}\u00a0g`}</Text>
-              {share !== null && (
-                <View style={{ height: 4, borderRadius: 2, backgroundColor: theme.color.track, overflow: 'hidden' }}>
-                  <View style={{ width: `${Math.round(share * 100)}%`, height: 4, backgroundColor: theme.color[macro.key] }} />
-                </View>
+      <Animated.View entering={arrive(STAGGER_MS)} style={{ gap: theme.space.sm }}>
+        <Eyebrow style={{ marginLeft: theme.space.lg }}>Dans l&apos;assiette</Eyebrow>
+        <View style={card}>
+          {plate.unsure.map((item, index) => row(item, index > 0))}
+          {plate.assumed.length > 0 && (
+            <CookingLine assumed={plate.assumed} divider={plate.unsure.length > 0} onAnswer={onCooking} />
+          )}
+          {plate.settled.map((item, index) => row(item, index > 0 || plate.unsure.length + plate.assumed.length > 0))}
+          {tip !== undefined && onTip !== undefined && (
+            <Tap
+              onPress={() => onTip(tip)}
+              accessibilityLabel={tip.text}
+              style={[action, { minHeight: 52, paddingVertical: 11, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.line }]}
+            >
+              <Icon name="sparkles" size={15} color={theme.color.accentText} />
+              <Text style={[theme.text.label, { flex: 1, fontWeight: '400', color: theme.color.ink }]}>{tip.text}</Text>
+              {tip.deltaKcal !== 0 && (
+                <Text style={[theme.text.meta, { color: theme.color.positiveText }]}>
+                  {`${tip.deltaKcal > 0 ? '+' : '-'}${formatCalories(Math.abs(tip.deltaKcal))}`}
+                </Text>
               )}
-            </View>
-          );
-        })}
-      </Animated.View>
+            </Tap>
+          )}
+        </View>
 
-      <Rise index={2}>
-        <MealChecks meal={meal} onCooking={onCooking} />
-      </Rise>
-
-      {onTip !== undefined && tips.length > 0 && (
-        <Rise index={0}>
-          <MealTips tips={tips} onTip={onTip} />
-        </Rise>
-      )}
-
-      <Animated.View entering={arrive(3 * STAGGER_MS)} style={[card, { paddingLeft: theme.space.lg, overflow: 'hidden' }]}>
-        {meal.items.map((item, index) => (
-          <MealItemRow
-            key={item.id}
-            item={item}
-            divider={index > 0}
-            onSwap={onSwap}
-            onConfirm={onConfirm}
-            onResize={onResize}
-            onRemove={meal.items.length > 1 ? onRemove : undefined}
-          />
-        ))}
-
-        {onAdd !== undefined && (
-          <Tap
-            onPress={onAdd}
-            disabled={adding}
-            dim={false}
-            accessibilityLabel="Ajouter un aliment"
-            accessibilityState={{ busy: adding }}
-            style={{
-              minHeight: 48,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: theme.space.sm,
-              paddingRight: theme.space.lg,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: theme.color.line,
-            }}
-          >
-            {adding ? (
-              <ActivityIndicator color={theme.color.accentText} />
-            ) : (
-              <Icon name="plus" size={15} weight="bold" color={theme.color.accentText} />
+        {(onAdd !== undefined || onCorrect !== undefined) && (
+          <View style={[card, { marginTop: theme.space.xs }]}>
+            {onAdd !== undefined && (
+              <Tap onPress={onAdd} disabled={adding} dim={false} accessibilityLabel="Ajouter un aliment" accessibilityState={{ busy: adding }} style={action}>
+                {adding ? <ActivityIndicator color={theme.color.accentText} /> : <Icon name="plus" size={15} weight="bold" color={theme.color.accentText} />}
+                <Text style={[theme.text.body, { color: theme.color.accentText }]}>Ajouter un aliment</Text>
+              </Tap>
             )}
-            <Text style={[theme.text.body, { color: theme.color.accentText }]}>Ajouter un aliment</Text>
-          </Tap>
+            {/* A sentence rewrites the whole meal: the last resort, since a line is corrected on the line. */}
+            {onCorrect !== undefined && (
+              <Tap
+                onPress={onCorrect}
+                style={[action, onAdd !== undefined && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.line }]}
+              >
+                <Icon name="pencil" size={15} color={theme.color.accentText} />
+                <Text style={[theme.text.body, { color: theme.color.accentText }]}>Corriger en une phrase</Text>
+              </Tap>
+            )}
+          </View>
         )}
       </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * The one thing a photo cannot tell: how it was cooked. The estimate counted
+ * some fat it never saw; the first answer keeps it, the second takes it out.
+ */
+function CookingLine({ assumed, divider, onAnswer }: { assumed: MealItem[]; divider: boolean; onAnswer?: (fat: boolean) => void }) {
+  const theme = useTheme();
+  const grams = Math.round(assumed.reduce((total, item) => total + (item.grams ?? item.quantity), 0));
+  const kcal = assumed.reduce((total, item) => total + item.kcal, 0);
+  const chip = { minHeight: 32, justifyContent: 'center' as const, paddingHorizontal: 12, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface };
+
+  return (
+    <View style={{ paddingRight: theme.space.lg, paddingVertical: 11, gap: 10, borderTopWidth: divider ? StyleSheet.hairlineWidth : 0, borderTopColor: theme.color.line }}>
+      <View style={{ minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
+        <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: theme.color.accent }} />
+        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+          <Text style={[theme.text.body, { color: theme.color.ink }]}>Matière grasse</Text>
+          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{`${grams} g d'huile ou de beurre`}</Text>
+        </View>
+        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{formatCalories(kcal)}</Text>
+      </View>
+      {onAnswer !== undefined && (
+        <View style={{ marginLeft: 15, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Tap onPress={() => onAnswer(true)} hitSlop={6} accessibilityLabel="Oui, cuisiné avec une matière grasse, poêle ou four" style={chip}>
+            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>Oui, poêle ou four</Text>
+          </Tap>
+          <Tap onPress={() => onAnswer(false)} hitSlop={6} accessibilityLabel="Sans matière grasse" style={chip}>
+            <Text style={[theme.text.meta, { color: theme.color.inkOnSurface }]}>Sans</Text>
+          </Tap>
+        </View>
+      )}
     </View>
   );
 }

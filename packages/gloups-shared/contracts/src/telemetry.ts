@@ -27,6 +27,7 @@ export const MOBILE_SCREENS = [
   'session',
   'settings',
   'week',
+  'weight',
   'welcome',
 ] as const;
 

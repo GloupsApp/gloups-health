@@ -147,7 +147,7 @@ export default function ManualScreen() {
 
         <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingHorizontal: theme.space.lg, paddingVertical: 14, gap: theme.space.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
-            <Text style={[theme.text.figureLarge, { color: theme.color.ink }]}>{formatKcal(total.kcal)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figureLarge, { flexShrink: 1, color: theme.color.ink }]}>{formatKcal(total.kcal)}</Text>
             <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>cal</Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 }}>

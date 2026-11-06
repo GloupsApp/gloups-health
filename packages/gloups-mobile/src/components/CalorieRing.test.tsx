@@ -39,7 +39,7 @@ describe('CalorieRing', () => {
     render(<CalorieRing summary={summary} />);
 
     expect(screen.getByText('1 270')).toBeTruthy();
-    expect(screen.getByText('restantes')).toBeTruthy();
+    expect(screen.getByText('cal restantes')).toBeTruthy();
     // The two figures the day is judged on, and nothing else.
     expect(screen.getByText('2 420')).toBeTruthy();
     expect(screen.getByText('1 150')).toBeTruthy();
@@ -48,8 +48,8 @@ describe('CalorieRing', () => {
   it('shows only what the watch added past the usual day', () => {
     render(<CalorieRing summary={summary} />);
 
-    expect(screen.getByLabelText('320 cal bougées, 80 de plus à manger')).toBeTruthy();
-    expect(screen.getByText('+80')).toBeTruthy();
+    expect(screen.getByLabelText('320 calories bougées, 80 calories de plus à manger')).toBeTruthy();
+    expect(screen.getByText('+80 cal')).toBeTruthy();
   });
 
   it('keeps the arithmetic to its own page', () => {
@@ -71,8 +71,8 @@ describe('CalorieRing', () => {
 
     expect(screen.getByLabelText('Protéines, 68 grammes sur 130')).toBeTruthy();
     expect(screen.getByText('126')).toBeTruthy();
-    expect(screen.getByText('126 / 230 g')).toBeTruthy();
-    expect(screen.getByText('11 / 30 g')).toBeTruthy();
+    expect(screen.getByText('126/230 g')).toBeTruthy();
+    expect(screen.getByText('11/30 g')).toBeTruthy();
   });
 
   it('says a macro went past its target without leaning on colour', () => {
@@ -88,7 +88,7 @@ describe('CalorieRing', () => {
         summary={{ ...summary, objectiveSource: 'estimated', usualSource: 'profile', activeKcal: 0, activeDoneKcal: 0, movingKcal: 552, steps: 0, budgetKcal: 2100, remainingKcal: 950 }}
       />,
     );
-    expect(screen.queryByLabelText(/cal bougées/)).toBeNull();
+    expect(screen.queryByLabelText(/calories bougées/)).toBeNull();
     expect(screen.queryByText('Bougé')).toBeNull();
   });
 
@@ -106,7 +106,7 @@ describe('CalorieRing', () => {
         }}
       />,
     );
-    expect(screen.getByText('à manger')).toBeTruthy();
+    expect(screen.getByText('cal à manger')).toBeTruthy();
   });
 
   it('counts the steps under what was moved', () => {
@@ -136,20 +136,38 @@ describe('CalorieRing', () => {
       />,
     );
 
-    expect(screen.getByLabelText('290 cal bougées sur 410 habituelles')).toBeTruthy();
-    expect(screen.getByText('/ 410')).toBeTruthy();
-    expect(screen.queryByText('+0')).toBeNull();
+    expect(screen.getByLabelText('290 calories bougées sur 410 habituelles')).toBeTruthy();
+    expect(screen.getByText('/ 410 cal')).toBeTruthy();
+    expect(screen.queryByText('+0 cal')).toBeNull();
     expect(screen.getByText('7 716 pas')).toBeTruthy();
   });
 
-  it('says a day went over instead of stopping quietly at full', () => {
-    render(
-      <CalorieRing summary={{ ...summary, consumedKcal: 3000, remainingKcal: -580 }} />,
-    );
+  // Ta dépense here is 2 100 at rest, 240 usual and 80 more from the watch: 2 420.
+  it('says a day past the objective but under ta dépense is still a losing day', () => {
+    render(<CalorieRing summary={{ ...summary, budgetKcal: 1870, consumedKcal: 1990, remainingKcal: -120 }} />);
 
-    expect(screen.getByText('580')).toBeTruthy();
-    expect(screen.getByText('de trop')).toBeTruthy();
-    expect(screen.queryByText('restantes')).toBeNull();
+    // In the ring and beside it, under Mangé.
+    expect(screen.getAllByText('1 990')).toHaveLength(2);
+    expect(screen.getByText('cal mangées')).toBeTruthy();
+    expect(screen.queryByText('cal restantes')).toBeNull();
+    expect(screen.getByText('Toujours une journée de perte')).toBeTruthy();
+    expect(screen.getByText("Encore 430\u00a0cal avant l'équilibre")).toBeTruthy();
+    expect(
+      screen.getByLabelText(/^1 990 calories mangées, 120 calories au-dessus de l'objectif du jour, encore 430 calories avant l'équilibre/),
+    ).toBeTruthy();
+  });
+
+  it('says how far past ta dépense a day went, without weighing on the week', () => {
+    render(<CalorieRing summary={{ ...summary, budgetKcal: 1870, consumedKcal: 2534, remainingKcal: -664 }} />);
+
+    // In the ring and beside it, under Mangé.
+    expect(screen.getAllByText('2 534')).toHaveLength(2);
+    expect(screen.getByText("114\u00a0cal au-dessus de l'équilibre")).toBeTruthy();
+    expect(screen.getByText('Un jour seul ne fait pas la semaine')).toBeTruthy();
+    expect(
+      screen.getByLabelText(/^2 534 calories mangées, 664 calories au-dessus de l'objectif du jour, 114 calories au-dessus de l'équilibre/),
+    ).toBeTruthy();
+    expect(screen.queryByText("D'où vient ce chiffre\u202f?")).toBeNull();
   });
 
   it('tells VoiceOver how much more movement raises the objective', () => {
@@ -159,6 +177,6 @@ describe('CalorieRing', () => {
       />,
     );
 
-    expect(screen.getByLabelText(/290 calories bougées sur 410 habituelles\. Encore 120 et ton objectif du jour monte$/)).toBeTruthy();
+    expect(screen.getByLabelText(/290 calories bougées sur 410 habituelles\. Encore 120 calories et ton objectif du jour monte$/)).toBeTruthy();
   });
 });

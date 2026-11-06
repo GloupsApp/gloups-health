@@ -1,19 +1,19 @@
 import { Text, View } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
-import { Icon } from '@/components/Icon';
+import { GloupMark } from '@/components/GloupMark';
 
-/** The system's empty state: a symbol, a title, a sentence. Noting a meal is the floating "Ajouter un repas" below. */
+/** An empty day: the coach, a title, a sentence. Noting a meal is the floating "Ajouter un repas" below. */
 export function EmptyJournal() {
   const theme = useTheme();
 
   return (
     <View style={{ paddingHorizontal: theme.space.xxl, paddingTop: theme.space.xxl, alignItems: 'center', gap: theme.space.xs }}>
-      <Icon name="forkKnife" size={34} color={theme.color.inkSecondary} />
-      <Text accessibilityRole="header" style={{ marginTop: theme.space.sm, ...theme.font.displayHeavy, fontSize: 20, lineHeight: 25, textAlign: 'center', color: theme.color.ink }}>
-        Rien de noté pour l&apos;instant
+      <GloupMark size={64} enter />
+      <Text accessibilityRole="header" style={[theme.text.heading, { marginTop: theme.space.sm, textAlign: 'center', color: theme.color.ink }]}>
+        Ta journée commence ici
       </Text>
       <Text style={[theme.text.body, { fontSize: 15, lineHeight: 20, textAlign: 'center', color: theme.color.inkSecondary }]}>
-        Prends ton prochain repas en photo, même approximatif.
+        Montre-moi ce que tu manges, je fais les comptes.
       </Text>
     </View>
   );

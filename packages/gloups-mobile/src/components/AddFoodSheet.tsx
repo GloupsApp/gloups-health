@@ -293,7 +293,7 @@ export function AddFoodSheet({
   );
 }
 
-/** Keeps its own letters: a key redraws this field, not the sheet. A `colour` makes it a macro cell, figure over label. */
+/** Keeps its own letters: a key redraws this field, not the sheet. A `colour` makes it a macro cell in grams, figure over label. */
 const Field = memo(function Field({
   label,
   field,
@@ -326,7 +326,7 @@ const Field = memo(function Field({
       placeholder={placeholder}
       placeholderTextColor={theme.color.inkTertiary}
       keyboardType={keyboard}
-      accessibilityLabel={label}
+      accessibilityLabel={colour === undefined ? label : `${label} en grammes`}
       style={
         colour === undefined
           ? { flex: 1, minHeight: 46, textAlign: 'right', ...theme.font.body, fontSize: 17, color: theme.color.ink }
@@ -340,7 +340,7 @@ const Field = memo(function Field({
       <View style={{ flex: 1, alignItems: 'center', gap: 4 }}>
         {input}
         <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-          {label}
+          {`${label} (g)`}
         </Text>
       </View>
     );

@@ -43,6 +43,8 @@ export interface ProfileView extends ProfileInput {
   safeRateKgPerWeek: number;
   /** The watch's ordinary day, which stands in for the activity level once known. */
   usualMovingKcal: number | null;
+  /** The fortnight reviews' correction, already in baseBudgetKcal as it is on the day screen. */
+  adjustKcal: number;
 }
 
 /** The profile as it is stored. */
@@ -107,7 +109,12 @@ export function goalRefusal(input: ProfileInput): 'underweight' | 'expecting' | 
   return input.expecting ? 'expecting' : null;
 }
 
-export function profileView(input: ProfileInput, usualMovingKcal: number | null, now: Date): ProfileView {
+export function profileView(
+  input: ProfileInput,
+  usualMovingKcal: number | null,
+  adjustKcal: number,
+  now: Date,
+): ProfileView {
   const body = {
     sex: input.sex,
     ageYears: ageFromBirthYear(input.birthYear, now),
@@ -122,6 +129,7 @@ export function profileView(input: ProfileInput, usualMovingKcal: number | null,
     rateKgPerWeek: input.rateKgPerWeek,
     targetWeightKg: input.targetWeightKg,
     usualMovingKcal,
+    adjustKcal,
   });
 
   return {
@@ -134,6 +142,7 @@ export function profileView(input: ProfileInput, usualMovingKcal: number | null,
     maintenanceKcal: budget.maintenanceKcal,
     safeRateKgPerWeek: safeRateKgPerWeek(budget.maintenanceKcal),
     usualMovingKcal,
+    adjustKcal,
   };
 }
 

@@ -39,7 +39,7 @@ describe('AnalysingSheet', () => {
     expect(screen.getByText('Je regarde ton assiette')).toBeTruthy();
 
     rerender(<AnalysingSheet photo="AAAA" items={[item('Riz basmati', 240)]} />);
-    expect(screen.getByText('Riz basmati · 240')).toBeTruthy();
+    expect(screen.getByText('Riz basmati · 240 cal')).toBeTruthy();
     expect(screen.getByText('240')).toBeTruthy();
     // The typed list has no business here.
     expect(screen.queryByText('Total en cours')).toBeNull();

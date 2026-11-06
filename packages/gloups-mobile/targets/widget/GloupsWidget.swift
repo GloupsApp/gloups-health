@@ -164,10 +164,14 @@ struct GloupsWidgetView: View {
               .font(.system(size: 22, weight: .bold, design: .rounded))
               .minimumScaleFactor(0.6)
               .lineLimit(1)
-            Text(day.remaining < 0 ? "de trop" : "restantes")
+            Text(day.remaining < 0 ? "cal en plus" : "cal restantes")
               .font(.system(size: 11, weight: .medium))
               .foregroundStyle(.secondary)
+              .minimumScaleFactor(0.8)
+              .lineLimit(1)
           }
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel("\(kcal(abs(day.remaining))) calories \(day.remaining < 0 ? "en plus" : "restantes")")
           .padding(.horizontal, day.usual > 0 ? 28 : 16)
         }
         // A stroke is drawn astride its path: half of the outer one would spill past the frame.
@@ -177,11 +181,17 @@ struct GloupsWidgetView: View {
           Text("Objectif")
             .foregroundStyle(.secondary)
           Spacer(minLength: 4)
-          Text(kcal(day.budget))
-            .fontDesign(.rounded)
-            .fontWeight(.semibold)
+          HStack(spacing: 3) {
+            Text(kcal(day.budget))
+              .fontDesign(.rounded)
+              .fontWeight(.semibold)
+            Text("cal")
+              .foregroundStyle(.secondary)
+          }
         }
         .font(.system(size: 12))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Objectif, \(kcal(day.budget)) calories")
       }
     } else {
       VStack(spacing: 4) {
@@ -209,10 +219,14 @@ struct GloupsWidgetView: View {
             .font(.system(size: 14, weight: .bold, design: .rounded))
             .minimumScaleFactor(0.5)
             .lineLimit(1)
-          Text(day.remaining < 0 ? "trop" : "reste")
+          Text(day.remaining < 0 ? "cal trop" : "cal reste")
             .font(.system(size: 9, weight: .medium))
             .foregroundStyle(.secondary)
+            .minimumScaleFactor(0.8)
+            .lineLimit(1)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(kcal(abs(day.remaining))) calories \(day.remaining < 0 ? "en trop" : "restantes")")
         .padding(.horizontal, 9)
       } else {
         Image(systemName: "fork.knife")

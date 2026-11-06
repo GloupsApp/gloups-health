@@ -21,8 +21,10 @@ import { localHour } from '../../shared/domain/local-hour';
 
 /** Stored as a number, spoken as a word. */
 const LEVELS: HungerLevel[] = ['ok', 'hungry', 'veryHungry'];
-/** Before this, the evening has not happened yet. */
-const EVENING_HOUR = 19;
+/** From this hour the day is asked about even when its last meal is not in. */
+const LATE_HOUR = 21;
+/** The main moments, latest first: the day's last meal is the first one not gone without. */
+const LAST_FIRST: MealType[] = ['dinner', 'lunch', 'breakfast'];
 
 /** Used until the user has been through onboarding. */
 const FALLBACK_BUDGET_KCAL = 2000;
@@ -38,6 +40,7 @@ export interface DayProfile {
   readonly rateKgPerWeek: number;
   readonly targetWeightKg: number | null;
   readonly timeZone: string;
+  readonly skippedMoments: string[] | null;
 }
 
 export interface ActivityReading {
@@ -85,6 +88,8 @@ export function daySummary(input: DayInput): DaySummary {
   const { date, today, profile, timeZone, weightKg, adjust, now } = input;
   const { readings, meals, planned, fasted } = input.record;
   const hungerRow = input.record.hunger === undefined ? undefined : { level: input.record.hunger };
+  const goneWithout = [...(profile?.skippedMoments ?? []), ...fasted];
+  const lastMoment = LAST_FIRST.find((moment) => !goneWithout.includes(moment));
 
   const activity = readings.find((reading) => reading.date.toISOString().slice(0, 10) === date) ?? null;
   const usual = usualActivity(
@@ -140,9 +145,14 @@ export function daySummary(input: DayInput): DaySummary {
     adjustment: input.adjustment,
     hunger: hungerRow === undefined ? null : LEVELS[hungerRow.level],
     fasted: fasted.map((one) => one as MealType),
-    // Asked in the evening, when the day can be judged and the phone is in
-    // hand anyway. Never twice, never on a day already answered for.
-    asksHunger: today && hungerRow === undefined && localHour(now, timeZone) >= EVENING_HOUR,
+    // Asked once the day's last meal is in, when the day can be judged and
+    // the phone is in hand anyway, or late in the evening whatever was noted.
+    // Never twice, never on a day already answered for.
+    asksHunger:
+      today &&
+      hungerRow === undefined &&
+      (meals.some((meal) => meal.status !== 'failed' && meal.mealType === lastMoment) ||
+        localHour(now, timeZone) >= LATE_HOUR),
     steps: activity?.steps ?? 0,
     objectiveSource: objective.source,
     targets:

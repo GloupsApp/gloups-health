@@ -4,6 +4,8 @@ const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi',
 const SHORT_WEEKDAYS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 
 const at = (iso: string) => new Date(`${iso}T12:00:00.000Z`);
+/** Past about eleven months, a month name alone could be this year's as well. */
+const FAR_MS = 330 * 86_400_000;
 
 /** Kilos the French way, one decimal and a comma; `signed` writes the + or the minus. */
 export function formatKg(value: number, signed = false): string {
@@ -25,9 +27,11 @@ export function formatReadingDay(measuredAt: string, full = false): string {
     : `${SHORT_WEEKDAYS[day.getDay()]} ${day.getDate()} ${SHORT_MONTHS[day.getMonth()]}`;
 }
 
-/** "12 janvier". */
+/** "12 janvier"; "6 octobre 2027" when the month alone would read as the wrong year. */
 export function formatDay(iso: string): string {
-  return `${at(iso).getUTCDate()} ${MONTHS[at(iso).getUTCMonth()]}`;
+  const day = at(iso);
+  const far = Math.abs(day.getTime() - Date.now()) > FAR_MS;
+  return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}${far ? ` ${day.getUTCFullYear()}` : ''}`;
 }
 
 /** "12 sept.", where room is short. */
@@ -38,14 +42,22 @@ export function formatShortDay(iso: string): string {
 /**
  * The date a target is reached, said as honestly as the trend allows: a range
  * while it is uncertain, one day once it is not, an open end when the slow
- * side never arrives.
+ * side never arrives. `coarse` says a range spanning months by the projected
+ * part of the month: "vers fin février".
  */
-export function formatArrival(projection: { onDate: string; earliest: string; latest: string | null }): string {
-  const { earliest, latest } = projection;
+export function formatArrival(
+  projection: { onDate: string; earliest: string; latest: string | null },
+  coarse = false,
+): string {
+  const { onDate, earliest, latest } = projection;
   if (latest === null) return `à partir du ${formatDay(earliest)}`;
   if (earliest === latest) return `vers le ${formatDay(earliest)}`;
 
   const sameMonth = at(earliest).getUTCMonth() === at(latest).getUTCMonth();
+  if (coarse && !sameMonth) {
+    const day = at(onDate).getUTCDate();
+    return `vers ${day <= 10 ? 'début ' : day <= 20 ? 'mi-' : 'fin '}${MONTHS[at(onDate).getUTCMonth()]}`;
+  }
   return sameMonth
     ? `entre le ${at(earliest).getUTCDate()} et le ${formatDay(latest)}`
     : `entre le ${formatDay(earliest)} et le ${formatDay(latest)}`;

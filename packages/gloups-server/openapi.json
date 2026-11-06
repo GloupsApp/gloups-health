@@ -14820,7 +14820,22 @@
           "meals"
         ],
         "operationId": "meals.frequent",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "mealType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner",
+                "snack"
+              ]
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []
@@ -24351,6 +24366,7 @@
                             "session",
                             "settings",
                             "week",
+                            "weight",
                             "welcome",
                             "api",
                             "app_start",
@@ -26287,6 +26303,9 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "adjustKcal": {
+                              "type": "number"
                             }
                           },
                           "required": [
@@ -26308,7 +26327,8 @@
                             "fiberTargetG",
                             "maintenanceKcal",
                             "safeRateKgPerWeek",
-                            "usualMovingKcal"
+                            "usualMovingKcal",
+                            "adjustKcal"
                           ],
                           "additionalProperties": false
                         },
@@ -27679,6 +27699,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "adjustKcal": {
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -27700,7 +27723,8 @@
                     "fiberTargetG",
                     "maintenanceKcal",
                     "safeRateKgPerWeek",
-                    "usualMovingKcal"
+                    "usualMovingKcal",
+                    "adjustKcal"
                   ],
                   "additionalProperties": false
                 }

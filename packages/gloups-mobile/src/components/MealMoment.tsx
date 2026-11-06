@@ -4,7 +4,6 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Eyebrow } from '@/components/Eyebrow';
-import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import type { Meal, MealType } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
@@ -78,21 +77,18 @@ function Segments({
 }
 
 /**
- * Where the meal sits in the day: which moment, and at what hour. One chip on
- * the meal itself, since the moment is read from the food and is usually
- * right; everything that changes it lives in the sheet behind it.
+ * Where the meal sits in the day: which moment, and at what hour. A link under
+ * the title, since the moment is read from the food and is usually right;
+ * everything that changes it lives in the sheet behind it.
  */
 export function MealMoment({
   meal,
   onMealType,
   onTime,
-  floating = false,
 }: {
   meal: Meal;
   onMealType?: (type: MealType) => void;
   onTime?: (eatenAt: Date) => void;
-  /** Laid over a photo: the chip is glass instead of a fill. */
-  floating?: boolean;
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -116,15 +112,7 @@ export function MealMoment({
 
   const pastDay = DAYS.find((day) => day.ago > 0 && onDay(day.ago).toDateString() === eatenAt.toDateString());
   const label = `${formatMealType(meal.mealType)} · ${pastDay === undefined ? '' : `${pastDay.label.toLowerCase()} `}${formatTime(eatenAt)}`;
-  const ink = floating ? theme.color.ink : theme.color.inkOnSurface;
-  const chip = (
-    <>
-      <Icon name="clock" size={14} weight="light" color={ink} />
-      <Text style={[theme.text.meta, { color: ink }]}>{label}</Text>
-      {editable && <Icon name="chevronDown" size={11} weight="bold" color={ink} />}
-    </>
-  );
-  const chipStyle = { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 13, borderRadius: theme.radius.pill } as const;
+  const ink = editable ? theme.color.accentText : theme.color.inkSecondary;
 
   return (
     <View>
@@ -133,14 +121,11 @@ export function MealMoment({
         dim={false}
         onPress={() => setOpen(true)}
         accessibilityLabel={editable ? `${label}, changer le moment` : label}
-        hitSlop={4}
-        style={{ alignSelf: 'flex-start' }}
+        hitSlop={12}
+        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4 }}
       >
-        {floating ? (
-          <Glass interactive style={chipStyle}>{chip}</Glass>
-        ) : (
-          <View style={[chipStyle, { backgroundColor: theme.color.surface }]}>{chip}</View>
-        )}
+        <Text style={[theme.text.meta, { color: ink }]}>{label}</Text>
+        {editable && <Icon name="chevronDown" size={10} weight="bold" color={ink} />}
       </Tap>
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} background={theme.color.background} gap={8} title="Moment du repas">

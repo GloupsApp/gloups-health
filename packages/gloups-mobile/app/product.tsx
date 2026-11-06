@@ -230,8 +230,8 @@ export default function ProductScreen() {
           <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingLeft: theme.space.lg }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingVertical: theme.space.md, paddingRight: theme.space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.color.line }}>
               <Text style={[theme.text.body, { color: theme.color.ink }]}>Calories</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                <Text style={[theme.text.figureLarge, { color: theme.color.ink }]}>{formatKcal(kcal)}</Text>
+              <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figureLarge, { flexShrink: 1, color: theme.color.ink }]}>{formatKcal(kcal)}</Text>
                 <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>cal</Text>
               </View>
             </View>

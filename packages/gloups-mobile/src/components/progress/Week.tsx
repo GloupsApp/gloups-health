@@ -44,9 +44,9 @@ function suggestion(recap: WeekRecap): string | null {
 
 /**
  * The week in progress, and on Monday the one just gone, read once. The other
- * days the recap is one tap away.
+ * days the recap is one tap away. Drawn inside the group that opens it.
  */
-export const Week = memo(function Week({ progress, proteinTargetG }: { progress: Progress; proteinTargetG: number }) {
+export const Week = memo(function Week({ progress }: { progress: Progress }) {
   const theme = useTheme();
   const { week, recap } = progress;
   const today = progress.month[progress.month.length - 1].date;
@@ -59,8 +59,7 @@ export const Week = memo(function Week({ progress, proteinTargetG }: { progress:
 
   const past = week.days.filter((day) => day.date <= today);
   const empty = past.every((day) => !day.logged);
-  const counted = past.filter((day) => day.logged && day.complete && day.date !== today);
-  const protein = counted.length === 0 ? null : Math.round(counted.reduce((total, day) => total + day.proteinG, 0) / counted.length);
+  const logged = past.filter((day) => day.logged).length;
   const tallest = Math.max(week.budgetKcal, ...week.days.map((day) => day.consumedKcal)) || 1;
   const scale = BARS_HEIGHT / tallest;
   const moved = past.filter((day) => day.movedBonusKcal > 0);
@@ -74,12 +73,12 @@ export const Week = memo(function Week({ progress, proteinTargetG }: { progress:
     .join(', ');
 
   return (
-    <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', padding: theme.space.lg, gap: theme.space.md }}>
+    <View style={{ paddingHorizontal: theme.space.lg, paddingTop: theme.space.xs, paddingBottom: theme.space.lg, gap: theme.space.md }}>
       {week.averageKcal > 0 && (
-        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+        <Text style={[theme.text.body, { fontSize: 15, lineHeight: 21, color: theme.color.inkSecondary }]}>
           En moyenne{' '}
           <Text style={{ ...theme.font.bodyHeavy, color: theme.color.ink }}>{`${formatKcal(week.averageKcal)}\u00a0cal`}</Text>
-          {` par jour, objectif ${formatKcal(week.budgetKcal)}`}
+          {` par jour, objectif ${formatKcal(week.budgetKcal)}\u00a0cal. ${logged} ${logged > 1 ? 'jours notés' : 'jour noté'} sur ${past.length}.`}
         </Text>
       )}
 
@@ -91,7 +90,7 @@ export const Week = memo(function Week({ progress, proteinTargetG }: { progress:
         <View
           accessible
           accessibilityRole="image"
-          accessibilityLabel={`Calories de la semaine, objectif du jour ${formatKcal(week.budgetKcal)}\u00a0: ${spoken}`}
+          accessibilityLabel={`Calories de la semaine, objectif du jour ${formatKcal(week.budgetKcal)} calories\u00a0: ${spoken}`}
           style={{ gap: 6 }}
         >
           <View style={{ height: BARS_HEIGHT }}>
@@ -132,8 +131,8 @@ export const Week = memo(function Week({ progress, proteinTargetG }: { progress:
                   flex: 1,
                   textAlign: 'center',
                   ...theme.font.bodyHeavy,
-                  fontSize: 11,
-                  lineHeight: 13,
+                  fontSize: 13,
+                  lineHeight: 16,
                   color: day.date === today ? theme.color.accentText : theme.color.inkSecondary,
                   // Today is marked by more than its colour.
                   textDecorationLine: day.date === today ? 'underline' : 'none',
@@ -154,27 +153,20 @@ export const Week = memo(function Week({ progress, proteinTargetG }: { progress:
             </Svg>
           </View>
           <View style={{ flex: 1, gap: 1 }}>
-            <Text style={{ ...theme.font.bodyHeavy, fontSize: 14, color: theme.color.positiveText }}>
+            <Text style={{ ...theme.font.bodyHeavy, fontSize: 15, color: theme.color.positiveText }}>
               {`+ ${formatKcal(earned)}\u00a0cal gagnées en bougeant`}
             </Text>
-            <Text style={{ ...theme.font.bodyBold, fontSize: 12.5, color: theme.color.positiveText }}>
+            <Text style={{ ...theme.font.bodyBold, fontSize: 14, color: theme.color.positiveText }}>
               {`${moved.length} jour${moved.length > 1 ? 's' : ''} au-dessus de ton habitude`}
             </Text>
           </View>
         </View>
       )}
 
-      {(protein !== null || recap !== null) && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ ...theme.font.bodyBold, fontSize: 13, color: theme.color.inkOnSurface }}>
-            {protein === null ? '' : `Protéines ${protein} / ${Math.round(proteinTargetG)}\u00a0g`}
-          </Text>
-          {recap !== null && (
-            <Tap onPress={() => setShowRecap(true)} style={{ minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ ...theme.font.bodyHeavy, fontSize: 13, color: theme.color.accentText }}>Résumé de la semaine</Text>
-            </Tap>
-          )}
-        </View>
+      {recap !== null && (
+        <Tap onPress={() => setShowRecap(true)} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>Résumé de la semaine</Text>
+        </Tap>
       )}
     </View>
   );
@@ -186,36 +178,36 @@ function Recap({ recap, onBack }: { recap: WeekRecap; onBack: (() => void) | nul
   const tip = suggestion(recap);
   const previous = recap.previous.filter((value): value is number => value !== null);
   const line = (label: string, text: string) => (
-    <Text style={{ ...theme.font.bodyBold, fontSize: 13.5, lineHeight: 19, color: theme.color.ink }}>
+    <Text style={{ ...theme.text.body, color: theme.color.ink }}>
       <Text style={{ ...theme.font.bodyHeavy }}>{`${label}\u00a0: `}</Text>
       {text}
     </Text>
   );
 
   return (
-    <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', padding: theme.space.lg, gap: theme.space.sm }}>
+    <View style={{ paddingHorizontal: theme.space.lg, paddingTop: theme.space.xs, paddingBottom: theme.space.lg, gap: theme.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-        <Text style={{ ...theme.font.bodyHeavy, fontSize: 13, color: theme.color.inkSecondary }}>
+        <Text style={{ ...theme.text.label, color: theme.color.inkSecondary }}>
           {`Ta semaine du ${formatShortDay(recap.weekOf)}`}
         </Text>
-        <Text style={{ ...theme.font.bodyHeavy, fontSize: 13, color: theme.color.inkTertiary }}>
+        <Text style={{ ...theme.text.label, color: theme.color.inkTertiary }}>
           {`${recap.loggedDays} jour${recap.loggedDays > 1 ? 's' : ''} sur 7`}
         </Text>
       </View>
 
       {thin ? (
-        <Text style={{ ...theme.font.bodyBold, fontSize: 13.5, lineHeight: 19, color: theme.color.inkOnSurface }}>
+        <Text style={{ ...theme.text.body, color: theme.color.inkOnSurface }}>
           Trop peu de jours notés pour un résumé.
         </Text>
       ) : (
         <>
           {recap.trendDeltaKg !== null && (
-            <Text style={{ ...theme.font.displayHeavy, fontSize: 24, color: theme.color.ink }}>
+            <Text style={{ ...theme.font.displayHeavy, fontSize: 24, lineHeight: 30, color: theme.color.ink }}>
               {`${formatKg(recap.trendDeltaKg, true)}\u00a0kg sur ton poids moyen`}
             </Text>
           )}
-          <Text style={{ ...theme.font.bodyBold, fontSize: 13.5, lineHeight: 19, color: theme.color.inkOnSurface }}>
-            {`En moyenne ${formatKcal(recap.averageKcal)}\u00a0cal par jour, objectif ${formatKcal(recap.budgetKcal)}.${
+          <Text style={{ ...theme.text.body, color: theme.color.inkOnSurface }}>
+            {`En moyenne ${formatKcal(recap.averageKcal)}\u00a0cal par jour, objectif ${formatKcal(recap.budgetKcal)}\u00a0cal.${
               recap.hungryEvenings === 0 ? '' : ` ${recap.hungryEvenings} soir${recap.hungryEvenings > 1 ? 's' : ''} de faim.`
             }`}
           </Text>
@@ -225,13 +217,13 @@ function Recap({ recap, onBack }: { recap: WeekRecap; onBack: (() => void) | nul
       )}
 
       {previous.length > 0 && (
-        <Text style={{ ...theme.font.bodyBold, fontSize: 12.5, color: theme.color.inkTertiary }}>
-          {`Semaines d'avant\u00a0: ${previous.map((value) => formatKg(value, true)).join(' · ')}`}
+        <Text style={{ ...theme.text.body, fontSize: 15, lineHeight: 20, color: theme.color.inkTertiary }}>
+          {`Semaines d'avant\u00a0: ${previous.map((value) => `${formatKg(value, true)}\u00a0kg`).join(' · ')}`}
         </Text>
       )}
       {onBack !== null && (
         <Tap onPress={onBack} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-          <Text style={{ ...theme.font.bodyHeavy, fontSize: 13, color: theme.color.accentText }}>Semaine en cours</Text>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>Semaine en cours</Text>
         </Tap>
       )}
     </View>

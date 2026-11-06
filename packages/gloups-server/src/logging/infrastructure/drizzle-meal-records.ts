@@ -40,10 +40,10 @@ export const mealRecordsLayer = Layer.effect(
         .findFirst({ where: { id: mealId, userId }, with: { items: true, photos: true } })
         .pipe(Effect.orDie);
 
-    const recent = (userId: UserId) =>
+    const recent = (userId: UserId, mealType?: MealType) =>
       db.query.meal
         .findMany({
-          where: { userId, status: 'analyzed' },
+          where: { userId, status: 'analyzed', ...(mealType === undefined ? {} : { mealType }) },
           orderBy: { eatenAt: 'desc' },
           limit: FREQUENT_LOOKBACK,
           columns: { id: true, title: true, totalKcal: true, eatenAt: true },

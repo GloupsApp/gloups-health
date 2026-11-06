@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { mealSchema, parse, type Meal } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import type { DayProfile, HistoryProfile } from '../domain/day';
@@ -18,12 +19,15 @@ const profile: DayProfile = {
   rateKgPerWeek: 0.25,
   targetWeightKg: 70,
   timeZone: 'Europe/Paris',
+  skippedMoments: null,
 };
 
 let reviews: number;
 let pendingReads: number;
 let weightReads: number;
 let hunger: number | undefined;
+let skipped: string[];
+let dayMeals: Meal[];
 let savedHunger: { date: Date; level: number }[];
 let history: HistoryProfile | undefined;
 
@@ -31,7 +35,7 @@ const memory = Layer.merge(
   Layer.succeed(
     DayRecords,
     DayRecords.of({
-      profile: () => Effect.succeed(profile),
+      profile: () => Effect.sync(() => ({ ...profile, skippedMoments: skipped })),
       currentAdjust: () => Effect.succeed(0),
       adjustments: () => Effect.succeed([]),
       weightBefore: () =>
@@ -39,7 +43,7 @@ const memory = Layer.merge(
           weightReads += 1;
           return 70;
         }),
-      day: () => Effect.sync(() => ({ readings: [], meals: [], hunger, fasted: [] })),
+      day: () => Effect.sync(() => ({ readings: [], meals: dayMeals, hunger, fasted: [] })),
       page: () => Effect.succeed({ meals: [], nextBefore: null }),
       historyProfile: () => Effect.sync(() => history),
       historyRecord: () => Effect.die('unused'),
@@ -76,6 +80,8 @@ const run = <A, E>(use: (days: Days['Service']) => Effect.Effect<A, E>) =>
   );
 
 beforeEach(() => {
+  skipped = [];
+  dayMeals = [];
   reviews = 0;
   pendingReads = 0;
   weightReads = 0;
@@ -126,6 +132,55 @@ describe('Days.getDay', () => {
 
     expect((await run((days) => days.getDay(user, '2026-09-16', morning))).asksHunger).toBe(false);
     expect((await run((days) => days.getDay(user, '2026-09-10', now))).asksHunger).toBe(false);
+  });
+
+  describe('once the last meal is in', () => {
+    // Paris in September is UTC+2.
+    const at = (hour: number) => new Date(Date.UTC(2026, 8, 16, hour - 2));
+    const asks = async (when: Date) =>
+      (await run((days) => days.getDay(user, '2026-09-16', when))).asksHunger;
+    const eaten = (mealType: Meal['mealType'], status: Meal['status'] = 'analyzed') =>
+      parse(mealSchema, {
+        id: `meal-${mealType}`,
+        eatenAt: '2026-09-16T10:00:00.000Z',
+        mealType,
+        source: 'text',
+        status,
+        title: 'Repas',
+        totalKcal: 600,
+        kcalLow: 500,
+        kcalHigh: 700,
+        proteinG: 30,
+        carbG: 60,
+        fatG: 20,
+        items: [],
+      });
+
+    it('waits for dinner, then asks', async () => {
+      dayMeals = [eaten('lunch')];
+      expect(await asks(at(20))).toBe(false);
+
+      dayMeals = [eaten('lunch'), eaten('dinner')];
+      expect(await asks(at(20))).toBe(true);
+    });
+
+    it('does not count a dinner that failed', async () => {
+      dayMeals = [eaten('dinner', 'failed')];
+      expect(await asks(at(20))).toBe(false);
+    });
+
+    it('asks after lunch when dinner is usually skipped', async () => {
+      skipped = ['dinner'];
+      expect(await asks(at(12))).toBe(false);
+
+      dayMeals = [eaten('lunch')];
+      expect(await asks(at(13))).toBe(true);
+    });
+
+    it('asks late in the evening even with nothing noted', async () => {
+      expect(await asks(new Date(Date.UTC(2026, 8, 16, 18, 59)))).toBe(false);
+      expect(await asks(at(21))).toBe(true);
+    });
   });
 });
 

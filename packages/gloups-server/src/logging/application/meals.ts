@@ -83,7 +83,7 @@ export class Meals extends Context.Service<
      * tap instead of a photo, a wait and a confirmation. Logging is the first
      * thing people give up on, and a repeat needs no model at all.
      */
-    frequent(userId: UserId, limit?: number): Effect.Effect<FrequentMeal[]>;
+    frequent(userId: UserId, mealType?: MealType, limit?: number): Effect.Effect<FrequentMeal[]>;
     /**
      * Copies a meal onto now, lines and all. No model, no quota. The moment given
      * wins over the clock: the usual breakfast added at noon is still a breakfast.
@@ -233,8 +233,12 @@ export class Meals extends Context.Service<
         return { quota, result };
       });
 
-      const frequent = Effect.fn('Meals.frequent')(function* (userId: UserId, limit: number = 4) {
-        return frequentMeals(yield* records.recent(userId), limit);
+      const frequent = Effect.fn('Meals.frequent')(function* (
+        userId: UserId,
+        mealType?: MealType,
+        limit: number = 4,
+      ) {
+        return frequentMeals(yield* records.recent(userId, mealType), limit);
       });
 
       const repeat = Effect.fn('Meals.repeat')(function* (

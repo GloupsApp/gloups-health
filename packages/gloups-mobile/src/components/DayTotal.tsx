@@ -25,7 +25,7 @@ export function DayTotal({ total, objective }: { total: number; objective: numbe
         }}
       />
       <Text style={{ ...theme.font.bodyHeavy, fontSize: 13, color: theme.color.inkTertiary }}>
-        {`${formatKcal(total)} / ${formatKcal(objective)}`}
+        {`${formatKcal(total)} / ${formatKcal(objective)}\u00a0cal`}
       </Text>
     </View>
   );

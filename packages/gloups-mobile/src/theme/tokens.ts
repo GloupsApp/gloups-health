@@ -39,14 +39,18 @@ export interface Theme {
   font: typeof font;
 }
 
-/** System font weights: spread into a style, `{ ...theme.font.bodyHeavy, fontSize: 15 }`. */
+/**
+ * Baloo 2 for titles and big figures, the system font for reading:
+ * spread into a style, `{ ...theme.font.bodyHeavy, fontSize: 15 }`.
+ * A loaded family carries its own weight, so the Baloo entries set none.
+ */
 const font = {
-  display: { fontWeight: '600' },
-  displayHeavy: { fontWeight: '700' },
+  display: { fontFamily: 'Baloo2_700Bold' },
+  displayHeavy: { fontFamily: 'Baloo2_800ExtraBold' },
   body: { fontWeight: '400' },
   bodyBold: { fontWeight: '500' },
   bodyHeavy: { fontWeight: '600' },
-  /** SF Pro Rounded, for figures. */
+  /** SF Pro Rounded, for small figures. */
   rounded: { fontFamily: 'ui-rounded', fontWeight: '700' },
 } satisfies Record<string, TextStyle>;
 
@@ -54,19 +58,22 @@ const radius = { card: 26, tile: 12, control: 999, sheet: 34, pill: 999 };
 
 const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 22, xxl: 32, screen: 16 };
 
-/** Font, size and line height that go together, on the iOS text styles. Colour stays with the caller. */
+/**
+ * Font, size and line height that go together, on the iOS text styles. Colour stays with the caller.
+ * Baloo's glyphs stand taller than SF's: its line heights run at 1.25 of the size.
+ */
 const text = {
-  title: { ...font.displayHeavy, fontSize: 34, lineHeight: 41 },
-  heading: { ...font.displayHeavy, fontSize: 22, lineHeight: 28 },
-  figureLarge: { ...font.rounded, fontSize: 34, lineHeight: 41 },
-  figure: { ...font.rounded, fontWeight: '600', fontSize: 20, lineHeight: 25 },
-  button: { ...font.display, fontSize: 17, lineHeight: 22 },
+  title: { ...font.displayHeavy, fontSize: 34, lineHeight: 42 },
+  heading: { ...font.display, fontSize: 22, lineHeight: 28 },
+  figureLarge: { ...font.displayHeavy, fontSize: 34, lineHeight: 42 },
+  figure: { ...font.display, fontSize: 20, lineHeight: 25 },
+  button: { ...font.bodyHeavy, fontSize: 17, lineHeight: 22 },
   body: { ...font.body, fontSize: 17, lineHeight: 22 },
-  bodyStrong: { ...font.display, fontSize: 17, lineHeight: 22 },
-  label: { ...font.display, fontSize: 15, lineHeight: 20 },
+  bodyStrong: { ...font.bodyHeavy, fontSize: 17, lineHeight: 22 },
+  label: { ...font.bodyHeavy, fontSize: 15, lineHeight: 20 },
   caption: { ...font.body, fontSize: 13, lineHeight: 18 },
-  meta: { ...font.display, fontSize: 13, lineHeight: 18 },
-  eyebrow: { ...font.display, fontSize: 13, lineHeight: 18, letterSpacing: 0.5, textTransform: 'uppercase' },
+  meta: { ...font.bodyHeavy, fontSize: 13, lineHeight: 18 },
+  eyebrow: { ...font.bodyHeavy, fontSize: 13, lineHeight: 18, letterSpacing: 0.5, textTransform: 'uppercase' },
 } satisfies Record<string, TextStyle>;
 
 /** The camera, scanner and photo viewer stay dark whatever the system mode. */
@@ -86,16 +93,16 @@ const overlay = {
 export const lightTheme: Theme = {
   mode: 'light',
   color: {
-    background: '#F2F2F7',
-    card: '#FFFFFF',
-    surface: '#E9E9EF',
-    line: '#DCDCE1',
-    track: '#E5E5EA',
-    ink: '#0B0B0C',
-    inkSecondary: '#636366',
-    inkTertiary: '#636366',
-    inkOnSurface: '#3C3C43',
-    accentText: '#AD5418',
+    background: '#F5F0E8',
+    card: '#FFFDFA',
+    surface: '#EEE6DA',
+    line: '#E6DCCD',
+    track: '#EAE1D4',
+    ink: '#2A2019',
+    inkSecondary: '#6B5E52',
+    inkTertiary: '#6B5E52',
+    inkOnSurface: '#4A3D33',
+    accentText: '#A44E16',
     accent: '#E07A35',
     primaryFill: '#B85A1B',
     danger: '#C4000F',
@@ -111,7 +118,7 @@ export const lightTheme: Theme = {
     positiveSoft: '#E2F5E7',
     positiveText: '#1B7331',
     onPrimary: '#FFFFFF',
-    onBand: '#0B0B0C',
+    onBand: '#2A2019',
   },
   overlay,
   radius,
@@ -123,15 +130,15 @@ export const lightTheme: Theme = {
 export const darkTheme: Theme = {
   mode: 'dark',
   color: {
-    background: '#000000',
-    card: '#1C1C1E',
-    surface: '#2C2C2E',
-    line: '#38383A',
-    track: '#3A3A3C',
-    ink: '#FFFFFF',
-    inkSecondary: '#98989F',
-    inkTertiary: '#98989F',
-    inkOnSurface: '#EBEBF5',
+    background: '#17110D',
+    card: '#241A14',
+    surface: '#33271F',
+    line: '#3D3027',
+    track: '#43352B',
+    ink: '#FBF4EA',
+    inkSecondary: '#B3A497',
+    inkTertiary: '#B3A497',
+    inkOnSurface: '#EDE3D8',
     accentText: '#FFB27F',
     accent: '#FF9A57',
     primaryFill: '#B85A1B',
@@ -145,10 +152,10 @@ export const darkTheme: Theme = {
     fatText: '#3CC4A8',
     fiberText: '#A88BF0',
     positive: '#30D158',
-    positiveSoft: '#0E2915',
+    positiveSoft: '#13291A',
     positiveText: '#30D158',
     onPrimary: '#FFFFFF',
-    onBand: '#000000',
+    onBand: '#17110D',
   },
   overlay,
   radius,

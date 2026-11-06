@@ -39,7 +39,7 @@ export function Segmented<Key extends string | number | null>({
           >
             <Text
               maxFontSizeMultiplier={1.3}
-              style={{ ...(on ? theme.font.bodyHeavy : theme.font.bodyBold), fontSize: 13, color: on ? theme.color.ink : theme.color.inkOnSurface }}
+              style={{ ...(on ? theme.font.bodyHeavy : theme.font.bodyBold), fontSize: 15, color: on ? theme.color.ink : theme.color.inkOnSurface }}
             >
               {option.label}
             </Text>

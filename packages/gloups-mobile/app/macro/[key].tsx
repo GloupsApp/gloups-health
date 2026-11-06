@@ -58,7 +58,7 @@ export default function MacroScreen() {
           <Text accessibilityRole="header" style={[theme.text.heading, { color: theme.color.ink }]}>
             {macro.label}
           </Text>
-          <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.body, { color: theme.color.inkSecondary }]}>
             <Text style={[theme.text.figureLarge, { color: ink }]}>{Math.round(consumedG)}</Text>
             {` / ${Math.round(targetG)}\u00a0g`}
           </Text>
@@ -117,7 +117,7 @@ export default function MacroScreen() {
                     key={meal.id}
                     dim={false}
                     onPress={() => router.replace({ pathname: '/meal/[id]', params: { id: meal.id } })}
-                    accessibilityLabel={`${meal.title}, ${formatMealType(meal.mealType)}, ${Math.round(grams)}\u00a0g`}
+                    accessibilityLabel={`${meal.title}, ${formatMealType(meal.mealType)}, ${Math.round(grams)} grammes`}
                     style={[
                       { marginLeft: theme.space.lg, paddingRight: theme.space.lg, paddingVertical: 11, flexDirection: 'row', alignItems: 'baseline', gap: 10 },
                       index > 0 && rowSeparator,
