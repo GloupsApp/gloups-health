@@ -157,7 +157,7 @@ export default function OnboardingScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.color.background, paddingTop: insets.top + theme.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: theme.space.sm }}>
-        {/* Nothing sits behind step 0: welcome replaced this screen. */}
+        {/* Nothing sits behind step 0: consent replaced this screen. */}
         <Tap
           onPress={() => (step === 0 ? router.replace('/welcome') : setStep(step - 1))}
           accessibilityLabel="Retour"

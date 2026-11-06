@@ -1,0 +1,302 @@
+export interface PrivacySection {
+  after?: readonly string[];
+  before?: readonly string[];
+  id: string;
+  table?: { head: readonly string[]; rows: readonly (readonly string[])[] };
+  title: string;
+}
+
+// Every statement here has to match what the product does. Change this page in
+// the same pull request as any new provider, data type, or retention period.
+export const privacy = {
+  sections: [
+    {
+      before: [
+        "This policy explains how Gloups handles your information when you use the Gloups mobile app and the website at gloups.app. Gloups is published by an individual based in France, who is the data controller.",
+        "Gloups has no accounts, emails, or passwords. Your phone is identified by a random number created the first time you open the app. The app asks for your explicit consent to health data processing before you set it up.",
+      ],
+      id: "who",
+      title: "Who we are",
+    },
+    {
+      id: "collect",
+      table: {
+        head: ["Information", "Examples", "When"],
+        rows: [
+          [
+            "Profile",
+            "Sex, height, weight, birth year, activity level, goal, target weight",
+            "When you set up the app or edit your profile",
+          ],
+          [
+            "Food preferences",
+            "Diet, allergies, dislikes, usual portions",
+            "When you tell the app or the coach",
+          ],
+          [
+            "Meals",
+            "Text or photo of a meal, foods recognised, quantities, nutritional values, barcodes scanned",
+            "When you log a meal",
+          ],
+          [
+            "Water and weight",
+            "Amounts, weigh-ins, dates",
+            "When you log them",
+          ],
+          [
+            "Apple Health data",
+            "Read: active calories, steps, weight, height, sex, date of birth. Written: meal calories, protein, carbohydrates, fat, and weigh-ins",
+            "Only for the types you allow in Apple Health",
+          ],
+          [
+            "Coach conversations",
+            "Your messages and the coach's replies",
+            "When you talk to the coach",
+          ],
+          [
+            "Subscription status",
+            "Whether a subscription is active. We never see your payment method",
+            "If you subscribe through the App Store",
+          ],
+          [
+            "Technical data",
+            "IP address, request logs, anonymous app events, crash reports",
+            "Automatically, when the app reaches the server",
+          ],
+        ],
+      },
+      title: "What we collect",
+    },
+    {
+      before: [
+        "Your information is stored on a private server in France, run by the publisher of Gloups. An encrypted copy of the backups is kept in Cloudflare's EU storage. The app also keeps some information on your phone so it can work smoothly.",
+        "Some processing happens outside France and the EU. Section 5 lists who is involved, and section 12 explains the transfers.",
+      ],
+      id: "where",
+      title: "Where your information is stored",
+    },
+    {
+      after: [
+        "Health data is never used for advertising or marketing. Gloups doesn't sell or rent your information, and it doesn't share it with advertisers.",
+      ],
+      id: "use",
+      table: {
+        head: ["Purpose", "Information used", "Legal basis (GDPR)"],
+        rows: [
+          [
+            "Providing your diary, targets, and progress",
+            "Profile, food preferences, meals, water, weight",
+            "Contract, Art. 6(1)(b)",
+          ],
+          [
+            "Processing health data, including Apple Health data",
+            "Health-related information in your profile and logs",
+            "Explicit consent, Art. 9(2)(a)",
+          ],
+          [
+            "Estimating meals and running the AI coach",
+            "See section 6",
+            "Contract, Art. 6(1)(b), and explicit consent, Art. 9(2)(a)",
+          ],
+          [
+            "Keeping the service working and secure",
+            "Technical data, backups",
+            "Legitimate interests, Art. 6(1)(f)",
+          ],
+          [
+            "Managing a subscription",
+            "Subscription status",
+            "Contract, Art. 6(1)(b)",
+          ],
+          [
+            "Meeting a legal duty",
+            "What the law requires",
+            "Legal obligation, Art. 6(1)(c)",
+          ],
+        ],
+      },
+      title: "How we use your information",
+    },
+    {
+      after: [
+        "We may also disclose information when the law requires it, or to protect the safety of people or the service. If this list changes, this page changes with it.",
+      ],
+      before: [
+        "These providers help run Gloups. Each one receives only what's listed here.",
+      ],
+      id: "share",
+      table: {
+        head: ["Provider", "What it does", "What it receives", "Location"],
+        rows: [
+          [
+            "OpenCode",
+            "Routes requests to the AI model",
+            "The AI inputs described in section 6",
+            "United States",
+          ],
+          [
+            "DeepSeek V4.1 Flash, through OpenCode",
+            "The AI model behind meal estimates and the coach",
+            "The AI inputs described in section 6",
+            "May be outside the EU and the United States",
+          ],
+          [
+            "Cloudflare",
+            "Carries traffic between the app and the server, hosts this website, and stores encrypted backups",
+            "Network traffic, including your IP address. Backups are unreadable without a key only the publisher holds",
+            "Global network, with backups in the EU",
+          ],
+          [
+            "RevenueCat",
+            "Manages subscriptions",
+            "Your random Gloups ID and purchase details",
+            "United States",
+          ],
+          [
+            "Apple",
+            "Runs the App Store, payments, and Apple Health",
+            "Payment details go directly to Apple. Apple's own privacy policy applies",
+            "Worldwide",
+          ],
+        ],
+      },
+      title: "Who we share it with",
+    },
+    {
+      after: [
+        "OpenCode's published terms list this model with no training on your data and zero retention, under an agreement it renews monthly. These are the provider's commitments. If the provider or its terms change, we'll update this page.",
+        "Your nutritional data comes from ANSES-CIQUAL and Open Food Facts, which are public databases. Our server queries them directly, so nothing personal is sent to them.",
+        "AI can be wrong. Check estimates before you rely on them. Gloups and its coach don't give medical advice and don't replace a health professional. If you have an eating disorder, are pregnant, or have a medical condition or treatment, talk to a professional.",
+      ],
+      before: [
+        "Meal estimates and the coach use a third-party AI model. Only what the feature needs is sent, without your name or contact details, because Gloups doesn't ask for them.",
+      ],
+      id: "ai",
+      table: {
+        head: ["Feature", "What's sent to the AI model"],
+        rows: [
+          ["Meal estimate", "Your meal photo or description"],
+          [
+            "Coach",
+            "Your message, your conversation, and your context: goal, targets, recent meals and calories, weight trend, habits, diet, allergies, and dislikes",
+          ],
+        ],
+      },
+      title: "AI features",
+    },
+    {
+      id: "choices",
+      table: {
+        head: ["Choice", "How"],
+        rows: [
+          ["Edit your profile", "In Settings, at any time"],
+          [
+            "Stop sharing Apple Health data",
+            "In Apple Health, under data access for Gloups",
+          ],
+          ["Delete a meal and its photo", "From the meal, in your diary"],
+          ["Erase coach conversations", "From the coach screen"],
+          [
+            "Erase everything",
+            "In Settings, with “Effacer toutes mes données” (Erase all my data)",
+          ],
+          ["Withdraw consent", "Erase everything from Settings, or email us"],
+        ],
+      },
+      title: "Your choices",
+    },
+    {
+      after: [
+        "Erasing your data from Settings removes your profile, meals, photos, weight, and conversations from the phone and the server immediately. Removing the app from your phone doesn't erase what's on the server, so use Settings first.",
+        "Traffic is encrypted in transit, sign-in tokens are kept in your phone's secure storage, and backups are encrypted. No system is perfectly secure. If a breach puts your data at risk, we'll tell you and the authorities as the law requires.",
+      ],
+      id: "retention",
+      table: {
+        head: ["Information", "Kept for"],
+        rows: [
+          ["Profile, logs, and conversations", "Until you erase them"],
+          ["Meal photos", "Until you delete the meal"],
+          ["Backups", "Up to 90 days, then erased"],
+          [
+            "Anonymous app events",
+            "90 days. They hold the screen, timing, error type, platform, and version, with no ID or health data",
+          ],
+          [
+            "Crash reports",
+            "14 days. They hold the error type and code location, with no error message, screen content, ID, or health data",
+          ],
+          ["Server logs and traces", "Up to 7 days"],
+          ["IP addresses for rate limits", "Briefly, in memory only"],
+        ],
+      },
+      title: "Security and retention",
+    },
+    {
+      before: [
+        "This website sets no cookies and runs no analytics or advertising. Its fonts and images come from gloups.app itself. The early access form opens your own email app, so we only receive what you choose to send. Cloudflare processes requests to deliver the site.",
+        "Our roadmap at gloups.canny.io is run by Canny, under its own privacy policy. Other sites we link to are also responsible for their own practices.",
+      ],
+      id: "website",
+      title: "This website and other sites",
+    },
+    {
+      before: [
+        "Gloups is for adults. The app doesn't accept a birth year under 18, and we don't knowingly collect information from anyone younger. If you think a minor has used Gloups, email us and we'll erase it.",
+      ],
+      id: "minors",
+      title: "Minors",
+    },
+    {
+      after: [
+        "We reply within one month, and may extend this by two months for complex requests. Because Gloups has no accounts, we may ask you to confirm the request comes from your device.",
+        "You can complain to your local data protection authority. In France, that's the CNIL at cnil.fr.",
+      ],
+      before: [
+        "If you're in the European Economic Area, the UK, or Switzerland, data protection law gives you these rights. We apply them to everyone who uses Gloups.",
+      ],
+      id: "rights",
+      table: {
+        head: ["Right", "What it means"],
+        rows: [
+          ["Access", "Get a copy of your information"],
+          ["Rectification", "Correct what's wrong"],
+          ["Erasure", "Have your information deleted"],
+          ["Restriction", "Limit how we use your information"],
+          ["Portability", "Receive your information in a reusable format"],
+          ["Objection", "Object to processing based on legitimate interests"],
+          ["Withdraw consent", "Withdrawing doesn't affect earlier processing"],
+        ],
+      },
+      title: "Your rights",
+    },
+    {
+      before: [
+        "AI requests and subscription data are handled outside the EU, as listed in section 5, including in the United States and possibly in other countries. Those countries may not offer the same protection as EU law. These transfers are needed to provide the features you choose to use. You can avoid AI transfers by not using meal estimates or the coach.",
+      ],
+      id: "transfers",
+      title: "International transfers",
+    },
+    {
+      before: [
+        "Gloups calculates your calorie target and generates estimates and coaching automatically. These help you follow your own habits and have no legal or similarly significant effect on you.",
+      ],
+      id: "automated",
+      title: "Automated processing",
+    },
+    {
+      before: [
+        "We'll update the date at the top of this page when this policy changes. If a change is significant, we'll tell you in the app before it applies.",
+      ],
+      id: "changes",
+      title: "Changes to this policy",
+    },
+  ] satisfies readonly PrivacySection[],
+  summary: [
+    "No account, email, or password. Your phone gets a random ID.",
+    "Your data is stored on a private server in France.",
+    "Your data is never sold, and health data is never used for advertising.",
+    "AI features send your meal or coach context to an outside AI provider. This can happen outside the EU.",
+    "You can erase everything yourself from Settings, at any time.",
+  ],
+  updated: "6 November 2026",
+} as const;

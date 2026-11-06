@@ -249,7 +249,7 @@ export default function SettingsScreen() {
         )}
       </View>
       <Text style={[theme.text.caption, { marginTop: 6, paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-        Tes données restent en France. Aucun compte, aucun email, rien de vendu.
+        Tes données sont stockées en France. Aucun compte, aucun email, rien de vendu.
       </Text>
 
       {/* The button that makes the line above credible. */}

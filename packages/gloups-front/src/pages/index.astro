@@ -3,6 +3,7 @@ import "../styles/landing.css";
 
 import AppShowcase from "../components/app-showcase.astro";
 import ClosingSection from "../components/closing-section.astro";
+import DocumentHead from "../components/document-head.astro";
 import FaqSection from "../components/faq-section.astro";
 import HabitCollage from "../components/habit-collage.astro";
 import HeroSection from "../components/hero-section.astro";
@@ -11,56 +12,31 @@ import ProductSection from "../components/product-section.astro";
 import SiteFooter from "../components/site-footer.astro";
 import SiteHeader from "../components/site-header.astro";
 import { productChapters, questions } from "../data/landing";
-import { themeColor, themeStyles } from "../data/theme";
+import { structuredDataJson } from "../data/seo";
+import { absoluteUrl, site } from "../data/site";
+
+const shareImage = absoluteUrl(site.shareImage.path);
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content={themeColor} />
-    <title>Gloups — A little care, every day.</title>
-    <meta
-      name="description"
-      content="Meals, water, and a coach who knows your day. Meet Gloups, your everyday health companion."
-    />
-    <link rel="canonical" href="https://gloups.app/" />
-    <link rel="icon" type="image/svg+xml" href="/media/app-icon.svg" />
-    <link
-      rel="preload"
-      href="/media/fonts/source-serif-4.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link
-      rel="preload"
-      href="/media/fonts/source-serif-4-italic.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link
-      rel="preload"
-      href="/media/fonts/dm-sans.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <style is:inline set:html={themeStyles}></style>
+    <DocumentHead description={site.description} title={site.title} />
     <script is:inline>document.documentElement.classList.add("has-motion");</script>
-    <meta property="og:title" content="Gloups — A little care, every day." />
-    <meta
-      property="og:description"
-      content="A calmer home for meals, water, and your everyday habits."
-    />
+    <link rel="canonical" href={site.url} />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://gloups.app/" />
-    <meta
-      property="og:image"
-      content="https://gloups.app/media/social-card.png"
-    />
+    <meta property="og:url" content={site.url} />
+    <meta property="og:title" content={site.title} />
+    <meta property="og:description" content={site.shareDescription} />
+    <meta property="og:image" content={shareImage} />
+    <meta property="og:image:width" content={String(site.shareImage.width)} />
+    <meta property="og:image:height" content={String(site.shareImage.height)} />
+    <meta property="og:image:alt" content={site.shareImage.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline type="application/ld+json" set:html={structuredDataJson}></script>
   </head>
   <body>
     <a class="skip-link" href="#main">

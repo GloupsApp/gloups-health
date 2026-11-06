@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiFetch } from '@/api/client';
+import { hasHealthConsent } from '@/privacy/consent';
 import { getHealthBridge } from './bridge';
 import { readPreferences } from './preferences';
 import { healthConnected, pullFromHealth, type SyncOutcome } from './sync';
@@ -37,6 +38,8 @@ export async function syncHealth(options: { force?: boolean } = {}): Promise<Syn
 async function runSync(force: boolean): Promise<SyncOutcome | null> {
   // Never connected means never asked: the sheet only rises from a tap.
   if (!(await healthConnected())) return { status: 'denied', daysWritten: 0, weightsWritten: 0 };
+
+  if (!(await hasHealthConsent())) return null;
 
   const last = await lastSyncedAt();
   if (

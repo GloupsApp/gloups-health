@@ -29,7 +29,6 @@ export function file(contentType: string) {
   return Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array({ contentType }));
 }
 
-export const Html = Schema.String.pipe(HttpApiSchema.asText({ contentType: 'text/html' }));
 
 /** How much of an allowance is spent; a null limit means none applies. */
 export const QuotaState = Schema.Struct({
