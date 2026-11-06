@@ -30,11 +30,12 @@ telemetry-up:
 	$(TELEMETRY) up -d
 
 telemetry-down:
-	$(TELEMETRY) stop lgtm clickhouse otel-collector alloy
+	$(TELEMETRY) stop lgtm clickhouse otel-collector alloy glitchtip glitchtip-db
 
 telemetry-reset:
-	$(TELEMETRY) rm -sfv lgtm clickhouse otel-collector alloy
-	docker volume rm -f gloups-dev_dev-lgtm-data gloups-dev_dev-clickhouse-data
+	$(TELEMETRY) rm -sfv lgtm clickhouse otel-collector alloy glitchtip glitchtip-db
+	docker volume rm -f gloups-dev_dev-lgtm-data gloups-dev_dev-clickhouse-data \
+		gloups-dev_dev-glitchtip-db-data gloups-dev_dev-glitchtip-uploads
 
 prod-build:
 	cd ../.. && docker build --target gloups --platform $(PLATFORM) --build-arg REVISION=$(REVISION) \
