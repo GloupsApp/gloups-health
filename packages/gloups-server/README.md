@@ -98,6 +98,10 @@ SQL text, and model prompts, so add to that list only what can never hold a
 person's data. Failures leave as their kind, without a message. Metric labels and
 log fields take fixed names: the route template, never the path.
 
+`POST /api/telemetry/mobile` takes anonymous events from the app, in a contract of
+closed lists with no ids. They count in Prometheus and, with `CLICKHOUSE_URL` set,
+are stored in ClickHouse. A storage failure is counted and never reaches the app.
+
 [`telemetry.e2e.test.ts`](test/telemetry.e2e.test.ts) sends marked data through
 the API and checks that none of it reaches a collector. To run the stack locally,
 see the [Docker guide](../gloups-docker/README.md).

@@ -52,6 +52,7 @@ services:
       nofile: { soft: 262144, hard: 262144 }
     volumes:
       - dev-clickhouse-data:/var/lib/clickhouse
+      - ./clickhouse/mobile-events.sql:/docker-entrypoint-initdb.d/mobile-events.sql:ro
     healthcheck:
       test: clickhouse-client --user gloups --password gloups --query "select 1"
       interval: 5s

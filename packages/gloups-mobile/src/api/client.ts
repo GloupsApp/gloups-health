@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { trackHttp } from '@/telemetry';
 import { getOrCreateInstallationId, readAccessToken, readTokens, writeTokens } from './session';
 
 const BASE_URL =
@@ -105,13 +106,17 @@ export async function authedImageSource(
 export async function apiText(path: string, init: RequestInit = {}): Promise<string> {
   const token = await ensureSession();
   const call = async (accessToken: string) => {
+    const startedAt = Date.now();
     try {
-      return await fetch(`${BASE_URL}${path}`, {
+      const response = await fetch(`${BASE_URL}${path}`, {
         ...init,
         headers: { ...init.headers, authorization: `Bearer ${accessToken}` },
       });
+      trackHttp(response.status, Date.now() - startedAt);
+      return response;
     } catch {
       // fetch only throws when the request never reached anyone.
+      trackHttp('network_error', Date.now() - startedAt);
       throw new Error('network_error');
     }
   };

@@ -8,6 +8,7 @@ import * as SystemUI from 'expo-system-ui';
 import { useTheme } from '@/theme/useTheme';
 import { ToastHost } from '@/components/Toast';
 import { initPurchases } from '@/billing/purchases';
+import { useTelemetry } from '@/telemetry/use-telemetry';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -27,6 +28,7 @@ const DETAIL_SHEET = { presentation: 'modal' as const };
 
 export default function RootLayout() {
   const theme = useTheme();
+  useTelemetry();
 
   useEffect(() => {
     void SplashScreen.hideAsync();

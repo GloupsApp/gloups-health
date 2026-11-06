@@ -269,6 +269,105 @@ describe('telemetry', () => {
     });
   });
 
+  describe('mobile events', () => {
+    const event = {
+      name: 'screen',
+      operation: 'meal',
+      outcome: 'success',
+      platform: 'ios',
+      release: 'synthetic-release',
+      timestamp: '2026-11-06T10:00:00.000Z',
+      durationMs: 1250,
+    };
+    const rows: { search: string; user: string | null; key: string | null; body: string }[] = [];
+    let answer = 200;
+    let clickhouse: ReturnType<typeof Bun.serve>;
+
+    beforeEach(async () => {
+      rows.length = 0;
+      answer = 200;
+      clickhouse = Bun.serve({
+        port: 0,
+        hostname: '127.0.0.1',
+        async fetch(incoming) {
+          rows.push({
+            search: new URL(incoming.url).search,
+            user: incoming.headers.get('x-clickhouse-user'),
+            key: incoming.headers.get('x-clickhouse-key'),
+            body: await incoming.text(),
+          });
+          return new Response('', { status: answer });
+        },
+      });
+      await api.close();
+      api = await startTestApi(new AgentStub(), {
+        METRICS_PORT: String(METRICS_PORT),
+        CLICKHOUSE_URL: `http://127.0.0.1:${clickhouse.port}`,
+        CLICKHOUSE_PASSWORD: 'synthetic-password',
+      });
+    });
+
+    afterEach(async () => {
+      await api.close();
+      await clickhouse.stop(true);
+    });
+
+    const report = (events: unknown[]) => request(api.url).post('/api/telemetry/mobile').send({ events });
+    const metrics = async () => (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
+
+    it('stores an event as a row, under its own user', async () => {
+      const { body } = await report([event]).expect(202);
+
+      expect(body).toEqual({ accepted: 1 });
+      expect(rows).toHaveLength(1);
+      expect(new URLSearchParams(rows[0]?.search).get('query')).toContain('INSERT INTO telemetry.mobile_events');
+      expect(rows[0]).toMatchObject({ user: 'gloups_api', key: 'synthetic-password' });
+      expect(JSON.parse(rows[0]?.body ?? '{}')).toEqual({
+        timestamp: '2026-11-06 10:00:00',
+        name: 'screen',
+        operation: 'meal',
+        outcome: 'success',
+        platform: 'ios',
+        release: 'synthetic-release',
+        duration_ms: 1250,
+        count: 1,
+      });
+    });
+
+    it('counts events by what the dashboards group on', async () => {
+      await report([event]).expect(202);
+
+      const text = await metrics();
+      expect(text).toContain('gloups_mobile_events_total{');
+      expect(text).toContain('operation="meal"');
+      expect(text).toContain('gloups_mobile_duration_seconds_bucket{');
+    });
+
+    it('stores nothing beyond the listed fields', async () => {
+      await report([{ ...event, weightKg: 71.37, note: 'SYNTHETICSECRET', userId: 'SYNTHETICSECRET' }]).expect(202);
+
+      expect(rows[0]?.body).not.toMatch(SECRET);
+      expect(rows[0]?.body).not.toContain('weightKg');
+    });
+
+    it('refuses what is not on a list', async () => {
+      await report([{ ...event, operation: 'SYNTHETICSECRET' }]).expect(400);
+      await report([{ ...event, release: 'SYNTHETICSECRET note with spaces' }]).expect(400);
+      await report([{ ...event, durationMs: 400_000 }]).expect(400);
+      await report(Array.from({ length: 21 }, () => event)).expect(400);
+
+      expect(rows).toEqual([]);
+      expect(await metrics()).not.toMatch(SECRET);
+    });
+
+    it('keeps a storage failure from the app, and counts the loss', async () => {
+      answer = 500;
+      await report([event]).expect(202);
+
+      expect(await metrics()).toContain('gloups_mobile_telemetry_dropped_total{platform="ios"}');
+    });
+  });
+
   it('answers health checks untraced, and reports the database', async () => {
     const answer = await request(api.url).get('/healthz').expect(200);
     expect(answer.body).toEqual({ status: 'ok' });
