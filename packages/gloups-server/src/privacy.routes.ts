@@ -82,6 +82,10 @@ d'erreur est survenu, sur iOS ou Android, et dans quelle version. Ils ne portent
 ni ton identifiant, ni ton adresse, ni tes repas, ni aucune donnée de santé: rien
 ne les relie à toi. Ils restent sur le même serveur, et sont effacés au bout de 90
 jours.</p>
+<p>Si l'application plante, elle envoie un rapport: le type d'erreur et l'endroit
+du code où elle a eu lieu. Ce rapport ne contient ni le message de l'erreur, ni ce
+qui était à l'écran, ni ton identifiant, ni aucune donnée de santé. Il reste sur
+le même serveur, et il est effacé au bout de 14 jours.</p>
 <h2>Combien de temps</h2>
 <p>Tant que tu gardes l'application. Une photo vit le temps de son repas:
 supprime le repas et la photo part avec lui, du serveur comme du téléphone.</p>
