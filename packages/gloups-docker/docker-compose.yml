@@ -1,7 +1,5 @@
-# The API as it is deployed. `scripts/deploy.sh` copies this file to the API
-# guest, where the infrastructure finds it by this project name. The API shares
-# the host network to reach the guest's collector, and so the guest's forwards
-# reach its loopback ports.
+# The API on any Docker host. It holds nothing about a particular server:
+# Ansible, in gloups/infra, adds what a host needs in its own override file.
 #
 #   make -C packages/gloups-docker prod-build
 #   make -C packages/gloups-docker prod-up
@@ -22,7 +20,6 @@ services:
       POSTGRES_USER: gloups
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_DB: gloups
-    ports: ["127.0.0.1:25445:5432"]
     volumes: [postgres:/var/lib/postgresql]
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U gloups -d gloups"]
@@ -34,15 +31,18 @@ services:
 
   api:
     image: ${API_IMAGE:?Set API_IMAGE to an immutable release tag}
-    network_mode: host
+    ports:
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-4345}:4345"
+      - "127.0.0.1:${METRICS_PORT:-9464}:9464"
     environment:
-      DATABASE_URL: postgresql://gloups:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@127.0.0.1:25445/gloups
+      DATABASE_URL: postgresql://gloups:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/gloups
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
       REVENUECAT_WEBHOOK_SECRET: ${REVENUECAT_WEBHOOK_SECRET:-}
-      # Set it empty to send nothing.
-      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT-http://127.0.0.1:4318/v1/traces}
+      # With no endpoint, nothing is sent.
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
       OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
+      METRICS_HOST: 0.0.0.0
       METRICS_PORT: "9464"
       DISABLE_DB_MIGRATIONS: ${DISABLE_DB_MIGRATIONS:-false}
     volumes: [api-data:/data]

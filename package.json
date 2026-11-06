@@ -7,7 +7,6 @@
   ],
   "type": "module",
   "scripts": {
-    "api:deploy": "bash packages/gloups-docker/scripts/deploy.sh",
     "build": "bun run typecheck && nx run-many -t build",
     "check": "vp check --deny-warnings && bun run lint:frameworks && nx run @gloups/api:lint",
     "typecheck": "nx run-many -t typecheck && tsc --project tsconfig.json && tsc --project tsconfig.vite.json",

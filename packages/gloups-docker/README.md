@@ -1,7 +1,7 @@
 # Gloups Docker
 
-Docker files for Gloups: local services, a local telemetry stack, and the API
-image.
+Docker files for Gloups: local services, a local telemetry stack, and an API image
+and Compose file that run on any Docker host.
 
 | Path                     | Purpose                                            |
 | ------------------------ | -------------------------------------------------- |
@@ -60,18 +60,6 @@ build for another target.
 
 ## Deploy the API
 
-This repository owns the image, the Compose file, and the release. `gloups/infra`
-owns the guest: it creates the VM, its Docker daemon, and the agents that collect
-telemetry. Create root-only `/etc/gloups-api/secrets.env` in the guest from
-[`.env.example`](.env.example), without `API_IMAGE`, then run this from a clean
-checkout:
-
-```sh
-bun run api:deploy
-```
-
-The release builds an immutable image, sends it over SSH, and copies
-`docker-compose.yml` to `/etc/gloups-api/compose.yaml`. It then backs up
-PostgreSQL, starts the new image, and records it in `release.env`. If the new
-image fails its health check, the previous one comes back. The guest needs no
-registry token or checkout.
+This package stays free of anything about a particular server. `gloups/infra`
+owns where the API runs: its Ansible inventory holds each host's secrets, a
+Compose override for what that host needs, and the record of what is deployed.
