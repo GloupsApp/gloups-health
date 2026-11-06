@@ -1,0 +1,14 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "local" },
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "bun": "1.4.4",
+      "node": "26.12.1",
+      "credentialsSource": "remote",
+      "distribution": "store",
+      "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" }
+    }
+  },
+  "submit": { "production": {} }
+}

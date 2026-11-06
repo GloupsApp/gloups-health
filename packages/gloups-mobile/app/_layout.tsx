@@ -8,8 +8,10 @@ import * as SystemUI from 'expo-system-ui';
 import { useTheme } from '@/theme/useTheme';
 import { ToastHost } from '@/components/Toast';
 import { initPurchases } from '@/billing/purchases';
+import { startCrashReporting } from '@/telemetry/crash-reporting';
 import { useTelemetry } from '@/telemetry/use-telemetry';
 
+startCrashReporting();
 void SplashScreen.preventAutoHideAsync();
 
 // Reminders nudge someone away from the app, so one arriving while it is open stays silent.

@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Gloups",
+    "owner": "gloups",
     "slug": "gloups",
     "scheme": "gloups",
     "version": "0.1.0",
@@ -64,13 +65,17 @@
       ],
       "expo-sqlite",
       "./plugins/without-push-entitlement",
+      "./plugins/with-crash-reporting",
       "@react-native-community/datetimepicker",
       "@bacons/apple-targets",
       "expo-status-bar"
     ],
     "extra": {
       "apiUrl": "https://api.gloups.app",
-      "revenueCatKey": ""
+      "revenueCatKey": "",
+      "eas": {
+        "projectId": "3cbdf5b7-46f6-4c69-986f-954881b80635"
+      }
     }
   }
 }
