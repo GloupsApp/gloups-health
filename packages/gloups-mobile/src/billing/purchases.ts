@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import { currentUserId } from '@/api/client';
 
 export interface PurchaseOutcome {
@@ -32,7 +33,8 @@ export function getPurchasesBridge(): PurchasesBridge | null {
 }
 
 export function apiKey(): string | null {
-  const key = Constants.expoConfig?.extra?.revenueCatKey as string | undefined;
+  const { revenueCatKey, revenueCatAndroidKey } = Constants.expoConfig?.extra ?? {};
+  const key = (Platform.OS === 'android' ? revenueCatAndroidKey : revenueCatKey) as string | undefined;
   return key !== undefined && key.length > 0 ? key : null;
 }
 
