@@ -1,5 +1,6 @@
-import { safeParse, list, orElse, parse } from '@gloups/contracts';
+import { safeParse, list, orElse } from '@gloups/contracts';
 import { Data, Effect, Schema } from 'effect';
+import { type HttpClient, HttpClientResponse } from 'effect/http';
 import { observeDependency } from '../../observability/operations';
 import type { Alternative, CatalogProduct } from '../domain/product';
 
@@ -66,14 +67,30 @@ export class OpenFoodFactsError extends Data.TaggedError('OpenFoodFactsError')<{
   readonly cause: unknown;
 }> {}
 
-export function openFoodFactsJson<A>(url: string, userAgent: string, schema: Schema.Decoder<A>) {
-  return Effect.tryPromise({
-    try: async (signal) => {
-      const response = await fetch(url, { headers: { 'user-agent': userAgent }, signal });
-      return response.ok ? parse(schema, await response.json()) : null;
-    },
-    catch: (cause) => new OpenFoodFactsError({ cause }),
-  }).pipe(observeDependency({ dependency: 'catalog', operation: 'lookup', provider: 'open-food-facts' }));
+/** It answered, but not with the data: a throttle or an outage on its side. */
+class OpenFoodFactsRefused extends Data.TaggedError('OpenFoodFactsRefused') {}
+
+/**
+ * The answer, or null when Open Food Facts has nothing. A refusal reads as null
+ * too, so the caller falls back on its own copy, but it counts as a failed call:
+ * to the person it looks like an unknown barcode, so only the metrics can tell.
+ */
+export function openFoodFactsJson<A>(client: HttpClient.HttpClient, url: string, schema: Schema.Decoder<A>) {
+  const decode = Schema.decodeUnknownEffect(schema);
+  return client.get(url).pipe(
+    Effect.flatMap(
+      HttpClientResponse.matchStatus({
+        '2xx': (response) => Effect.flatMap(response.json, decode),
+        404: () => Effect.succeed(null),
+        orElse: () => Effect.fail(new OpenFoodFactsRefused()),
+      }),
+    ),
+    Effect.mapError((cause) =>
+      cause instanceof OpenFoodFactsRefused ? cause : new OpenFoodFactsError({ cause }),
+    ),
+    observeDependency({ dependency: 'catalog', operation: 'lookup', provider: 'open-food-facts' }),
+    Effect.catchTag('OpenFoodFactsRefused', () => Effect.succeed(null)),
+  );
 }
 
 const BASE_URL = 'https://world.openfoodfacts.org/api/v2/product';
@@ -112,10 +129,13 @@ const FIELDS = [
   'image_url',
 ].join(',');
 
-export const fetchProduct = Effect.fn('fetchProduct')(function* (barcode: string, userAgent: string) {
+export const fetchProduct = Effect.fn('fetchProduct')(function* (
+  barcode: string,
+  client: HttpClient.HttpClient,
+) {
   const body = yield* openFoodFactsJson(
+    client,
     `${BASE_URL}/${barcode}.json?fields=${FIELDS}`,
-    userAgent,
     productResponseSchema,
   );
   if (body?.status !== 1 || !body.product) return null;
@@ -196,13 +216,13 @@ function toGrams(value: number | string | undefined): number | null {
 export const fetchAlternatives = Effect.fn('fetchAlternatives')(function* (
   shelves: string[],
   betterThan: string,
-  userAgent: string,
+  client: HttpClient.HttpClient,
   limit: number = 3,
 ) {
   // Outwards from the narrowest shelf: "confectionary-based-spreads" holds
   // nothing but Nutella, and one step out is where the answers are.
   for (const shelf of shelves.slice(0, 3)) {
-    const found = yield* searchShelf(shelf, betterThan, userAgent, limit);
+    const found = yield* searchShelf(shelf, betterThan, client, limit);
     if (found.length > 0) return found;
   }
   return [];
@@ -211,7 +231,7 @@ export const fetchAlternatives = Effect.fn('fetchAlternatives')(function* (
 const searchShelf = Effect.fn('searchShelf')(function* (
   shelf: string,
   betterThan: string,
-  userAgent: string,
+  client: HttpClient.HttpClient,
   limit: number,
 ) {
   const query = new URLSearchParams({
@@ -222,11 +242,7 @@ const searchShelf = Effect.fn('searchShelf')(function* (
     page_size: '100',
   });
 
-  const body = yield* openFoodFactsJson(
-    `${SEARCH_URL}?${query.toString()}`,
-    userAgent,
-    searchResponseSchema,
-  );
+  const body = yield* openFoodFactsJson(client, `${SEARCH_URL}?${query.toString()}`, searchResponseSchema);
   const products = (body?.products ?? []).flatMap((entry) => {
     const parsed = safeParse(shelfProductSchema, entry);
     return parsed.success ? [parsed.data] : [];

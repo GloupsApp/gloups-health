@@ -41,61 +41,52 @@ describe('catalog', () => {
   let app: TestApi;
   let db: Database;
   let accessToken: string;
-  const realFetch = globalThis.fetch;
   let calls = 0;
   const images: string[] = [];
+  const sent: Headers[] = [];
 
   beforeAll(async () => {
     calls = 0;
-    globalThis.fetch = (async (input: string | URL) => {
+    const openFoodFacts = (async (input: string | URL, init?: RequestInit) => {
       const url = String(input);
+      sent.push(new Headers(init?.headers));
       if (url.endsWith('.jpg')) {
         images.push(url);
-        return { ok: true, arrayBuffer: async () => new ArrayBuffer(64) } as Response;
+        return new Response(new ArrayBuffer(64));
       }
 
       if (url.includes('/search')) {
-        return {
-          ok: true,
-          json: async () => ({
-            products: [
-              {
-                code: '1111111111111',
-                product_name_fr: 'Skyr vanille',
-                brands: 'Isey',
-                nutriscore_grade: 'a',
-                nova_group: 3,
-                nutriments: { 'energy-kcal_100g': 72 },
-              },
-              // Refused: it is the very product being looked at.
-              { code: '3033710065967', product_name_fr: 'Skyr nature', nutriscore_grade: 'a' },
-            ],
-          }),
-        } as Response;
+        return Response.json({
+          products: [
+            {
+              code: '1111111111111',
+              product_name_fr: 'Skyr vanille',
+              brands: 'Isey',
+              nutriscore_grade: 'a',
+              nova_group: 3,
+              nutriments: { 'energy-kcal_100g': 72 },
+            },
+            // Refused: it is the very product being looked at.
+            { code: '3033710065967', product_name_fr: 'Skyr nature', nutriscore_grade: 'a' },
+          ],
+        });
       }
 
       if (url.includes('taxonomy')) {
-        return {
-          ok: true,
-          json: async () => ({
-            'en:e250': {
-              name: { en: 'E250 - Sodium nitrite' },
-              efsa_evaluation_overexposure_risk: { en: 'en:high' },
-              efsa_evaluation_url: { en: 'https://efsa.example/e250' },
-            },
-          }),
-        } as Response;
+        return Response.json({
+          'en:e250': {
+            name: { en: 'E250 - Sodium nitrite' },
+            efsa_evaluation_overexposure_risk: { en: 'en:high' },
+            efsa_evaluation_url: { en: 'https://efsa.example/e250' },
+          },
+        });
       }
 
       calls += 1;
-      const found = url.includes('3033710065967');
-      return {
-        ok: true,
-        json: async () => (found ? SKYR : { status: 0 }),
-      } as Response;
+      return Response.json(url.includes('3033710065967') ? SKYR : { status: 0 });
     }) as typeof fetch;
 
-    app = await startTestApi();
+    app = await startTestApi(undefined, {}, openFoodFacts);
     db = app.db;
 
     const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-catalog-1' });
@@ -103,7 +94,6 @@ describe('catalog', () => {
   });
 
   afterAll(async () => {
-    globalThis.fetch = realFetch;
     await app?.close(async () => {
       await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-catalog-%')));
       await Effect.runPromise(db.delete(tables.product).where(eq(tables.product.barcode, '3033710065967')));
@@ -146,6 +136,15 @@ describe('catalog', () => {
 
   it('answers not found for a barcode Open Food Facts does not know', async () => {
     await request(app.url).get('/catalog/barcode/0000000000000').set(auth()).expect(404);
+  });
+
+  it('tells Open Food Facts who is asking, and nothing of our traces', async () => {
+    await request(app.url).get('/catalog/barcode/0000000000000').set(auth()).expect(404);
+
+    const headers = sent.at(-1);
+    expect(headers?.get('user-agent')).toBe('Gloups/0.1 (hello@gloups.app)');
+    expect(headers?.has('traceparent')).toBe(false);
+    expect(headers?.has('b3')).toBe(false);
   });
 
   it('answers from the French export when Open Food Facts cannot', async () => {

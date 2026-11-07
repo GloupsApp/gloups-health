@@ -10,7 +10,11 @@ if (!databaseUrl) throw new Error('Set TEST_DATABASE_URL to a disposable, migrat
 
 export type TestApi = Awaited<ReturnType<typeof startTestApi>>;
 
-export async function startTestApi(agent?: Agent, overrides: NodeJS.ProcessEnv = {}) {
+export async function startTestApi(
+  agent?: Agent,
+  overrides: NodeJS.ProcessEnv = {},
+  fetch?: typeof globalThis.fetch,
+) {
   const dir = await mkdtemp(join(tmpdir(), 'gloups-e2e-'));
   const env = {
     NODE_ENV: 'test',
@@ -21,7 +25,7 @@ export async function startTestApi(agent?: Agent, overrides: NodeJS.ProcessEnv =
     GLOUPS_CATALOG_DIR: join(dir, 'catalog'),
   };
   try {
-    const api = await startApi(ConfigProvider.fromEnvRecord(env), { port: 0, agent });
+    const api = await startApi(ConfigProvider.fromEnvRecord(env), { port: 0, agent, fetch });
     return {
       ...api,
       env,

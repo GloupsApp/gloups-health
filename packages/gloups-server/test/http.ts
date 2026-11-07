@@ -1,9 +1,6 @@
 import { Effect } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
 
-/** Held from the start: some scenarios replace the global to stand in for Open Food Facts. */
-const realFetch = globalThis.fetch;
-
 export interface TestResponse {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
@@ -72,7 +69,6 @@ function testRequest(start: HttpClientRequest.HttpClientRequest): TestRequest {
     const response = await Effect.runPromise(
       execute(request).pipe(
         Effect.provide(FetchHttpClient.layer),
-        Effect.provideService(FetchHttpClient.Fetch, realFetch),
         Effect.scoped,
       ),
     );

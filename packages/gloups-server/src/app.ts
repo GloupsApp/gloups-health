@@ -1,6 +1,6 @@
 import { BunCrypto, BunHttpServer } from '@effect/platform-bun';
 import { ConfigProvider, Effect, Layer, ManagedRuntime, Scope } from 'effect';
-import { HttpRouter, HttpServer } from 'effect/http';
+import { FetchHttpClient, HttpClient, HttpRouter, HttpServer } from 'effect/http';
 import { Agent } from './ai/agent';
 import { openCodeAgentLayer } from './ai/opencode-agent';
 import { EventProducerScope } from './ai/sse';
@@ -76,6 +76,20 @@ interface ServerOptions {
   readonly port?: number;
   readonly hostname?: string;
   readonly agent?: Agent;
+  /** Answers in place of the outside services. */
+  readonly fetch?: typeof globalThis.fetch;
+}
+
+/** Every call out of the API. Whoever answers has no use for our trace ids. */
+function outboundLayer(fetch: typeof globalThis.fetch | undefined) {
+  return FetchHttpClient.layer.pipe(
+    Layer.provide(
+      Layer.merge(
+        Layer.succeed(HttpClient.TracerPropagationEnabled, false),
+        fetch === undefined ? Layer.empty : Layer.succeed(FetchHttpClient.Fetch, fetch),
+      ),
+    ),
+  );
 }
 
 /** Everything the routes need, each part stated once and built once. */
@@ -194,6 +208,7 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
       const testing = config.billing.environment === 'test';
       const routes = apiRoutes(config.billing, !testing).pipe(
         Layer.provide(Layer.merge(servicesLayer(config, options.agent), mobileEventSinkLayer(config.telemetry))),
+        Layer.provide(outboundLayer(options.fetch)),
       );
 
       return Layer.merge(

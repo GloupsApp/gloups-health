@@ -1,6 +1,67 @@
 import { describe, expect, it } from 'bun:test';
+import { Effect, Schema } from 'effect';
+import { HttpClient, HttpClientResponse } from 'effect/http';
+import { PrometheusMetrics } from 'effect/observability';
 import { isValidBarcode } from '../domain/product';
-import { toCatalogProduct } from './openfoodfacts';
+import { OpenFoodFactsError, openFoodFactsJson, toCatalogProduct } from './openfoodfacts';
+
+function answering(response: () => Response) {
+  return HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, response())));
+}
+
+const answer = Schema.Struct({ status: Schema.Finite });
+
+/** How many calls to Open Food Facts have ended this way so far. */
+const countedAs = (outcome: 'ok' | 'error') =>
+  Effect.map(PrometheusMetrics.format(), (metrics) => {
+    const line = metrics
+      .split('\n')
+      .find(
+        (one) =>
+          one.startsWith('gloups_api_dependency_operations_total{') &&
+          one.includes('provider="open-food-facts"') &&
+          one.includes(`outcome="${outcome}"`),
+      );
+    return Number(line?.split(' ').at(-1) ?? 0);
+  });
+
+describe('openFoodFactsJson', () => {
+  const ask = (client: HttpClient.HttpClient) =>
+    Effect.runPromise(openFoodFactsJson(client, 'https://world.openfoodfacts.org/x', answer));
+
+  it('reads the answer through its schema', async () => {
+    expect(await ask(answering(() => Response.json({ status: 1, extra: true })))).toEqual({ status: 1 });
+  });
+
+  it.each([404, 429, 503])('reads a %i as having nothing', async (status) => {
+    expect(await ask(answering(() => new Response('', { status })))).toBeNull();
+  });
+
+  it.each([429, 503])('counts a %i as a failed call, since the person cannot tell', async (status) => {
+    const before = await Effect.runPromise(countedAs('error'));
+
+    await ask(answering(() => new Response('', { status })));
+
+    expect(await Effect.runPromise(countedAs('error'))).toBe(before + 1);
+  });
+
+  it('counts a barcode it does not know as a call that went well', async () => {
+    const before = await Effect.runPromise(countedAs('ok'));
+
+    await ask(answering(() => new Response('', { status: 404 })));
+
+    expect(await Effect.runPromise(countedAs('ok'))).toBe(before + 1);
+  });
+
+  it.each([
+    ['is not JSON', () => new Response('<html>')],
+    ['does not fit', () => Response.json({ status: 'one' })],
+  ])('fails when the answer %s', async (_, response) => {
+    const failed = openFoodFactsJson(answering(response), 'https://world.openfoodfacts.org/x', answer);
+
+    expect(await Effect.runPromise(Effect.flip(failed))).toBeInstanceOf(OpenFoodFactsError);
+  });
+});
 
 describe('isValidBarcode', () => {
   it('accepts the standard lengths', () => {

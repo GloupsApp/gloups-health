@@ -1,11 +1,12 @@
 import { Data, Deferred, Effect, FileSystem, Layer, Path, Scope } from 'effect';
 import type { EffectDrizzleQueryError } from 'drizzle-orm/effect-core';
+import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 import { CatalogImages } from '../application/catalog-images';
 import { ImageNotFound } from '../domain/errors';
 import type { CatalogConfig } from '../../config';
 import { Database } from '../../db/database';
 
-const FETCH_TIMEOUT_MS = 20_000;
+const FETCH_TIMEOUT = '20 seconds';
 /**
  * The export writes images.openfoodfacts.org, which serves a seven kilobyte
  * thumbnail in fourteen seconds. The same path on their CDN answers in a
@@ -30,6 +31,7 @@ function diskCatalogImages(
   scope: Scope.Scope,
   fs: FileSystem.FileSystem,
   path: Path.Path,
+  client: HttpClient.HttpClient,
 ): CatalogImages['Service'] {
   const pending = new Map<string, Deferred.Deferred<string | null, EffectDrizzleQueryError>>();
 
@@ -57,19 +59,18 @@ function diskCatalogImages(
 
     // Open Food Facts names every cut of a shot alike and ends it with its size.
     const source = full ? thumbnail.replace(/\.(100|200|400)\.jpg$/, '.full.jpg') : thumbnail;
-    const userAgent = config.imageUserAgent;
     const onFailure = (cause: unknown) => new ImageDownloadError({ cause });
     return yield* Effect.gen(function* () {
-      const body = yield* Effect.tryPromise({
-        try: async (signal) => {
-          const response = await fetch(source.replace(SLOW_HOST, FAST_HOST), {
-            headers: { 'user-agent': userAgent },
-            signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
-          });
-          return response.ok ? Buffer.from(await response.arrayBuffer()) : null;
-        },
-        catch: onFailure,
-      });
+      const body = yield* client.get(source.replace(SLOW_HOST, FAST_HOST)).pipe(
+        Effect.flatMap(
+          HttpClientResponse.matchStatus({
+            '2xx': (response) => Effect.map(response.arrayBuffer, (bytes) => new Uint8Array(bytes)),
+            orElse: () => Effect.succeed(null),
+          }),
+        ),
+        Effect.timeout(FETCH_TIMEOUT),
+        Effect.mapError(onFailure),
+      );
       if (body === null || body.byteLength === 0) return null;
 
       yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.mapError(onFailure));
@@ -145,6 +146,10 @@ export function catalogImagesLayer(config: CatalogConfig) {
         yield* Scope.Scope,
         yield* FileSystem.FileSystem,
         yield* Path.Path,
+        HttpClient.mapRequest(
+          yield* HttpClient.HttpClient,
+          HttpClientRequest.setHeader('user-agent', config.imageUserAgent),
+        ),
       );
     }),
   );
