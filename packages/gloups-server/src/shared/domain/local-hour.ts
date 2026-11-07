@@ -1,23 +1,19 @@
-/** One formatter per zone: building one costs far more than using it. */
-const HOURS = new Map<string, Intl.DateTimeFormat>();
+import { DateTime } from 'effect';
 
-export function localHour(now: Date, timeZone: string): number {
-  let hours = HOURS.get(timeZone);
-  if (hours === undefined) {
-    hours = new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone });
-    HOURS.set(timeZone, hours);
-  }
-  return Number(hours.format(now));
+/**
+ * The zone goes in already named: given a string, DateTime refuses `GMT+0` and
+ * `+02`, which Intl and the contract's `timeZoneSchema` both accept.
+ */
+function onTheirClock(at: Date, timeZone: string) {
+  return DateTime.makeZonedUnsafe(at, { timeZone: DateTime.zoneMakeNamedUnsafe(timeZone) });
 }
 
-const MINUTES = new Map<string, Intl.DateTimeFormat>();
+export function localHour(now: Date, timeZone: string): number {
+  return DateTime.getPart(onTheirClock(now, timeZone), 'hour');
+}
 
 /** Minutes since midnight on the person's clock. */
 export function localMinuteOfDay(at: Date, timeZone: string): number {
-  let minutes = MINUTES.get(timeZone);
-  if (minutes === undefined) {
-    minutes = new Intl.DateTimeFormat('en-US', { minute: 'numeric', timeZone });
-    MINUTES.set(timeZone, minutes);
-  }
-  return localHour(at, timeZone) * 60 + Number(minutes.format(at));
+  const { hour, minute } = DateTime.toParts(onTheirClock(at, timeZone));
+  return hour * 60 + minute;
 }

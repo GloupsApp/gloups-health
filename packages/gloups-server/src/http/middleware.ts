@@ -68,6 +68,7 @@ function count(limiter: RateLimiter | undefined, endpoint: HttpApiEndpoint.Top, 
       Effect.succeed(HttpServerResponse.setHeaders(response, headers)),
     );
     const allowed = limiter.check(
+      yield* Clock.currentTimeMillis,
       `${endpoint.method} ${endpoint.path}`,
       clientIp(
         Option.getOrElse(request.peerAddress, () => 'unknown'),

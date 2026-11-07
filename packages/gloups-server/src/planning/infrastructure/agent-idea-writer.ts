@@ -32,7 +32,7 @@ export const ideaWriterLayer = Layer.unwrap(
               mealKcal: brief.target.kcal,
               meal: brief.target,
               recentTitles: brief.recentTitles,
-              inspiration: brief.kitchen.novelty ? inspiration() : null,
+              inspiration: brief.kitchen.novelty ? yield* inspiration : null,
               kitchen: brief.kitchen,
             }),
             schema: ideasJsonSchema(),

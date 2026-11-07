@@ -1,6 +1,6 @@
 import { AccountExport } from '../application/account-export';
 import { eq } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { DateTime, Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
 import {
   activityDay,
@@ -144,7 +144,7 @@ function readExport(db: Database, userId: string) {
           .orderBy(coachMessage.createdAt, coachMessage.sequence);
 
         return {
-          exportedAt: new Date(),
+          exportedAt: yield* DateTime.nowAsDate,
           account: {
             createdAt: account.createdAt,
             tier: capitals(account.tier),

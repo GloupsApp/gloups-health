@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from 'effect';
+import { Clock, DateTime, Effect, Layer, Schema } from 'effect';
 import * as tables from '../../db/schema';
 import { Database } from '../../db/database';
 import { defineAgentTool, Agent } from '../../ai/agent';
@@ -156,14 +156,16 @@ class CoachMindAdapter {
                 ),
               },
               handler: (input) =>
-                this.analysis
-                  .analyseText({
-                    userId,
-                    text: input.description,
-                    eatenAt: eatenAt(new Date(), timeZone, input.daysAgo ?? 0, input.time),
-                    source: 'text',
-                  })
+                DateTime.nowAsDate
                   .pipe(
+                    Effect.flatMap((now) =>
+                      this.analysis.analyseText({
+                        userId,
+                        text: input.description,
+                        eatenAt: eatenAt(now, timeZone, input.daysAgo ?? 0, input.time),
+                        source: 'text',
+                      }),
+                    ),
                     Effect.map(({ meal }) => {
                       touched.push({
                         id: meal.id,
@@ -289,7 +291,7 @@ class CoachMindAdapter {
               },
               handler: (input) =>
                 Effect.gen({ self: this }, function* () {
-                  const weekOf = mondayOf(dayKey(new Date(), timeZone));
+                  const weekOf = mondayOf(dayKey(yield* DateTime.nowAsDate, timeZone));
                   const lever: Lever = {
                     weekOf,
                     title: input.title,
@@ -332,8 +334,9 @@ class CoachMindAdapter {
               },
               handler: ({ weeks }) =>
                 Effect.gen({ self: this }, function* () {
+                  const now = yield* Clock.currentTimeMillis;
                   const entries = yield* this.db.query.weightEntry.findMany({
-                    where: { userId, measuredAt: { gte: new Date(Date.now() - weeks * 7 * DAY_MS) } },
+                    where: { userId, measuredAt: { gte: new Date(now - weeks * 7 * DAY_MS) } },
                     orderBy: { measuredAt: 'asc' },
                     columns: { measuredAt: true, kg: true },
                   });
@@ -360,7 +363,7 @@ class CoachMindAdapter {
     timeZone: string,
   ) {
     return Effect.gen({ self: this }, function* () {
-      const now = new Date();
+      const now = yield* DateTime.nowAsDate;
       const since = new Date(now);
       since.setUTCMonth(since.getUTCMonth() - WEIGHT_MONTHS);
       // Her midnight, not the server's: a question asked at 00:30 in Paris is
@@ -460,9 +463,11 @@ export const coachMindLayer = Layer.effect(
       converse: (userId, question, emit) =>
         adapter.converse(userId, question, emit).pipe(Effect.mapError(upstream)),
       logPlate: (userId, plate) =>
-        analysis
-          .analyseText({ userId, text: plateDescription(plate), eatenAt: new Date(), source: 'text' })
+        DateTime.nowAsDate
           .pipe(
+            Effect.flatMap((now) =>
+              analysis.analyseText({ userId, text: plateDescription(plate), eatenAt: now, source: 'text' }),
+            ),
             Effect.map(({ meal }) => ({
               id: meal.id,
               title: meal.title,

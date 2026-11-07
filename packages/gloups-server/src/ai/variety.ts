@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, Random } from 'effect';
 import type { Database } from '../db/database';
 
 const DAY_MS = 86_400_000;
@@ -22,7 +22,7 @@ const CUISINES = [
   'bretonne',
   'lyonnaise',
   'basque',
-];
+] as const;
 const BASES = [
   'œufs',
   'poisson blanc',
@@ -36,7 +36,7 @@ const BASES = [
   'pois chiches',
   'jambon',
   'thon',
-];
+] as const;
 
 /** The dishes eaten or planned lately, the latest first: what not to serve again. */
 export const recentTitles = Effect.fnUntraced(function* (db: Database, userId: string, now: Date) {
@@ -65,9 +65,8 @@ export const recentTitles = Effect.fnUntraced(function* (db: Database, userId: s
  * One direction drawn at random, a cuisine or an ingredient: left alone, the
  * model lands on the same plate every time it is asked.
  */
-export function inspiration(): string {
-  const cuisine = Math.random() < 0.5;
-  const list = cuisine ? CUISINES : BASES;
-  const pick = list[Math.floor(Math.random() * list.length)];
+export const inspiration = Effect.gen(function* () {
+  const cuisine = yield* Random.nextBoolean;
+  const pick = yield* Random.choice(cuisine ? CUISINES : BASES);
   return cuisine ? `Piste pour cette fois: la cuisine ${pick}.` : `Piste pour cette fois: ${pick}.`;
-}
+});

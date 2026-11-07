@@ -45,3 +45,17 @@ describe.each(CONTEXTS)('the dependency rule in %s', (context) => {
     expect(http).toEqual([]);
   });
 });
+
+/** Where no service can reach: a hook Drizzle calls, and a schema built at import. */
+const BEYOND_THE_SERVICES = ['account/http/profile.api.ts', 'db/schema.ts'];
+
+describe('time and chance', () => {
+  it('come from the Clock and Random services, so a test can move them', () => {
+    const direct = readdirSync(source, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
+      .filter((file) => !BEYOND_THE_SERVICES.includes(file))
+      .filter((file) => /new Date\(\)|Date\.now\(\)|Math\.random\(\)/.test(readFileSync(join(source, file), 'utf8')));
+
+    expect(direct).toEqual([]);
+  });
+});

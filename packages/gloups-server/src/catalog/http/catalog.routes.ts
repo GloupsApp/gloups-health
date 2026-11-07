@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
@@ -133,7 +133,7 @@ export const catalogRoutes = HttpApiBuilder.group(
                 requestId: payload.requestId,
                 barcode: payload.barcode,
                 grams: payload.grams,
-                eatenAt: payload.eatenAt ?? new Date(),
+                eatenAt: payload.eatenAt ?? (yield* DateTime.nowAsDate),
                 mealType: payload.mealType,
               })
               .pipe(productNotFound);

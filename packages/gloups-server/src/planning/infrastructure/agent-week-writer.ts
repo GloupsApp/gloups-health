@@ -28,7 +28,7 @@ export const weekWriterLayer = Layer.unwrap(
             text: buildWeekMessage({
               slots: brief.slots,
               recentTitles: brief.recentTitles,
-              inspiration: brief.kitchen.novelty ? inspiration() : null,
+              inspiration: brief.kitchen.novelty ? yield* inspiration : null,
               kitchen: brief.kitchen,
             }),
             schema: answerJsonSchema(),
