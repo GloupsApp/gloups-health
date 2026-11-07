@@ -1,5 +1,5 @@
-import { timingSafeEqual } from 'node:crypto';
 import { Effect, Layer, Redacted } from 'effect';
+import { Mac } from 'effect/crypto';
 import { HttpServerRequest } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import type { BillingConfig } from '../../config';
@@ -7,6 +7,8 @@ import { GloupsApi } from '../../http/api';
 import { Unauthorized } from '../../http/errors';
 import { Billing } from '../application/billing';
 import { SignedWebhook } from './billing.api';
+
+const utf8 = new TextEncoder();
 
 function assertAuthentic(config: BillingConfig, authorization: string | undefined) {
   return Effect.gen(function* () {
@@ -21,10 +23,7 @@ function assertAuthentic(config: BillingConfig, authorization: string | undefine
       return;
     }
 
-    const given = authorization ?? '';
-    const a = Buffer.from(given);
-    const b = Buffer.from(expected);
-    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    if (!Mac.timingSafeEqual(utf8.encode(authorization ?? ''), utf8.encode(expected))) {
       return yield* new Unauthorized({ message: 'invalid_signature' });
     }
   });

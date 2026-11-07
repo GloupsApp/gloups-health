@@ -16,8 +16,14 @@ function optionalSecret(key: string) {
 
 export const databaseUrl = Config.schema(Schema.RedactedFromValue(Schema.NonEmptyString), 'DATABASE_URL');
 
+/** HS256 takes a key at least as long as its 32-byte hash. */
+const JWT_SECRET_MIN_LENGTH = 32;
+
 const authConfig = Config.all({
-  jwtSecret: Config.schema(Schema.RedactedFromValue(Schema.NonEmptyString), 'JWT_SECRET'),
+  jwtSecret: Config.schema(
+    Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(JWT_SECRET_MIN_LENGTH))),
+    'JWT_SECRET',
+  ),
   accessTokenTtlSeconds: positiveInt('JWT_ACCESS_TTL_SECONDS', 900),
   refreshTtlDays: Config.schema(Schema.Finite.check(Schema.isGreaterThan(0)), 'REFRESH_TTL_DAYS').pipe(
     Config.withDefault(60),
