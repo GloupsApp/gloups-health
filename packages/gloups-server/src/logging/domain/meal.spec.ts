@@ -164,6 +164,22 @@ describe('placement', () => {
   });
 });
 
+describe('placement around a clock change', () => {
+  const PARIS = 'Europe/Paris';
+
+  it('keeps breakfast at 8:30 on the day the clocks go forward', () => {
+    const noon = new Date('2026-03-29T10:00:00.000Z');
+
+    expect(usualPlace('breakfast', noon, [], PARIS).toISOString()).toBe('2026-03-29T06:30:00.000Z');
+  });
+
+  it('keeps breakfast at 8:30 on the day the clocks go back', () => {
+    const noon = new Date('2026-10-25T11:00:00.000Z');
+
+    expect(usualPlace('breakfast', noon, [], PARIS).toISOString()).toBe('2026-10-25T07:30:00.000Z');
+  });
+});
+
 describe('placement on another clock', () => {
   const noon = new Date('2026-09-10T16:00:00Z');
   const NEW_YORK = 'America/New_York';
