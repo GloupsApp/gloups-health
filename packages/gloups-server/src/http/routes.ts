@@ -60,7 +60,7 @@ export function apiRoutes(billing: BillingConfig, throttleRequests: boolean) {
             )
               return Effect.fail(error);
             const { method, url } = error.reason.request;
-            const path = new URL(url, 'http://localhost').pathname;
+            const path = url.split('?')[0];
             return Effect.succeed(
               HttpServerResponse.jsonUnsafe(
                 {

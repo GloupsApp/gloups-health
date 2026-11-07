@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { connect } from 'node:net';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 import { startTestApi, type TestApi } from './test-api';
 
@@ -29,6 +30,22 @@ describe('HTTP behaviour', () => {
     const headers = new Headers(init.headers);
     if (authenticated) headers.set('authorization', `Bearer ${token}`);
     return fetch(`${base}${path}`, { ...init, headers });
+  }
+
+  /** The request line exactly as written: fetch would tidy the slashes away. */
+  function sendRaw(target: string) {
+    const { hostname, port } = new URL(base);
+    return new Promise<string>((resolve, reject) => {
+      let answer = '';
+      const socket = connect(Number(port), hostname, () => {
+        socket.write(`GET ${target} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n`);
+      });
+      socket.on('data', (chunk) => {
+        answer += String(chunk);
+      });
+      socket.on('end', () => resolve(answer));
+      socket.on('error', reject);
+    });
   }
 
   const json = { 'content-type': 'application/json' };
@@ -192,6 +209,18 @@ describe('HTTP behaviour', () => {
       message: 'Cannot GET /nowhere/at-all',
       error: 'Not Found',
     });
+  });
+
+  it.each([
+    ['//', '//'],
+    ['///', '///'],
+    ['//?a=1', '//'],
+    ['//x/y', '//x/y'],
+  ])('answers %s as an unknown route, though no URL reads from it', async (target, path) => {
+    const answer = await sendRaw(target);
+
+    expect(answer).toStartWith('HTTP/1.1 404');
+    expect(answer).toContain(`"message":"Cannot GET ${path}"`);
   });
 
   it('takes the first value of a repeated query', async () => {
