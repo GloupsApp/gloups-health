@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { Effect, Schema } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
+import { PrometheusMetrics } from 'effect/observability';
 import { isValidBarcode } from '../domain/product';
 import { OpenFoodFactsError, openFoodFactsJson, toCatalogProduct } from './openfoodfacts';
 
@@ -9,6 +10,20 @@ function answering(response: () => Response) {
 }
 
 const answer = Schema.Struct({ status: Schema.Finite });
+
+/** How many calls to Open Food Facts have ended this way so far. */
+const countedAs = (outcome: 'ok' | 'error') =>
+  Effect.map(PrometheusMetrics.format(), (metrics) => {
+    const line = metrics
+      .split('\n')
+      .find(
+        (one) =>
+          one.startsWith('gloups_api_dependency_operations_total{') &&
+          one.includes('provider="open-food-facts"') &&
+          one.includes(`outcome="${outcome}"`),
+      );
+    return Number(line?.split(' ').at(-1) ?? 0);
+  });
 
 describe('openFoodFactsJson', () => {
   const ask = (client: HttpClient.HttpClient) =>
@@ -20,6 +35,22 @@ describe('openFoodFactsJson', () => {
 
   it.each([404, 429, 503])('reads a %i as having nothing', async (status) => {
     expect(await ask(answering(() => new Response('', { status })))).toBeNull();
+  });
+
+  it.each([429, 503])('counts a %i as a failed call, since the person cannot tell', async (status) => {
+    const before = await Effect.runPromise(countedAs('error'));
+
+    await ask(answering(() => new Response('', { status })));
+
+    expect(await Effect.runPromise(countedAs('error'))).toBe(before + 1);
+  });
+
+  it('counts a barcode it does not know as a call that went well', async () => {
+    const before = await Effect.runPromise(countedAs('ok'));
+
+    await ask(answering(() => new Response('', { status: 404 })));
+
+    expect(await Effect.runPromise(countedAs('ok'))).toBe(before + 1);
   });
 
   it.each([

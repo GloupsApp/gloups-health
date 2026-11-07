@@ -67,18 +67,29 @@ export class OpenFoodFactsError extends Data.TaggedError('OpenFoodFactsError')<{
   readonly cause: unknown;
 }> {}
 
-/** The answer, or null when Open Food Facts refuses or has nothing. */
+/** It answered, but not with the data: a throttle or an outage on its side. */
+class OpenFoodFactsRefused extends Data.TaggedError('OpenFoodFactsRefused') {}
+
+/**
+ * The answer, or null when Open Food Facts has nothing. A refusal reads as null
+ * too, so the caller falls back on its own copy, but it counts as a failed call:
+ * to the person it looks like an unknown barcode, so only the metrics can tell.
+ */
 export function openFoodFactsJson<A>(client: HttpClient.HttpClient, url: string, schema: Schema.Decoder<A>) {
   const decode = Schema.decodeUnknownEffect(schema);
   return client.get(url).pipe(
     Effect.flatMap(
       HttpClientResponse.matchStatus({
         '2xx': (response) => Effect.flatMap(response.json, decode),
-        orElse: () => Effect.succeed(null),
+        404: () => Effect.succeed(null),
+        orElse: () => Effect.fail(new OpenFoodFactsRefused()),
       }),
     ),
-    Effect.mapError((cause) => new OpenFoodFactsError({ cause })),
+    Effect.mapError((cause) =>
+      cause instanceof OpenFoodFactsRefused ? cause : new OpenFoodFactsError({ cause }),
+    ),
     observeDependency({ dependency: 'catalog', operation: 'lookup', provider: 'open-food-facts' }),
+    Effect.catchTag('OpenFoodFactsRefused', () => Effect.succeed(null)),
   );
 }
 
