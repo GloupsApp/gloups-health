@@ -124,14 +124,14 @@ describe('lookupOffline', () => {
     expect(product?.score?.additives).toBe(0);
   });
 
-  it('claims no verdict from a file built before they travelled with it', async () => {
+  it('marks every additive unread in a file built before the verdicts travelled', async () => {
     const db = database(async () => {
       throw new Error('no such table: additives');
     });
 
     const product = await freshLookup(db);
 
-    expect(product?.additiveFacts.every(({ risk }) => risk === 'unknown')).toBe(true);
+    expect(product?.additiveFacts.every(({ risk }) => risk === 'unread')).toBe(true);
     expect(product?.score?.additives).toBeGreaterThan(0);
   });
 

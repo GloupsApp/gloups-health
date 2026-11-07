@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import type { Meal } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
-import { ProductNotFound } from '../domain/errors';
+import { CatalogUnavailable, ProductNotFound } from '../domain/errors';
 import {
   PRODUCT_VERSION,
   type AdditiveFacts,
@@ -58,6 +58,8 @@ let entries: CatalogEntry[];
 let verdicts: AdditiveFacts[];
 let looked: string[][];
 let asked: string[][];
+/** The calls to the outside catalogue that fail, as in an outage. */
+let down: Set<'product' | 'shelf' | 'additives'>;
 
 const memory = Layer.mergeAll(
   Layer.succeed(
@@ -83,16 +85,21 @@ const memory = Layer.mergeAll(
     ProductSource,
     ProductSource.of({
       fetchProduct: () =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           sourceCalls += 1;
-          return fetched;
+          return down.has('product') ? Effect.fail(new CatalogUnavailable()) : Effect.succeed(fetched);
         }),
       fetchAlternatives: () =>
-        Effect.succeed([{ barcode: '1' }, { barcode: '2' }] as never),
+        Effect.suspend(() =>
+          down.has('shelf')
+            ? Effect.fail(new CatalogUnavailable())
+            : Effect.succeed([{ barcode: '1' }, { barcode: '2' }] as never),
+        ),
       fetchAdditives: (codes) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           asked.push(codes);
-          return verdicts.filter(({ code }) => codes.includes(code));
+          if (down.has('additives')) return Effect.fail(new CatalogUnavailable());
+          return Effect.succeed(verdicts.filter(({ code }) => codes.includes(code)));
         }),
     }),
   ),
@@ -150,6 +157,7 @@ beforeEach(() => {
   verdicts = [];
   looked = [];
   asked = [];
+  down = new Set();
 });
 
 describe('Catalog.lookup', () => {
@@ -188,6 +196,32 @@ describe('Catalog.lookup', () => {
     const error = await run((catalog) => Effect.flip(catalog.lookup('1')));
 
     expect(error).toBeInstanceOf(ProductNotFound);
+  });
+
+  it('says it could not tell when the source is down and nothing is held', async () => {
+    down.add('product');
+    const error = await run((catalog) => Effect.flip(catalog.lookup('1')));
+
+    expect(error).toBeInstanceOf(CatalogUnavailable);
+  });
+
+  it.each([
+    ['a stale copy', () => (cached = copy('Vieux', 40 * 86_400_000)), 'Vieux'],
+    ['the French export', () => (entry = { barcode: '1', name: 'Export', kcal: 100, organic: false } as CatalogEntry), 'Export'],
+  ])('stands in with %s when the source is down', async (_, hold, name) => {
+    down.add('product');
+    hold();
+    const found = await run((catalog) => catalog.lookup('1'));
+
+    expect(found.name).toBe(name);
+  });
+
+  it('marks additives it could not ask about as unread, not unknown', async () => {
+    down.add('additives');
+    fetched = product('Pain', { additives: ['e471'] });
+    const found = await run((catalog) => catalog.lookup('1'));
+
+    expect(found.additiveFacts).toEqual([{ code: 'e471', name: 'E471', risk: 'unread', adi: null, sourceUrl: null }]);
   });
 
   it('asks the model only for what the label left out, and remembers it filled it', async () => {
@@ -254,6 +288,14 @@ describe('Catalog.search', () => {
     ]);
   });
 
+  it('still answers when the verdicts cannot be had, with the additives unread', async () => {
+    down.add('additives');
+    entries = [row('1', 'Cerise', 'e330')];
+    const [found] = await run((catalog) => catalog.search('a'));
+
+    expect(found?.additiveFacts.map(({ risk }) => risk)).toEqual(['unread']);
+  });
+
   it('asks nothing for a page without additives', async () => {
     entries = [row('1', 'Cerise', null), row('2', 'Fraise', '')];
     const found = await run((catalog) => catalog.search('a'));
@@ -269,6 +311,13 @@ describe('Catalog.alternatives', () => {
     const better = await run((catalog) => catalog.alternatives('1'));
 
     expect(better.map(({ barcode }) => barcode)).toEqual(['2']);
+  });
+
+  it('has nothing to offer, rather than failing, when the shelves do not answer', async () => {
+    cached = copy('Pain');
+    down.add('shelf');
+
+    expect(await run((catalog) => catalog.alternatives('1'))).toEqual([]);
   });
 
   it('has nothing to offer a product without a grade', async () => {
@@ -287,6 +336,14 @@ describe('Catalog.logProduct', () => {
 
     expect(logged[0]?.meal.totalKcal).toBe(500);
     expect(logged[0]?.photoKey).toBe('photo-key');
+  });
+
+  it('keeps nothing and says it could not tell when the source is down', async () => {
+    down.add('product');
+    const error = await run((catalog) => Effect.flip(catalog.logProduct(input)));
+
+    expect(error).toBeInstanceOf(CatalogUnavailable);
+    expect(logged).toHaveLength(0);
   });
 
   it('answers the same meal for a request already logged', async () => {

@@ -52,7 +52,8 @@ const offProductSchema = Schema.Struct({
 type OffProduct = typeof offProductSchema.Type;
 
 const productResponseSchema = Schema.Struct({
-  status: Schema.optionalKey(Schema.Finite),
+  // Required: an answer without it is a page in front of the API, not a verdict.
+  status: Schema.Finite,
   product: Schema.optionalKey(offProductSchema),
 });
 
@@ -68,28 +69,49 @@ export class OpenFoodFactsError extends Data.TaggedError('OpenFoodFactsError')<{
 }> {}
 
 /** It answered, but not with the data: a throttle or an outage on its side. */
-class OpenFoodFactsRefused extends Data.TaggedError('OpenFoodFactsRefused') {}
+export class OpenFoodFactsRefused extends Data.TaggedError('OpenFoodFactsRefused') {}
 
 /**
- * The answer, or null when Open Food Facts has nothing. A refusal reads as null
- * too, so the caller falls back on its own copy, but it counts as a failed call:
- * to the person it looks like an unknown barcode, so only the metrics can tell.
+ * How long each kind of call may take. A product or a taxonomy read comes back
+ * in a fraction of a second, so 3 s is already an outage; a shelf search takes
+ * 1.4 to 3 s on a good day, so it gets 8. The name is also the metric label.
  */
-export function openFoodFactsJson<A>(client: HttpClient.HttpClient, url: string, schema: Schema.Decoder<A>) {
+const CALLS = {
+  product: { deadline: '3 seconds', missing: 'null' },
+  additives: { deadline: '3 seconds', missing: 'failure' },
+  shelf: { deadline: '8 seconds', missing: 'failure' },
+} as const;
+
+export type OpenFoodFactsCall = keyof typeof CALLS;
+
+/**
+ * The answer, or null when Open Food Facts has no such product. Anything else
+ * fails: a refusal, a timeout or a page that is not the API, so the caller can
+ * tell an outage from an unknown barcode.
+ */
+export function openFoodFactsJson<A>(
+  client: HttpClient.HttpClient,
+  url: string,
+  schema: Schema.Decoder<A>,
+  operation: OpenFoodFactsCall,
+) {
+  const { deadline, missing } = CALLS[operation];
   const decode = Schema.decodeUnknownEffect(schema);
   return client.get(url).pipe(
     Effect.flatMap(
       HttpClientResponse.matchStatus({
         '2xx': (response) => Effect.flatMap(response.json, decode),
-        404: () => Effect.succeed(null),
+        // Only a product read can be told "no such thing". The taxonomy answers
+        // 200 {} for a tag it does not know, so a 404 there is the endpoint gone.
+        404: () => (missing === 'null' ? Effect.succeed(null) : Effect.fail(new OpenFoodFactsRefused())),
         orElse: () => Effect.fail(new OpenFoodFactsRefused()),
       }),
     ),
+    Effect.timeout(deadline),
     Effect.mapError((cause) =>
       cause instanceof OpenFoodFactsRefused ? cause : new OpenFoodFactsError({ cause }),
     ),
-    observeDependency({ dependency: 'catalog', operation: 'lookup', provider: 'open-food-facts' }),
-    Effect.catchTag('OpenFoodFactsRefused', () => Effect.succeed(null)),
+    observeDependency({ dependency: 'catalog', operation, provider: 'open-food-facts' }),
   );
 }
 
@@ -137,8 +159,10 @@ export const fetchProduct = Effect.fn('fetchProduct')(function* (
     client,
     `${BASE_URL}/${barcode}.json?fields=${FIELDS}`,
     productResponseSchema,
+    'product',
   );
-  if (body?.status !== 1 || !body.product) return null;
+  if (body?.status !== 1) return null;
+  if (!body.product) return yield* new OpenFoodFactsError({ cause: 'found, with no product' });
 
   return toCatalogProduct(barcode, body.product);
 });
@@ -222,7 +246,11 @@ export const fetchAlternatives = Effect.fn('fetchAlternatives')(function* (
   // Outwards from the narrowest shelf: "confectionary-based-spreads" holds
   // nothing but Nutella, and one step out is where the answers are.
   for (const shelf of shelves.slice(0, 3)) {
-    const found = yield* searchShelf(shelf, betterThan, client, limit);
+    // A refused shelf is the shared rate limit far more often than an outage:
+    // the next shelf usually answers. A shelf that does not answer at all ends it.
+    const found = yield* searchShelf(shelf, betterThan, client, limit).pipe(
+      Effect.catchTag('OpenFoodFactsRefused', () => Effect.succeed([])),
+    );
     if (found.length > 0) return found;
   }
   return [];
@@ -242,7 +270,7 @@ const searchShelf = Effect.fn('searchShelf')(function* (
     page_size: '100',
   });
 
-  const body = yield* openFoodFactsJson(client, `${SEARCH_URL}?${query.toString()}`, searchResponseSchema);
+  const body = yield* openFoodFactsJson(client, `${SEARCH_URL}?${query.toString()}`, searchResponseSchema, 'shelf');
   const products = (body?.products ?? []).flatMap((entry) => {
     const parsed = safeParse(shelfProductSchema, entry);
     return parsed.success ? [parsed.data] : [];

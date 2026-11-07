@@ -2,17 +2,24 @@ import { DateTime, Effect } from 'effect';
 import { HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
-import { BadRequest, NotFound } from '../../http/errors';
+import { BadRequest, NotFound, Unavailable } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import { Catalog } from '../application/catalog';
-import type { OfflineFileMissing, ProductNotFound } from '../domain/errors';
+import type { CatalogUnavailable, OfflineFileMissing, ProductNotFound } from '../domain/errors';
 import { isValidBarcode } from '../domain/product';
 import { CatalogImages } from '../application/catalog-images';
 import { OfflineCatalog } from '../application/offline-catalog';
 
-/** The one place a catalogue failure takes on an HTTP shape. */
-function productNotFound<A, R>(effect: Effect.Effect<A, ProductNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFound({ message: 'product_not_found' }));
+/**
+ * The one place a catalogue failure takes on an HTTP shape. An outage is a 503,
+ * never a 404: the phone keeps a meal it could not log, but forgets an unknown barcode.
+ */
+function catalogFailure<A, R>(effect: Effect.Effect<A, ProductNotFound | CatalogUnavailable, R>) {
+  return Effect.mapError(effect, (failure) =>
+    failure._tag === 'CatalogUnavailable'
+      ? new Unavailable({ code: 'catalog_unavailable' })
+      : new NotFound({ message: 'product_not_found' }),
+  );
 }
 
 function missingFile({ file }: OfflineFileMissing) {
@@ -117,11 +124,11 @@ export const catalogRoutes = HttpApiBuilder.group(
           }),
         )
         .handle('barcode', ({ params }) =>
-          readBarcode(params.code).pipe(Effect.flatMap((code) => catalog.lookup(code).pipe(productNotFound))),
+          readBarcode(params.code).pipe(Effect.flatMap((code) => catalog.lookup(code).pipe(catalogFailure))),
         )
         .handle('alternatives', ({ params }) =>
           readBarcode(params.code).pipe(
-            Effect.flatMap((code) => catalog.alternatives(code).pipe(productNotFound)),
+            Effect.flatMap((code) => catalog.alternatives(code).pipe(catalogFailure)),
           ),
         )
         .handle('log', ({ payload }) =>
@@ -136,7 +143,7 @@ export const catalogRoutes = HttpApiBuilder.group(
                 eatenAt: payload.eatenAt ?? (yield* DateTime.nowAsDate),
                 mealType: payload.mealType,
               })
-              .pipe(productNotFound);
+              .pipe(catalogFailure);
           }),
         )
     );

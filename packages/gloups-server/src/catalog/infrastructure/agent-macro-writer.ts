@@ -22,6 +22,9 @@ const answerSchema = Schema.Struct({
   fiberG: nonNegative,
 });
 
+/** Includes the wait for a free model slot: a busy server skips the line instead. */
+const FILL_DEADLINE = '8 seconds';
+
 let cachedSchema: Record<string, unknown> | null = null;
 
 function jsonSchema(): Record<string, unknown> {
@@ -68,7 +71,12 @@ export const macroWriterLayer = Layer.unwrap(
           return null;
         }
         return parsed.data;
-      }).pipe(Effect.orElseSucceed(() => null));
+      }).pipe(
+        // A scan waits on this, and a meal being logged too: past the deadline
+        // the product goes without the line rather than keeping the person.
+        Effect.timeoutOrElse({ duration: FILL_DEADLINE, orElse: () => Effect.succeed(null) }),
+        Effect.orElseSucceed(() => null),
+      );
 
     return Layer.succeed(MacroWriter, MacroWriter.of({ complete }));
   }),

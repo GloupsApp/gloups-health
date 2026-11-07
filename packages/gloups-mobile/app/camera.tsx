@@ -99,12 +99,20 @@ function Found({
             <Text style={[theme.text.caption, { fontSize: 12, color: theme.overlay.onGlassDim }]}>Code-barres détecté</Text>
           )}
           <Text numberOfLines={1} style={[theme.text.label, { color: theme.overlay.onGlass }]}>
-            {product?.name ?? (missing ? "Ce code n'est pas dans la base" : 'Code-barres détecté')}
+            {/* Only a 404 means the base does not have it: an error is a fiche that could not be read. */}
+            {product?.name ??
+              (status === 'unknown'
+                ? "Ce code n'est pas dans la base"
+                : status === 'error'
+                  ? "Fiche indisponible pour l'instant"
+                  : 'Code-barres détecté')}
           </Text>
           <Text numberOfLines={1} style={[theme.text.caption, { color: theme.overlay.onGlassDim }]}>
             {product === null
               ? missing
-                ? 'Prends-le en photo ou décris-le'
+                ? status === 'error'
+                  ? 'Réessaie plus tard, ou prends-le en photo'
+                  : 'Prends-le en photo ou décris-le'
                 : 'Je regarde sa fiche...'
               : `${product.brand === null ? '' : `${product.brand} · `}${Math.round(product.kcalPer100)}\u00a0cal / 100\u00a0g`}
           </Text>

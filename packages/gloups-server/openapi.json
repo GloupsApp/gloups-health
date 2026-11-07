@@ -5852,7 +5852,8 @@
                                     "high",
                                     "moderate",
                                     "none",
-                                    "unknown"
+                                    "unknown",
+                                    "unread"
                                   ]
                                 },
                                 "adi": {
@@ -6607,7 +6608,8 @@
                               "high",
                               "moderate",
                               "none",
-                              "unknown"
+                              "unknown",
+                              "unread"
                             ]
                           },
                           "adi": {
@@ -6908,6 +6910,28 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "resetsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -7172,6 +7196,28 @@
                   "required": [
                     "statusCode",
                     "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "resetsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
                   ],
                   "additionalProperties": false
                 }
@@ -7671,6 +7717,28 @@
                   "required": [
                     "statusCode",
                     "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "resetsAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
                   ],
                   "additionalProperties": false
                 }

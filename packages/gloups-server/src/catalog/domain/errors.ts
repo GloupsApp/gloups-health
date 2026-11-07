@@ -5,6 +5,12 @@ export class ProductNotFound extends Schema.TaggedError<ProductNotFound, { reado
   {},
 ) {}
 
+/** The outside catalogue did not answer, and nothing is held here to stand in. */
+export class CatalogUnavailable extends Schema.TaggedError<
+  CatalogUnavailable,
+  { readonly brand: unique symbol }
+>()('CatalogUnavailable', {}) {}
+
 /** The offline catalogue, or its delta, has not been built on this server. */
 export class OfflineFileMissing extends Schema.TaggedError<
   OfflineFileMissing,

@@ -151,10 +151,13 @@ async function queue(entry: ReturnType<typeof makeEntry>): Promise<void> {
   useAnalysisStore.setState({ pendingCount: await enqueue(asyncStorageQueue, entry) });
 }
 
+/** No one answered, or the server is out of service and says so: either way the meal can wait. */
+const LATER = new Set(['network_error', 'api_error_502', 'api_error_503', 'api_error_504']);
+
 /**
  * Logs a meal made without a model (written by hand, repeated, scanned) and
- * keeps it to send later when the network is away. The request id is the
- * entry's name, so a send whose answer was lost lands once.
+ * keeps it to send later when the network or the server is away. The request
+ * id is the entry's name, so a send whose answer was lost lands once.
  */
 export async function sendOrQueue(path: string, body: Record<string, unknown>): Promise<LogResult> {
   const requestId = newRequestId();
@@ -170,7 +173,7 @@ export async function sendOrQueue(path: string, body: Record<string, unknown>): 
     mirrorMealToHealth(meal);
     return { status: 'logged', meal };
   } catch (error) {
-    if (messageOf(error) !== 'network_error') return { status: 'error' };
+    if (!LATER.has(messageOf(error))) return { status: 'error' };
     await queue(makeEntry('post', JSON.stringify(payload), new Date(), { id: requestId, path }));
     return { status: 'queued' };
   }

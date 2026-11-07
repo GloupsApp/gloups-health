@@ -135,6 +135,37 @@ describe('flush', () => {
     expect(store.entries).toHaveLength(0);
   });
 
+  it.each(['api_error_502', 'api_error_503', 'api_error_504'])(
+    'keeps an entry through any number of %s, without counting them',
+    async (message) => {
+      const store = memoryStore([textEntry('un yaourt', 4)]);
+
+      for (let round = 0; round < 8; round += 1) {
+        await flush(store, sender({ sendText: failing(message) }));
+      }
+
+      expect(store.entries).toEqual([expect.objectContaining({ payload: 'un yaourt', attempts: 4 })]);
+    },
+  );
+
+  it('goes on past an entry that waits, so the rest still lands', async () => {
+    const store = memoryStore([textEntry('un yaourt scanné'), textEntry('un café')]);
+    const seen: string[] = [];
+
+    const result = await flush(
+      store,
+      sender({
+        sendText: async (entry) => {
+          if (entry.payload === 'un yaourt scanné') throw new Error('api_error_503');
+          seen.push(entry.payload);
+        },
+      }),
+    );
+
+    expect(seen).toEqual(['un café']);
+    expect(result.kept).toBe(1);
+  });
+
   it('gives up on an entry a week old, without sending it', async () => {
     const old = makeEntry('text', 'une pomme', new Date('2026-09-01T12:00:00.000Z'));
     const store = memoryStore([old]);

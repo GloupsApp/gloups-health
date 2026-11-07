@@ -37,6 +37,8 @@ const SKYR = {
   },
 };
 
+const DOWN = '9999999999994';
+
 describe('catalog', () => {
   let app: TestApi;
   let db: Database;
@@ -83,6 +85,8 @@ describe('catalog', () => {
       }
 
       calls += 1;
+      // Open Food Facts out of service for this one barcode.
+      if (url.includes(DOWN)) return new Response('', { status: 503 });
       return Response.json(url.includes('3033710065967') ? SKYR : { status: 0 });
     }) as typeof fetch;
 
@@ -145,6 +149,23 @@ describe('catalog', () => {
     expect(headers?.get('user-agent')).toBe('Gloups/0.1 (hello@gloups.app)');
     expect(headers?.has('traceparent')).toBe(false);
     expect(headers?.has('b3')).toBe(false);
+  });
+
+  it('says it could not tell, rather than not found, when Open Food Facts is down', async () => {
+    const response = await request(app.url).get(`/catalog/barcode/${DOWN}`).set(auth()).expect(503);
+
+    expect(response.body.code).toBe('catalog_unavailable');
+  });
+
+  it('logs nothing and answers 503 for a scan made while Open Food Facts is down', async () => {
+    await request(app.url)
+      .post('/catalog/log')
+      .set(auth())
+      .send({ barcode: DOWN, grams: 100, requestId: 'scan-while-down' })
+      .expect(503);
+
+    const kept = await Effect.runPromise(db.select().from(tables.meal).where(eq(tables.meal.requestId, 'scan-while-down')));
+    expect(kept).toEqual([]);
   });
 
   it('answers from the French export when Open Food Facts cannot', async () => {

@@ -209,13 +209,21 @@ export function fromEntry(entry: CatalogEntry): CatalogProduct {
   };
 }
 
-/** In the order the label lists them, and never dropping one we know nothing about. */
-export function orderFacts(codes: readonly string[], known: readonly AdditiveFacts[]): AdditiveFacts[] {
+/**
+ * In the order the label lists them, and never dropping one we know nothing
+ * about. A code in `unread` could not be asked about, which is not the same as
+ * the EFSA having nothing to say.
+ */
+export function orderFacts(
+  codes: readonly string[],
+  known: readonly AdditiveFacts[],
+  unread: ReadonlySet<string> = new Set(),
+): AdditiveFacts[] {
   return codes.map((code) => {
     const row = known.find((candidate) => candidate.code === code);
-    return row
-      ? { code, name: row.name, risk: row.risk as AdditiveRisk, adi: row.adi, sourceUrl: row.sourceUrl }
-      : { code, name: code.toUpperCase(), risk: 'unknown' as const, adi: null, sourceUrl: null };
+    if (row) return { code, name: row.name, risk: row.risk as AdditiveRisk, adi: row.adi, sourceUrl: row.sourceUrl };
+    const risk: AdditiveRisk = unread.has(code) ? 'unread' : 'unknown';
+    return { code, name: code.toUpperCase(), risk, adi: null, sourceUrl: null };
   });
 }
 

@@ -30,7 +30,7 @@ export const fetchAdditives = Effect.fn('fetchAdditives')(function* (
   if (codes.length === 0) return [];
 
   const tags = codes.map((code) => `en:${code}`).join(',');
-  const body = yield* openFoodFactsJson(client, `${TAXONOMY_URL}?tagtype=additives&tags=${tags}`, taxonomySchema);
+  const body = yield* openFoodFactsJson(client, `${TAXONOMY_URL}?tagtype=additives&tags=${tags}`, taxonomySchema, 'additives');
   return Object.entries(body ?? {}).map(([tag, entry]) => toFacts(tag, entry));
 });
 

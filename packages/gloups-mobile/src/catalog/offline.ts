@@ -339,12 +339,14 @@ export async function searchOffline(query: string, limit = 20): Promise<Product[
 function toProduct(row: Row, known: Verdicts | null): Product {
   const additives = row.additives === null ? [] : row.additives.split(',');
   // Read the way the API reads them: an additive the taxonomy lacks has no
-  // verdict, which is "unknown", never "safe".
+  // verdict, which is "unknown", never "safe". A file built before the
+  // verdicts travelled could not say, so there every additive is unread.
+  const missing = known === null ? ('unread' as const) : ('unknown' as const);
   const facts = additives.map((code) => {
     const verdict = known?.get(code);
     return verdict
       ? { code, ...verdict }
-      : { code, name: code.toUpperCase(), risk: 'unknown' as const, adi: null, sourceUrl: null };
+      : { code, name: code.toUpperCase(), risk: missing, adi: null, sourceUrl: null };
   });
 
   return {
