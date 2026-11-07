@@ -1,4 +1,5 @@
 import { Effect, Schema } from 'effect';
+import type { HttpClient } from 'effect/http';
 import { openFoodFactsJson } from './openfoodfacts';
 import type { AdditiveRisk } from '@gloups/contracts';
 import type { AdditiveFacts } from '../domain/product';
@@ -24,16 +25,12 @@ const TAXONOMY_URL = 'https://world.openfoodfacts.org/api/v2/taxonomy';
  */
 export const fetchAdditives = Effect.fn('fetchAdditives')(function* (
   codes: string[],
-  userAgent: string,
+  client: HttpClient.HttpClient,
 ) {
   if (codes.length === 0) return [];
 
   const tags = codes.map((code) => `en:${code}`).join(',');
-  const body = yield* openFoodFactsJson(
-    `${TAXONOMY_URL}?tagtype=additives&tags=${tags}`,
-    userAgent,
-    taxonomySchema,
-  );
+  const body = yield* openFoodFactsJson(client, `${TAXONOMY_URL}?tagtype=additives&tags=${tags}`, taxonomySchema);
   return Object.entries(body ?? {}).map(([tag, entry]) => toFacts(tag, entry));
 });
 

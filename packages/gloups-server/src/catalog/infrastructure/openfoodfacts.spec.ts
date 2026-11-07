@@ -1,6 +1,36 @@
 import { describe, expect, it } from 'bun:test';
+import { Effect, Schema } from 'effect';
+import { HttpClient, HttpClientResponse } from 'effect/http';
 import { isValidBarcode } from '../domain/product';
-import { toCatalogProduct } from './openfoodfacts';
+import { OpenFoodFactsError, openFoodFactsJson, toCatalogProduct } from './openfoodfacts';
+
+function answering(response: () => Response) {
+  return HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, response())));
+}
+
+const answer = Schema.Struct({ status: Schema.Finite });
+
+describe('openFoodFactsJson', () => {
+  const ask = (client: HttpClient.HttpClient) =>
+    Effect.runPromise(openFoodFactsJson(client, 'https://world.openfoodfacts.org/x', answer));
+
+  it('reads the answer through its schema', async () => {
+    expect(await ask(answering(() => Response.json({ status: 1, extra: true })))).toEqual({ status: 1 });
+  });
+
+  it.each([404, 429, 503])('reads a %i as having nothing', async (status) => {
+    expect(await ask(answering(() => new Response('', { status })))).toBeNull();
+  });
+
+  it.each([
+    ['is not JSON', () => new Response('<html>')],
+    ['does not fit', () => Response.json({ status: 'one' })],
+  ])('fails when the answer %s', async (_, response) => {
+    const failed = openFoodFactsJson(answering(response), 'https://world.openfoodfacts.org/x', answer);
+
+    expect(await Effect.runPromise(Effect.flip(failed))).toBeInstanceOf(OpenFoodFactsError);
+  });
+});
 
 describe('isValidBarcode', () => {
   it('accepts the standard lengths', () => {

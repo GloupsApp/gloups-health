@@ -1,18 +1,21 @@
 import { Effect, Layer } from 'effect';
+import { HttpClient, HttpClientRequest } from 'effect/http';
 import type { CatalogConfig } from '../../config';
 import { ProductSource } from '../application/product-source';
 import { fetchAdditives } from './additives';
 import { fetchAlternatives, fetchProduct } from './openfoodfacts';
 
 export function productSourceLayer(config: CatalogConfig) {
-  const userAgent = config.lookupUserAgent;
-  return Layer.succeed(
+  return Layer.effect(
     ProductSource,
-    ProductSource.of({
-      fetchProduct: (barcode) => fetchProduct(barcode, userAgent).pipe(Effect.orDie),
-      fetchAlternatives: (categories, grade) =>
-        fetchAlternatives(categories, grade, userAgent).pipe(Effect.orDie),
-      fetchAdditives: (codes) => fetchAdditives(codes, userAgent).pipe(Effect.orDie),
+    Effect.map(HttpClient.HttpClient, (http) => {
+      const client = HttpClient.mapRequest(http, HttpClientRequest.setHeader('user-agent', config.lookupUserAgent));
+      return ProductSource.of({
+        fetchProduct: (barcode) => fetchProduct(barcode, client).pipe(Effect.orDie),
+        fetchAlternatives: (categories, grade) =>
+          fetchAlternatives(categories, grade, client).pipe(Effect.orDie),
+        fetchAdditives: (codes) => fetchAdditives(codes, client).pipe(Effect.orDie),
+      });
     }),
   );
 }

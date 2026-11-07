@@ -1,5 +1,6 @@
 import type { MobileEvent } from '@gloups/contracts';
 import { Context, Data, Effect, Layer, Metric, Redacted } from 'effect';
+import { HttpClient, HttpClientRequest } from 'effect/http';
 import type { TelemetryConfig } from '../config';
 import { observeDependency } from './operations';
 
@@ -47,26 +48,30 @@ export function mobileEventSinkLayer({ clickhouse }: TelemetryConfig) {
   url.searchParams.set('query', INSERT);
   url.searchParams.set('async_insert', '1');
   url.searchParams.set('wait_for_async_insert', '0');
-  const headers = {
-    'x-clickhouse-user': clickhouse.user,
-    'x-clickhouse-key': Redacted.value(clickhouse.password),
-  };
-  return Layer.succeed(MobileEventSink)({
-    write: (rows) =>
-      Effect.tryPromise({
-        try: async (signal) => {
-          const response = await fetch(url, { method: 'POST', headers, signal, body: rows.map(row).join('\n') });
-          if (!response.ok) throw new MobileEventsNotStored();
-        },
-        catch: () => new MobileEventsNotStored(),
-      }).pipe(
-        Effect.timeoutOrElse({
-          duration: '2 seconds',
-          orElse: () => Effect.fail(new MobileEventsNotStored()),
-        }),
-        observeDependency({ dependency: 'clickhouse', operation: 'insert', provider: 'self-hosted' }),
-      ),
+  const insert = HttpClientRequest.post(url, {
+    headers: {
+      'x-clickhouse-user': clickhouse.user,
+      'x-clickhouse-key': Redacted.value(clickhouse.password),
+    },
   });
+  return Layer.effect(
+    MobileEventSink,
+    Effect.map(HttpClient.HttpClient, (http) => {
+      const client = HttpClient.filterStatusOk(http);
+      return MobileEventSink.of({
+        write: (rows) =>
+          client.execute(HttpClientRequest.bodyText(insert, rows.map(row).join('\n'))).pipe(
+            Effect.mapError(() => new MobileEventsNotStored()),
+            Effect.timeoutOrElse({
+              duration: '2 seconds',
+              orElse: () => Effect.fail(new MobileEventsNotStored()),
+            }),
+            Effect.asVoid,
+            observeDependency({ dependency: 'clickhouse', operation: 'insert', provider: 'self-hosted' }),
+          ),
+      });
+    }),
+  );
 }
 
 function count({ name, operation, outcome, platform, durationMs, count: times = 1 }: MobileEvent) {
