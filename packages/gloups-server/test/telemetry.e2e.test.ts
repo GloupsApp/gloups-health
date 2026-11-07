@@ -6,12 +6,15 @@ import { startTestApi, type TestApi } from './test-api';
 const KEPT_ATTRIBUTES = new Set([
   'db.operation.name',
   'db.system.name',
+  'dependency.finish_reason',
   'dependency.name',
   'dependency.operation',
   'dependency.outcome',
   'dependency.provider',
   'effect.fiber.interrupted',
   'error.type',
+  'gen_ai.usage.input_tokens',
+  'gen_ai.usage.output_tokens',
   'gloups.operation',
   'gloups.outcome',
   'http.request.method',
@@ -29,7 +32,14 @@ interface OtlpEvent {
 interface OtlpBatch {
   resourceSpans: {
     resource: { attributes: { key: string; value: { stringValue?: string } }[] };
-    scopeSpans: { spans: { name: string; traceId: string; attributes: { key: string }[]; events: OtlpEvent[] }[] }[];
+    scopeSpans: {
+      spans: {
+        name: string;
+        traceId: string;
+        attributes: { key: string; value: { stringValue?: string } }[];
+        events: OtlpEvent[];
+      }[];
+    }[];
   }[];
 }
 
@@ -272,6 +282,15 @@ describe('telemetry', () => {
       expect(keys).toContain('dependency.outcome');
       expect([...keys].filter((key) => !KEPT_ATTRIBUTES.has(key))).toEqual([]);
       expect(bodies.join('\n')).not.toMatch(SECRET);
+    });
+
+    it('records how the answer ended, on the call it belongs to', async () => {
+      await askTheModel();
+
+      const call = spans().find((span) => span.attributes.some(({ key }) => key === 'dependency.finish_reason'));
+      const reason = call?.attributes.find(({ key }) => key === 'dependency.finish_reason');
+      expect(reason?.value.stringValue).toBe('stop');
+      expect(call?.attributes.some(({ key }) => key === 'dependency.name')).toBe(true);
     });
 
     it('keeps a provider failure to its kind', async () => {

@@ -54,6 +54,30 @@ describe('the private tracer', () => {
     ]);
   });
 
+  it('keeps what a model call cost and how it ended, and nothing it said', async () => {
+    const { native, spans } = recordingTracer();
+    await traced(
+      privateTracer(native, 1),
+      Effect.void.pipe(
+        Effect.withSpan('call', {
+          attributes: {
+            'dependency.finish_reason': 'length',
+            'gen_ai.usage.input_tokens': 120,
+            'gen_ai.usage.output_tokens': 30,
+            'gen_ai.prompt': 'synthetic',
+            'gen_ai.response.id': 'synthetic',
+            'gen_ai.response.model': 'synthetic',
+          },
+        }),
+      ),
+    );
+    expect([...(spans[0]?.attributes.keys() ?? [])].sort()).toEqual([
+      'dependency.finish_reason',
+      'gen_ai.usage.input_tokens',
+      'gen_ai.usage.output_tokens',
+    ]);
+  });
+
   it('refuses a listed attribute that holds a long or structured value', async () => {
     const { native, spans } = recordingTracer();
     await traced(
