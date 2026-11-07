@@ -44,6 +44,8 @@ COPY packages/gloups-server/package.json ./packages/gloups-server/package.json
 COPY packages/gloups-server/data ./packages/gloups-server/data
 COPY packages/gloups-server/drizzle ./packages/gloups-server/drizzle
 COPY packages/gloups-server/src ./packages/gloups-server/src
+# The offline catalogue is built where it is served, into /data/catalog.
+COPY packages/gloups-server/scripts/build-offline-catalog.ts ./packages/gloups-server/scripts/build-offline-catalog.ts
 COPY --chmod=0755 packages/gloups-docker/gloups/entrypoint.sh /app/entrypoint.sh
 RUN mkdir -p /data/photos /data/catalog && chown -R bun:bun /data
 WORKDIR /app/packages/gloups-server
