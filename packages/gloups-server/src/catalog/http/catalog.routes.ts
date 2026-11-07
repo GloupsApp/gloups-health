@@ -1,8 +1,8 @@
 import { Effect } from 'effect';
+import { HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { BadRequest, NotFound } from '../../http/errors';
-import { streamFile } from '../../http/files';
 import { CurrentUser } from '../../http/middleware';
 import { Catalog } from '../application/catalog';
 import type { OfflineFileMissing, ProductNotFound } from '../domain/errors';
@@ -17,6 +17,11 @@ function productNotFound<A, R>(effect: Effect.Effect<A, ProductNotFound, R>) {
 
 function missingFile({ file }: OfflineFileMissing) {
   return Effect.fail(new NotFound({ message: `${file}_not_built` }));
+}
+
+/** A file gone between finding it and sending it was never there. */
+function sendFile(path: string, headers: Record<string, string>, message: string) {
+  return HttpServerResponse.file(path, { headers }).pipe(Effect.mapError(() => new NotFound({ message })));
 }
 
 function readBarcode(code: string): Effect.Effect<string, BadRequest> {
@@ -43,17 +48,22 @@ export const catalogRoutes = HttpApiBuilder.group(
         .handle(
           'offlineFile',
           Effect.fn('/catalog/offline/catalog.sqlite')(function* () {
-            const manifest = yield* offline.manifest.pipe(Effect.catch(missingFile));
+            // The manifest is written last, so without one the build never finished.
+            yield* offline.manifest.pipe(Effect.catch(missingFile));
+            const path = yield* offline.catalogPath.pipe(Effect.catch(missingFile));
             // Stored gzipped and declared as such, so the phone's HTTP stack inflates
             // it and no gzip implementation has to ship in the app.
-            return streamFile(yield* offline.catalogPath.pipe(Effect.catch(missingFile)), {
-              'content-type': 'application/vnd.sqlite3',
-              'content-encoding': 'gzip',
-              'content-length': String(manifest.bytes),
-              'cache-control': 'private, max-age=3600',
-              // Bun would otherwise name the file on disk here.
-              'content-disposition': 'inline',
-            });
+            return yield* sendFile(
+              path,
+              {
+                'content-type': 'application/vnd.sqlite3',
+                'content-encoding': 'gzip',
+                'cache-control': 'private, max-age=3600',
+                // Bun would otherwise name the file on disk here.
+                'content-disposition': 'inline',
+              },
+              'catalog_not_built',
+            );
           }),
         )
         /** The changes since the build before, gzipped JSON, for a phone that holds it. */
@@ -62,12 +72,16 @@ export const catalogRoutes = HttpApiBuilder.group(
           Effect.fn('/catalog/offline/delta.json')(function* () {
             const manifest = yield* offline.manifest.pipe(Effect.catch(missingFile));
             if (manifest.delta === null) return yield* new NotFound({ message: 'delta_not_built' });
-            return streamFile(yield* offline.deltaPath.pipe(Effect.catch(missingFile)), {
-              'content-type': 'application/json',
-              'content-encoding': 'gzip',
-              'content-length': String(manifest.delta.bytes),
-              'cache-control': 'private, max-age=3600',
-            });
+            const path = yield* offline.deltaPath.pipe(Effect.catch(missingFile));
+            return yield* sendFile(
+              path,
+              {
+                'content-type': 'application/json',
+                'content-encoding': 'gzip',
+                'cache-control': 'private, max-age=3600',
+              },
+              'delta_not_built',
+            );
           }),
         )
         /** Products by name, out of the French export kept in our own database. */
@@ -89,14 +103,16 @@ export const catalogRoutes = HttpApiBuilder.group(
         .handle('image', ({ params, query }) =>
           Effect.gen(function* () {
             const code = yield* readBarcode(params.code);
-            return streamFile(
-              yield* images
-                .storedPath(code, query.size === 'full')
-                .pipe(Effect.mapError(() => new NotFound({ message: 'image_not_found' }))),
+            const path = yield* images
+              .storedPath(code, query.size === 'full')
+              .pipe(Effect.mapError(() => new NotFound({ message: 'image_not_found' })));
+            return yield* sendFile(
+              path,
               {
                 'content-type': 'image/jpeg',
                 'cache-control': 'public, max-age=2592000, immutable',
               },
+              'image_not_found',
             );
           }),
         )

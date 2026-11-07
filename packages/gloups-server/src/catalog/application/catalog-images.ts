@@ -7,7 +7,7 @@ export class CatalogImages extends Context.Service<
   {
     storedPath(barcode: string, full?: boolean): Effect.Effect<string, ImageNotFound>;
     /** The same shot as bytes, for a meal that wants to keep it as its own. */
-    bytes(barcode: string): Effect.Effect<Buffer | null>;
+    bytes(barcode: string): Effect.Effect<Uint8Array | null>;
     /** Pulls what a page of results will ask for, so the asking finds it there. */
     warm(barcodes: string[]): Effect.Effect<void>;
   }

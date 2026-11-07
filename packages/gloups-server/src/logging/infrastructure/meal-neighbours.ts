@@ -28,7 +28,7 @@ export const mealPhotosLayer = Layer.effect(
     return MealPhotos.of({
       read: (key) =>
         photos.read(key).pipe(
-          Effect.map((bytes) => ({ base64: bytes.toString('base64'), mediaType: 'image/jpeg' as const })),
+          Effect.map((bytes) => ({ base64: Buffer.from(bytes).toString('base64'), mediaType: 'image/jpeg' as const })),
           Effect.catch(() => Effect.undefined),
         ),
       remove: (key) => photos.remove(key).pipe(Effect.orDie),

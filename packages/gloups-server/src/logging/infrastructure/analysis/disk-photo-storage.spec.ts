@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { Effect, FileSystem, Layer, Path, PlatformError } from 'effect';
+import { PhotoStorage } from '../../application/photo-storage';
+import { PhotoMissing, PhotoStorageError } from '../../domain/photo';
+import { photoStorageLayer } from './disk-photo-storage';
+
+const diskFull = PlatformError.systemError({ _tag: 'Unknown', module: 'FileSystem', method: 'writeFile' });
+
+let removed: { path: string; recursive: boolean | undefined }[];
+
+const remove: FileSystem.FileSystem['remove'] = (path, options) =>
+  Effect.sync(() => {
+    removed.push({ path, recursive: options?.recursive });
+  });
+
+const run = <A, E>(
+  disk: Partial<FileSystem.FileSystem>,
+  use: (photos: PhotoStorage['Service']) => Effect.Effect<A, E>,
+) =>
+  Effect.runPromise(
+    Effect.flatMap(Effect.service(PhotoStorage), use).pipe(
+      Effect.provide(
+        photoStorageLayer('/photos').pipe(
+          Layer.provide(Layer.merge(FileSystem.layerNoop({ remove, ...disk }), Path.layer)),
+        ),
+      ),
+    ),
+  );
+
+beforeEach(() => {
+  removed = [];
+});
+
+describe('the photo storage', () => {
+  it('keeps a photo in its owner folder', async () => {
+    const written: string[] = [];
+    const key = await run(
+      {
+        makeDirectory: (path, options) =>
+          Effect.sync(() => {
+            written.push(`mkdir ${path} ${options?.recursive}`);
+          }),
+        writeFile: (path) =>
+          Effect.sync(() => {
+            written.push(`write ${path}`);
+          }),
+      },
+      (photos) => photos.save('user-1', new Uint8Array([1])),
+    );
+
+    expect(key).toMatch(/^user-1\/\d+-[\da-f]{12}\.jpg$/);
+    expect(written).toEqual(['mkdir /photos/user-1 true', `write /photos/${key}`]);
+  });
+
+  it('leaves nothing behind when a photo cannot be written', async () => {
+    const failure = await run(
+      { makeDirectory: () => Effect.void, writeFile: () => Effect.fail(diskFull) },
+      (photos) => Effect.flip(photos.save('user-1', new Uint8Array([1]))),
+    );
+
+    expect(failure).toBeInstanceOf(PhotoStorageError);
+    expect(failure.operation).toBe('save');
+    expect(removed).toHaveLength(1);
+    expect(removed[0]?.path).toStartWith('/photos/user-1/');
+  });
+
+  it('says a read failed when a photo cannot be read', async () => {
+    const failure = await run({}, (photos) => Effect.flip(photos.read('user-1/gone.jpg')));
+
+    expect(failure).toBeInstanceOf(PhotoStorageError);
+    expect(failure.operation).toBe('read');
+  });
+
+  it('takes the smaller copies with a photo', async () => {
+    await run({}, (photos) => photos.remove('user-1/a.jpg'));
+
+    expect(removed.map(({ path }) => path).sort()).toEqual([
+      '/photos/user-1/a.jpg',
+      '/photos/user-1/a.jpg.w160.jpg',
+      '/photos/user-1/a.jpg.w480.jpg',
+    ]);
+  });
+
+  it('removes a person whole', async () => {
+    await run({}, (photos) => photos.removeAll('user-1'));
+
+    expect(removed).toEqual([{ path: '/photos/user-1', recursive: true }]);
+  });
+
+  it('answers missing for a photo that is not there', async () => {
+    const failure = await run({}, (photos) => Effect.flip(photos.locate('user-1/gone.jpg')));
+
+    expect(failure).toBeInstanceOf(PhotoMissing);
+  });
+
+  it('hands back a smaller copy already made', async () => {
+    const path = await run({ exists: () => Effect.succeed(true) }, (photos) =>
+      photos.locate('user-1/a.jpg', '160'),
+    );
+
+    expect(path).toBe('/photos/user-1/a.jpg.w160.jpg');
+  });
+
+  it('drops a smaller copy it could not finish', async () => {
+    const failure = await run({}, (photos) => Effect.flip(photos.locate('user-1/gone.jpg', '160')));
+
+    expect(failure).toBeInstanceOf(PhotoMissing);
+    expect(removed).toHaveLength(1);
+    expect(removed[0]?.path).toMatch(/^\/photos\/user-1\/gone\.jpg\.w160\.jpg\.[\da-f]{8}\.part$/);
+  });
+});

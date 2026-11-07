@@ -1,10 +1,8 @@
-import { Data, Deferred, Effect, Layer, Scope } from 'effect';
+import { Data, Deferred, Effect, FileSystem, Layer, Path, Scope } from 'effect';
 import type { EffectDrizzleQueryError } from 'drizzle-orm/effect-core';
 import { CatalogImages } from '../application/catalog-images';
 import { ImageNotFound } from '../domain/errors';
 import type { CatalogConfig } from '../../config';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { Database } from '../../db/database';
 
 const FETCH_TIMEOUT_MS = 20_000;
@@ -30,11 +28,13 @@ function diskCatalogImages(
   db: Database,
   config: CatalogConfig,
   scope: Scope.Scope,
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
 ): CatalogImages['Service'] {
   const pending = new Map<string, Deferred.Deferred<string | null, EffectDrizzleQueryError>>();
 
-  const path = (barcode: string, full: boolean) =>
-    resolve(config.directory, 'images', full ? `${barcode}.full.jpg` : `${barcode}.jpg`);
+  const imagePath = (barcode: string, full: boolean) =>
+    path.resolve(config.directory, 'images', full ? `${barcode}.full.jpg` : `${barcode}.jpg`);
 
   const fromProduct = Effect.fn('CatalogImages.fromProduct')(function* (barcode: string) {
     const product = yield* db.query.product.findFirst({
@@ -45,12 +45,8 @@ function diskCatalogImages(
   });
 
   const download = Effect.fn('CatalogImages.download')(function* (barcode: string, full: boolean) {
-    const file = path(barcode, full);
-    const exists = yield* Effect.tryPromise(() => stat(file)).pipe(
-      Effect.as(true),
-      Effect.orElseSucceed(() => false),
-    );
-    if (exists) return file;
+    const file = imagePath(barcode, full);
+    if (yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false))) return file;
 
     const entry = yield* db.query.catalogEntry.findFirst({
       where: { barcode },
@@ -76,18 +72,13 @@ function diskCatalogImages(
       });
       if (body === null || body.byteLength === 0) return null;
 
-      yield* Effect.tryPromise({
-        try: () => mkdir(resolve(file, '..'), { recursive: true }),
-        catch: onFailure,
-      });
+      yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.mapError(onFailure));
       // Written aside and moved, so a reader never opens a half-written file.
       const part = `${file}.part`;
-      yield* Effect.tryPromise({
-        try: () => writeFile(part, body),
-        catch: onFailure,
-      }).pipe(
-        Effect.andThen(Effect.tryPromise({ try: () => rename(part, file), catch: onFailure })),
-        Effect.tapError(() => Effect.tryPromise(() => rm(part, { force: true })).pipe(Effect.ignore)),
+      yield* fs.writeFile(part, body).pipe(
+        Effect.andThen(fs.rename(part, file)),
+        Effect.mapError(onFailure),
+        Effect.tapError(() => fs.remove(part, { force: true }).pipe(Effect.ignore)),
         Effect.uninterruptible,
       );
       return file;
@@ -131,9 +122,7 @@ function diskCatalogImages(
     const stored = yield* fetchOnce(barcode).pipe(Effect.orDie);
     if (stored === null) return null;
 
-    return yield* Effect.tryPromise((signal) => readFile(stored, { signal })).pipe(
-      Effect.orElseSucceed(() => null),
-    );
+    return yield* fs.readFile(stored).pipe(Effect.orElseSucceed(() => null));
   });
 
   const warm = (barcodes: string[]) =>
@@ -150,7 +139,13 @@ export function catalogImagesLayer(config: CatalogConfig) {
   return Layer.effect(
     CatalogImages,
     Effect.gen(function* () {
-      return diskCatalogImages(yield* Database, config, yield* Scope.Scope);
+      return diskCatalogImages(
+        yield* Database,
+        config,
+        yield* Scope.Scope,
+        yield* FileSystem.FileSystem,
+        yield* Path.Path,
+      );
     }),
   );
 }
