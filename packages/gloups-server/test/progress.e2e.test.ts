@@ -13,7 +13,10 @@ describe('progress', () => {
   let accessToken: string;
   let userId: string;
 
-  const dayOffset = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+  // The day as the API counts it, in the profile's zone: a UTC date is
+  // yesterday's from 23:00 to midnight UTC, and the tests failed then.
+  const parisDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
+  const dayOffset = (offset: number) => parisDay.format(new Date(Date.now() - offset * 86_400_000));
 
   beforeAll(async () => {
     app = await startTestApi();
