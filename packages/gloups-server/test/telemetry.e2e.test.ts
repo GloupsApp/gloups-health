@@ -172,6 +172,21 @@ describe('telemetry', () => {
     await request(api.url).get('/metrics').expect(404);
   });
 
+  it('leaves no span behind for a scrape', async () => {
+    await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`);
+    await api.close();
+
+    const requests = spans().filter((span) => span.attributes.some(({ key }) => key === 'http.request.method'));
+    expect(requests).toEqual([]);
+  });
+
+  it('answers with nothing but metrics on their port, whatever is asked', async () => {
+    const response = await fetch(`http://127.0.0.1:${METRICS_PORT}/healthz`);
+
+    expect(response.headers.get('content-type')).toBe('text/plain; version=0.0.4; charset=utf-8');
+    expect(await response.text()).toContain('gloups_api_');
+  });
+
   it('reports the running release and what only the process can see', async () => {
     const metrics = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
     const value = (line: RegExp) => Number(metrics.match(line)?.[1]);
