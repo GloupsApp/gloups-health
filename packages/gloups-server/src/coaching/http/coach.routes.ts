@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { Quota } from '../../account/application/quota';
 import { event, eventStream } from '../../ai/sse';
@@ -42,13 +42,15 @@ export const coachRoutes = HttpApiBuilder.group(
       handlers
         .handle('messages', () =>
           CurrentUser.use((userId) =>
-            Effect.all(
-              {
-                messages: coach.history(userId),
-                lever: coach.lever(userId),
-                quota: quota.peekCoach(userId, new Date()).pipe(Effect.catch(refuseUpstream)),
-              },
-              { concurrency: 'unbounded' },
+            Effect.flatMap(DateTime.nowAsDate, (now) =>
+              Effect.all(
+                {
+                  messages: coach.history(userId),
+                  lever: coach.lever(userId),
+                  quota: quota.peekCoach(userId, now).pipe(Effect.catch(refuseUpstream)),
+                },
+                { concurrency: 'unbounded' },
+              ),
             ),
           ),
         )

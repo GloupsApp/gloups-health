@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { CurrentUser } from '../../http/middleware';
@@ -16,15 +16,18 @@ export const analysisRoutes = HttpApiBuilder.group(
       handlers
         .handle('text', ({ payload }) =>
           CurrentUser.use((userId) =>
-            analysis
-              .analyseText({
-                userId,
-                requestId: payload.requestId,
-                text: payload.text,
-                eatenAt: payload.eatenAt ?? new Date(),
-                source: payload.source,
-              })
-              .pipe(Effect.catch(refuseMeal)),
+            DateTime.nowAsDate.pipe(
+              Effect.flatMap((now) =>
+                analysis.analyseText({
+                  userId,
+                  requestId: payload.requestId,
+                  text: payload.text,
+                  eatenAt: payload.eatenAt ?? now,
+                  source: payload.source,
+                }),
+              ),
+              Effect.catch(refuseMeal),
+            ),
           ),
         )
         /** The replay path for meals that were queued offline. */

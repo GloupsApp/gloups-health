@@ -1,5 +1,5 @@
 import { safeParse } from '@gloups/contracts';
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
@@ -47,15 +47,18 @@ export const mealsRoutes = HttpApiBuilder.group(
       handlers
         .handle('frequent', ({ query }) => CurrentUser.use((userId) => meals.frequent(userId, query.mealType)))
         .handle('create', ({ payload }) =>
-          CurrentUser.use((userId) => meals.create(userId, payload, new Date())),
+          CurrentUser.use((userId) =>
+            Effect.flatMap(DateTime.nowAsDate, (now) => meals.create(userId, payload, now)),
+          ),
         )
         .handle('repeat', ({ params, payload }) =>
           CurrentUser.use((userId) => {
             const body = safeParse(RepeatBody, payload);
             const { requestId, mealType } = body.success ? body.data : {};
-            return meals
-              .repeat(userId, params.id, new Date(), requestId, mealType)
-              .pipe(Effect.catch(refuseMeal));
+            return DateTime.nowAsDate.pipe(
+              Effect.flatMap((now) => meals.repeat(userId, params.id, now, requestId, mealType)),
+              Effect.catch(refuseMeal),
+            );
           }),
         )
         /**

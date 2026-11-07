@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { dayKey, type Kitchen } from '@gloups/contracts';
@@ -38,16 +38,18 @@ export const profileRoutes = HttpApiBuilder.group(
       handlers
         .handle('me', () =>
           CurrentUser.use((userId) =>
-            Effect.all(
-              {
-                tier: profile.tier(userId).pipe(accountGone),
-                profile: profile.get(userId),
-                analyses: quota.peek(userId, new Date()).pipe(accountGone),
-                coach: quota.peekCoach(userId, new Date()).pipe(accountGone),
-                kitchen: profile.kitchen(userId),
-                healthConsent: profile.healthConsent(userId),
-              },
-              { concurrency: 'unbounded' },
+            Effect.flatMap(DateTime.nowAsDate, (now) =>
+              Effect.all(
+                {
+                  tier: profile.tier(userId).pipe(accountGone),
+                  profile: profile.get(userId),
+                  analyses: quota.peek(userId, now).pipe(accountGone),
+                  coach: quota.peekCoach(userId, now).pipe(accountGone),
+                  kitchen: profile.kitchen(userId),
+                  healthConsent: profile.healthConsent(userId),
+                },
+                { concurrency: 'unbounded' },
+              ),
             ),
           ),
         )

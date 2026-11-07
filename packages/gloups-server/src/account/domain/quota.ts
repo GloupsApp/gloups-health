@@ -1,3 +1,4 @@
+import { DateTime } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 
 export interface QuotaAccount {
@@ -8,7 +9,6 @@ export interface QuotaAccount {
   readonly coachUsed: number;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const UNLIMITED: QuotaState = { used: 0, limit: null, remaining: null };
 
 export function metered(used: number, limit: number): QuotaState {
@@ -27,23 +27,26 @@ export function weeklyState(account: QuotaAccount, now: Date, limit: number): Qu
   return metered(used, limit);
 }
 
+/** Quotas turn over at midnight UTC, and their weeks start on a Monday. */
+function utcStartOf(date: Date, part: 'day' | 'week') {
+  return DateTime.startOf(DateTime.fromDateUnsafe(date), part, { weekStartsOn: 1 });
+}
+
 export function startOfDay(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  return DateTime.toDate(utcStartOf(date, 'day'));
 }
 
 /** The coach quota runs by week, so a heavy Sunday does not eat the month. */
 export function startOfWeek(date: Date): Date {
-  const day = startOfDay(date);
-  const weekday = (day.getUTCDay() + 6) % 7;
-  return new Date(day.getTime() - weekday * DAY_MS);
+  return DateTime.toDate(utcStartOf(date, 'week'));
 }
 
 export function startOfNextDay(date: Date): Date {
-  return new Date(startOfDay(date).getTime() + DAY_MS);
+  return DateTime.toDate(DateTime.add(utcStartOf(date, 'day'), { days: 1 }));
 }
 
 export function startOfNextWeek(date: Date): Date {
-  return new Date(startOfWeek(date).getTime() + 7 * DAY_MS);
+  return DateTime.toDate(DateTime.add(utcStartOf(date, 'week'), { weeks: 1 }));
 }
 
 function sameDay(stored: Date | null, now: Date): boolean {

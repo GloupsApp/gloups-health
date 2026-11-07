@@ -47,7 +47,7 @@ export const batchWriterLayer = Layer.unwrap(
           inBox: brief.inBox,
           kitchen: brief.kitchen,
           recentTitles: brief.recentTitles,
-          inspiration: brief.kitchen.novelty ? inspiration() : null,
+          inspiration: brief.kitchen.novelty ? yield* inspiration : null,
         });
         const parser = new IncrementalItemParser('recipes');
         const generated = yield* agent.stream<unknown>(

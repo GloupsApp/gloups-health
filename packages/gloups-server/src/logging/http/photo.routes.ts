@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Clock, DateTime, Effect } from 'effect';
 import { BadRequest, Forbidden, Unavailable, Rejected } from '../../http/errors';
 import { eventStream, typedEvent } from '../../ai/sse';
 import type { UserId } from '../../shared/domain/user-id';
@@ -13,7 +13,7 @@ const readPhoto = Effect.fn('readPhoto')(function* (userId: UserId, request: Ana
   if (image.byteLength === 0) return yield* new BadRequest({ message: 'invalid_image' });
   if (image.byteLength > MAX_IMAGE_BYTES)
     return yield* new BadRequest({ message: 'image_too_large' });
-  return { ...request, userId, image, eatenAt: request.eatenAt ?? new Date() };
+  return { ...request, userId, image, eatenAt: request.eatenAt ?? (yield* DateTime.nowAsDate) };
 });
 
 export const analysePhoto = Effect.fn('POST /analysis/photo-blocking')(function* (
@@ -39,17 +39,23 @@ export const analysePhotoStream = Effect.fn('POST /analysis/photo')(function* (
   const input = yield* readPhoto(userId, request);
   return yield* eventStream((send) =>
     Effect.gen(function* () {
-      const started = Date.now();
+      const started = yield* Clock.currentTimeMillis;
       let firstItem: number | undefined;
       const result = yield* photos
         .analysePhoto(input, (value) =>
-          Effect.sync(() => {
-            firstItem ??= Date.now() - started;
-          }).pipe(Effect.andThen(send(typedEvent(value)))),
+          Clock.currentTimeMillis.pipe(
+            Effect.tap((now) =>
+              Effect.sync(() => {
+                firstItem ??= now - started;
+              }),
+            ),
+            Effect.andThen(send(typedEvent(value))),
+          ),
         )
         .pipe(Effect.catch(refuseMeal));
       if (result.type === 'done') {
-        yield* Effect.logInfo(`photo: first item ${firstItem ?? '-'} ms, done ${Date.now() - started} ms`);
+        const done = (yield* Clock.currentTimeMillis) - started;
+        yield* Effect.logInfo(`photo: first item ${firstItem ?? '-'} ms, done ${done} ms`);
       }
       yield* send(typedEvent(result));
     }),

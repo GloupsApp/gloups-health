@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { NotFound } from '../../http/errors';
@@ -28,7 +28,9 @@ export const healthRoutes = HttpApiBuilder.group(
       .handle('sync', ({ payload }) => CurrentUser.use((userId) => health.sync(userId, payload)))
       .handle('record', ({ payload }) =>
         CurrentUser.use((userId) =>
-          health.recordWeight(userId, payload.kg, payload.measuredAt ?? new Date()),
+          Effect.flatMap(DateTime.nowAsDate, (now) =>
+            health.recordWeight(userId, payload.kg, payload.measuredAt ?? now),
+          ),
         ).pipe(Effect.as({ ok: true })),
       )
       .handle('weights', ({ query }) =>

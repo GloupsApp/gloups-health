@@ -61,13 +61,13 @@ export class RateLimiter {
   private sweepAt = 0;
 
   check(
+    now: number,
     route: string,
     ip: string,
     userId: string | undefined,
     headers: Record<string, string>,
     throttle: Throttle | undefined,
   ): boolean {
-    const now = Date.now();
     if (now >= this.sweepAt) {
       for (const [key, bucket] of this.buckets) {
         if (
