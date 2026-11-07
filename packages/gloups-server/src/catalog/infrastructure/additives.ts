@@ -15,7 +15,7 @@ const taxonomyEntrySchema = Schema.Struct({
 
 type TaxonomyEntry = typeof taxonomyEntrySchema.Type;
 
-const taxonomySchema = Schema.Record(Schema.String, taxonomyEntrySchema);
+export const taxonomySchema = Schema.Record(Schema.String, taxonomyEntrySchema);
 
 const TAXONOMY_URL = 'https://world.openfoodfacts.org/api/v2/taxonomy';
 
