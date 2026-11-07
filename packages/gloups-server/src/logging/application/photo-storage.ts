@@ -5,8 +5,8 @@ import type { PhotoMissing, PhotoStorageError } from '../domain/photo';
 export class PhotoStorage extends Context.Service<
   PhotoStorage,
   {
-    save(userId: string, image: Buffer, extension?: string): Effect.Effect<string, PhotoStorageError>;
-    read(key: string): Effect.Effect<Buffer, PhotoStorageError>;
+    save(userId: string, image: Uint8Array, extension?: string): Effect.Effect<string, PhotoStorageError>;
+    read(key: string): Effect.Effect<Uint8Array, PhotoStorageError>;
     /** A photo already gone is the outcome wanted. Its smaller copies go with it. */
     remove(key: string): Effect.Effect<void, PhotoStorageError>;
     /** Everything this person ever photographed. */

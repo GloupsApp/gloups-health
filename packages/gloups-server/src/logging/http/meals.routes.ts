@@ -1,9 +1,9 @@
 import { safeParse } from '@gloups/contracts';
 import { Effect } from 'effect';
+import { HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { BadRequest, NotFound } from '../../http/errors';
-import { streamFile } from '../../http/files';
 import { CurrentUser } from '../../http/middleware';
 import type { UserId } from '../../shared/domain/user-id';
 import { Meals } from '../application/meals';
@@ -31,15 +31,16 @@ export const mealsRoutes = HttpApiBuilder.group(
       const key = yield* meals.photoKey(userId, mealId, photoId).pipe(Effect.catch(refuseMeal));
       if (key === null) return yield* new NotFound({ message: 'no_photo' });
 
-      const path = yield* photos
-        .locate(key, width)
-        .pipe(Effect.mapError(() => new NotFound({ message: 'photo_missing' })));
+      const photoMissing = () => new NotFound({ message: 'photo_missing' });
+      const path = yield* photos.locate(key, width).pipe(Effect.mapError(photoMissing));
 
-      return streamFile(path, {
-        'content-type': 'image/jpeg',
-        'cache-control':
-          width === undefined ? 'private, max-age=86400' : 'private, max-age=31536000, immutable',
-      });
+      return yield* HttpServerResponse.file(path, {
+        headers: {
+          'content-type': 'image/jpeg',
+          'cache-control':
+            width === undefined ? 'private, max-age=86400' : 'private, max-age=31536000, immutable',
+        },
+      }).pipe(Effect.mapError(photoMissing));
     });
 
     return (
