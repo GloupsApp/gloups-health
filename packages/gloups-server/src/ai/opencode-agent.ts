@@ -156,7 +156,8 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
                 tokens.input += part.usage.inputTokens.total ?? 0;
                 tokens.output += part.usage.outputTokens.total ?? 0;
                 tokens.cached += part.usage.inputTokens.cacheRead ?? 0;
-                return Effect.void;
+                // Why the answer ended: a cut-off one looks finished to everything downstream.
+                return Effect.annotateCurrentSpan('dependency.finish_reason', part.reason);
               }
               if (part.type === 'tool-call') {
                 called = true;
