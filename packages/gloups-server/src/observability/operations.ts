@@ -23,6 +23,10 @@ const dependencyDuration = Metric.histogram('gloups_api_dependency_duration_seco
   description: 'Seconds a call to a dependency took.',
   boundaries: DURATION_BUCKETS,
 });
+const modelRounds = Metric.counter('gloups_api_model_rounds_total', {
+  description: 'Model rounds that reached their end, by how they ended.',
+  incremental: true,
+});
 const databaseReady = Metric.gauge('gloups_api_database_ready', {
   description: '1 when the last health check reached the database.',
 });
@@ -95,6 +99,15 @@ export function recordFailure(component: string, cause: Cause.Cause<unknown>) {
     yield* Metric.update(Metric.withAttributes(failures, { component, error_kind: errorKind }), 1);
     yield* writeLine({ event: 'API_FAILURE', level: 'error', component, error_kind: errorKind });
   });
+}
+
+/**
+ * Counts a model round by how it ended. Each label is a closed list. A round that
+ * failed is not here: it shows as a dependency error. `none` is a stream that
+ * closed without a reason, and a stop with no usage had an end marker and no reason.
+ */
+export function recordModelRound(operation: string, reason: string, usage: 'reported' | 'missing') {
+  return Metric.update(Metric.withAttributes(modelRounds, { operation, reason, usage }), 1);
 }
 
 export const recordDatabaseReady = (ready: boolean) => Metric.update(databaseReady, ready ? 1 : 0);
