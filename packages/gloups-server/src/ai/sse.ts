@@ -77,12 +77,13 @@ export function eventStream<E>(
     const body =
       options.heartbeat === undefined
         ? frames
-        : Stream.mergeLeft(
+        : Stream.merge(
             frames,
             Stream.tick('15 seconds').pipe(
               Stream.drop(1),
               Stream.map(() => `: ${options.heartbeat}\n\n`),
             ),
+            { haltStrategy: 'left' },
           );
     return HttpServerResponse.stream(Stream.map(body, (frame) => encoder.encode(frame)), {
       headers: {

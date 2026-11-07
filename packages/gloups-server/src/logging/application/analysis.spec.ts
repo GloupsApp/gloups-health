@@ -56,8 +56,8 @@ const memory = Layer.mergeAll(
   Layer.succeed(
     EstimationCache,
     EstimationCache.of({
-      textKey: () => 'key',
-      photoKey: () => 'key',
+      textKey: () => Effect.succeed('key'),
+      photoKey: () => Effect.succeed('key'),
       read: () => Effect.sync(() => cached),
       write: () => note('cache'),
     }),

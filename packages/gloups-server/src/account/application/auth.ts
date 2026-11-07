@@ -38,11 +38,11 @@ export class Auth extends Context.Service<
 
         const issueTokens = Effect.fnUntraced(function* (userId: string) {
           const now = yield* Clock.currentTimeMillis;
-          const accessToken = credentials.signAccessToken(userId);
-          const refreshToken = credentials.newRefreshToken();
+          const accessToken = yield* credentials.signAccessToken(userId);
+          const refreshToken = yield* credentials.newRefreshToken;
           yield* accounts.storeRefreshToken(
             userId,
-            credentials.hash(refreshToken),
+            yield* credentials.hash(refreshToken),
             new Date(now + options.refreshTtlDays * DAY_MS),
           );
           return { accessToken, refreshToken } satisfies TokenPair;
@@ -58,7 +58,7 @@ export class Auth extends Context.Service<
         });
 
         const rotate = Effect.fn('Auth.rotate')(function* (token: string) {
-          const hash = credentials.hash(token);
+          const hash = yield* credentials.hash(token);
           return yield* accounts.transact(
             Effect.gen(function* () {
               // Recovery takes the same account lock before revoking its tokens.
@@ -75,15 +75,15 @@ export class Auth extends Context.Service<
         });
 
         const createRecoveryCode = Effect.fn('Auth.createRecoveryCode')(function* (userId: string) {
-          const code = credentials.newRecoveryCode();
+          const code = yield* credentials.newRecoveryCode;
           const now = new Date(yield* Clock.currentTimeMillis);
-          const saved = yield* accounts.setRecoveryCode(userId, credentials.hash(code), now);
+          const saved = yield* accounts.setRecoveryCode(userId, yield* credentials.hash(code), now);
           if (!saved) return yield* new AccountGone();
           return formatRecoveryCode(code);
         });
 
         const recover = Effect.fn('Auth.recover')(function* (code: string, installationId: string) {
-          const hash = credentials.hash(code);
+          const hash = yield* credentials.hash(code);
           return yield* accounts.transact(
             Effect.gen(function* () {
               const candidates = yield* accounts.lockForRecovery(hash, installationId);

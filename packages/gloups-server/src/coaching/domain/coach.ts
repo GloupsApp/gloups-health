@@ -1,6 +1,6 @@
-import { dayKey, dayWindow, leverWeek, mondayOf, type DayPoint, type Lever, type LeverKind, type Progress, type Goal, type MealType } from '@gloups/contracts';
+import { dayKey, leverWeek, mondayOf, type DayPoint, type Lever, type LeverKind, type Progress, type Goal, type MealType } from '@gloups/contracts';
+import { atWallClock, daysBefore } from '../../shared/domain/wall-clock';
 
-const DAY_MS = 86_400_000;
 /**
  * The thread of a conversation, not its transcript. An answer that ran long
  * must not push the day's numbers out of the prompt, so the window is counted
@@ -196,9 +196,8 @@ function signed(value: number): string {
  */
 export function eatenAt(now: Date, timeZone: string, daysAgo: number, time: string | undefined): Date {
   if (daysAgo === 0 && time === undefined) return now;
-  const { start } = dayWindow(dayKey(new Date(now.getTime() - daysAgo * DAY_MS), timeZone), timeZone);
   const [hours, minutes] = (time ?? '12:00').split(':').map(Number);
-  const at = new Date(start.getTime() + (hours * 60 + minutes) * 60_000);
+  const at = atWallClock(daysBefore(dayKey(now, timeZone), daysAgo), hours * 60 + minutes, timeZone);
   return at > now ? now : at;
 }
 

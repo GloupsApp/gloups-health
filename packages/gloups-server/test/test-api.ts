@@ -16,7 +16,7 @@ export async function startTestApi(agent?: Agent, overrides: NodeJS.ProcessEnv =
     NODE_ENV: 'test',
     ...overrides,
     DATABASE_URL: databaseUrl,
-    JWT_SECRET: 'synthetic-test-secret',
+    JWT_SECRET: 'synthetic-test-secret-of-at-least-32-bytes',
     GLOUPS_PHOTO_DIR: join(dir, 'photos'),
     GLOUPS_CATALOG_DIR: join(dir, 'catalog'),
   };

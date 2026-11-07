@@ -52,7 +52,7 @@ export class Analysis extends Context.Service<
       const analyseText = Effect.fn('Analysis.analyseText')(function* (request: TextRequest) {
         const { userId } = request;
         const context = yield* contexts.read(userId, request.text);
-        const key = cache.textKey(request.text, localHour(request.eatenAt, context.timeZone), context);
+        const key = yield* cache.textKey(request.text, localHour(request.eatenAt, context.timeZone), context);
         const cached = yield* cache.read(key);
 
         if (cached !== null) {
@@ -91,7 +91,7 @@ export class Analysis extends Context.Service<
           return { type: 'done', meal: logged, quota, cached: true } satisfies PhotoAnalysis;
         }
 
-        const key = cache.photoKey(request);
+        const key = yield* cache.photoKey(request);
         // Read alongside the cache: a new photo, which is nearly every photo, misses it.
         const [cached, context] = yield* Effect.all([cache.read(key), contexts.read(userId)], {
           concurrency: 'unbounded',

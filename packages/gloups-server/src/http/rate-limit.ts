@@ -1,5 +1,5 @@
-import { BlockList, isIP } from 'node:net';
-
+import { Result } from 'effect';
+import { IpNetwork, NetAddress } from 'effect/net';
 
 export interface Limit {
   readonly ttl: number;
@@ -14,40 +14,28 @@ const defaults = {
   long: { ttl: 3_600_000, limit: 600 },
 } satisfies Record<string, Limit>;
 
-const loopback = new BlockList();
-loopback.addSubnet('127.0.0.0', 8, 'ipv4');
-loopback.addAddress('::1', 'ipv6');
-
-function isLoopback(address: string): boolean {
-  return isIP(address) !== 0 && loopback.check(address, address.includes(':') ? 'ipv6' : 'ipv4');
+/** An IPv4 address wearing IPv6 clothes reads as what it is. */
+function parseIp(value: string): NetAddress.IpAddress | undefined {
+  const parsed = NetAddress.ipFromString(value);
+  return Result.isSuccess(parsed) ? NetAddress.toCanonical(parsed.success) : undefined;
 }
 
-function normalize(address: string): string {
-  if (isIP(address) !== 6) return address;
-  const bare = address.split('%')[0];
-  const canonical = new URL(`http://[${bare}]`).hostname.slice(1, -1);
-  if (canonical === '::1') return canonical;
-  const mapped = /^::ffff:([\da-f]+):([\da-f]+)$/.exec(canonical);
-  if (mapped) {
-    const high = Number.parseInt(mapped[1], 16);
-    const low = Number.parseInt(mapped[2], 16);
-    return [high >> 8, high & 255, low >> 8, low & 255].join('.');
-  }
-  const [left, right] = canonical.split('::');
-  const head = left === '' ? [] : left.split(':');
-  const tail = right === undefined || right === '' ? [] : right.split(':');
-  const zeros = Array.from({ length: 8 - head.length - tail.length }, () => '0');
-  return [...head, ...zeros, ...tail].slice(0, 4).join(':');
-}
-
+/**
+ * Who a request counts against. Forwarded hops are only believed from a local
+ * proxy, read from the nearest one back, and an IPv6 client is its whole /64:
+ * one host holds enough of those addresses to walk around any limit.
+ */
 export function clientIp(peer: string, forwarded: string | undefined): string {
-  let address = peer;
+  let address = parseIp(peer.split('%')[0]);
+  if (address === undefined) return peer;
   for (const hop of (forwarded ?? '').split(',').reverse()) {
-    const next = hop.trim();
-    if (!isLoopback(address) || isIP(next) === 0) break;
+    const next = parseIp(hop.trim());
+    if (!NetAddress.isLoopback(address) || next === undefined) break;
     address = next;
   }
-  return normalize(address);
+  return NetAddress.isIpv6Address(address) && !NetAddress.isLoopback(address)
+    ? IpNetwork.format(IpNetwork.fromAddressUnsafe(address, 64))
+    : NetAddress.formatIp(address);
 }
 
 interface Bucket {

@@ -4,12 +4,12 @@ import { Context, type Effect } from 'effect';
 export class Credentials extends Context.Service<
   Credentials,
   {
-    hash(secret: string): string;
-    signAccessToken(userId: string): string;
+    hash(secret: string): Effect.Effect<string>;
+    signAccessToken(userId: string): Effect.Effect<string>;
     /** Answers the user, or null when the token proves nothing. */
     verifyAccessToken(token: string): Effect.Effect<string | null>;
-    newRefreshToken(): string;
+    readonly newRefreshToken: Effect.Effect<string>;
     /** Sixty bits drawn at random, so a plain hash keeps it out of reach of a leaked database. */
-    newRecoveryCode(): string;
+    readonly newRecoveryCode: Effect.Effect<string>;
   }
 >()('gloups/account/Credentials') {}
