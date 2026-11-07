@@ -61,7 +61,7 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
-    "@sentry/cli": "2.58.6",
+    "@sentry/cli": "3.8.2",
     "@types/bun": "1.4.4",
     "@types/node": "26.6.6",
     "@babel/runtime": "8.1.0",
