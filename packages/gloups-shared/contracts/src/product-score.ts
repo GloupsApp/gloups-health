@@ -1,7 +1,11 @@
 import * as Schema from 'effect/Schema';
 import { integerBetween } from './schema';
 
-export const additiveRiskSchema = Schema.Literals(['high', 'moderate', 'none', 'unknown']);
+/**
+ * 'unknown' is the EFSA's silence: most additives have not been re-evaluated.
+ * 'unread' is ours: the verdict could not be fetched, so nothing is claimed.
+ */
+export const additiveRiskSchema = Schema.Literals(['high', 'moderate', 'none', 'unknown', 'unread']);
 
 export const productScoreSchema = Schema.Struct({
   value: integerBetween(0, 100),
@@ -56,7 +60,11 @@ export function scoreProduct(input: ScoreInput): ProductScore | null {
 
   const high = input.additives.find((additive) => additive.risk === 'high') ?? null;
   const moderates = input.additives.filter((additive) => additive.risk === 'moderate').length;
-  const unknowns = input.additives.filter((additive) => additive.risk === 'unknown').length;
+  // An unread verdict weighs as an unknown one: the figure does not move when a
+  // fetch fails, and the fiche says the additive is unchecked.
+  const unknowns = input.additives.filter(
+    (additive) => additive.risk === 'unknown' || additive.risk === 'unread',
+  ).length;
 
   const additives = high
     ? 0

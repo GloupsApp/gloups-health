@@ -116,7 +116,7 @@ export interface FlushResult {
   answers: unknown[];
 }
 
-type Verdict = 'sent' | 'drop' | 'retry' | 'halt';
+type Verdict = 'sent' | 'drop' | 'retry' | 'wait' | 'halt';
 
 function verdictOf(error: unknown): Exclude<Verdict, 'sent'> {
   const message = error instanceof Error ? error.message : '';
@@ -126,6 +126,10 @@ function verdictOf(error: unknown): Exclude<Verdict, 'sent'> {
   if (!Number.isFinite(status) || status === 401 || status === 403 || status === 429) return 'halt';
   // A request refused for what it is fails the same every time.
   if (status >= 400 && status < 500) return 'drop';
+  // Out of service, and saying so, or a deploy in progress: nothing is wrong
+  // with this entry, so no attempt is spent and it waits for its week. The
+  // next entries may not need what is out, so the replay goes on.
+  if (status === 502 || status === 503 || status === 504) return 'wait';
   return 'retry';
 }
 

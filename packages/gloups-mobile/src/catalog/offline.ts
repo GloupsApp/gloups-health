@@ -316,18 +316,18 @@ function toProduct(row: Row): Product {
     ingredients: null,
     imageUrl: row.image ?? null,
     portions: portionsFor(row),
-    // No EFSA verdict travels in the catalogue, so none is claimed offline.
+    // No EFSA verdict travels in the catalogue, so offline every additive is unread.
     additiveFacts: additives.map((code) => ({
       code,
       name: code.toUpperCase(),
-      risk: 'unknown' as const,
+      risk: 'unread' as const,
       adi: null,
       sourceUrl: null,
     })),
     score: scoreProduct({
       nutriscoreGrade: row.grade,
       novaGroup: row.nova,
-      additives: additives.map((code) => ({ code, risk: 'unknown' as const })),
+      additives: additives.map((code) => ({ code, risk: 'unread' as const })),
       organic: row.organic === 1,
     }),
     nutrients: assessNutrients({

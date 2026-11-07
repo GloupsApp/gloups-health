@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'bun:test';
-import { Effect, Schema } from 'effect';
+import { Effect, Fiber, Schema } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
 import { PrometheusMetrics } from 'effect/observability';
+import { TestClock } from 'effect/testing';
 import { isValidBarcode } from '../domain/product';
-import { OpenFoodFactsError, openFoodFactsJson, toCatalogProduct } from './openfoodfacts';
+import {
+  type OpenFoodFactsCall,
+  OpenFoodFactsError,
+  OpenFoodFactsRefused,
+  fetchAlternatives,
+  fetchProduct,
+  openFoodFactsJson,
+  toCatalogProduct,
+} from './openfoodfacts';
 
 function answering(response: () => Response) {
   return HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, response())));
@@ -20,27 +29,42 @@ const countedAs = (outcome: 'ok' | 'error') =>
         (one) =>
           one.startsWith('gloups_api_dependency_operations_total{') &&
           one.includes('provider="open-food-facts"') &&
+          one.includes('operation="product"') &&
           one.includes(`outcome="${outcome}"`),
       );
     return Number(line?.split(' ').at(-1) ?? 0);
   });
 
 describe('openFoodFactsJson', () => {
-  const ask = (client: HttpClient.HttpClient) =>
-    Effect.runPromise(openFoodFactsJson(client, 'https://world.openfoodfacts.org/x', answer));
+  const URL = 'https://world.openfoodfacts.org/x';
+  const call = (client: HttpClient.HttpClient, operation: OpenFoodFactsCall = 'product') =>
+    openFoodFactsJson(client, URL, answer, operation);
+  const ask = (client: HttpClient.HttpClient) => Effect.runPromise(call(client));
+  const failure = (client: HttpClient.HttpClient, operation?: OpenFoodFactsCall) =>
+    Effect.runPromise(Effect.flip(call(client, operation)));
 
   it('reads the answer through its schema', async () => {
     expect(await ask(answering(() => Response.json({ status: 1, extra: true })))).toEqual({ status: 1 });
   });
 
-  it.each([404, 429, 503])('reads a %i as having nothing', async (status) => {
-    expect(await ask(answering(() => new Response('', { status })))).toBeNull();
+  it('reads a 404 on a product as having nothing', async () => {
+    expect(await ask(answering(() => new Response('', { status: 404 })))).toBeNull();
   });
 
-  it.each([429, 503])('counts a %i as a failed call, since the person cannot tell', async (status) => {
+  it('fails on a 404 anywhere else, since only a product can be missing', async () => {
+    const answered = answering(() => new Response('', { status: 404 }));
+
+    expect(await failure(answered, 'additives')).toBeInstanceOf(OpenFoodFactsRefused);
+  });
+
+  it.each([429, 500, 503])('fails on a %i rather than reading it as an unknown barcode', async (status) => {
+    expect(await failure(answering(() => new Response('', { status })))).toBeInstanceOf(OpenFoodFactsRefused);
+  });
+
+  it.each([429, 503])('counts a %i as a failed call', async (status) => {
     const before = await Effect.runPromise(countedAs('error'));
 
-    await ask(answering(() => new Response('', { status })));
+    await failure(answering(() => new Response('', { status })));
 
     expect(await Effect.runPromise(countedAs('error'))).toBe(before + 1);
   });
@@ -56,10 +80,28 @@ describe('openFoodFactsJson', () => {
   it.each([
     ['is not JSON', () => new Response('<html>')],
     ['does not fit', () => Response.json({ status: 'one' })],
+    ['is an empty object', () => Response.json({})],
   ])('fails when the answer %s', async (_, response) => {
-    const failed = openFoodFactsJson(answering(response), 'https://world.openfoodfacts.org/x', answer);
+    expect(await failure(answering(response))).toBeInstanceOf(OpenFoodFactsError);
+  });
 
-    expect(await Effect.runPromise(Effect.flip(failed))).toBeInstanceOf(OpenFoodFactsError);
+  it.each([
+    ['product', '2 seconds', '1 second'],
+    ['shelf', '7 seconds', '1 second'],
+  ] as const)('gives up on a %s call that never answers', async (operation, before, after) => {
+    const silent = HttpClient.make(() => Effect.never);
+    const seen = await Effect.runPromise(
+      Effect.gen(function* () {
+        const asking = yield* Effect.forkChild(Effect.flip(call(silent, operation)));
+        yield* TestClock.adjust(before);
+        const early = asking.pollUnsafe();
+        yield* TestClock.adjust(after);
+        return { early, late: yield* Fiber.join(asking) };
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+
+    expect(seen.early).toBeUndefined();
+    expect(seen.late).toBeInstanceOf(OpenFoodFactsError);
   });
 });
 
@@ -150,5 +192,54 @@ describe('toCatalogProduct', () => {
     });
     expect(result?.servingG).toBeNull();
     expect(result?.packageG).toBeNull();
+  });
+});
+
+describe('fetchAlternatives', () => {
+  const better = { code: '2', product_name: 'Mieux', nutriscore_grade: 'a' };
+  /** Each shelf in turn gets the next answer in line. */
+  const shelves = (...answers: (() => Response)[]) => {
+    let asked = 0;
+    const client = HttpClient.make((request) =>
+      Effect.sync(() => {
+        const next = answers[Math.min(asked, answers.length - 1)];
+        asked += 1;
+        return HttpClientResponse.fromWeb(request, next?.() ?? new Response('', { status: 500 }));
+      }),
+    );
+    return { client, asked: () => asked };
+  };
+
+  it('moves on to the next shelf when one is refused', async () => {
+    const { client, asked } = shelves(
+      () => new Response('', { status: 503 }),
+      () => Response.json({ products: [better] }),
+    );
+    const found = await Effect.runPromise(fetchAlternatives(['en:a', 'en:b'], 'c', client));
+
+    expect(found.map(({ barcode }) => barcode)).toEqual(['2']);
+    expect(asked()).toBe(2);
+  });
+
+  it('fails when a shelf answers with something that is not the API', async () => {
+    const { client } = shelves(() => new Response('<html>'));
+    const failed = await Effect.runPromise(Effect.flip(fetchAlternatives(['en:a', 'en:b'], 'c', client)));
+
+    expect(failed).toBeInstanceOf(OpenFoodFactsError);
+  });
+});
+
+describe('fetchProduct', () => {
+  it('fails on a product said to exist that does not come with it', async () => {
+    const found = answering(() => Response.json({ status: 1 }));
+    const failed = await Effect.runPromise(Effect.flip(fetchProduct('3017620422003', found)));
+
+    expect(failed).toBeInstanceOf(OpenFoodFactsError);
+  });
+
+  it('has nothing for a barcode it does not know', async () => {
+    const unknown = answering(() => Response.json({ status: 0 }, { status: 404 }));
+
+    expect(await Effect.runPromise(fetchProduct('3017620422003', unknown))).toBeNull();
   });
 });

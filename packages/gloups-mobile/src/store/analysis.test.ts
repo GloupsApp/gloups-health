@@ -255,6 +255,14 @@ describe('sendOrQueue', () => {
     mockedFetch.mockRejectedValueOnce(new Error('api_error_400'));
     expect(await sendOrQueue('/meals', { items: [] })).toEqual({ status: 'error' });
   });
+
+  it('keeps a scanned product for later when the catalogue is out of service', async () => {
+    await asyncStorageQueue.write([]);
+    mockedFetch.mockRejectedValueOnce(new Error('api_error_503'));
+
+    expect(await sendOrQueue('/catalog/log', { barcode: '3017620422003', grams: 15 })).toEqual({ status: 'queued' });
+    expect(useAnalysisStore.getState().pendingCount).toBe(1);
+  });
 });
 
 describe('correction', () => {

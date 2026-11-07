@@ -1,7 +1,7 @@
 import type { Meal, MealType } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Clock, Context, Effect, Layer, Option, Result } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
-import { ProductNotFound } from '../domain/errors';
+import { type CatalogUnavailable, ProductNotFound } from '../domain/errors';
 import { missingMacros, withMacros } from '../domain/macros';
 import {
   fromEntry,
@@ -10,6 +10,7 @@ import {
   productMeal,
   rankEntries,
   rateProduct,
+  type AdditiveFacts,
   type Alternative,
   type CatalogProduct,
   type ProductView,
@@ -31,7 +32,8 @@ export interface ProductLog {
 export class Catalog extends Context.Service<
   Catalog,
   {
-    lookup(barcode: string): Effect.Effect<ProductView, ProductNotFound>;
+    /** Fails as unavailable only when the source did not answer and nothing here stands in. */
+    lookup(barcode: string): Effect.Effect<ProductView, ProductNotFound | CatalogUnavailable>;
     /**
      * Products whose name contains what was typed, the shortest first: a search
      * for "nutella" wants the jar, not "Nutella biscuits sachet de 10".
@@ -41,8 +43,8 @@ export class Catalog extends Context.Service<
      * Better-rated products off the same shelf, fetched on demand: a fiche is
      * useful without them, and the search costs a second round trip.
      */
-    alternatives(barcode: string): Effect.Effect<Alternative[], ProductNotFound>;
-    logProduct(input: ProductLog): Effect.Effect<{ meal: Meal }, ProductNotFound>;
+    alternatives(barcode: string): Effect.Effect<Alternative[], ProductNotFound | CatalogUnavailable>;
+    logProduct(input: ProductLog): Effect.Effect<{ meal: Meal }, ProductNotFound | CatalogUnavailable>;
   }
 >()('gloups/catalog/Catalog') {
   static readonly layer = Layer.effect(
@@ -59,19 +61,26 @@ export class Catalog extends Context.Service<
        * not when a product is scanned.
        */
       const additiveFacts = Effect.fnUntraced(function* (codes: string[]) {
-        if (codes.length === 0) return [];
+        const none = new Set<string>();
+        if (codes.length === 0) return { known: [] as AdditiveFacts[], unread: none };
 
         const known = yield* products.knownAdditives(codes);
         const missing = codes.filter((code) => !known.some((row) => row.code === code));
-        if (missing.length === 0) return orderFacts(codes, known);
+        if (missing.length === 0) return { known, unread: none };
 
-        const fetched = yield* source.fetchAdditives(missing);
-        if (fetched.length > 0) yield* products.saveAdditives(fetched);
-        return orderFacts(codes, [...known, ...fetched]);
+        // A fiche without the verdicts is still a fiche, so a failure here only
+        // marks those additives unread, and the next lookup asks again.
+        const fetched = yield* Effect.option(source.fetchAdditives(missing));
+        if (Option.isNone(fetched)) return { known, unread: new Set(missing) };
+        if (fetched.value.length > 0) yield* products.saveAdditives(fetched.value);
+        return { known: [...known, ...fetched.value], unread: none };
       });
 
+      const rated = (product: CatalogProduct, facts: { known: AdditiveFacts[]; unread: ReadonlySet<string> }) =>
+        rateProduct(product, orderFacts(product.additives, facts.known, facts.unread));
+
       const rate = Effect.fnUntraced(function* (product: CatalogProduct) {
-        return rateProduct(product, yield* additiveFacts(product.additives));
+        return rated(product, yield* additiveFacts(product.additives));
       });
 
       /**
@@ -103,20 +112,22 @@ export class Catalog extends Context.Service<
           return yield* rate(yield* fill(cached.product, cached.macrosFilled));
         }
 
-        const fresh = yield* source.fetchProduct(barcode);
-        if (fresh === null) {
+        const answer = yield* Effect.result(source.fetchProduct(barcode));
+        if (Result.isFailure(answer) || answer.success === null) {
           // Better a row missing the newer fields than no product at all.
           if (cached !== undefined) return yield* rate(cached.product);
 
-          // Open Food Facts throttles hard, and a throttled request looks exactly
-          // like an unknown barcode. The French export sits in our own database
-          // for precisely this: it has the name, the calories and the macros.
+          // Open Food Facts throttles hard. The French export sits in our own
+          // database for precisely this: it has the name, the calories and the macros.
           const local = yield* products.findEntry(barcode);
           if (local !== undefined) return yield* rate(fromEntry(local));
 
+          // Only a source that answered can say a product does not exist.
+          if (Result.isFailure(answer)) return yield* answer.failure;
           return yield* new ProductNotFound();
         }
 
+        const fresh = answer.success;
         const complete = yield* fill(fresh, false);
         yield* products.save(complete, complete !== fresh, new Date(now));
         return yield* rate(complete);
@@ -128,14 +139,17 @@ export class Catalog extends Context.Service<
         // A taxonomy call spends the allowance barcode reads depend on, so the whole
         // page asks about each additive once.
         const facts = yield* additiveFacts([...new Set(found.flatMap((product) => product.additives))]);
-        return found.map((product) => rateProduct(product, orderFacts(product.additives, facts)));
+        return found.map((product) => rated(product, facts));
       });
 
       const alternatives = Effect.fn('Catalog.alternatives')(function* (barcode: string) {
         const product = yield* lookup(barcode);
         if (product.categories.length === 0 || product.nutriscoreGrade === null) return [];
 
-        const better = yield* source.fetchAlternatives(product.categories, product.nutriscoreGrade);
+        // Suggestions are extra: a fiche without them is not a failure.
+        const better = yield* source
+          .fetchAlternatives(product.categories, product.nutriscoreGrade)
+          .pipe(Effect.orElseSucceed((): Alternative[] => []));
         return better.filter((candidate) => candidate.barcode !== barcode);
       });
 

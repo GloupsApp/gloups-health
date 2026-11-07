@@ -12,7 +12,7 @@ import {
 } from '@gloups/contracts';
 import { Authenticated, Public } from '../../http/middleware';
 import { QueryText, RequestId, created, file } from '../../http/schemas';
-import { BadRequestBody, NotFoundBody } from '../../http/errors';
+import { BadRequestBody, NotFoundBody, UnavailableBody } from '../../http/errors';
 
 const Log = Schema.Struct({
   requestId: Schema.optionalKey(RequestId),
@@ -104,10 +104,10 @@ export const catalogApi = HttpApiGroup.make('catalog')
       query: { size: Schema.optionalKey(QueryText) },
     }).middleware(Public),
   )
-  .add(HttpApiEndpoint.get('barcode', '/catalog/barcode/:code', { error: [BadRequestBody, NotFoundBody], success: Product, params }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('barcode', '/catalog/barcode/:code', { error: [BadRequestBody, NotFoundBody, UnavailableBody], success: Product, params }).middleware(Authenticated))
   .add(
-    HttpApiEndpoint.get('alternatives', '/catalog/barcode/:code/alternatives', { error: [BadRequestBody, NotFoundBody], success: list(Alternative),
+    HttpApiEndpoint.get('alternatives', '/catalog/barcode/:code/alternatives', { error: [BadRequestBody, NotFoundBody, UnavailableBody], success: list(Alternative),
       params,
     }).middleware(Authenticated),
   )
-  .add(HttpApiEndpoint.post('log', '/catalog/log', { error: [BadRequestBody, NotFoundBody], success: created(Schema.Struct({ meal: mealSchema })), payload: Log }).middleware(Authenticated));
+  .add(HttpApiEndpoint.post('log', '/catalog/log', { error: [BadRequestBody, NotFoundBody, UnavailableBody], success: created(Schema.Struct({ meal: mealSchema })), payload: Log }).middleware(Authenticated));

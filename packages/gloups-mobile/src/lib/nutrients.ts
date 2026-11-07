@@ -74,6 +74,35 @@ function formatValue(finding: NutrientFinding): string {
 }
 
 /**
+ * What the EFSA says of the additives. An additive whose verdict could not be
+ * read is never counted as clear: until every one is read, the row only says
+ * what is known and that the rest is unchecked.
+ */
+function additiveRow(facts: Product['additiveFacts']): Row {
+  const flagged = facts.filter((one) => one.risk === 'high' || one.risk === 'moderate');
+  const unread = facts.filter((one) => one.risk === 'unread');
+  const plural = (count: number) => (count > 1 ? 's' : '');
+  const named = `${flagged.map((one) => one.code.toUpperCase()).join(', ')} signalé${plural(flagged.length)} par l'EFSA`;
+
+  const unchecked = `${unread.length} non vérifié${plural(unread.length)}`;
+
+  let detail = "Aucun signalé par l'EFSA";
+  if (flagged.length > 0) detail = unread.length > 0 ? `${named}, ${unchecked}` : named;
+  else if (unread.length === facts.length) detail = `Non vérifié${plural(facts.length)} auprès de l'EFSA`;
+  else if (unread.length > 0) detail = `Aucun signalé par l'EFSA, ${unchecked}`;
+
+  return {
+    key: 'additives',
+    icon: 'M7 7h10v10H7zM10 4v3M14 4v3M10 17v3M14 17v3',
+    title: facts.length === 1 ? 'Un additif' : `${facts.length} additifs`,
+    detail,
+    level: flagged.length > 0 ? 'À SURVEILLER' : unread.length > 0 ? 'NON VÉRIFIÉ' : 'SANS ALERTE',
+    tone: flagged.length > 0 ? 'bad' : unread.length > 0 ? 'watch' : 'good',
+    nutrient: null,
+  };
+}
+
+/**
  * Every reason to like or avoid this product, in one list: the nutrients the
  * label declares, how far it is from the kitchen, its additives and its label.
  */
@@ -102,21 +131,7 @@ export function productRows(product: Product): Row[] {
     });
   }
 
-  const flagged = product.additiveFacts.filter((one) => one.risk === 'high' || one.risk === 'moderate');
-  if (product.additiveFacts.length > 0 || flagged.length > 0) {
-    rows.push({
-      key: 'additives',
-      icon: 'M7 7h10v10H7zM10 4v3M14 4v3M10 17v3M14 17v3',
-      title: product.additiveFacts.length === 1 ? 'Un additif' : `${product.additiveFacts.length} additifs`,
-      detail:
-        flagged.length > 0
-          ? `${flagged.map((one) => one.code.toUpperCase()).join(', ')} signalé${flagged.length > 1 ? 's' : ''} par l'EFSA`
-          : "Aucun signalé par l'EFSA",
-      level: flagged.length > 0 ? 'À SURVEILLER' : 'SANS ALERTE',
-      tone: flagged.length > 0 ? 'bad' : 'good',
-      nutrient: null,
-    });
-  }
+  if (product.additiveFacts.length > 0) rows.push(additiveRow(product.additiveFacts));
 
   if (product.organic) {
     rows.push({
