@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { OpenAiClient, OpenAiLanguageModel } from '@effect/ai-openai-compat';
 import { Clock, Effect, Layer, Redacted, Schema, Semaphore, Stream } from 'effect';
-import { AiError, Chat, Tool, Toolkit, type Prompt } from 'effect/ai';
+import { AiError, Chat, Tool, Toolkit, type Prompt, type Response } from 'effect/ai';
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
 import type { OpenCodeConfig } from '../config';
 import { Database } from '../db/database';
@@ -17,7 +17,7 @@ import {
   type Spend,
   toolParameters,
 } from './agent';
-import { observeDependency } from '../observability/operations';
+import { observeDependency, recordModelRound } from '../observability/operations';
 import { translateAiError } from './errors';
 
 /** Room to look things up and answer. */
@@ -143,6 +143,8 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
       for (let turn = 1; turn <= input.maxTurns; turn += 1) {
         let text = '';
         let called = false;
+        let reason: Response.FinishReason | 'none' = 'none';
+        let usage: 'reported' | 'missing' = 'missing';
         input.onTurn();
         yield* session
           .streamText({
@@ -156,8 +158,9 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
                 tokens.input += part.usage.inputTokens.total ?? 0;
                 tokens.output += part.usage.outputTokens.total ?? 0;
                 tokens.cached += part.usage.inputTokens.cacheRead ?? 0;
-                // Why the answer ended: a cut-off one looks finished to everything downstream.
-                return Effect.annotateCurrentSpan('dependency.finish_reason', part.reason);
+                reason = part.reason;
+                if (part.usage.outputTokens.total !== undefined) usage = 'reported';
+                return Effect.void;
               }
               if (part.type === 'tool-call') {
                 called = true;
@@ -168,6 +171,9 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
               return input.onText(part.delta);
             }),
           );
+        // Why the round ended: a cut-off answer looks finished to everything downstream.
+        yield* Effect.annotateCurrentSpan('dependency.finish_reason', reason);
+        yield* recordModelRound(input.spend?.purpose ?? 'unknown', reason, usage);
         if (!called) {
           answer = text;
           break;

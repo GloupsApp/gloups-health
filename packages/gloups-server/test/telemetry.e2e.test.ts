@@ -211,6 +211,8 @@ describe('telemetry', () => {
   describe('around the real model adapter', () => {
     const seen: Headers[] = [];
     let status = 200;
+    let ended = true;
+    let usage: Record<string, number> | undefined;
     let provider: ReturnType<typeof Bun.serve>;
 
     const chunk = (delta: Record<string, unknown>, finish: string | null) =>
@@ -220,11 +222,14 @@ describe('telemetry', () => {
         created: 1,
         model: 'stub',
         choices: [{ index: 0, delta, finish_reason: finish }],
+        ...(finish === null || usage === undefined ? {} : { usage }),
       })}\n\n`;
 
     beforeEach(async () => {
       seen.length = 0;
       status = 200;
+      ended = true;
+      usage = undefined;
       provider = Bun.serve({
         port: 0,
         hostname: '127.0.0.1',
@@ -234,7 +239,7 @@ describe('telemetry', () => {
             return Response.json({ error: { message: 'SYNTHETICSECRET refused' } }, { status });
           }
           const body = chunk({ role: 'assistant', content: '{"title":"SYNTHETICSECRET"}' }, null);
-          return new Response(`${body}${chunk({}, 'stop')}data: [DONE]\n\n`, {
+          return new Response(ended ? `${body}${chunk({}, 'stop')}data: [DONE]\n\n` : body, {
             headers: { 'content-type': 'text/event-stream' },
           });
         },
@@ -242,6 +247,7 @@ describe('telemetry', () => {
       await api.close();
       api = await startTestApi(undefined, {
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${collector.port}/v1/traces`,
+        METRICS_PORT: String(METRICS_PORT),
         OPENCODE_API_KEY: 'synthetic-key',
         OPENCODE_API_URL: `http://127.0.0.1:${provider.port}`,
       });
@@ -261,9 +267,13 @@ describe('telemetry', () => {
         .post('/analysis/text')
         .set({ authorization: `Bearer ${session.body.accessToken}` })
         .send({ text: 'SYNTHETICSECRET meal' });
+      const metrics = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
       await api.close();
       expect(seen.length).toBeGreaterThan(0);
+      return metrics;
     }
+
+    const rounds = (metrics: string) => metrics.split('\n').filter((line) => line.startsWith('gloups_api_model_rounds_total{'));
 
     it('tells the provider nothing about our traces', async () => {
       await askTheModel();
@@ -291,6 +301,39 @@ describe('telemetry', () => {
       const reason = call?.attributes.find(({ key }) => key === 'dependency.finish_reason');
       expect(reason?.value.stringValue).toBe('stop');
       expect(call?.attributes.some(({ key }) => key === 'dependency.name')).toBe(true);
+    });
+
+    it('counts a round by how it ended, and nothing of what was said', async () => {
+      const metrics = await askTheModel();
+
+      expect(rounds(metrics).some((line) => line.includes('reason="stop"'))).toBe(true);
+      expect(rounds(metrics).join('\n')).not.toMatch(SECRET);
+    });
+
+    it('tells a round that reported its usage from one that did not', async () => {
+      const without = await askTheModel();
+      expect(rounds(without).some((line) => line.includes('usage="missing"'))).toBe(true);
+      expect(rounds(without).some((line) => line.includes('usage="reported"'))).toBe(false);
+
+      await api.close();
+      api = await startTestApi(undefined, {
+        METRICS_PORT: String(METRICS_PORT),
+        OPENCODE_API_KEY: 'synthetic-key',
+        OPENCODE_API_URL: `http://127.0.0.1:${provider.port}`,
+      });
+      usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 };
+      const reported = await askTheModel();
+      expect(rounds(reported).some((line) => line.includes('usage="reported"'))).toBe(true);
+    });
+
+    it('counts a stream that closed without a reason as none', async () => {
+      ended = false;
+      const metrics = await askTheModel();
+
+      expect(rounds(metrics).some((line) => line.includes('reason="none"'))).toBe(true);
+      const call = spans().find((span) => span.attributes.some(({ key }) => key === 'dependency.finish_reason'));
+      const reason = call?.attributes.find(({ key }) => key === 'dependency.finish_reason');
+      expect(reason?.value.stringValue).toBe('none');
     });
 
     it('keeps a provider failure to its kind', async () => {
