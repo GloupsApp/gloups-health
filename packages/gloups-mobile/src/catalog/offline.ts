@@ -1,7 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SQLite from 'expo-sqlite';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { assessNutrients, scoreProduct } from '@gloups/contracts';
+import { assessNutrients, scoreProduct, type AdditiveRisk } from '@gloups/contracts';
 import type { Product } from '@/store/product';
 import { apiFetch, authHeaders, streamPath } from '@/api/client';
 
@@ -60,6 +60,21 @@ let opening: Promise<SQLite.SQLiteDatabase | null> | null = null;
 let swapping: Promise<void> | null = null;
 /** Whether the file holds the search index; files built before it only allow a scan. */
 let indexed: boolean | null = null;
+/**
+ * The EFSA verdicts the file carries, read once per open file. Null for a file
+ * built before they travelled with it.
+ */
+let verdicts: Promise<Verdicts | null> | null = null;
+
+interface Verdict {
+  name: string;
+  risk: AdditiveRisk;
+  adi: string | null;
+  sourceUrl: string | null;
+}
+type Verdicts = Map<string, Verdict>;
+
+const RISKS: ReadonlySet<string> = new Set<AdditiveRisk>(['high', 'moderate', 'none', 'unknown']);
 
 /** What a fiche needs, so the scan count of a row is not read for nothing. */
 const FICHE_COLUMNS = [
@@ -225,11 +240,37 @@ async function close(): Promise<void> {
   const opened = opening;
   opening = null;
   indexed = null;
+  verdicts = null;
   try {
     await (await opened)?.closeAsync();
   } catch {
     // Already closed, or never opened.
   }
+}
+
+function verdictsOf(database: SQLite.SQLiteDatabase): Promise<Verdicts | null> {
+  verdicts ??= database
+    .getAllAsync<{ code: string; name: string; risk: string; adi: string | null; source_url: string | null }>(
+      'select code, name, risk, adi, source_url from additives',
+    )
+    .then(
+      (rows) =>
+        new Map(
+          rows.map((row) => [
+            row.code,
+            {
+              name: row.name,
+              // A value this build does not know claims nothing.
+              risk: RISKS.has(row.risk) ? (row.risk as AdditiveRisk) : 'unknown',
+              adi: row.adi,
+              sourceUrl: row.source_url,
+            },
+          ]),
+        ),
+    )
+    // No such table: the file predates the verdicts.
+    .catch(() => null);
+  return verdicts;
 }
 
 /**
@@ -245,7 +286,7 @@ export async function lookupOffline(barcode: string): Promise<Product | null> {
     .catch(() => null);
   if (row === null || row === undefined) return null;
 
-  return toProduct(row);
+  return toProduct(row, await verdictsOf(database));
 }
 
 /**
@@ -271,7 +312,8 @@ export async function searchOffline(query: string, limit = 20): Promise<Product[
         limit,
       )
       .catch(() => []);
-    return rows.map(toProduct);
+    const known = await verdictsOf(database);
+    return rows.map((row) => toProduct(row, known));
   }
 
   // One prefix query per word, cut exactly where the tokenizer cuts, so each
@@ -290,11 +332,20 @@ export async function searchOffline(query: string, limit = 20): Promise<Product[
       limit,
     )
     .catch(() => []);
-  return rows.map(toProduct);
+  const known = await verdictsOf(database);
+  return rows.map((row) => toProduct(row, known));
 }
 
-function toProduct(row: Row): Product {
+function toProduct(row: Row, known: Verdicts | null): Product {
   const additives = row.additives === null ? [] : row.additives.split(',');
+  // Read the way the API reads them: an additive the taxonomy lacks has no
+  // verdict, which is "unknown", never "safe".
+  const facts = additives.map((code) => {
+    const verdict = known?.get(code);
+    return verdict
+      ? { code, ...verdict }
+      : { code, name: code.toUpperCase(), risk: 'unknown' as const, adi: null, sourceUrl: null };
+  });
 
   return {
     barcode: row.barcode,
@@ -316,18 +367,11 @@ function toProduct(row: Row): Product {
     ingredients: null,
     imageUrl: row.image ?? null,
     portions: portionsFor(row),
-    // No EFSA verdict travels in the catalogue, so none is claimed offline.
-    additiveFacts: additives.map((code) => ({
-      code,
-      name: code.toUpperCase(),
-      risk: 'unknown' as const,
-      adi: null,
-      sourceUrl: null,
-    })),
+    additiveFacts: facts,
     score: scoreProduct({
       nutriscoreGrade: row.grade,
       novaGroup: row.nova,
-      additives: additives.map((code) => ({ code, risk: 'unknown' as const })),
+      additives: facts.map(({ code, risk }) => ({ code, risk })),
       organic: row.organic === 1,
     }),
     nutrients: assessNutrients({

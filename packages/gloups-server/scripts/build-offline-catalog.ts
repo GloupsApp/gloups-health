@@ -18,9 +18,13 @@ import { createGunzip, createGzip } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
+import { Schema } from 'effect';
+import { taxonomySchema, toFacts } from '../src/catalog/infrastructure/additives';
 
 const EXPORT_URL = 'https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz';
 const COUNTRY = 'en:france';
+/** The whole additive taxonomy, EFSA verdicts included, in one file. */
+const ADDITIVES_URL = 'https://static.openfoodfacts.org/data/taxonomies/additives.json';
 
 /** Columns read out of the 211 the export carries. */
 const COLUMNS = [
@@ -102,7 +106,28 @@ create table products (
   scans integer
 );
 create table meta (key text primary key, value text not null);
+/** The EFSA verdict per additive, read the way the API reads it. */
+create table additives (
+  code text primary key,
+  name text not null,
+  risk text not null,
+  adi text,
+  source_url text
+);
 `;
+
+/**
+ * Fetched before the products: a catalogue without verdicts would show every
+ * additive as unread, so the build stops rather than ship one.
+ */
+async function additiveFacts() {
+  const response = await fetch(ADDITIVES_URL);
+  if (!response.ok) throw new Error(`additives_unavailable_${response.status}`);
+  const taxonomy = Schema.decodeUnknownSync(taxonomySchema)(await response.json());
+  const facts = Object.entries(taxonomy).map(([tag, entry]) => toFacts(tag, entry));
+  if (facts.length === 0) throw new Error('additives_empty');
+  return facts;
+}
 
 function number(value: string): number | null {
   if (value === '') return null;
@@ -124,6 +149,12 @@ async function build(target: string): Promise<{ products: number; skipped: numbe
   database.exec('pragma journal_mode = off');
   database.exec('pragma synchronous = off');
   database.exec(SCHEMA);
+
+  const facts = await additiveFacts();
+  const addFact = database.prepare(
+    'insert or replace into additives (code, name, risk, adi, source_url) values (?, ?, ?, ?, ?)',
+  );
+  for (const fact of facts) addFact.run(fact.code, fact.name, fact.risk, fact.adi, fact.sourceUrl);
 
   const insert = database.prepare(
     `insert or replace into products
