@@ -52,7 +52,7 @@
     "react-native": "0.88.1",
     "react-native-gesture-handler": "3.4.0",
     "react-native-nitro-modules": "^0.37.1",
-    "react-native-purchases": "^10.9.0",
+    "react-native-purchases": "^11.0.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "5.11.1",
     "react-native-screens": "4.30.1",
