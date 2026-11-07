@@ -66,13 +66,13 @@
     "@types/node": "26.6.6",
     "@babel/runtime": "8.1.0",
     "@expo/ngrok": "^4.1.3",
-    "@testing-library/react-native": "^13.0.0",
+    "@testing-library/react-native": "14.1.0",
     "@types/jest": "30.0.0",
     "@types/react": "^19.2.18",
     "expo-mcp": "0.2.4",
     "jest": "30.5.2",
     "jest-expo": "58.0.14",
-    "react-test-renderer": "19.3.0",
+    "test-renderer": "1.3.0",
     "typescript": "^6.0.3"
   },
   "jest": {

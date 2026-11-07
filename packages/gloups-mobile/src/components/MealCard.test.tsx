@@ -27,26 +27,26 @@ const meal: Meal = {
 };
 
 describe('MealCard', () => {
-  it('opens the meal when touched', () => {
+  it('opens the meal when touched', async () => {
     const onOpen = jest.fn();
-    render(<MealCard meal={meal} onOpen={onOpen} />);
+    await render(<MealCard meal={meal} onOpen={onOpen} />);
 
-    fireEvent.press(screen.getByLabelText('Poke bowl saumon, 640 calories, déjeuner à 12\u00a0h\u00a045'));
+    await fireEvent.press(screen.getByLabelText('Poke bowl saumon, 640 calories, déjeuner à 12\u00a0h\u00a045'));
     expect(onOpen).toHaveBeenCalledWith('m1');
   });
 
-  it('does not open a meal that is still waiting to be sent', () => {
+  it('does not open a meal that is still waiting to be sent', async () => {
     const onOpen = jest.fn();
-    render(<MealCard meal={{ ...meal, status: 'pending' }} onOpen={onOpen} />);
+    await render(<MealCard meal={{ ...meal, status: 'pending' }} onOpen={onOpen} />);
 
-    fireEvent.press(screen.getByLabelText('Poke bowl saumon, en attente de réseau'));
+    await fireEvent.press(screen.getByLabelText('Poke bowl saumon, en attente de réseau'));
     expect(onOpen).not.toHaveBeenCalled();
   });
 });
 
 describe('under a heading that already names the moment', () => {
-  it('says the hour alone', () => {
-    render(<MealCard meal={meal} moment={false} />);
+  it('says the hour alone', async () => {
+    await render(<MealCard meal={meal} moment={false} />);
 
     expect(screen.queryByText(/Déjeuner/)).toBeNull();
     expect(screen.getByText('12\u00a0h\u00a045')).toBeTruthy();

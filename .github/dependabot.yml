@@ -24,7 +24,7 @@ updates:
       # React Native pins its renderer to one React version, so these move with it.
       - dependency-name: react
       - dependency-name: react-dom
-      - dependency-name: react-test-renderer
+      - dependency-name: test-renderer
     groups:
       expo-and-react:
         patterns:
@@ -33,8 +33,8 @@ updates:
           - "@expo/*"
           - react
           - react-dom
-          # Must match react exactly, so it moves with it.
-          - react-test-renderer
+          # Follows the react minor version, so it moves with it.
+          - test-renderer
           - react-native
           - react-native-*
           - "@react-native/*"
