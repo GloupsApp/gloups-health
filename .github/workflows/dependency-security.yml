@@ -31,20 +31,3 @@ jobs:
       # dependencies. No install or package lifecycle scripts are needed.
       - name: Reject high and critical vulnerabilities
         run: bun audit --audit-level=high
-
-  review:
-    name: Dependency review
-    # GitHub only offers dependency review on public repositories or with
-    # Advanced Security, so the Bun audit stands alone while this one is private.
-    if: github.event_name == 'pull_request' && !github.event.repository.private
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # GitHub's graph complements the Bun audit; it does not parse bun.lock.
-      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5
-        with:
-          fail-on-severity: high
-          fail-on-scopes: runtime, development, unknown
