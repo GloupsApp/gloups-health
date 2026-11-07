@@ -1,5 +1,6 @@
+import { BunHttpServer } from '@effect/platform-bun';
 import { Effect, Layer, Tracer } from 'effect';
-import { FetchHttpClient, HttpMiddleware } from 'effect/http';
+import { FetchHttpClient, HttpMiddleware, HttpServer, HttpServerResponse } from 'effect/http';
 import { OtlpExporter, OtlpSerialization, OtlpTracer, PrometheusMetrics } from 'effect/observability';
 import type { TelemetryConfig } from '../config';
 import { OperationalLogs } from './operations';
@@ -26,25 +27,18 @@ function tracesLayer(config: TelemetryConfig) {
   );
 }
 
-/** Metrics have their own port, so the public one never serves them. */
+const scrape = Effect.map(PrometheusMetrics.format(), (metrics) =>
+  HttpServerResponse.text(metrics, { contentType: 'text/plain; version=0.0.4; charset=utf-8' }),
+);
+
+/**
+ * Metrics have their own port, so the public one never serves them. No router
+ * here: two in one layer graph share their routes, which would put these on the
+ * public port and the API on this one.
+ */
 function metricsLayer(config: TelemetryConfig) {
-  return Layer.effectDiscard(
-    Effect.gen(function* () {
-      const context = yield* Effect.context<never>();
-      yield* Effect.acquireRelease(
-        Effect.sync(() =>
-          Bun.serve({
-            hostname: config.metricsHost,
-            port: config.metricsPort,
-            fetch: () =>
-              new Response(PrometheusMetrics.formatUnsafe(context), {
-                headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' },
-              }),
-          }),
-        ),
-        (server) => Effect.promise(() => server.stop(true)),
-      );
-    }),
+  return HttpServer.serve(scrape).pipe(
+    Layer.provide(BunHttpServer.layerServer({ hostname: config.metricsHost, port: config.metricsPort })),
   );
 }
 
