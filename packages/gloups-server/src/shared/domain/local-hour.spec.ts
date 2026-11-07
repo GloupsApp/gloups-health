@@ -10,6 +10,18 @@ describe('localHour', () => {
     expect(localHour(at, 'America/New_York')).toBe(18);
   });
 
+  it.each([
+    ['GMT+0', 10],
+    ['GMT-0', 10],
+    ['+02', 12],
+    ['+02:00', 12],
+    ['-05:00', 5],
+    ['+0530', 16],
+    ['Etc/GMT+1', 9],
+  ])('reads a zone written as %s, which the contract accepts', (timeZone, hour) => {
+    expect(localHour(new Date('2026-11-07T10:30:00.000Z'), timeZone)).toBe(hour);
+  });
+
   it('counts midnight as zero', () => {
     expect(localHour(new Date('2026-11-07T00:00:00.000Z'), 'UTC')).toBe(0);
   });
