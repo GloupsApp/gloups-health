@@ -124,9 +124,11 @@ export class Catalog extends Context.Service<
 
       const search = Effect.fn('Catalog.search')(function* (query: string) {
         const rows = yield* products.searchEntries(query);
-        return yield* Effect.forEach(rankEntries(rows, 20), (row) => rate(fromEntry(row)), {
-          concurrency: 'unbounded',
-        });
+        const found = rankEntries(rows, 20).map(fromEntry);
+        // A taxonomy call spends the allowance barcode reads depend on, so the whole
+        // page asks about each additive once.
+        const facts = yield* additiveFacts([...new Set(found.flatMap((product) => product.additives))]);
+        return found.map((product) => rateProduct(product, orderFacts(product.additives, facts)));
       });
 
       const alternatives = Effect.fn('Catalog.alternatives')(function* (barcode: string) {

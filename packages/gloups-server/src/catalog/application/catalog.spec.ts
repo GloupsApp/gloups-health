@@ -3,7 +3,13 @@ import type { Meal } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { ProductNotFound } from '../domain/errors';
-import { PRODUCT_VERSION, type CachedProduct, type CatalogEntry, type CatalogProduct } from '../domain/product';
+import {
+  PRODUCT_VERSION,
+  type AdditiveFacts,
+  type CachedProduct,
+  type CatalogEntry,
+  type CatalogProduct,
+} from '../domain/product';
 import { Catalog } from './catalog';
 import { MacroWriter } from './macro-writer';
 import { ProductJournal, type LoggedProduct } from './product-journal';
@@ -48,6 +54,10 @@ let sourceCalls: number;
 let writerCalls: number;
 let logged: LoggedProduct[];
 let already: Meal | null;
+let entries: CatalogEntry[];
+let verdicts: AdditiveFacts[];
+let looked: string[][];
+let asked: string[][];
 
 const memory = Layer.mergeAll(
   Layer.succeed(
@@ -60,8 +70,12 @@ const memory = Layer.mergeAll(
         }),
       saveMacros: () => Effect.void,
       findEntry: () => Effect.sync(() => entry),
-      searchEntries: () => Effect.succeed([]),
-      knownAdditives: () => Effect.succeed([]),
+      searchEntries: () => Effect.sync(() => entries),
+      knownAdditives: (codes) =>
+        Effect.sync(() => {
+          looked.push([...codes]);
+          return [];
+        }),
       saveAdditives: () => Effect.void,
     }),
   ),
@@ -75,7 +89,11 @@ const memory = Layer.mergeAll(
         }),
       fetchAlternatives: () =>
         Effect.succeed([{ barcode: '1' }, { barcode: '2' }] as never),
-      fetchAdditives: () => Effect.succeed([]),
+      fetchAdditives: (codes) =>
+        Effect.sync(() => {
+          asked.push(codes);
+          return verdicts.filter(({ code }) => codes.includes(code));
+        }),
     }),
   ),
   Layer.succeed(
@@ -128,6 +146,10 @@ beforeEach(() => {
   writerCalls = 0;
   logged = [];
   already = null;
+  entries = [];
+  verdicts = [];
+  looked = [];
+  asked = [];
 });
 
 describe('Catalog.lookup', () => {
@@ -191,6 +213,53 @@ describe('Catalog.lookup', () => {
 
     expect(found.fiberPer100).toBe(0);
     expect(saved[0]?.filled).toBe(false);
+  });
+});
+
+describe('Catalog.search', () => {
+  const row = (barcode: string, name: string, additives: string | null) =>
+    ({ barcode, name, kcal: 100, grade: 'b', additives, allergens: null, canonicalId: null }) as CatalogEntry;
+
+  const verdict = (code: string, risk: AdditiveFacts['risk']): AdditiveFacts => ({
+    code,
+    name: `Nom ${code}`,
+    risk,
+    adi: null,
+    sourceUrl: null,
+  });
+
+  it('asks about each additive once for the whole page', async () => {
+    entries = [row('1', 'Cerise', 'e322,e330'), row('2', 'Fraise', 'e330,e322'), row('3', 'Orange', 'e471')];
+    await run((catalog) => catalog.search('a'));
+
+    expect(looked).toEqual([['e322', 'e330', 'e471']]);
+    expect(asked).toEqual([['e322', 'e330', 'e471']]);
+  });
+
+  it('gives each product its own additives, in the order of its label', async () => {
+    verdicts = [verdict('e250', 'high'), verdict('e330', 'none')];
+    entries = [row('1', 'Cerise', 'e330,e250,e330'), row('2', 'Fraise', 'e250')];
+    const [first, second] = await run((catalog) => catalog.search('a'));
+
+    expect(first?.additiveFacts.map(({ code }) => code)).toEqual(['e330', 'e250', 'e330']);
+    expect(second?.additiveFacts).toEqual([verdict('e250', 'high')]);
+  });
+
+  it('keeps an additive nobody could rate, as unknown', async () => {
+    entries = [row('1', 'Cerise', 'e999')];
+    const [found] = await run((catalog) => catalog.search('a'));
+
+    expect(found?.additiveFacts).toEqual([
+      { code: 'e999', name: 'E999', risk: 'unknown', adi: null, sourceUrl: null },
+    ]);
+  });
+
+  it('asks nothing for a page without additives', async () => {
+    entries = [row('1', 'Cerise', null), row('2', 'Fraise', '')];
+    const found = await run((catalog) => catalog.search('a'));
+
+    expect(found.map(({ additiveFacts }) => additiveFacts)).toEqual([[], []]);
+    expect(looked).toEqual([]);
   });
 });
 
