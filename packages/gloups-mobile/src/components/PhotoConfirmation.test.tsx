@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Image, TextInput } from 'react-native';
 import { PhotoConfirmation } from './PhotoConfirmation';
 
 const mockSave = jest.fn();
@@ -26,28 +25,26 @@ beforeEach(() => {
 
 it('prepares the photo without analysing and exposes the optional field without focusing it', async () => {
   const onAnalyse = jest.fn();
-  render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
+  await render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
   await act(async () => {});
 
   expect(mockSave).toHaveBeenCalledWith({ compress: 0.8, format: 'jpeg', base64: true });
   expect(onAnalyse).not.toHaveBeenCalled();
-  expect(screen.UNSAFE_getByType(TextInput).props.autoFocus).toBeFalsy();
-  expect(screen.UNSAFE_getByType(TextInput).props.maxLength).toBe(300);
-  expect(screen.UNSAFE_getByType(Image).props.resizeMode).toBe('cover');
+  expect(screen.getByLabelText('Détail facultatif').props.autoFocus).toBeFalsy();
+  expect(screen.getByLabelText('Détail facultatif').props.maxLength).toBe(300);
+  expect(screen.getByLabelText('Photo à analyser').props.resizeMode).toBe('cover');
 });
 
 it('shows a landscape picture whole rather than cropped', async () => {
-  render(<PhotoConfirmation shot={shot} onAnalyse={jest.fn()} onRetake={jest.fn()} onClose={jest.fn()} />);
-  await act(async () => {
-    screen.UNSAFE_getByType(Image).props.onLoad({ nativeEvent: { source: { width: 4000, height: 3000 } } });
-  });
-  expect(screen.UNSAFE_getByType(Image).props.resizeMode).toBe('contain');
+  await render(<PhotoConfirmation shot={shot} onAnalyse={jest.fn()} onRetake={jest.fn()} onClose={jest.fn()} />);
+  await fireEvent(screen.getByLabelText('Photo à analyser'), 'load', { nativeEvent: { source: { width: 4000, height: 3000 } } });
+  expect(screen.getByLabelText('Photo à analyser').props.resizeMode).toBe('contain');
 });
 
 it('sends the settled note and the measurement only when confirmed', async () => {
   const onAnalyse = jest.fn();
-  render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
-  fireEvent.changeText(screen.getByLabelText('Détail facultatif'), '  sans sauce  ');
+  await render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
+  await fireEvent.changeText(screen.getByLabelText('Détail facultatif'), '  sans sauce  ');
   await act(async () => fireEvent.press(screen.getByLabelText('Analyser la photo')));
   expect(onAnalyse).toHaveBeenCalledWith('compressed-photo', 'sans sauce', shot.depth);
 });
@@ -56,10 +53,10 @@ it('waits for compression and sends only once after repeated taps', async () => 
   let finish!: (value: { base64: string }) => void;
   mockSave.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const onAnalyse = jest.fn();
-  render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
+  await render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
   await act(async () => {});
-  fireEvent.press(screen.getByLabelText('Analyser la photo'));
-  fireEvent.press(screen.getByLabelText('Analyser la photo'));
+  await fireEvent.press(screen.getByLabelText('Analyser la photo'));
+  await fireEvent.press(screen.getByLabelText('Analyser la photo'));
   expect(onAnalyse).not.toHaveBeenCalled();
   await act(async () => finish({ base64: 'ready' }));
   expect(onAnalyse).toHaveBeenCalledTimes(1);
@@ -71,10 +68,10 @@ it('does not send an abandoned photo when compression finishes', async () => {
   mockSave.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const onAnalyse = jest.fn();
   const onRetake = jest.fn();
-  render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={onRetake} onClose={jest.fn()} />);
+  await render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={onRetake} onClose={jest.fn()} />);
   await act(async () => {});
-  fireEvent.press(screen.getByLabelText('Analyser la photo'));
-  fireEvent.press(screen.getByLabelText('Reprendre la photo'));
+  await fireEvent.press(screen.getByLabelText('Analyser la photo'));
+  await fireEvent.press(screen.getByLabelText('Reprendre la photo'));
   await act(async () => finish({ base64: 'discarded' }));
   expect(onRetake).toHaveBeenCalledTimes(1);
   expect(onAnalyse).not.toHaveBeenCalled();
@@ -84,10 +81,10 @@ it('does not send after leaving the screen', async () => {
   let finish!: (value: { base64: string }) => void;
   mockSave.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const onAnalyse = jest.fn();
-  const view = render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
+  const view = await render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
   await act(async () => {});
-  fireEvent.press(screen.getByLabelText('Analyser la photo'));
-  view.unmount();
+  await fireEvent.press(screen.getByLabelText('Analyser la photo'));
+  await view.unmount();
   await act(async () => finish({ base64: 'discarded' }));
   expect(onAnalyse).not.toHaveBeenCalled();
 });
@@ -96,10 +93,10 @@ it.each([undefined, new Error('compression_failed')])('keeps a failed preparatio
   if (failure) mockSave.mockRejectedValue(failure);
   else mockSave.mockResolvedValue({});
   const onAnalyse = jest.fn();
-  render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
+  await render(<PhotoConfirmation shot={shot} onAnalyse={onAnalyse} onRetake={jest.fn()} onClose={jest.fn()} />);
   await act(async () => {});
   expect(screen.getByRole('alert')).toBeTruthy();
-  fireEvent.press(screen.getByLabelText('Analyser la photo'));
+  await fireEvent.press(screen.getByLabelText('Analyser la photo'));
   expect(onAnalyse).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Reprendre la photo')).toBeEnabled();
 });

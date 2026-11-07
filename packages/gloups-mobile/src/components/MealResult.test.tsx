@@ -30,150 +30,150 @@ const meal: Meal = {
 };
 
 describe('MealResult', () => {
-  it('shows one figure, and says it is an estimate', () => {
-    render(<MealResult meal={meal} />);
+  it('shows one figure, and says it is an estimate', async () => {
+    await render(<MealResult meal={meal} />);
     expect(screen.getByText('566')).toBeTruthy();
     expect(screen.getByText('cal environ')).toBeTruthy();
   });
 
-  it('gives the macros on one line, fibre left to the opened rows', () => {
-    render(<MealResult meal={meal} />);
+  it('gives the macros on one line, fibre left to the opened rows', async () => {
+    await render(<MealResult meal={meal} />);
     expect(screen.getByText('42\u00a0g prot.')).toBeTruthy();
     expect(screen.getByText('56\u00a0g gluc.')).toBeTruthy();
     expect(screen.getByText('17\u00a0g lip.')).toBeTruthy();
     expect(screen.queryByText(/fibres/i)).toBeNull();
   });
 
-  it('claims no estimate on declared values', () => {
-    render(<MealResult meal={{ ...meal, kcalLow: 566, kcalHigh: 566 }} />);
+  it('claims no estimate on declared values', async () => {
+    await render(<MealResult meal={{ ...meal, kcalLow: 566, kcalHigh: 566 }} />);
     expect(screen.getByText('cal')).toBeTruthy();
   });
 
-  it('lists every item with its quantity', () => {
-    render(<MealResult meal={meal} />);
+  it('lists every item with its quantity', async () => {
+    await render(<MealResult meal={meal} />);
     expect(screen.getByText('Riz basmati')).toBeTruthy();
     expect(screen.getByText('180 g')).toBeTruthy();
     expect(screen.getByText('Poulet grillé')).toBeTruthy();
   });
 
-  it('says which moment of the day it was filed under, and at what hour', () => {
-    render(<MealResult meal={meal} />);
+  it('says which moment of the day it was filed under, and at what hour', async () => {
+    await render(<MealResult meal={meal} />);
     expect(screen.getByText('Dîner · 19\u00a0h\u00a020')).toBeTruthy();
   });
 
-  it('files the meal under another moment, from the sheet behind the chip', () => {
+  it('files the meal under another moment, from the sheet behind the chip', async () => {
     const onMealType = jest.fn();
-    render(<MealResult meal={meal} onMealType={onMealType} />);
+    await render(<MealResult meal={meal} onMealType={onMealType} />);
 
     expect(screen.queryByLabelText('Ranger en Petit-déj')).toBeNull();
 
-    fireEvent.press(screen.getByLabelText('Dîner · 19\u00a0h\u00a020, changer le moment'));
-    fireEvent.press(screen.getByLabelText('Ranger en Petit-déj'));
+    await fireEvent.press(screen.getByLabelText('Dîner · 19\u00a0h\u00a020, changer le moment'));
+    await fireEvent.press(screen.getByLabelText('Ranger en Petit-déj'));
     expect(onMealType).toHaveBeenCalledWith('breakfast');
   });
 
-  it('offers the other food the model hesitated over, and reports the choice', () => {
+  it('offers the other food the model hesitated over, and reports the choice', async () => {
     const onSwap = jest.fn();
-    render(<MealResult meal={meal} onSwap={onSwap} />);
+    await render(<MealResult meal={meal} onSwap={onSwap} />);
 
-    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
-    fireEvent.press(screen.getByLabelText('Remplacer Riz basmati par Riz complet'));
+    await fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    await fireEvent.press(screen.getByLabelText('Remplacer Riz basmati par Riz complet'));
     expect(onSwap).toHaveBeenCalledWith('i1', 'Riz complet');
   });
 
-  it('keeps the alternatives of a food the model was sure of inside its opened line', () => {
-    render(<MealResult meal={meal} onSwap={jest.fn()} />);
+  it('keeps the alternatives of a food the model was sure of inside its opened line', async () => {
+    await render(<MealResult meal={meal} onSwap={jest.fn()} />);
     expect(screen.queryByText('Ou plutôt')).toBeNull();
 
-    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    await fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
     expect(screen.getAllByText('Ou plutôt')).toHaveLength(1);
   });
 
-  it('fixes one portion without touching the rest of the meal', () => {
+  it('fixes one portion without touching the rest of the meal', async () => {
     const onResize = jest.fn();
-    render(<MealResult meal={meal} onResize={onResize} />);
+    await render(<MealResult meal={meal} onResize={onResize} />);
 
-    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
-    fireEvent.press(screen.getByLabelText('Plus'));
+    await fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    await fireEvent.press(screen.getByLabelText('Plus'));
 
     expect(onResize).toHaveBeenCalledWith('i1', 190, undefined);
   });
 
-  it('takes a quantity typed in, comma and all', () => {
+  it('takes a quantity typed in, comma and all', async () => {
     const onResize = jest.fn();
-    render(<MealResult meal={meal} onResize={onResize} />);
+    await render(<MealResult meal={meal} onResize={onResize} />);
 
-    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
-    fireEvent.changeText(screen.getByLabelText('Quantité'), '62,5');
-    fireEvent(screen.getByLabelText('Quantité'), 'blur');
+    await fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    await fireEvent.changeText(screen.getByLabelText('Quantité'), '62,5');
+    await fireEvent(screen.getByLabelText('Quantité'), 'blur');
 
     expect(onResize).toHaveBeenCalledWith('i1', 62.5, undefined);
   });
 
-  it('says the same portion in another unit, with the number that fits it', () => {
+  it('says the same portion in another unit, with the number that fits it', async () => {
     const onResize = jest.fn();
-    render(<MealResult meal={meal} onResize={onResize} />);
+    await render(<MealResult meal={meal} onResize={onResize} />);
 
-    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
-    fireEvent.press(screen.getByLabelText("Changer d'unité"));
-    fireEvent.press(screen.getByText('bol'));
+    await fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    await fireEvent.press(screen.getByLabelText("Changer d'unité"));
+    await fireEvent.press(screen.getByText('bol'));
 
     // A hundred and eighty grams of rice is one bowl, not a hundred and eighty.
     expect(onResize).toHaveBeenCalledWith('i1', 1, 'bol');
   });
 
-  it('puts the weight there when a counted portion becomes grams', () => {
+  it('puts the weight there when a counted portion becomes grams', async () => {
     const onResize = jest.fn();
     const counted = {
       ...meal,
       items: [{ ...meal.items[0], name: 'Œuf', quantity: 2, unit: 'pièce', grams: 120 }],
     };
-    render(<MealResult meal={counted} onResize={onResize} />);
+    await render(<MealResult meal={counted} onResize={onResize} />);
 
-    fireEvent.press(screen.getByLabelText('Voir le détail de Œuf'));
-    fireEvent.press(screen.getByLabelText("Changer d'unité"));
-    fireEvent.press(screen.getByText('g'));
+    await fireEvent.press(screen.getByLabelText('Voir le détail de Œuf'));
+    await fireEvent.press(screen.getByLabelText("Changer d'unité"));
+    await fireEvent.press(screen.getByText('g'));
 
     expect(onResize).toHaveBeenCalledWith('i1', 120, 'g');
   });
 
-  it('drops a food the estimation invented', () => {
+  it('drops a food the estimation invented', async () => {
     const onRemove = jest.fn();
-    render(<MealResult meal={meal} onRemove={onRemove} />);
+    await render(<MealResult meal={meal} onRemove={onRemove} />);
 
-    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
-    fireEvent.press(screen.getByLabelText('Retirer Riz basmati du repas'));
+    await fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    await fireEvent.press(screen.getByLabelText('Retirer Riz basmati du repas'));
 
     expect(onRemove).toHaveBeenCalledWith('i1');
   });
 
-  it('moves the meal to the hour it was eaten', () => {
+  it('moves the meal to the hour it was eaten', async () => {
     const onTime = jest.fn();
     const now = jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 8, 10, 20, 20).getTime());
-    render(<MealResult meal={meal} onTime={onTime} />);
+    await render(<MealResult meal={meal} onTime={onTime} />);
 
-    fireEvent.press(screen.getByLabelText('Dîner · 19\u00a0h\u00a020, changer le moment'));
-    fireEvent.press(screen.getByLabelText('Noter ce repas il y a 1 h'));
+    await fireEvent.press(screen.getByLabelText('Dîner · 19\u00a0h\u00a020, changer le moment'));
+    await fireEvent.press(screen.getByLabelText('Noter ce repas il y a 1 h'));
 
     expect(onTime).toHaveBeenCalledWith(new Date(2026, 8, 10, 19, 20));
     now.mockRestore();
   });
 
-  it('moves a forgotten meal to yesterday, at its own hour', () => {
+  it('moves a forgotten meal to yesterday, at its own hour', async () => {
     const onTime = jest.fn();
     const now = jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 8, 10, 20, 20).getTime());
-    render(<MealResult meal={meal} onTime={onTime} />);
+    await render(<MealResult meal={meal} onTime={onTime} />);
 
-    fireEvent.press(screen.getByLabelText('Dîner · 19\u00a0h\u00a020, changer le moment'));
-    fireEvent.press(screen.getByLabelText('Noter ce repas hier'));
+    await fireEvent.press(screen.getByLabelText('Dîner · 19\u00a0h\u00a020, changer le moment'));
+    await fireEvent.press(screen.getByLabelText('Noter ce repas hier'));
 
     expect(onTime).toHaveBeenCalledWith(new Date(2026, 8, 9, 19, 20));
     now.mockRestore();
   });
 
-  it('says so when the meal is not from today', () => {
+  it('says so when the meal is not from today', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 8, 11, 9, 0).getTime());
-    render(<MealResult meal={meal} onTime={jest.fn()} />);
+    await render(<MealResult meal={meal} onTime={jest.fn()} />);
 
     expect(screen.getByLabelText('Dîner · hier 19\u00a0h\u00a020, changer le moment')).toBeTruthy();
     now.mockRestore();
@@ -187,20 +187,20 @@ describe('MealResult', () => {
     ],
   };
 
-  it('flags a line the model could not identify, and lets it go', () => {
+  it('flags a line the model could not identify, and lets it go', async () => {
     const onRemove = jest.fn();
-    render(<MealResult meal={unsure} onSwap={jest.fn()} onRemove={onRemove} />);
+    await render(<MealResult meal={unsure} onSwap={jest.fn()} onRemove={onRemove} />);
 
     // The badge on the line itself; the headline says how much it weighs.
     expect(screen.getAllByText('À vérifier')).toHaveLength(1);
     expect(screen.getByLabelText('Remplacer Jus de pomme par Thé non sucré')).toBeTruthy();
 
-    fireEvent.press(screen.getByLabelText("Jus de pomme, ce n'était rien"));
+    await fireEvent.press(screen.getByLabelText("Jus de pomme, ce n'était rien"));
     expect(onRemove).toHaveBeenCalledWith('i3');
   });
 
-  it('counts an unnamed line at its estimate, and puts it at the top of the plate', () => {
-    render(<MealResult meal={{ ...unsure, totalKcal: 691 }} onSwap={jest.fn()} onConfirm={jest.fn()} />);
+  it('counts an unnamed line at its estimate, and puts it at the top of the plate', async () => {
+    await render(<MealResult meal={{ ...unsure, totalKcal: 691 }} onSwap={jest.fn()} onConfirm={jest.fn()} />);
 
     expect(screen.getByText('691')).toBeTruthy();
     expect(screen.getByText('125 cal')).toBeTruthy();
@@ -215,49 +215,49 @@ describe('MealResult', () => {
     ],
   };
 
-  it('asks about the cooking fat on a line of the plate', () => {
+  it('asks about the cooking fat on a line of the plate', async () => {
     const onCooking = jest.fn();
-    render(<MealResult meal={cooked} onCooking={onCooking} />);
+    await render(<MealResult meal={cooked} onCooking={onCooking} />);
 
     expect(screen.getByText('Matière grasse')).toBeTruthy();
     expect(screen.getByText("10\u00a0g d'huile ou de beurre")).toBeTruthy();
     expect(screen.queryByText("Huile d'olive")).toBeNull();
 
-    fireEvent.press(screen.getByLabelText('Sans matière grasse'));
+    await fireEvent.press(screen.getByLabelText('Sans matière grasse'));
     expect(onCooking).toHaveBeenCalledWith(false);
   });
 
-  it('offers one tip, as the last line of the plate', () => {
+  it('offers one tip, as the last line of the plate', async () => {
     const onTip = jest.fn();
     const tip: MealTip = { text: 'Moitié moins de riz', deltaKcal: -120, deltaProteinG: 0, action: { kind: 'resize', itemId: 'i1', quantity: 90 } };
-    render(<MealResult meal={meal} tip={tip} onTip={onTip} />);
+    await render(<MealResult meal={meal} tip={tip} onTip={onTip} />);
 
     expect(screen.getByText('-120\u00a0cal')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Moitié moins de riz'));
+    await fireEvent.press(screen.getByLabelText('Moitié moins de riz'));
     expect(onTip).toHaveBeenCalledWith(tip);
   });
 
-  it('corrects the whole meal in a sentence from the foot of the plate', () => {
+  it('corrects the whole meal in a sentence from the foot of the plate', async () => {
     const onCorrect = jest.fn();
-    render(<MealResult meal={meal} onCorrect={onCorrect} />);
+    await render(<MealResult meal={meal} onCorrect={onCorrect} />);
 
-    fireEvent.press(screen.getByText('Corriger en une phrase'));
+    await fireEvent.press(screen.getByText('Corriger en une phrase'));
     expect(onCorrect).toHaveBeenCalled();
   });
 
-  it('counts the line once it is vouched for', () => {
+  it('counts the line once it is vouched for', async () => {
     const onConfirm = jest.fn();
-    render(<MealResult meal={unsure} onSwap={jest.fn()} onConfirm={onConfirm} />);
+    await render(<MealResult meal={unsure} onSwap={jest.fn()} onConfirm={onConfirm} />);
 
-    fireEvent.press(screen.getByLabelText("Oui, c'était bien Jus de pomme"));
+    await fireEvent.press(screen.getByLabelText("Oui, c'était bien Jus de pomme"));
     expect(onConfirm).toHaveBeenCalledWith('i3');
   });
 
-  it("keeps a line's own macros folded away until it is touched", () => {
-    render(<MealResult meal={meal} />);
+  it("keeps a line's own macros folded away until it is touched", async () => {
+    await render(<MealResult meal={meal} />);
     expect(screen.queryByText('Protéines')).toBeNull();
 
-    fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
+    await fireEvent.press(screen.getByLabelText('Voir le détail de Riz basmati'));
 
     expect(screen.getByText('52 g')).toBeTruthy();
     // Only the food that was touched opens.

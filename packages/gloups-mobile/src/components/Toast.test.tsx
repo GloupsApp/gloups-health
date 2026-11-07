@@ -11,25 +11,25 @@ describe('ToastHost', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('says the message aloud, offers the way back and goes away on its own', () => {
+  it('says the message aloud, offers the way back and goes away on its own', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     const undo = jest.fn();
-    render(
+    await render(
       <SafeAreaProvider initialMetrics={metrics}>
         <ToastHost />
       </SafeAreaProvider>,
     );
 
-    act(() => showToast('Ajouté au déjeuner, 420 kcal', { label: 'Annuler', onPress: undo }));
+    await act(() => showToast('Ajouté au déjeuner, 420 kcal', { label: 'Annuler', onPress: undo }));
     expect(screen.getByText('Ajouté au déjeuner, 420 kcal')).toBeTruthy();
     expect(announce).toHaveBeenCalledWith('Ajouté au déjeuner, 420 kcal. Annuler possible.');
 
-    fireEvent.press(screen.getByRole('button', { name: 'Annuler' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Annuler' }));
     expect(undo).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Ajouté au déjeuner, 420 kcal')).toBeNull();
 
-    act(() => showToast('Repas supprimé'));
-    act(() => jest.advanceTimersByTime(4000));
+    await act(() => showToast('Repas supprimé'));
+    await act(() => jest.advanceTimersByTime(4000));
     expect(screen.queryByText('Repas supprimé')).toBeNull();
   });
 });
