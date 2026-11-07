@@ -34,7 +34,9 @@ jobs:
 
   review:
     name: Dependency review
-    if: github.event_name == 'pull_request'
+    # GitHub only offers dependency review on public repositories or with
+    # Advanced Security, so the Bun audit stands alone while this one is private.
+    if: github.event_name == 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
