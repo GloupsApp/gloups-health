@@ -1,4 +1,4 @@
-import { BunHttpServer } from '@effect/platform-bun';
+import { BunCrypto, BunHttpServer } from '@effect/platform-bun';
 import { ConfigProvider, Effect, Layer, ManagedRuntime, Scope } from 'effect';
 import { HttpRouter, HttpServer } from 'effect/http';
 import { Agent } from './ai/agent';
@@ -12,7 +12,7 @@ import { accountsLayer } from './account/infrastructure/drizzle-accounts';
 import { profileStoreLayer } from './account/infrastructure/drizzle-profile-store';
 import { quotaLedgerLayer } from './account/infrastructure/drizzle-quota-ledger';
 import { subscriptionsLayer } from './account/infrastructure/drizzle-subscriptions';
-import { credentialsLayer } from './account/infrastructure/node-credentials';
+import { credentialsLayer } from './account/infrastructure/jose-credentials';
 import { accountFilesLayer } from './account/infrastructure/photo-account-files';
 import { photoStorageLayer } from './logging/infrastructure/analysis/disk-photo-storage';
 import { Catalog } from './catalog/application/catalog';
@@ -83,6 +83,9 @@ function servicesLayer(config: Effect.Success<ReturnType<typeof appConfig.parse>
   const foundations = Layer.mergeAll(
     agent === undefined ? openCodeAgentLayer(config.agent) : Layer.succeed(Agent, agent),
     Layer.effect(EventProducerScope, Effect.service(Scope.Scope)),
+    BunCrypto.layerDigest,
+    BunCrypto.layerMac,
+    BunCrypto.layerSecureRandom,
     photoStorageLayer(config.photoDirectory),
     catalogImagesLayer(config.catalog),
     offlineCatalogLayer(config.catalog.directory),

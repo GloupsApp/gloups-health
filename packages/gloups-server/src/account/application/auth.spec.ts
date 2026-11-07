@@ -54,11 +54,11 @@ const memory = Layer.merge(
   Layer.succeed(
     Credentials,
     Credentials.of({
-      hash: (secret) => `hash:${secret}`,
-      signAccessToken: (userId) => `access:${userId}`,
+      hash: (secret) => Effect.succeed(`hash:${secret}`),
+      signAccessToken: (userId) => Effect.succeed(`access:${userId}`),
       verifyAccessToken: (token) => Effect.succeed(token === 'good' ? 'user-1' : null),
-      newRefreshToken: () => 'refresh',
-      newRecoveryCode: () => 'ABCDEFGH',
+      newRefreshToken: Effect.succeed('refresh'),
+      newRecoveryCode: Effect.succeed('ABCDEFGH'),
     }),
   ),
 );
