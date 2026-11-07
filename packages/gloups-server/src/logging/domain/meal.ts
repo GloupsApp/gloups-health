@@ -14,6 +14,7 @@ import {
   safeParse,
 } from '@gloups/contracts';
 import { localHour, localMinuteOfDay } from '../../shared/domain/local-hour';
+import { atWallClock } from '../../shared/domain/wall-clock';
 
 /** Enough to see a habit without dragging the whole journal in. */
 export const FREQUENT_LOOKBACK = 120;
@@ -21,7 +22,7 @@ export const FREQUENT_LOOKBACK = 120;
 export const LEARN_FROM = 30;
 
 /** Where a named meal lands when nothing is known about this person's hours. */
-const DEFAULT_MINUTES: Record<string, number> = {
+const DEFAULT_MINUTES: Record<Exclude<MealType, 'snack'>, number> = {
   breakfast: 8 * 60 + 30,
   lunch: 12 * 60 + 30,
   dinner: 19 * 60 + 30,
@@ -302,18 +303,13 @@ export function toEstimation(meal: {
   };
 }
 
-function atMinutes(day: Date, minutes: number, timeZone: string): Date {
-  const { start } = dayWindow(dayKey(day, timeZone), timeZone);
-  return new Date(start.getTime() + minutes * 60_000);
-}
-
 function median(values: number[]): number {
   const sorted = values.slice().sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
 }
 
 export function dayStartOf(loggedAt: Date, timeZone: string): Date {
-  return atMinutes(loggedAt, 0, timeZone);
+  return dayWindow(dayKey(loggedAt, timeZone), timeZone).start;
 }
 
 /** The moment of the day on the person's own clock. */
@@ -331,7 +327,7 @@ export function clockAgrees(mealType: MealType, loggedAt: Date, timeZone: string
  * ever earlier: nothing gets moved into the future.
  */
 export function usualPlace(
-  mealType: MealType,
+  mealType: Exclude<MealType, 'snack'>,
   loggedAt: Date,
   before: readonly Date[],
   timeZone: string,
@@ -341,7 +337,7 @@ export function usualPlace(
       ? median(before.map((eatenAt) => localMinuteOfDay(eatenAt, timeZone)))
       : DEFAULT_MINUTES[mealType];
 
-  const placed = atMinutes(loggedAt, minutes, timeZone);
+  const placed = atWallClock(dayKey(loggedAt, timeZone), minutes, timeZone);
   return placed < loggedAt ? placed : loggedAt;
 }
 

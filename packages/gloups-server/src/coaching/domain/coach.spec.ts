@@ -61,6 +61,51 @@ describe('eatenAt', () => {
   it('never lands in the future', () => {
     expect(eatenAt(now, 'Europe/Paris', 0, '23:00')).toEqual(now);
   });
+
+  describe('around a clock change', () => {
+    const PARIS = 'Europe/Paris';
+
+    it('keeps yesterday when today lasted 23 hours', () => {
+      const justAfter = new Date('2026-03-29T22:30:00.000Z');
+
+      expect(eatenAt(justAfter, PARIS, 1, undefined).toISOString()).toBe('2026-03-29T10:00:00.000Z');
+    });
+
+    it('keeps yesterday when today lasted 25 hours', () => {
+      const lateOnTheDay = new Date('2026-10-25T22:30:00.000Z');
+
+      expect(eatenAt(lateOnTheDay, PARIS, 1, undefined).toISOString()).toBe('2026-10-24T10:00:00.000Z');
+    });
+
+    it('reads the time on her own clock on the day the clocks go forward', () => {
+      const evening = new Date('2026-03-29T18:00:00.000Z');
+
+      expect(eatenAt(evening, PARIS, 0, '12:30').toISOString()).toBe('2026-03-29T10:30:00.000Z');
+    });
+
+    it('reads the time on her own clock on the day the clocks go back', () => {
+      const evening = new Date('2026-10-25T18:00:00.000Z');
+
+      expect(eatenAt(evening, PARIS, 0, '12:30').toISOString()).toBe('2026-10-25T11:30:00.000Z');
+    });
+
+    it('counts back across a clock change without losing a day', () => {
+      const aWeekLater = new Date('2026-04-03T22:30:00.000Z');
+
+      expect(eatenAt(aWeekLater, PARIS, 6, undefined).toISOString()).toBe('2026-03-29T10:00:00.000Z');
+    });
+
+    it('counts back through a clock change that lands on midnight', () => {
+      const afterTheGap = new Date('2026-03-30T00:00:00.000Z');
+
+      expect(eatenAt(afterTheGap, 'America/Nuuk', 1, undefined).toISOString()).toBe('2026-03-28T14:00:00.000Z');
+    });
+
+    it('reads a zone written as an offset', () => {
+      expect(eatenAt(now, 'GMT+0', 0, '12:30').toISOString()).toBe('2026-09-10T12:30:00.000Z');
+      expect(eatenAt(now, '+02', 0, '12:30').toISOString()).toBe('2026-09-10T10:30:00.000Z');
+    });
+  });
 });
 
 describe('averageBy', () => {
