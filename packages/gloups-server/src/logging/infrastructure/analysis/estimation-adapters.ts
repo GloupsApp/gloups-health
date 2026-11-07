@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import { estimationSchema, safeParse } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Bytes, Effect, Layer } from 'effect';
+import { Digest } from 'effect/crypto';
 import { Agent } from '../../../ai/agent';
 import { Database } from '../../../db/database';
 import type { UserId } from '../../../shared/domain/user-id';
@@ -33,6 +33,8 @@ import {
   photoEstimationSchema,
 } from './schema';
 
+const utf8 = new TextEncoder();
+
 function upstream(cause: Error) {
   return new MealUpstream({ cause: asUpstream(cause) });
 }
@@ -47,34 +49,27 @@ function upstream(cause: Error) {
  * The hour is part of it because the same words at breakfast and at dinner
  * are not the same portion.
  */
-function textKey(text: string, hour: number, context: PersonalContext): string {
+function textKeyInput(text: string, hour: number, context: PersonalContext): Uint8Array {
   const normalised = text.trim().toLowerCase().replace(/\s+/g, ' ');
   // Everything personal that reaches the prompt reaches the key, or two people
   // with different kitchens would share one answer.
   const personal = `${context.habits}|${context.portions}|${context.corrections.join('|')}`;
-  return createHash('sha256').update(`${normalised}|${hour}|${personal}`).digest('hex');
+  return utf8.encode(`${normalised}|${hour}|${personal}`);
 }
 
-function photoKey(request: PhotoRequest): string {
-  return createHash('sha256')
-    .update(request.image)
-    .update(
-      JSON.stringify([
-        request.note ?? '',
-        request.depth?.distanceCm ?? null,
-        request.depth?.frameWidthCm ?? null,
-      ]),
-    )
-    .digest('hex');
+function photoKeyInput(request: PhotoRequest): Uint8Array {
+  const asked = [request.note ?? '', request.depth?.distanceCm ?? null, request.depth?.frameWidthCm ?? null];
+  return Bytes.concat([request.image, utf8.encode(JSON.stringify(asked))]);
 }
 
 export const estimationCacheLayer = Layer.effect(
   EstimationCache,
   Effect.gen(function* () {
     const db = yield* Database;
+    const digest = yield* Digest.Digest;
     return EstimationCache.of({
-      textKey,
-      photoKey,
+      textKey: (text, hour, context) => digest.digestHex(Digest.sha256, textKeyInput(text, hour, context)),
+      photoKey: (request) => digest.digestHex(Digest.sha256, photoKeyInput(request)),
       read: (key) => readCachedEstimation(db, key).pipe(Effect.orDie),
       write: (key, record) =>
         writeCachedEstimation(db, key, record.estimation, record.model).pipe(Effect.orDie),

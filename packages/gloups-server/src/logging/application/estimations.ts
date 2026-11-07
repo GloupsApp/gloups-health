@@ -44,8 +44,8 @@ export interface PhotoRequest {
 export class EstimationCache extends Context.Service<
   EstimationCache,
   {
-    textKey(text: string, hour: number, context: PersonalContext): string;
-    photoKey(request: PhotoRequest): string;
+    textKey(text: string, hour: number, context: PersonalContext): Effect.Effect<string>;
+    photoKey(request: PhotoRequest): Effect.Effect<string>;
     /** A hit is only a hit if it still parses. */
     read(key: string): Effect.Effect<EstimateRecord | null>;
     write(key: string, record: EstimateRecord): Effect.Effect<void>;

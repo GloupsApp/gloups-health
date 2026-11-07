@@ -40,7 +40,7 @@ describe('health', () => {
       const provider = ConfigProvider.fromEnvRecord({
         NODE_ENV: 'test',
         DATABASE_URL: `postgres://synthetic:synthetic@127.0.0.1:${database.port}/synthetic${query}`,
-        JWT_SECRET: 'synthetic-test-secret',
+        JWT_SECRET: 'synthetic-test-secret-of-at-least-32-bytes',
       });
       const started = await startApi(provider, { port: 0 }).then(
         async (server) => {
