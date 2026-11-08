@@ -4,11 +4,11 @@ jest.mock('expo-file-system/legacy', () => ({
 }));
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
-  multiGet: jest.fn(async () => [
-    ['gloups.catalog.version', '2026-09-10T18:07:22.651Z'],
-    ['gloups.catalog.products', '869803'],
-  ]),
-  multiRemove: jest.fn(async () => undefined),
+  getMany: jest.fn(async () => ({
+    'gloups.catalog.version': '2026-09-10T18:07:22.651Z',
+    'gloups.catalog.products': '869803',
+  })),
+  removeMany: jest.fn(async () => undefined),
 }));
 jest.mock('@/api/client', () => ({
   apiFetch: jest.fn(),

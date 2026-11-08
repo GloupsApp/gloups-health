@@ -88,8 +88,8 @@ function directory(): string {
 }
 
 export async function offlineState(): Promise<OfflineState> {
-  const [version, products] = await AsyncStorage.multiGet([VERSION_KEY, PRODUCTS_KEY]);
-  return { version: version[1], products: Number(products[1] ?? '0') };
+  const stored = await AsyncStorage.getMany([VERSION_KEY, PRODUCTS_KEY]);
+  return { version: stored[VERSION_KEY] ?? null, products: Number(stored[PRODUCTS_KEY] ?? '0') };
 }
 
 export async function fetchManifest(): Promise<OfflineManifest | null> {
@@ -142,10 +142,10 @@ export async function downloadCatalog(
       const target = `${directory()}${DATABASE}`;
       await FileSystem.deleteAsync(target, { idempotent: true });
       await FileSystem.moveAsync({ from: partial, to: target });
-      await AsyncStorage.multiSet([
-        [VERSION_KEY, manifest.version],
-        [PRODUCTS_KEY, String(manifest.products)],
-      ]);
+      await AsyncStorage.setMany({
+        [VERSION_KEY]: manifest.version,
+        [PRODUCTS_KEY]: String(manifest.products),
+      });
     })();
     await swapping;
     return true;
@@ -205,17 +205,17 @@ export async function applyDelta(manifest: OfflineManifest): Promise<boolean> {
     return false;
   }
 
-  await AsyncStorage.multiSet([
-    [VERSION_KEY, manifest.version],
-    [PRODUCTS_KEY, String(manifest.products)],
-  ]);
+  await AsyncStorage.setMany({
+    [VERSION_KEY]: manifest.version,
+    [PRODUCTS_KEY]: String(manifest.products),
+  });
   return true;
 }
 
 export async function removeCatalog(): Promise<void> {
   await close();
   await FileSystem.deleteAsync(`${directory()}${DATABASE}`, { idempotent: true });
-  await AsyncStorage.multiRemove([VERSION_KEY, PRODUCTS_KEY]);
+  await AsyncStorage.removeMany([VERSION_KEY, PRODUCTS_KEY]);
 }
 
 function open(): Promise<SQLite.SQLiteDatabase | null> {

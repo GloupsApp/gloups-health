@@ -22,9 +22,9 @@ export const RemindersOffer = memo(function RemindersOffer() {
 
   useEffect(() => {
     let alive = true;
-    AsyncStorage.multiGet([OFFERED_KEY, SETTING_KEY])
-      .then(([[, offered], [, setting]]) => {
-        if (alive && offered === null && setting === null) setOpen(true);
+    AsyncStorage.getMany([OFFERED_KEY, SETTING_KEY])
+      .then((stored) => {
+        if (alive && stored[OFFERED_KEY] == null && stored[SETTING_KEY] == null) setOpen(true);
       })
       .catch(() => undefined);
     return () => {

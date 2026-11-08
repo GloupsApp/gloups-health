@@ -6,7 +6,7 @@ jest.mock('@/api/client', () => ({ apiFetch: jest.fn(async () => ({})) }));
 
 describe('health consent', () => {
   beforeEach(async () => {
-    await AsyncStorage.multiRemove(['gloups.consent.health']);
+    await AsyncStorage.removeMany(['gloups.consent.health']);
     (apiFetch as jest.Mock).mockClear();
   });
 
