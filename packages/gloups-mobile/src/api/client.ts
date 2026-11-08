@@ -1,84 +1,52 @@
 import Constants from 'expo-constants';
 import { trackHttp } from '@/telemetry';
-import { getOrCreateInstallationId, readAccessToken, readTokens, writeTokens } from './session';
+import { forgetSession, readSession } from './session';
 
-const BASE_URL =
+export const BASE_URL =
   (Constants.expoConfig?.extra?.apiUrl as string | undefined) ?? 'http://localhost:3000';
 
-/** Signs in or rotates; a request that reached nobody says so the way apiFetch does. */
-async function authenticate(path: string, body: unknown): Promise<string | null> {
-  let response: Response;
-  try {
-    response = await fetch(`${BASE_URL}${path}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new Error('network_error');
+let onSignedOut: (() => void) | null = null;
+let told = false;
+
+/** Who to tell, once, when the phone finds itself signed out: the root layout. */
+export function whenSignedOut(listener: () => void): () => void {
+  onSignedOut = listener;
+  return () => {
+    if (onSignedOut === listener) onSignedOut = null;
+  };
+}
+
+/** A new session: the next sign-out is news again. */
+export function signedIn(): void {
+  told = false;
+}
+
+function signedOut(): Error {
+  if (!told) {
+    told = true;
+    onSignedOut?.();
   }
-  if (!response.ok) return null;
-
-  const tokens = (await response.json()) as { accessToken: string; refreshToken: string };
-  await writeTokens(tokens.accessToken, tokens.refreshToken);
-  return tokens.accessToken;
-}
-
-async function signInAnonymously(): Promise<string> {
-  const token = await authenticate('/auth/anonymous', { installationId: await getOrCreateInstallationId() });
-  if (token === null) throw new Error('sign_in_failed');
-  return token;
-}
-
-async function refreshSession(refreshToken: string): Promise<string> {
-  return (await authenticate('/auth/refresh', { refreshToken })) ?? signInAnonymously();
+  return new Error('signed_out');
 }
 
 /**
- * Takes over the account a recovery code names, on this installation. False
- * when the server refuses the code; throws network_error when it was not reached.
- */
-export async function recoverAccount(code: string): Promise<boolean> {
-  return (await authenticate('/auth/recover', { code, installationId: await getOrCreateInstallationId() })) !== null;
-}
-
-let sessionInFlight: Promise<string> | null = null;
-let renewalInFlight: Promise<string> | null = null;
-
-/**
- * A refresh token is single use, and the app fires half a dozen requests at
- * once on launch. Without this, an expired access token sends them all into
- * their own rotation: the first wins and the rest find their token revoked.
- */
-export async function renewSession(): Promise<string> {
-  if (renewalInFlight !== null) return renewalInFlight;
-
-  renewalInFlight = (async () => {
-    const { refresh } = await readTokens();
-    return refresh ? refreshSession(refresh) : signInAnonymously();
-  })();
-
-  try {
-    return await renewalInFlight;
-  } finally {
-    renewalInFlight = null;
-  }
-}
-
-/**
- * Shared across concurrent callers: the day screen, the profile and the offline
- * queue all ask for a session at the same moment on launch.
+ * The session token, or signed_out when there is none. Nothing signs in on its
+ * own any more: the person does, from the welcome screen.
  */
 export async function ensureSession(): Promise<string> {
-  if (sessionInFlight !== null) return sessionInFlight;
+  const session = await readSession();
+  if (session === null) throw signedOut();
+  return session.token;
+}
 
-  sessionInFlight = (async () => (await readAccessToken()) ?? renewSession())();
-
-  try {
-    return await sessionInFlight;
-  } finally {
-    sessionInFlight = null;
-  }
+/**
+ * The server refused this token. A session lasts weeks and moves forward while
+ * it is used, so a refusal means it ended: signed out elsewhere, or the account
+ * erased. Unless another sign-in replaced it meanwhile, this phone is signed out.
+ */
+export async function sessionRefused(token: string): Promise<Error> {
+  if ((await readSession())?.token === token) await forgetSession();
+  return signedOut();
 }
 
 export function streamPath(path: string): string {
@@ -121,15 +89,9 @@ export async function apiText(path: string, init: RequestInit = {}): Promise<str
     }
   };
 
-  let response = await call(token);
+  const response = await call(token);
 
-  if (response.status === 401) {
-    // An access token lives fifteen minutes and is kept until it is refused,
-    // so this is the ordinary path, not the exceptional one. A token another
-    // request already renewed is used as is: rotating again spends it.
-    const current = await readAccessToken();
-    response = await call(current !== null && current !== token ? current : await renewSession());
-  }
+  if (response.status === 401) throw await sessionRefused(token);
 
   if (!response.ok) throw new Error(`api_error_${response.status}`);
 
@@ -144,12 +106,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   return (text.length === 0 ? undefined : JSON.parse(text)) as T;
 }
 
-/** Who the server knows this phone as: the subject of the access token. */
+/** Who the server knows this phone as. */
 export async function currentUserId(): Promise<string> {
-  const payload = (await ensureSession()).split('.')[1] ?? '';
-  const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-  const claims = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as { sub: string };
-  return claims.sub;
+  const session = await readSession();
+  if (session === null) throw signedOut();
+  return session.userId;
 }
 
 /**

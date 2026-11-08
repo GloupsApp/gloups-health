@@ -8,6 +8,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { useTheme } from '@/theme/useTheme';
 import { ToastHost } from '@/components/Toast';
+import { whenSignedOut } from '@/api/client';
+import { resetStores } from '@/api/forget';
 import { initPurchases } from '@/billing/purchases';
 import { startCrashReporting } from '@/telemetry/crash-reporting';
 import { useTelemetry } from '@/telemetry/use-telemetry';
@@ -44,6 +46,17 @@ export default function RootLayout() {
   useEffect(() => {
     void initPurchases();
   }, []);
+
+  // No session, or one the server ended: back to the welcome screen, with
+  // nothing of the last account left in memory.
+  useEffect(
+    () =>
+      whenSignedOut(() => {
+        resetStores();
+        router.replace('/welcome');
+      }),
+    [],
+  );
 
   // A tapped reminder opens where it points, whether it woke the app or found it running.
   useEffect(() => {
@@ -109,6 +122,7 @@ export default function RootLayout() {
         <Stack.Screen name="weight" options={DETAIL_SHEET} />
         <Stack.Screen name="onboarding/index" options={{ animation: 'fade' }} />
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+        <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
       </Stack>
       <ToastHost />
     </SafeAreaProvider>

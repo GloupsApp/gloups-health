@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { signOutOfServer } from './auth';
 import { apiFetch } from './client';
+import { forgetGoogleAccount } from './native-sign-in';
 import { forgetSession } from './session';
+import { purchasesChangeHands } from '@/billing/purchases';
 import { forgetAllMealsInHealth } from '@/health/sync';
 import { clearWidget } from '@/lib/widget';
 import { clearReminders } from '@/notify/reminders';
-import { clear as clearQueue } from '@/queue/pending';
+import { clear as clearQueue, pending } from '@/queue/pending';
 import { asyncStorageQueue, removePhotos } from '@/queue/store';
 import { useAnalysisStore } from '@/store/analysis';
 import { useBatchStore } from '@/store/batch';
@@ -64,6 +67,29 @@ export function resetStores(): void {
   for (const store of STORES) store.setState(store.getInitialState() as never, true);
 }
 
+/** Meals logged offline that the server has not seen yet, which signing out would lose. */
+export function unsentMeals(): Promise<number> {
+  return pending(asyncStorageQueue);
+}
+
+/**
+ * Signs this phone out. The account keeps everything; this phone keeps nothing
+ * of it, so whoever signs in next starts clean. Meals already written to Health
+ * stay there: they are the person's own, and signing out is not erasing.
+ */
+export async function signOut(): Promise<void> {
+  await signOutOfServer();
+  purchasesChangeHands();
+  await forgetGoogleAccount();
+  await clearQueue(asyncStorageQueue).catch(() => undefined);
+  await removePhotos().catch(() => undefined);
+  await clearReminders().catch(() => undefined);
+  clearWidget();
+  await AsyncStorage.clear();
+  resetStores();
+  router.replace('/welcome');
+}
+
 /**
  * Erases the account server side, then everything this phone kept. Throws a
  * ForgetError, and keeps everything, when the server could not be told: a
@@ -82,6 +108,8 @@ export async function forgetEverything(): Promise<void> {
   await removePhotos().catch(() => undefined);
   await clearReminders().catch(() => undefined);
   clearWidget();
+  purchasesChangeHands();
+  await forgetGoogleAccount();
   await forgetSession();
   await AsyncStorage.clear();
   resetStores();

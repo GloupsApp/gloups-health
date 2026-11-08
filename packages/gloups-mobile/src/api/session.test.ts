@@ -1,41 +1,51 @@
-const store: Record<string, string> = {};
-
-jest.mock('expo-secure-store', () => ({
-  getItemAsync: jest.fn(async (key: string) => store[key] ?? null),
-  setItemAsync: jest.fn(async (key: string, value: string) => {
-    store[key] = value;
-  }),
-}));
-
 import * as SecureStore from 'expo-secure-store';
-import { getOrCreateInstallationId, readAccessToken, readTokens, writeTokens } from './session';
 
-describe('getOrCreateInstallationId', () => {
-  it('creates an identifier once and reuses it', async () => {
-    const first = await getOrCreateInstallationId();
-    const second = await getOrCreateInstallationId();
-
-    expect(first).toHaveLength(32);
-    expect(second).toBe(first);
+/** Each test reads the keychain afresh, as a cold start does. */
+function freshSession(): typeof import('./session') {
+  let module: typeof import('./session') | undefined;
+  jest.isolateModules(() => {
+    module = require('./session') as typeof import('./session');
   });
-});
+  if (module === undefined) throw new Error('session module did not load');
+  return module;
+}
 
-describe('tokens', () => {
-  it('reads back what it wrote', async () => {
-    await writeTokens('access-1', 'refresh-1');
-    await expect(readTokens()).resolves.toEqual({ access: 'access-1', refresh: 'refresh-1' });
+describe('the session kept on the phone', () => {
+  beforeEach(async () => {
+    for (const key of ['gloups.session', 'gloups.installationId', 'gloups.accessToken', 'gloups.refreshToken']) {
+      await SecureStore.deleteItemAsync(key);
+    }
   });
-});
 
-describe('the access token', () => {
-  it('is served from memory once known, without a keychain read per request', async () => {
-    await writeTokens('access-2', 'refresh-2');
-    const reads = (SecureStore.getItemAsync as jest.Mock).mock.calls.length;
+  it('finds no session on a phone that never signed in', async () => {
+    await expect(freshSession().readSession()).resolves.toBeNull();
+  });
 
-    await readAccessToken();
-    await readAccessToken();
+  it('keeps the token, the account and the address across launches', async () => {
+    await freshSession().writeSession({ token: 'signed.token', userId: 'user-1', email: 'ada@example.test' });
 
-    expect(await readAccessToken()).toBe('access-2');
-    expect((SecureStore.getItemAsync as jest.Mock).mock.calls.length).toBe(reads);
+    await expect(freshSession().readSession()).resolves.toEqual({
+      token: 'signed.token',
+      userId: 'user-1',
+      email: 'ada@example.test',
+    });
+  });
+
+  it('forgets the session, and whatever the anonymous sign-in left behind', async () => {
+    await SecureStore.setItemAsync('gloups.refreshToken', 'old-refresh');
+    const session = freshSession();
+    await session.writeSession({ token: 'signed.token', userId: 'user-1', email: '' });
+
+    await session.forgetSession();
+
+    await expect(session.readSession()).resolves.toBeNull();
+    await expect(freshSession().readSession()).resolves.toBeNull();
+    await expect(SecureStore.getItemAsync('gloups.refreshToken')).resolves.toBeNull();
+  });
+
+  it('reads a damaged entry as no session rather than failing', async () => {
+    await SecureStore.setItemAsync('gloups.session', '{not json');
+
+    await expect(freshSession().readSession()).resolves.toBeNull();
   });
 });

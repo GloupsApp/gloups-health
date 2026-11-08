@@ -1,8 +1,6 @@
 jest.mock('./session', () => ({
-  getOrCreateInstallationId: jest.fn(async () => 'install-1'),
-  readAccessToken: jest.fn(async () => 'token-1'),
-  readTokens: jest.fn(async () => ({ access: 'token-1', refresh: null })),
-  writeTokens: jest.fn(async () => undefined),
+  readSession: jest.fn(async () => ({ token: 'token-1', userId: 'user-1', email: '' })),
+  forgetSession: jest.fn(async () => undefined),
 }));
 
 import { apiFetch } from './client';

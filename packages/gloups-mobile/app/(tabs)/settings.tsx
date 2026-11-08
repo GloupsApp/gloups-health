@@ -9,8 +9,9 @@ import { Button } from '@/components/Button';
 import { CoachButton } from '@/components/CoachButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { quotaLabel, useMeStore } from '@/store/me';
-import { ForgetError, forgetEverything } from '@/api/forget';
-import { apiFetch, apiText } from '@/api/client';
+import { ForgetError, forgetEverything, signOut, unsentMeals } from '@/api/forget';
+import { apiText } from '@/api/client';
+import { readSession } from '@/api/session';
 import { todayKey } from '@/store/day';
 import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL } from '@/lib/links';
 import { getPurchasesBridge } from '@/billing/purchases';
@@ -37,12 +38,13 @@ export default function SettingsScreen() {
   const tier = useMeStore((state) => state.tier);
   const analyses = useMeStore((state) => state.analyses);
   const [reminders, setOn] = useState(false);
-  const [busy, setBusy] = useState<'export' | 'code' | 'restore' | null>(null);
-  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'export' | 'sign-out' | 'restore' | null>(null);
+  const [email, setEmail] = useState('');
 
   useEffect(() => {
     void useMeStore.getState().load();
     void remindersOn().then(setOn);
+    void readSession().then((session) => setEmail(session?.email ?? ''));
   }, []);
 
   const toggleReminders = async (next: boolean) => {
@@ -85,26 +87,30 @@ export default function SettingsScreen() {
     }
   };
 
-  const createCode = async () => {
-    setBusy('code');
-    try {
-      setRecoveryCode((await apiFetch<{ code: string }>('/me/recovery-code', { method: 'POST' })).code);
-    } catch {
-      Alert.alert('Code impossible', "Le code n'a pas pu être créé. Réessaie dans un instant.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const askCode = () =>
+  // Signing out keeps the journal on the account. Only meals still waiting
+  // for the network would be lost, so the question names them.
+  const leave = async () => {
+    const unsent = await unsentMeals().catch(() => 0);
     Alert.alert(
-      'Créer un code de récupération\u202f?',
-      "Il permet de retrouver ton journal sur un nouveau téléphone. Un nouveau code remplace l'ancien.",
+      'Te déconnecter ?',
+      unsent === 0
+        ? 'Ton journal reste sur ton compte. Reconnecte-toi pour le retrouver, ici ou sur un autre téléphone.'
+        : unsent === 1
+          ? 'Un repas noté sans réseau n’est pas encore envoyé : il sera perdu.'
+          : `${unsent} repas notés sans réseau ne sont pas encore envoyés : ils seront perdus.`,
       [
         { text: 'Annuler', style: 'cancel' },
-        { text: 'Créer', onPress: () => void createCode() },
+        {
+          text: 'Me déconnecter',
+          style: 'destructive',
+          onPress: () => {
+            setBusy('sign-out');
+            void signOut().finally(() => setBusy(null));
+          },
+        },
       ],
     );
+  };
 
   const restore = async () => {
     const purchases = getPurchasesBridge();
@@ -227,29 +233,19 @@ export default function SettingsScreen() {
         <Row
           icon="key"
           tint={theme.color.inkSecondary}
-          label="Code de récupération"
-          hint="Pour retrouver ton journal sur un nouveau téléphone"
+          label="Me déconnecter"
+          detail={email === '' ? undefined : email}
+          hint="Ton journal reste sur ton compte"
           disabled={busy !== null}
-          busy={busy === 'code'}
-          last={recoveryCode === null}
-          onPress={askCode}
+          busy={busy === 'sign-out'}
+          last
+          onPress={() => void leave()}
         >
-          {busy === 'code' ? <ActivityIndicator color={theme.color.inkTertiary} /> : chevron}
+          {busy === 'sign-out' ? <ActivityIndicator color={theme.color.inkTertiary} /> : chevron}
         </Row>
-        {recoveryCode !== null && (
-          <View style={{ paddingVertical: theme.space.md, paddingLeft: 58, paddingRight: theme.space.lg, gap: theme.space.sm }}>
-            <Text selectable style={{ ...theme.font.rounded, fontSize: 24, letterSpacing: 1, color: theme.color.ink }}>
-              {recoveryCode}
-            </Text>
-            <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-              Garde-le bien. Un nouveau code remplace l&apos;ancien.
-            </Text>
-            <Button label="Copier ou partager" variant="secondary" size="compact" onPress={() => void Share.share({ message: recoveryCode })} style={{ alignSelf: 'flex-start' }} />
-          </View>
-        )}
       </View>
       <Text style={[theme.text.caption, { marginTop: 6, paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-        Tes données sont stockées en France. Aucun compte, aucun email, rien de vendu.
+        Tes données sont stockées en France. Ton adresse ne sert qu’à te connecter, et rien n’est vendu.
       </Text>
 
       {/* The button that makes the line above credible. */}

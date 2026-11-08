@@ -3,12 +3,11 @@ import { DishArt } from '@/components/DishArt';
 import { GloupMark } from '@/components/GloupMark';
 import { Glass } from '@/components/Glass';
 import { Tap } from '@/components/Tap';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
-import { recoverAccount } from '@/api/client';
-import { resetStores } from '@/api/forget';
+import { readSession } from '@/api/session';
 
 const SAMPLE = [
   { name: 'Riz basmati', kcal: 240, tint: 'carb' },
@@ -81,7 +80,7 @@ export default function WelcomeScreen() {
       </ScrollView>
 
       <View style={{ gap: theme.space.xs, paddingHorizontal: 20, paddingBottom: insets.bottom + theme.space.md }}>
-        <Tap haptic onPress={() => router.replace('/consent')} accessibilityLabel="Commencer">
+        <Tap haptic onPress={() => void start()} accessibilityLabel="Commencer">
           <Glass
             interactive
             tint={theme.color.primaryFill}
@@ -92,40 +91,20 @@ export default function WelcomeScreen() {
             </Text>
           </Glass>
         </Tap>
-        <Button label="J'ai déjà un compte" variant="ghost" onPress={askRecoveryCode} />
+        <Button
+          label="J'ai déjà un compte"
+          variant="ghost"
+          onPress={() => router.replace({ pathname: '/sign-in', params: { mode: 'sign-in' } })}
+        />
         <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-          Ni compte, ni email. Ton premier repas est noté en quinze secondes.
+          Avec Apple, Google ou ton adresse. Ton premier repas est noté en quinze secondes.
         </Text>
       </View>
     </View>
   );
 }
 
-/** The code from Réglages on the old phone brings the whole journal to this one. */
-function askRecoveryCode() {
-  Alert.prompt(
-    'Retrouver ton journal',
-    'Entre le code de récupération affiché dans Réglages sur ton ancien téléphone.',
-    [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Retrouver',
-        onPress: async (code?: string) => {
-          try {
-            if (await recoverAccount((code ?? '').trim())) {
-              resetStores();
-              router.replace('/(tabs)');
-              return;
-            }
-            Alert.alert('Ce code ne marche pas', 'Vérifie-le, ou crée un nouveau code sur ton ancien téléphone.');
-          } catch {
-            Alert.alert('Pas de réseau', 'Rien n\'a changé. Réessaie quand tu es connecté.');
-          }
-        },
-      },
-    ],
-    'plain-text',
-    '',
-    'default',
-  );
+/** Someone already signed in, who stepped back from consent, goes straight back to it. */
+async function start() {
+  router.replace((await readSession()) === null ? '/sign-in' : '/consent');
 }

@@ -68,15 +68,21 @@ describe('sign-in', () => {
         .expect(401);
 
       expect(wrong.body).toEqual(unknown.body);
+      // The app reads these codes to say what went wrong.
+      expect(wrong.body.code).toBe('INVALID_EMAIL_OR_PASSWORD');
     });
 
     it('refuses a second account on one address', async () => {
       await signUp('test-auth-twice').expect(200);
-      await signUp('test-auth-twice').expect(422);
+      const again = await signUp('test-auth-twice').expect(422);
+
+      expect(again.body.code).toMatch(/^USER_ALREADY_EXISTS/);
     });
 
     it('refuses a password too short to resist guessing', async () => {
-      await signUp('test-auth-short', { password: 'a'.repeat(PASSWORD_MIN_LENGTH - 1) }).expect(400);
+      const short = await signUp('test-auth-short', { password: 'a'.repeat(PASSWORD_MIN_LENGTH - 1) }).expect(400);
+
+      expect(short.body.code).toBe('PASSWORD_TOO_SHORT');
       expect(await userOf('test-auth-short')).toBeUndefined();
     });
   });

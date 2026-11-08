@@ -65,6 +65,13 @@
         }
       ],
       "expo-sqlite",
+      "expo-apple-authentication",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.846609323426-vhgh0e5fp7fdjful6a4liuubgv3d8l5r"
+        }
+      ],
       "./plugins/without-push-entitlement",
       "./plugins/with-crash-reporting",
       "@react-native-community/datetimepicker",
@@ -73,6 +80,8 @@
     ],
     "extra": {
       "apiUrl": "https://api.gloups.app",
+      "googleWebClientId": "846609323426-6t4kge58fqdkoa4ec1lgl3434f7epq00.apps.googleusercontent.com",
+      "googleIosClientId": "846609323426-vhgh0e5fp7fdjful6a4liuubgv3d8l5r.apps.googleusercontent.com",
       "revenueCatKey": "appl_RIzYQVarjfBUNuYXfpJwKMODMbB",
       "eas": {
         "projectId": "3cbdf5b7-46f6-4c69-986f-954881b80635"
