@@ -20,6 +20,15 @@
     "internal": {
       "extends": "production",
       "distribution": "internal"
+    },
+    "ci": {
+      "bun": "1.4.4",
+      "node": "26.12.1",
+      "distribution": "internal",
+      "environment": "production",
+      "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" },
+      "ios": { "simulator": true },
+      "android": { "buildType": "apk" }
     }
   },
   "submit": {
