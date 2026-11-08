@@ -4,7 +4,7 @@ name: Native check
 # and the Android release dependencies on Linux. Custom jobs are not Expo
 # Build builds, so this uses no build quota. It catches a pod or Maven
 # artifact that does not exist, a version conflict, or a broken config
-# plugin, but not a compile or link error; native-builds.yml covers those.
+# plugin, but not a compile or link error; the manual release build does.
 on:
   pull_request:
     branches: [main]
