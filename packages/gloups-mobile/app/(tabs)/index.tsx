@@ -499,9 +499,9 @@ export default function TodayScreen() {
   }, [emptyDay, dinnerPlanned, shopping]);
 
   useEffect(() => {
-    // No profile means the person never finished onboarding, and every number
-    // on this screen would be a default rather than theirs.
-    if (meStatus === 'ready' && profile === null) router.replace('/welcome');
+    // No profile means the person signed in but never finished onboarding, and
+    // every number on this screen would be a default rather than theirs.
+    if (meStatus === 'ready' && profile === null) router.replace('/consent');
   }, [meStatus, profile]);
 
   // The server's record decides, so a journal recovered on a new phone isn't asked

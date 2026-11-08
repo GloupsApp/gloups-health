@@ -7,6 +7,7 @@ import { request } from './http';
 import type { Estimation } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
+import { signInAs } from './sign-in';
 
 const salad: Estimation = {
   title: 'Salade grecque',
@@ -64,7 +65,7 @@ describe('favorites', () => {
     app = await startTestApi(claude);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-favorites-1' });
+    const signIn = await signInAs(app.url, 'test-favorites-1');
     accessToken = signIn.body.accessToken;
 
     const created = await request(app.url)
@@ -77,7 +78,7 @@ describe('favorites', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-favorites-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-favorites-%')));
       await Effect.runPromise(db.delete(tables.analysisCache));
     });
   });
@@ -101,7 +102,7 @@ describe('favorites', () => {
   });
 
   it('keeps a favourite when the meal it came from is deleted', async () => {
-    const other = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-favorites-2' });
+    const other = await signInAs(app.url, 'test-favorites-2');
     const theirAuth = { Authorization: `Bearer ${other.body.accessToken}` };
 
     const meal = await request(app.url)
@@ -168,7 +169,7 @@ describe('favorites', () => {
   });
 
   it('unpins, and refuses to unpin what belongs to someone else', async () => {
-    const other = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-favorites-3' });
+    const other = await signInAs(app.url, 'test-favorites-3');
 
     const favorites = await request(app.url).get('/favorites').set(auth());
     const target = favorites.body[0].id;

@@ -53,7 +53,8 @@ jobs:
           {
             echo "API_IMAGE=gloups-api:ci"
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
-            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "BETTER_AUTH_URL=http://127.0.0.1:4345"
           } > .env
           docker compose -f docker-compose.yml --env-file .env up -d --wait --wait-timeout 120
 

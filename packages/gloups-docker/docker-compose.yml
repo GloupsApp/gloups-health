@@ -36,7 +36,10 @@ services:
       - "127.0.0.1:${METRICS_PORT:-9464}:9464"
     environment:
       DATABASE_URL: postgresql://gloups:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/gloups
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?Set BETTER_AUTH_URL to where the app reaches the API}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      APPLE_AUDIENCES: ${APPLE_AUDIENCES:-}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
       REVENUECAT_WEBHOOK_SECRET: ${REVENUECAT_WEBHOOK_SECRET:-}
       # With no endpoint, nothing is sent.

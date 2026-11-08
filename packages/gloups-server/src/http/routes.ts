@@ -1,9 +1,9 @@
 import { Effect, Layer } from 'effect';
 import { HttpRouter, HttpServerError, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
-import { authRoutes } from '../account/http/auth.routes';
 import { billingRoutes, signedWebhookLayer } from '../account/http/billing.routes';
 import { profileRoutes } from '../account/http/profile.routes';
+import { signInRoutes } from '../account/http/sign-in.routes';
 import { catalogRoutes } from '../catalog/http/catalog.routes';
 import { coachRoutes } from '../coaching/http/coach.routes';
 import type { BillingConfig } from '../config';
@@ -23,10 +23,10 @@ import { progressRoutes } from '../progress/http/progress.routes';
 import { GloupsApi } from './api';
 import { healthzRoute } from './healthz';
 import { middlewareLayer } from './middleware';
+import { RateLimiter } from './rate-limit';
 
 const groups = Layer.mergeAll(
   analysisRoutes,
-  authRoutes,
   batchRoutes,
   billingRoutes,
   catalogRoutes,
@@ -46,9 +46,12 @@ const groups = Layer.mergeAll(
 );
 
 export function apiRoutes(billing: BillingConfig, throttleRequests: boolean) {
-  const middleware = Layer.merge(middlewareLayer(throttleRequests), signedWebhookLayer(billing));
+  // One limiter for every route, or none when requests are not counted.
+  const limiter = throttleRequests ? new RateLimiter() : undefined;
+  const middleware = Layer.merge(middlewareLayer(limiter), signedWebhookLayer(billing));
   return Layer.mergeAll(
     HttpApiBuilder.layer(GloupsApi).pipe(Layer.provide(groups), Layer.provide(middleware)),
+    signInRoutes(limiter),
     healthzRoute,
     HttpRouter.middleware(
       (handle) =>

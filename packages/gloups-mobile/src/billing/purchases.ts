@@ -63,12 +63,21 @@ export function initPurchases(): Promise<boolean> {
   return configuring;
 }
 
+/**
+ * Another account on this phone: the next initPurchases names it to RevenueCat,
+ * or a purchase would unlock the account that signed out.
+ */
+export function purchasesChangeHands(): void {
+  configuring = null;
+}
+
 interface NativePackage {
   product: { priceString: string };
 }
 
 interface NativePurchases {
   configure: (options: { apiKey: string; appUserID: string }) => void;
+  logIn: (appUserID: string) => Promise<unknown>;
   getOfferings: () => Promise<{ current?: { monthly?: NativePackage | null } | null }>;
   purchasePackage: (pkg: NativePackage) => Promise<unknown>;
   restorePurchases: () => Promise<unknown>;
@@ -81,9 +90,16 @@ function loadNativeBridge(): PurchasesBridge | null {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const Purchases = (require('react-native-purchases') as { default: NativePurchases }).default;
 
+    let configured = false;
     bridge = {
+      // RevenueCat is configured once per launch; a later account logs in to it.
       configure: async (key, appUserId) => {
+        if (configured) {
+          await Purchases.logIn(appUserId);
+          return;
+        }
         Purchases.configure({ apiKey: key, appUserID: appUserId });
+        configured = true;
       },
       purchaseMonthly: async () => {
         if (!(await initPurchases())) return { status: 'unavailable' };

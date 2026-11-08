@@ -20,7 +20,10 @@ export async function startTestApi(
     NODE_ENV: 'test',
     ...overrides,
     DATABASE_URL: databaseUrl,
-    JWT_SECRET: 'synthetic-test-secret-of-at-least-32-bytes',
+    BETTER_AUTH_SECRET: 'synthetic-test-secret-of-at-least-32-bytes',
+    BETTER_AUTH_URL: 'http://localhost:3000',
+    GOOGLE_CLIENT_IDS: 'synthetic-google-client.apps.googleusercontent.com',
+    APPLE_AUDIENCES: 'app.gloups.synthetic',
     GLOUPS_PHOTO_DIR: join(dir, 'photos'),
     GLOUPS_CATALOG_DIR: join(dir, 'catalog'),
   };

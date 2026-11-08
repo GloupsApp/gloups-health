@@ -6,6 +6,7 @@ import * as tables from '../src/db/schema';
 import { request } from './http';
 import type { Database } from '../src/db/database';
 import { dayKey } from '@gloups/contracts';
+import { signInAs } from './sign-in';
 
 describe('profile and billing', () => {
   let app: TestApi;
@@ -48,14 +49,14 @@ describe('profile and billing', () => {
     app = await startTestApi();
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-profile-1' });
+    const signIn = await signInAs(app.url, 'test-profile-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
   });
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-profile-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-profile-%')));
     });
   });
 
@@ -130,7 +131,7 @@ describe('profile and billing', () => {
   });
 
   it('reads a typed weight as a reading and an unchanged one as none', async () => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-profile-weight' });
+    const signIn = await signInAs(app.url, 'test-profile-weight');
     const headers = { Authorization: `Bearer ${signIn.body.accessToken}` };
     const readings = () =>
       Effect.runPromise(db.query.weightEntry.findMany({ where: { userId: signIn.body.userId }, orderBy: { measuredAt: 'asc' } }));
@@ -144,7 +145,7 @@ describe('profile and billing', () => {
   });
 
   it('counts the fortnight review in the profile, as the day screen does', async () => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-profile-adjust' });
+    const signIn = await signInAs(app.url, 'test-profile-adjust');
     const headers = { Authorization: `Bearer ${signIn.body.accessToken}` };
     const before = await request(app.url).put('/profile').set(headers).send(onboarding).expect(200);
     expect(before.body.adjustKcal).toBe(0);

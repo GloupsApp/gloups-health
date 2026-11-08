@@ -8,6 +8,7 @@ import { request } from './http';
 import { dayKey, type Estimation } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
+import { signInAs, emailFor } from './sign-in';
 
 const cafeAuLait: Estimation = {
   title: 'Café au lait',
@@ -82,14 +83,14 @@ describe('coach', () => {
     app = await startTestApi(claude);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-coach-1' });
+    const signIn = await signInAs(app.url, 'test-coach-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
   });
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-coach-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-coach-%')));
       await Effect.runPromise(db.delete(tables.analysisCache));
     });
   });
@@ -118,7 +119,7 @@ describe('coach', () => {
   });
 
   it('keeps the coach turn when the client disconnects before the first event', async () => {
-    const fresh = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-coach-abort' });
+    const fresh = await signInAs(app.url, 'test-coach-abort');
     const authorization = `Bearer ${fresh.body.accessToken}`;
     const controller = new AbortController();
     const started = Deferred.makeUnsafe<void>();
@@ -176,7 +177,7 @@ describe('coach', () => {
   });
 
   it('keeps the thread short enough that the day stays in the prompt', async () => {
-    const fresh = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-coach-window' });
+    const fresh = await signInAs(app.url, 'test-coach-window');
     const theirAuth = { Authorization: `Bearer ${fresh.body.accessToken}` };
 
     claude.reply = 'x'.repeat(2600);
@@ -194,9 +195,9 @@ describe('coach', () => {
   });
 
   it('shows the end of a long conversation, not its beginning', async () => {
-    const fresh = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-coach-long' });
+    const fresh = await signInAs(app.url, 'test-coach-long');
     const userRow = await Effect.runPromise(
-      Effect.map(db.query.user.findFirst({ where: { installationId: 'test-coach-long' } }), requireRow),
+      Effect.map(db.query.user.findFirst({ where: { email: emailFor('test-coach-long') } }), requireRow),
     );
 
     const start = new Date('2026-08-01T08:00:00.000Z');
@@ -330,7 +331,7 @@ describe('coach', () => {
     const theirAsk = (text: string) => request(app.url).post('/coach/messages').set(theirs).send({ text });
 
     beforeAll(async () => {
-      const fresh = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-coach-journal' });
+      const fresh = await signInAs(app.url, 'test-coach-journal');
       theirs = { Authorization: `Bearer ${fresh.body.accessToken}` };
       theirId = fresh.body.userId;
     });
@@ -477,10 +478,7 @@ describe('coach', () => {
   });
 
   it('keeps a thread in the order it was said, even within one millisecond', async () => {
-    const fresh = await request(app.url)
-      .post('/auth/anonymous')
-      .send({ installationId: 'test-coach-same-instant' })
-      .expect(201);
+    const fresh = await signInAs(app.url, 'test-coach-same-instant');
     const at = new Date('2026-11-05T12:00:00.000Z');
     const said = Array.from({ length: 40 }, (_, index) => ({
       userId: fresh.body.userId as string,

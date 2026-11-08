@@ -7,6 +7,7 @@ import { request } from './http';
 import { dayKey, type PlannedMeal, type WeekMeal } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
+import { signInAs } from './sign-in';
 
 const meal = (slot: number, title: string, totalKcal: number, ingredient: string): WeekMeal => ({
   slot,
@@ -46,7 +47,7 @@ describe('week', () => {
     app = await startTestApi(claude);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-week-1' });
+    const signIn = await signInAs(app.url, 'test-week-1');
     accessToken = signIn.body.accessToken;
     await request(app.url)
       .put('/profile')
@@ -57,7 +58,7 @@ describe('week', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-week-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-week-%')));
     });
   });
 

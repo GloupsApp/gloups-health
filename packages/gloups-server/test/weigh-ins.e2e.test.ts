@@ -7,6 +7,7 @@ import * as tables from '../src/db/schema';
 import { request } from './http';
 import { weightHistorySchema, parse } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
+import { signInAs } from './sign-in';
 
 describe('weigh-ins', () => {
   let app: TestApi;
@@ -19,8 +20,8 @@ describe('weigh-ins', () => {
   const synced = hoursAgo(28);
   const older = hoursAgo(52);
 
-  const signIn = async (installationId: string) => {
-    const response = await request(app.url).post('/auth/anonymous').send({ installationId });
+  const signIn = async (label: string) => {
+    const response = await signInAs(app.url, label);
     return { token: response.body.accessToken as string, userId: response.body.userId as string };
   };
   const as = (who: { token: string }) => ({ Authorization: `Bearer ${who.token}` });
@@ -58,7 +59,7 @@ describe('weigh-ins', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-weighins-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-weighins-%')));
     });
   });
 

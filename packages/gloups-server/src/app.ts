@@ -8,11 +8,10 @@ import { Auth } from './account/application/auth';
 import { Billing } from './account/application/billing';
 import { Profiles } from './account/application/profiles';
 import { Quota } from './account/application/quota';
-import { accountsLayer } from './account/infrastructure/drizzle-accounts';
+import { identityLayer } from './account/infrastructure/better-auth-identity';
 import { profileStoreLayer } from './account/infrastructure/drizzle-profile-store';
 import { quotaLedgerLayer } from './account/infrastructure/drizzle-quota-ledger';
 import { subscriptionsLayer } from './account/infrastructure/drizzle-subscriptions';
-import { credentialsLayer } from './account/infrastructure/jose-credentials';
 import { accountFilesLayer } from './account/infrastructure/photo-account-files';
 import { photoStorageLayer } from './logging/infrastructure/analysis/disk-photo-storage';
 import { Catalog } from './catalog/application/catalog';
@@ -98,7 +97,6 @@ function servicesLayer(config: Effect.Success<ReturnType<typeof appConfig.parse>
     agent === undefined ? openCodeAgentLayer(config.agent) : Layer.succeed(Agent, agent),
     Layer.effect(EventProducerScope, Effect.service(Scope.Scope)),
     BunCrypto.layerDigest,
-    BunCrypto.layerMac,
     BunCrypto.layerSecureRandom,
     photoStorageLayer(config.photoDirectory),
     catalogImagesLayer(config.catalog),
@@ -106,18 +104,12 @@ function servicesLayer(config: Effect.Success<ReturnType<typeof appConfig.parse>
     accountExportLayer,
   );
 
-  const account = Layer.mergeAll(
-    Auth.layer(config.auth),
-    Billing.layer,
-    Profiles.layer,
-    Quota.layer(config.quota),
-  ).pipe(
+  const account = Layer.mergeAll(Auth.layer, Billing.layer, Profiles.layer, Quota.layer(config.quota)).pipe(
     Layer.provide(
       Layer.mergeAll(
         accountFilesLayer,
-        accountsLayer,
+        identityLayer(config.auth),
         profileStoreLayer,
-        credentialsLayer(config.auth),
         quotaLedgerLayer,
         subscriptionsLayer,
       ),

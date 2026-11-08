@@ -13,7 +13,7 @@ describe('the API documentation', () => {
 
   it('says which routes need a token', () => {
     expect(generated.paths['/favorites']?.get?.security).toEqual([{ bearer: [] }]);
-    expect(generated.paths['/auth/anonymous']?.post?.security).toEqual([]);
+    expect(generated.paths['/privacy']?.get?.security).toEqual([]);
   });
 
   it('describes what an endpoint answers', () => {

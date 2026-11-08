@@ -77,6 +77,44 @@ Route groups and adapters read what they need from the Effect context, so a new
 service is wired once, in `servicesLayer` in [`src/app.ts`](src/app.ts). The compiler
 reports anything left unprovided.
 
+## Sign people in
+
+Sign-in is [Better Auth](https://www.better-auth.com), behind the `Identity` port
+in [`src/account/application/identity.ts`](src/account/application/identity.ts).
+It answers these endpoints under `/api/auth`, outside `HttpApi` and `openapi.json`:
+
+| Endpoint                        | Body                                                           |
+| ------------------------------- | -------------------------------------------------------------- |
+| `POST /api/auth/sign-up/email`  | `{ email, password, name: "" }`                                |
+| `POST /api/auth/sign-in/email`  | `{ email, password }`                                          |
+| `POST /api/auth/sign-in/social` | `{ provider: "apple" \| "google", idToken: { token, nonce } }` |
+| `POST /api/auth/sign-out`       | `{}`, with the token                                           |
+
+A successful sign-in answers the signed session token in the `set-auth-token`
+header and the account in `user`. The app sends that token as
+`Authorization: Bearer`, and a bare token without its signature is refused. No
+cookie goes either way. A session lasts `SESSION_TTL_DAYS` and moves forward
+once a day while it is used. Deleting the account deletes its sessions.
+
+Apple and Google sign-in take the identity token the phone's native sheet
+returns, so the API holds no client secret or private key. `GOOGLE_CLIENT_IDS`
+lists every Google client the app signs in with, and `APPLE_AUDIENCES` starts
+with the app's bundle ID. Leave either empty to turn that provider off.
+
+Better Auth writes to `users`, `session`, `account` and `verification` through
+[`better-auth-database.ts`](src/account/infrastructure/better-auth-database.ts),
+which runs its queries on the API's own Effect database and transactions. Its
+hooks apply [`domain/identity.ts`](src/account/domain/identity.ts): an account
+keeps its address, and no name, picture, IP address, device, or provider token.
+
+The API's own limiter counts these endpoints: five password attempts a minute and
+thirty an hour from one IP address. Better Auth's limiter and telemetry are off.
+
+Password reset and email verification need a mail provider, which Gloups does
+not have yet. Until then, a password account's address stays unverified, and
+Better Auth refuses an Apple or Google sign-in with the same address rather than
+joining the two: someone could have signed up with an address that isn't theirs.
+
 ## API documentation
 
 [`openapi.json`](openapi.json) is generated from the endpoints. After changing

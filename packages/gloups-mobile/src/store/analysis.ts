@@ -15,7 +15,7 @@ import {
   safeParse,
   list,
 } from '@gloups/contracts';
-import { apiFetch, streamPath, authHeaders, newRequestId, renewSession } from '@/api/client';
+import { apiFetch, streamPath, ensureSession, newRequestId, sessionRefused } from '@/api/client';
 import {
   addMealItems,
   removeMealItem,
@@ -539,32 +539,28 @@ async function sendPhoto(attempt: Extract<Attempt, { kind: 'photo' }>): Promise<
     }
   };
 
-  const send = async () =>
-    streamSse({
-      url: streamPath('/analysis/photo'),
-      body: {
-        requestId: attempt.requestId,
-        image: attempt.base64,
-        mediaType: 'image/jpeg',
-        eatenAt: (attempt.eatenAt ?? new Date()).toISOString(),
-        note: attempt.note,
-        depth: attempt.depth,
-      },
-      headers: await authHeaders(),
-      onMessage,
-      signal,
-    });
-
   let failure = '';
   try {
+    const token = await ensureSession();
     try {
-      await send();
+      await streamSse({
+        url: streamPath('/analysis/photo'),
+        body: {
+          requestId: attempt.requestId,
+          image: attempt.base64,
+          mediaType: 'image/jpeg',
+          eatenAt: (attempt.eatenAt ?? new Date()).toISOString(),
+          note: attempt.note,
+          depth: attempt.depth,
+        },
+        headers: { authorization: `Bearer ${token}` },
+        onMessage,
+        signal,
+      });
     } catch (error) {
-      // A token past its fifteen minutes is refused before anything streams,
-      // so the same photo goes again once the session is renewed.
-      if (messageOf(error) !== 'api_error_401') throw error;
-      await renewSession();
-      if (!signal.aborted) await send();
+      // Refused before anything streamed: the session ended, and this phone is signed out.
+      if (messageOf(error) === 'api_error_401') throw await sessionRefused(token);
+      throw error;
     }
   } catch (error) {
     failure = messageOf(error);

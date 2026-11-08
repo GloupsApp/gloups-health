@@ -7,6 +7,7 @@ import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { request } from './http';
 import type { Database } from '../src/db/database';
+import { signInAs } from './sign-in';
 
 const SKYR = {
   status: 1,
@@ -93,13 +94,13 @@ describe('catalog', () => {
     app = await startTestApi(undefined, {}, openFoodFacts);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-catalog-1' });
+    const signIn = await signInAs(app.url, 'test-catalog-1');
     accessToken = signIn.body.accessToken;
   });
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-catalog-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-catalog-%')));
       await Effect.runPromise(db.delete(tables.product).where(eq(tables.product.barcode, '3033710065967')));
       await Effect.runPromise(db.delete(tables.additive).where(eq(tables.additive.code, 'e250')));
       await Effect.runPromise(db.delete(tables.catalogEntry));

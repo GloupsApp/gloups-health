@@ -5,6 +5,7 @@ import { like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import { request } from './http';
 import type { Database } from '../src/db/database';
+import { signInAs } from './sign-in';
 
 describe('meal history', () => {
   let app: TestApi;
@@ -16,7 +17,7 @@ describe('meal history', () => {
     app = await startTestApi();
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-history-1' });
+    const signIn = await signInAs(app.url, 'test-history-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
 
@@ -53,7 +54,7 @@ describe('meal history', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-history-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-history-%')));
     });
   });
 
@@ -94,7 +95,7 @@ describe('meal history', () => {
   });
 
   it('shows nothing of someone else journal', async () => {
-    const other = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-history-2' });
+    const other = await signInAs(app.url, 'test-history-2');
 
     const response = await request(app.url)
       .get('/days')

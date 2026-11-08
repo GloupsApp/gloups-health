@@ -9,6 +9,7 @@ import { request } from './http';
 import type { Estimation } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
+import { signInAs, emailFor } from './sign-in';
 
 const estimation: Estimation = {
   title: 'Poulet curry, riz basmati',
@@ -81,14 +82,14 @@ describe('analysis', () => {
     app = await startTestApi(claude);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-analysis-1' });
+    const signIn = await signInAs(app.url, 'test-analysis-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
   });
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-analysis-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-analysis-%')));
       await Effect.runPromise(db.delete(tables.analysisCache));
     });
   });
@@ -143,7 +144,7 @@ describe('analysis', () => {
   });
 
   it('gives the attempt back when the model fails', async () => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-analysis-2' });
+    const signIn = await signInAs(app.url, 'test-analysis-2');
     const token = signIn.body.accessToken;
 
     claude.failNext = true;
@@ -163,7 +164,7 @@ describe('analysis', () => {
   });
 
   it('files a breakfast noted at noon in the morning, beside the one already there', async () => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-analysis-late' });
+    const signIn = await signInAs(app.url, 'test-analysis-late');
     const token = signIn.body.accessToken;
 
     const noon = new Date(2026, 8, 10, 12, 5, 0);
@@ -206,10 +207,7 @@ describe('analysis', () => {
   it('stops the whole house at the ceiling, not at one person quota', async () => {
     const restricted = await startTestApi(claude, { GLOUPS_DAILY_ANALYSES_MAX: '1' });
     try {
-      const signIn = await request(restricted.url)
-        .post('/auth/anonymous')
-        .send({ installationId: 'test-analysis-house' })
-        .expect(201);
+      const signIn = await signInAs(restricted.url, 'test-analysis-house');
 
       // One analysis already answered today, and a ceiling of one for everyone.
       const date = new Date();
@@ -283,7 +281,7 @@ describe('analysis', () => {
   });
 
   it('keeps one person habits out of another person estimate', async () => {
-    const other = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-analysis-2' });
+    const other = await signInAs(app.url, 'test-analysis-2');
 
     await request(app.url)
       .post('/analysis/text')
@@ -295,7 +293,7 @@ describe('analysis', () => {
   });
 
   it('lets two people share one answer when neither prompt carries anything personal', async () => {
-    const other = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-analysis-3' });
+    const other = await signInAs(app.url, 'test-analysis-3');
 
     const before = claude.calls;
     const sentence = { text: 'une tranche de pain complet', eatenAt: '2026-09-11T16:00:00.000Z' };
@@ -332,7 +330,7 @@ describe('analysis', () => {
     expect(claude.calls).toBe(before + 1);
   });
   it('replaces a cached answer the schema has outgrown', async () => {
-    const fresh = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-analysis-stale' });
+    const fresh = await signInAs(app.url, 'test-analysis-stale');
     const token = fresh.body.accessToken as string;
 
     const said = 'une part de tarte aux pommes tiede';
@@ -378,17 +376,17 @@ describe('an answer in the wrong shape', () => {
         return Effect.succeed({ parsed: { title: 'sans items' } as T, model: agent.model });
       });
     const api = await startTestApi(agent);
-    const installationId = `analysis-shape-${badAnswers}-${Date.now()}`;
+    const label = `analysis-shape-${badAnswers}-${Date.now()}`;
     try {
-      const session = await request(api.url).post('/auth/anonymous').send({ installationId }).expect(201);
+      const session = await signInAs(api.url, label);
       const { status } = await request(api.url)
         .post('/analysis/text')
         .set('Authorization', `Bearer ${session.body.accessToken}`)
-        .send({ text: `un repas ${installationId}` });
+        .send({ text: `un repas ${label}` });
       return { status, calls: agent.calls };
     } finally {
       await api.close(async () => {
-        await Effect.runPromise(api.db.delete(tables.user).where(eq(tables.user.installationId, installationId)));
+        await Effect.runPromise(api.db.delete(tables.user).where(eq(tables.user.email, emailFor(label))));
         await Effect.runPromise(api.db.delete(tables.analysisCache));
       });
     }

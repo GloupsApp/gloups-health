@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { connect } from 'node:net';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
+import { signInAs } from './sign-in';
 import { startTestApi, type TestApi } from './test-api';
 
 /**
@@ -16,12 +17,7 @@ describe('HTTP behaviour', () => {
   beforeAll(async () => {
     api = await startTestApi(undefined, { NODE_ENV: 'development' });
     base = api.url;
-    const signedIn = await fetch(`${base}/auth/anonymous`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ installationId: crypto.randomUUID() }),
-    });
-    token = ((await signedIn.json()) as { accessToken: string }).accessToken;
+    token = (await signInAs(base, crypto.randomUUID())).body.accessToken;
   });
 
   afterAll(() => api.close());

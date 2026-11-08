@@ -16,18 +16,29 @@ function optionalSecret(key: string) {
 
 export const databaseUrl = Config.schema(Schema.RedactedFromValue(Schema.NonEmptyString), 'DATABASE_URL');
 
-/** HS256 takes a key at least as long as its 32-byte hash. */
-const JWT_SECRET_MIN_LENGTH = 32;
+/** Better Auth signs session tokens with it, and refuses a secret under 32 characters. */
+const AUTH_SECRET_MIN_LENGTH = 32;
+
+/** A comma-separated list, empty when unset. */
+function list(key: string) {
+  return Config.Array(Schema.String, key).pipe(
+    Config.withDefault([]),
+    Config.map((values) => values.map((value) => value.trim()).filter((value) => value !== '')),
+  );
+}
 
 const authConfig = Config.all({
-  jwtSecret: Config.schema(
-    Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(JWT_SECRET_MIN_LENGTH))),
-    'JWT_SECRET',
+  secret: Config.schema(
+    Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(AUTH_SECRET_MIN_LENGTH))),
+    'BETTER_AUTH_SECRET',
   ),
-  accessTokenTtlSeconds: positiveInt('JWT_ACCESS_TTL_SECONDS', 900),
-  refreshTtlDays: Config.schema(Schema.Finite.check(Schema.isGreaterThan(0)), 'REFRESH_TTL_DAYS').pipe(
-    Config.withDefault(60),
-  ),
+  /** Where the API is reached from outside, such as https://api.gloups.app. */
+  baseUrl: Config.URL('BETTER_AUTH_URL'),
+  sessionTtlDays: positiveInt('SESSION_TTL_DAYS', 60),
+  /** Every Google client the app signs in with: iOS, Android and web. Empty turns Google off. */
+  googleClientIds: list('GOOGLE_CLIENT_IDS'),
+  /** Who Apple's tokens may be issued to: the app's bundle id, then any Services ID. Empty turns Apple off. */
+  appleAudiences: list('APPLE_AUDIENCES'),
 });
 
 const quotaConfig = Config.all({

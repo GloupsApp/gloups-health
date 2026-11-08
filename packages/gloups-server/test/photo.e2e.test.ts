@@ -11,6 +11,7 @@ import sharp from 'sharp';
 import type { Database } from '../src/db/database';
 import { mealSchema, type Estimation, parse } from '@gloups/contracts';
 import { AgentStub } from './agent-stub';
+import { emailFor, signInAs } from './sign-in';
 
 const ESTIMATION_JSON = JSON.stringify({
   title: 'Poulet curry, riz basmati',
@@ -101,13 +102,13 @@ describe('photo analysis', () => {
     app = await startTestApi(claude);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-photo-1' });
+    const signIn = await signInAs(app.url, 'test-photo-1');
     accessToken = signIn.body.accessToken;
   });
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-photo-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-photo-%')));
       await Effect.runPromise(db.delete(tables.analysisCache));
     });
   });
@@ -130,7 +131,7 @@ describe('photo analysis', () => {
 
   it('streams a food matched to Ciqual with the table figures already in it', async () => {
     // Its own person, so this analysis spends nobody else's quota.
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-photo-ciqual' });
+    const signIn = await signInAs(app.url, 'test-photo-ciqual');
     claude.next = {
       ...(JSON.parse(ESTIMATION_JSON) as Estimation),
       items: [
@@ -193,7 +194,7 @@ describe('photo analysis', () => {
     const meal = await Effect.runPromise(
       Effect.map(
         db.query.meal.findFirst({
-          where: { source: 'photo', user: { installationId: 'test-photo-1' } },
+          where: { source: 'photo', user: { email: emailFor('test-photo-1') } },
           with: { photos: true },
         }),
         requireRow,
@@ -229,7 +230,7 @@ describe('photo analysis', () => {
   });
 
   it('reports a model failure as an error event and gives the quota back', async () => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-photo-2' });
+    const signIn = await signInAs(app.url, 'test-photo-2');
 
     claude.failNext = true;
     const failed = await request(app.url)
@@ -253,7 +254,7 @@ describe('photo analysis', () => {
   it('accepts a photo of a realistic size', async () => {
     // A plate compressed to 1024px lands around 350kb, well past what express
     // allows by default. Its own user, so it does not spend the shared quota.
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-photo-big' });
+    const signIn = await signInAs(app.url, 'test-photo-big');
 
     const realistic = Buffer.alloc(350_000, 7).toString('base64');
     const response = await request(app.url)
@@ -270,7 +271,7 @@ describe('photo analysis', () => {
   });
 
   it('hands back the meal a send already made rather than analysing it twice', async () => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-photo-again' });
+    const signIn = await signInAs(app.url, 'test-photo-again');
     const token = signIn.body.accessToken;
     const shot = Buffer.from('f'.repeat(200)).toString('base64');
 
@@ -299,7 +300,7 @@ describe('photo analysis', () => {
   });
 
   it('answers the replay path in one piece, without streaming', async () => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-photo-replay' });
+    const signIn = await signInAs(app.url, 'test-photo-replay');
 
     const response = await request(app.url)
       .post('/analysis/photo-blocking')
@@ -312,7 +313,7 @@ describe('photo analysis', () => {
   });
 
   it('finishes saving an admitted photo after the client disconnects', async () => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-photo-disconnect' });
+    const signIn = await signInAs(app.url, 'test-photo-disconnect');
     const authorization = `Bearer ${signIn.body.accessToken}`;
     const requestId = 'send-disconnected';
     const shot = Buffer.from('g'.repeat(200)).toString('base64');

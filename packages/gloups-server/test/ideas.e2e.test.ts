@@ -7,6 +7,7 @@ import { request } from './http';
 import { dayKey, type MealIdea } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
+import { signInAs } from './sign-in';
 
 const idea = (title: string, totalKcal: number): MealIdea => ({
   title,
@@ -45,13 +46,13 @@ describe('ideas', () => {
     app = await startTestApi(claude);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-ideas-1' });
+    const signIn = await signInAs(app.url, 'test-ideas-1');
     accessToken = signIn.body.accessToken;
   });
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-ideas-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-ideas-%')));
     });
   });
 

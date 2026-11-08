@@ -59,7 +59,13 @@ function replay(request: HttpServerRequest.HttpServerRequest, text: string | und
   ).modify({ peerAddress: request.peerAddress, remoteAddress: request.remoteAddress });
 }
 
-function count(limiter: RateLimiter | undefined, endpoint: HttpApiEndpoint.Top, userId?: UserId) {
+/** Counts the request against its route's limits, by address or by person. */
+export function throttle(
+  limiter: RateLimiter | undefined,
+  route: string,
+  limits: Throttle | undefined,
+  userId?: UserId,
+) {
   return Effect.gen(function* () {
     if (limiter === undefined) return;
     const request = yield* HttpServerRequest.HttpServerRequest;
@@ -69,14 +75,14 @@ function count(limiter: RateLimiter | undefined, endpoint: HttpApiEndpoint.Top, 
     );
     const allowed = limiter.check(
       yield* Clock.currentTimeMillis,
-      `${endpoint.method} ${endpoint.path}`,
+      route,
       clientIp(
         Option.getOrElse(request.peerAddress, () => 'unknown'),
         request.headers['x-forwarded-for'],
       ),
       userId,
       headers,
-      Context.getOrUndefined(endpoint.annotations, Throttled),
+      limits,
     );
     if (!allowed) {
       return yield* new TooManyRequests({ message: 'ThrottlerException: Too Many Requests' });
@@ -84,9 +90,17 @@ function count(limiter: RateLimiter | undefined, endpoint: HttpApiEndpoint.Top, 
   });
 }
 
-/** One limiter for every route, or none when requests are not counted. */
-export function middlewareLayer(throttleRequests: boolean) {
-  const limiter = throttleRequests ? new RateLimiter() : undefined;
+function count(limiter: RateLimiter | undefined, endpoint: HttpApiEndpoint.Top, userId?: UserId) {
+  return throttle(
+    limiter,
+    `${endpoint.method} ${endpoint.path}`,
+    Context.getOrUndefined(endpoint.annotations, Throttled),
+    userId,
+  );
+}
+
+/** Every route shares one limiter, or none when requests are not counted. */
+export function middlewareLayer(limiter: RateLimiter | undefined) {
   return Layer.unwrap(
     Effect.gen(function* () {
       const auth = authenticator(yield* Auth);
@@ -118,12 +132,9 @@ export function middlewareLayer(throttleRequests: boolean) {
               if (!authorization?.startsWith('Bearer ')) {
                 return yield* new Unauthorized({ message: 'missing_access_token' });
               }
-              const userId = yield* auth.verifyAccessToken(authorization.slice('Bearer '.length));
-              if (!(yield* auth.userExists(userId))) {
-                return yield* new Unauthorized({ message: 'user_no_longer_exists' });
-              }
-              yield* count(limiter, endpoint, UserId.make(userId));
-              return yield* handle.pipe(Effect.provideService(CurrentUser, UserId.make(userId)));
+              const userId = yield* auth.authenticate(authorization.slice('Bearer '.length));
+              yield* count(limiter, endpoint, userId);
+              return yield* handle.pipe(Effect.provideService(CurrentUser, userId));
             }),
         }),
         Layer.succeed(Public)((handle, { endpoint }) =>

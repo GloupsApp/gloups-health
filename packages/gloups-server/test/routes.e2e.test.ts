@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { signInAs } from './sign-in';
 import { startTestApi, type TestApi } from './test-api';
 
 /** The routes no other scenario reaches, each answered as the app expects. */
@@ -55,12 +56,7 @@ describe('routes on the edge of the journal', () => {
         delta: { from: '2026-11-04', bytes: delta.length },
       }),
     );
-    const signedIn = await fetch(`${api.url}/auth/anonymous`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ installationId: crypto.randomUUID() }),
-    });
-    token = ((await signedIn.json()) as { accessToken: string }).accessToken;
+    token = (await signInAs(api.url, crypto.randomUUID())).body.accessToken;
   });
 
   afterAll(() => api.close());

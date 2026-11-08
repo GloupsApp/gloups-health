@@ -6,7 +6,8 @@ jest.mock('@/api/client', () => ({
   newRequestId: () => 'request-under-test',
   streamPath: (path: string) => `https://api.test${path}`,
   authHeaders: jest.fn(async () => ({ authorization: 'Bearer token' })),
-  renewSession: jest.fn(async () => 'renewed'),
+  ensureSession: jest.fn(async () => 'token'),
+  sessionRefused: jest.fn(async () => new Error('signed_out')),
 }));
 jest.mock('@/api/sse', () => ({ streamSse: jest.fn() }));
 jest.mock('@/health/sync', () => ({ mirrorMealToHealth: jest.fn() }));
@@ -27,12 +28,12 @@ jest.mock('expo-file-system/legacy', () => {
   };
 });
 
-import { apiFetch, renewSession } from '@/api/client';
+import { apiFetch, sessionRefused } from '@/api/client';
 import { streamSse } from '@/api/sse';
 
 const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
 const mockedStream = streamSse as jest.MockedFunction<typeof streamSse>;
-const mockedRenew = renewSession as jest.MockedFunction<typeof renewSession>;
+const mockedRefused = sessionRefused as jest.MockedFunction<typeof sessionRefused>;
 
 const meal = {
   id: 'm1',
@@ -138,21 +139,17 @@ describe('photo analysis', () => {
   beforeEach(() => {
     useAnalysisStore.setState({ phase: 'idle', meal: null, quota: null });
     mockedStream.mockReset();
-    mockedRenew.mockClear();
+    mockedRefused.mockClear();
   });
 
-  it('renews a token refused before the stream and sends the same photo again', async () => {
-    mockedStream
-      .mockRejectedValueOnce(new Error('api_error_401'))
-      .mockImplementationOnce(async ({ onMessage }) => {
-        onMessage({ event: 'done', data: JSON.stringify({ meal, quota: { remaining: 2, limit: 3 } }) });
-      });
+  it('treats a session refused before the stream as signed out, and does not send the photo again', async () => {
+    mockedStream.mockRejectedValueOnce(new Error('api_error_401'));
 
     await useAnalysisStore.getState().analysePhoto('aGVsbG8=');
 
-    expect(mockedRenew).toHaveBeenCalledTimes(1);
-    expect(mockedStream).toHaveBeenCalledTimes(2);
-    expect(useAnalysisStore.getState().phase).toBe('done');
+    expect(mockedRefused).toHaveBeenCalledWith('token');
+    expect(mockedStream).toHaveBeenCalledTimes(1);
+    expect(useAnalysisStore.getState().phase).toBe('error');
   });
 
   it('asks for ways to lighten the plate once it is shown, and applies one on a tap', async () => {
