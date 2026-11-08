@@ -8,6 +8,7 @@ import { request } from './http';
 import type { Estimation } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
+import { signInAs } from './sign-in';
 
 const estimation: Estimation = {
   title: 'Salade de chèvre chaud',
@@ -52,7 +53,7 @@ describe('tenant isolation', () => {
     db = app.db;
 
     const sign = async (installationId: string) => {
-      const response = await request(app.url).post('/auth/anonymous').send({ installationId });
+      const response = await signInAs(app.url, installationId);
       return { token: response.body.accessToken as string, userId: response.body.userId as string };
     };
 
@@ -89,7 +90,7 @@ describe('tenant isolation', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-iso-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-iso-%')));
       await Effect.runPromise(db.delete(tables.analysisCache));
     });
   });

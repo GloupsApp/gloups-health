@@ -6,6 +6,7 @@ import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import { request } from './http';
 import type { Database } from '../src/db/database';
+import { signInAs, emailFor } from './sign-in';
 
 describe('progress', () => {
   let app: TestApi;
@@ -22,7 +23,7 @@ describe('progress', () => {
     app = await startTestApi();
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-progress-1' });
+    const signIn = await signInAs(app.url, 'test-progress-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
     // Installed before the first reading below, so the road starts there.
@@ -86,7 +87,7 @@ describe('progress', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-progress-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-progress-%')));
     });
   });
 
@@ -104,7 +105,7 @@ describe('progress', () => {
     kgs: number[],
     profile: { goal?: 'lose' | 'gain' | 'maintain'; targetWeightKg?: number } = {},
   ) => {
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId });
+    const signIn = await signInAs(app.url, installationId);
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId: signIn.body.userId,
@@ -301,7 +302,7 @@ describe('progress', () => {
   });
 
   it('answers with an empty shape for a user who has logged nothing', async () => {
-    const fresh = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-progress-2' });
+    const fresh = await signInAs(app.url, 'test-progress-2');
     const response = await read(fresh.body.accessToken);
 
     expect(response.body.weights).toEqual([]);
@@ -317,7 +318,7 @@ describe('progress', () => {
       Array.from({ length: 30 }, (_, index) => 72 - index * 0.05),
     );
     const user = await Effect.runPromise(
-      Effect.map(db.query.user.findFirst({ where: { installationId: 'test-progress-recap' } }), requireRow),
+      Effect.map(db.query.user.findFirst({ where: { email: emailFor('test-progress-recap') } }), requireRow),
     );
 
     const monday = (await read(token)).body.week.days[0].date as string;

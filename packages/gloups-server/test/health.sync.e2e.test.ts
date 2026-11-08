@@ -6,6 +6,7 @@ import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import { request } from './http';
 import type { Database } from '../src/db/database';
+import { signInAs } from './sign-in';
 
 describe('health sync', () => {
   let app: TestApi;
@@ -17,7 +18,7 @@ describe('health sync', () => {
     app = await startTestApi();
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-health-1' });
+    const signIn = await signInAs(app.url, 'test-health-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
 
@@ -37,7 +38,7 @@ describe('health sync', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-health-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-health-%')));
     });
   });
 

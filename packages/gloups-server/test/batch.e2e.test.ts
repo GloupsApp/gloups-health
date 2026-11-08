@@ -7,6 +7,7 @@ import { request } from './http';
 import { dayKey, type BatchAnswer } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
+import { signInAs } from './sign-in';
 
 const answer: BatchAnswer = {
   recipes: [
@@ -100,7 +101,7 @@ describe('batch cooking', () => {
     app = await startTestApi(claude);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-batch-1' });
+    const signIn = await signInAs(app.url, 'test-batch-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
 
@@ -120,7 +121,7 @@ describe('batch cooking', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-batch-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-batch-%')));
     });
   });
 

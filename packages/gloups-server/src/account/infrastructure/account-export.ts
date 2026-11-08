@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { DateTime, Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
 import {
+  account as signInAccount,
   activityDay,
   coachMessage,
   favorite,
@@ -27,6 +28,7 @@ function readExport(db: Database, userId: string) {
         const [account] = yield* tx
           .select({
             createdAt: user.createdAt,
+            email: user.email,
             tier: user.tier,
             healthConsentVersion: user.healthConsentVersion,
             healthConsentAt: user.healthConsentAt,
@@ -49,6 +51,12 @@ function readExport(db: Database, userId: string) {
           .leftJoin(profile, eq(profile.userId, user.id))
           .where(eq(user.id, userId));
         if (!account) return yield* new AccountGone();
+
+        const ways = yield* tx
+          .select({ providerId: signInAccount.providerId })
+          .from(signInAccount)
+          .where(eq(signInAccount.userId, userId))
+          .orderBy(signInAccount.createdAt);
 
         const meals = yield* tx.query.meal.findMany({
           where: { userId },
@@ -147,6 +155,9 @@ function readExport(db: Database, userId: string) {
           exportedAt: yield* DateTime.nowAsDate,
           account: {
             createdAt: account.createdAt,
+            email: account.email,
+            // Better Auth calls a password a credential.
+            signInWith: ways.map(({ providerId }) => capitals(providerId === 'credential' ? 'email' : providerId)),
             tier: capitals(account.tier),
             healthConsentVersion: account.healthConsentVersion,
             healthConsentAt: account.healthConsentAt,

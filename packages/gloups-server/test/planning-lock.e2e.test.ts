@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { Data, Effect, Layer } from 'effect';
-import { request } from './http';
 import { Database } from '../src/db/database';
 import * as tables from '../src/db/schema';
 import { PlannedMeals } from '../src/planning/application/planned-meals';
@@ -9,6 +8,7 @@ import { plannedMealsLayer } from '../src/planning/infrastructure/drizzle-planne
 import { slotContent } from '../src/planning/domain/planned-meal';
 import { UserId } from '../src/shared/domain/user-id';
 import { startTestApi, type TestApi } from './test-api';
+import { signInAs } from './sign-in';
 
 class Abandoned extends Data.TaggedError('Abandoned') {}
 
@@ -32,7 +32,7 @@ describe('withPlanLock', () => {
 
   beforeAll(async () => {
     app = await startTestApi();
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-plan-lock-1' });
+    const signIn = await signInAs(app.url, 'test-plan-lock-1');
     user = UserId.make(signIn.body.userId);
   });
 

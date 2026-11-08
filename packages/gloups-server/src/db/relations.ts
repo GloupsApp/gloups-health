@@ -2,6 +2,7 @@ import { defineRelations } from 'drizzle-orm';
 import * as schema from './schema';
 
 export const relations = defineRelations(schema, (r) => ({
+  account: { user: r.one.user({ from: r.account.userId, to: r.user.id, optional: false }) },
   activityDay: { user: r.one.user({ from: r.activityDay.userId, to: r.user.id, optional: false }) },
   batchCook: {
     user: r.one.user({ from: r.batchCook.userId, to: r.user.id, optional: false }),
@@ -37,7 +38,7 @@ export const relations = defineRelations(schema, (r) => ({
   },
   portionFix: { user: r.one.user({ from: r.portionFix.userId, to: r.user.id, optional: false }) },
   profile: { user: r.one.user({ from: r.profile.userId, to: r.user.id, optional: false }) },
-  refreshToken: { user: r.one.user({ from: r.refreshToken.userId, to: r.user.id, optional: false }) },
+  session: { user: r.one.user({ from: r.session.userId, to: r.user.id, optional: false }) },
   shoppingItem: {
     user: r.one.user({ from: r.shoppingItem.userId, to: r.user.id, optional: false }),
     planned: r.one.plannedMeal({ from: r.shoppingItem.plannedMealId, to: r.plannedMeal.id }),
@@ -45,7 +46,8 @@ export const relations = defineRelations(schema, (r) => ({
   },
   user: {
     profile: r.one.profile({ from: r.user.id, to: r.profile.userId }),
-    refreshTokens: r.many.refreshToken({ from: r.user.id, to: r.refreshToken.userId }),
+    accounts: r.many.account({ from: r.user.id, to: r.account.userId }),
+    sessions: r.many.session({ from: r.user.id, to: r.session.userId }),
     meals: r.many.meal({ from: r.user.id, to: r.meal.userId }),
     coachMessages: r.many.coachMessage({ from: r.user.id, to: r.coachMessage.userId }),
     coachLevers: r.many.coachLever({ from: r.user.id, to: r.coachLever.userId }),

@@ -6,6 +6,7 @@ import * as tables from '../src/db/schema';
 import { request } from './http';
 import type { Database } from '../src/db/database';
 import { dayKey } from '@gloups/contracts';
+import { signInAs } from './sign-in';
 
 describe('planned meals', () => {
   let app: TestApi;
@@ -19,7 +20,7 @@ describe('planned meals', () => {
     app = await startTestApi();
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-planned-1' });
+    const signIn = await signInAs(app.url, 'test-planned-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
 
@@ -39,7 +40,7 @@ describe('planned meals', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-planned-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-planned-%')));
     });
   });
 

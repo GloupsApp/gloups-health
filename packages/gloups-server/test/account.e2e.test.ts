@@ -1,25 +1,19 @@
-import { insertMealFixture, requireRow } from './fixtures';
+import { insertMealFixture } from './fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { startTestApi, type TestApi } from './test-api';
 import { Effect } from 'effect';
-import { eq, like } from 'drizzle-orm';
+import { like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import { request } from './http';
 import type { Database } from '../src/db/database';
+import { emailFor, signInAs } from './sign-in';
 
-describe('account export and recovery', () => {
+describe('account export and sign-in on another phone', () => {
   let app: TestApi;
   let db: Database;
 
-  const signIn = async (installationId: string) => {
-    const response = await request(app.url).post('/auth/anonymous').send({ installationId }).expect(201);
-    return response.body as { accessToken: string; refreshToken: string; userId: string };
-  };
+  const signIn = async (label: string) => (await signInAs(app.url, label)).body;
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });
-  const newCode = async (token: string) =>
-    (await request(app.url).post('/me/recovery-code').set(as(token)).expect(201)).body.code as string;
-  const recover = (code: string, installationId: string) =>
-    request(app.url).post('/auth/recover').send({ code, installationId });
 
   const addMeal = (userId: string, title: string) =>
     insertMealFixture(
@@ -69,7 +63,7 @@ describe('account export and recovery', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-account-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-account-%')));
     });
   });
 
@@ -124,6 +118,7 @@ describe('account export and recovery', () => {
         /^attachment; filename="gloups-export-\d{4}-\d{2}-\d{2}\.json"$/,
       );
       const body = response.body;
+      expect(body.account).toMatchObject({ email: emailFor('test-account-export-alice'), signInWith: ['EMAIL'] });
       expect(body.profile).toMatchObject({ sex: 'FEMALE', heightCm: 165, goal: 'LOSE' });
       expect(body.kitchen.diet).toBe('omnivore');
       expect(body.meals).toHaveLength(1);
@@ -147,92 +142,28 @@ describe('account export and recovery', () => {
     });
   });
 
-  describe('recovery', () => {
-    it('moves the account to a new phone, which gets fresh tokens while the old one loses its own', async () => {
-      const oldPhone = await signIn('test-account-old-phone');
-      await addMeal(oldPhone.userId, 'Mon repas');
-      const code = await newCode(oldPhone.accessToken);
-      expect(code).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  describe('another phone', () => {
+    it('finds the same journal by signing in, and keeps the first phone signed in', async () => {
+      const firstPhone = await signIn('test-account-two-phones');
+      await addMeal(firstPhone.userId, 'Mon repas');
 
-      // The new phone signed in on first launch, as the app does, and noted nothing.
-      const fresh = await signIn('test-account-new-phone');
-      const recovered = await recover(code.toLowerCase().replace(/-/g, ' '), 'test-account-new-phone').expect(201);
+      const secondPhone = await signIn('test-account-two-phones');
 
-      expect(recovered.body.userId).toBe(oldPhone.userId);
-      expect(recovered.body.accessToken).toEqual(expect.any(String));
-      expect(
-        await Effect.runPromise(
-          Effect.map(db.query.user.findFirst({ where: { id: fresh.userId } }), (row) => row ?? null),
-        ),
-      ).toBeNull();
-      const meals = await request(app.url).get('/me/export').set(as(recovered.body.accessToken)).expect(200);
+      expect(secondPhone.userId).toBe(firstPhone.userId);
+      expect(secondPhone.accessToken).not.toBe(firstPhone.accessToken);
+      const meals = await request(app.url).get('/me/export').set(as(secondPhone.accessToken)).expect(200);
       expect(meals.body.meals[0].title).toBe('Mon repas');
-
-      await request(app.url).post('/auth/refresh').send({ refreshToken: oldPhone.refreshToken }).expect(401);
-      await request(app.url).post('/auth/refresh').send({ refreshToken: recovered.body.refreshToken }).expect(201);
-
-      // The old phone signing in again gets an empty account of its own, not this one.
-      const again = await signIn('test-account-old-phone');
-      expect(again.userId).not.toBe(oldPhone.userId);
+      await request(app.url).get('/me').set(as(firstPhone.accessToken)).expect(200);
     });
 
-    it('spends the code: a second use is refused', async () => {
-      const owner = await signIn('test-account-reuse');
-      const code = await newCode(owner.accessToken);
+    it('signing out one phone leaves the other signed in', async () => {
+      const kept = await signIn('test-account-sign-out');
+      const left = await signIn('test-account-sign-out');
 
-      await recover(code, 'test-account-reuse-new-1').expect(201);
-      await recover(code, 'test-account-reuse-new-2').expect(401);
-    });
+      await request(app.url).post('/auth/sign-out').set(as(left.accessToken)).send({}).expect(200);
 
-    it('refuses a wrong code, a malformed one, and a code replaced by a newer one', async () => {
-      const owner = await signIn('test-account-wrong');
-      const first = await newCode(owner.accessToken);
-      const second = await newCode(owner.accessToken);
-
-      await recover('AAAA-BBBB-CCCC', 'test-account-wrong-new').expect(401);
-      await recover('AAAA', 'test-account-wrong-new').expect(400);
-      await recover(first, 'test-account-wrong-new').expect(401);
-      const stored = await Effect.runPromise(
-        Effect.map(db.query.user.findFirst({ where: { id: owner.userId } }), requireRow),
-      );
-      expect(stored.installationId).toBe('test-account-wrong');
-
-      await recover(second, 'test-account-wrong-new').expect(201);
-    });
-
-    it('will not erase a phone that already has meals of its own', async () => {
-      const owner = await signIn('test-account-busy-owner');
-      const code = await newCode(owner.accessToken);
-      const busy = await signIn('test-account-busy-phone');
-      await addMeal(busy.userId, 'Déjà noté ici');
-
-      const refused = await recover(code, 'test-account-busy-phone').expect(409);
-
-      expect(refused.body.code).toBe('installation_in_use');
-      expect(refused.body.message).toEqual(expect.any(String));
-      expect(await Effect.runPromise(db.$count(tables.meal, eq(tables.meal.userId, busy.userId)))).toBe(1);
-      // The code was not spent by the refusal.
-      await recover(code, 'test-account-busy-elsewhere').expect(201);
-    });
-
-    it('only ever recovers the account the code was made for', async () => {
-      const alice = await signIn('test-account-iso-alice');
-      const bob = await signIn('test-account-iso-bob');
-      await newCode(alice.accessToken);
-      const bobCode = await newCode(bob.accessToken);
-
-      const recovered = await recover(bobCode, 'test-account-iso-new').expect(201);
-
-      expect(recovered.body.userId).toBe(bob.userId);
-      const aliceNow = await Effect.runPromise(
-        Effect.map(db.query.user.findFirst({ where: { id: alice.userId } }), requireRow),
-      );
-      expect(aliceNow.installationId).toBe('test-account-iso-alice');
-      expect(aliceNow.recoveryCodeHash).not.toBeNull();
-    });
-
-    it('asks for a session to make a code', async () => {
-      await request(app.url).post('/me/recovery-code').expect(401);
+      await request(app.url).get('/me').set(as(left.accessToken)).expect(401);
+      await request(app.url).get('/me').set(as(kept.accessToken)).expect(200);
     });
   });
 });

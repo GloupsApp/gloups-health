@@ -7,6 +7,7 @@ import { request } from './http';
 import type { Estimation, TipAnswer } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
+import { signInAs } from './sign-in';
 
 const line = (name: string, quantity: number, kcal: number, proteinG: number) => ({
   name,
@@ -65,7 +66,7 @@ describe('tips', () => {
     app = await startTestApi(claude);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-tips-1' });
+    const signIn = await signInAs(app.url, 'test-tips-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
 
@@ -80,7 +81,7 @@ describe('tips', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-tips-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-tips-%')));
       await Effect.runPromise(db.delete(tables.analysisCache));
     });
   });

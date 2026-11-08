@@ -27,6 +27,44 @@ export const mealStatus = pgEnum('meal_status', ['pending', 'analyzed', 'failed'
 export const dataSource = pgEnum('data_source', ['manual', 'health']);
 export const favoriteKind = pgEnum('favorite_kind', ['meal', 'food']);
 
+/**
+ * One way into an account: a password, or an Apple or Google identity. Written
+ * by Better Auth; the provider's own tokens are not kept.
+ */
+export const account = pgTable(
+  'account',
+  {
+    id: text().primaryKey(),
+    userId: text('user_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    accountId: text('account_id').notNull(),
+    password: text(),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: timestamp('access_token_expires_at', { precision: 3 }),
+    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { precision: 3 }),
+    scope: text(),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp('updated_at', { precision: 3 })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [user.id],
+      name: 'account_user_id_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    uniqueIndex('account_provider_id_account_id_key').on(table.providerId, table.accountId),
+    index('account_user_id_idx').on(table.userId),
+  ],
+);
+
 export const activityDay = pgTable(
   'activity_day',
   {
@@ -572,15 +610,20 @@ export const profile = pgTable(
   ],
 );
 
-export const refreshToken = pgTable(
-  'refresh_token',
+/** A signed-in phone, written by Better Auth. It says who holds it and until when, nothing of where from. */
+export const session = pgTable(
+  'session',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey(),
     userId: text('user_id').notNull(),
-    tokenHash: text('token_hash').notNull(),
+    token: text().notNull(),
     expiresAt: timestamp('expires_at', { precision: 3 }).notNull(),
-    revokedAt: timestamp('revoked_at', { precision: 3 }),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
     createdAt: timestamp('created_at', { precision: 3 })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp('updated_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
   },
@@ -588,12 +631,12 @@ export const refreshToken = pgTable(
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
-      name: 'refresh_token_user_id_fkey',
+      name: 'session_user_id_fkey',
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    uniqueIndex('refresh_token_token_hash_key').on(table.tokenHash),
-    index('refresh_token_user_id_idx').on(table.userId),
+    uniqueIndex('session_token_key').on(table.token),
+    index('session_user_id_idx').on(table.userId),
   ],
 );
 
@@ -653,13 +696,19 @@ export const user = pgTable(
   'users',
   {
     id: text().primaryKey().$defaultFn(randomUUID),
-    installationId: text('installation_id').notNull(),
-    appleSub: text('apple_sub'),
-    googleSub: text('google_sub'),
+    /** Null only for an account made before sign-in existed, which nobody can sign in to. */
+    email: text(),
+    emailVerified: boolean('email_verified').default(false).notNull(),
+    /** Better Auth asks for both. Gloups keeps them empty. */
+    name: text().default('').notNull(),
+    image: text(),
     tier: tier().default('free').notNull(),
     quotaDate: date('quota_date', { mode: 'date' }),
     quotaUsed: integer('quota_used').default(0).notNull(),
     createdAt: timestamp('created_at', { precision: 3 })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp('updated_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     coachUsed: integer('coach_used').default(0).notNull(),
@@ -682,15 +731,26 @@ export const user = pgTable(
       .default(sql`ARRAY[]::text[]`),
     cookingLevel: text('cooking_level').default('easy').notNull(),
     novelty: boolean().default(false).notNull(),
-    recoveryCodeAt: timestamp('recovery_code_at', { precision: 3 }),
-    recoveryCodeHash: text('recovery_code_hash'),
   },
-  (table) => [
-    uniqueIndex('users_apple_sub_key').on(table.appleSub),
-    uniqueIndex('users_google_sub_key').on(table.googleSub),
-    uniqueIndex('users_installation_id_key').on(table.installationId),
-    uniqueIndex('users_recovery_code_hash_key').on(table.recoveryCodeHash),
-  ],
+  (table) => [uniqueIndex('users_email_key').on(table.email)],
+);
+
+/** Short-lived proofs Better Auth hands out and takes back. */
+export const verification = pgTable(
+  'verification',
+  {
+    id: text().primaryKey(),
+    identifier: text().notNull(),
+    value: text().notNull(),
+    expiresAt: timestamp('expires_at', { precision: 3 }).notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp('updated_at', { precision: 3 })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [index('verification_identifier_idx').on(table.identifier)],
 );
 
 export const weightEntry = pgTable(

@@ -1,169 +1,35 @@
-import { beforeEach, describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { Effect, Layer } from 'effect';
-import {
-  AccountGone,
-  InstallationInUse,
-  InvalidAccessToken,
-  InvalidRecoveryCode,
-  InvalidRefreshToken,
-} from '../domain/errors';
-import type { RecoveryCandidate } from '../domain/auth';
-import { Accounts } from './accounts';
+import { UserId } from '../../shared/domain/user-id';
 import { Auth } from './auth';
-import { Credentials } from './credentials';
+import { Identity } from './identity';
 
-let owner: string | undefined;
-let spendable: boolean;
-let candidates: RecoveryCandidate[];
-let history: boolean;
-let saved: boolean;
-let calls: string[];
-let stored: { hash: string; expiresAt: Date }[];
-let transactions: number;
+const sessions = new Map([['live-token', UserId.make('user-1')]]);
 
-const note = (name: string) =>
-  Effect.sync(() => {
-    calls.push(name);
-  });
-
-const memory = Layer.merge(
-  Layer.succeed(
-    Accounts,
-    Accounts.of({
-      transact: (effect) =>
-        Effect.suspend(() => {
-          transactions += 1;
-          return effect;
-        }),
-      forInstallation: () => Effect.succeed('user-1'),
-      storeRefreshToken: (_, hash, expiresAt) =>
-        Effect.sync(() => {
-          stored.push({ hash, expiresAt });
-        }),
-      lockByRefreshToken: () => note('lock').pipe(Effect.andThen(Effect.sync(() => owner))),
-      spendRefreshToken: () => note('spend').pipe(Effect.andThen(Effect.sync(() => spendable))),
-      revokeRefreshTokens: () => note('revoke'),
-      setRecoveryCode: () => Effect.sync(() => saved),
-      lockForRecovery: () => Effect.sync(() => candidates),
-      hasHistory: () => Effect.sync(() => history),
-      remove: (id) => note(`remove ${id}`),
-      moveTo: (id) => note(`move ${id}`),
-      exists: () => Effect.succeed(true),
-    }),
-  ),
-  Layer.succeed(
-    Credentials,
-    Credentials.of({
-      hash: (secret) => Effect.succeed(`hash:${secret}`),
-      signAccessToken: (userId) => Effect.succeed(`access:${userId}`),
-      verifyAccessToken: (token) => Effect.succeed(token === 'good' ? 'user-1' : null),
-      newRefreshToken: Effect.succeed('refresh'),
-      newRecoveryCode: Effect.succeed('ABCDEFGH'),
-    }),
-  ),
-);
-
-const run = <A, E>(use: (auth: Auth['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(Auth).pipe(
-      Effect.flatMap(use),
-      Effect.provide(Auth.layer({ refreshTtlDays: 60 }).pipe(Layer.provide(memory))),
-    ),
-  );
-
-beforeEach(() => {
-  owner = 'user-1';
-  spendable = true;
-  candidates = [];
-  history = false;
-  saved = true;
-  calls = [];
-  stored = [];
-  transactions = 0;
+const identity = Layer.succeed(Identity)({
+  sessionOwner: (token) => Effect.succeed(sessions.get(token) ?? null),
+  respond: (request) => Effect.succeed(new Response(`answered ${new URL(request.url).pathname}`)),
 });
 
-describe('Auth tokens', () => {
-  it('stores only the hash of a refresh token, for its lifetime', async () => {
-    const before = Date.now();
-    const tokens = await run((auth) => auth.signInAnonymously('phone'));
+const run = <A, E>(effect: Effect.Effect<A, E, Auth>) =>
+  Effect.runPromise(effect.pipe(Effect.provide(Auth.layer.pipe(Layer.provide(identity)))));
 
-    expect(tokens).toEqual({ accessToken: 'access:user-1', refreshToken: 'refresh', userId: 'user-1' });
-    expect(stored[0]?.hash).toBe('hash:refresh');
-    expect(stored[0]?.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 60 * 86_400_000);
+describe('Auth', () => {
+  it('answers who holds a live session', async () => {
+    expect(await run(Auth.use((auth) => auth.authenticate('live-token')))).toBe(UserId.make('user-1'));
   });
 
-  it('locks the account before spending the token, in one transaction', async () => {
-    await run((auth) => auth.rotate('token'));
+  it('refuses a token that opens no session', async () => {
+    const failure = await run(Auth.use((auth) => Effect.flip(auth.authenticate('unknown-token'))));
 
-    expect(calls).toEqual(['lock', 'spend']);
-    expect(transactions).toBe(1);
-    expect(stored).toHaveLength(1);
+    expect(failure._tag).toBe('InvalidSession');
   });
 
-  it('refuses a token nobody holds', async () => {
-    owner = undefined;
-    const error = await run((auth) => Effect.flip(auth.rotate('token')));
+  it('hands sign-in requests to the identity provider', async () => {
+    const response = await run(
+      Auth.use((auth) => auth.signIn(new Request('http://localhost/auth/sign-in/email', { method: 'POST' }))),
+    );
 
-    expect(error).toBeInstanceOf(InvalidRefreshToken);
-    expect(stored).toEqual([]);
-  });
-
-  it('refuses a token already spent or expired, issuing nothing', async () => {
-    spendable = false;
-    const error = await run((auth) => Effect.flip(auth.rotate('token')));
-
-    expect(error).toBeInstanceOf(InvalidRefreshToken);
-    expect(stored).toEqual([]);
-  });
-
-  it('refuses an access token that proves nothing', async () => {
-    expect(await run((auth) => auth.verifyAccessToken('good'))).toBe('user-1');
-    expect(await run((auth) => Effect.flip(auth.verifyAccessToken('bad')))).toBeInstanceOf(InvalidAccessToken);
-  });
-});
-
-describe('Auth recovery', () => {
-  const ownerRow = { id: 'owner', installationId: 'old', recoveryCodeHash: 'hash:CODE' };
-  const hereRow = { id: 'here', installationId: 'phone', recoveryCodeHash: null };
-
-  it('formats a new code, and fails for an account that is gone', async () => {
-    expect(await run((auth) => auth.createRecoveryCode('user-1'))).toBe('ABCD-EFGH');
-
-    saved = false;
-    expect(await run((auth) => Effect.flip(auth.createRecoveryCode('user-1')))).toBeInstanceOf(AccountGone);
-  });
-
-  it('refuses a code nobody holds', async () => {
-    candidates = [hereRow];
-    const error = await run((auth) => Effect.flip(auth.recover('CODE', 'phone')));
-
-    expect(error).toBeInstanceOf(InvalidRecoveryCode);
-    expect(calls).toEqual([]);
-  });
-
-  it('moves the account and revokes its old tokens before issuing new ones', async () => {
-    candidates = [ownerRow];
-    const tokens = await run((auth) => auth.recover('CODE', 'phone'));
-
-    expect(tokens.userId).toBe('owner');
-    expect(calls).toEqual(['move owner', 'revoke']);
-    expect(stored).toHaveLength(1);
-  });
-
-  it('removes an empty account already on this phone', async () => {
-    candidates = [ownerRow, hereRow];
-    await run((auth) => auth.recover('CODE', 'phone'));
-
-    expect(calls).toEqual(['remove here', 'move owner', 'revoke']);
-  });
-
-  it('never destroys a phone that holds a history of its own', async () => {
-    candidates = [ownerRow, hereRow];
-    history = true;
-    const error = await run((auth) => Effect.flip(auth.recover('CODE', 'phone')));
-
-    expect(error).toBeInstanceOf(InstallationInUse);
-    expect(calls).toEqual([]);
-    expect(stored).toEqual([]);
+    expect(await response.text()).toBe('answered /auth/sign-in/email');
   });
 });

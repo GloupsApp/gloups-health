@@ -9,6 +9,7 @@ import { request } from './http';
 import type { Estimation } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
+import { signInAs, emailFor } from './sign-in';
 
 const initial: Estimation = {
   title: 'Poulet curry, riz basmati',
@@ -93,7 +94,7 @@ describe('meals', () => {
     app = await startTestApi(claude);
     db = app.db;
 
-    const signIn = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-meals-1' });
+    const signIn = await signInAs(app.url, 'test-meals-1');
     accessToken = signIn.body.accessToken;
     userId = signIn.body.userId;
 
@@ -106,7 +107,7 @@ describe('meals', () => {
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.installationId, 'test-meals-%')));
+      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-meals-%')));
       await Effect.runPromise(db.delete(tables.analysisCache));
     });
   });
@@ -115,7 +116,7 @@ describe('meals', () => {
 
   /** Its own daily quota, so one test cannot starve the next. */
   const freshUser = async (installationId: string): Promise<string> => {
-    const response = await request(app.url).post('/auth/anonymous').send({ installationId });
+    const response = await signInAs(app.url, installationId);
     return response.body.accessToken as string;
   };
 
@@ -193,7 +194,7 @@ describe('meals', () => {
   });
 
   it('refuses to touch a meal that belongs to someone else', async () => {
-    const other = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-meals-2' });
+    const other = await signInAs(app.url, 'test-meals-2');
 
     const theirMeal = await request(app.url)
       .post('/analysis/text')
@@ -218,7 +219,7 @@ describe('meals', () => {
   });
 
   it('refuses to serve a photo from someone else meal', async () => {
-    const other = await request(app.url).post('/auth/anonymous').send({ installationId: 'test-meals-3' });
+    const other = await signInAs(app.url, 'test-meals-3');
 
     const theirMeal = await request(app.url)
       .post('/analysis/text')
@@ -1195,7 +1196,7 @@ describe('meals', () => {
 
       // The attempt went back: nothing was noted, nothing was spent.
       const row = await Effect.runPromise(
-        Effect.map(db.query.user.findFirst({ where: { installationId: 'test-meals-nofood' } }), requireRow),
+        Effect.map(db.query.user.findFirst({ where: { email: emailFor('test-meals-nofood') } }), requireRow),
       );
       expect(row.quotaUsed).toBe(0);
     });

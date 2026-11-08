@@ -21,5 +21,5 @@ export * from './dish-visual';
 export * from './lever';
 export * from './coach';
 export * from './weight';
-export * from './recovery';
+export * from './sign-in';
 export * from './telemetry';

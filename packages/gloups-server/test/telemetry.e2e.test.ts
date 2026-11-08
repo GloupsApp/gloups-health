@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { AgentStub } from './agent-stub';
 import { request } from './http';
 import { startTestApi, type TestApi } from './test-api';
+import { SYNTHETIC_PASSWORD, emailFor, signInAs } from './sign-in';
 
 const KEPT_ATTRIBUTES = new Set([
   'db.operation.name',
@@ -84,10 +85,8 @@ describe('telemetry', () => {
   });
 
   async function exercise() {
-    const session = await request(api.url)
-      .post('/auth/anonymous')
-      .send({ installationId: 'SYNTHETICSECRET-install' })
-      .expect(201);
+    // Addresses are kept in lower case, so the marked password is what proves sign-in leaks nothing.
+    const session = await signInAs(api.url, 'synthetic-secret-install', 'SYNTHETICSECRET-password');
     const auth = { authorization: `Bearer ${session.body.accessToken}` };
     await request(api.url)
       .put('/profile')
@@ -127,7 +126,7 @@ describe('telemetry', () => {
   });
 
   it('describes the service in every batch', async () => {
-    await request(api.url).post('/auth/anonymous').send({ installationId: 'synthetic-install' }).expect(201);
+    await signInAs(api.url, 'synthetic-install');
     await api.close();
 
     const attributes = (JSON.parse(bodies[0] ?? '{}') as OtlpBatch).resourceSpans[0]?.resource.attributes ?? [];
@@ -140,12 +139,12 @@ describe('telemetry', () => {
   it('ignores the trace a client asks for', async () => {
     const chosen = 'a'.repeat(32);
     // Plain fetch: the test client would replace this header with its own.
-    const answer = await fetch(`${api.url}/auth/anonymous`, {
+    const answer = await fetch(`${api.url}/auth/sign-up/email`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', traceparent: `00-${chosen}-${'b'.repeat(16)}-01` },
-      body: JSON.stringify({ installationId: 'synthetic-install' }),
+      body: JSON.stringify({ email: emailFor(crypto.randomUUID()), password: SYNTHETIC_PASSWORD, name: '' }),
     });
-    expect(answer.status).toBe(201);
+    expect(answer.status).toBe(200);
     await api.close();
 
     expect(spans().length).toBeGreaterThan(0);
@@ -160,13 +159,14 @@ describe('telemetry', () => {
       .map((line) => JSON.parse(line) as Record<string, unknown>);
     const completed = parsed.filter((line) => line.event === 'HTTP_COMPLETED');
     expect(completed.map((line) => line.route)).toContain('/foods');
-    expect(completed.find((line) => line.route === '/auth/anonymous')).toMatchObject({
+    expect(
+      completed.find((line) => String(line.route).startsWith('/auth/sign-') && line.status_code === 200),
+    ).toMatchObject({
       observability: true,
       service: 'gloups-api',
       environment: 'test',
       release: 'synthetic-release',
       method: 'POST',
-      status_code: 201,
     });
     expect(lines.join('\n')).not.toMatch(SECRET);
   });
@@ -176,7 +176,7 @@ describe('telemetry', () => {
 
     const metrics = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
     expect(metrics).toContain('gloups_api_http_requests_total{');
-    expect(metrics).toContain('route="/auth/anonymous"');
+    expect(metrics).toMatch(/route="\/auth\/sign-(up|in)\/email"/);
     expect(metrics).toContain('gloups_api_http_request_duration_seconds_bucket{');
     expect(metrics).not.toMatch(SECRET);
     await request(api.url).get('/metrics').expect(404);
@@ -259,10 +259,7 @@ describe('telemetry', () => {
     });
 
     async function askTheModel() {
-      const session = await request(api.url)
-        .post('/auth/anonymous')
-        .send({ installationId: 'synthetic-install' })
-        .expect(201);
+      const session = await signInAs(api.url, 'synthetic-install');
       await request(api.url)
         .post('/analysis/text')
         .set({ authorization: `Bearer ${session.body.accessToken}` })

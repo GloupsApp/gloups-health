@@ -15,7 +15,7 @@ function percent(value: number): string {
 
 async function main(db: Database): Promise<void> {
   const users = await Effect.runPromise(
-    db.query.user.findMany({ columns: { id: true, installationId: true } }),
+    db.query.user.findMany({ columns: { id: true } }),
   );
 
   for (const user of users) {
@@ -31,7 +31,7 @@ async function main(db: Database): Promise<void> {
     const resized = fixes.filter((fix) => fix.realQuantity > 0);
     const dropped = fixes.length - resized.length;
 
-    console.log(`\n${user.installationId}: ${fixes.length} rectifications`);
+    console.log(`\n${user.id}: ${fixes.length} rectifications`);
 
     for (const source of ['photo', 'text', 'voice', 'barcode', 'manual'] as const) {
       const group = resized.filter((fix) => fix.source === source);
