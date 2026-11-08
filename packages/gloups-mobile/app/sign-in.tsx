@@ -19,6 +19,7 @@ import { SignInCancelled, appleSignInAvailable, signInWithApple, signInWithGoogl
 import { initPurchases, purchasesChangeHands } from '@/billing/purchases';
 import { Button } from '@/components/Button';
 import { GloupMark } from '@/components/GloupMark';
+import { GoogleButton } from '@/components/GoogleButton';
 import { useMeStore } from '@/store/me';
 import { useTheme } from '@/theme/useTheme';
 
@@ -151,9 +152,7 @@ export default function SignInScreen() {
             onPress={() => void attempt('apple', signInWithApple)}
           />
         )}
-        <Button
-          label="Continuer avec Google"
-          variant="secondary"
+        <GoogleButton
           loading={busy === 'google'}
           disabled={busy !== null && busy !== 'google'}
           onPress={() => void attempt('google', signInWithGoogle)}
