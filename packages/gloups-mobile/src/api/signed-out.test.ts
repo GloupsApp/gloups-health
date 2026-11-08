@@ -1,5 +1,6 @@
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: { apiUrl: 'http://api' } } } }));
 
+import { signOutOfServer } from './auth';
 import { apiFetch, currentUserId, signedIn, whenSignedOut } from './client';
 import { readSession, writeSession } from './session';
 
@@ -20,8 +21,17 @@ describe('a phone without a session', () => {
 
   afterEach(() => stop());
 
-  it('sends nothing and says it is signed out, once however many screens ask', async () => {
+  it('says nothing after a sign-out the person chose, so a late request leaves the sign-in screen alone', async () => {
+    await writeSession({ token: 'kept', userId: 'u1', email: '' });
     answer(200, '{}');
+    await signOutOfServer();
+
+    await expect(apiFetch('/me')).rejects.toThrow('signed_out');
+
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing and says it is signed out, once however many screens ask', async () => {
     await writeSession({ token: 'gone', userId: 'u1', email: '' });
     answer(401);
     await expect(apiFetch('/me')).rejects.toThrow('signed_out');

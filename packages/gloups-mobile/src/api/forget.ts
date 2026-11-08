@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutOfServer } from './auth';
-import { apiFetch } from './client';
+import { apiFetch, signedOutOnPurpose } from './client';
 import { forgetGoogleAccount } from './native-sign-in';
 import { forgetSession } from './session';
 import { purchasesChangeHands } from '@/billing/purchases';
@@ -110,6 +110,7 @@ export async function forgetEverything(): Promise<void> {
   clearWidget();
   purchasesChangeHands();
   await forgetGoogleAccount();
+  signedOutOnPurpose();
   await forgetSession();
   await AsyncStorage.clear();
   resetStores();

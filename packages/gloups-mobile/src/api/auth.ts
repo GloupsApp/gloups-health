@@ -1,4 +1,4 @@
-import { BASE_URL, ensureSession, signedIn } from './client';
+import { BASE_URL, ensureSession, signedIn, signedOutOnPurpose } from './client';
 import { forgetSession, writeSession } from './session';
 
 /** Why a sign-in did not happen, in the words the sign-in screen branches on. */
@@ -86,5 +86,6 @@ export async function signOutOfServer(): Promise<void> {
   } catch {
     // Already signed out, or no network: either way this phone forgets it.
   }
+  signedOutOnPurpose();
   await forgetSession();
 }

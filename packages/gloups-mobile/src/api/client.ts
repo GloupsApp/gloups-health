@@ -21,6 +21,14 @@ export function signedIn(): void {
   told = false;
 }
 
+/**
+ * Signed out on purpose: the screen already knows. A late request finding no
+ * session must not send the person back from the sign-in screen they are on.
+ */
+export function signedOutOnPurpose(): void {
+  told = true;
+}
+
 function signedOut(): Error {
   if (!told) {
     told = true;
