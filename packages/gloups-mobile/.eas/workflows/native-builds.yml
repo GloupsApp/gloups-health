@@ -1,0 +1,68 @@
+name: Native builds
+
+# GitHub Actions never runs pod install or Gradle, so a native dependency can
+# pass verify and still break every store build. This builds both apps on
+# Expo's build machines, where the store builds run, without store signing.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - bun.lock
+      - package.json
+      - packages/gloups-mobile/.eas/workflows/native-builds.yml
+      - packages/gloups-mobile/app.json
+      - packages/gloups-mobile/eas.json
+      - packages/gloups-mobile/package.json
+      - packages/gloups-mobile/modules/**
+      - packages/gloups-mobile/plugins/**
+      - packages/gloups-mobile/targets/**
+  push:
+    branches: [main]
+    paths:
+      - bun.lock
+      - package.json
+      - packages/gloups-mobile/.eas/workflows/native-builds.yml
+      - packages/gloups-mobile/app.json
+      - packages/gloups-mobile/eas.json
+      - packages/gloups-mobile/package.json
+      - packages/gloups-mobile/modules/**
+      - packages/gloups-mobile/plugins/**
+      - packages/gloups-mobile/targets/**
+
+# A platform builds only when no ci build exists for its native fingerprint,
+# so later pushes and the merge to main reuse the pull request's builds.
+jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    environment: production
+  get_android_build:
+    name: Find an Android build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      profile: ci
+  get_ios_build:
+    name: Find an iOS build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      profile: ci
+  build_android:
+    name: Build Android
+    needs: [get_android_build]
+    if: ${{ !needs.get_android_build.outputs.build_id }}
+    type: build
+    params:
+      platform: android
+      profile: ci
+  build_ios:
+    name: Build iOS
+    needs: [get_ios_build]
+    if: ${{ !needs.get_ios_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: ci
