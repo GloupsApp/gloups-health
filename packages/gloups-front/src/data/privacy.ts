@@ -13,7 +13,7 @@ export const privacy = {
     {
       before: [
         "This policy explains how Gloups handles your information when you use the Gloups mobile app and the website at gloups.app. Gloups is published by Maxime Bourmaud, a sole trader (entrepreneur individuel) registered in France under SIREN 991 631 607 and based in La Garnache, who is the data controller.",
-        "Gloups has no accounts, emails, or passwords. Your phone is identified by a random number created the first time you open the app. The app asks for your explicit consent to health data processing before you set it up, and we record the date and version of that consent so we can show it was given.",
+        "You use Gloups with an account, which you open with an email address and a password, or with Apple or Google. Gloups keeps your email address and nothing else about who you are: not your name, and not your picture, even when Apple or Google offer them. A password is kept only as a one-way hash. The app asks for your explicit consent to health data processing before you set it up, and we record the date and version of that consent so we can show it was given.",
       ],
       id: "who",
       title: "Who we are",
@@ -23,6 +23,11 @@ export const privacy = {
       table: {
         head: ["Information", "Examples", "When"],
         rows: [
+          [
+            "Account",
+            "Email address, a hashed password if you choose one, the identifier Apple or Google give you if you sign in with them, and when each sign-in session ends",
+            "When you create your account or sign in",
+          ],
           [
             "Profile",
             "Sex, height, weight, birth year, activity level, goal, target weight",
@@ -83,6 +88,11 @@ export const privacy = {
       table: {
         head: ["Purpose", "Information used", "Legal basis (GDPR)"],
         rows: [
+          [
+            "Signing you in and keeping your account",
+            "Account information",
+            "Contract, Art. 6(1)(b)",
+          ],
           [
             "Providing your diary, targets, and progress",
             "Profile, food preferences, meals, water, weight",
@@ -149,13 +159,19 @@ export const privacy = {
           [
             "RevenueCat",
             "Manages subscriptions",
-            "Your random Gloups ID and purchase details",
+            "Your account's random ID, never your email address, and purchase details",
             "United States",
           ],
           [
             "Apple",
-            "Runs the App Store, payments, and Apple Health",
-            "Payment details go directly to Apple. Apple's own privacy policy applies",
+            "Runs the App Store, payments, Apple Health, and Sign in with Apple",
+            "Payment details go directly to Apple. If you sign in with Apple, Apple confirms your email address to us, which can be a private relay address. Apple's own privacy policy applies",
+            "Worldwide",
+          ],
+          [
+            "Google",
+            "Runs Sign in with Google, if you choose it",
+            "Google confirms your email address to us. Google's own privacy policy applies",
             "Worldwide",
           ],
         ],
@@ -169,7 +185,7 @@ export const privacy = {
         "AI can be wrong. Check estimates before you rely on them. Gloups and its coach don't give medical advice and don't replace a health professional. If you have an eating disorder, are pregnant, or have a medical condition or treatment, talk to a professional.",
       ],
       before: [
-        "Meal estimates and the coach use a third-party AI model. Only what the feature needs is sent, without your name or contact details, because Gloups doesn't ask for them.",
+        "Meal estimates and the coach use a third-party AI model. Only what the feature needs is sent, never your email address. Gloups doesn't keep your name, so it can't send it.",
       ],
       id: "ai",
       table: {
@@ -197,6 +213,10 @@ export const privacy = {
           ["Delete a meal and its photo", "From the meal, in your diary"],
           ["Erase coach conversations", "From the coach screen"],
           [
+            "Sign out",
+            "In Settings. Your account and your data stay on the server until you erase them",
+          ],
+          [
             "Erase everything",
             "In Settings, with “Effacer toutes mes données” (Erase all my data)",
           ],
@@ -207,13 +227,18 @@ export const privacy = {
     },
     {
       after: [
-        "Erasing your data from Settings removes your profile, meals, photos, weight, and conversations from the phone and the server immediately. Removing the app from your phone doesn't erase what's on the server, so use Settings first.",
-        "Traffic is encrypted in transit, sign-in tokens are kept in your phone's secure storage, and backups are encrypted. No system is perfectly secure. If a breach puts your data at risk, we'll tell you and the authorities as the law requires.",
+        "Erasing your data from Settings removes your account, email address, profile, meals, photos, weight, and conversations from the phone and the server immediately. Removing the app from your phone doesn't erase what's on the server, so use Settings first.",
+        "Traffic is encrypted in transit, your sign-in session is kept in your phone's secure storage, passwords are stored only as hashes, and backups are encrypted. No system is perfectly secure. If a breach puts your data at risk, we'll tell you and the authorities as the law requires.",
       ],
       id: "retention",
       table: {
         head: ["Information", "Kept for"],
         rows: [
+          ["Account and email address", "Until you erase your data"],
+          [
+            "Sign-in sessions",
+            "Until you sign out, or 60 days after the app was last used",
+          ],
           ["Profile, logs, and conversations", "Until you erase them"],
           ["Record of your consent", "Until you erase your data"],
           ["Meal photos", "Until you delete the meal"],
@@ -249,7 +274,7 @@ export const privacy = {
     },
     {
       after: [
-        "We reply within one month, and may extend this by two months for complex requests. Because Gloups has no accounts, we may ask you to confirm the request comes from your device.",
+        "We reply within one month, and may extend this by two months for complex requests. We may ask you to confirm the request comes from the email address on your account.",
         "You can complain to your local data protection authority. In France, that's the CNIL at cnil.fr.",
       ],
       before: [
@@ -272,7 +297,7 @@ export const privacy = {
     },
     {
       before: [
-        "AI requests and subscription data are handled outside the EU, as listed in section 5, including in the United States and possibly in other countries. Those countries may not offer the same protection as EU law. These transfers are needed to provide the features you choose to use. You can avoid AI transfers by not using meal estimates or the coach.",
+        "AI requests, subscription data, and sign-in with Apple or Google are handled outside the EU, as listed in section 5, including in the United States and possibly in other countries. Those countries may not offer the same protection as EU law. These transfers are needed to provide the features you choose to use. You can avoid AI transfers by not using meal estimates or the coach.",
       ],
       id: "transfers",
       title: "International transfers",
@@ -293,11 +318,11 @@ export const privacy = {
     },
   ] satisfies readonly PrivacySection[],
   summary: [
-    "No account, email, or password. Your phone gets a random ID.",
+    "You sign in with an email address, Apple, or Google. Gloups keeps your address, never your name or picture.",
     "Your data is stored on a private server in France.",
     "Your data is never sold, and health data is never used for advertising.",
     "AI features send your meal or coach context to an outside AI provider. This can happen outside the EU.",
     "You can erase everything yourself from Settings, at any time.",
   ],
-  updated: "6 November 2026",
+  updated: "8 November 2026",
 } as const;
