@@ -27,9 +27,9 @@ describe('Auth', () => {
 
   it('hands sign-in requests to the identity provider', async () => {
     const response = await run(
-      Auth.use((auth) => auth.signIn(new Request('http://localhost/auth/sign-in/email', { method: 'POST' }))),
+      Auth.use((auth) => auth.signIn(new Request('http://localhost/api/auth/sign-in/email', { method: 'POST' }))),
     );
 
-    expect(await response.text()).toBe('answered /auth/sign-in/email');
+    expect(await response.text()).toBe('answered /api/auth/sign-in/email');
   });
 });

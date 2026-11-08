@@ -16,7 +16,7 @@ describe('sign-in', () => {
 
   const signUp = (label: string, extra: Record<string, unknown> = {}) =>
     request(app.url)
-      .post('/auth/sign-up/email')
+      .post('/api/auth/sign-up/email')
       .send({ email: emailFor(label), password: SYNTHETIC_PASSWORD, name: '', ...extra });
 
   const userOf = (label: string) =>
@@ -47,7 +47,7 @@ describe('sign-in', () => {
     it('signs in again with the same password', async () => {
       const first = await signInAs(app.url, 'test-auth-again');
       const second = await request(app.url)
-        .post('/auth/sign-in/email')
+        .post('/api/auth/sign-in/email')
         .send({ email: emailFor('test-auth-again'), password: SYNTHETIC_PASSWORD })
         .expect(200);
 
@@ -59,11 +59,11 @@ describe('sign-in', () => {
       await signInAs(app.url, 'test-auth-wrong');
 
       const wrong = await request(app.url)
-        .post('/auth/sign-in/email')
+        .post('/api/auth/sign-in/email')
         .send({ email: emailFor('test-auth-wrong'), password: 'not-the-password' })
         .expect(401);
       const unknown = await request(app.url)
-        .post('/auth/sign-in/email')
+        .post('/api/auth/sign-in/email')
         .send({ email: emailFor('test-auth-nobody'), password: SYNTHETIC_PASSWORD })
         .expect(401);
 
@@ -90,7 +90,7 @@ describe('sign-in', () => {
   describe('what is kept', () => {
     it('keeps the address, and no name, picture, place or device', async () => {
       await request(app.url)
-        .post('/auth/sign-up/email')
+        .post('/api/auth/sign-up/email')
         .set({ 'user-agent': 'Synthetic/1.0 iPhone', 'x-forwarded-for': '203.0.113.7' })
         .send({
           email: emailFor('test-auth-kept'),
@@ -121,7 +121,7 @@ describe('sign-in', () => {
     it('ends the session on sign-out', async () => {
       const { body } = await signInAs(app.url, 'test-auth-out');
 
-      await request(app.url).post('/auth/sign-out').set(bearer(body.accessToken)).send({}).expect(200);
+      await request(app.url).post('/api/auth/sign-out').set(bearer(body.accessToken)).send({}).expect(200);
 
       await request(app.url).get('/me').set(bearer(body.accessToken)).expect(401);
     });
@@ -167,7 +167,7 @@ describe('sign-in', () => {
     it('refuses an identity token that is not one', async () => {
       for (const provider of ['apple', 'google']) {
         await request(app.url)
-          .post('/auth/sign-in/social')
+          .post('/api/auth/sign-in/social')
           .send({ provider, idToken: { token: 'not-an-identity-token' } })
           .expect(401);
       }
@@ -175,7 +175,7 @@ describe('sign-in', () => {
 
     it('knows no provider beyond the configured ones', async () => {
       await request(app.url)
-        .post('/auth/sign-in/social')
+        .post('/api/auth/sign-in/social')
         .send({ provider: 'github', idToken: { token: 'not-an-identity-token' } })
         .expect(404);
     });
@@ -184,7 +184,7 @@ describe('sign-in', () => {
   describe('requests', () => {
     it('refuses a body larger than any sign-in', async () => {
       await request(app.url)
-        .post('/auth/sign-in/email')
+        .post('/api/auth/sign-in/email')
         .send({ email: emailFor('test-auth-large'), password: 'x'.repeat(70_000) })
         .expect(413);
     });
@@ -205,7 +205,7 @@ describe('sign-in limits', () => {
   it('holds password guessing to a few tries a minute', async () => {
     const attempt = () =>
       request(app.url)
-        .post('/auth/sign-in/email')
+        .post('/api/auth/sign-in/email')
         .send({ email: emailFor('test-auth-guessed'), password: 'not-the-password' });
 
     const statuses = [];

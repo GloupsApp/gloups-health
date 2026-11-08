@@ -33,7 +33,7 @@ const TROUBLES: Record<string, SignInTrouble> = {
 
 async function post(path: string, body: unknown, headers: Record<string, string> = {}): Promise<Response> {
   try {
-    return await fetch(`${BASE_URL}/auth${path}`, {
+    return await fetch(`${BASE_URL}/api/auth${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),

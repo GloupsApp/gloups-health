@@ -139,7 +139,7 @@ describe('telemetry', () => {
   it('ignores the trace a client asks for', async () => {
     const chosen = 'a'.repeat(32);
     // Plain fetch: the test client would replace this header with its own.
-    const answer = await fetch(`${api.url}/auth/sign-up/email`, {
+    const answer = await fetch(`${api.url}/api/auth/sign-up/email`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', traceparent: `00-${chosen}-${'b'.repeat(16)}-01` },
       body: JSON.stringify({ email: emailFor(crypto.randomUUID()), password: SYNTHETIC_PASSWORD, name: '' }),
@@ -160,7 +160,7 @@ describe('telemetry', () => {
     const completed = parsed.filter((line) => line.event === 'HTTP_COMPLETED');
     expect(completed.map((line) => line.route)).toContain('/foods');
     expect(
-      completed.find((line) => String(line.route).startsWith('/auth/sign-') && line.status_code === 200),
+      completed.find((line) => String(line.route).startsWith('/api/auth/sign-') && line.status_code === 200),
     ).toMatchObject({
       observability: true,
       service: 'gloups-api',
@@ -176,7 +176,7 @@ describe('telemetry', () => {
 
     const metrics = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
     expect(metrics).toContain('gloups_api_http_requests_total{');
-    expect(metrics).toMatch(/route="\/auth\/sign-(up|in)\/email"/);
+    expect(metrics).toMatch(/route="\/api\/auth\/sign-(up|in)\/email"/);
     expect(metrics).toContain('gloups_api_http_request_duration_seconds_bucket{');
     expect(metrics).not.toMatch(SECRET);
     await request(api.url).get('/metrics').expect(404);

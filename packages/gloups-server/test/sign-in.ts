@@ -14,9 +14,9 @@ export function emailFor(label: string) {
  */
 export async function signInAs(url: string, label: string, password = SYNTHETIC_PASSWORD) {
   const email = emailFor(label);
-  let response = await request(url).post('/auth/sign-up/email').send({ email, password, name: '' });
+  let response = await request(url).post('/api/auth/sign-up/email').send({ email, password, name: '' });
   if (response.status === 422) {
-    response = await request(url).post('/auth/sign-in/email').send({ email, password });
+    response = await request(url).post('/api/auth/sign-in/email').send({ email, password });
   }
   const accessToken = response.headers['set-auth-token'];
   if (response.status !== 200 || accessToken === undefined) {

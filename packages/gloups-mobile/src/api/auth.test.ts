@@ -32,7 +32,7 @@ describe('signing in', () => {
       email: 'ada@example.test',
     });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('http://api/auth/sign-up/email');
+    expect(url).toBe('http://api/api/auth/sign-up/email');
     expect(JSON.parse(String(init.body))).toEqual({ email: 'ada@example.test', password: 'synthetic-password-1', name: '' });
   });
 
@@ -42,7 +42,7 @@ describe('signing in', () => {
     await signInWithIdToken('apple', 'apple-identity-token', 'raw-nonce');
 
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('http://api/auth/sign-in/social');
+    expect(url).toBe('http://api/api/auth/sign-in/social');
     expect(JSON.parse(String(init.body))).toEqual({
       provider: 'apple',
       idToken: { token: 'apple-identity-token', nonce: 'raw-nonce' },
@@ -94,7 +94,7 @@ describe('signing out', () => {
     await signOutOfServer();
 
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('http://api/auth/sign-out');
+    expect(url).toBe('http://api/api/auth/sign-out');
     expect(init.headers).toMatchObject({ authorization: 'Bearer signed.token' });
     await expect(readSession()).resolves.toBeNull();
   });

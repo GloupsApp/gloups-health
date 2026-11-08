@@ -1,8 +1,11 @@
 import { Context, type Effect } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 
-/** Where the sign-in endpoints live: /auth/sign-in/email, /auth/sign-up/email and the rest. */
-export const SIGN_IN_PATH = '/auth';
+/**
+ * Where the sign-in endpoints live: /api/auth/sign-in/email and the rest.
+ * Google's web client already lists /api/auth/callback/google as its return.
+ */
+export const SIGN_IN_PATH = '/api/auth';
 
 /**
  * Whoever signs people in: passwords, Apple and Google. It owns its sign-in

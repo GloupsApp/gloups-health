@@ -81,14 +81,14 @@ reports anything left unprovided.
 
 Sign-in is [Better Auth](https://www.better-auth.com), behind the `Identity` port
 in [`src/account/application/identity.ts`](src/account/application/identity.ts).
-It answers these endpoints under `/auth`, outside `HttpApi` and `openapi.json`:
+It answers these endpoints under `/api/auth`, outside `HttpApi` and `openapi.json`:
 
-| Endpoint                     | Body                                                     |
-| ---------------------------- | -------------------------------------------------------- |
-| `POST /auth/sign-up/email`   | `{ email, password, name: "" }`                          |
-| `POST /auth/sign-in/email`   | `{ email, password }`                                    |
-| `POST /auth/sign-in/social`  | `{ provider: "apple" \| "google", idToken: { token, nonce } }` |
-| `POST /auth/sign-out`        | `{}`, with the token                                     |
+| Endpoint                        | Body                                                           |
+| ------------------------------- | -------------------------------------------------------------- |
+| `POST /api/auth/sign-up/email`  | `{ email, password, name: "" }`                                |
+| `POST /api/auth/sign-in/email`  | `{ email, password }`                                          |
+| `POST /api/auth/sign-in/social` | `{ provider: "apple" \| "google", idToken: { token, nonce } }` |
+| `POST /api/auth/sign-out`       | `{}`, with the token                                           |
 
 A successful sign-in answers the signed session token in the `set-auth-token`
 header and the account in `user`. The app sends that token as

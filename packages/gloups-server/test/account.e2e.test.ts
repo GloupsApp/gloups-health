@@ -160,7 +160,7 @@ describe('account export and sign-in on another phone', () => {
       const kept = await signIn('test-account-sign-out');
       const left = await signIn('test-account-sign-out');
 
-      await request(app.url).post('/auth/sign-out').set(as(left.accessToken)).send({}).expect(200);
+      await request(app.url).post('/api/auth/sign-out').set(as(left.accessToken)).send({}).expect(200);
 
       await request(app.url).get('/me').set(as(left.accessToken)).expect(401);
       await request(app.url).get('/me').set(as(kept.accessToken)).expect(200);
