@@ -16,6 +16,10 @@
           "SOURCEMAP_FILE": "observability-artifacts/ios/main.jsbundle.map"
         }
       }
+    },
+    "internal": {
+      "extends": "production",
+      "distribution": "internal"
     }
   },
   "submit": {
