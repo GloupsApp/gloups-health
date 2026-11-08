@@ -30,7 +30,8 @@ on:
       - packages/gloups-mobile/targets/**
 
 # A platform builds only when no ci build exists for its native fingerprint,
-# so later pushes and the merge to main reuse the pull request's builds.
+# so later pushes and the merge to main reuse the pull request's builds. A
+# build still running for the same fingerprint is awaited, not duplicated.
 jobs:
   fingerprint:
     name: Fingerprint
@@ -43,6 +44,7 @@ jobs:
     params:
       fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
       profile: ci
+      wait_for_in_progress: true
   get_ios_build:
     name: Find an iOS build
     needs: [fingerprint]
@@ -50,6 +52,7 @@ jobs:
     params:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       profile: ci
+      wait_for_in_progress: true
   build_android:
     name: Build Android
     needs: [get_android_build]
