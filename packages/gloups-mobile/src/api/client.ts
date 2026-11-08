@@ -81,12 +81,19 @@ export async function authedImageSource(
  */
 export async function apiText(path: string, init: RequestInit = {}): Promise<string> {
   const token = await ensureSession();
+  // Every body the app sends is JSON. React Native labels a bare string
+  // text/plain, which the server reads as no body at all: the health consent
+  // was refused that way.
+  const given = (init.headers ?? {}) as Record<string, string>;
+  const named = Object.keys(given).some((header) => header.toLowerCase() === 'content-type');
+  const json: Record<string, string> =
+    typeof init.body === 'string' && !named ? { 'content-type': 'application/json' } : {};
   const call = async (accessToken: string) => {
     const startedAt = Date.now();
     try {
       const response = await fetch(`${BASE_URL}${path}`, {
         ...init,
-        headers: { ...init.headers, authorization: `Bearer ${accessToken}` },
+        headers: { ...json, ...given, authorization: `Bearer ${accessToken}` },
       });
       trackHttp(response.status, Date.now() - startedAt);
       return response;
