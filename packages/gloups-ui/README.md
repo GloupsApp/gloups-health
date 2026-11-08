@@ -70,12 +70,13 @@ status into the app. For a shared screen title, use `GloupsScreenHeader`.
 
 ## Design references
 
-The health coach mockups of November 2026 drew on a Mobbin export of 2,064 iOS
+The health coach mockups of November 2026 drew on an export of 2,064 iOS
 screens from four apps: recovery coaching, wearable recovery, nutrition
 tracking, and general health with a coach. The export stays out of Git. New
 screens follow these patterns from that review:
 
-- Show missing data as a grey `--` with the reason and how to get it, never as 0. A baseline still being learned says how many nights remain.
+- Show missing data as a grey `--` with the reason and how to get it, never
+  as 0. A baseline still being learned says how many nights remain.
 - Give each trend its value, a one-word status, a small chart with the personal
   range, a period selector, the average, the change from the previous period,
   one sentence of explanation, and the data source.
