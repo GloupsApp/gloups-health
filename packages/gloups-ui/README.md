@@ -68,6 +68,32 @@ of `primary`, `secondary`, and `tertiary`. Supply the Host and its appearance
 explicitly. Move loading labels, `disabled`, repeat-tap guards, and accessible
 status into the app. For a shared screen title, use `GloupsScreenHeader`.
 
+## Design references
+
+The health coach mockups of November 2026 drew on an export of 2,064 iOS
+screens from four apps: recovery coaching, wearable recovery, nutrition
+tracking, and general health with a coach. The export stays out of Git. New
+screens follow these patterns from that review:
+
+- Show missing data as a grey `--` with the reason and how to get it, never
+  as 0. A baseline still being learned says how many nights remain.
+- Give each trend its value, a one-word status, a small chart with the personal
+  range, a period selector, the average, the change from the previous period,
+  one sentence of explanation, and the data source.
+- Break a score into factors, each a bar against its personal range.
+- Confirm a saved entry with a toast that offers undo. Ask follow-up questions
+  only after an answer that calls for them.
+- Collect several foods in a basket that stays open and saves once. Run photo
+  analysis in the background, then let the user check each item.
+- During a workout, keep one full-width main action, show the next step and
+  last time's result, and put pause and abandon in a sheet.
+- Make every coach proposal cite the facts it used, show before and after, and
+  wait for an explicit accept. An applied action can be undone.
+- Show the last sync time and move from catching up to up to date.
+
+Leave out streaks, badges, leaderboards, opaque scores, sales on the Today
+screen, goals changed without acceptance, and training advice by cycle phase.
+
 ## Build and verify
 
 Install the package as a `workspace:*` dependency. Consumers supply the
