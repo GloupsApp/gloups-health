@@ -8,7 +8,6 @@ ENV DO_NOT_TRACK=1
 FROM base AS manifests
 # A frozen install needs every workspace manifest, to resolve the reviewed lockfile.
 COPY package.json bun.lock ./
-COPY patches ./patches
 COPY packages/gloups-e2e/package.json ./packages/gloups-e2e/package.json
 COPY packages/gloups-front/package.json ./packages/gloups-front/package.json
 COPY packages/gloups-mobile/package.json ./packages/gloups-mobile/package.json
