@@ -376,17 +376,17 @@ describe('an answer in the wrong shape', () => {
         return Effect.succeed({ parsed: { title: 'sans items' } as T, model: agent.model });
       });
     const api = await startTestApi(agent);
-    const installationId = `analysis-shape-${badAnswers}-${Date.now()}`;
+    const label = `analysis-shape-${badAnswers}-${Date.now()}`;
     try {
-      const session = await signInAs(api.url, installationId);
+      const session = await signInAs(api.url, label);
       const { status } = await request(api.url)
         .post('/analysis/text')
         .set('Authorization', `Bearer ${session.body.accessToken}`)
-        .send({ text: `un repas ${installationId}` });
+        .send({ text: `un repas ${label}` });
       return { status, calls: agent.calls };
     } finally {
       await api.close(async () => {
-        await Effect.runPromise(api.db.delete(tables.user).where(eq(tables.user.email, emailFor(installationId))));
+        await Effect.runPromise(api.db.delete(tables.user).where(eq(tables.user.email, emailFor(label))));
         await Effect.runPromise(api.db.delete(tables.analysisCache));
       });
     }

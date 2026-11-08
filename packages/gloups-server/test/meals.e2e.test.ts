@@ -115,8 +115,8 @@ describe('meals', () => {
   const auth = () => ({ Authorization: `Bearer ${accessToken}` });
 
   /** Its own daily quota, so one test cannot starve the next. */
-  const freshUser = async (installationId: string): Promise<string> => {
-    const response = await signInAs(app.url, installationId);
+  const freshUser = async (label: string): Promise<string> => {
+    const response = await signInAs(app.url, label);
     return response.body.accessToken as string;
   };
 

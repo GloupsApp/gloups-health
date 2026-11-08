@@ -101,11 +101,11 @@ describe('progress', () => {
 
   /** A user with a profile and a weight per day, oldest first, ending today. */
   const weighed = async (
-    installationId: string,
+    label: string,
     kgs: number[],
     profile: { goal?: 'lose' | 'gain' | 'maintain'; targetWeightKg?: number } = {},
   ) => {
-    const signIn = await signInAs(app.url, installationId);
+    const signIn = await signInAs(app.url, label);
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId: signIn.body.userId,

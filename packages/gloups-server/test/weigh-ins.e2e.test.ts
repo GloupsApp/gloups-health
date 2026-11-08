@@ -20,8 +20,8 @@ describe('weigh-ins', () => {
   const synced = hoursAgo(28);
   const older = hoursAgo(52);
 
-  const signIn = async (installationId: string) => {
-    const response = await signInAs(app.url, installationId);
+  const signIn = async (label: string) => {
+    const response = await signInAs(app.url, label);
     return { token: response.body.accessToken as string, userId: response.body.userId as string };
   };
   const as = (who: { token: string }) => ({ Authorization: `Bearer ${who.token}` });

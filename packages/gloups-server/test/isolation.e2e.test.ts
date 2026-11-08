@@ -52,8 +52,8 @@ describe('tenant isolation', () => {
     app = await startTestApi(stubWith(estimation));
     db = app.db;
 
-    const sign = async (installationId: string) => {
-      const response = await signInAs(app.url, installationId);
+    const sign = async (label: string) => {
+      const response = await signInAs(app.url, label);
       return { token: response.body.accessToken as string, userId: response.body.userId as string };
     };
 
