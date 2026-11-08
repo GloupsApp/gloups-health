@@ -66,6 +66,20 @@ describe('a phone without a session', () => {
     await expect(readSession()).resolves.toMatchObject({ token: 'new' });
   });
 
+  it('labels a body as JSON when the caller did not, and keeps a label it chose', async () => {
+    await writeSession({ token: 'signed.token', userId: 'u1', email: '' });
+    answer(200, '{}');
+
+    await apiFetch('/me/health-consent', { method: 'PUT', body: '{"version":1}' });
+    await apiFetch('/upload', { method: 'POST', body: 'x', headers: { 'Content-Type': 'text/csv' } });
+    await apiFetch('/me');
+
+    const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([, init]) => (init as RequestInit).headers);
+    expect(sent[0]).toMatchObject({ 'content-type': 'application/json' });
+    expect(sent[1]).toEqual({ 'Content-Type': 'text/csv', authorization: 'Bearer signed.token' });
+    expect(sent[2]).toEqual({ authorization: 'Bearer signed.token' });
+  });
+
   it('sends the session as a bearer', async () => {
     await writeSession({ token: 'signed.token', userId: 'u1', email: '' });
     answer(200, '{"ok":true}');
