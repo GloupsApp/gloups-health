@@ -22,7 +22,7 @@ jest.mock('./bridge', () => ({
 
 describe('syncHealth', () => {
   beforeEach(async () => {
-    await AsyncStorage.multiRemove(['gloups.health.lastSync', 'gloups.health.weightsBackfilled']);
+    await AsyncStorage.removeMany(['gloups.health.lastSync', 'gloups.health.weightsBackfilled']);
     await AsyncStorage.setItem('gloups.health.connected', 'true');
     await rememberHealthConsent();
     mockReadActivity.mockClear();
@@ -53,7 +53,7 @@ describe('syncHealth', () => {
   });
 
   it('reads nothing, and asks nothing, until the person connected Health', async () => {
-    await AsyncStorage.multiRemove(['gloups.health.connected']);
+    await AsyncStorage.removeMany(['gloups.health.connected']);
     expect(await syncHealth()).toMatchObject({ status: 'denied' });
     expect(mockReadActivity).not.toHaveBeenCalled();
   });

@@ -40,8 +40,8 @@ export async function connectHealth(bridge: HealthBridge | null): Promise<boolea
 
 /** Whether the person ever said yes; a sync from earlier versions counts as one. */
 export async function healthConnected(): Promise<boolean> {
-  const [connected, synced] = await AsyncStorage.multiGet([CONNECTED_KEY, LAST_SYNC_KEY]);
-  return connected[1] !== null || synced[1] !== null;
+  const stored = await AsyncStorage.getMany([CONNECTED_KEY, LAST_SYNC_KEY]);
+  return stored[CONNECTED_KEY] != null || stored[LAST_SYNC_KEY] != null;
 }
 
 /**
