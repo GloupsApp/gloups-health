@@ -49,7 +49,11 @@ jobs:
           POSTGRES_DB: gloups_test
         ports:
           - 5432/tcp
+        # The runner removes service containers without their volumes, so the
+        # image's data volume would stay behind after every run. A tmpfs at
+        # that path means Docker never creates it.
         options: >-
+          --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -U gloups -d gloups_test"
           --health-interval 5s
           --health-timeout 3s
