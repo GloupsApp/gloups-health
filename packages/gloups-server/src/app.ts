@@ -1,9 +1,10 @@
 import { BunCrypto, BunHttpServer } from '@effect/platform-bun';
-import { ConfigProvider, Effect, Layer, ManagedRuntime, Scope } from 'effect';
+import { ConfigProvider, Effect, Layer, ManagedRuntime, Option, Scope } from 'effect';
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServer } from 'effect/http';
 import { Agent } from './ai/agent';
 import { openCodeAgentLayer } from './ai/opencode-agent';
 import { EventProducerScope } from './ai/sse';
+import { AgentAccess } from './account/application/agent-access';
 import { Auth } from './account/application/auth';
 import { Billing } from './account/application/billing';
 import { Profiles } from './account/application/profiles';
@@ -104,7 +105,7 @@ function servicesLayer(config: Effect.Success<ReturnType<typeof appConfig.parse>
     accountExportLayer,
   );
 
-  const account = Layer.mergeAll(Auth.layer, Billing.layer, Profiles.layer, Quota.layer(config.quota)).pipe(
+  const account = Layer.mergeAll(AgentAccess.layer, Auth.layer, Billing.layer, Profiles.layer, Quota.layer(config.quota)).pipe(
     Layer.provide(
       Layer.mergeAll(
         accountFilesLayer,
@@ -198,7 +199,11 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
     Effect.gen(function* () {
       const config = yield* appConfig.parse(provider);
       const testing = config.billing.environment === 'test';
-      const routes = apiRoutes(config.billing, !testing).pipe(
+      const routes = apiRoutes(
+        config.billing,
+        !testing,
+        Option.getOrUndefined(config.auth.webUrl)?.origin,
+      ).pipe(
         Layer.provide(Layer.merge(servicesLayer(config, options.agent), mobileEventSinkLayer(config.telemetry))),
         Layer.provide(outboundLayer(options.fetch)),
       );

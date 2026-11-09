@@ -26,10 +26,34 @@ import {
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { type Context, Data, Effect } from 'effect';
 import type { Database } from '../../db/database';
-import { account, session, user, verification } from '../../db/schema';
+import {
+  account,
+  oauthAccessToken,
+  oauthClient,
+  oauthClientAssertion,
+  oauthClientResource,
+  oauthConsent,
+  oauthRefreshToken,
+  oauthResource,
+  session,
+  user,
+  verification,
+} from '../../db/schema';
 
 /** Better Auth's models, by the names it knows them under. */
-const tables: Record<string, PgTable> = { user, session, account, verification };
+const tables: Record<string, PgTable> = {
+  user,
+  session,
+  account,
+  verification,
+  oauthClient,
+  oauthResource,
+  oauthClientResource,
+  oauthRefreshToken,
+  oauthAccessToken,
+  oauthConsent,
+  oauthClientAssertion,
+};
 
 type Row = Record<string, unknown>;
 type Runner = <A>(effect: Effect.Effect<A>) => Promise<A>;

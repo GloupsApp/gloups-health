@@ -39,6 +39,11 @@ const authConfig = Config.all({
   googleClientIds: list('GOOGLE_CLIENT_IDS'),
   /** Who Apple's tokens may be issued to: the app's bundle id, then any Services ID. Empty turns Apple off. */
   appleAudiences: list('APPLE_AUDIENCES'),
+  /**
+   * Where people sign in on the web and let an agent in, such as
+   * https://my.gloups.app. Unset, no agent can connect.
+   */
+  webUrl: Config.option(Config.URL('GLOUPS_WEB_URL')),
 });
 
 const quotaConfig = Config.all({

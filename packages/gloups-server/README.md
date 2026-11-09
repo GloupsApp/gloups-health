@@ -93,8 +93,11 @@ It answers these endpoints under `/api/auth`, outside `HttpApi` and `openapi.jso
 A successful sign-in answers the signed session token in the `set-auth-token`
 header and the account in `user`. The app sends that token as
 `Authorization: Bearer`, and a bare token without its signature is refused. No
-cookie goes either way. A session lasts `SESSION_TTL_DAYS` and moves forward
-once a day while it is used. Deleting the account deletes its sessions.
+cookie goes to or from the app. The web sign-in at `GLOUPS_WEB_URL` is the
+exception: its requests, and the redirects a browser follows while signing in,
+keep the session in a cookie, as [Connect agents](#connect-agents) describes. A
+session lasts `SESSION_TTL_DAYS` and moves forward once a day while it is used.
+Deleting the account deletes its sessions.
 
 Apple and Google sign-in take the identity token the phone's native sheet
 returns, so the API holds no client secret or private key. `GOOGLE_CLIENT_IDS`
@@ -114,6 +117,67 @@ Password reset and email verification need a mail provider, which Gloups does
 not have yet. Until then, a password account's address stays unverified, and
 Better Auth refuses an Apple or Google sign-in with the same address rather than
 joining the two: someone could have signed up with an address that isn't theirs.
+
+## Connect agents
+
+People connect an AI agent to their account through the MCP endpoint at `/mcp`,
+behind OAuth 2.1. The OAuth server is Better Auth's
+[OAuth provider plugin](https://www.better-auth.com/docs/plugins/oauth-provider),
+set up in
+[`better-auth-identity.ts`](src/account/infrastructure/better-auth-identity.ts).
+Set `GLOUPS_WEB_URL` to where [gloups-web](../gloups-web/README.md) runs, such
+as `https://my.gloups.app`. Unset, agent access and `/mcp` are off.
+
+An agent finds its way in from the endpoint itself:
+
+1. `/mcp` answers a request without a token with `401` and a
+   `WWW-Authenticate` header that points to
+   `/.well-known/oauth-protected-resource/mcp`.
+2. That document names the authorization server, whose metadata is at
+   `/.well-known/oauth-authorization-server/api/auth`.
+3. The agent registers itself at `/api/auth/oauth2/register` with no account,
+   then sends the person to `/api/auth/oauth2/authorize` with PKCE and the
+   `resource` of `/mcp`.
+4. The API sends them to the web's `/sign-in`, then `/consent`, where they choose
+   which scopes to allow. The web posts the answer to `/api/auth/oauth2/consent`
+   and the browser returns to the agent with a code.
+5. The agent swaps the code at `/api/auth/oauth2/token` for an access token,
+   valid an hour, and a refresh token, valid `SESSION_TTL_DAYS`.
+
+The scopes are in
+[`@gloups/contracts`](../gloups-shared/contracts/src/agent-access.ts):
+`meals:read`, `meals:write`, `body:read`, `body:write`, `plan:read` and
+`plan:write`, plus `offline_access` for the refresh token. None opens the
+account, and there is no OpenID scope, so an agent never sees an email address.
+
+Tokens are opaque and stored as SHA-256 digests. `/mcp` looks each one up in
+the database on every request, through
+[`agent-grants.ts`](src/account/infrastructure/agent-grants.ts), and accepts it
+only for the `/mcp` resource. Disconnecting an agent with
+`DELETE /me/agents/:clientId` removes its consent and every token it holds, so
+its access ends at once. Better Auth's own `/oauth2/delete-consent` and
+`/oauth2/update-consent` leave the tokens working, so the API answers them, and
+the plugin's `/admin/` endpoints, with `404`. `GET /me/agents` lists the
+connected agents.
+
+The tools are in [`src/mcp/tools.ts`](src/mcp/tools.ts). Each one checks its
+scope and runs as the person who granted the token. A refused scope comes back
+as a tool error, not a protocol error. Tool arguments never reach logs, metrics
+or span attributes; the request metric counts `POST /mcp` as one route. The
+limiter allows each person 60 MCP requests a minute and 1,000 an hour, and each
+address 5 registrations a minute and 20 an hour.
+
+The web sign-in shares its cookie with the API. With the web at `my.gloups.app`
+and the API at `api.gloups.app`, the cookie is set for `gloups.app`. CORS allows
+`GLOUPS_WEB_URL` alone, with credentials, on `/api/auth`. Google and Apple
+sign-in on the web need their web credentials, which the API does not have yet.
+
+To try it locally, run the API with `GLOUPS_WEB_URL=http://localhost:3001`, run
+`gloups-web`, then add the server to an MCP client, for example:
+
+```sh
+claude mcp add --transport http gloups http://localhost:3000/mcp
+```
 
 ## API documentation
 
