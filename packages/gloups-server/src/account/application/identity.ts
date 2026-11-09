@@ -24,6 +24,8 @@ export class Identity extends Context.Service<
   {
     /** The account this session token opens, or null when it opens none. */
     sessionOwner(token: string): Effect.Effect<UserId | null>;
+    /** The account the web's session cookie opens, or null when it opens none. */
+    cookieOwner(cookie: string): Effect.Effect<UserId | null>;
     /** One request to the sign-in endpoints, answered. */
     respond(request: Request): Effect.Effect<Response>;
     /** Where agents reach data, such as https://api.gloups.app/mcp. Null until a web sign-in page exists. */

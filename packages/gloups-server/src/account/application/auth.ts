@@ -8,6 +8,8 @@ export class Auth extends Context.Service<
   {
     /** Who is asking. A deleted account has no sessions left, so it fails here too. */
     authenticate(token: string): Effect.Effect<UserId, InvalidSession>;
+    /** Who is asking from the web, by its session cookie. */
+    authenticateCookie(cookie: string): Effect.Effect<UserId, InvalidSession>;
     /** Sign-up, sign-in and sign-out, answered by the identity provider. */
     signIn(request: Request): Effect.Effect<Response>;
   }
@@ -23,11 +25,17 @@ export class Auth extends Context.Service<
         return userId;
       });
 
+      const authenticateCookie = Effect.fn('Auth.authenticateCookie')(function* (cookie: string) {
+        const userId = yield* identity.cookieOwner(cookie);
+        if (userId === null) return yield* new InvalidSession();
+        return userId;
+      });
+
       const signIn = Effect.fn('Auth.signIn')(function* (request: Request) {
         return yield* identity.respond(request);
       });
 
-      return Auth.of({ authenticate, signIn });
+      return Auth.of({ authenticate, authenticateCookie, signIn });
     }),
   );
 }

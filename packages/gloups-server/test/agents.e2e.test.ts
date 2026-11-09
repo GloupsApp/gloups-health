@@ -280,6 +280,72 @@ describe('agents', () => {
     }
   });
 
+  /** The web's own session: signed in from its Origin, kept in a cookie. */
+  async function webSession(label: string) {
+    const jar = new Jar();
+    const signedIn = await fetch(`${app.url}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: WEB },
+      body: JSON.stringify({ email: emailFor(label), password: SYNTHETIC_PASSWORD }),
+    });
+    expect(signedIn.status).toBe(200);
+    jar.keep(signedIn);
+    return jar;
+  }
+
+  it('lets the web list and disconnect agents with its cookie', async () => {
+    await signInAs(app.url, 'test-agent-web-list');
+    const { clientId, tokens } = await connect('test-agent-web-list', 'meals:read');
+    const jar = await webSession('test-agent-web-list');
+
+    const listed = await fetch(`${app.url}/me/agents`, { headers: { origin: WEB, cookie: jar.header } });
+    expect(listed.status).toBe(200);
+    expect(listed.headers.get('access-control-allow-origin')).toBe(WEB);
+    expect(listed.headers.get('access-control-allow-credentials')).toBe('true');
+    expect((await listed.json()).agents.map((agent: { clientId: string }) => agent.clientId)).toEqual([clientId]);
+
+    const gone = await fetch(`${app.url}/me/agents/${clientId}`, {
+      method: 'DELETE',
+      headers: { origin: WEB, cookie: jar.header },
+    });
+    expect(gone.status).toBe(204);
+    const after = await fetch(`${app.url}/mcp`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokens.access_token}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    expect(after.status).toBe(401);
+  });
+
+  it('refuses the cookie from anywhere but the web', async () => {
+    await signInAs(app.url, 'test-agent-web-elsewhere');
+    const jar = await webSession('test-agent-web-elsewhere');
+
+    const bare = await fetch(`${app.url}/me/agents`, { headers: { cookie: jar.header } });
+    const elsewhere = await fetch(`${app.url}/me/agents`, {
+      headers: { origin: 'https://elsewhere.example', cookie: jar.header },
+    });
+
+    expect(bare.status).toBe(401);
+    expect(elsewhere.status).toBe(401);
+    expect(elsewhere.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('answers the web’s preflight, and no one else’s', async () => {
+    const ask = (origin: string) =>
+      fetch(`${app.url}/me/agents/some-client`, {
+        method: 'OPTIONS',
+        headers: { origin, 'access-control-request-method': 'DELETE' },
+      });
+
+    const web = await ask(WEB);
+    const elsewhere = await ask('https://elsewhere.example');
+
+    expect(web.status).toBe(204);
+    expect(web.headers.get('access-control-allow-methods')).toContain('DELETE');
+    expect(elsewhere.status).toBe(403);
+  });
+
   it('sets no cookie for the app, which signs in without an Origin', async () => {
     const response = await fetch(`${app.url}/api/auth/sign-up/email`, {
       method: 'POST',

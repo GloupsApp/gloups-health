@@ -158,7 +158,10 @@ only for the `/mcp` resource. Disconnecting an agent with
 its access ends at once. Better Auth's own `/oauth2/delete-consent` and
 `/oauth2/update-consent` leave the tokens working, so the API answers them, and
 the plugin's `/admin/` endpoints, with `404`. `GET /me/agents` lists the
-connected agents.
+connected agents. These two routes take the app's bearer token, or the web's
+session cookie when the request comes from `GLOUPS_WEB_URL`, which they answer
+with CORS for that origin alone. A cookie sent from any other origin, or with
+none, is refused.
 
 The tools are in [`src/mcp/tools.ts`](src/mcp/tools.ts). Each one checks its
 scope and runs as the person who granted the token. A refused scope comes back

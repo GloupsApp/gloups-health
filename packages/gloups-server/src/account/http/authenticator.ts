@@ -9,5 +9,9 @@ export function authenticator(auth: Auth['Service']) {
       auth
         .authenticate(token)
         .pipe(Effect.mapError(() => new Unauthorized({ message: 'invalid_access_token' }))),
+    authenticateCookie: (cookie: string) =>
+      auth
+        .authenticateCookie(cookie)
+        .pipe(Effect.mapError(() => new Unauthorized({ message: 'invalid_session' }))),
   };
 }

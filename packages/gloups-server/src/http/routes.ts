@@ -1,7 +1,7 @@
 import { Effect, Layer } from 'effect';
 import { HttpRouter, HttpServerError, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
-import { agentsRoutes } from '../account/http/agents.routes';
+import { agentsPreflight, agentsRoutes } from '../account/http/agents.routes';
 import { billingRoutes, signedWebhookLayer } from '../account/http/billing.routes';
 import { profileRoutes } from '../account/http/profile.routes';
 import { agentRoutes } from '../account/http/agent.routes';
@@ -52,11 +52,12 @@ const groups = Layer.mergeAll(
 export function apiRoutes(billing: BillingConfig, throttleRequests: boolean, webOrigin?: string) {
   // One limiter for every route, or none when requests are not counted.
   const limiter = throttleRequests ? new RateLimiter() : undefined;
-  const middleware = Layer.merge(middlewareLayer(limiter), signedWebhookLayer(billing));
+  const middleware = Layer.merge(middlewareLayer(limiter, webOrigin), signedWebhookLayer(billing));
   return Layer.mergeAll(
     HttpApiBuilder.layer(GloupsApi).pipe(Layer.provide(groups), Layer.provide(middleware)),
     signInRoutes(limiter, webOrigin),
     agentRoutes,
+    agentsPreflight(webOrigin),
     mcpRoutes(limiter),
     healthzRoute,
     HttpRouter.middleware(
