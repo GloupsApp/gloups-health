@@ -49,6 +49,11 @@ describe('reading', () => {
     expect(safeParse(coercedDate, 'not a date').success).toBe(false);
   });
 
+  it('writes a date as an ISO string', () => {
+    const at = new Date('2026-11-05T12:00:00.000Z');
+    expect(Schema.encodeSync(coercedDate)(at)).toBe('2026-11-05T12:00:00.000Z');
+  });
+
   it('falls back on data it cannot use', () => {
     expect(parse(orElse(list(Schema.String), []), 'not a list')).toEqual([]);
   });

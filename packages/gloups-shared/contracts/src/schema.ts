@@ -122,7 +122,11 @@ export function orElse<S extends Schema.Top>(schema: S, fallback: S['Type']) {
   return schema.pipe(Schema.catchDecoding(() => Effect.succeedSome(fallback)));
 }
 
-/** Whatever `new Date` can read, which is what stored rows and queued requests hold. */
+/**
+ * Whatever `new Date` can read, which is what stored rows and queued requests
+ * hold. It is written back as an ISO string, so it reads the same in any JSON
+ * encoder, not only `JSON.stringify`.
+ */
 export const coercedDate = Schema.Any.pipe(
   Schema.decodeTo(
     Schema.Date,
@@ -133,7 +137,7 @@ export const coercedDate = Schema.Any.pipe(
           ? Effect.fail(new SchemaIssue.InvalidValue({ message: 'invalid_date' }))
           : Effect.succeed(date);
       },
-      encode: Effect.succeed,
+      encode: (date) => Effect.succeed(date.toISOString()),
     }),
   ),
 );
