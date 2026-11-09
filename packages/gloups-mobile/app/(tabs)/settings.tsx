@@ -24,12 +24,13 @@ const VERSION = `Gloups ${Constants.expoConfig?.version ?? ''} (${
 
 type Tint = 'accent' | 'inkSecondary';
 
-const ENTRIES: { href: '/settings/profile' | '/settings/kitchen' | '/settings/favorites' | '/settings/offline' | '/settings/health'; label: string; hint: string; icon: IconName; tint: Tint }[] = [
+const ENTRIES: { href: '/settings/profile' | '/settings/kitchen' | '/settings/favorites' | '/settings/offline' | '/settings/health' | '/settings/agents'; label: string; hint: string; icon: IconName; tint: Tint }[] = [
   { href: '/settings/profile', label: 'Ton profil', hint: 'Morphologie, activité, poids visé', icon: 'person', tint: 'accent' },
   { href: '/settings/kitchen', label: 'Ta cuisine', hint: 'À table, régime, allergies, appareils', icon: 'pan', tint: 'accent' },
   { href: '/settings/favorites', label: 'Tes favoris', hint: 'Tes repas et aliments habituels', icon: 'star', tint: 'accent' },
   { href: '/settings/offline', label: 'Scanner sans réseau', hint: 'Le catalogue français sur ton téléphone', icon: 'download', tint: 'inkSecondary' },
   { href: '/settings/health', label: 'Montre et balance', hint: 'Ce que Gloups lit et écrit dans Santé', icon: 'heart', tint: 'accent' },
+  { href: '/settings/agents', label: 'Assistants connectés', hint: 'Les IA qui ont accès à ton Gloups', icon: 'sparkles', tint: 'accent' },
 ];
 
 /** Everything that is not the journal: the profile, the subscription, what Santé reads. */
