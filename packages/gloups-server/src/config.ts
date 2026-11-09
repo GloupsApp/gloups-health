@@ -39,6 +39,18 @@ const authConfig = Config.all({
   googleClientIds: list('GOOGLE_CLIENT_IDS'),
   /** Who Apple's tokens may be issued to: the app's bundle id, then any Services ID. Empty turns Apple off. */
   appleAudiences: list('APPLE_AUDIENCES'),
+  /** Google's secret for the web client, the first of GOOGLE_CLIENT_IDS. Empty keeps Google to the phone. */
+  googleClientSecret: optionalSecret('GOOGLE_CLIENT_SECRET'),
+  /**
+   * Sign in with Apple on the web: the Services ID, and the key the API signs
+   * its client secret with. Empty keeps Apple to the phone.
+   */
+  appleWeb: Config.all({
+    serviceId: Config.String('APPLE_WEB_SERVICE_ID').pipe(Config.withDefault('')),
+    teamId: Config.String('APPLE_TEAM_ID').pipe(Config.withDefault('')),
+    keyId: Config.String('APPLE_KEY_ID').pipe(Config.withDefault('')),
+    privateKey: optionalSecret('APPLE_PRIVATE_KEY'),
+  }),
   /**
    * Where people sign in on the web and let an agent in, such as
    * https://my.gloups.app. Unset, no agent can connect.

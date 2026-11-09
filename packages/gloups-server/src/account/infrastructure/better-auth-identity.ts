@@ -12,6 +12,7 @@ import { Identity, MCP_PATH, SIGN_IN_PATH } from '../application/identity';
 import { AGENT_SCOPES, DEFAULT_AGENT_SCOPES, OFFLINE_ACCESS } from '../domain/agent-access';
 import { withoutPersona, withoutProviderTokens, withoutWhereabouts } from '../domain/identity';
 import { agentGrants, digestToken } from './agent-grants';
+import { appleClientSecret } from './apple-client-secret';
 import { betterAuthDatabase } from './better-auth-database';
 
 const DAY_SECONDS = 86_400;
@@ -56,15 +57,64 @@ function agentAccess(config: AuthConfig, web: URL, resource: string) {
   });
 }
 
-function socialProviders(config: AuthConfig) {
+/** The Apple secret the web's sign-in signs with, renewed long before Apple stops taking it. */
+interface AppleWebSecret {
+  readonly serviceId: string;
+  readonly current: () => string;
+}
+
+function socialProviders(config: AuthConfig, appleWeb: AppleWebSecret | undefined) {
   const [google] = config.googleClientIds;
   const [apple] = config.appleAudiences;
+  const googleSecret = Redacted.value(config.googleClientSecret);
   return {
-    // Google signs a token for whichever client asked: iOS, Android or web.
-    ...(google === undefined ? {} : { google: { clientId: [...config.googleClientIds] } }),
+    // Google signs a token for whichever client asked: iOS, Android or web. The
+    // web's own redirect, from the first client, also needs its secret.
+    ...(google === undefined
+      ? {}
+      : {
+          google: {
+            clientId: [...config.googleClientIds],
+            ...(googleSecret === '' ? {} : { clientSecret: googleSecret }),
+          },
+        }),
     // The phone's native sheet signs for the bundle id, the web for a Services ID.
-    ...(apple === undefined ? {} : { apple: { clientId: apple, audience: [...config.appleAudiences] } }),
+    ...(apple === undefined
+      ? {}
+      : {
+          apple: {
+            clientId: appleWeb?.serviceId ?? apple,
+            audience: [...new Set([...config.appleAudiences, ...(appleWeb === undefined ? [] : [appleWeb.serviceId])])],
+            // Read on each sign-in, so a renewed secret applies without a restart.
+            get clientSecret() {
+              return appleWeb?.current() ?? '';
+            },
+          },
+        }),
   };
+}
+
+const APPLE_SECRET_RENEWAL = '30 days';
+
+/** Signs the Apple secret now, then again every month, while the API runs. */
+function appleWebSecret(config: AuthConfig) {
+  return Effect.gen(function* () {
+    const { serviceId, teamId, keyId, privateKey } = config.appleWeb;
+    if ([serviceId, teamId, keyId, Redacted.value(privateKey)].some((value) => value === '')) return undefined;
+    const key = { serviceId, teamId, keyId, privateKey };
+    let secret = yield* appleClientSecret(key);
+    yield* appleClientSecret(key).pipe(
+      Effect.tap((renewed) =>
+        Effect.sync(() => {
+          secret = renewed;
+        }),
+      ),
+      Effect.delay(APPLE_SECRET_RENEWAL),
+      Effect.forever,
+      Effect.forkScoped,
+    );
+    return { serviceId, current: () => secret } satisfies AppleWebSecret;
+  });
 }
 
 /**
@@ -84,6 +134,7 @@ export function identityLayer(config: AuthConfig) {
       const web = Option.getOrUndefined(config.webUrl);
       const cookieDomain = web === undefined ? undefined : sharedCookieDomain(config.baseUrl, web);
       const grants = agentGrants(db, resource);
+      const apple = yield* appleWebSecret(config);
 
       const auth = betterAuth({
         appName: 'Gloups',
@@ -96,7 +147,7 @@ export function identityLayer(config: AuthConfig) {
           minPasswordLength: PASSWORD_MIN_LENGTH,
           maxPasswordLength: PASSWORD_MAX_LENGTH,
         },
-        socialProviders: socialProviders(config),
+        socialProviders: socialProviders(config, apple),
         session: { expiresIn: config.sessionTtlDays * DAY_SECONDS, updateAge: DAY_SECONDS },
         databaseHooks: {
           user: {
@@ -115,7 +166,11 @@ export function identityLayer(config: AuthConfig) {
           bearer({ requireSignature: true }),
           ...(web === undefined ? [] : [agentAccess(config, web, resource)]),
         ],
-        trustedOrigins: web === undefined ? [] : [web.origin],
+        // Apple posts its answer back from its own site.
+        trustedOrigins: [
+          ...(web === undefined ? [] : [web.origin]),
+          ...(apple === undefined ? [] : ['https://appleid.apple.com']),
+        ],
         advanced: {
           database: { generateId: 'uuid' },
           ipAddress: { disableIpTracking: true },

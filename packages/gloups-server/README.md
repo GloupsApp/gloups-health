@@ -169,8 +169,18 @@ address 5 registrations a minute and 20 an hour.
 
 The web sign-in shares its cookie with the API. With the web at `my.gloups.app`
 and the API at `api.gloups.app`, the cookie is set for `gloups.app`. CORS allows
-`GLOUPS_WEB_URL` alone, with credentials, on `/api/auth`. Google and Apple
-sign-in on the web need their web credentials, which the API does not have yet.
+`GLOUPS_WEB_URL` alone, with credentials, on `/api/auth`.
+
+Google and Apple sign-in on the web go through the browser, so they need more
+than the phone does. Google needs `GOOGLE_CLIENT_SECRET`, the secret of the web
+client listed first in `GOOGLE_CLIENT_IDS`, with
+`https://api.gloups.app/api/auth/callback/google` as a redirect URI. Apple needs
+a Services ID in `APPLE_WEB_SERVICE_ID` with
+`https://api.gloups.app/api/auth/callback/apple` as its return URL, and a Sign
+in with Apple key in `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`.
+Apple takes a client secret for six months at most, so the API signs one from
+the key at start and again every 30 days. Leave these empty to keep Google and
+Apple to the phone.
 
 To try it locally, run the API with `GLOUPS_WEB_URL=http://localhost:3001`, run
 `gloups-web`, then add the server to an MCP client, for example:
