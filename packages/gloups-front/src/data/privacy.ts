@@ -249,7 +249,7 @@ export const privacy = {
           ["Erase coach conversations", "From the coach screen"],
           [
             "Disconnect an assistant",
-            "In Settings, under connected assistants. Its access ends at once",
+            "In Settings, under connected assistants, or at my.gloups.app/agents. Its access ends at once",
           ],
           [
             "Sign out",

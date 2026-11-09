@@ -124,7 +124,8 @@ export const ConsentForm = () => {
         <p className="text-muted-foreground text-xs leading-relaxed">
           What you allow leaves Gloups for {name} and the AI service behind it,
           which handles it under its own terms. Gloups never shares your email,
-          and you can disconnect it at any time.
+          and you can disconnect it at any time from my.gloups.app/agents or the
+          app.
         </p>
         {refused !== null && (
           <p role="alert" className="text-destructive text-sm">

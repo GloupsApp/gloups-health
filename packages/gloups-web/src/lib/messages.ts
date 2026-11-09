@@ -7,6 +7,7 @@ const MESSAGES = new Map<string, string>([
   ["HTTP_429", "Too many tries. Wait a minute, then try again."],
   ["INVALID_EMAIL", "Check the email address."],
   ["INVALID_EMAIL_OR_PASSWORD", "That email and password do not match."],
+  ["SIGNED_OUT", "Sign in to see the assistants you connected."],
   [
     "NETWORK",
     "Gloups could not be reached. Check your connection and try again.",

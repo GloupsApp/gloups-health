@@ -57,7 +57,7 @@ export const SignInForm = () => {
     });
 
     if (Exit.isSuccess(exit) && !fromAgent) {
-      router.push("/");
+      router.push("/agents");
     }
   };
 

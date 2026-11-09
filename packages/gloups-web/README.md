@@ -35,6 +35,8 @@ Next.js writes `NEXT_PUBLIC_` values into the build, so set them before
   When an agent sent them, the API takes them on to consent.
 - [`src/app/consent`](src/app/consent) shows the agent and the scopes it asks for.
   The person can untick any of them before allowing it.
+- [`src/app/agents`](src/app/agents) lists the agents the person connected and
+  disconnects one at once. Signing in with no agent waiting lands here.
 - [`src/lib/atoms.ts`](src/lib/atoms.ts) holds the calls to the API as atoms.
 - [`src/components/ui`](src/components/ui) holds the shadcn/ui components.
   Add more with the shadcn CLI, which reads [`components.json`](components.json).
