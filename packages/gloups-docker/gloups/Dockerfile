@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root:
 #   docker build --target gloups -f packages/gloups-docker/gloups/Dockerfile .
+#   docker build --target web -f packages/gloups-docker/gloups/Dockerfile .
 FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS base
 WORKDIR /app
 ENV DO_NOT_TRACK=1
@@ -15,6 +16,7 @@ COPY packages/gloups-server/package.json ./packages/gloups-server/package.json
 COPY packages/gloups-shared/package.json ./packages/gloups-shared/package.json
 COPY packages/gloups-shared/contracts/package.json ./packages/gloups-shared/contracts/package.json
 COPY packages/gloups-ui/package.json ./packages/gloups-ui/package.json
+COPY packages/gloups-web/package.json ./packages/gloups-web/package.json
 
 FROM manifests AS builder
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --ignore-scripts
@@ -55,3 +57,28 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD ["bun", "-e", "const r = await fetch(`http://127.0.0.1:${process.env.PORT}/healthz`, { signal: AbortSignal.timeout(4000) }); process.exit(r.ok ? 0 : 1)"]
 ENTRYPOINT ["/app/entrypoint.sh"]
 CMD ["bun", "src/main.ts"]
+
+# The web, at my.gloups.app: sign-in, and the consent agents send people to.
+FROM builder AS web-builder
+# Next.js writes these into the pages, so they are fixed per image.
+ARG GLOUPS_API_URL=https://api.gloups.app
+ARG GLOUPS_SOCIAL=
+ENV NEXT_PUBLIC_GLOUPS_API_URL=$GLOUPS_API_URL NEXT_PUBLIC_GLOUPS_SOCIAL=$GLOUPS_SOCIAL \
+    NEXT_TELEMETRY_DISABLED=1
+COPY packages/gloups-ui ./packages/gloups-ui
+COPY packages/gloups-web ./packages/gloups-web
+RUN cd packages/gloups-web && bun run build
+
+FROM base AS web
+ARG REVISION=unknown
+LABEL org.opencontainers.image.source="https://github.com/GloupsApp/gloups-health" \
+      org.opencontainers.image.revision=$REVISION
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=4346 HOSTNAME=0.0.0.0
+COPY --from=web-builder /app/packages/gloups-web/.next/standalone ./
+COPY --from=web-builder /app/packages/gloups-web/.next/static ./packages/gloups-web/.next/static
+WORKDIR /app/packages/gloups-web
+USER bun
+EXPOSE 4346
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["bun", "-e", "const r = await fetch(`http://127.0.0.1:${process.env.PORT}/sign-in`, { signal: AbortSignal.timeout(4000) }); process.exit(r.ok ? 0 : 1)"]
+CMD ["bun", "server.js"]

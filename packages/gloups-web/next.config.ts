@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
@@ -16,8 +18,10 @@ const config: NextConfig = {
         source: "/:path*",
       },
     ]),
-  // One self-contained server to ship, run by systemd behind the reverse proxy.
+  // One self-contained server to ship in the release image.
   output: "standalone",
+  // The workspace packages it imports sit above this one.
+  outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ["@gloups/ui"],

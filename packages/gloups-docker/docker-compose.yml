@@ -39,7 +39,14 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?Set BETTER_AUTH_URL to where the app reaches the API}
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       APPLE_AUDIENCES: ${APPLE_AUDIENCES:-}
+      APPLE_WEB_SERVICE_ID: ${APPLE_WEB_SERVICE_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
+      # Where people sign in on the web and let agents in. Empty turns agents off.
+      GLOUPS_WEB_URL: ${GLOUPS_WEB_URL:-}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
       REVENUECAT_WEBHOOK_SECRET: ${REVENUECAT_WEBHOOK_SECRET:-}
       # With no endpoint, nothing is sent.
@@ -62,6 +69,21 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    logging: *logging
+
+  # Started on its own by a release that ships it, never by a bare `up`.
+  web:
+    image: ${WEB_IMAGE:-gloups-web:unset}
+    profiles: [web]
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-4346}:4346"
+    read_only: true
+    tmpfs: [/tmp, /app/packages/gloups-web/.next/cache]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    init: true
+    mem_limit: 256m
     logging: *logging
 
 volumes:

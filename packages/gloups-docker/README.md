@@ -64,6 +64,21 @@ build for another target.
 `CI Docker` builds this image on changes to it, starts this Compose file, and
 checks that the API answers.
 
+## Run the web image
+
+The same Dockerfile builds [gloups-web](../gloups-web/README.md), which the
+Compose file runs as the `web` service, on port 4346, under the `web` profile:
+
+```sh
+docker build --target web --build-arg GLOUPS_API_URL=https://api.gloups.app \
+  -f packages/gloups-docker/gloups/Dockerfile -t gloups-web:<tag> .
+WEB_IMAGE=gloups-web:<tag> docker compose -f packages/gloups-docker/docker-compose.yml \
+  --profile web up --detach --no-deps web
+```
+
+`GLOUPS_API_URL` and `GLOUPS_SOCIAL` are fixed in the image at build time. A bare
+`up` never starts `web`, so a host that serves only the API needs no change.
+
 ## Deploy the API
 
 This package stays free of anything about a particular server. `gloups/infra`
