@@ -1,4 +1,5 @@
 import { HttpApi, OpenApi } from 'effect/http-api';
+import { agentsApi } from '../account/http/agents.api';
 import { billingApi } from '../account/http/billing.api';
 import { profileApi } from '../account/http/profile.api';
 import { catalogApi } from '../catalog/http/catalog.api';
@@ -20,6 +21,7 @@ import { Ingress } from './middleware';
 
 /** `Ingress` is added last, so it wraps every other middleware. */
 export const GloupsApi = HttpApi.make('gloups')
+  .add(agentsApi)
   .add(analysisApi)
   .add(batchApi)
   .add(billingApi)

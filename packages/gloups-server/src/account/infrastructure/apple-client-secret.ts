@@ -1,0 +1,51 @@
+import { Clock, Effect, Redacted } from 'effect';
+
+/** Apple refuses a client secret meant to last longer than six months. */
+const LIFETIME_SECONDS = 180 * 86_400;
+
+export interface AppleWebKey {
+  readonly serviceId: string;
+  readonly teamId: string;
+  readonly keyId: string;
+  readonly privateKey: Redacted.Redacted<string>;
+}
+
+const base64url = (bytes: ArrayBuffer | Uint8Array) => Buffer.from(bytes as ArrayBuffer).toString('base64url');
+
+/** The PKCS #8 key Apple hands out, as a PEM file or with its newlines escaped, as bytes. */
+export function pemBody(pem: string) {
+  const body = pem
+    .replaceAll(String.raw`\n`, '\n')
+    .replace(/-----(BEGIN|END) PRIVATE KEY-----/gu, '')
+    .replaceAll(/\s/gu, '');
+  return Buffer.from(body, 'base64');
+}
+
+/**
+ * The client secret Sign in with Apple wants on the web: a JWT signed with the
+ * team's key, which Apple accepts for up to six months. Signed here rather
+ * than pasted in, so it never quietly expires.
+ */
+export const appleClientSecret = Effect.fn('AppleClientSecret.sign')(function* (key: AppleWebKey) {
+  const issuedAt = Math.floor((yield* Clock.currentTimeMillis) / 1000);
+  const header = { alg: 'ES256', kid: key.keyId };
+  const claims = {
+    iss: key.teamId,
+    iat: issuedAt,
+    exp: issuedAt + LIFETIME_SECONDS,
+    aud: 'https://appleid.apple.com',
+    sub: key.serviceId,
+  };
+  const signingInput = `${base64url(Buffer.from(JSON.stringify(header)))}.${base64url(Buffer.from(JSON.stringify(claims)))}`;
+  const signature = yield* Effect.promise(async () => {
+    const cryptoKey = await crypto.subtle.importKey(
+      'pkcs8',
+      pemBody(Redacted.value(key.privateKey)),
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['sign'],
+    );
+    return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, cryptoKey, new TextEncoder().encode(signingInput));
+  });
+  return `${signingInput}.${base64url(signature)}`;
+});

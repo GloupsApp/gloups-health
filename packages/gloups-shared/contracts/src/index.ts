@@ -23,3 +23,4 @@ export * from './coach';
 export * from './weight';
 export * from './sign-in';
 export * from './telemetry';
+export * from './agent-access';

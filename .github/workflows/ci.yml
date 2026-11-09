@@ -78,6 +78,9 @@ jobs:
           TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gloups_test
       - run: bun run ui:test:web
       - run: bun run nx run gloups-front:build
+      - run: bun run nx run gloups-web:build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
       - run: bun run --filter @gloups/mobile test
       - run: bun run --filter @gloups/mobile bundle
         env:

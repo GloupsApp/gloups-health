@@ -9,6 +9,12 @@ const sessions = new Map([['live-token', UserId.make('user-1')]]);
 const identity = Layer.succeed(Identity)({
   sessionOwner: (token) => Effect.succeed(sessions.get(token) ?? null),
   respond: (request) => Effect.succeed(new Response(`answered ${new URL(request.url).pathname}`)),
+  agentResource: null,
+  agentGrant: () => Effect.succeed(null),
+  connectedAgents: () => Effect.succeed([]),
+  disconnect: () => Effect.void,
+  authorizationServerMetadata: () => Effect.succeed(new Response(null, { status: 404 })),
+  protectedResourceMetadata: () => Effect.succeed(new Response(null, { status: 404 })),
 });
 
 const run = <A, E>(effect: Effect.Effect<A, E, Auth>) =>

@@ -791,3 +791,248 @@ export const weightTombstone = pgTable(
       .onDelete('cascade'),
   ],
 );
+
+/*
+ * Agent access. Better Auth's OAuth provider writes these: the agents people
+ * connect, what each may reach, and the tokens it holds. A person's grants and
+ * tokens go with their account.
+ */
+
+const createdAt = () =>
+  timestamp('created_at', { precision: 3 })
+    .default(sql`CURRENT_TIMESTAMP`)
+    .notNull();
+const updatedAt = () =>
+  timestamp('updated_at', { precision: 3 })
+    .default(sql`CURRENT_TIMESTAMP`)
+    .notNull();
+
+/** An agent that registered itself to ask people for access. */
+export const oauthClient = pgTable(
+  'oauth_client',
+  {
+    id: text().primaryKey(),
+    clientId: text('client_id').notNull(),
+    clientSecret: text('client_secret'),
+    clientDiscoveryId: text('client_discovery_id'),
+    disabled: boolean().default(false),
+    skipConsent: boolean('skip_consent'),
+    enableEndSession: boolean('enable_end_session'),
+    subjectType: text('subject_type'),
+    scopes: text().array(),
+    clientCredentialsScopes: text('client_credentials_scopes').array(),
+    /** Null for an agent that registered itself without an account. */
+    userId: text('user_id'),
+    name: text(),
+    uri: text(),
+    icon: text(),
+    contacts: text().array(),
+    tos: text(),
+    policy: text(),
+    softwareId: text('software_id'),
+    softwareVersion: text('software_version'),
+    softwareStatement: text('software_statement'),
+    redirectUris: text('redirect_uris').array().notNull(),
+    postLogoutRedirectUris: text('post_logout_redirect_uris').array(),
+    backchannelLogoutUri: text('backchannel_logout_uri'),
+    backchannelLogoutSessionRequired: boolean('backchannel_logout_session_required'),
+    tokenEndpointAuthMethod: text('token_endpoint_auth_method'),
+    applicationType: text('application_type'),
+    jwks: text(),
+    jwksUri: text('jwks_uri'),
+    grantTypes: text('grant_types').array(),
+    responseTypes: text('response_types').array(),
+    requirePKCE: boolean('require_pkce'),
+    dpopBoundAccessTokens: boolean('dpop_bound_access_tokens'),
+    referenceId: text('reference_id'),
+    metadata: jsonb(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({ columns: [table.userId], foreignColumns: [user.id], name: 'oauth_client_user_id_fkey' })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    uniqueIndex('oauth_client_client_id_key').on(table.clientId),
+    index('oauth_client_user_id_idx').on(table.userId),
+  ],
+);
+
+/** What a token can be spent on: Gloups' MCP endpoint. */
+export const oauthResource = pgTable(
+  'oauth_resource',
+  {
+    id: text().primaryKey(),
+    identifier: text().notNull(),
+    name: text().notNull(),
+    accessTokenTtl: integer('access_token_ttl'),
+    refreshTokenTtl: integer('refresh_token_ttl'),
+    signingAlgorithm: text('signing_algorithm'),
+    signingKeyId: text('signing_key_id'),
+    allowedScopes: text('allowed_scopes').array(),
+    customClaims: jsonb('custom_claims'),
+    dpopBoundAccessTokensRequired: boolean('dpop_bound_access_tokens_required'),
+    disabled: boolean(),
+    policyVersion: integer('policy_version'),
+    metadata: jsonb(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex('oauth_resource_identifier_key').on(table.identifier)],
+);
+
+export const oauthClientResource = pgTable(
+  'oauth_client_resource',
+  {
+    id: text().primaryKey(),
+    clientId: text('client_id').notNull(),
+    resourceId: text('resource_id').notNull(),
+    metadata: jsonb(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.clientId],
+      foreignColumns: [oauthClient.clientId],
+      name: 'oauth_client_resource_client_id_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    foreignKey({
+      columns: [table.resourceId],
+      foreignColumns: [oauthResource.identifier],
+      name: 'oauth_client_resource_resource_id_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    index('oauth_client_resource_client_id_idx').on(table.clientId),
+    index('oauth_client_resource_resource_id_idx').on(table.resourceId),
+  ],
+);
+
+/** A long-lived grant an agent swaps for fresh access tokens. Kept as a hash. */
+export const oauthRefreshToken = pgTable(
+  'oauth_refresh_token',
+  {
+    id: text().primaryKey(),
+    token: text().notNull(),
+    clientId: text('client_id').notNull(),
+    sessionId: text('session_id'),
+    userId: text('user_id').notNull(),
+    referenceId: text('reference_id'),
+    authorizationCodeId: text('authorization_code_id'),
+    resources: text().array(),
+    requestedUserInfoClaims: text('requested_user_info_claims').array(),
+    scopes: text().array().notNull(),
+    expiresAt: timestamp('expires_at', { precision: 3 }).notNull(),
+    revoked: timestamp({ precision: 3 }),
+    rotatedAt: timestamp('rotated_at', { precision: 3 }),
+    rotationReplayResponse: text('rotation_replay_response'),
+    rotationReplayExpiresAt: timestamp('rotation_replay_expires_at', { precision: 3 }),
+    authTime: timestamp('auth_time', { precision: 3 }),
+    confirmation: jsonb(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.clientId],
+      foreignColumns: [oauthClient.clientId],
+      name: 'oauth_refresh_token_client_id_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    foreignKey({ columns: [table.sessionId], foreignColumns: [session.id], name: 'oauth_refresh_token_session_id_fkey' })
+      .onUpdate('cascade')
+      .onDelete('set null'),
+    foreignKey({ columns: [table.userId], foreignColumns: [user.id], name: 'oauth_refresh_token_user_id_fkey' })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    uniqueIndex('oauth_refresh_token_token_key').on(table.token),
+    index('oauth_refresh_token_client_id_idx').on(table.clientId),
+    index('oauth_refresh_token_session_id_idx').on(table.sessionId),
+    index('oauth_refresh_token_user_id_idx').on(table.userId),
+    index('oauth_refresh_token_authorization_code_id_idx').on(table.authorizationCodeId),
+  ],
+);
+
+/** A short-lived token an agent sends to the MCP endpoint. Kept as a hash. */
+export const oauthAccessToken = pgTable(
+  'oauth_access_token',
+  {
+    id: text().primaryKey(),
+    token: text().notNull(),
+    clientId: text('client_id').notNull(),
+    sessionId: text('session_id'),
+    userId: text('user_id'),
+    referenceId: text('reference_id'),
+    authorizationCodeId: text('authorization_code_id'),
+    resources: text().array(),
+    requestedUserInfoClaims: text('requested_user_info_claims').array(),
+    refreshId: text('refresh_id'),
+    scopes: text().array().notNull(),
+    expiresAt: timestamp('expires_at', { precision: 3 }).notNull(),
+    revoked: timestamp({ precision: 3 }),
+    confirmation: jsonb(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.clientId],
+      foreignColumns: [oauthClient.clientId],
+      name: 'oauth_access_token_client_id_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    foreignKey({ columns: [table.sessionId], foreignColumns: [session.id], name: 'oauth_access_token_session_id_fkey' })
+      .onUpdate('cascade')
+      .onDelete('set null'),
+    foreignKey({ columns: [table.userId], foreignColumns: [user.id], name: 'oauth_access_token_user_id_fkey' })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    foreignKey({
+      columns: [table.refreshId],
+      foreignColumns: [oauthRefreshToken.id],
+      name: 'oauth_access_token_refresh_id_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    uniqueIndex('oauth_access_token_token_key').on(table.token),
+    index('oauth_access_token_client_id_idx').on(table.clientId),
+    index('oauth_access_token_session_id_idx').on(table.sessionId),
+    index('oauth_access_token_user_id_idx').on(table.userId),
+    index('oauth_access_token_refresh_id_idx').on(table.refreshId),
+    index('oauth_access_token_authorization_code_id_idx').on(table.authorizationCodeId),
+  ],
+);
+
+/** What a person allowed an agent to reach. Taking it back ends the agent's access. */
+export const oauthConsent = pgTable(
+  'oauth_consent',
+  {
+    id: text().primaryKey(),
+    clientId: text('client_id').notNull(),
+    userId: text('user_id'),
+    referenceId: text('reference_id'),
+    resources: text().array(),
+    requestedUserInfoClaims: text('requested_user_info_claims').array(),
+    scopes: text().array().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({ columns: [table.clientId], foreignColumns: [oauthClient.clientId], name: 'oauth_consent_client_id_fkey' })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    foreignKey({ columns: [table.userId], foreignColumns: [user.id], name: 'oauth_consent_user_id_fkey' })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    index('oauth_consent_client_id_idx').on(table.clientId),
+    index('oauth_consent_user_id_idx').on(table.userId),
+  ],
+);
+
+/** Client assertions already seen, so none is accepted twice. */
+export const oauthClientAssertion = pgTable('oauth_client_assertion', {
+  id: text().primaryKey(),
+  expiresAt: timestamp('expires_at', { precision: 3 }).notNull(),
+});

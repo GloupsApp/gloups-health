@@ -12,7 +12,7 @@ export const privacy = {
   sections: [
     {
       before: [
-        "This policy explains how Gloups handles your information when you use the Gloups mobile app and the website at gloups.app. Gloups is published by Maxime Bourmaud, a sole trader (entrepreneur individuel) registered in France under SIREN 991 631 607 and based in La Garnache, who is the data controller.",
+        "This policy explains how Gloups handles your information when you use the Gloups mobile app, the website at gloups.app, and your account at my.gloups.app. Gloups is published by Maxime Bourmaud, a sole trader (entrepreneur individuel) registered in France under SIREN 991 631 607 and based in La Garnache, who is the data controller.",
         "You use Gloups with an account, which you open with an email address and a password, or with Apple or Google. Gloups keeps your email address and nothing else about who you are: not your name, and not your picture, even when Apple or Google offer them. A password is kept only as a one-way hash. The app asks for your explicit consent to health data processing before you set it up, and we record the date and version of that consent so we can show it was given.",
       ],
       id: "who",
@@ -59,6 +59,11 @@ export const privacy = {
             "When you talk to the coach",
           ],
           [
+            "Connected assistants",
+            "The name and website an assistant gives itself, the permissions you allowed it, when you connected it, and its access tokens, kept only as one-way hashes",
+            "When you connect an AI assistant to your account",
+          ],
+          [
             "Subscription status",
             "Whether a subscription is active. We never see your payment method",
             "If you subscribe through the App Store",
@@ -75,7 +80,7 @@ export const privacy = {
     {
       before: [
         "Your information is stored on a private server in France, run by the publisher of Gloups. An encrypted copy of the backups is kept in Cloudflare's EU storage. The app also keeps some information on your phone so it can work smoothly.",
-        "Some processing happens outside France and the EU. Section 5 lists who is involved, and section 12 explains the transfers.",
+        "Some processing happens outside France and the EU. Section 5 lists who is involved, and section 13 explains the transfers.",
       ],
       id: "where",
       title: "Where your information is stored",
@@ -107,6 +112,11 @@ export const privacy = {
             "Estimating meals and running the AI coach",
             "See section 6",
             "Contract, Art. 6(1)(b), and explicit consent, Art. 9(2)(a)",
+          ],
+          [
+            "Letting an assistant you connect read or change your data",
+            "What you allowed it, see section 7",
+            "Explicit consent, Art. 9(2)(a), given on the connection screen",
           ],
           [
             "Keeping the service working and secure",
@@ -201,6 +211,31 @@ export const privacy = {
       title: "AI features",
     },
     {
+      after: [
+        "An assistant you connect isn't one of our providers. It works for you, and its company handles what it receives under its own terms and privacy policy, which may include using another AI model and processing outside the EU. Only connect assistants you trust.",
+        "An assistant never receives your email address or your password. It gets a token that opens only what you allowed, which expires after an hour and is renewed until you disconnect it. Disconnecting it ends its access at once.",
+      ],
+      before: [
+        "You can connect an AI assistant of your choice, such as Claude or ChatGPT, to your Gloups account. When it asks, you sign in at my.gloups.app and choose what it may do. It can then reach only that, and only while it stays connected.",
+      ],
+      id: "assistants",
+      table: {
+        head: ["Permission", "What the assistant can read or do"],
+        rows: [
+          [
+            "Read your meals",
+            "Your meals, with their calories and macros, and your day's totals and targets",
+          ],
+          ["Log and change meals", "Add meals for you and correct them"],
+          ["Read your weight", "Your weigh-ins"],
+          ["Record weigh-ins", "Add a weigh-in"],
+          ["Read your plans", "Your planned meals and shopping list"],
+          ["Change your plans", "Plan meals and edit your shopping list"],
+        ],
+      },
+      title: "Assistants you connect",
+    },
+    {
       id: "choices",
       table: {
         head: ["Choice", "How"],
@@ -212,6 +247,10 @@ export const privacy = {
           ],
           ["Delete a meal and its photo", "From the meal, in your diary"],
           ["Erase coach conversations", "From the coach screen"],
+          [
+            "Disconnect an assistant",
+            "In Settings, under connected assistants. Its access ends at once",
+          ],
           [
             "Sign out",
             "In Settings. Your account and your data stay on the server until you erase them",
@@ -241,6 +280,10 @@ export const privacy = {
           ],
           ["Profile, logs, and conversations", "Until you erase them"],
           ["Record of your consent", "Until you erase your data"],
+          [
+            "Connected assistants",
+            "Until you disconnect them or erase your data. An assistant's access token lasts an hour, and its renewal token at most 60 days",
+          ],
           ["Meal photos", "Until you delete the meal"],
           ["Backups", "Up to 90 days, then erased"],
           [
@@ -259,7 +302,7 @@ export const privacy = {
     },
     {
       before: [
-        "This website sets no cookies and runs no analytics or advertising. Its fonts and images come from gloups.app itself. The early access form opens your own email app, so we only receive what you choose to send. Cloudflare processes requests to deliver the site.",
+        "This website sets no cookies and runs no analytics or advertising. Your account at my.gloups.app sets one cookie, only to keep you signed in there, and runs no analytics or advertising either. Its fonts and images come from gloups.app itself. The early access form opens your own email app, so we only receive what you choose to send. Cloudflare processes requests to deliver the site.",
         "Our roadmap at gloups.canny.io is run by Canny, under its own privacy policy. Other sites we link to are also responsible for their own practices.",
       ],
       id: "website",
@@ -297,7 +340,7 @@ export const privacy = {
     },
     {
       before: [
-        "AI requests, subscription data, and sign-in with Apple or Google are handled outside the EU, as listed in section 5, including in the United States and possibly in other countries. Those countries may not offer the same protection as EU law. These transfers are needed to provide the features you choose to use. You can avoid AI transfers by not using meal estimates or the coach.",
+        "AI requests, subscription data, and sign-in with Apple or Google are handled outside the EU, as listed in section 5, including in the United States and possibly in other countries. Those countries may not offer the same protection as EU law. These transfers are needed to provide the features you choose to use. You can avoid AI transfers by not using meal estimates or the coach. An assistant you connect may also handle your data outside the EU, under its own terms, as section 7 explains.",
       ],
       id: "transfers",
       title: "International transfers",
@@ -322,7 +365,8 @@ export const privacy = {
     "Your data is stored on a private server in France.",
     "Your data is never sold, and health data is never used for advertising.",
     "AI features send your meal or coach context to an outside AI provider. This can happen outside the EU.",
+    "If you connect an AI assistant, it reaches only what you allow, never your email, and you can disconnect it at any time.",
     "You can erase everything yourself from Settings, at any time.",
   ],
-  updated: "8 November 2026",
+  updated: "9 November 2026",
 } as const;

@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -19,12 +21,14 @@
       "types": "./dist/tokens.d.ts",
       "react-native": "./src/tokens.ts",
       "default": "./dist/tokens.js"
-    }
+    },
+    "./web-theme.css": "./src/web-theme.css"
   },
   "scripts": {
     "build": "tsc --project tsconfig.json && tsc-alias -p tsconfig.json --resolve-full-paths",
     "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json",
-    "test:web": "bun test test/web.test.ts"
+    "test:web": "bun test test/web.test.ts test/web-theme.test.ts",
+    "theme:web": "bun scripts/web-theme.ts"
   },
   "devDependencies": {
     "@expo/ui": "58.0.27",

@@ -108,6 +108,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings/offline" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings/profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings/kitchen" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings/agents" options={{ presentation: 'modal' }} />
         <Stack.Screen name="week" options={{ presentation: 'modal' }} />
         <Stack.Screen name="batch/index" options={{ presentation: 'modal' }} />
         <Stack.Screen name="batch/session" />
