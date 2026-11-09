@@ -8,6 +8,7 @@ const sessions = new Map([['live-token', UserId.make('user-1')]]);
 
 const identity = Layer.succeed(Identity)({
   sessionOwner: (token) => Effect.succeed(sessions.get(token) ?? null),
+  cookieOwner: (cookie) => Effect.succeed(cookie === 'session=web' ? UserId.make('user-1') : null),
   respond: (request) => Effect.succeed(new Response(`answered ${new URL(request.url).pathname}`)),
   agentResource: null,
   agentGrant: () => Effect.succeed(null),

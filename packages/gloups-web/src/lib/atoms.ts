@@ -1,10 +1,12 @@
 "use client";
 
+import type { AgentScope } from "@gloups/contracts";
 import { Data, Effect } from "effect";
 import { Atom } from "effect/reactivity";
 
 import { authClient } from "./auth-client";
 import type { SocialProvider } from "./config";
+import { API_URL } from "./config";
 
 /** Why the API said no, as a code the page turns into words. */
 export class AuthRefused extends Data.TaggedError("AuthRefused")<{
@@ -107,3 +109,49 @@ export const decide = Atom.fn((decision: Decision) =>
     })
   )
 );
+
+/** A call to the API's own routes, with the web's session cookie. */
+const send = (path: string, init: RequestInit = {}) =>
+  Effect.tryPromise({
+    catch: () => new AuthRefused({ code: "NETWORK" }),
+    try: () => fetch(`${API_URL}${path}`, { ...init, credentials: "include" }),
+  }).pipe(
+    Effect.flatMap((response) => {
+      if (response.status === 401) {
+        return Effect.fail(new AuthRefused({ code: "SIGNED_OUT" }));
+      }
+
+      return response.ok
+        ? Effect.succeed(response)
+        : Effect.fail(new AuthRefused({ code: `HTTP_${response.status}` }));
+    })
+  );
+
+export interface ConnectedAgent {
+  readonly clientId: string;
+  readonly name: string;
+  readonly uri: string | null;
+  readonly icon: string | null;
+  readonly scopes: readonly AgentScope[];
+  readonly connectedAt: string;
+}
+
+/** The assistants this person let in. Refreshed after each disconnection. */
+export const connectedAgents = Atom.make(
+  send("/me/agents").pipe(
+    Effect.flatMap((response) =>
+      Effect.promise<{ agents: ConnectedAgent[] }>(() => response.json())
+    ),
+    Effect.map(({ agents }) => agents)
+  )
+);
+
+/** Ends one assistant's access at once. */
+export const disconnect = Atom.fn((clientId: string) =>
+  send(`/me/agents/${encodeURIComponent(clientId)}`, { method: "DELETE" }).pipe(
+    Effect.asVoid
+  )
+);
+
+/** Signs the web out. The app's own session is untouched. */
+export const signOut = Atom.fn(() => call(() => authClient.signOut()));

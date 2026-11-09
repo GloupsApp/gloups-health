@@ -12,11 +12,7 @@
         ],
         "operationId": "agents.list",
         "parameters": [],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "Success",
@@ -257,11 +253,7 @@
             "required": true
           }
         ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
+        "security": [],
         "responses": {
           "204": {
             "description": "<No Content>"

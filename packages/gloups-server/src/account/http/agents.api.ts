@@ -2,7 +2,7 @@ import { list } from '@gloups/contracts';
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from 'effect/http-api';
 import { agentScopeSchema } from '../domain/agent-access';
-import { Authenticated } from '../../http/middleware';
+import { SignedIn } from '../../http/middleware';
 import { NotFoundBody } from '../../http/errors';
 
 const ConnectedAgent = Schema.Struct({
@@ -14,7 +14,10 @@ const ConnectedAgent = Schema.Struct({
   connectedAt: Schema.Date,
 });
 
-/** The agents someone let into their account, and sending one away. */
+/**
+ * The agents someone let into their account, and sending one away. The app
+ * calls these with its token; the web's pages, with their session cookie.
+ */
 export const agentsApi = HttpApiGroup.make('agents')
   .add(HttpApiEndpoint.get('list', '/me/agents', { success: Schema.Struct({ agents: list(ConnectedAgent) }) }))
   .add(
@@ -24,4 +27,4 @@ export const agentsApi = HttpApiGroup.make('agents')
       error: NotFoundBody,
     }),
   )
-  .middleware(Authenticated);
+  .middleware(SignedIn);

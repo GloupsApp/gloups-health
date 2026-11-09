@@ -190,20 +190,24 @@ export function identityLayer(config: AuthConfig) {
         },
       });
 
+      const owner = (headers: Headers) =>
+        within(() =>
+          auth.api.getSession({ headers }).then(
+            (current) => current?.user.id ?? null,
+            (error: unknown) => {
+              // A session that opens nothing is refused; anything else is an outage, not a sign-out.
+              if (isAPIError(error) && error.statusCode === 401) return null;
+              throw error;
+            },
+          ),
+        ).pipe(Effect.map((found) => (found === null ? null : UserId.make(found))));
+
+      const cookieOwner = Effect.fn('Identity.cookieOwner')(function* (cookie: string) {
+        return yield* owner(new Headers({ cookie }));
+      });
+
       const sessionOwner = Effect.fn('Identity.sessionOwner')(function* (token: string) {
-        const found = yield* within(() =>
-          auth.api
-            .getSession({ headers: new Headers({ authorization: `Bearer ${token}` }) })
-            .then(
-              (current) => current?.user.id ?? null,
-              (error: unknown) => {
-                // A token that opens nothing is refused; anything else is an outage, not a sign-out.
-                if (isAPIError(error) && error.statusCode === 401) return null;
-                throw error;
-              },
-            ),
-        );
-        return found === null ? null : UserId.make(found);
+        return yield* owner(new Headers({ authorization: `Bearer ${token}` }));
       });
 
       const respond = Effect.fn('Identity.respond')(function* (request: Request) {
@@ -240,6 +244,7 @@ export function identityLayer(config: AuthConfig) {
 
       return Identity.of({
         sessionOwner,
+        cookieOwner,
         respond,
         agentResource: web === undefined ? null : resource,
         agentGrant,

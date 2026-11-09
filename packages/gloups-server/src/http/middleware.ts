@@ -38,6 +38,27 @@ export class Authenticated extends HttpApiMiddleware.Service<Authenticated, { pr
   { error: [UnauthorizedBody, TooManyRequestsBody], security: { bearer: HttpApiSecurity.bearer } },
 ) {}
 
+/**
+ * Checks the app's token, or the web's session cookie when the web itself
+ * asks: a browser elsewhere carries no Origin of ours, so it can never spend
+ * the cookie here. For the few routes the web's pages call.
+ */
+export class SignedIn extends HttpApiMiddleware.Service<SignedIn, { provides: CurrentUser }>()('gloups/SignedIn', {
+  error: [UnauthorizedBody, TooManyRequestsBody],
+}) {}
+
+/** What the web's pages may send with their cookie, and read back. */
+export function webCorsHeaders(webOrigin: string) {
+  return {
+    'access-control-allow-origin': webOrigin,
+    'access-control-allow-credentials': 'true',
+    'access-control-allow-methods': 'GET, DELETE, OPTIONS',
+    'access-control-allow-headers': 'content-type',
+    'access-control-max-age': '600',
+    vary: 'Origin',
+  };
+}
+
 /** Counts the request against its address. */
 export class Public extends HttpApiMiddleware.Service<Public>()('gloups/Public', {
   error: TooManyRequestsBody,
@@ -100,7 +121,7 @@ function count(limiter: RateLimiter | undefined, endpoint: HttpApiEndpoint.Top, 
 }
 
 /** Every route shares one limiter, or none when requests are not counted. */
-export function middlewareLayer(limiter: RateLimiter | undefined) {
+export function middlewareLayer(limiter: RateLimiter | undefined, webOrigin?: string) {
   return Layer.unwrap(
     Effect.gen(function* () {
       const auth = authenticator(yield* Auth);
@@ -137,6 +158,27 @@ export function middlewareLayer(limiter: RateLimiter | undefined) {
               return yield* handle.pipe(Effect.provideService(CurrentUser, userId));
             }),
         }),
+        Layer.succeed(SignedIn)((handle, { endpoint }) =>
+          Effect.gen(function* () {
+            const { authorization, origin, cookie } = (yield* HttpServerRequest.HttpServerRequest).headers;
+            const fromWeb = webOrigin !== undefined && origin === webOrigin;
+            if (fromWeb) {
+              yield* HttpEffect.appendPreResponseHandler((_request, response) =>
+                Effect.succeed(HttpServerResponse.setHeaders(response, webCorsHeaders(webOrigin))),
+              );
+            }
+            let userId: UserId;
+            if (authorization?.startsWith('Bearer ')) {
+              userId = yield* auth.authenticate(authorization.slice('Bearer '.length));
+            } else if (fromWeb && cookie !== undefined) {
+              userId = yield* auth.authenticateCookie(cookie);
+            } else {
+              return yield* new Unauthorized({ message: 'missing_access_token' });
+            }
+            yield* count(limiter, endpoint, userId);
+            return yield* handle.pipe(Effect.provideService(CurrentUser, userId));
+          }),
+        ),
         Layer.succeed(Public)((handle, { endpoint }) =>
           count(limiter, endpoint).pipe(Effect.andThen(handle)),
         ),

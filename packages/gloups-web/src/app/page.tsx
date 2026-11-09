@@ -25,7 +25,7 @@ export default function Home() {
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline" className="w-full">
-            <Link href="/sign-in">Sign in</Link>
+            <Link href="/agents">See your connected assistants</Link>
           </Button>
         </CardContent>
       </Card>

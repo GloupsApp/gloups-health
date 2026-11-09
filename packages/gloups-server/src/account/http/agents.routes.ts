@@ -1,8 +1,9 @@
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { NotFound } from '../../http/errors';
-import { CurrentUser } from '../../http/middleware';
+import { CurrentUser, webCorsHeaders } from '../../http/middleware';
 import { AgentAccess } from '../application/agent-access';
 
 export const agentsRoutes = HttpApiBuilder.group(
@@ -28,3 +29,17 @@ export const agentsRoutes = HttpApiBuilder.group(
       );
   }),
 );
+
+/** Lets the web's pages ask before they list or disconnect with their cookie. Nobody else. */
+export function agentsPreflight(webOrigin: string | undefined) {
+  if (webOrigin === undefined) return Layer.empty;
+  const answer = Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
+    request.headers.origin === webOrigin
+      ? HttpServerResponse.empty({ status: 204, headers: webCorsHeaders(webOrigin) })
+      : HttpServerResponse.empty({ status: 403 }),
+  );
+  return Layer.mergeAll(
+    HttpRouter.add('OPTIONS', '/me/agents', answer),
+    HttpRouter.add('OPTIONS', '/me/agents/:clientId', answer),
+  );
+}
