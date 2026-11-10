@@ -69,7 +69,7 @@ const provided = <A, E>(use: (coach: Coach['Service']) => Effect.Effect<A, E>) =
   Effect.service(Coach).pipe(Effect.flatMap(use), Effect.provide(Coach.layer.pipe(Layer.provide(memory))));
 
 const run = <A, E>(use: (coach: Coach['Service']) => Effect.Effect<A, E>) => Effect.runPromise(provided(use));
-const ask = (coach: Coach['Service']) => coach.ask(user, 'Que manger ?', () => Effect.void);
+const ask = (coach: Coach['Service']) => coach.ask(user, 'Que manger ?', 'fr', () => Effect.void);
 
 beforeEach(() => {
   limit = 3;
@@ -131,24 +131,24 @@ describe('Coach.history', () => {
 
 describe('Coach.notePlate', () => {
   it('refuses an answer without a plate', async () => {
-    expect(await run((coach) => Effect.flip(coach.notePlate(user, 'message-1')))).toBeInstanceOf(PlateNotFound);
+    expect(await run((coach) => Effect.flip(coach.notePlate(user, 'message-1', 'fr')))).toBeInstanceOf(PlateNotFound);
   });
 
   it('notes the plate once', async () => {
     stored = message({ plate });
-    expect(await run((coach) => coach.notePlate(user, 'message-1'))).toEqual(noted);
+    expect(await run((coach) => coach.notePlate(user, 'message-1', 'fr'))).toEqual(noted);
     expect(calls).toEqual(['logPlate', 'notePlate']);
 
     calls = [];
     stored = message({ plate: { ...plate, mealId: 'meal-1' }, meals: [noted] });
     kept = ['meal-1'];
-    expect(await run((coach) => coach.notePlate(user, 'message-1'))).toEqual(noted);
+    expect(await run((coach) => coach.notePlate(user, 'message-1', 'fr'))).toEqual(noted);
     expect(calls).toEqual([]);
   });
 
   it('notes it again when the meal it made was deleted', async () => {
     stored = message({ plate: { ...plate, mealId: 'meal-1' }, meals: [noted] });
-    await run((coach) => coach.notePlate(user, 'message-1'));
+    await run((coach) => coach.notePlate(user, 'message-1', 'fr'));
 
     expect(calls).toEqual(['logPlate', 'notePlate']);
   });

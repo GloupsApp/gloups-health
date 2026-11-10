@@ -2,6 +2,7 @@ import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import type { MealIdea, MealType } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import { IdeasNotWritten } from '../domain/errors';
 import { ceilingKcal, MIN_KCAL, slotTarget } from '../domain/slot-target';
@@ -29,6 +30,7 @@ export class Ideas extends Context.Service<
       userId: UserId,
       mealType: MealType,
       date: string,
+      language: Language,
       emit: (event: IdeasEvent) => Effect.Effect<void>,
     ): Effect.Effect<void, AccountGone | IdeasNotWritten | QuotaExhausted>;
   }
@@ -44,6 +46,7 @@ export class Ideas extends Context.Service<
         userId: UserId,
         mealType: MealType,
         date: string,
+        language: Language,
         emit: (event: IdeasEvent) => Effect.Effect<void>,
       ) {
         const now = new Date(yield* Clock.currentTimeMillis);
@@ -64,7 +67,15 @@ export class Ideas extends Context.Service<
 
         let sent = 0;
         const ideas = yield* writer.write(
-          { userId, date, mealType, target, kitchen: brief.kitchen, recentTitles: brief.recentTitles },
+          {
+            userId,
+            date,
+            mealType,
+            target,
+            kitchen: brief.kitchen,
+            recentTitles: brief.recentTitles,
+            language,
+          },
           (idea) =>
             Effect.suspend(() => {
               // A meal that does not fit is not an idea, whatever the model believes.

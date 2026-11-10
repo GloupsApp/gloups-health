@@ -1,4 +1,5 @@
 import { dayKey, leverWeek, mondayOf, type DayPoint, type Lever, type LeverKind, type Progress, type Goal, type MealType } from '@gloups/contracts';
+import type { Language } from '../../shared/domain/language';
 import { atWallClock, daysBefore } from '../../shared/domain/wall-clock';
 
 /**
@@ -68,12 +69,27 @@ export function threadWindow(
   return kept.join('\n\n');
 }
 
-/** A turn that ran out of rounds may still have done what was asked. */
-export function replyOf(answer: string, touched: readonly CoachMeal[]): string {
+/** The same words, for a person who reads English. */
+const ACTION_LABEL_EN: Record<CoachMeal['action'], string> = {
+  logged: 'logged',
+  fixed: 'fixed',
+  removed: 'removed',
+};
+
+/**
+ * A turn that ran out of rounds may still have done what was asked. This one
+ * the person reads as it is, so it is written in their language.
+ */
+export function replyOf(answer: string, touched: readonly CoachMeal[], language: Language): string {
   if (answer.length > 0) return answer;
+  if (language === 'fr') {
+    return touched.length > 0
+      ? touched.map((meal) => `${meal.title} ${ACTION_LABEL[meal.action]}, ${meal.totalKcal} kcal.`).join(' ')
+      : "Je n'ai pas réussi à aller au bout, reformule ?";
+  }
   return touched.length > 0
-    ? touched.map((meal) => `${meal.title} ${ACTION_LABEL[meal.action]}, ${meal.totalKcal} kcal.`).join(' ')
-    : "Je n'ai pas réussi à aller au bout, reformule ?";
+    ? touched.map((meal) => `${meal.title} ${ACTION_LABEL_EN[meal.action]}, ${meal.totalKcal} cal.`).join(' ')
+    : "I couldn't get to the end of that. Could you rephrase?";
 }
 
 /** Where the week's lever stands, or the invitation to choose one. */

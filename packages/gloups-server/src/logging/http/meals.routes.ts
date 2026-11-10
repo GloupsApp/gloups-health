@@ -5,6 +5,7 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { BadRequest, NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import { RequestLanguage } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import { Meals } from '../application/meals';
 import { PhotoStorage } from '../application/photo-storage';
@@ -105,7 +106,9 @@ export const mealsRoutes = HttpApiBuilder.group(
         )
         .handle('addItems', ({ params, payload }) =>
           CurrentUser.use((userId) =>
-            meals.addItems(userId, params.id, payload).pipe(Effect.catch(refuseMeal)),
+            RequestLanguage.use((language) =>
+              meals.addItems(userId, params.id, payload, language).pipe(Effect.catch(refuseMeal)),
+            ),
           ),
         )
         .handle('removeItem', ({ params }) =>
@@ -135,7 +138,9 @@ export const mealsRoutes = HttpApiBuilder.group(
         )
         .handle('correct', ({ params, payload }) =>
           CurrentUser.use((userId) =>
-            meals.correct(userId, params.id, payload.text).pipe(Effect.catch(refuseMeal)),
+            RequestLanguage.use((language) =>
+              meals.correct(userId, params.id, payload.text, language).pipe(Effect.catch(refuseMeal)),
+            ),
           ),
         )
     );

@@ -15,7 +15,14 @@ import {
   safeParse,
   list,
 } from '@gloups/contracts';
-import { apiFetch, streamPath, ensureSession, newRequestId, sessionRefused } from '@/api/client';
+import {
+  apiFetch,
+  streamPath,
+  ensureSession,
+  languageHeaders,
+  newRequestId,
+  sessionRefused,
+} from '@/api/client';
 import {
   addMealItems,
   removeMealItem,
@@ -553,7 +560,7 @@ async function sendPhoto(attempt: Extract<Attempt, { kind: 'photo' }>): Promise<
           note: attempt.note,
           depth: attempt.depth,
         },
-        headers: { authorization: `Bearer ${token}` },
+        headers: { authorization: `Bearer ${token}`, ...languageHeaders() },
         onMessage,
         signal,
       });

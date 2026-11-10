@@ -5,6 +5,7 @@ import { eventStream, typedEvent } from '../../ai/sse';
 import { GloupsApi } from '../../http/api';
 import { type Forbidden, NotFound, type Unauthorized, type Unavailable } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import { RequestLanguage } from '../../shared/domain/language';
 import { refuseUpstream } from '../../http/upstream';
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import { Batches } from '../application/batches';
@@ -42,24 +43,28 @@ export const batchRoutes = HttpApiBuilder.group(
         /** Server-sent events: each dish shows as it is written, the boxes come last. */
         .handle('compose', ({ payload }) =>
           CurrentUser.use((userId) =>
-            eventStream(
-              (send) =>
-                batch
-                  .compose(userId, payload, (value) => send(typedEvent(value)))
-                  .pipe(Effect.catch(refuseBatch)),
-              stream,
+            RequestLanguage.use((language) =>
+              eventStream(
+                (send) =>
+                  batch
+                    .compose(userId, payload, language, (value) => send(typedEvent(value)))
+                    .pipe(Effect.catch(refuseBatch)),
+                stream,
+              ),
             ),
           ),
         )
         /** The same stream, rewritten around one new dish. */
         .handle('swap', ({ params, payload }) =>
           CurrentUser.use((userId) =>
-            eventStream(
-              (send) =>
-                batch
-                  .swap(userId, params.id, payload.recipe, (value) => send(typedEvent(value)))
-                  .pipe(Effect.catch(refuseBatch)),
-              stream,
+            RequestLanguage.use((language) =>
+              eventStream(
+                (send) =>
+                  batch
+                    .swap(userId, params.id, payload.recipe, language, (value) => send(typedEvent(value)))
+                    .pipe(Effect.catch(refuseBatch)),
+                stream,
+              ),
             ),
           ),
         )
@@ -70,7 +75,11 @@ export const batchRoutes = HttpApiBuilder.group(
           CurrentUser.use((userId) => Effect.map(batch.current(userId), (current) => ({ batch: current }))),
         )
         .handle('confirm', ({ params }) =>
-          CurrentUser.use((userId) => batch.confirm(userId, params.id).pipe(Effect.catch(refuseBatch))),
+          CurrentUser.use((userId) =>
+            RequestLanguage.use((language) =>
+              batch.confirm(userId, params.id, language).pipe(Effect.catch(refuseBatch)),
+            ),
+          ),
         )
         .handle('remove', ({ params }) =>
           CurrentUser.use((userId) => batch.remove(userId, params.id).pipe(Effect.catch(refuseBatch))).pipe(

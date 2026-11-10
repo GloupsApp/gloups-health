@@ -1,6 +1,7 @@
 import type { Lever } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer, Schema } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { CoachMeal } from '../domain/coach';
 import {
@@ -40,10 +41,15 @@ export class Coach extends Context.Service<
      * Notes the plate an answer portioned out, once: the meal joins the answer's
      * meals, so the thread shows it noted and can take it back like any other.
      */
-    notePlate(userId: UserId, messageId: string): Effect.Effect<CoachMeal, PlateNotFound | CoachUpstream>;
+    notePlate(
+      userId: UserId,
+      messageId: string,
+      language: Language,
+    ): Effect.Effect<CoachMeal, PlateNotFound | CoachUpstream>;
     ask(
       userId: UserId,
       question: string,
+      language: Language,
       emit: (event: CoachEvent) => Effect.Effect<void>,
     ): Effect.Effect<CoachReply, CoachUpstream>;
   }
@@ -81,7 +87,11 @@ export class Coach extends Context.Service<
         }));
       });
 
-      const notePlate = Effect.fn('Coach.notePlate')(function* (userId: UserId, messageId: string) {
+      const notePlate = Effect.fn('Coach.notePlate')(function* (
+        userId: UserId,
+        messageId: string,
+        language: Language,
+      ) {
         const message = yield* threads.answer(userId, messageId);
         if (message === undefined || message.plate === null) return yield* new PlateNotFound();
         const { meals, plate } = message;
@@ -92,7 +102,7 @@ export class Coach extends Context.Service<
           if (kept.length > 0 && noted !== undefined) return noted;
         }
 
-        const meal = yield* mind.logPlate(userId, plate);
+        const meal = yield* mind.logPlate(userId, plate, language);
         yield* threads.notePlate(messageId, [...meals, meal], { ...plate, mealId: meal.id });
         return meal;
       });
@@ -100,12 +110,13 @@ export class Coach extends Context.Service<
       const ask = Effect.fn('Coach.ask')(function* (
         userId: UserId,
         question: string,
+        language: Language,
         emit: (event: CoachEvent) => Effect.Effect<void>,
       ) {
         const askedAt = new Date(yield* Clock.currentTimeMillis);
         const quota = yield* questions.consume(userId, askedAt);
         // Any way the turn fails gives the question back, a defect included.
-        const turn = yield* mind.converse(userId, question, emit).pipe(
+        const turn = yield* mind.converse(userId, question, language, emit).pipe(
           Effect.onError(() =>
             (quota.limit === null ? Effect.void : questions.release(userId, askedAt)).pipe(
               Effect.andThen(Effect.logError('Coach turn failed')),

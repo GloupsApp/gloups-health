@@ -1,5 +1,6 @@
 import type { Kitchen, MealIdea, MealType } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { SlotTarget } from '../domain/slot-target';
 
@@ -10,6 +11,7 @@ export interface IdeasBrief {
   readonly target: SlotTarget;
   readonly kitchen: Kitchen;
   readonly recentTitles: string[];
+  readonly language: Language;
 }
 
 /** Writes ideas. Each one is handed over as soon as it is complete. */

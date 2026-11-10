@@ -1,5 +1,6 @@
 import type { BatchAnswer, BatchRecipe, Kitchen } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { BatchMomentTarget } from '../domain/batch';
 
@@ -12,6 +13,7 @@ export interface BatchBrief {
   readonly inBox: boolean;
   readonly kitchen: Kitchen;
   readonly recentTitles: string[];
+  readonly language: Language;
   /** Given a dish to swap, only that dish is written. */
   readonly swap?: { readonly index: number; readonly plan: BatchAnswer };
 }

@@ -59,6 +59,7 @@ export const batchWriterLayer = Layer.unwrap(
             text: brief.swap === undefined ? message : swapInstruction(message, brief.swap),
             schema: answerJsonSchema(),
             spend: { userId: brief.userId, purpose: brief.swap === undefined ? 'batch' : 'batch-swap' },
+            language: brief.language,
           },
           (delta) =>
             Effect.gen(function* () {

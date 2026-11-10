@@ -10,6 +10,7 @@ import {
   type BatchSlot,
   type MealType,
 } from '@gloups/contracts';
+import type { Language } from '../../shared/domain/language';
 import { Schema } from 'effect';
 import type { SlotContent } from './planned-meal';
 
@@ -109,11 +110,27 @@ export function usedFor(batch: Batch, recipes: number[]): string | null {
   return titles.length === 0 ? null : titles.join(', ');
 }
 
-/** What a box says on its lid: where it waits and how it comes back. */
-function boxNote(recipe: BatchRecipe, storage: 'fridge' | 'freezer'): string {
-  const where = storage === 'freezer' ? 'Au congélateur, à passer au frigo la veille au soir.' : 'Au frigo.';
-  const finish = recipe.finish === null ? '' : ` Au moment de manger: ${recipe.finish.replace(/\.$/, '')}.`;
-  return `${where} ${recipe.reheat.replace(/\.$/, '')}.${finish}`;
+const BOX_WORDS: Record<Language, { freezer: string; fridge: string; finish: string }> = {
+  fr: {
+    freezer: 'Au congélateur, à passer au frigo la veille au soir.',
+    fridge: 'Au frigo.',
+    finish: 'Au moment de manger',
+  },
+  en: {
+    freezer: 'In the freezer. Move it to the fridge the night before.',
+    fridge: 'In the fridge.',
+    finish: 'Right before eating',
+  },
+};
+
+/**
+ * What a box says on its lid: where it waits and how it comes back. The app
+ * shows it as it is, so it is written in the person's language.
+ */
+function boxNote(recipe: BatchRecipe, storage: 'fridge' | 'freezer', language: Language): string {
+  const words = BOX_WORDS[language];
+  const finish = recipe.finish === null ? '' : ` ${words.finish}: ${recipe.finish.replace(/\.$/, '')}.`;
+  return `${words[storage]} ${recipe.reheat.replace(/\.$/, '')}.${finish}`;
 }
 
 /**
@@ -154,6 +171,7 @@ export function replaceDish(plan: BatchAnswer, index: number, dish: BatchAnswer)
 export function boxContent(
   batch: Batch,
   box: Batch['boxes'][number],
+  language: Language,
 ): Omit<SlotContent, 'description' | 'steps'> {
   const recipe = batch.recipes[box.recipe];
   return {
@@ -168,7 +186,7 @@ export function boxContent(
     ingredients: [],
     doneMealId: null,
     batchId: batch.id,
-    note: boxNote(recipe, box.storage),
+    note: boxNote(recipe, box.storage, language),
   };
 }
 

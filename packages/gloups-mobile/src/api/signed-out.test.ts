@@ -76,8 +76,12 @@ describe('a phone without a session', () => {
 
     const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([, init]) => (init as RequestInit).headers);
     expect(sent[0]).toMatchObject({ 'content-type': 'application/json' });
-    expect(sent[1]).toEqual({ 'Content-Type': 'text/csv', authorization: 'Bearer signed.token' });
-    expect(sent[2]).toEqual({ authorization: 'Bearer signed.token' });
+    expect(sent[1]).toEqual({
+      'accept-language': 'fr',
+      'Content-Type': 'text/csv',
+      authorization: 'Bearer signed.token',
+    });
+    expect(sent[2]).toEqual({ 'accept-language': 'fr', authorization: 'Bearer signed.token' });
   });
 
   it('sends the session as a bearer', async () => {

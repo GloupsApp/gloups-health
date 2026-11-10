@@ -1,6 +1,7 @@
 import { Clock, DateTime, Effect } from 'effect';
 import { BadRequest, Forbidden, Unavailable, Rejected } from '../../http/errors';
 import { eventStream, typedEvent } from '../../ai/sse';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { Analysis } from '../application/analysis';
 import { refuseMeal } from './failures';
@@ -8,20 +9,25 @@ import type { AnalysePhotoRequest } from './analysis.api';
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
-const readPhoto = Effect.fn('readPhoto')(function* (userId: UserId, request: AnalysePhotoRequest) {
+const readPhoto = Effect.fn('readPhoto')(function* (
+  userId: UserId,
+  language: Language,
+  request: AnalysePhotoRequest,
+) {
   const image = Buffer.from(request.image, 'base64');
   if (image.byteLength === 0) return yield* new BadRequest({ message: 'invalid_image' });
   if (image.byteLength > MAX_IMAGE_BYTES)
     return yield* new BadRequest({ message: 'image_too_large' });
-  return { ...request, userId, image, eatenAt: request.eatenAt ?? (yield* DateTime.nowAsDate) };
+  return { ...request, userId, language, image, eatenAt: request.eatenAt ?? (yield* DateTime.nowAsDate) };
 });
 
 export const analysePhoto = Effect.fn('POST /analysis/photo-blocking')(function* (
   photos: Analysis['Service'],
   userId: UserId,
+  language: Language,
   request: AnalysePhotoRequest,
 ) {
-  const input = yield* readPhoto(userId, request);
+  const input = yield* readPhoto(userId, language, request);
   const result = yield* photos.analysePhoto(input, () => Effect.void).pipe(Effect.catch(refuseMeal));
   if (result.type === 'done') return { meal: result.meal };
 
@@ -34,9 +40,10 @@ export const analysePhoto = Effect.fn('POST /analysis/photo-blocking')(function*
 export const analysePhotoStream = Effect.fn('POST /analysis/photo')(function* (
   photos: Analysis['Service'],
   userId: UserId,
+  language: Language,
   request: AnalysePhotoRequest,
 ) {
-  const input = yield* readPhoto(userId, request);
+  const input = yield* readPhoto(userId, language, request);
   return yield* eventStream((send) =>
     Effect.gen(function* () {
       const started = yield* Clock.currentTimeMillis;

@@ -5,6 +5,7 @@ import { EventProducerScope } from '../ai/sse';
 import { Auth } from '../account/application/auth';
 import { authenticator } from '../account/http/authenticator';
 import { recordRequest } from '../observability/operations';
+import { parseAcceptLanguage, RequestLanguage } from '../shared/domain/language';
 import { UserId } from '../shared/domain/user-id';
 import {
   BadRequestBody,
@@ -26,8 +27,12 @@ export class Throttled extends Context.Service<Throttled, Throttle>()('gloups/Th
 /**
  * Wraps every route. Bodies are read here, before the token, so a malformed
  * request fails the same way signed in or not, and every failure leaves here.
+ * The language the person reads is read here too, from Accept-Language.
  */
-export class Ingress extends HttpApiMiddleware.Service<Ingress, { provides: EventProducerScope }>()(
+export class Ingress extends HttpApiMiddleware.Service<
+  Ingress,
+  { provides: EventProducerScope | RequestLanguage }
+>()(
   'gloups/Ingress',
   { error: [BadRequestBody, PayloadTooLargeBody, UnsupportedEncodingBody] },
 ) {}
@@ -135,9 +140,13 @@ export function middlewareLayer(limiter: RateLimiter | undefined, webOrigin?: st
               recordRequest(endpoint.method, endpoint.path, response.status, startedAt).pipe(Effect.as(response)),
             );
             const { text } = yield* parseBody(request);
-            if (endpoint.payload.size === 0) return yield* handle;
+            const language = parseAcceptLanguage(request.headers['accept-language']);
+            if (endpoint.payload.size === 0) {
+              return yield* handle.pipe(Effect.provideService(RequestLanguage, language));
+            }
             return yield* handle.pipe(
               Effect.provideService(HttpServerRequest.HttpServerRequest, replay(request, text)),
+              Effect.provideService(RequestLanguage, language),
             );
           }).pipe(
             Effect.provideService(EventProducerScope, producerScope),

@@ -63,6 +63,9 @@ export const macroWriterLayer = Layer.unwrap(
           text: known,
           schema: jsonSchema(),
           spend: { purpose: 'macros' },
+          // The numbers fill the shared catalog, whoever scanned first: no
+          // person's language belongs in them, so the prompt stays as written.
+          language: 'fr',
         });
 
         const parsed = safeParse(answerSchema, answer.parsed);

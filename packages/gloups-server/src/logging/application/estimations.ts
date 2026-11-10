@@ -1,5 +1,6 @@
 import type { Estimation, EstimationItem, Meal } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { MealUpstream } from '../domain/errors';
 
@@ -26,6 +27,8 @@ export interface TextRequest {
   readonly source: 'text' | 'voice';
   /** What the phone called this send, so replaying it returns the same meal. */
   readonly requestId?: string;
+  /** What the person reads, so the foods are named in it. */
+  readonly language: Language;
 }
 
 export interface PhotoRequest {
@@ -38,13 +41,15 @@ export interface PhotoRequest {
   readonly depth?: { distanceCm: number; frameWidthCm: number };
   /** What the phone called this send, so replaying it returns the same meal. */
   readonly requestId?: string;
+  /** What the person reads, so the foods are named in it. */
+  readonly language: Language;
 }
 
-/** Answers already paid for. */
+/** Answers already paid for. Shared between people, so the language is part of the key. */
 export class EstimationCache extends Context.Service<
   EstimationCache,
   {
-    textKey(text: string, hour: number, context: PersonalContext): Effect.Effect<string>;
+    textKey(text: string, hour: number, context: PersonalContext, language: Language): Effect.Effect<string>;
     photoKey(request: PhotoRequest): Effect.Effect<string>;
     /** A hit is only a hit if it still parses. */
     read(key: string): Effect.Effect<EstimateRecord | null>;

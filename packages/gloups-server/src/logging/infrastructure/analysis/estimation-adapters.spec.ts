@@ -18,16 +18,30 @@ const photo: PhotoRequest = {
   image: Buffer.from([1, 2, 3]),
   mediaType: 'image/jpeg',
   eatenAt: new Date(0),
+  language: 'fr',
 };
 
-/* The digests below were written by the previous hashing, so answers already paid for stay reachable. */
+/*
+ * The digests below were written by the previous hashing, so answers already
+ * paid for stay reachable. French keeps them: the prompts were French then too.
+ */
 describe('the estimation cache key', () => {
-  it('reads a sentence the same however it is spaced or cased', async () => {
-    const context = { habits: 'h', portions: 'p', corrections: ['c1', 'c2'], timeZone: 'Europe/Paris' };
+  const context = { habits: 'h', portions: 'p', corrections: ['c1', 'c2'], timeZone: 'Europe/Paris' };
 
-    expect(await run((service) => service.textKey('  Un   CROISSANT ', 8, context))).toBe(
+  it('reads a sentence the same however it is spaced or cased', async () => {
+    expect(await run((service) => service.textKey('  Un   CROISSANT ', 8, context, 'fr'))).toBe(
       'd3d47ae6637262c20e0d29ca2201dcc0764e9776289d6ec26a8e972bde76f3c9',
     );
+  });
+
+  it('keeps an answer named in English apart from the French one', async () => {
+    const french = await run((service) => service.textKey('un croissant', 8, context, 'fr'));
+    const english = await run((service) => service.textKey('un croissant', 8, context, 'en'));
+    expect(english).not.toBe(french);
+
+    const photoFr = await run((service) => service.photoKey(photo));
+    const photoEn = await run((service) => service.photoKey({ ...photo, language: 'en' }));
+    expect(photoEn).not.toBe(photoFr);
   });
 
   it('covers the image, the note and the depth', async () => {

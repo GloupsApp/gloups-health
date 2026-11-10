@@ -3,6 +3,7 @@ import { Bytes, Effect, Layer } from 'effect';
 import { Digest } from 'effect/crypto';
 import { Agent } from '../../../ai/agent';
 import { Database } from '../../../db/database';
+import type { Language } from '../../../shared/domain/language';
 import type { UserId } from '../../../shared/domain/user-id';
 import {
   EstimatedMeals,
@@ -47,18 +48,21 @@ function upstream(cause: Error) {
  * enter the prompt, the key parts and each gets their own.
  *
  * The hour is part of it because the same words at breakfast and at dinner
- * are not the same portion.
+ * are not the same portion. The language is too, because the foods come back
+ * named in it; French keeps the keys it had before there was a choice.
  */
-function textKeyInput(text: string, hour: number, context: PersonalContext): Uint8Array {
+function textKeyInput(text: string, hour: number, context: PersonalContext, language: Language): Uint8Array {
   const normalised = text.trim().toLowerCase().replace(/\s+/g, ' ');
   // Everything personal that reaches the prompt reaches the key, or two people
   // with different kitchens would share one answer.
   const personal = `${context.habits}|${context.portions}|${context.corrections.join('|')}`;
-  return utf8.encode(`${normalised}|${hour}|${personal}`);
+  const spoken = language === 'fr' ? '' : `|${language}`;
+  return utf8.encode(`${normalised}|${hour}|${personal}${spoken}`);
 }
 
 function photoKeyInput(request: PhotoRequest): Uint8Array {
   const asked = [request.note ?? '', request.depth?.distanceCm ?? null, request.depth?.frameWidthCm ?? null];
+  if (request.language !== 'fr') asked.push(request.language);
   return Bytes.concat([request.image, utf8.encode(JSON.stringify(asked))]);
 }
 
@@ -68,7 +72,8 @@ export const estimationCacheLayer = Layer.effect(
     const db = yield* Database;
     const digest = yield* Digest.Digest;
     return EstimationCache.of({
-      textKey: (text, hour, context) => digest.digestHex(Digest.sha256, textKeyInput(text, hour, context)),
+      textKey: (text, hour, context, language) =>
+        digest.digestHex(Digest.sha256, textKeyInput(text, hour, context, language)),
       photoKey: (request) => digest.digestHex(Digest.sha256, photoKeyInput(request)),
       read: (key) => readCachedEstimation(db, key).pipe(Effect.orDie),
       write: (key, record) =>
@@ -105,6 +110,7 @@ export const estimationWriterLayer = Layer.unwrap(
           tools: [CIQUAL_TOOL],
           effort: 'low',
           spend: { userId: request.userId, purpose: 'text' },
+          language: request.language,
         });
 
         let answer = yield* ask;
@@ -151,6 +157,7 @@ export const estimationWriterLayer = Layer.unwrap(
             tools: [CIQUAL_TOOL],
             effort: 'medium',
             spend: { userId: request.userId, purpose: 'photo' },
+            language: request.language,
           },
           (delta) =>
             Effect.gen(function* () {

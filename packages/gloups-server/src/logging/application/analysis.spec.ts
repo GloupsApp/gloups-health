@@ -22,8 +22,8 @@ const answer = (notFood = false): EstimateRecord => ({
   estimation: { notFood, items: [item] } as Estimation,
   model: 'model',
 });
-const text = { userId, text: 'du riz', eatenAt: new Date(), source: 'text' as const };
-const photo = { userId, image: Buffer.from('x'), mediaType: 'image/jpeg' as const, eatenAt: new Date() };
+const text = { userId, text: 'du riz', eatenAt: new Date(), source: 'text' as const, language: 'fr' as const };
+const photo = { userId, image: Buffer.from('x'), mediaType: 'image/jpeg' as const, eatenAt: new Date(), language: 'fr' as const };
 
 let cached: EstimateRecord | null;
 let logged: Meal | null;

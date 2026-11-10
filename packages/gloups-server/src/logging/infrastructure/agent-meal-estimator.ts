@@ -8,6 +8,7 @@ import { CORRECTION_SYSTEM_PROMPT, buildCorrectionMessage } from './analysis/cor
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from './analysis/prompt';
 import { UnparseableEstimation, estimationJsonSchema } from './analysis/schema';
 import { Database } from '../../db/database';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import { MealEstimator, type MealImage } from '../application/meal-neighbours';
 import { asUpstream } from '../../shared/domain/refusals';
@@ -30,7 +31,7 @@ export const mealEstimatorLayer = Layer.effect(
      * answer with two lines for "un naan et un lassi", which is what was asked.
      * Its title and meal type are ignored, the lines are what matters.
      */
-    const foods = (userId: UserId, text: string, eatenAt: Date) =>
+    const foods = (userId: UserId, text: string, eatenAt: Date, language: Language) =>
       Effect.gen(function* () {
         const context = yield* personalContext(db, userId, text);
 
@@ -47,6 +48,7 @@ export const mealEstimatorLayer = Layer.effect(
           tools: [CIQUAL_TOOL],
           effort: 'low',
           spend: { userId, purpose: 'text' },
+          language,
         });
 
         const estimation = safeParse(estimationSchema, answer.parsed);
@@ -67,7 +69,13 @@ export const mealEstimatorLayer = Layer.effect(
         }));
       }).pipe(Effect.mapError(upstream));
 
-    const correction = (meal: StoredMeal, text: string, userId: UserId, image: MealImage | undefined) =>
+    const correction = (
+      meal: StoredMeal,
+      text: string,
+      userId: UserId,
+      image: MealImage | undefined,
+      language: Language,
+    ) =>
       Effect.gen(function* () {
         const timeZone = yield* zoneOf(db, userId);
         const ask = agent.run<unknown>({
@@ -83,6 +91,7 @@ export const mealEstimatorLayer = Layer.effect(
           tools: [CIQUAL_TOOL],
           effort: 'low',
           spend: { userId, purpose: 'correction' },
+          language,
         });
 
         let corrected = safeParse(estimationSchema, (yield* ask).parsed);

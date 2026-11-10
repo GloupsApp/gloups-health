@@ -169,20 +169,20 @@ beforeEach(() => {
 
 describe('analyses', () => {
   it('spends nothing to add known values', async () => {
-    await run((meals) => meals.addItems(user, 'meal-1', { items: [food] }));
+    await run((meals) => meals.addItems(user, 'meal-1', { items: [food] }, 'fr'));
 
     expect(calls).toEqual(['addLines']);
   });
 
   it('spends an analysis to read a sentence', async () => {
-    await run((meals) => meals.addItems(user, 'meal-1', { text: 'un naan' }));
+    await run((meals) => meals.addItems(user, 'meal-1', { text: 'un naan' }, 'fr'));
 
     expect(calls).toEqual(['consume', 'addLines']);
   });
 
   it('gives the analysis back when the sentence names no food', async () => {
     foods = null;
-    const error = await failure((meals) => meals.addItems(user, 'meal-1', { text: 'bonjour' }));
+    const error = await failure((meals) => meals.addItems(user, 'meal-1', { text: 'bonjour' }, 'fr'));
 
     expect(error).toBeInstanceOf(NotFood);
     expect(calls).toEqual(['consume', 'release']);
@@ -190,7 +190,7 @@ describe('analyses', () => {
 
   it('gives the analysis back when the model fails, keeping the failure whole', async () => {
     estimatorFails = true;
-    const error = await failure((meals) => meals.correct(user, 'meal-1', 'plus de riz'));
+    const error = await failure((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
 
     expect(error).toBe(refused);
     expect(calls).toEqual(['consume', 'release']);
@@ -199,7 +199,7 @@ describe('analyses', () => {
   it('gives nothing back to someone without a limit', async () => {
     limit = null;
     estimatorFails = true;
-    await failure((meals) => meals.correct(user, 'meal-1', 'plus de riz'));
+    await failure((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
 
     expect(calls).toEqual(['consume']);
   });
@@ -207,7 +207,7 @@ describe('analyses', () => {
   it('keeps a spent quota whole, and asks the model nothing', async () => {
     consumeFails = true;
 
-    expect(await failure((meals) => meals.correct(user, 'meal-1', 'plus de riz'))).toBe(refused);
+    expect(await failure((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'))).toBe(refused);
     expect(calls).toEqual([]);
   });
 
@@ -215,7 +215,7 @@ describe('analyses', () => {
     found = stored([line('a')], {
       photos: [{ id: 'photo-1', key: 'key-1', position: 0, takenAt: now }],
     });
-    await run((meals) => meals.correct(user, 'meal-1', 'plus de riz'));
+    await run((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
 
     expect(calls).toEqual(['readPhoto', 'consume', 'replaceEstimation']);
   });
