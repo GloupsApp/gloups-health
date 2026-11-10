@@ -94,7 +94,32 @@ describe('aisleFor, in English', () => {
     ['Greek yogurt', 'dairy'],
     ['Unknown thing', 'other'],
   ])('%s goes to %s', (name, aisle) => {
+    expect(aisleFor(name, 'en')).toBe(aisle);
+  });
+
+  it('still reads a line written in French', () => {
+    expect(aisleFor('Lait de coco', 'en')).toBe('grocery');
+    expect(aisleFor('Baguette', 'en')).toBe('bakery');
+  });
+});
+
+describe('aisleFor, French names the English words would move', () => {
+  it.each([
+    ['Pâte à tarte', 'other'],
+    ['Pâte sablée pur beurre', 'dairy'],
+    ['Fromage à pâte molle', 'dairy'],
+    ['Pâté de foie de volaille', 'meat'],
+    ['Corned-beef', 'other'],
+    ['Salami pur porc', 'meat'],
+    ['Prune', 'produce'],
+    ['Porridge banane', 'produce'],
+    ['Cake aux fruits', 'produce'],
+    ['Milk-shake', 'other'],
+    ['Chili con carne', 'other'],
+    ['Haddock fumé', 'other'],
+  ])('%s stays in %s', (name, aisle) => {
     expect(aisleFor(name)).toBe(aisle);
+    expect(aisleFor(name, 'fr')).toBe(aisle);
   });
 });
 
