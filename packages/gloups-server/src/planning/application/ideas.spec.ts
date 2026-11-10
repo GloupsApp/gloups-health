@@ -82,7 +82,7 @@ const emit = (event: IdeasEvent) =>
     events.push(event);
   });
 
-const ask = (ideas: Ideas['Service']) => ideas.stream(user, 'dinner', '2030-09-10', emit);
+const ask = (ideas: Ideas['Service']) => ideas.stream(user, 'dinner', '2030-09-10', 'fr', emit);
 const titles = () => events.flatMap((event) => (event.type === 'idea' ? [event.idea.title] : []));
 
 beforeEach(() => {

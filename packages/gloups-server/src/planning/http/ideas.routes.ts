@@ -6,6 +6,7 @@ import { GloupsApi } from '../../http/api';
 
 import { Forbidden } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import { RequestLanguage } from '../../shared/domain/language';
 import { refuseUpstream } from '../../http/upstream';
 import { Ideas } from '../application/ideas';
 
@@ -23,23 +24,25 @@ export const ideasRoutes = HttpApiBuilder.group(
        */
       handlers.handle('ask', ({ payload }) =>
         CurrentUser.use((userId) =>
-          eventStream(
-            (send) =>
-              ideas
-                .stream(userId, payload.mealType, payload.date, (value) => send(typedEvent(value)))
-                .pipe(
-                  Effect.catch((error) =>
-                    error._tag === 'AccountGone' || error._tag === 'QuotaExhausted'
-                      ? refuseUpstream(error)
-                      : Effect.die(new AiAnswerError({ workflow: 'ideas' })),
+          RequestLanguage.use((language) =>
+            eventStream(
+              (send) =>
+                ideas
+                  .stream(userId, payload.mealType, payload.date, language, (value) => send(typedEvent(value)))
+                  .pipe(
+                    Effect.catch((error) =>
+                      error._tag === 'AccountGone' || error._tag === 'QuotaExhausted'
+                        ? refuseUpstream(error)
+                        : Effect.die(new AiAnswerError({ workflow: 'ideas' })),
+                    ),
                   ),
-                ),
-            {
-              heartbeat: 'still thinking',
-              onError(error) {
-                return error instanceof Forbidden ? error.code : 'stream_failed';
+              {
+                heartbeat: 'still thinking',
+                onError(error) {
+                  return error instanceof Forbidden ? error.code : 'stream_failed';
+                },
               },
-            },
+            ),
           ),
         ),
       )

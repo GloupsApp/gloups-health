@@ -1,5 +1,6 @@
 import type { Kitchen, WeekMeal } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { SlotTarget } from '../domain/slot-target';
 import type { Slot } from '../domain/planned-meal';
@@ -9,6 +10,7 @@ export interface WeekBrief {
   readonly slots: (Slot & { readonly target: SlotTarget })[];
   readonly kitchen: Kitchen;
   readonly recentTitles: string[];
+  readonly language: Language;
 }
 
 /** Writes a week. Each meal is handed over as soon as it is complete. */

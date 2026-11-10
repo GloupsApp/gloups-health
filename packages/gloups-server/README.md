@@ -50,6 +50,28 @@ typed decisions rather than meal estimates, so it adds to DeepSeek and does not
 replace it. TypeSafe labels images and Box as not production-ready, so check their
 status first.
 
+## Answer in the person's language
+
+The app sends its language, `en` or `fr`, in `Accept-Language` on every request.
+The `Ingress` middleware reads it with
+[`parseAcceptLanguage`](src/shared/domain/language.ts) and provides it as
+`RequestLanguage`: the most wanted language the API speaks wins, the region is
+ignored, and anything else, or no header, means English. Routes pass it down
+explicitly, like `CurrentUser`, to the application services and into every
+`AgentRequest` and `AgentConversation`.
+
+The prompts stay in French. For French, the model gets them byte for byte. For
+English, the agent appends the block in
+[`language-instruction.ts`](src/ai/language-instruction.ts) at the very end of
+the system prompt, after the cached prefix. Text the API writes itself for the
+person, such as a batch box's note and the coach's fallback reply, has an English
+version; text only the model reads stays French.
+
+Nothing shared between people mixes languages. The catalog's filled-in macros
+are always asked in French, whoever scanned the product. The estimation cache
+keys an English answer apart from a French one, and French keeps the keys it
+had.
+
 ## Add a route
 
 Each context declares its endpoints in `http/*.api.ts` and implements them in

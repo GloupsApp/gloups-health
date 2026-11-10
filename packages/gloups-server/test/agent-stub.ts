@@ -8,6 +8,7 @@ import type {
   AgentRequest,
 } from '../src/ai/agent';
 import type { Estimation } from '@gloups/contracts';
+import type { Language } from '../src/shared/domain/language';
 
 /**
  * Stands in for the model in the end to end runs: the same methods, answering
@@ -20,6 +21,8 @@ export class AgentStub implements Agent {
   beforeConversation: Effect.Effect<void> = Effect.void;
   lastPrompt = '';
   lastImage: { base64: string; mediaType: string } | undefined = undefined;
+  /** The language each call was asked to answer in, in call order. */
+  languages: Language[] = [];
   /** What the next estimation should return; the coach reads its own script. */
   next: Estimation | null = null;
   readonly model = 'deepseek-v4.1-flash';
@@ -40,6 +43,7 @@ export class AgentStub implements Agent {
       this.calls += 1;
       this.lastPrompt = request.text;
       this.lastImage = request.image;
+      this.languages.push(request.language);
 
       if (this.failNext) {
         this.failNext = false;
@@ -57,6 +61,7 @@ export class AgentStub implements Agent {
     return Effect.gen({ self: this }, function* () {
       this.calls += 1;
       this.lastPrompt = request.text;
+      this.languages.push(request.language);
 
       if (this.failNext) {
         this.failNext = false;
@@ -83,6 +88,7 @@ export class AgentStub implements Agent {
     return Effect.gen({ self: this }, function* () {
       this.calls += 1;
       this.lastPrompt = request.text;
+      this.languages.push(request.language);
 
       yield* this.beforeConversation;
       for (const call of this.toolCalls) {

@@ -19,6 +19,7 @@ import {
 } from './agent';
 import { observeDependency, recordModelRound } from '../observability/operations';
 import { translateAiError } from './errors';
+import { languageInstruction } from './language-instruction';
 
 /** Room to look things up and answer. */
 const MAX_TURNS = 3;
@@ -56,9 +57,22 @@ function toolkitFor(tools: AgentTool[]) {
   return { toolkit, layer: toolkit.toLayer(handlers as never) };
 }
 
-function jsonPrompt(request: AgentRequest): Prompt.RawInput {
+/**
+ * The system prompt as the model reads it. The language goes last, after the
+ * prompt and its schema, so the French prefix the provider caches never moves.
+ */
+function jsonSystem(request: AgentRequest): string {
   const schema = JSON.stringify(request.schema);
-  const system = `${request.system}\n\nRéponds uniquement avec un objet JSON conforme à ce schéma, sans bloc de code:\n${schema}`;
+  return `${request.system}\n\nRéponds uniquement avec un objet JSON conforme à ce schéma, sans bloc de code:\n${schema}${languageInstruction(request.language)}`;
+}
+
+/** A conversation's system prompt, with the same language block at its end. */
+function conversationSystem(request: AgentConversation): string {
+  return `${request.system}${languageInstruction(request.language)}`;
+}
+
+function jsonPrompt(request: AgentRequest): Prompt.RawInput {
+  const system = jsonSystem(request);
   const image =
     request.image === undefined
       ? []
@@ -244,7 +258,7 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
     let spoken = false;
     return talk({
       prompt: [
-        { role: 'system', content: request.system },
+        { role: 'system', content: conversationSystem(request) },
         { role: 'user', content: request.text },
       ],
       tools: request.tools,

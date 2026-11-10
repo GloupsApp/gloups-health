@@ -2,6 +2,7 @@ import type { Upstream } from '../../shared/domain/refusals';
 import type { CoachPlate, Lever } from '@gloups/contracts';
 import { Context, Data, type Effect } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { CoachMeal } from '../domain/coach';
 
@@ -54,13 +55,15 @@ export class CoachThreads extends Context.Service<
 export class CoachMind extends Context.Service<
   CoachMind,
   {
+    /** Answers in the language the person reads. */
     converse(
       userId: UserId,
       question: string,
+      language: Language,
       emit: (event: CoachEvent) => Effect.Effect<void>,
     ): Effect.Effect<CoachTurn, CoachUpstream>;
     /** Notes a plate through the same analysis as a typed meal. */
-    logPlate(userId: UserId, plate: CoachPlate): Effect.Effect<CoachMeal, CoachUpstream>;
+    logPlate(userId: UserId, plate: CoachPlate, language: Language): Effect.Effect<CoachMeal, CoachUpstream>;
   }
 >()('gloups/coaching/CoachMind') {}
 

@@ -1,6 +1,7 @@
 import type { Estimation, FavoriteLine } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { MealUpstream } from '../domain/errors';
 import type { StoredMeal } from '../domain/meal';
@@ -25,12 +26,18 @@ export class MealEstimator extends Context.Service<
   MealEstimator,
   {
     /** Answers the foods in a sentence, or null when it names none. */
-    foods(userId: UserId, text: string, eatenAt: Date): Effect.Effect<FavoriteLine[] | null, MealUpstream>;
+    foods(
+      userId: UserId,
+      text: string,
+      eatenAt: Date,
+      language: Language,
+    ): Effect.Effect<FavoriteLine[] | null, MealUpstream>;
     correction(
       meal: StoredMeal,
       text: string,
       userId: UserId,
       image: MealImage | undefined,
+      language: Language,
     ): Effect.Effect<Estimation, MealUpstream>;
   }
 >()('gloups/logging/MealEstimator') {}

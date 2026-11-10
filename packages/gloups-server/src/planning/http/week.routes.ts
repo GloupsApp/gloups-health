@@ -5,6 +5,7 @@ import { eventStream, typedEvent } from '../../ai/sse';
 import { GloupsApi } from '../../http/api';
 import { type Forbidden, type Unauthorized, type Unavailable, UnprocessableEntity } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import { RequestLanguage } from '../../shared/domain/language';
 import { refuseUpstream } from '../../http/upstream';
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import { WeekPlans } from '../application/week-plans';
@@ -35,10 +36,14 @@ export const weekRoutes = HttpApiBuilder.group(
       /** Server-sent events: each meal shows, already planned, as it is written. */
       handlers.handle('plan', ({ payload }) =>
         CurrentUser.use((userId) =>
-          eventStream(
-            (send) =>
-              week.plan(userId, payload, (value) => send(typedEvent(value))).pipe(Effect.catch(refuseWeek)),
-            { preflight: 'skip', heartbeat: 'still cooking' },
+          RequestLanguage.use((language) =>
+            eventStream(
+              (send) =>
+                week
+                  .plan(userId, payload, language, (value) => send(typedEvent(value)))
+                  .pipe(Effect.catch(refuseWeek)),
+              { preflight: 'skip', heartbeat: 'still cooking' },
+            ),
           ),
         ),
       )

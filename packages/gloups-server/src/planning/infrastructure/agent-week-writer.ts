@@ -33,6 +33,7 @@ export const weekWriterLayer = Layer.unwrap(
             }),
             schema: answerJsonSchema(),
             spend: { userId: brief.userId, purpose: 'week' },
+            language: brief.language,
           },
           (delta) =>
             Effect.gen(function* () {

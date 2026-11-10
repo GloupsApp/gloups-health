@@ -69,20 +69,20 @@ describe('Tips.suggest', () => {
   it('refuses a meal it cannot find', async () => {
     meal = undefined;
 
-    expect(await run((tips) => Effect.flip(tips.suggest(user, 'meal-1')))).toBeInstanceOf(TipMealNotFound);
+    expect(await run((tips) => Effect.flip(tips.suggest(user, 'meal-1', 'fr')))).toBeInstanceOf(TipMealNotFound);
   });
 
   it('asks the model nothing about a meal still being analysed', async () => {
     meal = { ...stored, status: 'pending' };
 
-    expect(await run((tips) => tips.suggest(user, 'meal-1'))).toEqual([]);
+    expect(await run((tips) => tips.suggest(user, 'meal-1', 'fr'))).toEqual([]);
     expect(asked).toBe(0);
   });
 
   it('never proposes to trim fat that was only assumed', async () => {
     meal = { ...stored, items: [{ ...line, hidden: true }] };
 
-    expect(await run((tips) => tips.suggest(user, 'meal-1'))).toEqual([]);
+    expect(await run((tips) => tips.suggest(user, 'meal-1', 'fr'))).toEqual([]);
     expect(asked).toBe(0);
   });
 });

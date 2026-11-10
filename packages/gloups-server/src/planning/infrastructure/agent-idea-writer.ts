@@ -37,6 +37,7 @@ export const ideaWriterLayer = Layer.unwrap(
             }),
             schema: ideasJsonSchema(),
             spend: { userId: brief.userId, purpose: 'ideas' },
+            language: brief.language,
           },
           (delta) =>
             Effect.gen(function* () {

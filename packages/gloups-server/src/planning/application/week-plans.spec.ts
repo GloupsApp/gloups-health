@@ -152,7 +152,7 @@ beforeEach(() => {
 describe('WeekPlans', () => {
   it('plans each meal as it is written and hands it over', async () => {
     streamed = [meal(0, 500)];
-    await run((week) => week.plan(user, request, emit));
+    await run((week) => week.plan(user, request, 'fr', emit));
 
     expect(events.map(({ type }) => type)).toEqual(['started', 'meal', 'done']);
     expect(bought).toEqual([[{ name: 'Lentilles', quantity: null, alternative: null }]]);
@@ -160,7 +160,7 @@ describe('WeekPlans', () => {
 
   it('asks nothing of a week with no room, and spends no question', async () => {
     remaining = 0;
-    const error = await run((week) => Effect.flip(week.plan(user, request, emit)));
+    const error = await run((week) => Effect.flip(week.plan(user, request, 'fr', emit)));
 
     expect(error).toBeInstanceOf(WeekFull);
     expect(consumed).toBe(0);
@@ -169,14 +169,14 @@ describe('WeekPlans', () => {
 
   it('refuses a meal that does not fit its slot', async () => {
     streamed = [meal(0, 1900)];
-    await run((week) => week.plan(user, request, emit));
+    await run((week) => week.plan(user, request, 'fr', emit));
 
     expect(planned).toEqual([]);
   });
 
   it('keeps one meal per slot and ignores a slot that does not exist', async () => {
     streamed = [meal(0, 500), meal(0, 450), meal(7, 500)];
-    await run((week) => week.plan(user, request, emit));
+    await run((week) => week.plan(user, request, 'fr', emit));
 
     expect(planned).toHaveLength(1);
   });
@@ -184,21 +184,21 @@ describe('WeekPlans', () => {
   it('does not buy what is already waiting', async () => {
     waiting = ['lentilles'];
     streamed = [meal(0, 500)];
-    await run((week) => week.plan(user, request, emit));
+    await run((week) => week.plan(user, request, 'fr', emit));
 
     expect(bought).toEqual([]);
   });
 
   it('falls back on the whole answer when nothing came through the stream', async () => {
     whole = [meal(0, 500)];
-    await run((week) => week.plan(user, request, emit));
+    await run((week) => week.plan(user, request, 'fr', emit));
 
     expect(planned).toHaveLength(1);
   });
 
   it('gives the question back when nothing can be read', async () => {
     whole = null;
-    const error = await run((week) => Effect.flip(week.plan(user, request, emit)));
+    const error = await run((week) => Effect.flip(week.plan(user, request, 'fr', emit)));
 
     expect(error).toBeInstanceOf(WeekNotWritten);
     expect(released).toBe(1);
@@ -207,7 +207,7 @@ describe('WeekPlans', () => {
   it('keeps what came through even if the whole answer cannot be read', async () => {
     streamed = [meal(0, 500)];
     whole = null;
-    await run((week) => week.plan(user, request, emit));
+    await run((week) => week.plan(user, request, 'fr', emit));
 
     expect(planned).toHaveLength(1);
     expect(released).toBe(0);

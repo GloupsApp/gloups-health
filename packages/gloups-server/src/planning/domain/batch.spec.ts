@@ -145,16 +145,24 @@ describe('boxContent', () => {
   const box = { recipe: 0, date: '2026-09-07', mealType: 'lunch', storage: 'freezer' } as Batch['boxes'][number];
 
   it('tells where the box waits, with no ingredients of its own', () => {
-    const content = boxContent(batch, box);
+    const content = boxContent(batch, box, 'fr');
 
     expect(content.note).toContain('Au congélateur');
     expect(content.ingredients).toEqual([]);
     expect(content.batchId).toBe('batch-1');
   });
 
+  it('writes the lid in English for a person who reads English', () => {
+    const note = boxContent(batch, box, 'en').note ?? '';
+
+    expect(note.startsWith('In the freezer. Move it to the fridge the night before. ')).toBe(true);
+    expect(note).not.toContain('Au ');
+    expect(boxContent(batch, { ...box, storage: 'fridge' }, 'en').note?.startsWith('In the fridge. ')).toBe(true);
+  });
+
   it('leaves what the slot says of the dish alone', () => {
-    expect(boxContent(batch, box)).not.toHaveProperty('steps');
-    expect(boxContent(batch, box)).not.toHaveProperty('description');
+    expect(boxContent(batch, box, 'fr')).not.toHaveProperty('steps');
+    expect(boxContent(batch, box, 'fr')).not.toHaveProperty('description');
   });
 });
 
