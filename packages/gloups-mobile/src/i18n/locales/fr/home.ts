@@ -291,7 +291,7 @@ export const home: Messages<typeof en> = {
       profile: { label: 'Ton profil', hint: 'Morphologie, activité, poids visé' },
       kitchen: { label: 'Ta cuisine', hint: 'À table, régime, allergies, appareils' },
       favorites: { label: 'Tes favoris', hint: 'Tes repas et aliments habituels' },
-      offline: { label: 'Scanner sans réseau', hint: 'Le catalogue français sur ton téléphone' },
+      offline: { label: 'Scanner sans réseau', hint: "Le catalogue d'un pays sur ton téléphone" },
       health: { label: 'Montre et balance', hint: 'Ce que Gloups lit et écrit dans Santé' },
       agents: { label: 'Assistants connectés', hint: 'Les IA qui ont accès à ton Gloups' },
     },

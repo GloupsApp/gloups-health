@@ -4,6 +4,7 @@ import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
 import { Icon } from '@/components/Icon';
 import { NumberField } from '@/components/NumberField';
+import { Segmented } from '@/components/Segmented';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
@@ -731,49 +732,6 @@ function Disclosure({
         </View>
       </View>
     </Tap>
-  );
-}
-
-/** The iOS segmented control: a sunken track, the chosen segment raised on it. */
-function Segmented({
-  options,
-  value,
-  onChange,
-}: {
-  options: { value: string; label: string }[];
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const theme = useTheme();
-  return (
-    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 2, borderRadius: theme.radius.pill, backgroundColor: theme.color.track }}>
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <Tap
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: active, checked: active }}
-            hitSlop={{ top: 4, bottom: 4 }}
-            style={[
-              { flex: 1, minHeight: 36, paddingHorizontal: theme.space.sm, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
-              active && {
-                backgroundColor: theme.mode === 'dark' ? theme.color.surface : theme.color.card,
-                shadowColor: '#000000',
-                shadowOpacity: 0.12,
-                shadowRadius: 3,
-                shadowOffset: { width: 0, height: 1 },
-              },
-            ]}
-          >
-            <Text numberOfLines={1} style={[theme.text.label, { color: theme.color.ink }]}>
-              {option.label}
-            </Text>
-          </Tap>
-        );
-      })}
-    </View>
   );
 }
 

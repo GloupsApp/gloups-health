@@ -289,7 +289,7 @@ export const home = {
       profile: { label: 'Your profile', hint: 'Body, activity, target weight' },
       kitchen: { label: 'Your kitchen', hint: 'At the table, diet, allergies, appliances' },
       favorites: { label: 'Your favorites', hint: 'Your usual meals and foods' },
-      offline: { label: 'Offline scanner', hint: 'The French catalog on your phone' },
+      offline: { label: 'Offline scanner', hint: "A country's catalog on your phone" },
       health: { label: 'Watch and scale', hint: 'What Gloups reads and writes in Health' },
       agents: { label: 'Connected assistants', hint: 'The AIs that can access your Gloups' },
     },
