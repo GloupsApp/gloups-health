@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c7433262-8bda-4751-bb52-83950847443d",
+  "prevIds": [
+    "cd1f8ca4-9d82-4631-818b-81645b9d5d89"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "product",
+        "name_en"
+      ],
+      "writes": [
+        "s|col|public.product.name_en",
+        "n|col|public.product.name_en",
+        "e|col|public.product.name_en"
+      ],
+      "reads": [
+        "n|tbl|public.product",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product",
+        "name": "name_en",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

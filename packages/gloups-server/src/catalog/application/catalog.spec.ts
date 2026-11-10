@@ -163,7 +163,7 @@ beforeEach(() => {
 describe('Catalog.lookup', () => {
   it('answers from a fresh copy without asking outside', async () => {
     cached = copy('Gardé');
-    const found = await run((catalog) => catalog.lookup('1'));
+    const found = await run((catalog) => catalog.lookup('1', 'fr'));
 
     expect(found.name).toBe('Gardé');
     expect(sourceCalls).toBe(0);
@@ -172,7 +172,7 @@ describe('Catalog.lookup', () => {
   it('fetches again when the copy is stale, and keeps the result', async () => {
     cached = copy('Vieux', 40 * 86_400_000);
     fetched = product('Neuf');
-    const found = await run((catalog) => catalog.lookup('1'));
+    const found = await run((catalog) => catalog.lookup('1', 'fr'));
 
     expect(found.name).toBe('Neuf');
     expect(saved[0]?.product.name).toBe('Neuf');
@@ -180,27 +180,27 @@ describe('Catalog.lookup', () => {
 
   it('prefers a stale copy to no answer', async () => {
     cached = copy('Vieux', 40 * 86_400_000);
-    const found = await run((catalog) => catalog.lookup('1'));
+    const found = await run((catalog) => catalog.lookup('1', 'fr'));
 
     expect(found.name).toBe('Vieux');
   });
 
   it('falls back on the French export when the source has nothing', async () => {
     entry = { barcode: '1', name: 'Export', kcal: 100, organic: false } as CatalogEntry;
-    const found = await run((catalog) => catalog.lookup('1'));
+    const found = await run((catalog) => catalog.lookup('1', 'fr'));
 
     expect(found.name).toBe('Export');
   });
 
   it('says so when no one knows the product', async () => {
-    const error = await run((catalog) => Effect.flip(catalog.lookup('1')));
+    const error = await run((catalog) => Effect.flip(catalog.lookup('1', 'fr')));
 
     expect(error).toBeInstanceOf(ProductNotFound);
   });
 
   it('says it could not tell when the source is down and nothing is held', async () => {
     down.add('product');
-    const error = await run((catalog) => Effect.flip(catalog.lookup('1')));
+    const error = await run((catalog) => Effect.flip(catalog.lookup('1', 'fr')));
 
     expect(error).toBeInstanceOf(CatalogUnavailable);
   });
@@ -211,7 +211,7 @@ describe('Catalog.lookup', () => {
   ])('stands in with %s when the source is down', async (_, hold, name) => {
     down.add('product');
     hold();
-    const found = await run((catalog) => catalog.lookup('1'));
+    const found = await run((catalog) => catalog.lookup('1', 'fr'));
 
     expect(found.name).toBe(name);
   });
@@ -219,7 +219,7 @@ describe('Catalog.lookup', () => {
   it('marks additives it could not ask about as unread, not unknown', async () => {
     down.add('additives');
     fetched = product('Pain', { additives: ['e471'] });
-    const found = await run((catalog) => catalog.lookup('1'));
+    const found = await run((catalog) => catalog.lookup('1', 'fr'));
 
     expect(found.additiveFacts).toEqual([{ code: 'e471', name: 'E471', risk: 'unread', adi: null, sourceUrl: null }]);
   });
@@ -227,7 +227,7 @@ describe('Catalog.lookup', () => {
   it('asks the model only for what the label left out, and remembers it filled it', async () => {
     fetched = product('Pain', { fiberPer100: 0 });
     macros = { proteinG: 99, carbG: 99, fatG: 99, fiberG: 7 };
-    const found = await run((catalog) => catalog.lookup('1'));
+    const found = await run((catalog) => catalog.lookup('1', 'fr'));
 
     expect(found).toMatchObject({ proteinPer100: 9, fiberPer100: 7 });
     expect(saved[0]?.filled).toBe(true);
@@ -235,7 +235,7 @@ describe('Catalog.lookup', () => {
 
   it('asks the model nothing when the label is complete', async () => {
     fetched = product('Pain');
-    await run((catalog) => catalog.lookup('1'));
+    await run((catalog) => catalog.lookup('1', 'fr'));
 
     expect(writerCalls).toBe(0);
     expect(saved[0]?.filled).toBe(false);
@@ -243,7 +243,7 @@ describe('Catalog.lookup', () => {
 
   it('keeps the product when the model has no answer', async () => {
     fetched = product('Pain', { fiberPer100: 0 });
-    const found = await run((catalog) => catalog.lookup('1'));
+    const found = await run((catalog) => catalog.lookup('1', 'fr'));
 
     expect(found.fiberPer100).toBe(0);
     expect(saved[0]?.filled).toBe(false);
@@ -264,7 +264,7 @@ describe('Catalog.search', () => {
 
   it('asks about each additive once for the whole page', async () => {
     entries = [row('1', 'Cerise', 'e322,e330'), row('2', 'Fraise', 'e330,e322'), row('3', 'Orange', 'e471')];
-    await run((catalog) => catalog.search('a'));
+    await run((catalog) => catalog.search('a', 'fr'));
 
     expect(looked).toEqual([['e322', 'e330', 'e471']]);
     expect(asked).toEqual([['e322', 'e330', 'e471']]);
@@ -273,7 +273,7 @@ describe('Catalog.search', () => {
   it('gives each product its own additives, in the order of its label', async () => {
     verdicts = [verdict('e250', 'high'), verdict('e330', 'none')];
     entries = [row('1', 'Cerise', 'e330,e250,e330'), row('2', 'Fraise', 'e250')];
-    const [first, second] = await run((catalog) => catalog.search('a'));
+    const [first, second] = await run((catalog) => catalog.search('a', 'fr'));
 
     expect(first?.additiveFacts.map(({ code }) => code)).toEqual(['e330', 'e250', 'e330']);
     expect(second?.additiveFacts).toEqual([verdict('e250', 'high')]);
@@ -281,7 +281,7 @@ describe('Catalog.search', () => {
 
   it('keeps an additive nobody could rate, as unknown', async () => {
     entries = [row('1', 'Cerise', 'e999')];
-    const [found] = await run((catalog) => catalog.search('a'));
+    const [found] = await run((catalog) => catalog.search('a', 'fr'));
 
     expect(found?.additiveFacts).toEqual([
       { code: 'e999', name: 'E999', risk: 'unknown', adi: null, sourceUrl: null },
@@ -291,24 +291,70 @@ describe('Catalog.search', () => {
   it('still answers when the verdicts cannot be had, with the additives unread', async () => {
     down.add('additives');
     entries = [row('1', 'Cerise', 'e330')];
-    const [found] = await run((catalog) => catalog.search('a'));
+    const [found] = await run((catalog) => catalog.search('a', 'fr'));
 
     expect(found?.additiveFacts.map(({ risk }) => risk)).toEqual(['unread']);
   });
 
   it('asks nothing for a page without additives', async () => {
     entries = [row('1', 'Cerise', null), row('2', 'Fraise', '')];
-    const found = await run((catalog) => catalog.search('a'));
+    const found = await run((catalog) => catalog.search('a', 'fr'));
 
     expect(found.map(({ additiveFacts }) => additiveFacts)).toEqual([[], []]);
     expect(looked).toEqual([]);
   });
 });
 
+describe('Catalog in English', () => {
+  const bilingual = (): CachedProduct => ({ ...copy('Pain complet'), product: product('Pain complet', { nameEn: 'Wholemeal bread' }) });
+
+  it('names a shared product in the language of whoever asks', async () => {
+    cached = bilingual();
+
+    expect((await run((catalog) => catalog.lookup('1', 'en'))).name).toBe('Wholemeal bread');
+    expect((await run((catalog) => catalog.lookup('1', 'fr'))).name).toBe('Pain complet');
+  });
+
+  it('sends one name, never the stored pair', async () => {
+    cached = bilingual();
+    const found = await run((catalog) => catalog.lookup('1', 'en'));
+
+    expect('nameEn' in found).toBe(false);
+  });
+
+  it('keeps both names of a fetched product, whoever scanned it', async () => {
+    fetched = product('Pain complet', { nameEn: 'Wholemeal bread' });
+    await run((catalog) => catalog.lookup('1', 'en'));
+
+    expect(saved[0]?.product).toMatchObject({ name: 'Pain complet', nameEn: 'Wholemeal bread' });
+  });
+
+  it('names a product of the French export in French', async () => {
+    entry = { barcode: '1', name: 'Export', kcal: 100, organic: false } as CatalogEntry;
+
+    expect((await run((catalog) => catalog.lookup('1', 'en'))).name).toBe('Export');
+  });
+
+  it('logs the meal under the English name', async () => {
+    cached = bilingual();
+    const input = { userId: UserId.make('user-1'), barcode: '1', grams: 100, eatenAt: new Date(), language: 'en' as const };
+    await run((catalog) => catalog.logProduct(input));
+
+    expect(logged[0]?.meal.title).toBe('Wholemeal bread');
+  });
+
+  it('sends better products with one name', async () => {
+    cached = bilingual();
+    const better = await run((catalog) => catalog.alternatives('1', 'en'));
+
+    expect(better.every((one) => !('nameEn' in one))).toBe(true);
+  });
+});
+
 describe('Catalog.alternatives', () => {
   it('leaves the product itself out', async () => {
     cached = copy('Pain');
-    const better = await run((catalog) => catalog.alternatives('1'));
+    const better = await run((catalog) => catalog.alternatives('1', 'fr'));
 
     expect(better.map(({ barcode }) => barcode)).toEqual(['2']);
   });
@@ -317,18 +363,18 @@ describe('Catalog.alternatives', () => {
     cached = copy('Pain');
     down.add('shelf');
 
-    expect(await run((catalog) => catalog.alternatives('1'))).toEqual([]);
+    expect(await run((catalog) => catalog.alternatives('1', 'fr'))).toEqual([]);
   });
 
   it('has nothing to offer a product without a grade', async () => {
     cached = { ...copy('Pain'), product: product('Pain', { nutriscoreGrade: null }) };
 
-    expect(await run((catalog) => catalog.alternatives('1'))).toEqual([]);
+    expect(await run((catalog) => catalog.alternatives('1', 'fr'))).toEqual([]);
   });
 });
 
 describe('Catalog.logProduct', () => {
-  const input = { userId: UserId.make('user-1'), barcode: '1', grams: 200, eatenAt: new Date(), requestId: 'request-1' };
+  const input = { userId: UserId.make('user-1'), barcode: '1', grams: 200, eatenAt: new Date(), requestId: 'request-1', language: 'fr' as const };
 
   it('logs the weighed product with its packaging', async () => {
     cached = copy('Pain');

@@ -4,6 +4,7 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { BadRequest, NotFound, Unavailable } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
+import { RequestLanguage } from '../../shared/domain/language';
 import { Catalog } from '../application/catalog';
 import type { CatalogUnavailable, OfflineFileMissing, ProductNotFound } from '../domain/errors';
 import { isValidBarcode } from '../domain/product';
@@ -97,7 +98,7 @@ export const catalogRoutes = HttpApiBuilder.group(
             const trimmed = (query.q ?? '').trim();
             if (trimmed.length < 2) return yield* new BadRequest({ message: 'query_too_short' });
 
-            const products = yield* catalog.search(trimmed);
+            const products = yield* catalog.search(trimmed, yield* RequestLanguage);
             // Their pictures are pulled while the person reads the names.
             yield* images.warm(products.filter((one) => one.imageUrl !== null).map((one) => one.barcode));
             return { products };
@@ -124,11 +125,17 @@ export const catalogRoutes = HttpApiBuilder.group(
           }),
         )
         .handle('barcode', ({ params }) =>
-          readBarcode(params.code).pipe(Effect.flatMap((code) => catalog.lookup(code).pipe(catalogFailure))),
+          RequestLanguage.use((language) =>
+            readBarcode(params.code).pipe(
+              Effect.flatMap((code) => catalog.lookup(code, language).pipe(catalogFailure)),
+            ),
+          ),
         )
         .handle('alternatives', ({ params }) =>
-          readBarcode(params.code).pipe(
-            Effect.flatMap((code) => catalog.alternatives(code).pipe(catalogFailure)),
+          RequestLanguage.use((language) =>
+            readBarcode(params.code).pipe(
+              Effect.flatMap((code) => catalog.alternatives(code, language).pipe(catalogFailure)),
+            ),
           ),
         )
         .handle('log', ({ payload }) =>
@@ -142,6 +149,7 @@ export const catalogRoutes = HttpApiBuilder.group(
                 grams: payload.grams,
                 eatenAt: payload.eatenAt ?? (yield* DateTime.nowAsDate),
                 mealType: payload.mealType,
+                language: yield* RequestLanguage,
               })
               .pipe(catalogFailure);
           }),

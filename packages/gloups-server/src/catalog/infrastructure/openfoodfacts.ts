@@ -31,6 +31,7 @@ const offNutrimentsSchema = Schema.Struct({
 const offProductSchema = Schema.Struct({
   product_name: offString,
   product_name_fr: offString,
+  product_name_en: offString,
   brands: offString,
   nutriments: lenient(offNutrimentsSchema),
   nutriscore_grade: offString,
@@ -133,6 +134,7 @@ const BEVERAGE_TAGS = new Set([
 const FIELDS = [
   'product_name',
   'product_name_fr',
+  'product_name_en',
   'brands',
   'nutriments',
   'nutriscore_grade',
@@ -178,6 +180,7 @@ export function toCatalogProduct(barcode: string, product: OffProduct): CatalogP
   return {
     barcode,
     name,
+    nameEn: englishName(product),
     brand: firstBrand(product.brands),
     kcalPer100: kcal,
     proteinPer100: product.nutriments?.proteins_100g ?? 0,
@@ -203,6 +206,11 @@ export function toCatalogProduct(barcode: string, product: OffProduct): CatalogP
     // The small front image is enough for a thumbnail and a tenth of the weight.
     imageUrl: product.image_front_small_url ?? product.image_front_url ?? product.image_url ?? null,
   };
+}
+
+/** The name for English: the English one, else the label's own. Null leaves the French one. */
+function englishName(product: OffProduct): string | null {
+  return product.product_name_en?.trim() || product.product_name?.trim() || null;
 }
 
 /**
@@ -265,7 +273,7 @@ const searchShelf = Effect.fn('searchShelf')(function* (
   const query = new URLSearchParams({
     categories_tags: shelf,
     fields:
-      'code,product_name,product_name_fr,brands,nutriscore_grade,nova_group,nutriments,image_front_small_url',
+      'code,product_name,product_name_fr,product_name_en,brands,nutriscore_grade,nova_group,nutriments,image_front_small_url',
     sort_by: 'popularity_key',
     page_size: '100',
   });
@@ -314,6 +322,7 @@ export function toAlternative(product: OffProduct & { code?: string }): Alternat
   return {
     barcode: product.code,
     name,
+    nameEn: englishName(product),
     brand: firstBrand(product.brands),
     nutriscoreGrade: grade,
     novaGroup: typeof product.nova_group === 'number' ? product.nova_group : null,

@@ -72,6 +72,12 @@ are always asked in French, whoever scanned the product. The estimation cache
 keys an English answer apart from a French one, and French keeps the keys it
 had.
 
+What is shared keeps both languages instead. A scanned product is stored with
+its French and English names from Open Food Facts, and each request reads the
+name in its own language, the French one when there is no English one. The
+Ciqual table in [`data/ciqual.json`](data/ciqual.json) carries both of its
+names, so the model looks foods up in the person's language.
+
 ## Add a route
 
 Each context declares its endpoints in `http/*.api.ts` and implements them in

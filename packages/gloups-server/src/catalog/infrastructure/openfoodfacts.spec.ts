@@ -11,6 +11,7 @@ import {
   fetchAlternatives,
   fetchProduct,
   openFoodFactsJson,
+  toAlternative,
   toCatalogProduct,
 } from './openfoodfacts';
 
@@ -183,6 +184,20 @@ describe('toCatalogProduct', () => {
     expect(toCatalogProduct('1', { product_name: 'Mystère' })).toBeNull();
   });
 
+  it('keeps the English name beside the French one', () => {
+    const result = toCatalogProduct('1', { ...product, product_name_en: 'Plain skyr' });
+    expect(result).toMatchObject({ name: 'Skyr nature', nameEn: 'Plain skyr' });
+  });
+
+  it("names it in English after the label's own name when there is no English one", () => {
+    expect(toCatalogProduct('1', product)?.nameEn).toBe('Skyr Nature');
+  });
+
+  it('leaves English to the French name when it is the only one', () => {
+    const { product_name: _, ...french } = product;
+    expect(toCatalogProduct('1', french)).toMatchObject({ name: 'Skyr nature', nameEn: null });
+  });
+
   it('ignores a quantity that makes no sense', () => {
     const result = toCatalogProduct('1', {
       product_name: 'Truc',
@@ -226,6 +241,14 @@ describe('fetchAlternatives', () => {
     const failed = await Effect.runPromise(Effect.flip(fetchAlternatives(['en:a', 'en:b'], 'c', client)));
 
     expect(failed).toBeInstanceOf(OpenFoodFactsError);
+  });
+});
+
+describe('toAlternative', () => {
+  it('keeps both names of a better product', () => {
+    expect(
+      toAlternative({ code: '2', product_name_fr: 'Mieux', product_name_en: 'Better', nutriscore_grade: 'a' }),
+    ).toMatchObject({ name: 'Mieux', nameEn: 'Better' });
   });
 });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   fromEntry,
   isFresh,
+  named,
   orderFacts,
   PRODUCT_VERSION,
   productMeal,
@@ -16,6 +17,22 @@ const cached = (version: number, age: number) => ({
   version,
   fetchedAt: new Date(1_000 * DAY - age),
   macrosFilled: false,
+});
+
+describe('named', () => {
+  const both = { barcode: '1', name: 'Skyr nature', nameEn: 'Plain skyr' };
+
+  it('names a product in French for French, and sends no second name', () => {
+    expect(named(both, 'fr')).toEqual({ barcode: '1', name: 'Skyr nature' });
+  });
+
+  it('names it in English for English', () => {
+    expect(named(both, 'en')).toEqual({ barcode: '1', name: 'Plain skyr' });
+  });
+
+  it('falls back on the French name when there is no English one', () => {
+    expect(named({ ...both, nameEn: null }, 'en')).toEqual({ barcode: '1', name: 'Skyr nature' });
+  });
 });
 
 describe('isFresh', () => {

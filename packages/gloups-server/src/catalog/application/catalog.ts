@@ -1,11 +1,13 @@
 import type { Meal, MealType } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer, Option, Result } from 'effect';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import { type CatalogUnavailable, ProductNotFound } from '../domain/errors';
 import { missingMacros, withMacros } from '../domain/macros';
 import {
   fromEntry,
   isFresh,
+  named,
   orderFacts,
   productMeal,
   rankEntries,
@@ -27,23 +29,32 @@ export interface ProductLog {
   readonly eatenAt: Date;
   readonly mealType?: MealType;
   readonly requestId?: string;
+  /** What the person reads: the meal takes the product's name in it. */
+  readonly language: Language;
 }
+
+/** A product as one person is shown it, named in their language. */
+export type ServedProduct = Omit<ProductView, 'nameEn'>;
+export type ServedAlternative = Omit<Alternative, 'nameEn'>;
 
 export class Catalog extends Context.Service<
   Catalog,
   {
     /** Fails as unavailable only when the source did not answer and nothing here stands in. */
-    lookup(barcode: string): Effect.Effect<ProductView, ProductNotFound | CatalogUnavailable>;
+    lookup(barcode: string, language: Language): Effect.Effect<ServedProduct, ProductNotFound | CatalogUnavailable>;
     /**
      * Products whose name contains what was typed, the shortest first: a search
      * for "nutella" wants the jar, not "Nutella biscuits sachet de 10".
      */
-    search(query: string): Effect.Effect<ProductView[]>;
+    search(query: string, language: Language): Effect.Effect<ServedProduct[]>;
     /**
      * Better-rated products off the same shelf, fetched on demand: a fiche is
      * useful without them, and the search costs a second round trip.
      */
-    alternatives(barcode: string): Effect.Effect<Alternative[], ProductNotFound | CatalogUnavailable>;
+    alternatives(
+      barcode: string,
+      language: Language,
+    ): Effect.Effect<ServedAlternative[], ProductNotFound | CatalogUnavailable>;
     logProduct(input: ProductLog): Effect.Effect<{ meal: Meal }, ProductNotFound | CatalogUnavailable>;
   }
 >()('gloups/catalog/Catalog') {
@@ -105,7 +116,8 @@ export class Catalog extends Context.Service<
         return completed;
       });
 
-      const lookup = Effect.fn('Catalog.lookup')(function* (barcode: string) {
+      /** The product with both its names, as it is kept for everyone. */
+      const find = Effect.fn('Catalog.lookup')(function* (barcode: string) {
         const now = yield* Clock.currentTimeMillis;
         const cached = yield* products.findCached(barcode);
         if (cached !== undefined && isFresh(cached, now)) {
@@ -133,31 +145,36 @@ export class Catalog extends Context.Service<
         return yield* rate(complete);
       });
 
-      const search = Effect.fn('Catalog.search')(function* (query: string) {
+      const lookup = (barcode: string, language: Language) =>
+        find(barcode).pipe(Effect.map((product) => named(product, language)));
+
+      const search = Effect.fn('Catalog.search')(function* (query: string, language: Language) {
         const rows = yield* products.searchEntries(query);
         const found = rankEntries(rows, 20).map(fromEntry);
         // A taxonomy call spends the allowance barcode reads depend on, so the whole
         // page asks about each additive once.
         const facts = yield* additiveFacts([...new Set(found.flatMap((product) => product.additives))]);
-        return found.map((product) => rated(product, facts));
+        return found.map((product) => named(rated(product, facts), language));
       });
 
-      const alternatives = Effect.fn('Catalog.alternatives')(function* (barcode: string) {
-        const product = yield* lookup(barcode);
+      const alternatives = Effect.fn('Catalog.alternatives')(function* (barcode: string, language: Language) {
+        const product = yield* find(barcode);
         if (product.categories.length === 0 || product.nutriscoreGrade === null) return [];
 
         // Suggestions are extra: a fiche without them is not a failure.
         const better = yield* source
           .fetchAlternatives(product.categories, product.nutriscoreGrade)
           .pipe(Effect.orElseSucceed((): Alternative[] => []));
-        return better.filter((candidate) => candidate.barcode !== barcode);
+        return better
+          .filter((candidate) => candidate.barcode !== barcode)
+          .map((candidate) => named(candidate, language));
       });
 
       const logProduct = Effect.fn('Catalog.logProduct')(function* (input: ProductLog) {
         const already = yield* journal.alreadyLogged(input.userId, input.requestId);
         if (already !== null) return { meal: already };
 
-        const product = yield* lookup(input.barcode);
+        const product = yield* lookup(input.barcode, input.language);
         const timeZone = yield* journal.timeZone(input.userId);
         const meal = productMeal(product, input.grams, input.eatenAt, input.mealType, timeZone);
         const photoKey = yield* journal.storePackaging(input.userId, input.barcode);

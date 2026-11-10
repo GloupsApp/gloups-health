@@ -13,6 +13,7 @@ import {
 function toRow(product: CatalogProduct) {
   return {
     name: product.name,
+    nameEn: product.nameEn,
     brand: product.brand,
     sugarsPer100: product.sugarsPer100,
     satFatPer100: product.satFatPer100,
