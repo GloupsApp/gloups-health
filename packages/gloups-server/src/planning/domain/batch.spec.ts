@@ -175,3 +175,19 @@ describe('sessionShopping', () => {
     expect(joining[0]?.usedFor).toBe('Chili sin carne, Curry de pois chiches');
   });
 });
+
+describe('sessionShopping in English', () => {
+  const english = {
+    ...batch,
+    recipes: [recipe('Chili sin carne, rice'), recipe('Chickpea curry')],
+    shopping: [line('Rice', [0], '500 g'), line('Onion', [0, 1]), line('Chickpeas', [1])],
+  } as Batch;
+
+  it('splits what to buy from what is already waiting, and skips the pantry', () => {
+    const { fresh, joining } = sessionShopping(english, ['onion'], ['rice']);
+
+    expect(fresh.map(({ name }) => name)).toEqual(['Chickpeas']);
+    expect(joining.map(({ name }) => name)).toEqual(['Onion']);
+    expect(joining[0]?.usedFor).toBe('Chili sin carne, Chickpea curry');
+  });
+});
