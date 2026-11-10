@@ -8,7 +8,7 @@ import {
   parse,
 } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
-import { t } from '@/i18n';
+import { currentLanguage, t } from '@/i18n';
 import { sendOrQueue, type LogResult } from './analysis';
 
 /**
@@ -74,6 +74,7 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
                   favorite.items[0]?.quantity ?? 1,
                   favorite.items[0]?.unit ?? 'portion',
                   favorite.items[0]?.grams ?? null,
+                  currentLanguage(),
                 )
               : favorite.items.length === 1
                 ? t('home.habits.foodsOne', { n: favorite.items.length })

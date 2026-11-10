@@ -18,7 +18,7 @@ import {
 import { asUpstream } from '../../../shared/domain/refusals';
 import { MealUpstream } from '../../domain/errors';
 import { readCachedEstimation, writeCachedEstimation } from './cache';
-import { CIQUAL_TOOL, ground, groundItem } from './ciqual';
+import { ciqualTool, ground, groundItem } from './ciqual';
 import { localMoment } from './clock';
 import { personalContext } from './context';
 import { IncrementalItemParser } from './item-stream';
@@ -107,7 +107,7 @@ export const estimationWriterLayer = Layer.unwrap(
             portions: context.portions,
           }),
           schema: estimationJsonSchema(),
-          tools: [CIQUAL_TOOL],
+          tools: [ciqualTool(request.language)],
           effort: 'low',
           spend: { userId: request.userId, purpose: 'text' },
           language: request.language,
@@ -154,7 +154,7 @@ export const estimationWriterLayer = Layer.unwrap(
             }),
             image: { base64: request.image.toString('base64'), mediaType: request.mediaType },
             schema: photoEstimationJsonSchema(),
-            tools: [CIQUAL_TOOL],
+            tools: [ciqualTool(request.language)],
             effort: 'medium',
             spend: { userId: request.userId, purpose: 'photo' },
             language: request.language,

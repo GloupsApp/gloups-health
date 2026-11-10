@@ -1,6 +1,6 @@
 /**
- * Boils the ANSES Ciqual table down to what an estimate needs: a name and six
- * figures per hundred grams. The source is the XML export, kept out of the
+ * Boils the ANSES Ciqual table down to what an estimate needs: its French and
+ * English names and six figures per hundred grams. The source is the XML export, kept out of the
  * repository; the result goes in, small enough to read at startup.
  *
  *   pnpm --filter @gloups/api build:ciqual data/ciqual-src
@@ -24,6 +24,7 @@ const ALCOHOL = 60000;
 interface Row {
   code: number;
   name: string;
+  nameEn: string;
   kcal: number;
   proteinG: number;
   carbG: number;
@@ -49,9 +50,12 @@ function main(): void {
   const decode = (file: string) =>
     new TextDecoder('windows-1252').decode(readFileSync(resolve(dir, file)));
 
-  const names = new Map<number, string>();
+  const names = new Map<number, { fr: string; en: string }>();
   for (const block of decode('alim_2020_07_07.xml').split('<ALIM>').slice(1)) {
-    names.set(Number(text(block, 'alim_code')), text(block, 'alim_nom_fr'));
+    names.set(Number(text(block, 'alim_code')), {
+      fr: text(block, 'alim_nom_fr'),
+      en: text(block, 'alim_nom_eng'),
+    });
   }
 
   const rows = new Map<number, Row>();
@@ -62,7 +66,8 @@ function main(): void {
 
     const row = rows.get(code) ?? {
       code,
-      name: names.get(code) ?? '',
+      name: names.get(code)?.fr ?? '',
+      nameEn: names.get(code)?.en ?? '',
       kcal: 0,
       proteinG: 0,
       carbG: 0,

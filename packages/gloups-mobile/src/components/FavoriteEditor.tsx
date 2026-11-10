@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatQuantity, type Favorite, type FavoriteLine } from '@gloups/contracts';
 import { useTranslation } from 'react-i18next';
+import { useLanguageStore } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal } from '@/lib/format';
 import { QuantityEditor } from './QuantityEditor';
@@ -61,6 +62,7 @@ export function FavoriteEditor({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const language = useLanguageStore((state) => state.language);
   const insets = useSafeAreaInsets();
   const title = useRef(favorite.title);
   const [named, setNamed] = useState(favorite.title.trim().length > 0);
@@ -116,7 +118,7 @@ export function FavoriteEditor({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: theme.space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.color.line }}>
                 <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{item.name}</Text>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                  {formatQuantity(item.quantity, item.unit)}
+                  {formatQuantity(item.quantity, item.unit, language)}
                 </Text>
                 <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
                   {formatCalories(item.kcal)}

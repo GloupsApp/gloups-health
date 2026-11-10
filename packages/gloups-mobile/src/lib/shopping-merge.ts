@@ -15,7 +15,8 @@ export interface ShoppingLine {
   ids: string[];
 }
 
-const QUANTITY = /^(\d+(?:[.,]\d+)?)\s*(kg|g|l|cl|ml)?\b\s*(.*)$/i;
+const QUANTITY =
+  /^(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|kilos?|grams?|g|l|cl|ml|millilit(?:er|re)s?|lit(?:er|re)s?)?\b\s*(.*)$/i;
 const TO_BASE: Record<string, [string, number]> = {
   kg: ['g', 1000],
   g: ['g', 1],
@@ -23,6 +24,30 @@ const TO_BASE: Record<string, [string, number]> = {
   cl: ['ml', 10],
   ml: ['ml', 1],
 };
+
+/** "Grams", "kilos" and "litres" are the short units written out, in English. */
+function unitCode(unit: string | undefined): string | undefined {
+  if (unit === undefined) return undefined;
+  const lower = unit.toLowerCase();
+  if (lower.startsWith('kilo')) return 'kg';
+  if (lower.startsWith('gram')) return 'g';
+  if (lower.startsWith('milli')) return 'ml';
+  if (lower.startsWith('lit')) return 'l';
+  return lower;
+}
+
+/**
+ * A word without its plural. French drops an "s" or an "x"; English also
+ * writes "tomatoes", "peaches" and "berries", whose singular is not the
+ * plural less its "s". The English endings are folded the same way on both
+ * forms, so "pêche" and "pêches" still meet.
+ */
+function singular(word: string, ending: RegExp): string {
+  return word
+    .replace(ending, '')
+    .replace(/(ch|sh|o)e$/, '$1')
+    .replace(/ie$/, 'y');
+}
 
 function format(value: number): string {
   return formatDecimal(Math.round(value * 10) / 10);
@@ -39,12 +64,18 @@ function addQuantities(quantities: string[]): string | null {
   const parsed = quantities.map((text) => QUANTITY.exec(text.trim()));
   if (parsed.every((match) => match !== null)) {
     const units = parsed.map((match) => {
-      const unit = match![2]?.toLowerCase();
-      return unit === undefined ? normalise(match![3]).replace(/s /g, ' ') : TO_BASE[unit][0];
+      const unit = unitCode(match![2]);
+      return unit === undefined
+        ? normalise(match![3])
+            .trim()
+            .split(' ')
+            .map((word) => singular(word, /s$/))
+            .join(' ')
+        : TO_BASE[unit][0];
     });
     if (units.every((unit) => unit === units[0])) {
       const total = parsed.reduce((sum, match) => {
-        const unit = match![2]?.toLowerCase();
+        const unit = unitCode(match![2]);
         const value = Number(match![1].replace(',', '.'));
         return sum + (unit === undefined ? value : value * TO_BASE[unit][1]);
       }, 0);
@@ -58,12 +89,12 @@ function addQuantities(quantities: string[]): string | null {
   return quantities.join(' + ');
 }
 
-/** Singular and plural, case and accents aside: "Oignons" and "oignon" are one line. */
+/** Singular and plural, case and accents aside: "Oignons" and "oignon", "tomatoes" and "tomato" are one line. */
 function keyOf(name: string): string {
   return normalise(name)
     .trim()
     .split(' ')
-    .map((word) => word.replace(/[sx]$/, ''))
+    .map((word) => singular(word, /[sx]$/))
     .join(' ');
 }
 

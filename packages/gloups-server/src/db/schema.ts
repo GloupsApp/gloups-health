@@ -549,6 +549,7 @@ export const portionFix = pgTable(
 export const product = pgTable('product', {
   barcode: text().primaryKey(),
   name: text().notNull(),
+  nameEn: text('name_en'),
   brand: text(),
   kcalPer100: doublePrecision('kcal_per100').notNull(),
   proteinPer100: doublePrecision('protein_per100').notNull(),

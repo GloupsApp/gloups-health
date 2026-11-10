@@ -29,7 +29,7 @@ Use the app's English words: "l'objectif du jour" is the daily goal (never "budg
 
 Name foods, dishes, recipes, ingredients and shopping items in English.
 
-Keep JSON keys, enum values, ids and tool names exactly as specified. Write tool arguments in English too, except where a tool's description asks for French names, as the food table lookup does.
+Keep JSON keys, enum values, ids and tool names exactly as specified. Write tool arguments in English too, food names for the food table lookup included.
 
 Units stay these codes, untranslated, because the app translates them: ${UNIT_CODES.join(', ')}.`;
 

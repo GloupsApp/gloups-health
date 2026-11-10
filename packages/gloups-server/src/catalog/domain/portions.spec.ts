@@ -4,6 +4,7 @@ import { withPortions, type CatalogProduct } from './product';
 const base: CatalogProduct = {
   barcode: '1',
   name: 'Skyr nature',
+  nameEn: null,
   brand: 'Danone',
   kcalPer100: 64,
   proteinPer100: 11,

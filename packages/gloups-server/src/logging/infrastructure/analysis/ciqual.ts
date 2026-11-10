@@ -8,7 +8,8 @@ import {
   list,
 } from '@gloups/contracts';
 import type { PhotoEstimation, PhotoEstimationItem } from './schema';
-import { defineAgentTool } from '../../../ai/agent';
+import { type AgentTool, defineAgentTool } from '../../../ai/agent';
+import type { Language } from '../../../shared/domain/language';
 
 /**
  * The ANSES Ciqual table, per hundred grams. The model says what is on the
@@ -18,6 +19,8 @@ import { defineAgentTool } from '../../../ai/agent';
 export interface CiqualFood {
   code: number;
   name: string;
+  /** The table's own English name. */
+  nameEn: string;
   kcal: number;
   proteinG: number;
   carbG: number;
@@ -28,6 +31,7 @@ export interface CiqualFood {
 
 interface Indexed extends CiqualFood {
   tokens: string[];
+  tokensEn: string[];
 }
 
 let table: Indexed[] | null = null;
@@ -44,7 +48,7 @@ export function normalise(text: string): string[] {
 
 function load(): Indexed[] {
   if (table === null) {
-    table = ciqual.map((row) => ({ ...row, tokens: normalise(row.name) }));
+    table = ciqual.map((row) => ({ ...row, tokens: normalise(row.name), tokensEn: normalise(row.nameEn) }));
   }
   return table;
 }
@@ -52,66 +56,126 @@ function load(): Indexed[] {
 export function byCode(code: number): CiqualFood | null {
   const row = load().find((candidate) => candidate.code === code);
   if (row === undefined) return null;
-  const { tokens, ...food } = row;
+  return strip(row);
+}
+
+function strip(row: Indexed): CiqualFood {
+  const { tokens, tokensEn, ...food } = row;
   void tokens;
+  void tokensEn;
   return food;
 }
+
+/**
+ * Words an English name carries around a food without naming it. They would
+ * otherwise match the start of any word: "in" finds "instant", "of" finds
+ * "offal".
+ */
+const ENGLISH_FILLERS = new Set(['an', 'and', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
 
 /**
  * The closest names to what was asked, most of the asked words first, the
  * shortest name among equals: "Riz blanc, cuit" before "Riz blanc, cuit, à
  * la cantonaise" when both match every word.
+ *
+ * In English, the table's English names are searched, and its French ones when
+ * none of them is close: the model can still write "feta" or "ratatouille".
  */
-export function search(query: string, limit = 4): CiqualFood[] {
-  const asked = normalise(query);
+export function search(query: string, limit = 4, language: Language = 'fr'): CiqualFood[] {
+  if (language === 'fr') return closest(normalise(query), (row) => row.tokens, (row) => row.name, limit);
+  const asked = normalise(query).filter((word) => !ENGLISH_FILLERS.has(word));
+  const found = closest(asked, (row) => row.tokensEn, (row) => row.nameEn, limit);
+  return found.length > 0 ? found : closest(asked, (row) => row.tokens, (row) => row.name, limit);
+}
+
+function closest(
+  asked: string[],
+  tokensOf: (row: Indexed) => string[],
+  nameOf: (row: Indexed) => string,
+  limit: number,
+): CiqualFood[] {
   if (asked.length === 0) return [];
 
   const scored: { row: Indexed; hits: number }[] = [];
   for (const row of load()) {
+    const tokens = tokensOf(row);
     let hits = 0;
     for (const word of asked) {
-      if (row.tokens.some((token) => token.startsWith(word) || word.startsWith(token))) hits += 1;
+      if (tokens.some((token) => token.startsWith(word) || word.startsWith(token))) hits += 1;
     }
     if (hits > 0) scored.push({ row, hits });
   }
 
   return scored
-    .sort((a, b) => b.hits - a.hits || a.row.name.length - b.row.name.length)
+    .sort((a, b) => b.hits - a.hits || nameOf(a.row).length - nameOf(b.row).length)
     .slice(0, limit)
-    .map(({ row }) => {
-      const { tokens, ...food } = row;
-      void tokens;
-      return food;
-    });
+    .map(({ row }) => strip(row));
 }
 
-/** What the tool hands back: enough to choose, little enough to read. */
-export function describeCandidates(queries: string[]): string {
+/**
+ * What the tool hands back: enough to choose, little enough to read. French
+ * reads the French names, English the English ones.
+ */
+export function describeCandidates(queries: string[], language: Language = 'fr'): string {
   return queries
     .map((query) => {
-      const found = search(query);
-      if (found.length === 0) return `${query}: rien de proche dans Ciqual`;
+      const found = search(query, 4, language);
+      if (language === 'fr') {
+        if (found.length === 0) return `${query}: rien de proche dans Ciqual`;
+        const lines = found.map(
+          (food) =>
+            `  - code ${food.code}: ${food.name} (${food.kcal} kcal, ` +
+            `${food.proteinG} g prot, ${food.carbG} g gluc, ${food.fatG} g lip, ${food.fiberG} g fibres pour 100 g)`,
+        );
+        return `${query}:\n${lines.join('\n')}`;
+      }
+      if (found.length === 0) return `${query}: nothing close in Ciqual`;
       const lines = found.map(
         (food) =>
-          `  - code ${food.code}: ${food.name} (${food.kcal} kcal, ` +
-          `${food.proteinG} g prot, ${food.carbG} g gluc, ${food.fatG} g lip, ${food.fiberG} g fibres pour 100 g)`,
+          `  - code ${food.code}: ${food.nameEn} (${food.kcal} kcal, ` +
+          `${food.proteinG} g protein, ${food.carbG} g carbs, ${food.fatG} g fat, ${food.fiberG} g fiber per 100 g)`,
       );
       return `${query}:\n${lines.join('\n')}`;
     })
     .join('\n');
 }
 
-/** What the model may look up on the way to its answer. */
-export const CIQUAL_TOOL = defineAgentTool({
-  name: 'ciqual',
-  description:
+const NAMES = { names: list(text(1, 60), { min: 1, max: 20 }) };
+
+const DESCRIPTIONS: Record<Language, string> = {
+  fr:
     "Cherche des aliments dans la table de composition Ciqual de l'ANSES. Donne en un seul appel " +
     'le nom simple de chaque aliment de l\'assiette, en français, avec sa cuisson: "riz blanc cuit", ' +
     '"patate douce cuite", "huile d\'olive", "feta". Renvoie pour chacun quelques entrées avec leur ' +
     'code et leurs valeurs pour 100 g.',
-  input: { names: list(text(1, 60), { min: 1, max: 20 }) },
-  handler: ({ names }) => Effect.sync(() => describeCandidates(names)),
-});
+  en:
+    "Looks foods up in ANSES's Ciqual food composition table. In a single call, give the plain name " +
+    'of each food on the plate, in English, with how it is cooked: "cooked rice", "cooked sweet potato", ' +
+    '"olive oil", "feta". Returns a few entries for each, with their code and values per 100 g.',
+};
+
+const TOOLS: Record<Language, AgentTool> = {
+  fr: defineAgentTool({
+    name: 'ciqual',
+    description: DESCRIPTIONS.fr,
+    input: NAMES,
+    handler: ({ names }) => Effect.sync(() => describeCandidates(names, 'fr')),
+  }),
+  en: defineAgentTool({
+    name: 'ciqual',
+    description: DESCRIPTIONS.en,
+    input: NAMES,
+    handler: ({ names }) => Effect.sync(() => describeCandidates(names, 'en')),
+  }),
+};
+
+/** What the model may look up on the way to its answer, in the person's language. */
+export function ciqualTool(language: Language): AgentTool {
+  return TOOLS[language];
+}
+
+/** The French lookup, which the French evaluations run with. */
+export const CIQUAL_TOOL = ciqualTool('fr');
 
 /**
  * Replaces what the model guessed with what the table says, wherever it

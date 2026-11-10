@@ -40,6 +40,18 @@ const SKYR = {
 
 const DOWN = '9999999999994';
 
+/** Named in both languages, so each reader gets their own from one stored row. */
+const OATS = '5000000000017';
+const OATS_ANSWER = {
+  status: 1,
+  product: {
+    product_name: "Flocons d'avoine",
+    product_name_fr: "Flocons d'avoine",
+    product_name_en: 'Rolled oats',
+    nutriments: { 'energy-kcal_100g': 370, proteins_100g: 13, carbohydrates_100g: 59, fat_100g: 7 },
+  },
+};
+
 describe('catalog', () => {
   let app: TestApi;
   let db: Database;
@@ -88,6 +100,7 @@ describe('catalog', () => {
       calls += 1;
       // Open Food Facts out of service for this one barcode.
       if (url.includes(DOWN)) return new Response('', { status: 503 });
+      if (url.includes(OATS)) return Response.json(OATS_ANSWER);
       return Response.json(url.includes('3033710065967') ? SKYR : { status: 0 });
     }) as typeof fetch;
 
@@ -102,6 +115,7 @@ describe('catalog', () => {
     await app?.close(async () => {
       await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-catalog-%')));
       await Effect.runPromise(db.delete(tables.product).where(eq(tables.product.barcode, '3033710065967')));
+      await Effect.runPromise(db.delete(tables.product).where(eq(tables.product.barcode, OATS)));
       await Effect.runPromise(db.delete(tables.additive).where(eq(tables.additive.code, 'e250')));
       await Effect.runPromise(db.delete(tables.catalogEntry));
     });
@@ -115,6 +129,24 @@ describe('catalog', () => {
     expect(response.body.name).toBe('Skyr nature');
     expect(response.body.brand).toBe('Danone');
     expect(response.body.portions.map((p: { grams: number }) => p.grams)).toEqual([100, 150, 225, 450]);
+  });
+
+  it('names a shared product in the language of each request', async () => {
+    const english = await request(app.url)
+      .get(`/catalog/barcode/${OATS}`)
+      .set({ ...auth(), 'Accept-Language': 'en' })
+      .expect(200);
+    const before = calls;
+    const french = await request(app.url)
+      .get(`/catalog/barcode/${OATS}`)
+      .set({ ...auth(), 'Accept-Language': 'fr' })
+      .expect(200);
+
+    expect(english.body.name).toBe('Rolled oats');
+    expect(french.body.name).toBe("Flocons d'avoine");
+    expect(calls).toBe(before);
+    const [row] = await Effect.runPromise(db.select().from(tables.product).where(eq(tables.product.barcode, OATS)));
+    expect(row).toMatchObject({ name: "Flocons d'avoine", nameEn: 'Rolled oats' });
   });
 
   it('serves the second lookup from the local copy', async () => {

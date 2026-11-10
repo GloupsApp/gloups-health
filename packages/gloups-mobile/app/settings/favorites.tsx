@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useLanguageStore } from '@/i18n';
 import { formatQuantity, type Favorite } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
@@ -196,6 +197,7 @@ const FavoriteRow = memo(function FavoriteRow({
 export default function FavoritesScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
+  const language = useLanguageStore((state) => state.language);
   const favorites = useFavoritesStore((state) => state.favorites);
   const [editing, setEditing] = useState<Favorite | null>(null);
 
@@ -279,7 +281,7 @@ export default function FavoritesScreen() {
                         key={favorite.id}
                         favorite={favorite}
                         first={index === 0}
-                        detail={favorite.items[0] === undefined ? '' : formatQuantity(favorite.items[0].quantity, favorite.items[0].unit)}
+                        detail={favorite.items[0] === undefined ? '' : formatQuantity(favorite.items[0].quantity, favorite.items[0].unit, language)}
                         onEdit={setEditing}
                         onRemove={confirmRemove}
                         onLog={logToday}

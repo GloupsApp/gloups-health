@@ -7,6 +7,7 @@ import {
   type NutrientFinding,
   type ProductScore,
 } from '@gloups/contracts';
+import type { Language } from '../../shared/domain/language';
 import { localHour } from '../../shared/domain/local-hour';
 import { groupProducts, type Entry } from './grouping';
 
@@ -17,11 +18,17 @@ const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  * Bumped whenever a new Open Food Facts field starts being read. A row written
  * before that never carries it, and no amount of waiting will fill it in.
  */
-export const PRODUCT_VERSION = 5;
+export const PRODUCT_VERSION = 6;
 
 export interface CatalogProduct {
   barcode: string;
+  /** The French name, or the label's own when there is none. */
   name: string;
+  /**
+   * The English name, or the label's own: kept beside the French one, since
+   * people who read either share the product. Null when neither is known.
+   */
+  nameEn: string | null;
   brand: string | null;
   kcalPer100: number;
   proteinPer100: number;
@@ -52,6 +59,7 @@ export interface CatalogProduct {
 export interface Alternative {
   barcode: string;
   name: string;
+  nameEn: string | null;
   brand: string | null;
   nutriscoreGrade: string;
   novaGroup: number | null;
@@ -114,6 +122,18 @@ export interface CatalogEntry extends Entry {
   imageUrl: string | null;
   canonicalId: string | null;
   scans: number | null;
+}
+
+/**
+ * The product as one person reads it: its name in their language, the
+ * French one when there is no other. The other name stays here.
+ */
+export function named<T extends { name: string; nameEn: string | null }>(
+  product: T,
+  language: Language,
+): Omit<T, 'nameEn'> {
+  const { nameEn, ...rest } = product;
+  return language === 'en' && nameEn ? { ...rest, name: nameEn } : rest;
 }
 
 export function isFresh(cached: CachedProduct, now: number): boolean {
@@ -183,6 +203,8 @@ export function fromEntry(entry: CatalogEntry): CatalogProduct {
   return {
     barcode: entry.barcode,
     name: entry.name,
+    // The export is the French one.
+    nameEn: null,
     brand: entry.brand,
     kcalPer100: entry.kcal,
     proteinPer100: entry.protein ?? 0,
@@ -274,7 +296,7 @@ export interface ProductMeal {
 
 /** The product as a meal of the journal, weighed out to the grams eaten. */
 export function productMeal(
-  product: ProductView,
+  product: Omit<ProductView, 'nameEn'>,
   grams: number,
   eatenAt: Date,
   mealType: MealType | undefined,

@@ -5,7 +5,7 @@ import { memo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { COUNTED_CONFIDENCE, formatPortion, type MealItem } from '@gloups/contracts';
 import { useTranslation } from 'react-i18next';
-import { currentLanguage } from '@/i18n';
+import { currentLanguage, useLanguageStore } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { MACROS } from '@/lib/macros';
 import { formatCalories } from '@/lib/format';
@@ -55,6 +55,7 @@ export const MealItemRow = memo(function MealItemRow({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const language = useLanguageStore((state) => state.language);
   const [open, setOpen] = useState(false);
   const settled = item.confidence >= COUNTED_CONFIDENCE;
   const alone = onPin === undefined && onDetach === undefined;
@@ -95,7 +96,7 @@ export const MealItemRow = memo(function MealItemRow({
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
             <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-              {formatPortion(item.quantity, item.unit, item.grams)}
+              {formatPortion(item.quantity, item.unit, item.grams, language)}
             </Text>
             {!settled && <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{t('logging.mealItemRow.toCheck')}</Text>}
           </View>

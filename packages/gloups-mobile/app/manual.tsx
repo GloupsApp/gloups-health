@@ -8,6 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { formatQuantity, type FavoriteLine } from '@gloups/contracts';
 import { useTranslation } from 'react-i18next';
+import { useLanguageStore } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal } from '@/lib/format';
 import { announceLogged } from '@/lib/logged';
@@ -30,6 +31,7 @@ const LineRow = memo(function LineRow({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const language = useLanguageStore((state) => state.language);
   const rowActions = useMemo(() => [{ name: 'delete', label: t('logging.mealItemRow.remove') }], [t]);
 
   return (
@@ -53,7 +55,7 @@ const LineRow = memo(function LineRow({
       {/* The swipe is for the finger; VoiceOver gets the same removal as a row action. */}
       <View
         accessible
-        accessibilityLabel={`${line.name}, ${formatQuantity(line.quantity, line.unit)}, ${formatCalories(line.kcal)}`}
+        accessibilityLabel={`${line.name}, ${formatQuantity(line.quantity, line.unit, language)}, ${formatCalories(line.kcal)}`}
         accessibilityActions={rowActions}
         onAccessibilityAction={() => onRemove(line, at)}
         style={{ paddingLeft: theme.space.lg, backgroundColor: theme.color.card }}
@@ -70,7 +72,7 @@ const LineRow = memo(function LineRow({
           }}
         >
           <Text numberOfLines={2} style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{line.name}</Text>
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{formatQuantity(line.quantity, line.unit)}</Text>
+          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{formatQuantity(line.quantity, line.unit, language)}</Text>
           <Text style={[theme.text.bodyStrong, { minWidth: 64, textAlign: 'right', color: theme.color.ink }]}>{formatCalories(line.kcal)}</Text>
         </View>
       </View>

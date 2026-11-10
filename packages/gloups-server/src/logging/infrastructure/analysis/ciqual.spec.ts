@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { byCode, describeCandidates, ground, groundItem, search } from './ciqual';
+import { Effect } from 'effect';
+import { byCode, CIQUAL_TOOL, ciqualTool, describeCandidates, ground, groundItem, search } from './ciqual';
 
 describe('ciqual search', () => {
   it('finds a cooked food from plain words, accents or not', () => {
@@ -35,6 +36,43 @@ describe('ciqual search', () => {
     const text = describeCandidates(['patate douce cuite', 'zzzz']);
     expect(text).toContain('code 4102: Patate douce, cuite (63 kcal');
     expect(text).toContain('zzzz: rien de proche dans Ciqual');
+  });
+});
+
+describe('ciqual search in English', () => {
+  it('finds a cooked food from its English name', () => {
+    expect(search('cooked sweet potato', 4, 'en')[0]).toMatchObject({ code: 4102, nameEn: 'Sweet potato, cooked' });
+  });
+
+  it('carries both names of an entry', () => {
+    expect(byCode(9104)).toMatchObject({ name: 'Riz blanc, cuit, non salé', nameEn: 'Rice, cooked, unsalted' });
+  });
+
+  it('reads past the little words of an English name', () => {
+    expect(search('a glass of the whole milk', 4, 'en')[0].nameEn).toBe('Milk, whole, UHT');
+  });
+
+  it('falls back on the French names when no English one is close', () => {
+    expect(search('patate douce cuite', 4, 'en')[0].code).toBe(4102);
+  });
+
+  it('describes candidates in English', () => {
+    const text = describeCandidates(['cooked sweet potato', 'zzzz'], 'en');
+    expect(text).toContain('code 4102: Sweet potato, cooked (63 kcal, 1.69 g protein');
+    expect(text).toContain('per 100 g)');
+    expect(text).toContain('zzzz: nothing close in Ciqual');
+  });
+
+  it('keeps the French tool as it was and asks the English one for English names', () => {
+    expect(ciqualTool('fr')).toBe(CIQUAL_TOOL);
+    expect(CIQUAL_TOOL.description).toContain('en français, avec sa cuisson: "riz blanc cuit"');
+    expect(ciqualTool('en').name).toBe('ciqual');
+    expect(ciqualTool('en').description).toContain('in English, with how it is cooked');
+  });
+
+  it('answers the English tool in English', async () => {
+    const answer = await Effect.runPromise(ciqualTool('en').handler({ names: ['cooked sweet potato'] }));
+    expect(answer).toContain('Sweet potato, cooked');
   });
 });
 

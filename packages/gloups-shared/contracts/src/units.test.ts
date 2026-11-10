@@ -1,4 +1,4 @@
-import { formatPortion, formatQuantity, isCountedUnit, quantityInUnit, quantityStep } from './units';
+import { PICKABLE_UNITS, formatPortion, formatQuantity, isCountedUnit, quantityInUnit, quantityStep, unitLabel, unitName } from './units';
 
 describe('quantityStep', () => {
   it('moves a counted unit one at a time', () => {
@@ -97,5 +97,59 @@ describe('quantityStep by halves', () => {
   it('lands grams on the next round figure either way', () => {
     expect(quantityStep(48, 'g', 1)).toBe(50);
     expect(quantityStep(52, 'g', -1)).toBe(50);
+  });
+});
+
+describe('unitLabel', () => {
+  it('keeps the French code by default, with its plural from two', () => {
+    expect(unitLabel('tranche', 1)).toBe('tranche');
+    expect(unitLabel('tranche', 1.5)).toBe('tranche');
+    expect(unitLabel('tranche', 2)).toBe('tranches');
+    expect(unitLabel('c. à s.', 3, 'fr')).toBe('c. à s.');
+  });
+
+  it('says the unit in English, plural for anything but one', () => {
+    expect(unitLabel('c. à s.', 2, 'en')).toBe('tbsp');
+    expect(unitLabel('c. à c.', 1, 'en')).toBe('tsp');
+    expect(unitLabel('pièce', 1, 'en')).toBe('piece');
+    expect(unitLabel('pièce', 1.5, 'en')).toBe('pieces');
+    expect(unitLabel('part', 2, 'en')).toBe('servings');
+    expect(unitLabel('verre', 2, 'en')).toBe('glasses');
+    expect(unitLabel('carreau', 1, 'en')).toBe('square');
+    expect(unitLabel('poignée', 3, 'en')).toBe('handfuls');
+    expect(unitLabel('boule', 2, 'en')).toBe('scoops');
+  });
+
+  it('names every pickable unit in English and leaves weights alone', () => {
+    for (const unit of PICKABLE_UNITS.filter((code) => code !== 'g' && code !== 'ml')) {
+      expect(unitLabel(unit, 2, 'en')).not.toBe(unit);
+    }
+    expect(unitLabel('g', 180, 'en')).toBe('g');
+    expect(unitLabel('ml', 250, 'en')).toBe('ml');
+    expect(unitLabel('portion', 1, 'en')).toBe('portion');
+  });
+});
+
+describe('formatQuantity and formatPortion, in English', () => {
+  it('writes the number and the unit the English way', () => {
+    expect(formatQuantity(1.5, 'tranche', 'en')).toBe('1.5 slices');
+    expect(formatQuantity(1, 'bol', 'en')).toBe('1 bowl');
+    expect(formatQuantity(2, 'c. à s.', 'en')).toBe('2 tbsp');
+    expect(formatQuantity(180, 'g', 'en')).toBe('180 g');
+  });
+
+  it('puts the weight beside a counted portion', () => {
+    expect(formatPortion(2, 'pièce', 120, 'en')).toBe('2 pieces, 120 g');
+    expect(formatPortion(1, 'assiette', 300, 'en')).toBe('1 plate, 300 g');
+    expect(formatPortion(180, 'g', 180, 'en')).toBe('180 g');
+  });
+});
+
+describe('unitName', () => {
+  it('names the unit alone, the French code untouched', () => {
+    expect(unitName('tranche')).toBe('tranche');
+    expect(unitName('c. à s.', 'fr')).toBe('c. à s.');
+    expect(unitName('tranche', 'en')).toBe('slice');
+    expect(unitName('c. à s.', 'en')).toBe('tbsp');
   });
 });
