@@ -3,7 +3,8 @@ jest.mock('./session', () => ({
   forgetSession: jest.fn(async () => undefined),
 }));
 
-import { apiFetch } from './client';
+import { apiFetch, authHeaders } from './client';
+import { useLanguageStore } from '@/i18n';
 
 const originalFetch = globalThis.fetch;
 
@@ -39,6 +40,23 @@ describe('apiFetch', () => {
   it('reports the status of a refusal', async () => {
     reply(403, '{"code":"quota_exhausted"}');
     await expect(apiFetch('/whatever')).rejects.toThrow('api_error_403');
+  });
+
+  it('tells the server the language the app speaks', async () => {
+    reply(200, '{}');
+    await apiFetch('/whatever', { headers: { 'x-extra': '1' } });
+
+    const [, init] = (globalThis.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
+    expect(init.headers).toMatchObject({ 'accept-language': 'fr', 'x-extra': '1', authorization: 'Bearer token-1' });
+  });
+
+  it('follows a change of language from the next request on', async () => {
+    useLanguageStore.setState({ language: 'en' });
+    try {
+      expect(await authHeaders()).toEqual({ authorization: 'Bearer token-1', 'accept-language': 'en' });
+    } finally {
+      useLanguageStore.setState({ language: 'fr' });
+    }
   });
 
   it('tells a network failure apart from a refusal', async () => {

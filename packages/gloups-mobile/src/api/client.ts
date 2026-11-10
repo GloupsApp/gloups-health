@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { currentLanguage } from '@/i18n';
 import { trackHttp } from '@/telemetry';
 import { forgetSession, readSession } from './session';
 
@@ -61,8 +62,17 @@ export function streamPath(path: string): string {
   return `${BASE_URL}${path}`;
 }
 
+/**
+ * The language the app speaks, so the server answers in it: what the coach
+ * says, the dishes it names, the notes it writes. Read at each request, so a
+ * change in the settings applies to the next one.
+ */
+export function languageHeaders(): Record<string, string> {
+  return { 'accept-language': currentLanguage() };
+}
+
 export async function authHeaders(): Promise<Record<string, string>> {
-  return { authorization: `Bearer ${await ensureSession()}` };
+  return { authorization: `Bearer ${await ensureSession()}`, ...languageHeaders() };
 }
 
 /**
@@ -93,7 +103,7 @@ export async function apiText(path: string, init: RequestInit = {}): Promise<str
     try {
       const response = await fetch(`${BASE_URL}${path}`, {
         ...init,
-        headers: { ...json, ...given, authorization: `Bearer ${accessToken}` },
+        headers: { ...languageHeaders(), ...json, ...given, authorization: `Bearer ${accessToken}` },
       });
       trackHttp(response.status, Date.now() - startedAt);
       return response;
