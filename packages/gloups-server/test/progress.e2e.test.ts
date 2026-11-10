@@ -17,7 +17,13 @@ describe('progress', () => {
   // The day as the API counts it, in the profile's zone: a UTC date is
   // yesterday's from 23:00 to midnight UTC, and the tests failed then.
   const parisDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
-  const dayOffset = (offset: number) => parisDay.format(new Date(Date.now() - offset * 86_400_000));
+  // Days are counted on the calendar, not in 24-hour steps: across a clock
+  // change, late in the evening, two steps landed on the same date.
+  const dayOffset = (offset: number) => {
+    const day = new Date(`${parisDay.format(new Date())}T12:00:00.000Z`);
+    day.setUTCDate(day.getUTCDate() - offset);
+    return day.toISOString().slice(0, 10);
+  };
 
   beforeAll(async () => {
     app = await startTestApi();
