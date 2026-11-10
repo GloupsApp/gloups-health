@@ -74,26 +74,73 @@ export function quantityStep(quantity: number, unit: string, direction: 1 | -1):
     : Math.max(grain, Math.ceil(quantity / grain) * grain - grain);
 }
 
+/** The languages a unit can be shown in. The data keeps the French codes. */
+export type UnitLanguage = 'en' | 'fr';
+
+/**
+ * The codes in English, singular then plural. Spoons are abbreviated as an
+ * English cook writes them; grams and millilitres read the same in both.
+ */
+const ENGLISH: Record<string, [string, string]> = {
+  'c. à s.': ['tbsp', 'tbsp'],
+  'c. à c.': ['tsp', 'tsp'],
+  carreau: ['square', 'squares'],
+  tranche: ['slice', 'slices'],
+  part: ['serving', 'servings'],
+  pièce: ['piece', 'pieces'],
+  bol: ['bowl', 'bowls'],
+  assiette: ['plate', 'plates'],
+  verre: ['glass', 'glasses'],
+  poignée: ['handful', 'handfuls'],
+  boule: ['scoop', 'scoops'],
+  cuillère: ['spoon', 'spoons'],
+};
+
+/**
+ * How a unit code reads for this many of it. French keeps the singular below
+ * two, so 1,5 tranche; English takes the plural for anything but one, so 1.5
+ * slices. An unknown code is shown as it came.
+ */
+export function unitLabel(unit: string, quantity: number, language: UnitLanguage = 'fr'): string {
+  if (language === 'en') {
+    const english = ENGLISH[unit];
+    if (english === undefined) return unit;
+    return quantity === 1 ? english[0] : english[1];
+  }
+  const plural = PLURALS[unit];
+  return plural !== undefined && quantity >= 2 ? plural : unit;
+}
+
+/** The unit on its own, as a picker or a field's suffix names it: "slice", "tranche". */
+export function unitName(unit: string, language: UnitLanguage = 'fr'): string {
+  return unitLabel(unit, 1, language);
+}
+
 /**
  * The portion as it was counted, with its weight beside it when the unit is
  * not already a weight: "2 pièces, 120 g". A person counts in pieces and eats
  * in grams, and only one of the two can be checked against a packet.
  */
-export function formatPortion(quantity: number, unit: string, grams: number | null): string {
-  const said = formatQuantity(quantity, unit);
+export function formatPortion(
+  quantity: number,
+  unit: string,
+  grams: number | null,
+  language: UnitLanguage = 'fr',
+): string {
+  const said = formatQuantity(quantity, unit, language);
   if (grams === null || grams <= 0) return said;
 
   const weighed = `${Math.round(grams)} g`;
   return said === weighed || unit === 'g' || unit === 'ml' ? said : `${said}, ${weighed}`;
 }
 
-export function formatQuantity(quantity: number, unit: string): string {
+export function formatQuantity(quantity: number, unit: string, language: UnitLanguage = 'fr'): string {
   const rounded = Math.round(quantity * 10) / 10;
   const number = Number.isInteger(rounded)
     ? String(rounded)
-    : rounded.toFixed(1).replace('.', ',');
+    : language === 'fr'
+      ? rounded.toFixed(1).replace('.', ',')
+      : rounded.toFixed(1);
 
-  // French keeps the singular below two, so 1,5 tranche and 2 tranches.
-  const plural = PLURALS[unit];
-  return `${number} ${plural !== undefined && rounded >= 2 ? plural : unit}`;
+  return `${number} ${unitLabel(unit, rounded, language)}`;
 }
