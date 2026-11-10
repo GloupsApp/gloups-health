@@ -10,6 +10,7 @@ import {
 } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import {
   AlternativeNotFound,
@@ -149,6 +150,7 @@ export class Meals extends Context.Service<
       userId: UserId,
       mealId: string,
       input: { text: string } | { items: FavoriteLine[] },
+      language: Language,
     ): Effect.Effect<{ meal: Meal; quota: QuotaState }, MealNotFound | NotFood | MealUpstream>;
     /** Drops a food the estimation invented. The meal keeps at least one line. */
     removeItem(
@@ -196,6 +198,7 @@ export class Meals extends Context.Service<
       userId: UserId,
       mealId: string,
       text: string,
+      language: Language,
     ): Effect.Effect<{ meal: Meal; quota: QuotaState }, MealNotFound | MealUpstream>;
   }
 >()('gloups/logging/Meals') {
@@ -407,6 +410,7 @@ export class Meals extends Context.Service<
         userId: UserId,
         mealId: string,
         input: { text: string } | { items: FavoriteLine[] },
+        language: Language,
       ) {
         const meal = yield* load(userId, mealId);
 
@@ -417,7 +421,7 @@ export class Meals extends Context.Service<
         } else {
           const spent = yield* reserved(
             userId,
-            estimator.foods(userId, input.text, meal.eatenAt).pipe(
+            estimator.foods(userId, input.text, meal.eatenAt, language).pipe(
               Effect.filterOrFail(
                 (foods): foods is FavoriteLine[] => foods !== null,
                 () => new NotFood(),
@@ -545,7 +549,12 @@ export class Meals extends Context.Service<
         );
       });
 
-      const correct = Effect.fn('Meals.correct')(function* (userId: UserId, mealId: string, text: string) {
+      const correct = Effect.fn('Meals.correct')(function* (
+        userId: UserId,
+        mealId: string,
+        text: string,
+        language: Language,
+      ) {
         const existing = yield* load(userId, mealId);
 
         // The plate itself, so what the estimate missed can be seen rather than guessed.
@@ -554,7 +563,7 @@ export class Meals extends Context.Service<
 
         const { quota, result } = yield* reserved(
           userId,
-          estimator.correction(existing, text, userId, image),
+          estimator.correction(existing, text, userId, image, language),
         );
         return { meal: yield* records.replaceEstimation(userId, mealId, text, result), quota };
       });

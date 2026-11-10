@@ -1,6 +1,7 @@
 import type { Upstream } from '../../shared/domain/refusals';
 import type { DaySummary, ItemAlternative, Meal, TipAnswer, Goal } from '@gloups/contracts';
 import { Context, Data, type Effect } from 'effect';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 
 /** A refusal from the journal, carried whole. */
@@ -31,6 +32,7 @@ export interface TipBrief {
   readonly meal: MealToTip;
   readonly lines: MealToTip['items'];
   readonly day: DaySummary;
+  readonly language: Language;
 }
 
 /** What tips need from the journal. */

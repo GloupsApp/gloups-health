@@ -36,6 +36,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: EvalCase)
   const asked = agent.run<unknown>({
     system: ESTIMATION_SYSTEM_PROMPT,
     effort: 'low',
+    language: 'fr',
     text: buildEstimationMessage({
       text: testCase.text,
       eatenAtLabel: localMoment(eatenAt, 'Europe/Paris'),

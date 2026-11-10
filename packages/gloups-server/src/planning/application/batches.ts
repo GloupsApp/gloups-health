@@ -2,6 +2,7 @@ import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import { dealBoxes, type Batch, type BatchAnswer, type BatchRecipe, type BatchRequest } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import {
   CURRENT_MS,
@@ -40,6 +41,7 @@ export class Batches extends Context.Service<
     compose(
       userId: UserId,
       request: BatchRequest,
+      language: Language,
       emit: Emit,
     ): Effect.Effect<void, AccountGone | BatchNotWritten | BatchNotFound | QuotaExhausted>;
     /** One dish of a proposal not yet said yes to, replaced by another. */
@@ -47,6 +49,7 @@ export class Batches extends Context.Service<
       userId: UserId,
       id: BatchId,
       index: number,
+      language: Language,
       emit: Emit,
     ): Effect.Effect<void, AccountGone | BatchNotWritten | BatchNotFound | QuotaExhausted | RecipeNotFound>;
     /**
@@ -55,7 +58,7 @@ export class Batches extends Context.Service<
      */
     draft(userId: UserId): Effect.Effect<Batch | null>;
     /** Says yes to a session: its boxes join the week and its shopping the list. */
-    confirm(userId: UserId, id: BatchId): Effect.Effect<Batch, BatchNotFound>;
+    confirm(userId: UserId, id: BatchId, language: Language): Effect.Effect<Batch, BatchNotFound>;
     /** The session being cooked or eaten through: the latest one said yes to, for a week. */
     current(userId: UserId): Effect.Effect<Batch | null>;
     /** Called off: the boxes not yet eaten leave the week, the shopping stays. */
@@ -76,6 +79,7 @@ export class Batches extends Context.Service<
       const write = Effect.fn('Batches.write')(function* (
         userId: UserId,
         request: BatchRequest,
+        language: Language,
         emit: Emit,
         swap?: { readonly id: BatchId; readonly index: number; readonly plan: BatchAnswer },
       ) {
@@ -98,6 +102,7 @@ export class Batches extends Context.Service<
             inBox: request.inBox,
             kitchen: brief.kitchen,
             recentTitles: brief.recentTitles,
+            language,
             swap,
           },
           (recipe) => emit({ type: 'recipe', recipe }),
@@ -128,15 +133,17 @@ export class Batches extends Context.Service<
       const compose = Effect.fn('Batches.compose')(function* (
         userId: UserId,
         request: BatchRequest,
+        language: Language,
         emit: Emit,
       ) {
-        yield* write(userId, request, emit);
+        yield* write(userId, request, language, emit);
       });
 
       const swap = Effect.fn('Batches.swap')(function* (
         userId: UserId,
         id: BatchId,
         index: number,
+        language: Language,
         emit: Emit,
       ) {
         const draft = yield* sessions.findDraft(userId, id);
@@ -153,6 +160,7 @@ export class Batches extends Context.Service<
             people: batch.people,
             inBox: batch.inBox,
           },
+          language,
           emit,
           { id, index, plan: { recipes: batch.recipes, steps: batch.steps, shopping: batch.shopping } },
         );
@@ -168,7 +176,7 @@ export class Batches extends Context.Service<
         return yield* sessions.latestConfirmed(userId, new Date(now - CURRENT_MS));
       });
 
-      const confirm = Effect.fn('Batches.confirm')(function* (userId: UserId, id: BatchId) {
+      const confirm = Effect.fn('Batches.confirm')(function* (userId: UserId, id: BatchId, language: Language) {
         const stocked = yield* pantry.read(userId);
         return yield* plans.withPlanLock(
           userId,
@@ -178,7 +186,7 @@ export class Batches extends Context.Service<
             if (batch.confirmed) return batch;
 
             const { fresh, joining } = sessionShopping(batch, yield* items.waiting(userId), stocked);
-            yield* sessions.placeBoxes(userId, batch);
+            yield* sessions.placeBoxes(userId, batch, language);
             if (fresh.length > 0) yield* sessions.addLines(userId, id, fresh);
             yield* sessions.joinLines(userId, id, joining);
             yield* sessions.confirm(userId, id);

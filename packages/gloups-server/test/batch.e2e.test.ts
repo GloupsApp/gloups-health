@@ -226,7 +226,10 @@ describe('batch cooking', () => {
     expect(plan.shopping.map((line: { name: string }) => line.name)).toEqual(['Filets de poulet', 'Lentilles corail']);
     expect(await Effect.runPromise(db.$count(tables.batchCook, eq(tables.batchCook.userId, userId)))).toBe(1);
 
-    const confirmed = await request(app.url).post(`/batch/${batch.id}/confirm`).set(auth());
+    const confirmed = await request(app.url)
+      .post(`/batch/${batch.id}/confirm`)
+      .set(auth())
+      .set('accept-language', 'fr');
     expect(confirmed.status).toBe(201);
 
     const planned = await Effect.runPromise(

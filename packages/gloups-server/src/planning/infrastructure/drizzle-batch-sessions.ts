@@ -16,6 +16,7 @@ import { batchCook, plannedMeal, shoppingItem } from '../../db/schema';
 import type { UserId } from '../../shared/domain/user-id';
 import { BatchSessions, type NewDraft } from '../application/batch-sessions';
 import { boxContent, type BatchId, type BatchLine } from '../domain/batch';
+import type { Language } from '../../shared/domain/language';
 import { dateColumn } from './drizzle-planned-meals';
 
 const boxesSchema = list(batchBoxSchema);
@@ -134,7 +135,7 @@ export const batchSessionsLayer = Layer.effect(
           Effect.orDie,
         );
 
-    const placeBoxes = (userId: UserId, batch: Batch) =>
+    const placeBoxes = (userId: UserId, batch: Batch, language: Language) =>
       Effect.forEach(
         batch.boxes,
         (box) => {
@@ -143,7 +144,7 @@ export const batchSessionsLayer = Layer.effect(
             date: dateColumn(box.date),
             mealType: box.mealType,
           };
-          const values = boxContent(batch, box);
+          const values = boxContent(batch, box, language);
           return db
             .insert(plannedMeal)
             .values({ ...key, ...values })

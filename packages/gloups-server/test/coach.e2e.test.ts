@@ -96,7 +96,9 @@ describe('coach', () => {
   });
 
   const auth = () => ({ Authorization: `Bearer ${accessToken}` });
-  const ask = (text: string) => request(app.url).post('/coach/messages').set(auth()).send({ text });
+  // The suite reads the coach's own words in French, the language of its stubs.
+  const ask = (text: string) =>
+    request(app.url).post('/coach/messages').set({ ...auth(), 'accept-language': 'fr' }).send({ text });
 
   it('answers a plain question, in pieces, then whole', async () => {
     claude.reply = "Il te reste 950 kcal, c'est confortable.";
@@ -328,7 +330,8 @@ describe('coach', () => {
   describe('acting on the journal', () => {
     let theirs: { Authorization: string };
     let theirId: string;
-    const theirAsk = (text: string) => request(app.url).post('/coach/messages').set(theirs).send({ text });
+    const theirAsk = (text: string) =>
+      request(app.url).post('/coach/messages').set({ ...theirs, 'accept-language': 'fr' }).send({ text });
 
     beforeAll(async () => {
       const fresh = await signInAs(app.url, 'test-coach-journal');

@@ -3,6 +3,7 @@ import { Effect, Redacted, Schema } from 'effect';
 import { defineAgentTool, type AgentRequest } from './agent';
 import { AiUnavailable } from '../shared/domain/refusals';
 import { AiProviderError } from './errors';
+import { languageInstruction } from './language-instruction';
 import { makeOpenCodeAgent } from './opencode-agent';
 
 type Delta = Record<string, unknown>;
@@ -57,7 +58,7 @@ const agent = makeOpenCodeAgent({
   concurrency: 4,
 });
 
-const request: AgentRequest = { system: 'Estime.', text: 'un œuf', schema: {}, effort: 'low' };
+const request: AgentRequest = { system: 'Estime.', text: 'un œuf', schema: {}, effort: 'low', language: 'fr' };
 
 function reset(...next: string[][]) {
   replies = next;
@@ -135,7 +136,7 @@ describe('makeOpenCodeAgent', () => {
     });
     const result = await Effect.runPromise(
       agent.converse(
-        { system: 'Coach', text: 'Que manger ?', tools: [lookup], maxTurns: 6, effort: 'low' },
+        { system: 'Coach', text: 'Que manger ?', tools: [lookup], maxTurns: 6, effort: 'low', language: 'fr' },
         (event) => Effect.sync(() => void events.push(event)),
       ),
     );
@@ -154,7 +155,7 @@ describe('makeOpenCodeAgent', () => {
     });
     const result = await Effect.runPromise(
       agent.converse(
-        { system: 'Coach', text: 'Que manger ?', tools: [lookup], maxTurns: 2, effort: 'low' },
+        { system: 'Coach', text: 'Que manger ?', tools: [lookup], maxTurns: 2, effort: 'low', language: 'fr' },
         () => Effect.void,
       ),
     );
@@ -179,7 +180,7 @@ describe('makeOpenCodeAgent', () => {
     });
     const result = await Effect.runPromise(
       narrow.converse(
-        { system: 'Coach', text: 'Note ça', tools: [lookup], maxTurns: 3, effort: 'low' },
+        { system: 'Coach', text: 'Note ça', tools: [lookup], maxTurns: 3, effort: 'low', language: 'fr' },
         () => Effect.void,
       ),
     );
@@ -219,6 +220,39 @@ describe('makeOpenCodeAgent', () => {
 
     expect(calls).toHaveLength(3);
     expect(calls[2]?.body.tool_choice).toBe('none');
+  });
+
+  const systemOf = (call: (typeof calls)[number] | undefined) =>
+    (call?.body.messages as { role: string; content: string }[] | undefined)?.find(
+      (message) => message.role === 'system',
+    )?.content;
+
+  it('keeps the French system prompt byte for byte', async () => {
+    reset(answer('{"a":1}'));
+    await Effect.runPromise(agent.run({ ...request, schema: { type: 'object' } }));
+
+    expect(systemOf(calls[0])).toBe(
+      'Estime.\n\nRéponds uniquement avec un objet JSON conforme à ce schéma, sans bloc de code:\n{"type":"object"}',
+    );
+  });
+
+  it('asks for English at the very end, after the prompt and its schema', async () => {
+    reset(answer('{"a":1}'), answer('{"a":1}'));
+    await Effect.runPromise(agent.run({ ...request, schema: { type: 'object' } }));
+    await Effect.runPromise(agent.run({ ...request, schema: { type: 'object' }, language: 'en' }));
+
+    const french = systemOf(calls[0]) ?? '';
+    expect(systemOf(calls[1])).toBe(`${french}${languageInstruction('en')}`);
+  });
+
+  it('asks a conversation for English after its own prompt, and leaves French alone', async () => {
+    reset(answer('Voilà'), answer('Here'));
+    const conversation = { system: 'Coach', text: 'Que manger ?', tools: [], maxTurns: 1, effort: 'low' as const };
+    await Effect.runPromise(agent.converse({ ...conversation, language: 'fr' }, () => Effect.void));
+    await Effect.runPromise(agent.converse({ ...conversation, language: 'en' }, () => Effect.void));
+
+    expect(systemOf(calls[0])).toBe('Coach');
+    expect(systemOf(calls[1])).toBe(`Coach${languageInstruction('en')}`);
   });
 
   it('turns a refusal into a provider error', async () => {

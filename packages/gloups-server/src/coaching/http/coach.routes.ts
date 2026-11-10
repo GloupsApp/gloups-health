@@ -6,6 +6,7 @@ import { GloupsApi } from '../../http/api';
 import { BadRequest, type Forbidden, NotFound, type Unauthorized, type Unavailable } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import { refuseUpstream } from '../../http/upstream';
+import { RequestLanguage } from '../../shared/domain/language';
 import { Coach } from '../application/coach';
 import type { PlateNotFound } from '../application/coach';
 import type { CoachUpstream } from '../application/coach-ports';
@@ -58,36 +59,42 @@ export const coachRoutes = HttpApiBuilder.group(
         /** Notes the plate an answer portioned out, through the same analysis as a typed meal. */
         .handle('plate', ({ params }) =>
           CurrentUser.use((userId) =>
-            coach.notePlate(userId, params.id).pipe(
-              Effect.map((meal) => ({ meal })),
-              Effect.catch(refuseCoach),
+            RequestLanguage.use((language) =>
+              coach.notePlate(userId, params.id, language).pipe(
+                Effect.map((meal) => ({ meal })),
+                Effect.catch(refuseCoach),
+              ),
             ),
           ),
         )
         /** Server-sent events: the answer is read as it is written. */
         .handle('ask', ({ payload }) =>
           CurrentUser.use((userId) =>
-            eventStream(
-              (send) =>
-                Effect.gen(function* () {
-                  const reply = yield* coach
-                    .ask(userId, payload.text, (value) => {
-                      if (value === null) return send(event('reset', {}));
-                      if (typeof value === 'string') return send(event('delta', { text: value }));
-                      return send(event('status', value));
-                    })
-                    .pipe(Effect.catch(refuseCoach));
-                  yield* send(event('done', reply));
-                }),
-              { preflight: 'forward' },
+            RequestLanguage.use((language) =>
+              eventStream(
+                (send) =>
+                  Effect.gen(function* () {
+                    const reply = yield* coach
+                      .ask(userId, payload.text, language, (value) => {
+                        if (value === null) return send(event('reset', {}));
+                        if (typeof value === 'string') return send(event('delta', { text: value }));
+                        return send(event('status', value));
+                      })
+                      .pipe(Effect.catch(refuseCoach));
+                    yield* send(event('done', reply));
+                  }),
+                { preflight: 'forward' },
+              ),
             ),
           ),
         )
         .handle('tips', ({ params }) =>
           CurrentUser.use((userId) =>
-            tips.suggest(userId, params.id).pipe(
-              Effect.map((list) => ({ tips: list })),
-              Effect.mapError(() => new NotFound({ message: 'meal_not_found' })),
+            RequestLanguage.use((language) =>
+              tips.suggest(userId, params.id, language).pipe(
+                Effect.map((list) => ({ tips: list })),
+                Effect.mapError(() => new NotFound({ message: 'meal_not_found' })),
+              ),
             ),
           ),
         )

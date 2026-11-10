@@ -1,5 +1,6 @@
 import { modelSchema } from '@gloups/contracts';
 import { Context, Effect, Schema } from 'effect';
+import type { Language } from '../shared/domain/language';
 import type { AgentError } from './errors';
 
 export type EffortLevel = 'low' | 'medium' | 'high';
@@ -18,6 +19,8 @@ export interface AgentRequest {
   effort: EffortLevel;
   /** Who it is for and what it is for, so the call can be priced afterwards. */
   spend?: Spend;
+  /** What the person reads. The prompts are French; another language is asked for at their end. */
+  language: Language;
 }
 
 export interface AgentConversation {
@@ -27,6 +30,7 @@ export interface AgentConversation {
   maxTurns: number;
   effort: EffortLevel;
   spend?: Spend;
+  language: Language;
 }
 
 export type AgentConversationEvent = string | null | { tool: string };

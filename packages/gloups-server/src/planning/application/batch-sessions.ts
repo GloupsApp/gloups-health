@@ -1,5 +1,6 @@
 import type { Batch, BatchAnswer, BatchRequest, BatchSlot } from '@gloups/contracts';
 import { Context, type Effect } from 'effect';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { BatchId, BatchLine } from '../domain/batch';
 
@@ -34,7 +35,8 @@ export class BatchSessions extends Context.Service<
     /** The same hold without reading the plan, so a session it cannot read can still go. */
     hold(userId: UserId, id: BatchId): Effect.Effect<boolean>;
     /** Every box takes its slot in the week, replacing whatever was planned there. */
-    placeBoxes(userId: UserId, batch: Batch): Effect.Effect<void>;
+    /** The boxes' lids are written in the person's language. */
+    placeBoxes(userId: UserId, batch: Batch, language: Language): Effect.Effect<void>;
     addLines(userId: UserId, id: BatchId, lines: readonly BatchLine[]): Effect.Effect<void>;
     joinLines(userId: UserId, id: BatchId, lines: readonly BatchLine[]): Effect.Effect<void>;
     /** Marks the session confirmed: the other proposals are answered by it. */

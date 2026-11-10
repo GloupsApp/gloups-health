@@ -1,5 +1,6 @@
 import { dayKey, type Meal, type MealTip, type TipAction } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer, Schema } from 'effect';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import { InvalidTipAction, tipsWorthShowing } from '../domain/tips';
 import { TipJournal, TipWriter, type TipUpstream } from './tip-ports';
@@ -13,7 +14,7 @@ export class Tips extends Context.Service<
   Tips,
   {
     /** What could make a meal just logged lighter, when anything is worth saying. */
-    suggest(userId: UserId, mealId: string): Effect.Effect<MealTip[], TipMealNotFound>;
+    suggest(userId: UserId, mealId: string, language: Language): Effect.Effect<MealTip[], TipMealNotFound>;
     /** A proposal taken is a choice, not a correction: the estimate learns nothing from it. */
     apply(
       userId: UserId,
@@ -28,7 +29,7 @@ export class Tips extends Context.Service<
       const journal = yield* TipJournal;
       const writer = yield* TipWriter;
 
-      const suggest = Effect.fn('Tips.suggest')(function* (userId: UserId, mealId: string) {
+      const suggest = Effect.fn('Tips.suggest')(function* (userId: UserId, mealId: string, language: Language) {
         const now = new Date(yield* Clock.currentTimeMillis);
         const meal = yield* journal.meal(userId, mealId);
         if (meal === undefined) return yield* new TipMealNotFound();
@@ -39,7 +40,7 @@ export class Tips extends Context.Service<
         if (meal.status !== 'analyzed' || lines.length === 0) return [];
 
         const day = yield* journal.day(userId, dayKey(meal.eatenAt, meal.timeZone ?? 'Europe/Paris'), now);
-        const proposed = yield* writer.write({ userId, meal, lines, day });
+        const proposed = yield* writer.write({ userId, meal, lines, day, language });
         return tipsWorthShowing(proposed, lines, meal.items.length);
       });
 

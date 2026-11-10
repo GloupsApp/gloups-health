@@ -2,6 +2,7 @@ import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import type { PlannedMeal, WeekMeal, WeekRequest } from '@gloups/contracts';
 import { Clock, Context, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
+import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import { WeekFull, WeekNotWritten } from '../domain/errors';
 import { PlannedMealId, slotContent } from '../domain/planned-meal';
@@ -29,6 +30,7 @@ export class WeekPlans extends Context.Service<
     plan(
       userId: UserId,
       request: WeekRequest,
+      language: Language,
       emit: (event: WeekEvent) => Effect.Effect<void>,
     ): Effect.Effect<void, AccountGone | QuotaExhausted | WeekFull | WeekNotWritten>;
   }
@@ -45,6 +47,7 @@ export class WeekPlans extends Context.Service<
       const plan = Effect.fn('WeekPlans.plan')(function* (
         userId: UserId,
         request: WeekRequest,
+        language: Language,
         emit: (event: WeekEvent) => Effect.Effect<void>,
       ) {
         const now = new Date(yield* Clock.currentTimeMillis);
@@ -120,7 +123,7 @@ export class WeekPlans extends Context.Service<
         });
 
         const meals = yield* writer.write(
-          { userId, slots, kitchen: brief.kitchen, recentTitles: brief.recentTitles },
+          { userId, slots, kitchen: brief.kitchen, recentTitles: brief.recentTitles, language },
           save,
         );
 

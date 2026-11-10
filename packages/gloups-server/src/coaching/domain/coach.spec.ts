@@ -31,15 +31,18 @@ describe('threadWindow', () => {
 
 describe('replyOf', () => {
   it('keeps an answer', () => {
-    expect(replyOf('Voilà', [meal])).toBe('Voilà');
+    expect(replyOf('Voilà', [meal], 'fr')).toBe('Voilà');
+    expect(replyOf('Here', [meal], 'en')).toBe('Here');
   });
 
   it('says what was done when the rounds ran out', () => {
-    expect(replyOf('', [meal])).toBe('Riz noté, 300 kcal.');
+    expect(replyOf('', [meal], 'fr')).toBe('Riz noté, 300 kcal.');
+    expect(replyOf('', [meal], 'en')).toBe('Riz logged, 300 cal.');
   });
 
   it('owns up when nothing was done', () => {
-    expect(replyOf('', [])).toBe("Je n'ai pas réussi à aller au bout, reformule ?");
+    expect(replyOf('', [], 'fr')).toBe("Je n'ai pas réussi à aller au bout, reformule ?");
+    expect(replyOf('', [], 'en')).toBe("I couldn't get to the end of that. Could you rephrase?");
   });
 });
 

@@ -74,7 +74,7 @@ export const tipJournalLayer = Layer.effect(
 export const tipWriterLayer = Layer.unwrap(
   Effect.gen(function* () {
     const agent = yield* Agent;
-    const write = ({ userId, meal, lines, day }: TipBrief) =>
+    const write = ({ userId, meal, lines, day, language }: TipBrief) =>
       agent
         .run<unknown>({
           system: TIPS_SYSTEM_PROMPT,
@@ -101,6 +101,7 @@ export const tipWriterLayer = Layer.unwrap(
           }),
           schema: tipsJsonSchema(),
           spend: { userId, purpose: 'tips' },
+          language,
         })
         .pipe(
           Effect.map((answer) => {

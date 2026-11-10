@@ -6,6 +6,7 @@ import { Quota } from '../../account/application/quota';
 import { asUpstream, type Upstream } from '../../shared/domain/refusals';
 import { Analysis } from '../../logging/application/analysis';
 import { ProgressReports } from '../../progress/application/progress-reports';
+import type { Language } from '../../shared/domain/language';
 import { UserId } from '../../shared/domain/user-id';
 import { Days } from '../../logging/application/days';
 import {
@@ -91,7 +92,12 @@ class CoachMindAdapter {
     private readonly threads: CoachThreads['Service'],
   ) {}
 
-  converse(userId: UserId, question: string, emit: (event: CoachEvent) => Effect.Effect<void>) {
+  converse(
+    userId: UserId,
+    question: string,
+    language: Language,
+    emit: (event: CoachEvent) => Effect.Effect<void>,
+  ) {
     return Effect.gen({ self: this }, function* () {
       const profile = yield* this.db.query.profile.findFirst({ where: { userId } });
       const timeZone = profile?.timeZone ?? DEFAULT_ZONE;
@@ -136,6 +142,7 @@ class CoachMindAdapter {
           maxTurns: MAX_TOOL_ROUNDS,
           effort: 'low',
           spend: { userId, purpose: 'coach' },
+          language,
           tools: [
             defineAgentTool({
               name: 'log_meal',
@@ -164,6 +171,7 @@ class CoachMindAdapter {
                         text: input.description,
                         eatenAt: eatenAt(now, timeZone, input.daysAgo ?? 0, input.time),
                         source: 'text',
+                        language,
                       }),
                     ),
                     Effect.map(({ meal }) => {
@@ -197,7 +205,7 @@ class CoachMindAdapter {
                 Effect.gen({ self: this }, function* () {
                   const id = yield* target(input.mealId);
                   if (id === null) return 'Aucun repas à corriger.';
-                  const { meal } = yield* this.meals.correct(userId, id, input.correction);
+                  const { meal } = yield* this.meals.correct(userId, id, input.correction, language);
                   touched.push({
                     id: meal.id,
                     title: meal.title,
@@ -352,7 +360,7 @@ class CoachMindAdapter {
         emit,
       );
 
-      const reply = replyOf(answer.text, touched);
+      const reply = replyOf(answer.text, touched, language);
       return { text: reply, meals: touched, lever: chosen, plate } satisfies CoachTurn;
     });
   }
@@ -460,13 +468,19 @@ export const coachMindLayer = Layer.effect(
     const adapter = new CoachMindAdapter(db, agent, analysis, progress, days, meals, threads);
 
     return CoachMind.of({
-      converse: (userId, question, emit) =>
-        adapter.converse(userId, question, emit).pipe(Effect.mapError(upstream)),
-      logPlate: (userId, plate) =>
+      converse: (userId, question, language, emit) =>
+        adapter.converse(userId, question, language, emit).pipe(Effect.mapError(upstream)),
+      logPlate: (userId, plate, language) =>
         DateTime.nowAsDate
           .pipe(
             Effect.flatMap((now) =>
-              analysis.analyseText({ userId, text: plateDescription(plate), eatenAt: now, source: 'text' }),
+              analysis.analyseText({
+                userId,
+                text: plateDescription(plate),
+                eatenAt: now,
+                source: 'text',
+                language,
+              }),
             ),
             Effect.map(({ meal }) => ({
               id: meal.id,

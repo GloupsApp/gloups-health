@@ -170,7 +170,7 @@ beforeEach(() => {
 
 describe('Batches.compose', () => {
   it('opens the stream, hands over each dish, then the whole session', async () => {
-    await run((batches) => batches.compose(user, request, emit));
+    await run((batches) => batches.compose(user, request, 'fr', emit));
 
     expect(events.map(({ type }) => type)).toEqual(['started', 'recipe', 'done']);
     expect(calls).toEqual(['replaceDrafts']);
@@ -178,7 +178,7 @@ describe('Batches.compose', () => {
 
   it('gives the question back when nothing can be cooked', async () => {
     written = null;
-    const error = await run((batches) => Effect.flip(batches.compose(user, request, emit)));
+    const error = await run((batches) => Effect.flip(batches.compose(user, request, 'fr', emit)));
 
     expect(error).toBeInstanceOf(BatchNotWritten);
     expect(released).toBe(1);
@@ -188,7 +188,7 @@ describe('Batches.compose', () => {
   it('gives nothing back to someone without a limit', async () => {
     written = null;
     limit = null;
-    await run((batches) => Effect.flip(batches.compose(user, request, emit)));
+    await run((batches) => Effect.flip(batches.compose(user, request, 'fr', emit)));
 
     expect(released).toBe(0);
   });
@@ -196,7 +196,7 @@ describe('Batches.compose', () => {
 
 describe('Batches.swap', () => {
   it('writes one dish into the proposal already there', async () => {
-    await run((batches) => batches.swap(user, id, 0, emit));
+    await run((batches) => batches.swap(user, id, 0, 'fr', emit));
 
     expect(briefs[0]?.swap?.index).toBe(0);
     expect(calls).toEqual(['updateDraft']);
@@ -204,14 +204,14 @@ describe('Batches.swap', () => {
 
   it('refuses a proposal it cannot find, before asking the model', async () => {
     stored = undefined;
-    const error = await run((batches) => Effect.flip(batches.swap(user, id, 0, emit)));
+    const error = await run((batches) => Effect.flip(batches.swap(user, id, 0, 'fr', emit)));
 
     expect(error).toBeInstanceOf(BatchNotFound);
     expect(briefs).toHaveLength(0);
   });
 
   it('refuses a dish past the end, before asking the model', async () => {
-    const error = await run((batches) => Effect.flip(batches.swap(user, id, 5, emit)));
+    const error = await run((batches) => Effect.flip(batches.swap(user, id, 5, 'fr', emit)));
 
     expect(error).toBeInstanceOf(RecipeNotFound);
     expect(briefs).toHaveLength(0);
@@ -219,7 +219,7 @@ describe('Batches.swap', () => {
 
   it('refuses a proposal said yes to while the model was writing', async () => {
     updated = undefined;
-    const error = await run((batches) => Effect.flip(batches.swap(user, id, 0, emit)));
+    const error = await run((batches) => Effect.flip(batches.swap(user, id, 0, 'fr', emit)));
 
     expect(error).toBeInstanceOf(BatchNotFound);
   });
@@ -227,7 +227,7 @@ describe('Batches.swap', () => {
 
 describe('Batches.confirm', () => {
   it('places the boxes, fills the list, then says yes', async () => {
-    const batch = await run((batches) => batches.confirm(user, id));
+    const batch = await run((batches) => batches.confirm(user, id, 'fr'));
 
     expect(batch.confirmed).toBe(true);
     expect(calls).toEqual(['placeBoxes', 'confirm']);
@@ -236,7 +236,7 @@ describe('Batches.confirm', () => {
 
   it('changes nothing the second time', async () => {
     stored = { ...session, confirmed: true };
-    const batch = await run((batches) => batches.confirm(user, id));
+    const batch = await run((batches) => batches.confirm(user, id, 'fr'));
 
     expect(batch.confirmed).toBe(true);
     expect(calls).toEqual([]);
@@ -245,7 +245,7 @@ describe('Batches.confirm', () => {
 
   it('refuses a session it cannot find', async () => {
     stored = undefined;
-    const error = await run((batches) => Effect.flip(batches.confirm(user, id)));
+    const error = await run((batches) => Effect.flip(batches.confirm(user, id, 'fr')));
 
     expect(error).toBeInstanceOf(BatchNotFound);
   });

@@ -7,6 +7,7 @@ jest.mock('@/api/client', () => ({
   streamPath: (path: string) => `https://api.test${path}`,
   authHeaders: jest.fn(async () => ({ authorization: 'Bearer token' })),
   ensureSession: jest.fn(async () => 'token'),
+  languageHeaders: () => ({ 'accept-language': 'fr' }),
   sessionRefused: jest.fn(async () => new Error('signed_out')),
 }));
 jest.mock('@/api/sse', () => ({ streamSse: jest.fn() }));
@@ -216,6 +217,19 @@ describe('photo analysis', () => {
     expect(useAnalysisStore.getState().phase).toBe('done');
     const [first, second] = mockedStream.mock.calls.map(([options]) => options.body as { requestId: string; image: string });
     expect(second).toMatchObject({ requestId: first.requestId, image: 'aGVsbG8=' });
+  });
+
+  it('sends the photo with the language the app speaks', async () => {
+    mockedStream.mockImplementationOnce(async ({ onMessage }) => {
+      onMessage({ event: 'done', data: JSON.stringify({ meal, quota: { remaining: 2, limit: 3 } }) });
+    });
+
+    await useAnalysisStore.getState().analysePhoto('aGVsbG8=');
+
+    expect(mockedStream.mock.calls.at(-1)?.[0].headers).toEqual({
+      authorization: 'Bearer token',
+      'accept-language': 'fr',
+    });
   });
 
   it('queues a photo whose stream broke off under the name it was sent with', async () => {
