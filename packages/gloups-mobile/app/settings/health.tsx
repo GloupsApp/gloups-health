@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { t as translate } from '@/i18n';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 import { getHealthBridge } from '@/health/bridge';
@@ -19,16 +21,20 @@ import {
 import { apiFetch } from '@/api/client';
 import { useDayStore, todayKey } from '@/store/day';
 
-const STORE_NAME = Platform.OS === 'android' ? 'Health Connect' : 'Apple Santé';
+const STORE_KEY = Platform.OS === 'android' ? 'android' : 'iosFull';
+
+/** "Apple Santé" or "Health Connect", in the app's current language. */
+const storeName = () => translate(`account.healthStore.${STORE_KEY}`);
 
 const READ_ROWS = [
-  { key: 'activity', label: 'Calories dépensées', path: 'M13 3 5 14h6l-1 7 8-11h-6z' },
-  { key: 'weight', label: 'Poids', path: 'M5 19h14M6.5 19V9.5h11V19M9.5 13h5' },
-  { key: 'steps', label: 'Pas et séances', path: 'M8 20c-1.5-2 0-4 0-6a3 3 0 1 1 6 0c0 2 1.5 4 0 6z' },
-] as const satisfies readonly { key: keyof HealthPreferences; label: string; path: string }[];
+  { key: 'activity', path: 'M13 3 5 14h6l-1 7 8-11h-6z' },
+  { key: 'weight', path: 'M5 19h14M6.5 19V9.5h11V19M9.5 13h5' },
+  { key: 'steps', path: 'M8 20c-1.5-2 0-4 0-6a3 3 0 1 1 6 0c0 2 1.5 4 0 6z' },
+] as const satisfies readonly { key: keyof HealthPreferences; path: string }[];
 
 export default function HealthSettingsScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [outcome, setOutcome] = useState<SyncOutcome | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,10 +109,10 @@ export default function HealthSettingsScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.xs, paddingBottom: insets.bottom + 24, gap: theme.space.xl }}>
         <View style={{ gap: theme.space.xs, paddingHorizontal: theme.space.xs }}>
           <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-            Santé compte pour toi
+            {t('account.health.title')}
           </Text>
           <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-            Bouger plus que d&apos;habitude fait monter ton objectif du jour.
+            {t('account.health.intro')}
           </Text>
         </View>
 
@@ -116,9 +122,9 @@ export default function HealthSettingsScreen() {
               <Icon name="heart" size={18} fill={theme.color.danger} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{STORE_NAME}</Text>
+              <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{storeName()}</Text>
               <Text accessibilityLiveRegion="polite" style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {busy ? 'Lecture en cours...' : describe(outcome)}
+                {busy ? t('account.health.reading') : describe(outcome)}
               </Text>
             </View>
             {connected && <Icon name="check" size={18} weight="bold" color={theme.color.positiveText} />}
@@ -128,7 +134,7 @@ export default function HealthSettingsScreen() {
               onPress={() => void runSync(!linked)}
               disabled={busy || (!available && outcome !== null)}
               dim={!busy}
-              accessibilityLabel={linked ? 'Synchroniser maintenant' : 'Connecter'}
+              accessibilityLabel={linked ? t('account.health.syncNow') : t('account.health.connect')}
               accessibilityState={{ disabled: busy || (!available && outcome !== null), busy }}
               style={{
                 minHeight: 48,
@@ -141,7 +147,7 @@ export default function HealthSettingsScreen() {
               }}
             >
               <Text style={[theme.text.body, { flex: 1, color: theme.color.accentText }]}>
-                {linked ? 'Synchroniser maintenant' : 'Connecter'}
+                {linked ? t('account.health.syncNow') : t('account.health.connect')}
               </Text>
               {busy && <ActivityIndicator color={theme.color.accent} />}
             </Tap>
@@ -149,7 +155,7 @@ export default function HealthSettingsScreen() {
         </View>
 
         <View style={{ gap: 6 }}>
-          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Gloups lit</Eyebrow>
+          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('account.health.reads')}</Eyebrow>
           <View style={group}>
             {READ_ROWS.map((row, index) => (
               <View key={row.key} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: theme.space.lg }}>
@@ -173,13 +179,13 @@ export default function HealthSettingsScreen() {
                   }}
                 >
                   <Text style={[theme.text.body, { flex: 1, color: switchable ? theme.color.ink : theme.color.inkTertiary }]}>
-                    {row.label}
+                    {t(`account.health.rows.${row.key}`)}
                   </Text>
                   <Switch
                     value={switchable && preferences[row.key]}
                     disabled={!switchable}
                     onValueChange={() => void toggle(row.key)}
-                    accessibilityLabel={row.label}
+                    accessibilityLabel={t(`account.health.rows.${row.key}`)}
                     trackColor={{ true: theme.color.primaryFill, false: theme.color.line }}
                   />
                 </View>
@@ -187,7 +193,7 @@ export default function HealthSettingsScreen() {
             ))}
           </View>
           <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-            {`Garmin, Fitbit, Withings, Oura et Polar écrivent déjà dans ${STORE_NAME}. Rien de plus à connecter.`}
+            {t('account.health.sources', { store: storeName() })}
           </Text>
         </View>
       </ScrollView>
@@ -196,18 +202,20 @@ export default function HealthSettingsScreen() {
 }
 
 function describe(outcome: SyncOutcome | null): string {
-  if (outcome === null) return 'Pas encore connecté';
+  if (outcome === null) return translate('account.health.status.notConnected');
 
   switch (outcome.status) {
     case 'synced':
       return outcome.daysWritten === 0
-        ? 'À jour, rien de nouveau'
-        : `${outcome.daysWritten} ${outcome.daysWritten === 1 ? 'journée reprise' : 'journées reprises'}`;
+        ? translate('account.health.status.upToDate')
+        : outcome.daysWritten === 1
+          ? translate('account.health.status.daysOne', { count: outcome.daysWritten })
+          : translate('account.health.status.daysOther', { count: outcome.daysWritten });
     case 'denied':
-      return `Accès refusé, à rouvrir dans ${STORE_NAME}`;
+      return translate('account.health.status.denied', { store: storeName() });
     case 'unavailable':
-      return `${STORE_NAME} n'est pas disponible sur cet appareil`;
+      return translate('account.health.status.unavailable', { store: storeName() });
     default:
-      return 'La dernière lecture a échoué';
+      return translate('account.health.status.failed');
   }
 }

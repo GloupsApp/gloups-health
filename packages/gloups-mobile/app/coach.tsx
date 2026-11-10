@@ -18,6 +18,8 @@ import { useSheetTop } from '@/lib/sheet';
 import { router, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { useShallow } from 'zustand/react/shallow';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/components/Button';
 import { DishArt } from '@/components/DishArt';
@@ -30,8 +32,8 @@ import { useDayStore, todayKey } from '@/store/day';
 import { useProgressStore } from '@/store/progress';
 import { CoachCompass } from '@/components/CoachCompass';
 import { formatKcal, formatTime } from '@/lib/format';
+import { dateFormat } from '@/i18n/format';
 
-const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
 /** A pause this long in the thread gets its time written above the next message. */
 const STAMP_GAP_MS = 60 * 60_000;
 const BUBBLE_RADIUS = 20;
@@ -40,6 +42,7 @@ const NO_CHIPS: Suggestion[] = [];
 /** A meal the coach touched, opened from the thread, and an addition taken back where it was made. */
 function MealCard({ meal, onUndo }: { meal: CoachMeal; onUndo: (mealId: string) => void }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const gone = meal.undone === true || meal.action === 'removed';
 
   return (
@@ -59,7 +62,7 @@ function MealCard({ meal, onUndo }: { meal: CoachMeal; onUndo: (mealId: string) 
         disabled={gone}
         dim={false}
         onPress={() => router.push({ pathname: '/meal/[id]', params: { id: meal.id } })}
-        accessibilityLabel={`Voir ${meal.title}`}
+        accessibilityLabel={t('planning.coach.meal.viewA11y', { title: meal.title })}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}
       >
         <View style={{ width: 24, height: 24, borderRadius: 999, backgroundColor: gone ? theme.color.track : theme.color.positive, alignItems: 'center', justifyContent: 'center' }}>
@@ -67,7 +70,7 @@ function MealCard({ meal, onUndo }: { meal: CoachMeal; onUndo: (mealId: string) 
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[theme.text.label, { ...theme.font.bodyHeavy, color: gone ? theme.color.inkSecondary : theme.color.ink }]}>
-            {gone ? `${meal.title} retiré` : `${meal.title} ${meal.action === 'fixed' ? 'corrigé' : 'ajouté'}`}
+            {t(gone ? 'planning.coach.meal.removed' : meal.action === 'fixed' ? 'planning.coach.meal.fixed' : 'planning.coach.meal.added', { title: meal.title })}
           </Text>
           {!gone && <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{`${meal.totalKcal}\u00a0cal`}</Text>}
         </View>
@@ -75,10 +78,10 @@ function MealCard({ meal, onUndo }: { meal: CoachMeal; onUndo: (mealId: string) 
       {meal.action === 'logged' && !gone && (
         <Tap
           onPress={() => onUndo(meal.id)}
-          accessibilityLabel={`Retirer ${meal.title} du journal`}
+          accessibilityLabel={t('planning.coach.meal.undoA11y', { title: meal.title })}
           style={{ minHeight: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text style={[theme.text.label, { color: theme.color.accentText }]}>Annuler</Text>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('planning.coach.meal.undo')}</Text>
         </Tap>
       )}
     </View>
@@ -88,6 +91,7 @@ function MealCard({ meal, onUndo }: { meal: CoachMeal; onUndo: (mealId: string) 
 /** The portions an answer gives, read as a list rather than a sentence, and noted in one tap. */
 function PlateCard({ plate, noted, onNote }: { plate: CoachPlate; noted: boolean; onNote: () => void }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [pending, setPending] = useState(false);
   const separator = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.line } as const;
 
@@ -95,13 +99,13 @@ function PlateCard({ plate, noted, onNote }: { plate: CoachPlate; noted: boolean
     <View style={{ backgroundColor: theme.color.card, borderRadius: BUBBLE_RADIUS, overflow: 'hidden' }}>
       <View
         accessible
-        accessibilityLabel={`${plate.title}, ${formatKcal(plate.totalKcal)} calories, ${plate.proteinG} grammes de protéines`}
+        accessibilityLabel={t('planning.coach.plate.a11y', { title: plate.title, kcal: formatKcal(plate.totalKcal), protein: plate.proteinG })}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}
       >
         <DishArt title={plate.title} size={48} radius={12} />
         <View style={{ flex: 1 }}>
           <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{plate.title}</Text>
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{`${formatKcal(plate.totalKcal)}\u00a0cal · ${plate.proteinG}\u00a0g prot.`}</Text>
+          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('planning.coach.plate.figures', { kcal: formatKcal(plate.totalKcal), protein: plate.proteinG })}</Text>
         </View>
       </View>
       {plate.items.map((item, index) => (
@@ -128,7 +132,7 @@ function PlateCard({ plate, noted, onNote }: { plate: CoachPlate; noted: boolean
           style={[separator, { minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }]}
         >
           <Text style={[theme.text.label, { flex: 1, ...theme.font.bodyHeavy, color: theme.color.accentText }]}>
-            Noter dans le journal
+            {t('planning.coach.plate.note')}
           </Text>
           {pending ? (
             <ActivityIndicator color={theme.color.accentText} />
@@ -142,26 +146,28 @@ function PlateCard({ plate, noted, onNote }: { plate: CoachPlate; noted: boolean
 }
 
 /** What the coach is doing, named after the tool it reached for. */
-const STEP_LABEL: Record<string, string> = {
-  log_meal: 'Je note ton repas...',
-  fix_meal: 'Je corrige ton repas...',
-  remove_meal: 'Je retire ce repas...',
-  read_days: 'Je relis tes journées...',
-  read_weights: 'Je relis tes pesées...',
-  set_lever: 'Je fixe ton défi de la semaine...',
-  show_plate: 'Je prépare ton assiette...',
+const STEP_KEY: Partial<Record<string, 'logMeal' | 'fixMeal' | 'removeMeal' | 'readDays' | 'readWeights' | 'setLever' | 'showPlate'>> = {
+  log_meal: 'logMeal',
+  fix_meal: 'fixMeal',
+  remove_meal: 'removeMeal',
+  read_days: 'readDays',
+  read_weights: 'readWeights',
+  set_lever: 'setLever',
+  show_plate: 'showPlate',
 };
-const THINKING = 'Je regarde ta journée et tes semaines...';
 
 /** The wait, said truthfully: the sparkle at work and the step it is on. */
 function Thinking({ step }: { step: string | null }) {
   const theme = useTheme();
-  const label = (step !== null ? STEP_LABEL[step] : undefined) ?? THINKING;
+  const { t } = useTranslation();
+  const key = step !== null ? STEP_KEY[step] : undefined;
+  const label = t(`planning.coach.steps.${key ?? 'thinking'}`);
+  const thinking = t('planning.coach.steps.thinking');
 
   // VoiceOver has no live regions: the wait is said once, as it starts.
   useEffect(() => {
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(THINKING);
-  }, []);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(thinking);
+  }, [thinking]);
 
   return (
     <View
@@ -196,6 +202,7 @@ function Thinking({ step }: { step: string | null }) {
 /** The plate card while the coach is still filling it in. */
 function PlateSkeleton() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const pulse = useSharedValue(0.45);
 
   useEffect(() => {
@@ -208,12 +215,12 @@ function PlateSkeleton() {
   return (
     <View
       accessible
-      accessibilityLabel="Assiette en préparation"
+      accessibilityLabel={t('planning.coach.plate.preparing')}
       style={{ alignSelf: 'flex-start', width: '84%', backgroundColor: theme.color.card, borderRadius: BUBBLE_RADIUS, padding: 12, gap: 12 }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Animated.View style={[{ width: 48, height: 48, borderRadius: 12, backgroundColor: theme.color.track }, breathe]} />
-        <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>Ton assiette</Text>
+        <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('planning.coach.plate.yours')}</Text>
       </View>
       {['100%', '78%', '90%'].map((width) => (
         <Animated.View key={width} style={[{ width: width as `${number}%`, height: 10, borderRadius: 5, backgroundColor: theme.color.track }, breathe]} />
@@ -245,12 +252,16 @@ function Answer() {
 }
 
 /** "Aujourd'hui 18 h 52", "Hier 9 h 05", "12 octobre 18 h 52". */
-function stampOf(createdAt: string, now: Date): string {
+function stampOf(createdAt: string, now: Date, t: TFunction): string {
   const at = new Date(createdAt);
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);
   const day =
-    at >= midnight ? "Aujourd'hui" : at.getTime() >= midnight.getTime() - 86_400_000 ? 'Hier' : DAY_MONTH.format(at);
+    at >= midnight
+      ? t('planning.coach.stamp.today')
+      : at.getTime() >= midnight.getTime() - 86_400_000
+        ? t('planning.coach.stamp.yesterday')
+        : dateFormat({ day: 'numeric', month: 'long' }).format(at);
   return `${day} ${formatTime(at)}`;
 }
 
@@ -266,6 +277,7 @@ const Bubble = memo(function Bubble({
   onNotePlate: (messageId: string) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const mine = message.role === 'user';
   const plate = message.plate;
   const noted =
@@ -281,7 +293,7 @@ const Bubble = memo(function Bubble({
           {!mine && <GloupMark size={26} />}
           <View
             accessible
-            accessibilityLabel={`${mine ? 'Toi' : 'Ton coach'}\u00a0: ${message.content}`}
+            accessibilityLabel={t(mine ? 'planning.coach.bubble.you' : 'planning.coach.bubble.coach', { content: message.content })}
             style={{
               flexShrink: 1,
               backgroundColor: mine ? theme.color.primaryFill : theme.color.card,
@@ -315,6 +327,7 @@ const Chips = memo(function Chips({
   onPick: (chip: Suggestion) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   return (
     <ScrollView
       horizontal
@@ -327,7 +340,7 @@ const Chips = memo(function Chips({
         <Tap
           key={chip.label}
           onPress={() => onPick(chip)}
-          accessibilityHint={chip.draft !== undefined ? 'Commence la phrase dans le champ' : 'Envoie la question au coach'}
+          accessibilityHint={chip.draft !== undefined ? t('planning.coach.chips.draftHint') : t('planning.coach.chips.sendHint')}
           style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 13, borderRadius: theme.radius.pill, backgroundColor: theme.color.card }}
           hitSlop={4}
         >
@@ -356,6 +369,7 @@ const Composer = memo(function Composer({
   onSend: (text: string) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const input = useRef<TextInputInstance>(null);
   const [draft, setDraft] = useState('');
@@ -412,8 +426,8 @@ const Composer = memo(function Composer({
           ref={input}
           value={draft}
           onChangeText={setDraft}
-          placeholder="Écris à ton coach"
-          accessibilityLabel="Ton message au coach"
+          placeholder={t('planning.coach.composer.placeholder')}
+          accessibilityLabel={t('planning.coach.composer.a11y')}
           placeholderTextColor={theme.color.inkSecondary}
           multiline
           style={{
@@ -434,7 +448,7 @@ const Composer = memo(function Composer({
             setDraft('');
             onSend(text);
           }}
-          accessibilityLabel="Envoyer"
+          accessibilityLabel={t('planning.coach.composer.send')}
           hitSlop={4}
           style={{
             width: 38,
@@ -453,7 +467,7 @@ const Composer = memo(function Composer({
       {/* The full count lives in the menu; the field only warns when it runs low. */}
       {remaining !== null && remaining <= 2 && (
         <Text style={[theme.text.caption, { fontSize: 12, textAlign: 'center', color: theme.color.inkSecondary }]}>
-          {`${remaining} ${remaining > 1 ? 'demandes restantes' : 'demande restante'} cette semaine`}
+          {t('planning.coach.composer.remaining', { count: remaining })}
         </Text>
       )}
     </Animated.View>
@@ -462,6 +476,7 @@ const Composer = memo(function Composer({
 
 export default function CoachScreen() {
   const theme = useTheme();
+  const { t, i18n } = useTranslation();
   const sheetTop = useSheetTop();
   const scroll = useRef<ScrollViewInstance>(null);
   const [seed, setSeed] = useState<{ text: string; at: number } | null>(null);
@@ -484,22 +499,22 @@ export default function CoachScreen() {
   const openMenu = () => {
     const remaining = useCoachStore.getState().remaining;
     Alert.alert(
-      'Ton coach',
-      remaining !== null && Number.isFinite(remaining) ? `${remaining} ${remaining > 1 ? 'demandes restantes' : 'demande restante'} cette semaine.` : undefined,
+      t('planning.coach.title'),
+      remaining !== null && Number.isFinite(remaining) ? `${t('planning.coach.composer.remaining', { count: remaining })}.` : undefined,
       [
-        { text: 'Fermer', style: 'cancel' },
+        { text: t('common.close'), style: 'cancel' },
         ...(useCoachStore.getState().messages.length > 0
           ? [
               {
-                text: 'Nouvelle conversation',
+                text: t('planning.coach.menu.newConversation'),
                 style: 'destructive' as const,
                 onPress: () =>
                   Alert.alert(
-                    'Nouvelle conversation\u202f?',
-                    'Ce que vous vous êtes dit sera effacé. Ton coach garde tes repas et ton objectif.',
+                    t('planning.coach.menu.confirmTitle'),
+                    t('planning.coach.menu.confirmMessage'),
                     [
-                      { text: 'Annuler', style: 'cancel' },
-                      { text: 'Effacer', style: 'destructive', onPress: () => void clear() },
+                      { text: t('common.cancel'), style: 'cancel' },
+                      { text: t('planning.coach.menu.erase'), style: 'destructive', onPress: () => void clear() },
                     ],
                   ),
               },
@@ -559,14 +574,12 @@ export default function CoachScreen() {
           if (outcome === 'noted') void Promise.all([loadDay(todayKey()), loadProgress()]);
           else
             Alert.alert(
-              outcome === 'quota' ? "Plus d'analyse aujourd'hui" : "L'assiette n'a pas été notée",
-              outcome === 'quota'
-                ? "Elles reviennent demain. Tu peux la noter à la main."
-                : 'Réessaie dans un instant.',
+              outcome === 'quota' ? t('planning.coach.notePlate.quotaTitle') : t('planning.coach.notePlate.errorTitle'),
+              outcome === 'quota' ? t('planning.coach.notePlate.quotaMessage') : t('planning.coach.notePlate.errorMessage'),
             );
         });
     },
-    [loadDay, loadProgress],
+    [loadDay, loadProgress, t],
   );
 
   // One scroll at most every quarter second while an answer streams in, and
@@ -587,11 +600,11 @@ export default function CoachScreen() {
     [],
   );
 
-  // Recomputed when the day moves or the thread grows, not on every render.
+  // Recomputed when the day moves, the thread grows or the language changes, not on every render.
   const skipped = useMeStore((state) => state.profile?.skippedMoments);
   const chips = useMemo(
     () => suggestionsFor(summary, new Date(), skipped),
-    [summary, skipped, messages.length],
+    [summary, skipped, messages.length, i18n.language],
   );
   // Under an answer, two next steps are enough, and never a question the thread already asked.
   const followUps = useMemo(() => {
@@ -607,17 +620,17 @@ export default function CoachScreen() {
     const now = new Date();
     return messages.map((message, index) =>
       index === 0 || Date.parse(message.createdAt) - Date.parse(messages[index - 1].createdAt) > STAMP_GAP_MS
-        ? stampOf(message.createdAt, now)
+        ? stampOf(message.createdAt, now, t)
         : null,
     );
-  }, [messages]);
+  }, [messages, t]);
 
   const glassButton = { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' } as const;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.color.background }}>
       <View style={{ paddingTop: sheetTop, paddingHorizontal: theme.space.screen, paddingBottom: theme.space.sm, flexDirection: 'row', alignItems: 'center' }}>
-        <Tap onPress={() => router.back()} accessibilityLabel="Fermer le coach">
+        <Tap onPress={() => router.back()} accessibilityLabel={t('planning.coach.closeA11y')}>
           <Glass interactive style={glassButton}>
             <Icon name="close" size={17} weight="bold" color={theme.color.ink} />
           </Glass>
@@ -625,10 +638,10 @@ export default function CoachScreen() {
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
           <GloupMark size={30} enter />
           <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.heading, { flexShrink: 1, color: theme.color.ink }]}>
-            Ton coach
+            {t('planning.coach.title')}
           </Text>
         </View>
-        <Tap onPress={openMenu} accessibilityLabel="Plus d'options">
+        <Tap onPress={openMenu} accessibilityLabel={t('planning.coach.moreA11y')}>
           <Glass interactive style={glassButton}>
             <Icon name="more" size={19} weight="bold" color={theme.color.ink} />
           </Glass>
@@ -650,7 +663,7 @@ export default function CoachScreen() {
       >
         {empty && status !== 'loading' && status !== 'error' && (
           <Text style={[theme.text.label, { ...theme.font.body, textAlign: 'center', color: theme.color.inkSecondary, marginTop: theme.space.lg }]}>
-            Pose-moi une question, ou dis-moi ce que tu as mangé.
+            {t('planning.coach.empty')}
           </Text>
         )}
 
@@ -663,25 +676,23 @@ export default function CoachScreen() {
         {(status === 'error' || status === 'offline') && (
           <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg, gap: 6 }}>
             <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
-              {status === 'offline' ? 'Pas de réseau' : "Ta question n'est pas partie"}
+              {status === 'offline' ? t('planning.coach.offline.title') : t('planning.coach.error.title')}
             </Text>
             <Text style={[theme.text.label, { ...theme.font.body, color: theme.color.inkSecondary }]}>
-              {status === 'offline'
-                ? "Ta question attend dans le champ, rien n'a été décompté."
-                : "Renvoie-la quand tu veux, rien n'a été décompté."}
+              {status === 'offline' ? t('planning.coach.offline.message') : t('planning.coach.error.message')}
             </Text>
-            <Button label="Recharger la conversation" variant="secondary" size="compact" style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => void load()} />
+            <Button label={t('planning.coach.reload')} variant="secondary" size="compact" style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => void load()} />
           </View>
         )}
 
         {status === 'quota' && (
           <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg, gap: 6 }}>
-            <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>Tes demandes de la semaine sont passées</Text>
+            <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('planning.coach.quota.title')}</Text>
             <Text style={[theme.text.label, { ...theme.font.body, color: theme.color.inkSecondary }]}>
-              Elles reviennent lundi.
+              {t('planning.coach.quota.message')}
             </Text>
             <Button
-              label="Découvrir Gloups illimité"
+              label={t('planning.coach.quota.unlimited')}
               variant="secondary"
               size="compact"
               style={{ alignSelf: 'flex-start', marginTop: 6 }}

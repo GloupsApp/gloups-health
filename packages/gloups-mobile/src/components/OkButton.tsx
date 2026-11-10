@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/Button';
 
 /**
@@ -6,9 +7,10 @@ import { Button } from '@/components/Button';
  * Compact sits in a sheet's top row; the full one closes a screen.
  */
 export function OkButton({ onPress, compact = false }: { onPress: () => void; compact?: boolean }) {
+  const { t } = useTranslation();
   return compact ? (
-    <Button label="OK" onPress={onPress} variant="secondary" size="compact" style={{ minWidth: 64 }} />
+    <Button label={t('common.ok')} onPress={onPress} variant="secondary" size="compact" style={{ minWidth: 64 }} />
   ) : (
-    <Button label="OK" onPress={onPress} />
+    <Button label={t('common.ok')} onPress={onPress} />
   );
 }

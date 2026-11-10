@@ -61,3 +61,15 @@ export function clearWidget(): void {
     // Nothing shared, nothing to clear.
   }
 }
+
+/** The widget speaks the app's language, which can differ from the phone's. */
+export function shareLanguage(language: string): void {
+  const ExtensionStorage = extensionStorage();
+  if (ExtensionStorage === null) return;
+  try {
+    new ExtensionStorage(APP_GROUP).set('language', language);
+    ExtensionStorage.reloadWidget(KIND);
+  } catch {
+    // The widget keeps the phone's language until the next launch.
+  }
+}

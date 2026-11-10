@@ -4,6 +4,7 @@ import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Platform, S
 import { router, useLocalSearchParams } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
 import type { FavoriteLine, MealItem, MealType } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal } from '@/lib/format';
 import { announceLogged } from '@/lib/logged';
@@ -22,47 +23,23 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { BottomBar } from '@/components/BottomBar';
 import { SheetHeader } from '@/components/SheetHeader';
 
-const SUGGESTIONS = [
-  'un café au lait',
-  'une pomme',
-  'un croissant',
-  'une assiette de pâtes',
-  'un verre de vin',
-];
+const SUGGESTIONS = ['coffee', 'apple', 'croissant', 'pasta', 'wine'] as const;
 
-/** Each way an analysis can end without a plate; the title is also what VoiceOver says. */
-const TROUBLE: Partial<Record<AnalysisPhase, { icon: IconName; title: string; body: string }>> = {
-  quota: {
-    icon: 'hourglass',
-    title: 'Tes 3 analyses du jour sont utilisées',
-    body: 'Elles reviennent demain matin. Note ton repas à la main.',
-  },
-  unreadable: {
-    icon: 'eyeSlash',
-    title: "Je n'arrive pas à lire cette assiette",
-    body: 'Trop sombre, trop flou ou hors cadre. Analyse non comptée.',
-  },
-  nofood: {
-    icon: 'forkKnife',
-    title: 'Je ne vois rien à manger',
-    body: "Rien n'a été noté. Analyse non comptée.",
-  },
-  unavailable: {
-    icon: 'clock',
-    title: 'Gloups est débordé',
-    body: 'Réessaie dans quelques minutes. Analyse non comptée.',
-  },
-  queued: {
-    icon: 'offline',
-    title: 'Gardé pour plus tard',
-    body: 'Pas de réseau. Ton repas partira tout seul à son retour.',
-  },
-  error: {
-    icon: 'warning',
-    title: "Ça n'a pas marché",
-    body: 'Réseau capricieux, sans doute. Analyse non comptée.',
-  },
+type Trouble = 'quota' | 'unreadable' | 'nofood' | 'unavailable' | 'queued' | 'error';
+
+/** Each way an analysis can end without a plate; its title is also what VoiceOver says. */
+const TROUBLE: Record<Trouble, IconName> = {
+  quota: 'hourglass',
+  unreadable: 'eyeSlash',
+  nofood: 'forkKnife',
+  unavailable: 'clock',
+  queued: 'offline',
+  error: 'warning',
 };
+
+function isTrouble(phase: AnalysisPhase): phase is Trouble {
+  return phase in TROUBLE;
+}
 
 const QuickMeal = memo(function QuickMeal({
   habit,
@@ -79,12 +56,13 @@ const QuickMeal = memo(function QuickMeal({
   onLog: (id: string) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   return (
     <Tap
       disabled={busy}
       dim={!mine}
       onPress={() => onLog(habit.id)}
-      accessibilityLabel={`Reprendre ${habit.title}`}
+      accessibilityLabel={t('logging.log.again', { title: habit.title })}
       accessibilityState={{ disabled: busy, busy: mine }}
       style={{
         minHeight: 52,
@@ -123,6 +101,7 @@ const QuickMeal = memo(function QuickMeal({
  */
 const Habits = memo(function Habits() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const habits = useHabitsStore((state) => state.habits);
   const logging = useHabitsStore((state) => state.logging);
   const [failed, setFailed] = useState(false);
@@ -144,7 +123,7 @@ const Habits = memo(function Habits() {
 
   return (
     <View style={{ gap: theme.space.sm }}>
-      <Eyebrow style={{ marginLeft: theme.space.lg }}>Favoris et habituels</Eyebrow>
+      <Eyebrow style={{ marginLeft: theme.space.lg }}>{t('logging.log.habits')}</Eyebrow>
       <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingLeft: theme.space.lg, overflow: 'hidden' }}>
         {habits.map((habit, index) => (
           <QuickMeal
@@ -159,7 +138,7 @@ const Habits = memo(function Habits() {
       </View>
       {failed && (
         <Text accessibilityRole="alert" style={[theme.text.caption, { marginLeft: theme.space.lg, color: theme.color.danger }]}>
-          Ce repas n&apos;est pas parti. Réessaie dans un instant.
+          {t('logging.log.habitFailed')}
         </Text>
       )}
     </View>
@@ -181,6 +160,7 @@ const Composer = memo(function Composer({
   onAnalyse: (text: string) => Promise<void>;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const quota = quotaLabel(useMeStore((state) => state.analyses));
   const [text, setText] = useState(initial);
   const [sending, setSending] = useState(false);
@@ -191,7 +171,7 @@ const Composer = memo(function Composer({
       <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, paddingBottom: 24, gap: theme.space.xl }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: theme.space.md }}>
           <Text accessibilityRole="header" style={[theme.text.heading, { color: theme.color.ink }]}>
-            Qu&apos;est-ce que tu as mangé&#8239;?
+            {t('logging.log.question')}
           </Text>
 
           <TextInput
@@ -199,9 +179,9 @@ const Composer = memo(function Composer({
             onChangeText={setText}
             autoFocus
             multiline
-            placeholder="un bol de pâtes bolo et un yaourt"
+            placeholder={t('logging.log.placeholder')}
             placeholderTextColor={theme.color.inkSecondary}
-            accessibilityLabel="Ce que tu as mangé"
+            accessibilityLabel={t('logging.log.inputLabel')}
             style={{
               minHeight: 88,
               backgroundColor: theme.color.card,
@@ -223,7 +203,7 @@ const Composer = memo(function Composer({
             style={{ marginHorizontal: -theme.space.screen }}
             contentContainerStyle={{ paddingHorizontal: theme.space.screen, gap: theme.space.sm }}
           >
-            {SUGGESTIONS.map((suggestion) => (
+            {SUGGESTIONS.map((id) => t(`logging.log.suggestions.${id}`)).map((suggestion) => (
               <Tap
                 key={suggestion}
                 onPress={() => setText(suggestion)}
@@ -243,7 +223,7 @@ const Composer = memo(function Composer({
           style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingHorizontal: theme.space.lg }}
         >
           <Icon name="pencil" size={17} color={theme.color.accentText} />
-          <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>Noter à la main, sans analyse</Text>
+          <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{t('logging.log.manual')}</Text>
           <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
         </Tap>
       </ScrollView>
@@ -252,7 +232,7 @@ const Composer = memo(function Composer({
       <BottomBar style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Text style={[theme.text.caption, { flex: 1, color: theme.color.inkSecondary }]}>{quota ?? ''}</Text>
         <Button
-          label="Analyser"
+          label={t('logging.photoConfirmation.analyse')}
           disabled={written.length < 2}
           loading={sending}
           onPress={() => {
@@ -270,6 +250,7 @@ const Composer = memo(function Composer({
 
 export default function LogScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   // A sentence written on the camera screen arrives with the route: the sheet
   // is where an analysis is watched, wherever it was asked for.
   const { q, date } = useLocalSearchParams<{ q?: string; date?: string }>();
@@ -364,13 +345,12 @@ export default function LogScreen() {
     if (phase === 'done') {
       const landed = useAnalysisStore.getState().meal;
       if (landed !== null) {
-        AccessibilityInfo.announceForAccessibility(`Analyse terminée\u00a0: ${formatCalories(landed.totalKcal)}`);
+        AccessibilityInfo.announceForAccessibility(t('logging.log.done', { calories: formatCalories(landed.totalKcal) }));
       }
       return;
     }
-    const trouble = TROUBLE[phase];
-    if (trouble !== undefined) AccessibilityInfo.announceForAccessibility(trouble.title);
-  }, [phase]);
+    if (isTrouble(phase)) AccessibilityInfo.announceForAccessibility(t(`logging.log.trouble.${phase}.title`));
+  }, [phase, t]);
 
   useEffect(() => {
     if (started.current || q === undefined || q.trim().length < 2) return;
@@ -405,7 +385,13 @@ export default function LogScreen() {
   const onMealType = useCallback((type: MealType) => void setMoment(type), [setMoment]);
   const onCooking = useCallback((fat: boolean) => void answerCooking(fat), [answerCooking]);
 
-  const trouble = TROUBLE[phase];
+  const trouble = isTrouble(phase)
+    ? {
+        icon: TROUBLE[phase],
+        title: t(`logging.log.trouble.${phase}.title`),
+        body: t(`logging.log.trouble.${phase}.body`),
+      }
+    : undefined;
 
   return (
     <KeyboardAvoidingView
@@ -414,7 +400,7 @@ export default function LogScreen() {
     >
       <SheetHeader
         onClose={close}
-        title={phase === 'idle' ? 'Décrire un repas' : undefined}
+        title={phase === 'idle' ? t('logging.log.title') : undefined}
       />
 
       {phase === 'idle' ? (
@@ -468,20 +454,20 @@ export default function LogScreen() {
                 <View style={{ alignSelf: 'stretch', marginTop: theme.space.xl, gap: theme.space.sm }}>
                   {phase === 'quota' && (
                     <>
-                      <Button label="Noter à la main" icon="pencil" onPress={() => router.replace({ pathname: '/manual', params: { date } })} />
-                      <Button label="Voir les options" variant="secondary" onPress={() => router.replace('/paywall')} />
+                      <Button label={t('logging.log.manualShort')} icon="pencil" onPress={() => router.replace({ pathname: '/manual', params: { date } })} />
+                      <Button label={t('logging.log.options')} variant="secondary" onPress={() => router.replace('/paywall')} />
                     </>
                   )}
                   {phase === 'unreadable' && (
                     <>
-                      <Button label="Reprendre la photo" icon="camera" onPress={() => router.replace({ pathname: '/camera', params: { date } })} />
-                      <Button label="Le décrire" icon="keyboard" variant="secondary" onPress={() => reset()} />
+                      <Button label={t('logging.photoConfirmation.retakeLabel')} icon="camera" onPress={() => router.replace({ pathname: '/camera', params: { date } })} />
+                      <Button label={t('logging.productScreen.describe')} icon="keyboard" variant="secondary" onPress={() => reset()} />
                     </>
                   )}
-                  {phase === 'nofood' && <Button label="Recommencer" onPress={reset} />}
+                  {phase === 'nofood' && <Button label={t('logging.log.restart')} onPress={reset} />}
                   {/* The same sentence or the same photo, under the same name: nothing to redo. */}
-                  {(phase === 'error' || phase === 'unavailable') && <Button label="Réessayer" onPress={() => void retry()} />}
-                  {phase === 'queued' && <Button label="Fermer" onPress={close} />}
+                  {(phase === 'error' || phase === 'unavailable') && <Button label={t('common.retry')} onPress={() => void retry()} />}
+                  {phase === 'queued' && <Button label={t('common.close')} onPress={close} />}
                 </View>
               </View>
             )}
@@ -490,7 +476,7 @@ export default function LogScreen() {
           {phase === 'analysing' && (
             <BottomBar>
               {/* Leaving does not stop the analysis, and nothing else said so. */}
-              <Button label="Tu peux fermer, je continue" variant="secondary" accessibilityLabel="Continuer en fond" onPress={close} />
+              <Button label={t('logging.log.background')} variant="secondary" accessibilityLabel={t('logging.log.backgroundLabel')} onPress={close} />
             </BottomBar>
           )}
 
@@ -515,11 +501,11 @@ export default function LogScreen() {
               {summary !== null && date === undefined && (
                 <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary }]}>
                   {summary.remainingKcal < 0
-                    ? `Tu es à ${formatKcal(-summary.remainingKcal)}\u00a0cal au-dessus aujourd'hui`
-                    : `Il te reste ${formatKcal(summary.remainingKcal)}\u00a0cal aujourd'hui`}
+                    ? t('logging.log.over', { kcal: formatKcal(-summary.remainingKcal) })
+                    : t('logging.log.left', { kcal: formatKcal(summary.remainingKcal) })}
                 </Text>
               )}
-              <Button label="Terminé" icon="check" haptic onPress={confirm} />
+              <Button label={t('common.done')} icon="check" haptic onPress={confirm} />
             </BottomBar>
           )}
         </>

@@ -6,29 +6,26 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Eyebrow } from '@/components/Eyebrow';
 import { Icon } from '@/components/Icon';
 import type { Meal, MealType } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/i18n/format';
 import { useTheme } from '@/theme/useTheme';
 import { formatMealType, formatTime } from '@/lib/format';
 
 /** What VoiceOver says for each moment. */
-const SLOTS: { type: MealType; spoken: string }[] = [
-  { type: 'breakfast', spoken: 'Petit-déj' },
-  { type: 'lunch', spoken: 'Déjeuner' },
-  { type: 'dinner', spoken: 'Dîner' },
-  { type: 'snack', spoken: 'Collation' },
-];
+const SLOTS: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 /** A meal forgotten is noted the next day, rarely later. */
-const DAYS: { label: string; ago: number }[] = [
-  { label: "Aujourd'hui", ago: 0 },
-  { label: 'Hier', ago: 1 },
-  { label: 'Avant-hier', ago: 2 },
+const DAYS: { id: 'today' | 'yesterday' | 'dayBefore'; ago: number }[] = [
+  { id: 'today', ago: 0 },
+  { id: 'yesterday', ago: 1 },
+  { id: 'dayBefore', ago: 2 },
 ];
 
 /** The hours a meal is usually noted at: now, and the two it takes to get to a phone. */
-const SHORTCUTS: { label: string; ago: number }[] = [
-  { label: 'Maintenant', ago: 0 },
-  { label: 'Il y a 1\u00a0h', ago: 60 },
-  { label: 'Il y a 2\u00a0h', ago: 120 },
+const SHORTCUTS: { id: 'now' | 'oneHour' | 'twoHours'; ago: number }[] = [
+  { id: 'now', ago: 0 },
+  { id: 'oneHour', ago: 60 },
+  { id: 'twoHours', ago: 120 },
 ];
 
 /** An iOS segmented control; `chosen` is -1 when the segments are actions rather than a choice. */
@@ -91,6 +88,8 @@ export function MealMoment({
   onTime?: (eatenAt: Date) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
 
   const eatenAt = new Date(meal.eatenAt);
@@ -111,7 +110,8 @@ export function MealMoment({
   };
 
   const pastDay = DAYS.find((day) => day.ago > 0 && onDay(day.ago).toDateString() === eatenAt.toDateString());
-  const label = `${formatMealType(meal.mealType)} · ${pastDay === undefined ? '' : `${pastDay.label.toLowerCase()} `}${formatTime(eatenAt)}`;
+  const dayLabel = (id: (typeof DAYS)[number]['id']) => t(`logging.mealMoment.days.${id}`);
+  const label = `${formatMealType(meal.mealType)} · ${pastDay === undefined ? '' : `${dayLabel(pastDay.id).toLowerCase()} `}${formatTime(eatenAt)}`;
   const ink = editable ? theme.color.accentText : theme.color.inkSecondary;
 
   return (
@@ -120,7 +120,7 @@ export function MealMoment({
         disabled={!editable}
         dim={false}
         onPress={() => setOpen(true)}
-        accessibilityLabel={editable ? `${label}, changer le moment` : label}
+        accessibilityLabel={editable ? t('logging.mealMoment.changeLabel', { label }) : label}
         hitSlop={12}
         style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4 }}
       >
@@ -128,11 +128,12 @@ export function MealMoment({
         {editable && <Icon name="chevronDown" size={10} weight="bold" color={ink} />}
       </Tap>
 
-      <BottomSheet visible={open} onClose={() => setOpen(false)} background={theme.color.background} gap={8} title="Moment du repas">
-        <Eyebrow style={{ marginHorizontal: theme.space.lg }}>Quel moment</Eyebrow>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} background={theme.color.background} gap={8} title={t('logging.mealMoment.title')}>
+        <Eyebrow style={{ marginHorizontal: theme.space.lg }}>{t('logging.mealMoment.whichMoment')}</Eyebrow>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {SLOTS.map(({ type, spoken }) => {
+          {SLOTS.map((type) => {
             const active = type === meal.mealType;
+            const spoken = t(`logging.mealMoment.spoken.${type}`);
 
             return (
               <Tap
@@ -143,7 +144,9 @@ export function MealMoment({
                   onMealType?.(type);
                   setOpen(false);
                 }}
-                accessibilityLabel={active ? `${spoken}, c'est le moment retenu` : `Ranger en ${spoken}`}
+                accessibilityLabel={
+                  active ? t('logging.mealMoment.chosenMoment', { spoken }) : t('logging.mealMoment.fileUnder', { spoken })
+                }
                 accessibilityState={{ selected: active }}
                 style={{
                   width: '48%',
@@ -170,25 +173,27 @@ export function MealMoment({
 
         {onTime !== undefined && (
           <>
-            <Eyebrow style={{ marginTop: theme.space.md, marginHorizontal: theme.space.lg }}>Quel jour</Eyebrow>
+            <Eyebrow style={{ marginTop: theme.space.md, marginHorizontal: theme.space.lg }}>{t('logging.mealMoment.whichDay')}</Eyebrow>
             <Segments
               items={DAYS.map((day) => ({
-                label: day.label,
+                label: dayLabel(day.id),
                 accessibilityLabel:
                   onDay(day.ago).toDateString() === eatenAt.toDateString()
-                    ? `${day.label}, c'est le jour retenu`
-                    : `Noter ce repas ${day.label.toLowerCase()}`,
+                    ? t('logging.mealMoment.chosenDay', { day: dayLabel(day.id) })
+                    : t('logging.mealMoment.logAt', { when: dayLabel(day.id).toLowerCase() }),
               }))}
               chosen={DAYS.findIndex((day) => onDay(day.ago).toDateString() === eatenAt.toDateString())}
               onPick={(index) => onTime(onDay(DAYS[index].ago))}
             />
 
-            <Eyebrow style={{ marginTop: theme.space.md, marginHorizontal: theme.space.lg }}>À quelle heure</Eyebrow>
+            <Eyebrow style={{ marginTop: theme.space.md, marginHorizontal: theme.space.lg }}>{t('logging.mealMoment.whatTime')}</Eyebrow>
             <View style={{ backgroundColor: theme.color.card, borderRadius: 20, padding: 8, gap: 4 }}>
               <Segments
                 items={SHORTCUTS.map((shortcut) => ({
-                  label: shortcut.label,
-                  accessibilityLabel: `Noter ce repas ${shortcut.label.toLowerCase()}`,
+                  label: t(`logging.mealMoment.shortcuts.${shortcut.id}`),
+                  accessibilityLabel: t('logging.mealMoment.logAt', {
+                    when: t(`logging.mealMoment.shortcuts.${shortcut.id}`).toLowerCase(),
+                  }),
                 }))}
                 chosen={-1}
                 onPick={(index) => onTime(new Date(Date.now() - SHORTCUTS[index].ago * 60_000))}
@@ -198,7 +203,7 @@ export function MealMoment({
                   value={eatenAt}
                   mode="time"
                   display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  locale="fr-FR"
+                  locale={locale}
                   themeVariant={theme.mode}
                   onChange={(_, picked) => {
                     if (picked !== undefined) onTime(at(picked.getHours(), picked.getMinutes()));

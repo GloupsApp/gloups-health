@@ -4,6 +4,8 @@ import { arrive, STAGGER_MS } from '@/theme/motion';
 import { memo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { COUNTED_CONFIDENCE, formatPortion, type MealItem } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
+import { currentLanguage } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { MACROS } from '@/lib/macros';
 import { formatCalories } from '@/lib/format';
@@ -15,7 +17,7 @@ const SETTLE = LinearTransition.springify().duration(520).dampingRatio(0.8).redu
 const LEAVE = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 
 function formatGrams(value: number): string {
-  return (Math.round(value * 10) / 10).toString().replace('.', ',');
+  return (Math.round(value * 10) / 10).toString().replace('.', currentLanguage() === 'fr' ? ',' : '.');
 }
 
 /**
@@ -52,6 +54,7 @@ export const MealItemRow = memo(function MealItemRow({
   pinned?: boolean;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const settled = item.confidence >= COUNTED_CONFIDENCE;
   const alone = onPin === undefined && onDetach === undefined;
@@ -80,7 +83,7 @@ export const MealItemRow = memo(function MealItemRow({
     >
       <Tap
         onPress={() => setOpen(!open)}
-        accessibilityLabel={`${open ? 'Masquer' : 'Voir'} le détail de ${item.name}`}
+        accessibilityLabel={t(open ? 'logging.mealItemRow.hideDetail' : 'logging.mealItemRow.showDetail', { name: item.name })}
         accessibilityState={{ expanded: open }}
         style={{ minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}
       >
@@ -94,7 +97,7 @@ export const MealItemRow = memo(function MealItemRow({
             <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
               {formatPortion(item.quantity, item.unit, item.grams)}
             </Text>
-            {!settled && <Text style={[theme.text.meta, { color: theme.color.accentText }]}>À vérifier</Text>}
+            {!settled && <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{t('logging.mealItemRow.toCheck')}</Text>}
           </View>
         </View>
         <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{formatCalories(item.kcal)}</Text>
@@ -142,7 +145,7 @@ export const MealItemRow = memo(function MealItemRow({
               grams: item[`${macro.key}G`],
             })),
             ...(item.alcoholG > 0
-              ? [{ key: 'alcohol', label: 'Alcool', colour: theme.color.accentText, grams: item.alcoholG }]
+              ? [{ key: 'alcohol', label: t('logging.mealItemRow.alcohol'), colour: theme.color.accentText, grams: item.alcoholG }]
               : []),
           ].map((macro) => (
             <View key={macro.key} style={{ flex: 1, minWidth: 0 }}>
@@ -166,16 +169,30 @@ export const MealItemRow = memo(function MealItemRow({
           {onPin !== undefined &&
             action(
               'star',
-              pinned === true ? 'En favori' : 'Favori',
-              pinned === true ? `Retirer ${item.name} des favoris` : `Garder ${item.name} en favori`,
+              pinned === true ? t('logging.mealItemRow.pinned') : t('logging.mealItemRow.pin'),
+              pinned === true
+                ? t('logging.mealItemRow.unpinLabel', { name: item.name })
+                : t('logging.mealItemRow.pinLabel', { name: item.name }),
               () => onPin(item.id),
               pinned === true ? theme.color.accentText : theme.color.inkOnSurface,
               pinned === true ? theme.color.accent : 'none',
             )}
           {onDetach !== undefined &&
-            action('external', 'Séparer', `Séparer, faire de ${item.name} un repas séparé`, () => onDetach(item.id), theme.color.inkOnSurface)}
+            action(
+              'external',
+              t('logging.mealItemRow.detach'),
+              t('logging.mealItemRow.detachLabel', { name: item.name }),
+              () => onDetach(item.id),
+              theme.color.inkOnSurface,
+            )}
           {onRemove !== undefined &&
-            action('trash', alone ? 'Retirer du repas' : 'Retirer', `Retirer ${item.name} du repas`, () => onRemove(item.id), theme.color.danger)}
+            action(
+              'trash',
+              alone ? t('logging.mealItemRow.removeFromMeal') : t('logging.mealItemRow.remove'),
+              t('logging.mealItemRow.removeLabel', { name: item.name }),
+              () => onRemove(item.id),
+              theme.color.danger,
+            )}
         </Animated.View>
       )}
     </Animated.View>

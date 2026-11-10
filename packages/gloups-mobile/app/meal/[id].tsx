@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useShallow } from 'zustand/react/shallow';
 import type { FavoriteLine, MealItem, MealType } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { useMealStore } from '@/store/meal';
 import { useDayStore, todayKey } from '@/store/day';
@@ -26,13 +27,7 @@ import { sendOrQueue } from '@/store/analysis';
 import { useHistoryStore } from '@/store/history';
 import { showToast } from '@/components/Toast';
 
-/** The repeat keeps the meal's moment, so the button says which one it lands in. */
-const ADD_TO: Record<MealType, string> = {
-  breakfast: 'au petit-déjeuner',
-  lunch: 'au déjeuner',
-  dinner: 'au dîner',
-  snack: 'à la collation',
-};
+type MenuAction = 'pin' | 'again' | 'correct' | 'coach' | 'delete' | 'cancel';
 
 const isToday = (date: Date) => date.toDateString() === new Date().toDateString();
 
@@ -40,6 +35,7 @@ const HERO = 250;
 
 export default function MealScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const sheetTop = useSheetTop();
   const { width } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -156,7 +152,7 @@ export default function MealScreen() {
     const result = await sendOrQueue(`/meals/${meal.id}/repeat`, { mealType: meal.mealType });
     setRepeating(false);
     if (result.status === 'error') {
-      Alert.alert("Ce repas n'est pas parti", 'Réessaie dans un instant.');
+      Alert.alert(t('logging.meal.repeatFailedTitle'), t('logging.meal.repeatFailedBody'));
       return;
     }
     reset();
@@ -170,10 +166,10 @@ export default function MealScreen() {
     // rebuilds the meal from it.
     const gone = meal;
 
-    Alert.alert('Supprimer ce repas\u202f?', 'Il disparaîtra de ta journée.', [
-      { text: 'Annuler', style: 'cancel' },
+    Alert.alert(t('logging.meal.deleteTitle'), t('logging.meal.deleteBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Supprimer',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -183,13 +179,13 @@ export default function MealScreen() {
           void remove(gone.id).then((done) => {
             void loadDay(todayKey());
             if (!done) {
-              Alert.alert('Le repas est toujours là', "La suppression n'a pas abouti.");
+              Alert.alert(t('logging.meal.deleteFailedTitle'), t('logging.meal.deleteFailedBody'));
               return;
             }
             // No restore on the server: the undo logs the same foods at the same
             // moment again, without the photo.
-            showToast('Repas supprimé', {
-              label: 'Annuler',
+            showToast(t('logging.meal.deleted'), {
+              label: t('logging.logged.undo'),
               onPress: () =>
                 void sendOrQueue('/meals', {
                   title: gone.title,
@@ -197,7 +193,7 @@ export default function MealScreen() {
                   mealType: gone.mealType,
                   items: gone.items,
                 }).then((result) => {
-                  if (result.status === 'error') showToast("Le repas n'a pas pu revenir.");
+                  if (result.status === 'error') showToast(t('logging.meal.restoreFailed'));
                   useDayStore.getState().invalidate();
                   void loadDay(todayKey());
                   void useHistoryStore.getState().load();
@@ -212,30 +208,30 @@ export default function MealScreen() {
   /** The rare actions, behind "..."; deleting sits apart at the bottom. */
   const openMenu = () => {
     if (meal === null) return;
-    const again = isToday(meal.eatenAt) ? ['Noter une deuxième fois'] : [];
-    const options = [
-      pinnedMeal === undefined ? 'Garder en favori' : 'Retirer des favoris',
-      ...again,
-      'Corriger en une phrase',
-      'Demander au coach',
-      'Supprimer le repas',
-      'Annuler',
+    const actions: { id: MenuAction; label: string }[] = [
+      { id: 'pin', label: pinnedMeal === undefined ? t('logging.meal.menu.pin') : t('logging.meal.menu.unpin') },
+      ...(isToday(meal.eatenAt) ? [{ id: 'again' as const, label: t('logging.meal.menu.again') }] : []),
+      { id: 'correct', label: t('logging.mealResult.correct') },
+      { id: 'coach', label: t('logging.meal.menu.coach') },
+      { id: 'delete', label: t('logging.meal.menu.delete') },
+      { id: 'cancel', label: t('common.cancel') },
     ];
+    const options = actions.map((action) => action.label);
     ActionSheetIOS.showActionSheetWithOptions(
       { options, destructiveButtonIndex: options.length - 2, cancelButtonIndex: options.length - 1 },
       (index) => {
-        const picked = options[index];
-        if (picked === options[0]) togglePin();
-        if (picked === 'Noter une deuxième fois') void repeat();
-        if (picked === 'Corriger en une phrase') setCorrecting(true);
+        const picked = actions[index]?.id;
+        if (picked === 'pin') togglePin();
+        if (picked === 'again') void repeat();
+        if (picked === 'correct') setCorrecting(true);
         // The question is written, not sent: a question is spent only on send.
-        if (picked === 'Demander au coach') {
+        if (picked === 'coach') {
           router.navigate({
             pathname: '/coach',
-            params: { ask: `Qu'est-ce que tu penses de mon repas «\u00a0${meal.title}\u00a0», ${formatCalories(meal.totalKcal)}, pour ma journée\u202f?` },
+            params: { ask: t('logging.meal.coachQuestion', { title: meal.title, calories: formatCalories(meal.totalKcal) }) },
           });
         }
-        if (picked === 'Supprimer le repas') confirmDelete();
+        if (picked === 'delete') confirmDelete();
       },
     );
   };
@@ -252,9 +248,9 @@ export default function MealScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.color.background, padding: theme.space.screen, paddingTop: 40, gap: 14 }}>
         <Text style={[theme.text.heading, { color: theme.color.ink }]}>
-          {status === 'gone' ? 'Ce repas a disparu' : "Ça n'a pas marché"}
+          {status === 'gone' ? t('logging.meal.gone') : t('logging.productScreen.errorTitle')}
         </Text>
-        <Button label="Retour au journal" variant="secondary" onPress={close} />
+        <Button label={t('logging.meal.backToJournal')} variant="secondary" onPress={close} />
       </View>
     );
   }
@@ -272,7 +268,11 @@ export default function MealScreen() {
                 params: { id: meal.id, photos: meal.photos.map((photo) => photo.id).join(',') },
               })
             }
-            accessibilityLabel={meal.photos.length > 1 ? `Voir les ${meal.photos.length} photos` : 'Voir la photo en grand'}
+            accessibilityLabel={
+              meal.photos.length > 1
+                ? t('logging.meal.photosLabel', { count: meal.photos.length })
+                : t('logging.productScreen.enlarge')
+            }
           >
             {meal.hasPhoto ? (
               <MealPhoto mealId={meal.id} hasPhoto title={meal.title} mealType={meal.mealType} mealSource={meal.source} size={width} radius={0} />
@@ -282,7 +282,7 @@ export default function MealScreen() {
           </Tap>
           {meal.photos.length > 1 && (
             <Glass style={{ position: 'absolute', left: theme.space.screen, bottom: 26 + theme.space.md, borderRadius: theme.radius.pill, paddingHorizontal: 11, paddingVertical: 7 }}>
-              <Text style={[theme.text.meta, { color: theme.color.ink }]}>{`${meal.photos.length} photos`}</Text>
+              <Text style={[theme.text.meta, { color: theme.color.ink }]}>{t('logging.meal.photos', { count: meal.photos.length })}</Text>
             </Glass>
           )}
         </View>
@@ -299,7 +299,7 @@ export default function MealScreen() {
           {status === 'error' && (
             <View style={{ marginHorizontal: theme.space.screen, marginBottom: theme.space.sm, backgroundColor: theme.color.card, borderRadius: theme.radius.tile, padding: 14 }}>
               <Text style={[theme.text.caption, { color: theme.color.inkOnSurface }]}>
-                La dernière modification n&apos;a pas abouti, rien n&apos;a changé.
+                {t('logging.meal.saveFailed')}
               </Text>
             </View>
           )}
@@ -334,7 +334,7 @@ export default function MealScreen() {
       </ScrollView>
 
       <View pointerEvents="box-none" style={{ position: 'absolute', top: sheetTop, left: theme.space.screen, right: theme.space.screen, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Tap onPress={close} accessibilityLabel="Fermer">
+        <Tap onPress={close} accessibilityLabel={t('common.close')}>
           <Glass interactive style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="close" size={17} weight="bold" color={theme.color.ink} />
           </Glass>
@@ -344,7 +344,7 @@ export default function MealScreen() {
           onPress={openMenu}
           disabled={status === 'saving'}
           dim={false}
-          accessibilityLabel="Plus d'actions"
+          accessibilityLabel={t('logging.meal.more')}
           accessibilityState={{ busy: status === 'saving' }}
         >
           <Glass interactive style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
@@ -373,7 +373,7 @@ export default function MealScreen() {
             />
           )}
           {!isToday(meal.eatenAt) && (
-            <Button label={`Ajouter ${ADD_TO[meal.mealType]} d'aujourd'hui`} loading={repeating} onPress={() => void repeat()} />
+            <Button label={t(`logging.meal.repeat.${meal.mealType}`)} loading={repeating} onPress={() => void repeat()} />
           )}
         </BottomBar>
       )}

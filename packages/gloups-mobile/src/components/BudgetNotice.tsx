@@ -1,6 +1,8 @@
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { formatDecimal } from '@/i18n/format';
 import type { DaySummary } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories } from '@/lib/format';
@@ -23,9 +25,10 @@ export function BudgetNotice({
   onUndo: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const removed = adjustment.deltaKcal < 0;
   // The pace chosen, as the profile offers it; the pace measured, as Progrès shows it.
-  const asked = String(Math.abs(adjustment.askedKgPerWeek)).replace('.', ',');
+  const asked = formatDecimal(Math.abs(adjustment.askedKgPerWeek));
   const observed = formatKg(Math.abs(adjustment.observedKgPerWeek));
   const hungry = adjustment.hungryDays;
 
@@ -35,25 +38,27 @@ export function BudgetNotice({
   const said =
     adjustment.verdict === 'adjusted'
       ? {
-          title: `Nouvel objectif du jour\u00a0: ${formatCalories(adjustment.budgetKcal)}`,
+          title: t('home.budget.adjustedTitle', { kcal: formatCalories(adjustment.budgetKcal) }),
           body:
             adjustment.askedKgPerWeek === 0
-              ? `Ton poids bougeait de ${observed}\u00a0kg par semaine.`
-              : `Tu ${adjustment.observedKgPerWeek < 0 ? 'perdais' : 'prenais'} ${observed}\u00a0kg par semaine au lieu de ${asked}.`,
+              ? t('home.budget.adjustedMaintain', { kg: observed })
+              : adjustment.observedKgPerWeek < 0
+                ? t('home.budget.adjustedLosing', { kg: observed, asked })
+                : t('home.budget.adjustedGaining', { kg: observed, asked }),
         }
       : adjustment.verdict === 'under_floor'
         ? {
-            title: `Tu peux manger jusqu'à ${formatCalories(adjustment.budgetKcal)}`,
-            body: `Tu perds ${observed}\u00a0kg par semaine, trop vite pour ton muscle.`,
+            title: t('home.budget.underFloorTitle', { kcal: formatCalories(adjustment.budgetKcal) }),
+            body: t('home.budget.underFloorBody', { kg: observed }),
           }
         : adjustment.verdict === 'held'
           ? {
-              title: `Objectif du jour inchangé\u00a0: ${formatCalories(adjustment.budgetKcal)}`,
-              body: `Tu as eu faim ${hungry} soirs, baisser encore serait intenable.`,
+              title: t('home.budget.unchangedTitle', { kcal: formatCalories(adjustment.budgetKcal) }),
+              body: t('home.budget.heldBody', { hungry }),
             }
           : {
-              title: `Objectif du jour inchangé\u00a0: ${formatCalories(adjustment.budgetKcal)}`,
-              body: `Tu as eu faim ${hungry} soirs, ralentis un peu.`,
+              title: t('home.budget.unchangedTitle', { kcal: formatCalories(adjustment.budgetKcal) }),
+              body: t('home.budget.strainedBody', { hungry }),
             };
 
   const tint = adjustment.verdict === 'adjusted' ? theme.color.positiveText : theme.color.accentText;
@@ -104,34 +109,34 @@ export function BudgetNotice({
       <View style={{ flexDirection: 'row', gap: theme.space.sm, marginTop: theme.space.md }}>
         <Tap onPress={onSeen} style={button}>
           <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: theme.color.ink }]}>
-            Compris
+            {t('home.budget.gotIt')}
           </Text>
         </Tap>
         {adjustment.verdict === 'adjusted' ? (
-          <Tap onPress={onUndo} accessibilityHint="Remet l'objectif du jour d'avant" style={button}>
+          <Tap onPress={onUndo} accessibilityHint={t('home.budget.undoHint')} style={button}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: theme.color.ink }]}>
-              Garder l&apos;ancien
+              {t('home.budget.keepOld')}
             </Text>
           </Tap>
         ) : adjustment.verdict === 'under_floor' ? null : (
           /* Nothing to undo: what this fortnight suggests is a gentler rate. */
           <Tap
             onPress={() => router.push('/settings/profile')}
-            accessibilityHint="Ouvre ton profil pour viser un rythme plus doux"
+            accessibilityHint={t('home.budget.slowHint')}
             style={button}
           >
             <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: theme.color.ink }]}>
-              Ralentir
+              {t('home.budget.slow')}
             </Text>
           </Tap>
         )}
         <Tap
           onPress={() => router.push('/activity')}
-          accessibilityHint="Explique comment ta dépense et ton objectif du jour sont lus"
+          accessibilityHint={t('home.budget.whyHint')}
           style={button}
         >
           <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: theme.color.accentText }]}>
-            Pourquoi
+            {t('home.budget.why')}
           </Text>
         </Tap>
       </View>

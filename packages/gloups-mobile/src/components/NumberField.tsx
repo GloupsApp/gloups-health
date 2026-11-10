@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { TextInput } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
+import { formatDecimal } from '@/i18n/format';
 
-const write = (value: number | null) => (value === null ? '' : String(value).replace('.', ','));
+const write = (value: number | null) => (value === null ? '' : formatDecimal(value));
 
 /**
  * The typing lives here, and only a settled figure leaves: "72," on its way to

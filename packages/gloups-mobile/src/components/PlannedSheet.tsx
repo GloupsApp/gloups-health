@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
@@ -8,11 +9,10 @@ import { Tap } from '@/components/Tap';
 import type { PlannedMeal } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatGrams, formatKcal, formatMealType } from '@/lib/format';
-import { plateWeight } from '@/lib/planned';
+import { dayName, plateWeight } from '@/lib/planned';
 import { MACROS } from '@/lib/macros';
 import { DishArt } from '@/components/DishArt';
-
-const DAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' });
+import { useLocale } from '@/i18n/format';
 
 /**
  * What a planned meal can become: eaten, or nothing. Cooking it logs the
@@ -38,6 +38,8 @@ export function PlannedSheet({
   onShop?: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
+  const locale = useLocale();
   const [logging, setLogging] = useState(false);
   const weight = plateWeight(meal?.ingredients ?? []);
   const card = { backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' } as const;
@@ -54,13 +56,19 @@ export function PlannedSheet({
 
             <View style={{ gap: theme.space.xxs }}>
               <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>
-                {`${formatMealType(meal.mealType)} prévu · ${DAY.format(new Date(`${meal.date}T12:00:00`))}`}
+                {t('planning.plannedSheet.plannedOn', {
+                  meal: formatMealType(meal.mealType),
+                  mealLower: formatMealType(meal.mealType).toLowerCase(),
+                  day: dayName(new Date(`${meal.date}T12:00:00`), 'long', locale),
+                })}
               </Text>
               {meal.description !== null && (
                 <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{meal.description}</Text>
               )}
               <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>
-                {meal.minutes === null ? `${formatKcal(meal.totalKcal)}\u00a0cal par part` : `${formatKcal(meal.totalKcal)}\u00a0cal par part · ${meal.minutes}\u00a0min`}
+                {meal.minutes === null
+                  ? t('planning.plannedSheet.perServing', { kcal: formatKcal(meal.totalKcal) })
+                  : t('planning.plannedSheet.perServingMinutes', { kcal: formatKcal(meal.totalKcal), minutes: meal.minutes })}
               </Text>
             </View>
 
@@ -69,7 +77,7 @@ export function PlannedSheet({
                 <View
                   key={macro.key}
                   accessible
-                  accessibilityLabel={`${macro.label}, ${Math.round(meal[`${macro.key}G`])} grammes`}
+                  accessibilityLabel={t('planning.macroA11y', { macro: macro.label, grams: Math.round(meal[`${macro.key}G`]) })}
                   style={{ flex: 1, alignItems: 'center' }}
                 >
                   <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { fontSize: 17, lineHeight: 22, color: theme.color[`${macro.key}Text`] }]}>
@@ -91,7 +99,7 @@ export function PlannedSheet({
             {meal.ingredients.length > 0 && (
               <View style={{ gap: 6 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, paddingHorizontal: theme.space.lg }}>
-                  <Eyebrow>Ce qu&apos;il faut</Eyebrow>
+                  <Eyebrow>{t('planning.plannedSheet.whatYouNeed')}</Eyebrow>
                   {weight.grams > 0 && (
                     <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
                       {weight.exact ? formatGrams(weight.grams) : `~ ${formatGrams(weight.grams)}`}
@@ -114,8 +122,8 @@ export function PlannedSheet({
                     </View>
                   ))}
                   {onShop !== undefined && (
-                    <Tap onPress={onShop} accessibilityLabel="Ajouter aux courses" style={[{ minHeight: 44, justifyContent: 'center', marginLeft: theme.space.lg }, line]}>
-                      <Text style={[theme.text.body, { color: theme.color.accentText }]}>Ajouter aux courses</Text>
+                    <Tap onPress={onShop} accessibilityLabel={t('planning.plannedSheet.addToGroceries')} style={[{ minHeight: 44, justifyContent: 'center', marginLeft: theme.space.lg }, line]}>
+                      <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('planning.plannedSheet.addToGroceries')}</Text>
                     </Tap>
                   )}
                 </View>
@@ -125,7 +133,7 @@ export function PlannedSheet({
             {meal.steps.length > 0 && (
               <View style={{ gap: 6 }}>
                 <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>
-                  {`La recette · ${meal.steps.length} ${meal.steps.length === 1 ? 'étape' : 'étapes'}`}
+                  {t('planning.plannedSheet.recipe', { count: meal.steps.length })}
                 </Eyebrow>
                 <View style={card}>
                   {meal.steps.map((step, index) => (
@@ -144,7 +152,7 @@ export function PlannedSheet({
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.xs }}>
             <Button
-              label="Je l'ai mangé"
+              label={t('planning.plannedSheet.ate')}
               icon="check"
               loading={logging}
               onPress={() => {
@@ -156,16 +164,16 @@ export function PlannedSheet({
               style={{ flex: 1 }}
             />
             {onChange !== undefined && (
-              <Button label="Changer" accessibilityLabel="Changer ce repas" variant="ghost" onPress={onChange} style={{ paddingHorizontal: theme.space.lg }} />
+              <Button label={t('planning.plannedSheet.change')} accessibilityLabel={t('planning.plannedSheet.changeA11y')} variant="ghost" onPress={onChange} style={{ paddingHorizontal: theme.space.lg }} />
             )}
             <Tap
               onPress={() =>
-                Alert.alert('Retirer ce repas\u202f?', `${meal.title} quitte ton programme. Ta liste de courses reste telle quelle.`, [
-                  { text: 'Annuler', style: 'cancel' },
-                  { text: 'Retirer', style: 'destructive', onPress: onRemove },
+                Alert.alert(t('planning.plannedSheet.removeAlert.title'), t('planning.plannedSheet.removeAlert.message', { title: meal.title }), [
+                  { text: t('common.cancel'), style: 'cancel' },
+                  { text: t('planning.plannedSheet.removeAlert.remove'), style: 'destructive', onPress: onRemove },
                 ])
               }
-              accessibilityLabel="Retirer ce repas prévu"
+              accessibilityLabel={t('planning.plannedSheet.removeA11y')}
               style={{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface }}
             >
               <Icon name="trash" size={19} color={theme.color.danger} />

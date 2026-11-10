@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { useScanSessionStore } from '@/store/scanSession';
 import { useShoppingStore } from '@/store/shopping';
@@ -24,6 +25,7 @@ const CODE_LENGTH = { min: 8, max: 14 };
  */
 export default function ScannerScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const focused = useIsFocused();
@@ -69,7 +71,7 @@ export default function ScannerScreen() {
     }
 
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    say(outcome === 'unknown' ? "Ce code n'est pas dans la base" : 'Réseau capricieux, réessaie');
+    say(outcome === 'unknown' ? t('logging.scanner.unknown') : t('logging.scanner.failed'));
   };
 
   // A full-screen modal cannot be replaced by a sheet: it closes, then the fiche opens.
@@ -86,7 +88,7 @@ export default function ScannerScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.color.background, paddingHorizontal: theme.space.screen, paddingTop: insets.top + 72, gap: theme.space.md }}>
         <View style={{ position: 'absolute', top: insets.top + theme.space.sm, left: theme.space.lg }}>
-          <Tap onPress={() => router.back()} accessibilityLabel="Fermer">
+          <Tap onPress={() => router.back()} accessibilityLabel={t('common.close')}>
             <Glass interactive fallback={theme.color.surface} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="close" size={17} weight="bold" color={theme.color.ink} />
             </Glass>
@@ -94,18 +96,18 @@ export default function ScannerScreen() {
         </View>
         <Icon name="camera" size={40} color={theme.color.accentText} />
         <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-          Gloups a besoin de la caméra
+          {t('logging.scanner.permissionTitle')}
         </Text>
         <Text style={[theme.text.body, { color: theme.color.inkSecondary, marginBottom: theme.space.sm }]}>
-          Pour lire le code-barres, rien d&apos;autre. Rien n&apos;est enregistré.
+          {t('logging.scanner.permissionBody')}
         </Text>
         {/* Refused once for good, the system no longer asks: only its settings can. */}
         {permission.canAskAgain ? (
-          <Button label="Autoriser" onPress={() => void requestPermission()} />
+          <Button label={t('logging.scanner.allow')} onPress={() => void requestPermission()} />
         ) : (
-          <Button label="Ouvrir les réglages" onPress={() => void Linking.openSettings()} />
+          <Button label={t('common.openSettings')} onPress={() => void Linking.openSettings()} />
         )}
-        <Button label="Taper le code" variant="ghost" onPress={() => setTyping(true)} />
+        <Button label={t('logging.scanner.typeCode')} variant="ghost" onPress={() => setTyping(true)} />
       </View>
     );
   }
@@ -117,7 +119,7 @@ export default function ScannerScreen() {
         style={{ flex: 1, backgroundColor: theme.color.background }}
       >
         <View style={{ paddingTop: insets.top + theme.space.sm, paddingHorizontal: theme.space.lg }}>
-          <Tap onPress={() => setTyping(false)} accessibilityLabel="Revenir à la caméra" style={{ alignSelf: 'flex-start' }}>
+          <Tap onPress={() => setTyping(false)} accessibilityLabel={t('logging.scanner.backToCamera')} style={{ alignSelf: 'flex-start' }}>
             <Glass interactive fallback={theme.color.surface} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="back" size={17} weight="bold" color={theme.color.ink} />
             </Glass>
@@ -125,15 +127,15 @@ export default function ScannerScreen() {
         </View>
 
         <View style={{ flex: 1, paddingHorizontal: theme.space.screen, paddingTop: theme.space.md, gap: theme.space.sm }}>
-          <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>Tape le code</Text>
+          <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>{t('logging.scanner.typeTitle')}</Text>
           <Text style={[theme.text.body, { color: theme.color.inkSecondary, marginBottom: theme.space.sm }]}>
-            Emballage froissé, reflet, code trop petit&nbsp;: les chiffres sont écrits sous les barres.
+            {t('logging.scanner.typeBody')}
           </Text>
           <TextInput
             value={typed}
             onChangeText={(text) => setTyped(text.replace(/\D/g, '').slice(0, CODE_LENGTH.max))}
             keyboardType="number-pad"
-            accessibilityLabel="Code-barres"
+            accessibilityLabel={t('logging.scanner.barcode')}
             autoFocus
             placeholder="3017620422003"
             placeholderTextColor={theme.color.inkTertiary}
@@ -152,7 +154,7 @@ export default function ScannerScreen() {
         </View>
 
         <View style={{ paddingHorizontal: theme.space.screen, paddingBottom: theme.space.md }}>
-          <Button label="Chercher" disabled={typed.length < CODE_LENGTH.min} onPress={() => open(typed)} />
+          <Button label={t('logging.scanner.search')} disabled={typed.length < CODE_LENGTH.min} onPress={() => open(typed)} />
         </View>
       </KeyboardAvoidingView>
     );
@@ -176,28 +178,28 @@ export default function ScannerScreen() {
           <Text accessibilityLiveRegion="polite" style={[theme.text.meta, { color: '#FFFFFF' }]}>
             {note ??
               (pending !== null
-                ? 'Je regarde...'
+                ? t('logging.scanner.looking')
                 : shopping
-                  ? 'Scanne en rayon, coche en avançant'
-                  : 'Vise le code-barres, enchaîne')}
+                  ? t('logging.scanner.shopHint')
+                  : t('logging.scanner.hint'))}
           </Text>
         </Glass>
       </View>
 
       <View style={{ position: 'absolute', top: insets.top + 8, left: theme.space.lg, right: theme.space.lg, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Tap onPress={() => router.back()} accessibilityLabel="Fermer">
+        <Tap onPress={() => router.back()} accessibilityLabel={t('common.close')}>
           <Glass dark interactive style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="close" size={17} weight="bold" color="#FFFFFF" />
           </Glass>
         </Tap>
-        <Tap onPress={() => router.push('/products')} accessibilityLabel="Chercher un produit par son nom">
+        <Tap onPress={() => router.push('/products')} accessibilityLabel={t('logging.scanner.searchByName')}>
           <Glass
             dark
             interactive
             style={{ minHeight: 44, borderRadius: theme.radius.pill, paddingHorizontal: theme.space.lg, flexDirection: 'row', alignItems: 'center', gap: 6 }}
           >
             <Icon name="search" size={16} weight="bold" color="#FFFFFF" />
-            <Text style={[theme.text.label, { color: '#FFFFFF' }]}>Chercher</Text>
+            <Text style={[theme.text.label, { color: '#FFFFFF' }]}>{t('logging.scanner.search')}</Text>
           </Glass>
         </Tap>
       </View>
@@ -219,7 +221,7 @@ export default function ScannerScreen() {
                   {last.name}
                 </Text>
                 <Text style={[theme.text.caption, { color: onList === null ? theme.color.inkSecondary : theme.color.positiveText }]}>
-                  {onList === null ? 'Pas sur ta liste' : `Sur ta liste\u00a0: ${onList.name}`}
+                  {onList === null ? t('logging.scanner.notOnList') : t('logging.scanner.onList', { name: onList.name })}
                 </Text>
               </View>
               <ScoreRing score={last.score} size={48} stroke={6} fontSize={16} />
@@ -227,17 +229,17 @@ export default function ScannerScreen() {
 
             <View style={{ flexDirection: 'row', gap: theme.space.sm }}>
               <Button
-                label={onList === null ? 'Ajouter à la liste' : 'Cocher'}
-                accessibilityLabel={onList === null ? 'Ajouter à la liste' : 'Cocher sur la liste'}
+                label={onList === null ? t('logging.scanner.addToList') : t('logging.scanner.check')}
+                accessibilityLabel={onList === null ? t('logging.scanner.addToList') : t('logging.scanner.checkLabel')}
                 onPress={() => {
                   if (onList === null) void add(last.name, null);
                   else void check(onList.id, true);
                   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                  say(onList === null ? 'Ajouté à ta liste' : 'Coché');
+                  say(onList === null ? t('logging.scanner.added') : t('logging.scanner.checked'));
                 }}
                 style={{ flex: 1, minHeight: 44 }}
               />
-              <Button label="La fiche" variant="secondary" accessibilityLabel="Voir la fiche" onPress={() => open(last.barcode)} style={{ flex: 1, minHeight: 44 }} />
+              <Button label={t('logging.scanner.page')} variant="secondary" accessibilityLabel={t('logging.scanner.pageLabel')} onPress={() => open(last.barcode)} style={{ flex: 1, minHeight: 44 }} />
             </View>
           </View>
         )}
@@ -245,12 +247,12 @@ export default function ScannerScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, paddingHorizontal: 4 }} pointerEvents="box-none">
           {/* In shopping mode the list opened this scanner: it is right underneath. */}
           {shopping ? (
-            <Tap onPress={() => router.back()} accessibilityLabel="Ta liste de courses" style={{ flex: 1 }}>
+            <Tap onPress={() => router.back()} accessibilityLabel={t('logging.scanner.listLabel')} style={{ flex: 1 }}>
               <Glass dark interactive style={{ minHeight: 52, borderRadius: theme.radius.pill, flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingHorizontal: 18 }}>
                 <Icon name="list" size={20} color="#FFFFFF" />
                 <View>
-                  <Text style={[theme.text.label, { color: '#FFFFFF' }]}>Ma liste</Text>
-                  <Text style={[theme.text.caption, { color: 'rgba(255, 255, 255, 0.75)' }]}>{`${left} sur ${items.length} à prendre`}</Text>
+                  <Text style={[theme.text.label, { color: '#FFFFFF' }]}>{t('logging.scanner.list')}</Text>
+                  <Text style={[theme.text.caption, { color: 'rgba(255, 255, 255, 0.75)' }]}>{t('logging.scanner.left', { left, total: items.length })}</Text>
                 </View>
               </Glass>
             </Tap>
@@ -259,7 +261,7 @@ export default function ScannerScreen() {
           )}
 
           {products.length > 0 && (
-            <Tap onPress={() => router.push('/session')} accessibilityLabel="Comparer les produits scannés">
+            <Tap onPress={() => router.push('/session')} accessibilityLabel={t('logging.scanner.compareLabel')}>
               <Glass dark interactive style={{ minHeight: 52, borderRadius: theme.radius.pill, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 18 }}>
                 <View style={{ flexDirection: 'row' }}>
                   {products.slice(0, 3).map((product, index) => (
@@ -285,9 +287,9 @@ export default function ScannerScreen() {
                   ))}
                 </View>
                 <View>
-                  <Text style={[theme.text.label, { color: '#FFFFFF' }]}>Comparer</Text>
+                  <Text style={[theme.text.label, { color: '#FFFFFF' }]}>{t('logging.scanner.compare')}</Text>
                   <Text style={[theme.text.caption, { color: 'rgba(255, 255, 255, 0.75)' }]}>
-                    {`${products.length} produit${products.length > 1 ? 's' : ''}`}
+                    {t('logging.scanner.products', { count: products.length })}
                   </Text>
                 </View>
               </Glass>

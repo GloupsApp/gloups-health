@@ -1,4 +1,7 @@
 import type { MealType, PlannedIngredient } from '@gloups/contracts';
+import { currentLocale, t } from '@/i18n';
+import { dateFormat } from '@/i18n/format';
+import { formatMealType } from '@/lib/format';
 
 const WEIGHT = /^(\d+(?:[.,]\d+)?)\s*(kg|kilos?|grammes?|gr|g)\b/i;
 const TO_GRAMS: Record<string, number> = { kg: 1000, kilo: 1000, kilos: 1000 };
@@ -26,14 +29,30 @@ export function plateWeight(ingredients: PlannedIngredient[]): { grams: number; 
 /** The order a day is read in: the dessert or snack last, after dinner. */
 export const DAY_MOMENTS: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
-const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' });
+/** "mardi 10" in French, "Tuesday 10" in English; short gives "mar. 10" and "Tue 10". */
+export function dayName(date: Date, weekday: 'long' | 'short' = 'long', locale: string = currentLocale()): string {
+  return t('planning.days.weekdayDay', { weekday: dateFormat({ weekday }, locale).format(date), day: date.getDate() });
+}
 
-/** The seven days that can be planned, today first, keyed on the phone's calendar. */
-export function weekDays(now: Date = new Date()): { date: string; label: string }[] {
+/** "Dîner prévu", "Collation prévue": the word agrees with the meal in French. */
+export function plannedLabel(mealType: MealType): string {
+  const meal = formatMealType(mealType);
+  return t(mealType === 'snack' ? 'planning.planned.snack' : 'planning.planned.meal', { meal, mealLower: meal.toLowerCase() });
+}
+
+/**
+ * The seven days that can be planned, today first, keyed on the phone's
+ * calendar. The labels are in the language of `locale`, so pass the one the
+ * screen renders with.
+ */
+export function weekDays(now: Date = new Date(), locale: string = currentLocale()): { date: string; label: string }[] {
   return Array.from({ length: 7 }, (unused, offset) => {
     const day = new Date(now);
     day.setDate(day.getDate() + offset);
     const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-    return { date, label: offset === 0 ? "aujourd'hui" : offset === 1 ? 'demain' : WEEKDAY.format(day) };
+    return {
+      date,
+      label: offset === 0 ? t('planning.days.today') : offset === 1 ? t('planning.days.tomorrow') : dayName(day, 'long', locale),
+    };
   });
 }

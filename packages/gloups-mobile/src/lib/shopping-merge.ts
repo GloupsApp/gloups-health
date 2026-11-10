@@ -1,4 +1,5 @@
 import { normalise, type ShoppingItem } from '@gloups/contracts';
+import { formatDecimal } from '@/i18n/format';
 
 /** One line on the list, standing for every item of the same thing. */
 export interface ShoppingLine {
@@ -24,7 +25,7 @@ const TO_BASE: Record<string, [string, number]> = {
 };
 
 function format(value: number): string {
-  return String(Math.round(value * 10) / 10).replace('.', ',');
+  return formatDecimal(Math.round(value * 10) / 10);
 }
 
 /**

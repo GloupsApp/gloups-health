@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { mealSchema, type Meal, parse } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
+import { t } from '@/i18n';
 import { todayKey } from './day';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error' | 'offline';
@@ -128,11 +129,11 @@ export interface DayGroup {
   meals: Meal[];
 }
 
-const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
 const MONTHS = [
-  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
-];
+  'january', 'february', 'march', 'april', 'may', 'june',
+  'july', 'august', 'september', 'october', 'november', 'december',
+] as const;
 
 /** Grouped by day so the history reads as a journal rather than a flat list. */
 export function groupByDay(meals: Meal[], now: Date = new Date()): DayGroup[] {
@@ -154,9 +155,13 @@ export function groupByDay(meals: Meal[], now: Date = new Date()): DayGroup[] {
 }
 
 function labelFor(date: string, now: Date): string {
-  if (date === todayKey(now)) return "Aujourd'hui";
-  if (date === todayKey(new Date(now.getTime() - 86_400_000))) return 'Hier';
+  if (date === todayKey(now)) return t('logging.history.today');
+  if (date === todayKey(new Date(now.getTime() - 86_400_000))) return t('logging.history.yesterday');
 
   const parsed = new Date(`${date}T12:00:00`);
-  return `${WEEKDAYS[parsed.getDay()]} ${parsed.getDate()} ${MONTHS[parsed.getMonth()]}`;
+  return t('logging.history.day', {
+    weekday: t(`logging.history.weekdays.${WEEKDAYS[parsed.getDay()]}`),
+    day: parsed.getDate(),
+    month: t(`logging.history.months.${MONTHS[parsed.getMonth()]}`),
+  });
 }

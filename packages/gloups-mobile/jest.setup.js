@@ -45,3 +45,12 @@ jest.mock('react-native-safe-area-context', () => {
     useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
   };
 });
+
+// The suites were written against the French copy; English has its own in src/i18n.
+jest.mock('expo-localization', () => ({
+  getLocales: () => [{ languageCode: 'fr', languageTag: 'fr-FR', regionCode: 'FR' }],
+  useLocales: () => [{ languageCode: 'fr', languageTag: 'fr-FR', regionCode: 'FR' }],
+}));
+
+// The app loads i18n from its root layout; a component rendered alone needs it too.
+require('./src/i18n');

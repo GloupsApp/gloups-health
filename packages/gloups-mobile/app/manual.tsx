@@ -7,6 +7,7 @@ import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeabl
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { formatQuantity, type FavoriteLine } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal } from '@/lib/format';
 import { announceLogged } from '@/lib/logged';
@@ -18,8 +19,6 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { Icon } from '@/components/Icon';
 import { UndoRemove } from '@/components/UndoRemove';
 
-const ROW_ACTIONS = [{ name: 'delete', label: 'Retirer' }];
-
 const LineRow = memo(function LineRow({
   line,
   at,
@@ -30,6 +29,8 @@ const LineRow = memo(function LineRow({
   onRemove: (line: FavoriteLine, at: number) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
+  const rowActions = useMemo(() => [{ name: 'delete', label: t('logging.mealItemRow.remove') }], [t]);
 
   return (
     <ReanimatedSwipeable
@@ -42,7 +43,7 @@ const LineRow = memo(function LineRow({
             swipeable.close();
             onRemove(line, at);
           }}
-          accessibilityLabel={`Retirer ${line.name}`}
+          accessibilityLabel={t('logging.manual.removeLabel', { name: line.name })}
           style={{ minWidth: 88, paddingHorizontal: theme.space.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.danger }}
         >
           <Icon name="trash" size={18} color="#FFFFFF" />
@@ -53,7 +54,7 @@ const LineRow = memo(function LineRow({
       <View
         accessible
         accessibilityLabel={`${line.name}, ${formatQuantity(line.quantity, line.unit)}, ${formatCalories(line.kcal)}`}
-        accessibilityActions={ROW_ACTIONS}
+        accessibilityActions={rowActions}
         onAccessibilityAction={() => onRemove(line, at)}
         style={{ paddingLeft: theme.space.lg, backgroundColor: theme.color.card }}
       >
@@ -84,6 +85,7 @@ const LineRow = memo(function LineRow({
  */
 export default function ManualScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   // A sentence written elsewhere becomes the name of the first line to fill in.
   // A past day to add to (YYYY-MM-DD) is noted at noon; the moment is read from the food.
@@ -131,9 +133,9 @@ export default function ManualScreen() {
   };
 
   const macros: [string, number, string][] = [
-    ['Prot.', total.protein, theme.color.protein],
-    ['Gluc.', total.carb, theme.color.carb],
-    ['Lip.', total.fat, theme.color.fat],
+    [t('logging.manual.protein'), total.protein, theme.color.protein],
+    [t('logging.manual.carbs'), total.carb, theme.color.carb],
+    [t('logging.manual.fat'), total.fat, theme.color.fat],
   ];
 
   return (
@@ -142,7 +144,7 @@ export default function ManualScreen() {
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.xs, paddingBottom: 24, gap: theme.space.md }}>
         <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-          Noter à la main
+          {t('logging.manual.title')}
         </Text>
 
         <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingHorizontal: theme.space.lg, paddingVertical: 14, gap: theme.space.xs }}>
@@ -162,12 +164,12 @@ export default function ManualScreen() {
 
         {lines.length === 0 && (
           <Text style={[theme.text.body, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-            Reprends ce que tu manges souvent, ou tape les valeurs. Aucune analyse n&apos;est utilisée.
+            {t('logging.manual.intro')}
           </Text>
         )}
 
         <View style={{ gap: 6, marginTop: theme.space.sm }}>
-          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Aliments</Eyebrow>
+          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('logging.manual.foods')}</Eyebrow>
           <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' }}>
             {/* The app has no gesture root of its own; the swipes need one around them. */}
             <GestureHandlerRootView>
@@ -177,25 +179,25 @@ export default function ManualScreen() {
             </GestureHandlerRootView>
             <Tap
               onPress={() => setPicking(true)}
-              accessibilityLabel="Ajouter un aliment"
+              accessibilityLabel={t('logging.mealResult.addFood')}
               style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingHorizontal: theme.space.lg }}
             >
               <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: theme.color.primaryFill, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name="plus" size={12} weight="bold" color={theme.color.onPrimary} />
               </View>
-              <Text style={[theme.text.body, { color: theme.color.accentText }]}>Ajouter un aliment</Text>
+              <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('logging.mealResult.addFood')}</Text>
             </Tap>
           </View>
           {lines.length > 0 && (
             <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-              Glisse une ligne vers la gauche pour la retirer.
+              {t('logging.manual.swipeHint')}
             </Text>
           )}
         </View>
 
         {failed && (
           <Text accessibilityRole="alert" style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.danger }]}>
-            Le repas n&apos;est pas parti. Réessaie dans un instant.
+            {t('logging.manual.failed')}
           </Text>
         )}
       </ScrollView>
@@ -213,7 +215,7 @@ export default function ManualScreen() {
             }}
           />
         )}
-        <Button label="Ajouter au journal" disabled={lines.length === 0} loading={saving} onPress={() => void save()} />
+        <Button label={t('logging.manual.save')} disabled={lines.length === 0} loading={saving} onPress={() => void save()} />
       </View>
 
       <AddFoodSheet

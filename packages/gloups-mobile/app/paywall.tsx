@@ -2,6 +2,7 @@ import { Tap } from '@/components/Tap';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/components/Button';
 import { BottomBar } from '@/components/BottomBar';
@@ -11,45 +12,24 @@ import { getPurchasesBridge } from '@/billing/purchases';
 import { useMeStore } from '@/store/me';
 import { PRIVACY_URL, TERMS_URL } from '@/lib/links';
 
-const INCLUDED = ['Analyses photo illimitées', 'Demandes au coach illimitées'];
+const INCLUDED = ['photos', 'coach'] as const;
 
 const STORE = Platform.OS === 'android' ? 'Google Play' : 'App Store';
 
 type Reason = 'quota' | 'low' | 'settings' | 'coach';
 
-/** What brought the person here, said first; the second line is for when nothing can be bought yet. */
-const COPY: Record<Reason, { title: string; body: string; closed: string; stay: string }> = {
-  quota: {
-    title: 'Tes 3 analyses du jour sont utilisées',
-    body: 'Elles reviennent demain matin. Abonné, tu photographies sans compter.',
-    closed: "Elles reviennent demain matin. L'illimité arrive bientôt.",
-    stay: 'Continuer avec 3 analyses par jour',
-  },
-  low: {
-    title: "Plus qu'une analyse aujourd'hui",
-    body: 'Abonné, tu photographies sans compter.',
-    closed: "Tes 3 analyses reviennent demain matin. L'illimité arrive bientôt.",
-    stay: 'Garder ma dernière analyse',
-  },
-  settings: {
-    title: 'Gloups illimité',
-    body: 'Gratuit, 3 analyses par jour. Abonné, tout est illimité.',
-    closed: "Gratuit, 3 analyses par jour. L'illimité arrive bientôt.",
-    stay: 'Rester en gratuit',
-  },
-  coach: {
-    title: 'Ton coach, quand tu veux',
-    body: 'Tes demandes reviennent lundi. Abonné, tu lui écris quand tu veux.',
-    closed: "Tes demandes reviennent lundi. L'illimité arrive bientôt.",
-    stay: 'Attendre lundi',
-  },
-};
-
 export default function PaywallScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const { reason: asked } = useLocalSearchParams<{ reason?: string }>();
   const reason: Reason = asked === 'low' || asked === 'settings' || asked === 'coach' ? asked : 'quota';
-  const copy = COPY[reason];
+  // What brought the person here, said first; `closed` is for when nothing can be bought yet.
+  const copy = {
+    title: t(`account.paywall.reasons.${reason}.title`),
+    body: t(`account.paywall.reasons.${reason}.body`),
+    closed: t(`account.paywall.reasons.${reason}.closed`),
+    stay: t(`account.paywall.reasons.${reason}.stay`),
+  };
   const paid = useMeStore((state) => state.tier === 'paid');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -67,7 +47,7 @@ export default function PaywallScreen() {
 
   const restore = async () => {
     if (!purchases) {
-      setNote("L'abonnement n'est pas encore disponible sur cette version.");
+      setNote(t('account.paywall.notAvailable'));
       return;
     }
 
@@ -76,11 +56,11 @@ export default function PaywallScreen() {
       await purchases.restore();
       setNote(
         (await useMeStore.getState().waitForPaid())
-          ? 'Ton abonnement est de retour.'
-          : `Aucun abonnement trouvé sur ton compte ${STORE}.`,
+          ? t('account.paywall.restored')
+          : t('account.paywall.noneFound', { store: STORE }),
       );
     } catch {
-      setNote(`Impossible de joindre ${Platform.OS === 'android' ? 'Google Play' : "l'App Store"}. Réessaie dans un instant.`);
+      setNote(Platform.OS === 'android' ? t('account.paywall.unreachable.googlePlay') : t('account.paywall.unreachable.appStore'));
     } finally {
       setBusy(false);
     }
@@ -88,7 +68,7 @@ export default function PaywallScreen() {
 
   const buy = async () => {
     if (!purchases) {
-      setNote("L'abonnement n'est pas encore disponible sur cette version.");
+      setNote(t('account.paywall.notAvailable'));
       return;
     }
 
@@ -100,14 +80,14 @@ export default function PaywallScreen() {
           router.back();
           return;
         }
-        setNote("L'achat est passé. Il met un moment à arriver jusqu'à Gloups\u00a0: rouvre cet écran dans une minute.");
+        setNote(t('account.paywall.purchasePending'));
         return;
       }
       if (outcome.status === 'cancelled') return;
       setNote(
         outcome.status === 'unavailable'
-          ? "L'offre n'est pas disponible pour le moment."
-          : "L'achat n'a pas abouti. Rien ne t'a été facturé.",
+          ? t('account.paywall.offerUnavailable')
+          : t('account.paywall.purchaseFailed'),
       );
     } finally {
       setBusy(false);
@@ -129,15 +109,15 @@ export default function PaywallScreen() {
         <SheetHeader onClose={() => router.back()} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, gap: theme.space.md }}>
           <Text accessibilityRole="header" style={[theme.text.title, { textAlign: 'center', color: theme.color.ink }]}>
-            {'Gloups illimité\nest à toi'}
+            {t('account.paywall.paid.title')}
           </Text>
           <Text style={[theme.text.body, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-            {`Analyses et coach sans limite. L'abonnement se gère dans ton compte ${STORE}.`}
+            {t('account.paywall.paid.body', { store: STORE })}
           </Text>
         </ScrollView>
         {manageUrl !== null && (
           <BottomBar>
-            <Button label="Gérer mon abonnement" icon="external" onPress={() => void Linking.openURL(manageUrl)} />
+            <Button label={t('account.paywall.paid.manage')} icon="external" onPress={() => void Linking.openURL(manageUrl)} />
           </BottomBar>
         )}
       </View>
@@ -160,27 +140,27 @@ export default function PaywallScreen() {
 
         <View style={[group, { marginTop: theme.space.xl }]}>
           <View style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingHorizontal: theme.space.lg }}>
-            <Text style={[theme.text.bodyStrong, { flex: 1, color: theme.color.ink }]}>Gloups illimité</Text>
+            <Text style={[theme.text.bodyStrong, { flex: 1, color: theme.color.ink }]}>{t('account.paywall.plan')}</Text>
             {/* No price where there is nothing to buy: a button that cannot
                 charge anyone must not name a sum. */}
             {purchases === null ? (
-              <Text style={[theme.text.body, { color: theme.color.accentText }]}>Bientôt</Text>
+              <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('account.paywall.soon')}</Text>
             ) : (
-              price !== null && <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{`${price} / mois`}</Text>
+              price !== null && <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{t('account.paywall.perMonth', { price })}</Text>
             )}
           </View>
           {INCLUDED.map((line) => (
             <View key={line} style={{ paddingLeft: theme.space.lg }}>
               <View style={[separator, { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingRight: theme.space.lg }]}>
                 <Icon name="check" size={17} weight="bold" color={theme.color.accentText} />
-                <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{line}</Text>
+                <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{t(`account.paywall.included.${line}`)}</Text>
               </View>
             </View>
           ))}
         </View>
 
         <Text style={[theme.text.caption, { marginTop: theme.space.md, paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-          Toujours gratuit&nbsp;: 3 analyses par jour, le scan, la saisie et tes courbes.
+          {t('account.paywall.alwaysFree')}
         </Text>
       </ScrollView>
 
@@ -191,7 +171,7 @@ export default function PaywallScreen() {
           </Text>
         )}
         <Button
-          label={purchases === null ? 'Continuer' : "S'abonner"}
+          label={purchases === null ? t('common.continue') : t('account.paywall.subscribe')}
           loading={busy}
           onPress={() => (purchases === null ? router.back() : void buy())}
         />
@@ -201,12 +181,14 @@ export default function PaywallScreen() {
         {purchases !== null && (
           <>
             <Text style={{ ...theme.font.body, fontSize: 11, lineHeight: 14, textAlign: 'center', color: theme.color.inkSecondary }}>
-              {`Abonnement mensuel${price === null ? '' : ` à ${price}`}, renouvelé automatiquement chaque mois tant que tu ne le résilies pas. Le paiement est débité sur ton compte ${STORE} à la confirmation de l'achat. Pour résilier, va dans les réglages de ce compte au moins 24 heures avant la fin du mois en cours.`}
+              {price === null
+                ? t('account.paywall.legal', { store: STORE })
+                : t('account.paywall.legalWithPrice', { price, store: STORE })}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: theme.space.md }}>
-              {link('Conditions', () => void Linking.openURL(TERMS_URL))}
-              {link('Confidentialité', () => void Linking.openURL(PRIVACY_URL))}
-              {link('Restaurer mes achats', () => void restore())}
+              {link(t('account.paywall.links.terms'), () => void Linking.openURL(TERMS_URL))}
+              {link(t('account.paywall.links.privacy'), () => void Linking.openURL(PRIVACY_URL))}
+              {link(t('account.paywall.links.restore'), () => void restore())}
             </View>
           </>
         )}

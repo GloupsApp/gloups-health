@@ -2,6 +2,7 @@ import { Tap } from '@/components/Tap';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
@@ -16,27 +17,40 @@ import { formatKcal } from '@/lib/format';
 import { MACROS } from '@/lib/macros';
 import { CookingLoader, CookingSkeleton } from '@/components/CookingLoader';
 import { DishArt } from '@/components/DishArt';
+import { i18n } from '@/i18n';
+import { dateFormat } from '@/i18n/format';
+import { dayName } from '@/lib/planned';
 
 /** About how long one dish of a session takes to write, for the bar to keep pace. */
 const DISH_MS = 25_000;
 const BOX_MOMENTS: BatchMoment[] = ['lunch', 'dinner', 'snack'];
-const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' });
-const LONG_DAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' });
 /** A snack box is the dessert, and is called that here. */
-const MOMENT_LABEL: Record<BatchMoment, string> = { lunch: 'Déjeuner', dinner: 'Dîner', snack: 'Dessert' };
+function momentLabel(moment: BatchMoment): string {
+  return i18n.t(`planning.batch.moment.${moment}`);
+}
 
-function dayLabel(key: string, format = WEEKDAY): string {
-  return format.format(new Date(`${key}T12:00:00`));
+/** "mar." in French, "Tue" in English. */
+function dayLabel(key: string): string {
+  return dateFormat({ weekday: 'short' }).format(new Date(`${key}T12:00:00`));
+}
+
+/** "mardi 10" in French, "Tuesday 10" in English. */
+function longDay(key: string): string {
+  return dayName(new Date(`${key}T12:00:00`));
 }
 
 function hours(minutes: number): string {
   const rest = minutes % 60;
-  return rest === 0 ? `${minutes / 60}\u00a0h` : `${Math.floor(minutes / 60)}\u00a0h\u00a0${rest}`;
+  return rest === 0
+    ? i18n.t('planning.batch.hours', { hours: minutes / 60 })
+    : i18n.t('planning.batch.hoursMinutes', { hours: Math.floor(minutes / 60), minutes: rest });
 }
 
 /** The days a storage serves, "lun." or "lun. à mer.", from dates already in order. */
 function span(dates: string[]): string {
-  return dates.length === 1 ? dayLabel(dates[0]) : `${dayLabel(dates[0])} à ${dayLabel(dates[dates.length - 1])}`;
+  return dates.length === 1
+    ? dayLabel(dates[0])
+    : i18n.t('planning.batch.span', { from: dayLabel(dates[0]), to: dayLabel(dates[dates.length - 1]) });
 }
 
 const RecipeRow = memo(function RecipeRow({
@@ -58,6 +72,7 @@ const RecipeRow = memo(function RecipeRow({
   onSwap?: (index: number) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const paragraph = [theme.text.body, { color: theme.color.ink }];
 
@@ -68,7 +83,11 @@ const RecipeRow = memo(function RecipeRow({
         disabled={detail === undefined}
         dim={false}
         onPress={() => setOpen((shown) => !shown)}
-        accessibilityLabel={detail === undefined ? recipe.title : open ? `Masquer le détail de ${recipe.title}` : `Voir le détail de ${recipe.title}`}
+        accessibilityLabel={
+          detail === undefined
+            ? recipe.title
+            : t(open ? 'planning.batch.recipe.hideA11y' : 'planning.batch.recipe.showA11y', { title: recipe.title })
+        }
         accessibilityState={detail === undefined ? undefined : { expanded: open }}
         style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingHorizontal: theme.space.lg, paddingVertical: 10 }}
       >
@@ -77,9 +96,9 @@ const RecipeRow = memo(function RecipeRow({
           <Text style={[theme.text.label, { color: theme.color.ink }]}>{recipe.title}</Text>
           <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
             {[
-              recipe.mealType === null ? null : MOMENT_LABEL[recipe.mealType],
-              `${recipe.portions * people} ${recipe.portions * people > 1 ? 'boîtes' : 'boîte'}`,
-              `${formatKcal(recipe.totalKcal)}\u00a0cal par boîte`,
+              recipe.mealType === null ? null : momentLabel(recipe.mealType),
+              t('planning.batch.recipe.boxes', { count: recipe.portions * people }),
+              t('planning.batch.recipe.kcalPerBox', { kcal: formatKcal(recipe.totalKcal) }),
             ]
               .filter((part) => part !== null)
               .join(' · ')}
@@ -103,7 +122,7 @@ const RecipeRow = memo(function RecipeRow({
               <View
                 key={macro.key}
                 accessible
-                accessibilityLabel={`${macro.label}, ${Math.round(recipe[`${macro.key}G`])} grammes`}
+                accessibilityLabel={t('planning.macroA11y', { macro: macro.label, grams: Math.round(recipe[`${macro.key}G`]) })}
                 style={{ flex: 1, alignItems: 'center' }}
               >
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { fontSize: 15, lineHeight: 20, color: theme.color[`${macro.key}Text`] }]}>
@@ -116,20 +135,20 @@ const RecipeRow = memo(function RecipeRow({
             ))}
           </View>
           <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-            {[...recipe.appliances.map((appliance) => APPLIANCE_LABEL[appliance]), recipe.freezes ? 'Se congèle' : 'Frigo seulement'].join(' · ')}
+            {[...recipe.appliances.map((appliance) => APPLIANCE_LABEL[appliance]), recipe.freezes ? t('planning.batch.recipe.freezes') : t('planning.batch.recipe.fridgeOnly')].join(' · ')}
           </Text>
 
           <View style={{ gap: theme.space.xxs }}>
-            <Eyebrow>Ingrédients</Eyebrow>
+            <Eyebrow>{t('planning.batch.recipe.ingredients')}</Eyebrow>
             {detail.shopping.map((line) => (
               <Text key={line.name} style={paragraph}>
-                {`${line.name}${line.quantity === null ? '' : `, ${line.quantity}`}${line.recipes.length > 1 ? ' (pour plusieurs plats)' : ''}`}
+                {`${line.name}${line.quantity === null ? '' : `, ${line.quantity}`}${line.recipes.length > 1 ? ` (${t('planning.batch.recipe.severalDishes')})` : ''}`}
               </Text>
             ))}
           </View>
           {detail.steps.length > 0 && (
             <View style={{ gap: theme.space.xxs }}>
-              <Eyebrow>Préparation</Eyebrow>
+              <Eyebrow>{t('planning.batch.recipe.steps')}</Eyebrow>
               {detail.steps.map((step, at) => (
                 <Text key={step.text} style={paragraph}>
                   {`${at + 1}. ${step.text}`}
@@ -138,16 +157,16 @@ const RecipeRow = memo(function RecipeRow({
             </View>
           )}
           <View style={{ gap: theme.space.xxs }}>
-            <Eyebrow>Le jour même</Eyebrow>
+            <Eyebrow>{t('planning.batch.recipe.onTheDay')}</Eyebrow>
             <Text style={paragraph}>{recipe.finish === null ? recipe.reheat : `${recipe.reheat}. ${recipe.finish}`}</Text>
           </View>
           {onSwap !== undefined && index !== undefined && (
             <Tap
               onPress={() => onSwap(index)}
-              accessibilityLabel={`Changer ${recipe.title}`}
+              accessibilityLabel={t('planning.batch.recipe.swapA11y', { title: recipe.title })}
               style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}
             >
-              <Text style={[theme.text.body, { color: theme.color.accentText }]}>Changer ce plat</Text>
+              <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('planning.batch.recipe.swap')}</Text>
             </Tap>
           )}
         </View>
@@ -163,6 +182,7 @@ const RecipeRow = memo(function RecipeRow({
  */
 export default function BatchScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const { status, recipes, draft, request, swapping } = useBatchStore(
     useShallow((state) => ({
       status: state.status,
@@ -239,31 +259,29 @@ export default function BatchScreen() {
       >
         <View style={{ gap: theme.space.xxs }}>
           <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-            Batch cooking
+            {t('planning.batch.title')}
           </Text>
           {status === 'ready' && draft !== null ? (
             <>
               <Text style={secondary}>
-                {`${draft.boxes.length * draft.people} boîtes en ${hours(draft.minutes)}, ${dayLabel(draft.cookDate, LONG_DAY)}`}
+                {t('planning.batch.summary', { boxes: draft.boxes.length * draft.people, duration: hours(draft.minutes), day: longDay(draft.cookDate) })}
               </Text>
               {draft.inBox && (
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary, marginTop: theme.space.xs }]}>
-                  Tout se prépare cru, chaque boîte cuit le jour où tu la manges.
+                  {t('planning.batch.inBox')}
                 </Text>
               )}
             </>
           ) : (
             <Text style={secondary}>
-              Une session en cuisine, des boîtes pour les jours suivants.
+              {t('planning.batch.intro')}
             </Text>
           )}
         </View>
 
         {setup && (status === 'quota' || status === 'error') && (
           <Text accessibilityLiveRegion="polite" style={[theme.text.body, { color: theme.color.ink }]}>
-            {status === 'quota'
-              ? 'Tes demandes de la semaine sont passées. Elles reviennent lundi.'
-              : "Ta session n'a pas pu se composer. Réessaie, rien n'a été décompté."}
+            {status === 'quota' ? t('planning.quotaWeek') : t('planning.batch.error')}
           </Text>
         )}
 
@@ -273,8 +291,8 @@ export default function BatchScreen() {
               done={Math.min(recipes.length, dishes)}
               total={dishes + 1}
               stepMs={DISH_MS}
-              lines={status === 'recovering' ? ["Ta session finit de s'écrire, je la récupère"] : undefined}
-              caption={recipes.length < dishes ? `${recipes.length} sur ${dishes} plats` : 'le déroulé'}
+              lines={status === 'recovering' ? [t('planning.batch.recovering')] : undefined}
+              caption={recipes.length < dishes ? t('planning.batch.dishesProgress', { done: recipes.length, total: dishes }) : t('planning.batch.plan')}
             />
             <View style={card}>
               {recipes.map((recipe, index) => (
@@ -283,7 +301,7 @@ export default function BatchScreen() {
               {Array.from({ length: Math.max(0, dishes - recipes.length) }, (unused, index) => (
                 <CookingSkeleton key={index} size={48} delay={index * 250} />
               ))}
-              {recipes.length >= dishes && <CookingSkeleton label="Le déroulé de la session" size={48} />}
+              {recipes.length >= dishes && <CookingSkeleton label={t('planning.batch.planSkeleton')} size={48} />}
             </View>
           </>
         )}
@@ -305,15 +323,18 @@ export default function BatchScreen() {
             </View>
 
             <View style={{ gap: 6 }}>
-              <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Ta semaine</Eyebrow>
+              <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('planning.batch.yourWeek')}</Eyebrow>
               <View style={[card, { flexDirection: 'row', paddingHorizontal: theme.space.sm, paddingVertical: theme.space.md }]}>
                 {boxesByDay.map(([date, boxes]) => (
                   <View
                     key={date}
                     accessible
-                    accessibilityLabel={`${dayLabel(date, LONG_DAY)}\u00a0: ${boxes
-                      .map((box) => `${MOMENT_LABEL[box.mealType]}, ${box.recipe.title}${box.freezer ? ', congélateur' : ''}`)
-                      .join('\u202f; ')}`}
+                    accessibilityLabel={t('planning.batch.dayA11y', {
+                      day: longDay(date),
+                      boxes: boxes
+                        .map((box) => `${momentLabel(box.mealType)}, ${box.recipe.title}${box.freezer ? `, ${t('planning.batch.freezerTag')}` : ''}`)
+                        .join(t('planning.batch.boxSeparator')),
+                    })}
                     style={{ flex: 1, alignItems: 'center', gap: theme.space.xs }}
                   >
                     <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
@@ -334,7 +355,7 @@ export default function BatchScreen() {
                 {storage.fridge.length > 0 && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, minHeight: 44, paddingHorizontal: theme.space.lg }}>
                     <Icon name="fridge" size={17} color={theme.color.inkSecondary} />
-                    <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>Frigo</Text>
+                    <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{t('planning.storage.fridge')}</Text>
                     <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{span(storage.fridge)}</Text>
                   </View>
                 )}
@@ -352,15 +373,15 @@ export default function BatchScreen() {
                     }}
                   >
                     <Icon name="snowflake" size={17} color={theme.color.inkSecondary} />
-                    <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>Congélateur</Text>
-                    <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{`${span(storage.freezer)}, sortir la veille`}</Text>
+                    <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{t('planning.storage.freezer')}</Text>
+                    <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{t('planning.batch.takeOut', { days: span(storage.freezer) })}</Text>
                   </View>
                 )}
               </View>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary, paddingHorizontal: theme.space.lg }]}>
-                {`Au frigo 3 jours, le reste au congélateur.${
+                {`${t('planning.batch.storageNote')}${
                   request !== null && draft.boxes.length < request.slots.length
-                    ? ` ${request.slots.length - draft.boxes.length} repas restent libres.`
+                    ? ` ${t('planning.batch.freeMeals', { count: request.slots.length - draft.boxes.length })}`
                     : ''
                 }`}
               </Text>
@@ -373,13 +394,13 @@ export default function BatchScreen() {
         <BottomBar>
           {setup ? (
             <Button
-              label={status === 'error' && request !== null ? 'Réessayer' : 'Choisir ma semaine'}
+              label={status === 'error' && request !== null ? t('common.retry') : t('planning.batch.chooseWeek')}
               onPress={() => (status === 'error' && request !== null ? void again() : router.replace('/week'))}
             />
           ) : (
             <>
               <Button
-                label="Prévoir les boîtes et les courses"
+                label={t('planning.batch.confirm')}
                 loading={saving}
                 onPress={() => {
                   setSaving(true);
@@ -390,18 +411,18 @@ export default function BatchScreen() {
                 }}
               />
               <View style={{ flexDirection: 'row', justifyContent: 'center', gap: theme.space.xxl }}>
-                <Tap onPress={() => void again()} accessibilityLabel="Autre proposition" style={{ minHeight: 44, justifyContent: 'center' }}>
-                  <Text style={[theme.text.label, { color: theme.color.accentText }]}>Autre proposition</Text>
+                <Tap onPress={() => void again()} accessibilityLabel={t('planning.batch.another')} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('planning.batch.another')}</Text>
                 </Tap>
                 <Tap
                   onPress={() => {
                     void discard();
                     router.replace('/week');
                   }}
-                  accessibilityLabel="Recommencer avec d'autres choix"
+                  accessibilityLabel={t('planning.batch.restartA11y')}
                   style={{ minHeight: 44, justifyContent: 'center' }}
                 >
-                  <Text style={[theme.text.label, { color: theme.color.inkSecondary }]}>Recommencer</Text>
+                  <Text style={[theme.text.label, { color: theme.color.inkSecondary }]}>{t('planning.batch.restart')}</Text>
                 </Tap>
               </View>
             </>

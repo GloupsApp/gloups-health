@@ -1,7 +1,10 @@
 import { ActivityIndicator, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Svg, { Path } from 'react-native-svg';
 import { Tap } from '@/components/Tap';
 import { useTheme } from '@/theme/useTheme';
+// Sets up the i18next instance useTranslation reads, even where this button renders alone.
+import '@/i18n';
 
 /**
  * Google's colours for its sign-in button, as its branding guidelines set
@@ -51,6 +54,7 @@ export function GoogleButton({
   disabled?: boolean;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const colors = GOOGLE[theme.mode === 'dark' ? 'dark' : 'light'];
 
   return (
@@ -58,7 +62,7 @@ export function GoogleButton({
       onPress={onPress}
       disabled={disabled || loading}
       dim={!loading}
-      accessibilityLabel="Continuer avec Google"
+      accessibilityLabel={t('account.google.continue')}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={{
         height: 50,
@@ -79,7 +83,7 @@ export function GoogleButton({
             maxFontSizeMultiplier={1.3}
             style={{ fontSize: 17, lineHeight: 22, fontWeight: '500', color: colors.ink }}
           >
-            Continuer avec Google
+            {t('account.google.continue')}
           </Text>
         </View>
       )}

@@ -14,14 +14,17 @@
       "bundleIdentifier": "app.gloups.health",
       "appleTeamId": "67D7J237CV",
       "infoPlist": {
-        "NSCameraUsageDescription": "Gloups utilise l'appareil photo pour estimer tes repas.",
-        "NSPhotoLibraryUsageDescription": "Gloups ouvre ta photothèque pour la photo de repas que tu choisis, et rien d'autre.",
-        "NSHealthShareUsageDescription": "Gloups lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
-        "NSHealthUpdateUsageDescription": "Gloups écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit.",
-        "ITSAppUsesNonExemptEncryption": false
+        "NSCameraUsageDescription": "Gloups uses the camera to estimate your meals.",
+        "NSPhotoLibraryUsageDescription": "Gloups opens your photo library for the meal photo you pick, and nothing else.",
+        "NSHealthShareUsageDescription": "Gloups reads the calories you burn and your weight to adjust your daily goal.",
+        "NSHealthUpdateUsageDescription": "Gloups writes your meals and weigh-ins to Health so everything stays in one place.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "en"
       },
       "entitlements": {
-        "com.apple.developer.applesignin": ["Default"],
+        "com.apple.developer.applesignin": [
+          "Default"
+        ],
         "com.apple.security.application-groups": [
           "group.app.gloups.health"
         ]
@@ -53,15 +56,30 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Gloups utilise l'appareil photo pour estimer tes repas."
+          "cameraPermission": "Gloups uses the camera to estimate your meals."
         }
       ],
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Gloups lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
-          "NSHealthUpdateUsageDescription": "Gloups écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit.",
+          "NSHealthShareUsageDescription": "Gloups reads the calories you burn and your weight to adjust your daily goal.",
+          "NSHealthUpdateUsageDescription": "Gloups writes your meals and weigh-ins to Health so everything stays in one place.",
           "background": false
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "en",
+              "fr"
+            ],
+            "android": [
+              "en",
+              "fr"
+            ]
+          }
         }
       ],
       "expo-sqlite",
@@ -87,6 +105,10 @@
         "projectId": "3cbdf5b7-46f6-4c69-986f-954881b80635"
       },
       "revenueCatAndroidKey": "goog_VezxMUZdqFHKzfkJEgaYNyYlQkO"
+    },
+    "locales": {
+      "en": "./locales/en.json",
+      "fr": "./locales/fr.json"
     }
   }
 }

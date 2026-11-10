@@ -3,6 +3,7 @@ import { memo, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { useSheetTop } from '@/lib/sheet';
 import { useProductSearchStore } from '@/store/productSearch';
@@ -18,12 +19,13 @@ const MIN_LENGTH = 2;
 
 const ProductRow = memo(function ProductRow({ product, last }: { product: Product; last: boolean }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const image = productImage(product);
 
   return (
     <Tap
       onPress={() => router.replace({ pathname: '/product', params: { barcode: product.barcode } })}
-      accessibilityLabel={`Voir ${product.name}`}
+      accessibilityLabel={t('logging.productVerdict.view', { name: product.name })}
       style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingLeft: theme.space.lg }}
     >
       {/* The packaging first: it is how a product is recognised on a shelf. */}
@@ -52,7 +54,7 @@ const ProductRow = memo(function ProductRow({ product, last }: { product: Produc
             {product.name}
           </Text>
           <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-            {`${product.brand === null ? '' : `${product.brand} · `}${Math.round(product.kcalPer100)}\u00a0cal pour 100\u00a0g`}
+            {`${product.brand === null ? '' : `${product.brand} · `}${t('logging.products.per100', { kcal: Math.round(product.kcalPer100) })}`}
           </Text>
         </View>
         {product.score !== null && (
@@ -71,6 +73,7 @@ const ProductRow = memo(function ProductRow({ product, last }: { product: Produc
  */
 export default function ProductsScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const sheetTop = useSheetTop();
   const products = useProductSearchStore((state) => state.products);
@@ -100,14 +103,14 @@ export default function ProductsScreen() {
     >
       <View style={{ paddingTop: sheetTop + theme.space.sm, paddingHorizontal: theme.space.screen, gap: theme.space.sm }}>
         <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-          Produits
+          {t('logging.products.title')}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md }}>
           <View style={{ flex: 1 }}>
-            <SearchField placeholder="nutella, skyr, pain de mie" onSearch={setText} autoFocus />
+            <SearchField placeholder={t('logging.products.searchPlaceholder')} onSearch={setText} autoFocus />
           </View>
-          <Tap onPress={() => router.back()} accessibilityLabel="Fermer" style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={[theme.text.body, { color: theme.color.accentText }]}>Annuler</Text>
+          <Tap onPress={() => router.back()} accessibilityLabel={t('common.close')} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.cancel')}</Text>
           </Tap>
         </View>
       </View>
@@ -116,16 +119,16 @@ export default function ProductsScreen() {
         {stale && (
           <Tap
             onPress={() => router.replace('/settings/offline')}
-            accessibilityLabel="Mettre le catalogue à jour"
+            accessibilityLabel={t('logging.products.staleLabel')}
             style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', padding: theme.space.md, paddingLeft: theme.space.lg, marginBottom: theme.space.lg }}
           >
             <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: theme.color.accent, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="package" size={17} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1, gap: 1 }}>
-              <Text style={[theme.text.label, { color: theme.color.ink }]}>Ton catalogue a vieilli</Text>
+              <Text style={[theme.text.label, { color: theme.color.ink }]}>{t('logging.products.staleTitle')}</Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                Mets-le à jour pour les nouveautés des rayons.
+                {t('logging.products.staleBody')}
               </Text>
             </View>
             <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
@@ -136,20 +139,20 @@ export default function ProductsScreen() {
 
         {status === 'empty' && (
           <Text style={[theme.text.body, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-            Rien sous ce nom dans le catalogue français. Essaie la marque, ou scanne le code-barres.
+            {t('logging.products.empty')}
           </Text>
         )}
 
         {status === 'error' && (
           <Text style={[theme.text.body, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-            La recherche n&apos;a pas répondu. Réessaie dans un instant.
+            {t('logging.products.error')}
           </Text>
         )}
 
         {products.length > 0 && (
           <>
             <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>
-              {`${products.length} résultat${products.length > 1 ? 's' : ''}`}
+              {t('logging.products.results', { count: products.length })}
             </Eyebrow>
             <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' }}>
               {products.map((product, index) => (

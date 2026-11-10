@@ -1,6 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
 import type { MealItem } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 
 /**
@@ -23,6 +24,7 @@ export function ItemAlternatives({
   onRemove?: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   if (item.alternatives.length === 0 && onRemove === undefined && onConfirm === undefined) {
     return null;
   }
@@ -39,18 +41,18 @@ export function ItemAlternatives({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
       {onConfirm !== undefined ? (
-        <Tap onPress={onConfirm} hitSlop={6} accessibilityLabel={`Oui, c'était bien ${item.name}`} style={chip}>
-          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>C&apos;est bien ça</Text>
+        <Tap onPress={onConfirm} hitSlop={6} accessibilityLabel={t('logging.itemAlternatives.confirmLabel', { name: item.name })} style={chip}>
+          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{t('logging.itemAlternatives.confirm')}</Text>
         </Tap>
       ) : (
-        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Ou plutôt</Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('logging.itemAlternatives.orRather')}</Text>
       )}
       {item.alternatives.map((alternative) => (
         <Tap
           key={alternative.name}
           onPress={() => onPick(alternative.name)}
           hitSlop={6}
-          accessibilityLabel={`Remplacer ${item.name} par ${alternative.name}`}
+          accessibilityLabel={t('logging.itemAlternatives.swapLabel', { name: item.name, alternative: alternative.name })}
           style={chip}
         >
           <Text style={[theme.text.meta, { color: theme.color.inkOnSurface }]}>
@@ -59,8 +61,8 @@ export function ItemAlternatives({
         </Tap>
       ))}
       {onRemove !== undefined && (
-        <Tap onPress={onRemove} hitSlop={6} accessibilityLabel={`${item.name}, ce n'était rien`} style={chip}>
-          <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>Ce n&apos;était rien</Text>
+        <Tap onPress={onRemove} hitSlop={6} accessibilityLabel={t('logging.itemAlternatives.removeLabel', { name: item.name })} style={chip}>
+          <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>{t('logging.itemAlternatives.remove')}</Text>
         </Tap>
       )}
     </View>

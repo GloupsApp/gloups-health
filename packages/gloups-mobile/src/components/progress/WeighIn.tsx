@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { apiFetch } from '@/api/client';
 import { getHealthBridge } from '@/health/bridge';
@@ -14,6 +15,7 @@ import { Icon } from '@/components/Icon';
  */
 export function WeighIn({ onSaved }: { onSaved: () => void }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [saving, setSaving] = useState(false);
@@ -50,7 +52,7 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel="Noter ma pesée"
+        accessibilityLabel={t('home.progress.weighIn.log')}
         style={({ pressed }) => ({
           marginTop: 12,
           minHeight: 44,
@@ -64,7 +66,7 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
         })}
       >
         <Icon name="plus" size={15} weight="bold" color={theme.color.accentText} />
-        <Text style={[theme.text.label, { color: theme.color.accentText }]}>Noter ma pesée</Text>
+        <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('home.progress.weighIn.log')}</Text>
       </Pressable>
     );
   }
@@ -77,9 +79,9 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
           onChangeText={setTyped}
           autoFocus
           keyboardType="decimal-pad"
-          placeholder="Ton poids"
+          placeholder={t('home.progress.weighIn.placeholder')}
           placeholderTextColor={theme.color.inkTertiary}
-          accessibilityLabel="Poids en kilos"
+          accessibilityLabel={t('home.progress.weighIn.kgLabel')}
           style={{
             flex: 1,
             minHeight: 44,
@@ -92,11 +94,11 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
           }}
         />
         <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>kg</Text>
-        <Button label="Enregistrer" size="compact" disabled={!ready} loading={saving} onPress={() => void save()} />
+        <Button label={t('common.save')} size="compact" disabled={!ready} loading={saving} onPress={() => void save()} />
       </View>
       {failed && (
         <Text style={[theme.text.caption, { color: theme.color.danger }]}>
-          La pesée n&apos;est pas partie. Réessaie dans un instant.
+          {t('home.progress.weighIn.failed')}
         </Text>
       )}
     </View>

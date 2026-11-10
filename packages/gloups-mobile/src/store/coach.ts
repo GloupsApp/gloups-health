@@ -18,6 +18,7 @@ import { getHealthBridge } from '@/health/bridge';
 import { readPreferences } from '@/health/preferences';
 import { forgetMealInHealth, mirrorMealToHealth } from '@/health/sync';
 import { formatKcal } from '@/lib/format';
+import { t } from '@/i18n';
 import { useDayStore } from './day';
 
 export interface CoachMessage {
@@ -293,23 +294,23 @@ export function suggestionsFor(
     const off = [...skipped, ...summary.fasted];
 
     if (summary.remainingKcal < 0) {
-      chips.push({ label: "J'ai dépassé aujourd'hui, ça change quoi sur ma semaine\u202f?" });
+      chips.push({ label: t('planning.coach.suggestions.over') });
     } else if (left < 150) {
-      chips.push({ label: "J'ai encore un peu faim, je prends quoi de léger\u202f?" });
+      chips.push({ label: t('planning.coach.suggestions.stillHungry') });
     } else if (hour < 10.5 && !off.includes('breakfast')) {
-      chips.push({ label: `Un petit-déj qui tient jusqu'à midi, avec ${formatKcal(left)}\u00a0cal pour la journée\u202f?` });
+      chips.push({ label: t('planning.coach.suggestions.breakfast', { left: formatKcal(left) }) });
     } else if (hour < 14.5 && !off.includes('lunch')) {
-      chips.push({ label: `Il me reste ${formatKcal(left)}\u00a0cal, je mange quoi à midi\u202f?` });
+      chips.push({ label: t('planning.coach.suggestions.lunch', { left: formatKcal(left) }) });
     } else if (hour < 17.5) {
-      chips.push({ label: "Une collation qui tient jusqu'au dîner\u202f?" });
+      chips.push({ label: t('planning.coach.suggestions.snack') });
     } else {
-      chips.push({ label: `Il me reste ${formatKcal(left)}\u00a0cal, une idée pour ce soir\u202f?` });
+      chips.push({ label: t('planning.coach.suggestions.dinner', { left: formatKcal(left) }) });
     }
   }
 
-  chips.push({ label: 'Je suis sur la bonne voie pour mon objectif\u202f?' });
-  chips.push({ label: "Qu'est-ce que je pourrais changer pour progresser\u202f?" });
-  chips.push({ label: 'Note-moi...', draft: 'Note-moi ' });
-  chips.push({ label: 'Comment se passent mes dernières semaines\u202f?' });
+  chips.push({ label: t('planning.coach.suggestions.onTrack') });
+  chips.push({ label: t('planning.coach.suggestions.improve') });
+  chips.push({ label: t('planning.coach.suggestions.log'), draft: t('planning.coach.suggestions.logDraft') });
+  chips.push({ label: t('planning.coach.suggestions.lastWeeks') });
   return chips;
 }

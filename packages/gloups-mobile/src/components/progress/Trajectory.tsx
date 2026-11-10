@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View, type GestureResponderEvent } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Svg, { Circle, ClipPath, Defs, G, Line, Polygon, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import type { Progress } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
@@ -13,15 +14,15 @@ const COMPACT_HEIGHT = 128;
 const DAY_MS = 86_400_000;
 /** The short views on offer; only those shorter than the road so far are shown, and only the longest few. */
 const PERIODS = [
-  { label: '2 sem.', days: 14, spoken: 'deux semaines' },
-  { label: '1 mois', days: 30, spoken: 'un mois' },
-  { label: '3 mois', days: 91, spoken: 'trois mois' },
-  { label: '6 mois', days: 182, spoken: 'six mois' },
-  { label: '1 an', days: 365, spoken: 'un an' },
-];
+  { id: 'twoWeeks', days: 14 },
+  { id: 'month', days: 30 },
+  { id: 'threeMonths', days: 91 },
+  { id: 'sixMonths', days: 182 },
+  { id: 'year', days: 365 },
+] as const;
 /** Three short views and the whole road keep the row on one line on the narrowest phone. */
 const MAX_SHORT_PERIODS = 3;
-const WHOLE = { label: 'Tout', days: null, spoken: 'depuis le début' };
+const WHOLE = { id: 'whole', days: null } as const;
 /** A road younger than this is shown whole by default; an older one, its last three months. */
 const DEFAULT_DAYS = 91;
 const SCRUBBED_KEY = 'gloups.progress.scrubbed';
@@ -35,6 +36,7 @@ const time = (iso: string) => Date.parse(`${iso}T12:00:00.000Z`);
  */
 export const Trajectory = memo(function Trajectory({ progress, compact = false }: { progress: Progress; compact?: boolean }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const { target, projection } = progress;
   const height = compact ? COMPACT_HEIGHT : CHART_HEIGHT;
   const [width, setWidth] = useState(0);
@@ -63,7 +65,7 @@ export const Trajectory = memo(function Trajectory({ progress, compact = false }
   const [period, setPeriod] = useState<number | null>(() =>
     periods.some((option) => option.days === DEFAULT_DAYS) ? DEFAULT_DAYS : null,
   );
-  const picked = periods.find((option) => option.days === period) ?? WHOLE;
+  const picked: (typeof periods)[number] = periods.find((option) => option.days === period) ?? WHOLE;
 
   const chart = useMemo(() => {
     if (width === 0 || road.length < 2) return null;
@@ -146,8 +148,13 @@ export const Trajectory = memo(function Trajectory({ progress, compact = false }
   };
   const summary =
     chart === null
-      ? 'Courbe de poids'
-      : `Courbe de poids, ${picked.spoken}. Poids moyen ${formatKg(chart.last.smoothedKg)} kilos, ${formatKg(chart.last.smoothedKg - chart.shown[0].smoothedKg, true)} kilos depuis le ${formatDay(chart.shown[0].date)}.`;
+      ? t('home.progress.trajectory.curve')
+      : t('home.progress.trajectory.summary', {
+          spoken: t(`home.progress.trajectory.periods.${picked.id}.spoken`),
+          kg: formatKg(chart.last.smoothedKg),
+          delta: formatKg(chart.last.smoothedKg - chart.shown[0].smoothedKg, true),
+          date: formatDay(chart.shown[0].date),
+        });
 
   const tint = theme.color.accent;
   const lastX = chart === null ? 0 : chart.x(chart.lastAt);
@@ -228,7 +235,7 @@ export const Trajectory = memo(function Trajectory({ progress, compact = false }
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         accessibilityRole="button"
         accessibilityLabel={summary}
-        accessibilityHint="Ouvre ton poids en détail"
+        accessibilityHint={t('home.progress.trajectory.hint')}
         style={({ pressed }) => ({ marginTop: 12, height, opacity: pressed ? 0.6 : 1 })}
       >
         {plot}
@@ -243,8 +250,11 @@ export const Trajectory = memo(function Trajectory({ progress, compact = false }
           <Segmented
             options={periods.map((option) => ({
               key: option.days,
-              label: option.label,
-              accessibilityLabel: option.days === null ? 'Courbe depuis le début' : `Courbe sur ${option.spoken}`,
+              label: t(`home.progress.trajectory.periods.${option.id}.label`),
+              accessibilityLabel:
+                option.days === null
+                  ? t('home.progress.trajectory.curveWhole')
+                  : t('home.progress.trajectory.curveOver', { spoken: t(`home.progress.trajectory.periods.${option.id}.spoken`) }),
             }))}
             value={picked.days}
             onChange={(days) => {
@@ -257,10 +267,14 @@ export const Trajectory = memo(function Trajectory({ progress, compact = false }
       )}
       <Text style={[theme.text.meta, { minHeight: 18, color: theme.color.inkSecondary }]}>
         {aheadDate !== null && ahead !== null
-          ? `${formatShortDay(aheadDate)} · prévu ${formatKg(predicted(ahead))}\u00a0kg`
+          ? t('home.progress.trajectory.aheadReadout', { date: formatShortDay(aheadDate), kg: formatKg(predicted(ahead)) })
           : reading === null
             ? ''
-            : `${formatShortDay(reading.date)} · pesée ${formatKg(reading.kg)}\u00a0kg · moyenne ${formatKg(reading.smoothedKg)}\u00a0kg`}
+            : t('home.progress.trajectory.readout', {
+                date: formatShortDay(reading.date),
+                kg: formatKg(reading.kg),
+                average: formatKg(reading.smoothedKg),
+              })}
       </Text>
       <View
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -280,10 +294,14 @@ export const Trajectory = memo(function Trajectory({ progress, compact = false }
         accessibilityValue={{
           text:
             aheadDate !== null && ahead !== null
-              ? `${formatDay(aheadDate)}, prévu ${formatKg(predicted(ahead))} kilos`
+              ? t('home.progress.trajectory.aheadValue', { date: formatDay(aheadDate), kg: formatKg(predicted(ahead)) })
               : touched === null
                 ? undefined
-                : `${formatDay(touched.date)}, pesée ${formatKg(touched.kg)} kilos, poids moyen ${formatKg(touched.smoothedKg)} kilos`,
+                : t('home.progress.trajectory.value', {
+                    date: formatDay(touched.date),
+                    kg: formatKg(touched.kg),
+                    average: formatKg(touched.smoothedKg),
+                  }),
         }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => step(event.nativeEvent.actionName === 'increment' ? 1 : -1)}
@@ -310,7 +328,7 @@ export const Trajectory = memo(function Trajectory({ progress, compact = false }
       )}
       {!scrubbed && (
         <Text style={[theme.text.caption, { marginTop: 6, color: theme.color.inkSecondary }]}>
-          Glisse le doigt sur la courbe pour voir chaque pesée.
+          {t('home.progress.trajectory.scrubHint')}
         </Text>
       )}
     </View>

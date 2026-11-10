@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Text, View } from 'react-native';
 import type { FavoriteLine } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { Tap } from '@/components/Tap';
 import { useTheme } from '@/theme/useTheme';
 
@@ -18,14 +19,15 @@ export function UndoRemove({
   onExpire: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const expire = useRef(onExpire);
   expire.current = onExpire;
 
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(`${line.name} retiré. Annuler possible.`);
+    AccessibilityInfo.announceForAccessibility(t('logging.undoRemove.announce', { name: line.name }));
     const timer = setTimeout(() => expire.current(), 6000);
     return () => clearTimeout(timer);
-  }, [line]);
+  }, [line, t]);
 
   return (
     <View
@@ -45,7 +47,7 @@ export function UndoRemove({
       }}
     >
       <Text numberOfLines={2} style={[theme.text.label, { flex: 1, fontWeight: '400', color: theme.color.ink }]}>
-        {`${line.name} retiré`}
+        {t('logging.undoRemove.removed', { name: line.name })}
       </Text>
       <Tap
         // A meal line carries ids and alternatives; only the food goes back.
@@ -64,11 +66,11 @@ export function UndoRemove({
             alcoholG: line.alcoholG,
           })
         }
-        accessibilityLabel={`Annuler, remettre ${line.name}`}
+        accessibilityLabel={t('logging.undoRemove.undoLabel', { name: line.name })}
         style={{ minHeight: 44, minWidth: 44, paddingHorizontal: theme.space.md, alignItems: 'center', justifyContent: 'center' }}
       >
         <Text maxFontSizeMultiplier={1.3} style={[theme.text.label, { color: theme.color.accentText }]}>
-          Annuler
+          {t('logging.undoRemove.undo')}
         </Text>
       </Tap>
     </View>

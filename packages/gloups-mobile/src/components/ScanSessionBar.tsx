@@ -1,5 +1,6 @@
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 import { Icon } from '@/components/Icon';
 import { useTheme } from '@/theme/useTheme';
@@ -13,14 +14,15 @@ import { bandColor } from '@/lib/product';
  */
 export function ScanSessionBar({ inline = false }: { inline?: boolean }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const products = useScanSessionStore((state) => state.products);
   const clear = useScanSessionStore((state) => state.clear);
-  const count = `${products.length} produit${products.length > 1 ? 's' : ''} scanné${products.length > 1 ? 's' : ''}`;
+  const count = t('logging.scanSessionBar.count', { count: products.length });
 
   return (
     <Tap
       onPress={() => router.push('/session')}
-      accessibilityLabel={`Comparer les ${products.length} produits scannés`}
+      accessibilityLabel={t('logging.scanSessionBar.compareLabel', { count: products.length })}
       style={{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 2 }}
     >
       <View style={{ flexDirection: 'row' }}>
@@ -45,13 +47,13 @@ export function ScanSessionBar({ inline = false }: { inline?: boolean }) {
         </Text>
         {!inline && (
           <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-            Touche pour comparer
+            {t('logging.scanSessionBar.hint')}
           </Text>
         )}
       </View>
       <Tap
         onPress={clear}
-        accessibilityLabel="Terminer la session"
+        accessibilityLabel={t('logging.scanSessionBar.end')}
         style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
       >
         <Icon name="close" size={15} weight="bold" color={theme.color.inkSecondary} />

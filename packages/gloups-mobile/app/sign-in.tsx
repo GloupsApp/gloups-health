@@ -12,6 +12,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@gloups/contracts';
 import { SignInError, type SignInTrouble, signInWithEmail, signUpWithEmail } from '@/api/auth';
 import { resetStores } from '@/api/forget';
@@ -26,17 +28,10 @@ import { useTheme } from '@/theme/useTheme';
 type Mode = 'sign-up' | 'sign-in';
 type Way = 'apple' | 'google' | 'email';
 
-const TROUBLES: Record<SignInTrouble, string> = {
-  wrong_password: 'Adresse ou mot de passe incorrect.',
-  address_taken: 'Cette adresse a déjà un compte. Connecte-toi plutôt.',
-  address_invalid: 'Cette adresse ne semble pas valide.',
-  password_too_short: `Choisis un mot de passe d’au moins ${PASSWORD_MIN_LENGTH} caractères.`,
-  password_too_long: `Ton mot de passe dépasse ${PASSWORD_MAX_LENGTH} caractères.`,
-  other_sign_in: 'Cette adresse a déjà un compte avec un mot de passe. Connecte-toi avec lui.',
-  too_many_tries: 'Trop d’essais d’affilée. Attends une minute, puis réessaie.',
-  refused: 'La connexion n’a pas abouti. Réessaie dans un instant.',
-  network: 'Pas de réseau. Réessaie quand tu es connecté.',
-};
+/** What went wrong, in the person's words; the password bounds come from the contract. */
+function troubleText(t: TFunction, trouble: SignInTrouble): string {
+  return t(`account.signIn.troubles.${trouble}`, { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH });
+}
 
 /**
  * A new account goes on to consent and onboarding; one that already has a
@@ -53,6 +48,7 @@ async function enter(): Promise<void> {
 
 export default function SignInScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ mode?: Mode }>();
   const [mode, setMode] = useState<Mode>(params.mode === 'sign-in' ? 'sign-in' : 'sign-up');
@@ -76,7 +72,7 @@ export default function SignInScreen() {
       await enter();
     } catch (error) {
       if (!(error instanceof SignInCancelled)) {
-        setTrouble(TROUBLES[error instanceof SignInError ? error.trouble : 'refused']);
+        setTrouble(troubleText(t, error instanceof SignInError ? error.trouble : 'refused'));
       }
       setBusy(null);
     }
@@ -84,11 +80,11 @@ export default function SignInScreen() {
 
   const submit = () => {
     if (email.trim() === '' || password === '') {
-      setTrouble('Écris ton adresse et ton mot de passe.');
+      setTrouble(t('account.signIn.emptyFields'));
       return;
     }
     if (mode === 'sign-up' && password.length < PASSWORD_MIN_LENGTH) {
-      setTrouble(TROUBLES.password_too_short);
+      setTrouble(troubleText(t, 'password_too_short'));
       return;
     }
     void attempt('email', () => (mode === 'sign-up' ? signUpWithEmail(email, password) : signInWithEmail(email, password)));
@@ -126,12 +122,10 @@ export default function SignInScreen() {
             accessibilityRole="header"
             style={[theme.text.title, { marginTop: 16, textAlign: 'center', color: theme.color.ink }]}
           >
-            {mode === 'sign-up' ? 'Ton compte' : 'Content de te revoir'}
+            {mode === 'sign-up' ? t('account.signIn.title.signUp') : t('account.signIn.title.signIn')}
           </Text>
           <Text style={[theme.text.body, { marginTop: 8, maxWidth: 320, textAlign: 'center', color: theme.color.inkSecondary }]}>
-            {mode === 'sign-up'
-              ? 'Ton journal reste à toi, et te suit d’un téléphone à l’autre.'
-              : 'Retrouve ton journal là où tu l’as laissé.'}
+            {mode === 'sign-up' ? t('account.signIn.subtitle.signUp') : t('account.signIn.subtitle.signIn')}
           </Text>
         </View>
 
@@ -160,15 +154,15 @@ export default function SignInScreen() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, marginVertical: theme.space.xs }}>
           <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.line }} />
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>ou avec ton adresse</Text>
+          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('account.signIn.orEmail')}</Text>
           <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.line }} />
         </View>
 
         <TextInput
           value={email}
           onChangeText={setEmail}
-          accessibilityLabel="Adresse email"
-          placeholder="Adresse email"
+          accessibilityLabel={t('account.signIn.email')}
+          placeholder={t('account.signIn.email')}
           placeholderTextColor={theme.color.inkTertiary}
           autoCapitalize="none"
           autoCorrect={false}
@@ -184,8 +178,12 @@ export default function SignInScreen() {
           ref={passwordField}
           value={password}
           onChangeText={setPassword}
-          accessibilityLabel="Mot de passe"
-          placeholder={mode === 'sign-up' ? `Mot de passe, ${PASSWORD_MIN_LENGTH} caractères ou plus` : 'Mot de passe'}
+          accessibilityLabel={t('account.signIn.password')}
+          placeholder={
+            mode === 'sign-up'
+              ? t('account.signIn.newPassword', { min: PASSWORD_MIN_LENGTH })
+              : t('account.signIn.password')
+          }
           placeholderTextColor={theme.color.inkTertiary}
           secureTextEntry
           autoCapitalize="none"
@@ -205,14 +203,14 @@ export default function SignInScreen() {
         )}
 
         <Button
-          label={mode === 'sign-up' ? 'Créer mon compte' : 'Me connecter'}
+          label={mode === 'sign-up' ? t('account.signIn.submit.signUp') : t('account.signIn.submit.signIn')}
           loading={busy === 'email'}
           disabled={busy !== null && busy !== 'email'}
           haptic
           onPress={submit}
         />
         <Button
-          label={mode === 'sign-up' ? 'J’ai déjà un compte' : 'Créer un compte'}
+          label={mode === 'sign-up' ? t('account.signIn.switchMode.signUp') : t('account.signIn.switchMode.signIn')}
           variant="ghost"
           disabled={busy !== null}
           onPress={() => {
@@ -222,7 +220,7 @@ export default function SignInScreen() {
         />
 
         <View style={{ flex: 1 }} />
-        <Button label="Retour" variant="ghost" size="compact" disabled={busy !== null} onPress={() => router.replace('/welcome')} />
+        <Button label={t('common.back')} variant="ghost" size="compact" disabled={busy !== null} onPress={() => router.replace('/welcome')} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

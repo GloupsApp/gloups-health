@@ -1,13 +1,7 @@
 import { streamPath } from '@/api/client';
 import type { ProductScore } from '@gloups/contracts';
 import type { Theme } from '@/theme/tokens';
-
-const BAND_LABEL: Record<ProductScore['band'], string> = {
-  excellent: 'Excellent',
-  good: 'Bon',
-  poor: 'Médiocre',
-  bad: 'Mauvais',
-};
+import { t } from '@/i18n';
 
 /** Where to fetch a product's packaging shot: our copy, never theirs. */
 export function productImage(product: { barcode: string; imageUrl: string | null }): string | null {
@@ -15,7 +9,7 @@ export function productImage(product: { barcode: string; imageUrl: string | null
 }
 
 export function bandLabel(band: ProductScore['band']): string {
-  return BAND_LABEL[band];
+  return t(`logging.product.band.${band}`);
 }
 
 /** The band as a fill or a ring. Text on it takes theme.color.onBand. */
@@ -34,27 +28,24 @@ export function bandText(band: ProductScore['band'], theme: Theme): string {
 export function nutriscoreMeaning(grade: string): string {
   switch (grade) {
     case 'a':
-      return 'La meilleure des cinq notes nutritionnelles.';
     case 'b':
-      return 'Bonne qualité nutritionnelle.';
     case 'c':
-      return 'Qualité nutritionnelle moyenne.';
     case 'd':
-      return 'Qualité nutritionnelle faible.';
+      return t(`logging.product.nutriscore.${grade}`);
     default:
-      return 'La plus basse des cinq notes nutritionnelles.';
+      return t('logging.product.nutriscore.e');
   }
 }
 
 export function novaMeaning(group: number): string {
   switch (group) {
     case 1:
-      return 'Aliment brut ou peu transformé.';
+      return t('logging.product.nova.group1');
     case 2:
-      return 'Ingrédient culinaire, comme une huile ou du sucre.';
+      return t('logging.product.nova.group2');
     case 3:
-      return 'Aliment transformé, recette de cuisine industrielle.';
+      return t('logging.product.nova.group3');
     default:
-      return 'Ultra-transformé, le plus éloigné de la cuisine.';
+      return t('logging.product.nova.group4');
   }
 }

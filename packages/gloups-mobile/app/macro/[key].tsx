@@ -1,5 +1,6 @@
 import { Tap } from '@/components/Tap';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -13,6 +14,7 @@ import { MACROS } from '@/lib/macros';
 import { formatKcal, formatMealType } from '@/lib/format';
 
 export default function MacroScreen() {
+  const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { key } = useLocalSearchParams<{ key: string }>();
@@ -26,9 +28,9 @@ export default function MacroScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.color.background, alignItems: 'center', justifyContent: 'center', padding: 30, gap: 16 }}>
         <Text style={[theme.text.body, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-          Ouvre ta journée pour voir le détail.
+          {t('details.macro.missing')}
         </Text>
-        <Button label="Fermer" variant="secondary" size="compact" onPress={() => router.back()} />
+        <Button label={t('common.close')} variant="secondary" size="compact" onPress={() => router.back()} />
       </View>
     );
   }
@@ -52,7 +54,11 @@ export default function MacroScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingBottom: insets.bottom + 24 }}>
         <View
           accessible
-          accessibilityLabel={`${macro.label}\u00a0: ${Math.round(consumedG)} grammes sur ${Math.round(targetG)}`}
+          accessibilityLabel={t('details.macro.summaryLabel', {
+            label: macro.label,
+            consumed: Math.round(consumedG),
+            target: Math.round(targetG),
+          })}
           style={{ gap: 2, backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg }}
         >
           <Text accessibilityRole="header" style={[theme.text.heading, { color: theme.color.ink }]}>
@@ -69,16 +75,18 @@ export default function MacroScreen() {
 
         <Text style={[theme.text.caption, { marginTop: theme.space.sm, marginHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
           {remaining > 0
-            ? `Il te reste ${remaining}\u00a0g${macro.kcalPerG === null ? '' : `, soit ${formatKcal(remaining * macro.kcalPerG)}\u00a0cal`}.`
+            ? macro.kcalPerG === null
+              ? t('details.macro.left', { grams: remaining })
+              : t('details.macro.leftKcal', { grams: remaining, kcal: formatKcal(remaining * macro.kcalPerG) })
             : remaining === 0
-              ? 'Objectif atteint.'
-              : `Objectif atteint, ${-remaining}\u00a0g au-dessus.`}
+              ? t('details.macro.reached')
+              : t('details.macro.reachedOver', { grams: -remaining })}
         </Text>
 
         <View style={{ marginTop: theme.space.xl, backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
           {([
-            { id: 'what', label: 'À quoi ça sert', text: macro.what },
-            { id: 'where', label: 'Où en trouver', text: macro.where },
+            { id: 'what', label: t('details.macro.what'), text: macro.what },
+            { id: 'where', label: t('details.macro.where'), text: macro.where },
           ] as const).map((entry, index) => {
             const open = opened === entry.id;
             return (
@@ -107,7 +115,7 @@ export default function MacroScreen() {
         {contributors.length > 0 && (
           <>
             <Eyebrow style={{ marginTop: theme.space.xl, marginBottom: 6, marginHorizontal: theme.space.lg }}>
-              D&apos;où ça vient aujourd&apos;hui
+              {t('details.macro.sources')}
             </Eyebrow>
             <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
               {contributors.map((meal, index) => {
@@ -117,7 +125,11 @@ export default function MacroScreen() {
                     key={meal.id}
                     dim={false}
                     onPress={() => router.replace({ pathname: '/meal/[id]', params: { id: meal.id } })}
-                    accessibilityLabel={`${meal.title}, ${formatMealType(meal.mealType)}, ${Math.round(grams)} grammes`}
+                    accessibilityLabel={t('details.macro.mealLabel', {
+                      title: meal.title,
+                      mealType: formatMealType(meal.mealType),
+                      grams: Math.round(grams),
+                    })}
                     style={[
                       { marginLeft: theme.space.lg, paddingRight: theme.space.lg, paddingVertical: 11, flexDirection: 'row', alignItems: 'baseline', gap: 10 },
                       index > 0 && rowSeparator,

@@ -7,6 +7,7 @@ import { PlateCamera, type DepthShot, type PlateCameraRef } from '@/camera/Plate
 import { PhotoConfirmation } from '@/components/PhotoConfirmation';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
@@ -34,6 +35,7 @@ type Band = 'none' | 'far' | 'near' | 'ok';
 
 const Distance = memo(function Distance({ band }: { band: Band }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   return (
     <Glass dark style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: theme.radius.pill, paddingHorizontal: 14 }}>
       <View
@@ -46,12 +48,12 @@ const Distance = memo(function Distance({ band }: { band: Band }) {
       />
       <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>
         {band === 'none'
-          ? 'Vise ton assiette, un peu de biais'
+          ? t('logging.camera.distance.none')
           : band === 'far'
-            ? 'Trop loin, rapproche-toi'
+            ? t('logging.camera.distance.far')
             : band === 'near'
-              ? 'Trop près, recule un peu'
-              : 'Bonne distance'}
+              ? t('logging.camera.distance.near')
+              : t('logging.camera.distance.ok')}
       </Text>
     </Glass>
   );
@@ -73,6 +75,7 @@ function Found({
   onDismiss: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const image = product === null ? null : productImage(product);
   const missing = product === null && (status === 'unknown' || status === 'error');
   const open = () => router.push({ pathname: '/product', params: { barcode } });
@@ -96,24 +99,24 @@ function Found({
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           {product !== null && (
-            <Text style={[theme.text.caption, { fontSize: 12, color: theme.overlay.onGlassDim }]}>Code-barres détecté</Text>
+            <Text style={[theme.text.caption, { fontSize: 12, color: theme.overlay.onGlassDim }]}>{t('logging.camera.found.detected')}</Text>
           )}
           <Text numberOfLines={1} style={[theme.text.label, { color: theme.overlay.onGlass }]}>
             {/* Only a 404 means the base does not have it: an error is a fiche that could not be read. */}
             {product?.name ??
               (status === 'unknown'
-                ? "Ce code n'est pas dans la base"
+                ? t('logging.scanner.unknown')
                 : status === 'error'
-                  ? "Fiche indisponible pour l'instant"
-                  : 'Code-barres détecté')}
+                  ? t('logging.camera.found.unavailable')
+                  : t('logging.camera.found.detected'))}
           </Text>
           <Text numberOfLines={1} style={[theme.text.caption, { color: theme.overlay.onGlassDim }]}>
             {product === null
               ? missing
                 ? status === 'error'
-                  ? 'Réessaie plus tard, ou prends-le en photo'
-                  : 'Prends-le en photo ou décris-le'
-                : 'Je regarde sa fiche...'
+                  ? t('logging.camera.found.retryLater')
+                  : t('logging.camera.found.photoOrDescribe')
+                : t('logging.camera.found.looking')
               : `${product.brand === null ? '' : `${product.brand} · `}${Math.round(product.kcalPer100)}\u00a0cal / 100\u00a0g`}
           </Text>
         </View>
@@ -121,19 +124,19 @@ function Found({
       <View style={{ flexDirection: 'row', gap: 6 }}>
         <Tap
           onPress={onDismiss}
-          accessibilityLabel="Ignorer ce code-barres"
+          accessibilityLabel={t('logging.camera.found.ignoreLabel')}
           style={{ flex: 1, minHeight: 44, borderRadius: theme.radius.pill, backgroundColor: 'rgba(255, 255, 255, 0.16)', alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>Ignorer</Text>
+          <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>{t('logging.camera.found.ignore')}</Text>
         </Tap>
         {/* The fiche, not the meal: a packet says nothing about how much of it is on the plate. */}
         {!missing && (
           <Tap
             onPress={open}
-            accessibilityLabel={product === null ? 'Voir la fiche du produit' : `Voir la fiche de ${product.name}`}
+            accessibilityLabel={product === null ? t('logging.camera.found.openLabel') : t('logging.camera.found.openNamed', { name: product.name })}
             style={{ flex: 2, minHeight: 44, borderRadius: theme.radius.pill, backgroundColor: theme.color.primaryFill, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>Voir la fiche</Text>
+            <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>{t('logging.scanner.pageLabel')}</Text>
           </Tap>
         )}
       </View>
@@ -147,6 +150,7 @@ function Found({
  */
 const Writing = memo(function Writing({ draft, date, onCancel }: { draft: RefObject<string>; date?: string; onCancel: () => void }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [text, setText] = useState(draft.current);
   const written = text.trim();
 
@@ -166,10 +170,10 @@ const Writing = memo(function Writing({ draft, date, onCancel }: { draft: RefObj
     <>
       <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center' }}>
         <Text accessibilityRole="header" style={[theme.text.bodyStrong, { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: theme.color.ink }]}>
-          Décrire un repas
+          {t('logging.log.title')}
         </Text>
-        <Tap onPress={onCancel} accessibilityLabel="Revenir à la photo" hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={[theme.text.body, { color: theme.color.accentText }]}>Annuler</Text>
+        <Tap onPress={onCancel} accessibilityLabel={t('logging.camera.backToPhoto')} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.cancel')}</Text>
         </Tap>
       </View>
       <TextInput
@@ -181,9 +185,9 @@ const Writing = memo(function Writing({ draft, date, onCancel }: { draft: RefObj
         autoFocus
         multiline
         returnKeyType="send"
-        placeholder="un bol de pâtes bolo et un yaourt"
+        placeholder={t('logging.log.placeholder')}
         placeholderTextColor={theme.color.inkSecondary}
-        accessibilityLabel="Ce que tu as mangé"
+        accessibilityLabel={t('logging.log.inputLabel')}
         style={{
           minHeight: 72,
           backgroundColor: theme.color.surface,
@@ -206,9 +210,9 @@ const Writing = memo(function Writing({ draft, date, onCancel }: { draft: RefObj
           style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}
         >
           <Icon name="pencil" size={15} color={theme.color.accentText} />
-          <Text style={[theme.text.label, { color: theme.color.accentText }]}>Noter à la main</Text>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('logging.log.manualShort')}</Text>
         </Tap>
-        <Button label="Analyser" disabled={written.length < 2} onPress={describe} accessibilityLabel="Analyser ce repas" />
+        <Button label={t('logging.photoConfirmation.analyse')} disabled={written.length < 2} onPress={describe} accessibilityLabel={t('logging.camera.analyseMeal')} />
       </View>
     </>
   );
@@ -217,6 +221,7 @@ const Writing = memo(function Writing({ draft, date, onCancel }: { draft: RefObj
 /** One tap, no model: the cheapest way in must not be the deepest. */
 const HabitList = memo(function HabitList() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const habits = useHabitsStore((state) => state.habits);
   const logging = useHabitsStore((state) => state.logging);
   const [failed, setFailed] = useState(false);
@@ -237,7 +242,7 @@ const HabitList = memo(function HabitList() {
   if (habits.length === 0) {
     return (
       <Text style={[theme.text.caption, { paddingVertical: theme.space.md, paddingRight: theme.space.lg, color: theme.color.inkSecondary }]}>
-        Les repas que tu notes souvent arrivent ici, pour les reprendre en un geste.
+        {t('logging.camera.noHabits')}
       </Text>
     );
   }
@@ -246,7 +251,7 @@ const HabitList = memo(function HabitList() {
     <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
       {failed && (
         <Text accessibilityRole="alert" style={[theme.text.caption, { paddingTop: 10, paddingRight: theme.space.lg, color: theme.color.danger }]}>
-          Ce repas n&apos;est pas parti. Réessaie dans un instant.
+          {t('logging.log.habitFailed')}
         </Text>
       )}
       {habits.map((habit, index) => (
@@ -255,7 +260,7 @@ const HabitList = memo(function HabitList() {
           disabled={logging !== null}
           dim={logging !== habit.id}
           onPress={() => void again(habit.id)}
-          accessibilityLabel={`Reprendre ${habit.title}`}
+          accessibilityLabel={t('logging.log.again', { title: habit.title })}
           accessibilityState={{ disabled: logging !== null, busy: logging === habit.id }}
           style={{
             minHeight: 56,
@@ -291,6 +296,7 @@ const HabitList = memo(function HabitList() {
 
 export default function CameraScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   // A past day to add to (YYYY-MM-DD); without it the meal is eaten now.
   const { date } = useLocalSearchParams<{ date?: string }>();
@@ -417,21 +423,20 @@ export default function CameraScreen() {
           <Icon name="camera" size={24} color={theme.color.accentText} />
         </View>
         <Text accessibilityRole="header" style={[theme.text.heading, { marginTop: theme.space.md, textAlign: 'center', color: theme.color.ink }]}>
-          Gloups a besoin de l&apos;appareil photo
+          {t('logging.camera.permissionTitle')}
         </Text>
         <Text style={[theme.text.body, { marginTop: theme.space.sm, textAlign: 'center', color: theme.color.inkSecondary }]}>
-          C&apos;est tout le principe&nbsp;: tu photographies ton assiette, on s&apos;occupe du reste.
-          Tu peux aussi écrire ton repas.
+          {t('logging.camera.permissionBody')}
         </Text>
         <View style={{ alignSelf: 'stretch', marginTop: theme.space.xl, gap: theme.space.sm }}>
           {/* Refused once for good, the system no longer asks: only its settings can. */}
           {permission.canAskAgain ? (
-            <Button label="Autoriser" onPress={() => void requestPermission()} />
+            <Button label={t('logging.scanner.allow')} onPress={() => void requestPermission()} />
           ) : (
-            <Button label="Ouvrir les réglages" onPress={() => void Linking.openSettings()} />
+            <Button label={t('common.openSettings')} onPress={() => void Linking.openSettings()} />
           )}
           <Button
-            label="Écrire plutôt"
+            label={t('logging.camera.writeInstead')}
             variant="secondary"
             icon="keyboard"
             onPress={() => {
@@ -440,7 +445,7 @@ export default function CameraScreen() {
             }}
           />
         </View>
-        <Tap onPress={() => router.back()} accessibilityLabel="Fermer" style={{ position: 'absolute', top: insets.top + theme.space.sm, left: theme.space.screen }}>
+        <Tap onPress={() => router.back()} accessibilityLabel={t('common.close')} style={{ position: 'absolute', top: insets.top + theme.space.sm, left: theme.space.screen }}>
           <Glass interactive style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="close" size={17} weight="bold" color={theme.color.ink} />
           </Glass>
@@ -467,15 +472,15 @@ export default function CameraScreen() {
         }}
       >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Tap onPress={() => router.back()} accessibilityLabel="Fermer">
+          <Tap onPress={() => router.back()} accessibilityLabel={t('common.close')}>
             <Glass dark interactive style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="close" size={17} weight="bold" color={theme.overlay.onGlass} />
             </Glass>
           </Tap>
-          <Tap onPress={() => void pickFromGallery()} accessibilityLabel="Choisir une photo">
+          <Tap onPress={() => void pickFromGallery()} accessibilityLabel={t('logging.camera.pickPhoto')}>
             <Glass dark interactive style={{ minHeight: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: theme.space.lg }}>
               <Icon name="photo" size={17} color={theme.overlay.onGlass} />
-              <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>Galerie</Text>
+              <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>{t('logging.camera.gallery')}</Text>
             </Glass>
           </Tap>
         </View>
@@ -505,7 +510,7 @@ export default function CameraScreen() {
             setWriting(false);
             Keyboard.dismiss();
           }}
-          accessibilityLabel="Revenir à la photo"
+          accessibilityLabel={t('logging.camera.backToPhoto')}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.overlay.scrim }}
         />
       )}
@@ -538,7 +543,7 @@ export default function CameraScreen() {
               )}
               <Tap
                 onPress={() => void shoot()}
-                accessibilityLabel="Prendre la photo"
+                accessibilityLabel={t('logging.camera.shoot')}
                 accessibilityState={{ busy }}
                 style={{ width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}
               >
@@ -564,27 +569,27 @@ export default function CameraScreen() {
             )}
 
             <Glass dark style={{ minHeight: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 }}>
-              <Tap onPress={() => setWriting(true)} accessibilityLabel="Décrire le repas" style={segment}>
+              <Tap onPress={() => setWriting(true)} accessibilityLabel={t('logging.camera.describeLabel')} style={segment}>
                 <Icon name="keyboard" size={16} color={theme.overlay.onGlass} />
-                <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>Décrire</Text>
+                <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>{t('logging.camera.describe')}</Text>
               </Tap>
               {date === undefined && (
                 <>
                   {divider}
                   <Tap
                     onPress={() => setShowing((open) => !open)}
-                    accessibilityLabel={showing ? 'Masquer tes favoris et habituels' : 'Voir tes favoris et habituels'}
+                    accessibilityLabel={showing ? t('logging.camera.hideHabits') : t('logging.camera.showHabits')}
                     accessibilityState={{ expanded: showing }}
                     style={segment}
                   >
                     <Icon name="star" size={15} weight="light" color={showing ? theme.color.accent : theme.overlay.onGlass} fill={showing ? theme.color.accent : 'none'} />
-                    <Text style={[theme.text.meta, { color: showing ? theme.color.accent : theme.overlay.onGlass }]}>Habituels</Text>
+                    <Text style={[theme.text.meta, { color: showing ? theme.color.accent : theme.overlay.onGlass }]}>{t('logging.camera.habits')}</Text>
                   </Tap>
                   {divider}
                   {/* The packaging is not always to hand, and a name is enough. */}
-                  <Tap onPress={() => router.push('/products')} accessibilityLabel="Chercher un produit par son nom" style={segment}>
+                  <Tap onPress={() => router.push('/products')} accessibilityLabel={t('logging.scanner.searchByName')} style={segment}>
                     <Icon name="search" size={16} color={theme.overlay.onGlass} />
-                    <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>Chercher</Text>
+                    <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>{t('logging.scanner.search')}</Text>
                   </Tap>
                 </>
               )}

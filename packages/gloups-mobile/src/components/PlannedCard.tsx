@@ -1,8 +1,10 @@
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { PlannedMeal } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal, formatMealType } from '@/lib/format';
+import { plannedLabel } from '@/lib/planned';
 import { DishArt } from '@/components/DishArt';
 import { Icon } from '@/components/Icon';
 
@@ -25,6 +27,11 @@ export function PlannedCard({
   onPress?: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
+  const mealName = formatMealType(meal.mealType);
+  const kcal = formatKcal(meal.totalKcal);
+  const snack = meal.mealType === 'snack';
+  const planned = plannedLabel(meal.mealType);
 
   return (
     <Tap
@@ -34,8 +41,12 @@ export function PlannedCard({
       dim={false}
       accessibilityLabel={
         usual
-          ? `Ajouter ${meal.mealType === 'snack' ? 'ta collation habituelle' : `ton ${formatMealType(meal.mealType).toLowerCase()} habituel`}, ${meal.title}, ${formatKcal(meal.totalKcal)} calories`
-          : `${formatMealType(meal.mealType)} ${meal.mealType === 'snack' ? 'prévue' : 'prévu'}, ${meal.title}, ${formatKcal(meal.totalKcal)} calories`
+          ? t(snack ? 'planning.plannedCard.usualA11y.snack' : 'planning.plannedCard.usualA11y.meal', {
+              title: meal.title,
+              kcal,
+              mealLower: mealName.toLowerCase(),
+            })
+          : t('planning.plannedCard.plannedA11y', { planned, title: meal.title, kcal })
       }
       style={{
         minHeight: 64,
@@ -59,13 +70,15 @@ export function PlannedCard({
         <Text numberOfLines={2} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
           {usual
             ? // A usual snack is only offered after dinner, where it is the dessert.
-              `${meal.mealType === 'snack' ? 'Collation habituelle en dessert' : `${formatMealType(meal.mealType)} habituel`} · touche pour l'ajouter`
-            : `${formatMealType(meal.mealType)} ${meal.mealType === 'snack' ? 'prévue' : 'prévu'}${meal.batchId ? ' · boîte du batch' : ''}${hour === undefined ? '' : ` · vers ${hour}`}`}
+              t(snack ? 'planning.plannedCard.usual.snack' : 'planning.plannedCard.usual.meal', { meal: mealName, mealLower: mealName.toLowerCase() })
+            : [planned, meal.batchId ? t('planning.plannedCard.batchBox') : null, hour === undefined ? null : t('planning.plannedCard.around', { hour })]
+                .filter((part) => part !== null)
+                .join(' · ')}
         </Text>
       </View>
 
       <Text style={[theme.text.body, { fontSize: 15, color: theme.color.inkSecondary }]}>
-        {`${formatKcal(meal.totalKcal)}\u00a0cal`}
+        {`${kcal}\u00a0cal`}
       </Text>
 
       {onPress !== undefined &&

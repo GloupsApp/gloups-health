@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
@@ -18,6 +19,7 @@ const SETTING_KEY = 'gloups.reminders';
  */
 export const RemindersOffer = memo(function RemindersOffer() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -61,15 +63,15 @@ export const RemindersOffer = memo(function RemindersOffer() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
         <Icon name="bell" size={17} color={theme.color.accentText} />
         <Text style={[theme.text.label, { flex: 1, color: theme.color.ink }]}>
-          Deux rappels, seulement s&apos;ils servent&#8239;?
+          {t('planning.reminders.offer.title')}
         </Text>
       </View>
       <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-        17&nbsp;h&nbsp;40&nbsp;: courses du dîner. 20&nbsp;h&nbsp;30&nbsp;: si rien n&apos;est noté.
+        {t('planning.reminders.offer.detail')}
       </Text>
       <View style={{ flexDirection: 'row', gap: theme.space.sm, marginTop: theme.space.sm }}>
-        <Button label="Oui" size="compact" onPress={() => void decide(true)} style={{ flex: 1, minHeight: 40 }} />
-        <Button label="Plus tard" size="compact" variant="secondary" onPress={() => void decide(false)} style={{ flex: 1, minHeight: 40 }} />
+        <Button label={t('planning.reminders.offer.yes')} size="compact" onPress={() => void decide(true)} style={{ flex: 1, minHeight: 40 }} />
+        <Button label={t('common.later')} size="compact" variant="secondary" onPress={() => void decide(false)} style={{ flex: 1, minHeight: 40 }} />
       </View>
     </View>
   );

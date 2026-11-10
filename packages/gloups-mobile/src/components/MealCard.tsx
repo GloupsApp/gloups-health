@@ -2,6 +2,7 @@ import { Tap } from '@/components/Tap';
 import { memo } from 'react';
 import { Text, View } from 'react-native';
 import type { Meal } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { MealPhoto } from './MealPhoto';
 import { Icon } from './Icon';
@@ -22,6 +23,7 @@ function Row({
   moment?: boolean;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const pending = meal.status === 'pending';
   const when = moment ? `${formatMealType(meal.mealType)} · ${formatTime(meal.eatenAt)}` : formatTime(meal.eatenAt);
 
@@ -33,10 +35,15 @@ function Row({
       dim={onOpen !== undefined}
       accessibilityLabel={
         pending
-          ? `${meal.title}, en attente de réseau`
-          : `${meal.title}, ${formatKcal(meal.totalKcal)} calories, ${formatMealType(meal.mealType).toLowerCase()} à ${formatTime(meal.eatenAt)}`
+          ? t('logging.mealCard.pendingLabel', { title: meal.title })
+          : t('logging.mealCard.label', {
+              title: meal.title,
+              kcal: formatKcal(meal.totalKcal),
+              moment: formatMealType(meal.mealType).toLowerCase(),
+              time: formatTime(meal.eatenAt),
+            })
       }
-      accessibilityHint={onOpen === undefined || pending ? undefined : 'Ouvre le repas'}
+      accessibilityHint={onOpen === undefined || pending ? undefined : t('logging.mealCard.openHint')}
       style={{
         minHeight: 64,
         flexDirection: 'row',
@@ -57,13 +64,13 @@ function Row({
           {/* Something in it the model was not sure of, and nobody has settled yet. */}
           {meal.items.some((item) => item.confidence < 0.5) && (
             <View
-              accessibilityLabel="Une ligne à confirmer"
+              accessibilityLabel={t('logging.mealCard.unsure')}
               style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.color.accent }}
             />
           )}
         </View>
         <Text numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-          {pending ? 'En attente de réseau' : when}
+          {pending ? t('logging.mealCard.pending') : when}
         </Text>
       </View>
       <Text style={[theme.text.body, { fontSize: 15, color: theme.color.inkSecondary }]}>

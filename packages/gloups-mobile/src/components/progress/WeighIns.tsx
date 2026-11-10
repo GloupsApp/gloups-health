@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import type { WeightEntry } from '@gloups/contracts';
@@ -12,10 +13,6 @@ import { KG_RANGE, useWeightsStore } from '@/store/weights';
 import { useTheme } from '@/theme/useTheme';
 
 const PREVIEW = 5;
-const ROW_ACTIONS = [
-  { name: 'correct', label: 'Corriger' },
-  { name: 'delete', label: 'Supprimer' },
-];
 
 /**
  * The weigh-ins behind the curve, newest first, drawn as rows of the group that holds them;
@@ -23,6 +20,7 @@ const ROW_ACTIONS = [
  */
 export const WeighIns = memo(function WeighIns() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const weights = useWeightsStore((state) => state.weights);
   const [expanded, setExpanded] = useState(false);
   // Kept while the sheet slides away, so it does not empty under the finger.
@@ -42,24 +40,24 @@ export const WeighIns = memo(function WeighIns() {
   const remove = useCallback((weight: WeightEntry) => {
     setSheetOpen(false);
     const gone = useWeightsStore.getState().remove(weight);
-    showToast('Pesée supprimée', {
-      label: 'Annuler',
+    showToast(t('home.progress.weighIns.removed'), {
+      label: t('home.progress.weighIns.undo'),
       // The delete lands first, or it would take the restored entry with it.
       onPress: async () => {
         if (!(await gone)) return;
         if (!(await useWeightsStore.getState().restore(weight))) {
-          showToast("La pesée n'est pas revenue. Note-la de nouveau.");
+          showToast(t('home.progress.weighIns.notRestored'));
         }
       },
     });
-    void gone.then((ok) => ok || showToast("La pesée n'a pas pu être supprimée. Réessaie dans un instant."));
-  }, []);
+    void gone.then((ok) => ok || showToast(t('home.progress.weighIns.notRemoved')));
+  }, [t]);
   const save = useCallback(async (weight: WeightEntry, kg: number) => {
     setSheetOpen(false);
     if (!(await useWeightsStore.getState().correct(weight.id, kg))) {
-      showToast("La correction n'est pas passée. Réessaie dans un instant.");
+      showToast(t('home.progress.weighIns.notCorrected'));
     }
-  }, []);
+  }, [t]);
 
   const more = weights.length > PREVIEW;
 
@@ -82,16 +80,16 @@ export const WeighIns = memo(function WeighIns() {
         <Pressable
           onPress={() => setExpanded((was) => !was)}
           accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Voir moins de pesées' : `Voir les ${weights.length} pesées`}
+          accessibilityLabel={expanded ? t('home.progress.weighIns.seeFewer') : t('home.progress.weighIns.seeAllCount', { n: weights.length })}
           accessibilityState={{ expanded }}
           style={({ pressed }) => [{ minHeight: 44, paddingHorizontal: theme.space.lg, justifyContent: 'center' }, pressed && { backgroundColor: theme.color.surface }]}
         >
-          <Text style={[theme.text.body, { color: theme.color.accentText }]}>{expanded ? 'Voir moins' : 'Tout voir'}</Text>
+          <Text style={[theme.text.body, { color: theme.color.accentText }]}>{expanded ? t('home.progress.weighIns.less') : t('home.progress.weighIns.all')}</Text>
         </Pressable>
       )}
       {fromHealth && (
         <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, paddingVertical: 10, color: theme.color.inkSecondary }]}>
-          Les pesées Santé se modifient dans l&apos;app Santé.
+          {t('home.progress.weighIns.healthNote')}
         </Text>
       )}
 
@@ -102,8 +100,8 @@ export const WeighIns = memo(function WeighIns() {
           picked === null
             ? undefined
             : picked.correcting && picked.weight.source !== 'HEALTH'
-              ? `Corriger la pesée du ${formatReadingDay(picked.weight.measuredAt, true)}`
-              : `Pesée du ${formatReadingDay(picked.weight.measuredAt, true)}\u00a0: ${formatKg(picked.weight.kg)}\u00a0kg`
+              ? t('home.progress.weighIns.correctTitle', { date: formatReadingDay(picked.weight.measuredAt, true) })
+              : t('home.progress.weighIns.title', { date: formatReadingDay(picked.weight.measuredAt, true), kg: formatKg(picked.weight.kg) })
         }
       >
         {picked !== null && (
@@ -135,14 +133,25 @@ const WeighInRow = memo(function WeighInRow({
   onRemove: (weight: WeightEntry) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const manual = weight.source === 'MANUAL';
+  const actions = useMemo(
+    () => [
+      { name: 'correct', label: t('home.progress.weighIns.correct') },
+      { name: 'delete', label: t('common.delete') },
+    ],
+    [t],
+  );
 
   const row = (
     <Pressable
       onPress={() => onOpen(weight)}
       accessibilityRole="button"
-      accessibilityLabel={`Pesée du ${formatReadingDay(weight.measuredAt, true)}, ${formatKg(weight.kg)} kilos, ${manual ? 'modifiable' : 'venue de Santé'}`}
-      accessibilityActions={manual ? ROW_ACTIONS : undefined}
+      accessibilityLabel={t(manual ? 'home.progress.weighIns.rowLabel' : 'home.progress.weighIns.rowLabelHealth', {
+        date: formatReadingDay(weight.measuredAt, true),
+        kg: formatKg(weight.kg),
+      })}
+      accessibilityActions={manual ? actions : undefined}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'correct') onCorrect(weight);
         else if (event.nativeEvent.actionName === 'delete') onRemove(weight);
@@ -163,7 +172,7 @@ const WeighInRow = memo(function WeighInRow({
         <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{formatReadingDay(weight.measuredAt)}</Text>
         {!manual && (
           <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface }}>
-            <Text style={{ ...theme.font.bodyHeavy, fontSize: 11, lineHeight: 14, color: theme.color.inkSecondary }}>Santé</Text>
+            <Text style={{ ...theme.font.bodyHeavy, fontSize: 11, lineHeight: 14, color: theme.color.inkSecondary }}>{t('home.progress.weighIns.healthBadge')}</Text>
           </View>
         )}
         <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{`${formatKg(weight.kg)}\u00a0kg`}</Text>
@@ -185,10 +194,10 @@ const WeighInRow = memo(function WeighInRow({
               onCorrect(weight);
             }}
             accessibilityRole="button"
-            accessibilityLabel="Corriger"
+            accessibilityLabel={t('home.progress.weighIns.correct')}
             style={{ minWidth: 84, paddingHorizontal: theme.space.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.inkSecondary }}
           >
-            <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>Corriger</Text>
+            <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>{t('home.progress.weighIns.correct')}</Text>
           </Pressable>
           <Pressable
             onPress={() => {
@@ -196,10 +205,10 @@ const WeighInRow = memo(function WeighInRow({
               onRemove(weight);
             }}
             accessibilityRole="button"
-            accessibilityLabel="Supprimer"
+            accessibilityLabel={t('common.delete')}
             style={{ minWidth: 88, paddingHorizontal: theme.space.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.danger }}
           >
-            <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>Supprimer</Text>
+            <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>{t('common.delete')}</Text>
           </Pressable>
         </View>
       )}
@@ -224,13 +233,14 @@ function WeighInSheet({
   onSave: (weight: WeightEntry, kg: number) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [kg, setKg] = useState(weight.kg);
   const ready = kg >= KG_RANGE.min && kg <= KG_RANGE.max && kg !== weight.kg;
 
   if (weight.source === 'HEALTH') {
     return (
       <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-        Cette pesée vient de Santé&nbsp;: modifie-la ou supprime-la dans l&apos;app Santé.
+        {t('home.progress.weighIns.healthSheet')}
       </Text>
     );
   }
@@ -242,7 +252,7 @@ function WeighInSheet({
           <NumberField
             value={kg}
             onChange={setKg}
-            accessibilityLabel="Poids en kilos"
+            accessibilityLabel={t('home.progress.weighIn.kgLabel')}
             style={{
               flex: 1,
               minHeight: 46,
@@ -256,15 +266,15 @@ function WeighInSheet({
           />
           <Text style={[theme.text.meta, { color: theme.color.inkTertiary }]}>kg</Text>
         </View>
-        <Button label="Enregistrer" disabled={!ready} onPress={() => onSave(weight, kg)} />
+        <Button label={t('common.save')} disabled={!ready} onPress={() => onSave(weight, kg)} />
       </>
     );
   }
 
   return (
     <>
-      <Button label="Corriger" variant="secondary" onPress={() => onCorrect(weight)} />
-      <Button label="Supprimer" variant="danger" icon="trash" onPress={() => onRemove(weight)} />
+      <Button label={t('home.progress.weighIns.correct')} variant="secondary" onPress={() => onCorrect(weight)} />
+      <Button label={t('common.delete')} variant="danger" icon="trash" onPress={() => onRemove(weight)} />
     </>
   );
 }

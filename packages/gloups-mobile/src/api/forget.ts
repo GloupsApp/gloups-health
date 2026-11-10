@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { t } from '@/i18n';
 import { signOutOfServer } from './auth';
 import { apiFetch, signedOutOnPurpose } from './client';
 import { forgetGoogleAccount } from './native-sign-in';
@@ -31,7 +32,7 @@ import { useWeekStore } from '@/store/week';
 /** The erase never reached the server: nothing was deleted, here or there. */
 export class ForgetError extends Error {
   constructor(readonly trouble: 'network' | 'server') {
-    super(trouble === 'network' ? "Pas de réseau, rien n'a été effacé." : "Le serveur n'a pas répondu, rien n'a été effacé.");
+    super(t(trouble === 'network' ? 'account.forget.network' : 'account.forget.server'));
   }
 }
 

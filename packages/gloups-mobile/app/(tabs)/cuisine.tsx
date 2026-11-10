@@ -2,6 +2,7 @@ import { Tap } from '@/components/Tap';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import type { MealType, PlannedMeal } from '@gloups/contracts';
 import { Button } from '@/components/Button';
@@ -18,14 +19,15 @@ import { SlotSheet } from '@/components/SlotSheet';
 import { CoachButton } from '@/components/CoachButton';
 import { formatMealType } from '@/lib/format';
 import { formatDay } from '@/lib/progress-format';
-import { DAY_MOMENTS, weekDays } from '@/lib/planned';
+import { DAY_MOMENTS, plannedLabel, weekDays } from '@/lib/planned';
+import { useLocale } from '@/i18n/format';
 
 /** A tab coming back into view within this long shows what it already has. */
 const FRESH_MS = 30_000;
 /** The slot a day's "add" opens on: the main meals first, the dessert last. */
 const FIRST_OPEN: MealType[] = ['lunch', 'dinner', 'breakfast', 'snack'];
-const SHORT_DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
-const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+/** Indexed by Date.getDay(): Sunday first. */
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
 type Slot = { date: string; label: string; mealType: MealType };
 type Day = { date: string; label: string; short: string; letter: string; number: number; meals: PlannedMeal[] };
@@ -36,6 +38,8 @@ type Day = { date: string; label: string; short: string; letter: string; number:
  */
 export default function CuisineScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
+  const locale = useLocale();
   const loadDay = useDayStore((state) => state.load);
   const planned = usePlannedStore((state) => state.planned);
   const { load, plan, planFromMeal, remove, clear, eaten } = usePlannedStore(
@@ -61,8 +65,8 @@ export default function CuisineScreen() {
   const next = useRef<Slot | null>(null);
 
   const first = todayKey();
-  // first changes at midnight, and the labels with it.
-  const days = useMemo(() => weekDays(new Date(`${first}T12:00:00`)), [first]);
+  // first changes at midnight, and the labels with it; the language too.
+  const days = useMemo(() => weekDays(new Date(`${first}T12:00:00`), locale), [first, locale]);
   const last = days[days.length - 1].date;
 
   // When and for which week the four reads last went out.
@@ -90,15 +94,15 @@ export default function CuisineScreen() {
         const at = new Date(`${day.date}T12:00:00`);
         return {
           ...day,
-          short: SHORT_DAYS[at.getDay()],
-          letter: LETTERS[at.getDay()],
+          short: t(`planning.cuisine.shortDays.${WEEKDAYS[at.getDay()]}`),
+          letter: t(`planning.cuisine.letters.${WEEKDAYS[at.getDay()]}`),
           number: at.getDate(),
           meals: planned
             .filter((meal) => meal.date === day.date)
             .sort((left, right) => DAY_MOMENTS.indexOf(left.mealType) - DAY_MOMENTS.indexOf(right.mealType)),
         };
       }),
-    [days, planned],
+    [days, planned, t],
   );
   const count = byDay.reduce((total, day) => total + day.meals.length, 0);
 
@@ -111,11 +115,11 @@ export default function CuisineScreen() {
 
   const startOver = () =>
     Alert.alert(
-      'Recommencer la semaine\u202f?',
-      'Les repas prévus et leurs courses non achetées seront retirés.',
+      t('planning.cuisine.startOverAlert.title'),
+      t('planning.cuisine.startOverAlert.message'),
       [
-        { text: 'Garder', style: 'cancel' },
-        { text: 'Tout effacer', style: 'destructive', onPress: () => void clear(first, last).then(refresh) },
+        { text: t('planning.cuisine.startOverAlert.keep'), style: 'cancel' },
+        { text: t('planning.cuisine.startOverAlert.clear'), style: 'destructive', onPress: () => void clear(first, last).then(refresh) },
       ],
     );
 
@@ -136,7 +140,7 @@ export default function CuisineScreen() {
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
           <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
-            Cuisine
+            {t('planning.cuisine.title')}
           </Text>
           <CoachButton />
         </View>
@@ -144,10 +148,10 @@ export default function CuisineScreen() {
         <View style={[card, { marginTop: 12, padding: theme.space.lg }]}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
             <Text accessibilityRole="header" style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
-              Ta semaine
+              {t('planning.cuisine.week.title')}
             </Text>
             <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-              {count === 0 ? 'rien de prévu' : `${count} ${count === 1 ? 'repas prévu' : 'repas prévus'}`}
+              {count === 0 ? t('planning.cuisine.week.nothingPlanned') : t('planning.cuisine.week.planned', { count })}
             </Text>
           </View>
 
@@ -173,17 +177,17 @@ export default function CuisineScreen() {
           </View>
 
           <Button
-            label={count === 0 ? 'Préparer ma semaine' : 'Compléter ma semaine'}
+            label={count === 0 ? t('planning.cuisine.week.prepare') : t('planning.cuisine.week.complete')}
             onPress={() => router.push('/week')}
             style={{ marginTop: 14 }}
           />
           {count > 0 && (
             <Tap
               onPress={startOver}
-              accessibilityLabel="Recommencer la semaine"
+              accessibilityLabel={t('planning.cuisine.week.startOverA11y')}
               style={{ minHeight: 44, marginBottom: -theme.space.sm, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>Recommencer de zéro</Text>
+              <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>{t('planning.cuisine.week.startOver')}</Text>
             </Tap>
           )}
         </View>
@@ -192,9 +196,9 @@ export default function CuisineScreen() {
           <ToolRow
             icon="cart"
             tint={theme.color.accent}
-            label="Liste de courses"
-            detail={toBuy === 0 ? 'rien à prendre' : `${toBuy} ${toBuy === 1 ? 'article à prendre' : 'articles à prendre'}`}
-            accessibilityLabel="Ta liste de courses"
+            label={t('planning.cuisine.groceries.label')}
+            detail={toBuy === 0 ? t('planning.cuisine.groceries.nothing') : t('planning.cuisine.groceries.toGet', { count: toBuy })}
+            accessibilityLabel={t('planning.cuisine.groceries.a11y')}
             last={batch === null}
             onPress={() => router.push('/courses')}
           />
@@ -202,16 +206,19 @@ export default function CuisineScreen() {
             <ToolRow
               icon="pan"
               tint={theme.color.accent}
-              label="Ta session de batch"
-              detail={`${batch.boxes.length * batch.people} boîtes, ${days.find((day) => day.date === batch.cookDate)?.label ?? 'cette semaine'}`}
-              accessibilityLabel="Ouvrir ta session de batch cooking"
+              label={t('planning.cuisine.batch.label')}
+              detail={t('planning.cuisine.batch.detail', {
+                boxes: batch.boxes.length * batch.people,
+                when: days.find((day) => day.date === batch.cookDate)?.label ?? t('planning.cuisine.batch.thisWeek'),
+              })}
+              accessibilityLabel={t('planning.cuisine.batch.a11y')}
               last
               onPress={() => router.push('/batch/session')}
             />
           )}
         </View>
 
-        <Eyebrow style={{ marginTop: 22, marginBottom: 6, paddingHorizontal: theme.space.lg }}>{`Semaine du ${formatDay(first)}`}</Eyebrow>
+        <Eyebrow style={{ marginTop: 22, marginBottom: 6, paddingHorizontal: theme.space.lg }}>{t('planning.cuisine.week.weekOf', { day: formatDay(first) })}</Eyebrow>
         <View style={[card, { overflow: 'hidden' }]}>
           {byDay.map((day, index) => (
             <DayRows key={day.date} day={day} last={index === byDay.length - 1} onOpen={setOpen} onAdd={add} />
@@ -359,6 +366,7 @@ const DayRows = memo(function DayRows({
   onAdd: (day: Day) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const dayLabel = (
     <Text style={[theme.text.meta, { width: 56, color: theme.color.ink }]}>
       {day.short}
@@ -381,12 +389,12 @@ const DayRows = memo(function DayRows({
       <Pressable
         onPress={() => onAdd(day)}
         accessibilityRole="button"
-        accessibilityLabel={`Prévoir un repas pour ${day.label}`}
+        accessibilityLabel={t('planning.cuisine.planFor', { day: day.label })}
         style={({ pressed: down }) => [line(true), down && pressed]}
       >
         {dayLabel}
         <Icon name="plus" size={15} weight="semibold" color={theme.color.accentText} />
-        <Text style={[theme.text.body, { marginLeft: 6, color: theme.color.inkSecondary }]}>Prévoir un repas</Text>
+        <Text style={[theme.text.body, { marginLeft: 6, color: theme.color.inkSecondary }]}>{t('planning.cuisine.plan')}</Text>
       </Pressable>
     );
   }
@@ -396,13 +404,13 @@ const DayRows = memo(function DayRows({
     <>
       {day.meals.map((meal, index) => {
         const end = index === day.meals.length - 1;
-        const moment = `${formatMealType(meal.mealType)}${meal.batchId ? ' · batch' : ''}`;
+        const moment = `${formatMealType(meal.mealType)}${meal.batchId ? ` · ${t('planning.cuisine.batchTag')}` : ''}`;
         return (
           <View key={meal.id} style={line(end)}>
             <Pressable
               onPress={() => onOpen(meal)}
               accessibilityRole="button"
-              accessibilityLabel={`${day.label}, ${formatMealType(meal.mealType)} ${meal.mealType === 'snack' ? 'prévue' : 'prévu'}, ${meal.title}`}
+              accessibilityLabel={`${day.label}, ${plannedLabel(meal.mealType)}, ${meal.title}`}
               style={({ pressed: down }) => [
                 { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: room && end ? 0 : theme.space.lg },
                 down && pressed,
@@ -422,7 +430,7 @@ const DayRows = memo(function DayRows({
             {room && end && (
               <Tap
                 onPress={() => onAdd(day)}
-                accessibilityLabel={`Prévoir un repas pour ${day.label}`}
+                accessibilityLabel={t('planning.cuisine.planFor', { day: day.label })}
                 style={{ width: 44, height: 44, marginRight: 6, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Icon name="plus" size={17} weight="bold" color={theme.color.accentText} />

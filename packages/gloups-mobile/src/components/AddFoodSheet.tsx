@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PICKABLE_UNITS, formatPortion, type FavoriteLine, type FoodSuggestion } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { useFavoritesStore } from '@/store/favorites';
 import { formatCalories } from '@/lib/format';
@@ -30,12 +31,13 @@ const FoodRow = memo(function FoodRow({
   onTake: (food: FoodSuggestion) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   return (
     <Tap
       disabled={disabled}
       dim={false}
       onPress={() => onTake(food)}
-      accessibilityLabel={`Ajouter ${food.name}`}
+      accessibilityLabel={t('logging.addFoodSheet.addLabel', { name: food.name })}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: theme.space.lg }}
     >
       {food.favoriteId !== null && <Icon name="star" size={14} weight="light" color={theme.color.accent} fill={theme.color.accent} />}
@@ -83,6 +85,7 @@ export function AddFoodSheet({
   prefill?: string;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const search = useFavoritesStore((state) => state.search);
   const [taking, setTaking] = useState(false);
@@ -117,9 +120,9 @@ export function AddFoodSheet({
   const sections = useMemo(
     () =>
       [
-        ['Favoris', results.filter((food) => food.favoriteId !== null)],
-        ['Habituels', results.filter((food) => food.favoriteId === null)],
-      ] as [string, FoodSuggestion[]][],
+        ['favorites', results.filter((food) => food.favoriteId !== null)],
+        ['usual', results.filter((food) => food.favoriteId === null)],
+      ] as ['favorites' | 'usual', FoodSuggestion[]][],
     [results],
   );
 
@@ -176,10 +179,10 @@ export function AddFoodSheet({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, backgroundColor: theme.color.background }}
       >
-        <SheetHeader onClose={close} title="Ajouter un aliment" />
+        <SheetHeader onClose={close} title={t('logging.addFoodSheet.title')} />
 
         <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, paddingBottom: insets.bottom + 24, gap: theme.space.lg }} keyboardShouldPersistTaps="handled">
-          <SearchField placeholder="feta, pain, yaourt" onSearch={setQuery} autoFocus={!typing} delayMs={180} />
+          <SearchField placeholder={t('logging.addFoodSheet.searchPlaceholder')} onSearch={setQuery} autoFocus={!typing} delayMs={180} />
 
           {searching && results.length === 0 && <ActivityIndicator color={theme.color.accent} />}
 
@@ -188,7 +191,7 @@ export function AddFoodSheet({
           {sections.map(([title, rows]) =>
             rows.length === 0 ? null : (
               <View key={title} style={{ gap: 6 }}>
-                <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{title}</Eyebrow>
+                <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t(`logging.addFoodSheet.sections.${title}`)}</Eyebrow>
                 <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' }}>
                   {rows.map((food, index) => (
                     <FoodRow key={`${food.favoriteId ?? 'recent'}-${food.name}`} food={food} last={index === rows.length - 1} disabled={taking} onTake={take} />
@@ -218,8 +221,8 @@ export function AddFoodSheet({
             >
               <Icon name="sparkles" size={18} color={theme.color.accent} />
               <View style={{ flex: 1, gap: 1 }}>
-                <Text style={[theme.text.body, { color: theme.color.accentText }]}>{`Demander pour «\u00a0${query}\u00a0»`}</Text>
-                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Utilise une analyse de la journée</Text>
+                <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('logging.addFoodSheet.ask', { query })}</Text>
+                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('logging.addFoodSheet.askCost')}</Text>
               </View>
               <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
             </Tap>
@@ -231,7 +234,7 @@ export function AddFoodSheet({
               accessibilityState={{ expanded: typing }}
               style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, paddingHorizontal: theme.space.lg }}
             >
-              <Text style={[theme.text.eyebrow, { flex: 1, color: theme.color.inkSecondary }]}>Saisir les valeurs moi-même</Text>
+              <Text style={[theme.text.eyebrow, { flex: 1, color: theme.color.inkSecondary }]}>{t('logging.addFoodSheet.typeValues')}</Text>
               <View style={{ transform: [{ rotate: typing ? '180deg' : '0deg' }] }}>
                 <Icon name="chevronDown" size={14} weight="bold" color={theme.color.inkSecondary} />
               </View>
@@ -241,8 +244,8 @@ export function AddFoodSheet({
               <View style={{ gap: theme.space.lg }}>
                 {/* Settings-style rows: the label left, the value typed on the right. */}
                 <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingLeft: theme.space.lg }}>
-                  <Field label="Aliment" field="name" initial={form.current.name} onEdit={edit} placeholder="Feta" />
-                  <Field label="Quantité" field="quantity" initial={form.current.quantity} onEdit={edit} keyboard="decimal-pad" suffix={unit} />
+                  <Field label={t('logging.addFoodSheet.fields.food')} field="name" initial={form.current.name} onEdit={edit} placeholder={t('logging.addFoodSheet.fields.foodPlaceholder')} />
+                  <Field label={t('logging.addFoodSheet.fields.quantity')} field="quantity" initial={form.current.quantity} onEdit={edit} keyboard="decimal-pad" suffix={unit} />
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -255,7 +258,7 @@ export function AddFoodSheet({
                         <Tap
                           key={option}
                           onPress={() => setUnit(option)}
-                          accessibilityLabel={`Unité ${option}`}
+                          accessibilityLabel={t('logging.addFoodSheet.unitLabel', { unit: option })}
                           accessibilityRole="radio"
                           accessibilityState={{ selected: option === unit }}
                           hitSlop={{ top: 6, bottom: 6 }}
@@ -272,18 +275,18 @@ export function AddFoodSheet({
                       ))}
                     </View>
                   </ScrollView>
-                  <Field label="Calories" field="kcal" initial={form.current.kcal} onEdit={edit} keyboard="number-pad" placeholder="0" suffix="cal" />
+                  <Field label={t('logging.addFoodSheet.fields.calories')} field="kcal" initial={form.current.kcal} onEdit={edit} keyboard="number-pad" placeholder="0" suffix="cal" />
 
                   {/* Four to a row on the smallest phone: the gram sign says what the figures are. */}
                   <View style={{ flexDirection: 'row', gap: theme.space.sm, paddingVertical: 10, paddingRight: theme.space.lg }}>
-                    <Field label="Protéines" field="proteinG" initial={form.current.proteinG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.proteinText} />
-                    <Field label="Glucides" field="carbG" initial={form.current.carbG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.carbText} />
-                    <Field label="Lipides" field="fatG" initial={form.current.fatG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fatText} />
-                    <Field label="Fibres" field="fiberG" initial={form.current.fiberG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fiberText} />
+                    <Field label={t('logging.addFoodSheet.fields.protein')} field="proteinG" initial={form.current.proteinG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.proteinText} />
+                    <Field label={t('logging.addFoodSheet.fields.carbs')} field="carbG" initial={form.current.carbG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.carbText} />
+                    <Field label={t('logging.addFoodSheet.fields.fat')} field="fatG" initial={form.current.fatG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fatText} />
+                    <Field label={t('logging.addFoodSheet.fields.fiber')} field="fiberG" initial={form.current.fiberG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fiberText} />
                   </View>
                 </View>
 
-                <Button label="Ajouter" disabled={!ready} onPress={addTyped} />
+                <Button label={t('logging.addFoodSheet.add')} disabled={!ready} onPress={addTyped} />
               </View>
             )}
           </View>
@@ -315,6 +318,7 @@ const Field = memo(function Field({
   colour?: string;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [value, setValue] = useState(initial);
   const input = (
     <TextInput
@@ -326,7 +330,7 @@ const Field = memo(function Field({
       placeholder={placeholder}
       placeholderTextColor={theme.color.inkTertiary}
       keyboardType={keyboard}
-      accessibilityLabel={colour === undefined ? label : `${label} en grammes`}
+      accessibilityLabel={colour === undefined ? label : t('logging.addFoodSheet.inGrams', { label })}
       style={
         colour === undefined
           ? { flex: 1, minHeight: 46, textAlign: 'right', ...theme.font.body, fontSize: 17, color: theme.color.ink }

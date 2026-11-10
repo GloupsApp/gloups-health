@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { MealType } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { formatMealType } from '@/lib/format';
 import { Icon } from '@/components/Icon';
@@ -28,12 +29,15 @@ export const AbsentMoment = memo(function AbsentMoment({
   date?: string;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
+  // Collation is feminine: "Collation sautée", "Noter la collation".
+  const context = moment === 'snack' ? 'snack' : undefined;
   const label = fasted
-    ? `${formatMealType(moment)} sauté`
+    ? t('logging.absentMoment.skipped', { moment: formatMealType(moment), context })
     : date === undefined
-      ? `Pas de ${formatMealType(moment).toLowerCase()} noté`
-      : 'Rien noté';
-  const action = fasted ? 'Annuler' : "Je n'ai pas mangé";
+      ? t('logging.absentMoment.notLogged', { moment: formatMealType(moment).toLowerCase(), context })
+      : t('logging.absentMoment.nothingLogged');
+  const action = fasted ? t('logging.absentMoment.undo') : t('logging.absentMoment.didNotEat');
 
   return (
     <View
@@ -88,10 +92,10 @@ export const AbsentMoment = memo(function AbsentMoment({
         // The moment is read from what the photo shows, not passed along.
         <Tap
           onPress={() => router.push({ pathname: '/camera', params: { date } })}
-          accessibilityLabel={`Noter le ${formatMealType(moment).toLowerCase()}`}
+          accessibilityLabel={t('logging.absentMoment.logLabel', { moment: formatMealType(moment).toLowerCase(), context })}
           style={{ minHeight: 44, paddingHorizontal: theme.space.md, justifyContent: 'center' }}
         >
-          <Text style={[theme.text.label, { color: theme.color.accentText }]}>Noter</Text>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('logging.absentMoment.log')}</Text>
         </Tap>
       )}
     </View>

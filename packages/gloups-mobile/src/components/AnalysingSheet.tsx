@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { arrive } from '@/theme/motion';
 import type { EstimationItem } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
 import { Glass } from '@/components/Glass';
@@ -146,6 +147,7 @@ const PIN_IN = ZoomIn.springify().duration(520).dampingRatio(0.8).reduceMotion(R
  */
 function OnThePhoto({ photo, items }: { photo: string; items: EstimationItem[] }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const runningTotal = items.reduce((total, item) => total + item.kcal, 0);
 
   return (
@@ -189,12 +191,12 @@ function OnThePhoto({ photo, items }: { photo: string; items: EstimationItem[] }
                 <Dot delay={160} />
                 <Dot delay={320} />
               </View>
-              <Text style={[theme.text.label, { color: theme.color.ink }]}>Je regarde ton assiette</Text>
+              <Text style={[theme.text.label, { color: theme.color.ink }]}>{t('logging.analysingSheet.lookingAtPlate')}</Text>
             </>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { flexShrink: 1, color: theme.color.ink }]}>{formatKcal(runningTotal)}</Text>
-              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>cal et ça continue</Text>
+              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('logging.analysingSheet.calGoingOn')}</Text>
             </View>
           )}
         </Glass>
@@ -214,18 +216,19 @@ export function AnalysingSheet({
   items: EstimationItem[];
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const runningTotal = items.reduce((total, item) => total + item.kcal, 0);
 
   if (photo !== undefined && photo !== null) {
     return (
-      <View accessible accessibilityLabel="Analyse en cours" accessibilityState={{ busy: true }} style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm }}>
+      <View accessible accessibilityLabel={t('logging.analysingSheet.busy')} accessibilityState={{ busy: true }} style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm }}>
         <OnThePhoto photo={photo} items={items} />
       </View>
     );
   }
 
   return (
-    <View accessible accessibilityLabel="Analyse en cours" accessibilityState={{ busy: true }} style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.lg, gap: theme.space.lg }}>
+    <View accessible accessibilityLabel={t('logging.analysingSheet.busy')} accessibilityState={{ busy: true }} style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.lg, gap: theme.space.lg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: theme.space.xs }}>
         <View style={{ flexDirection: 'row', gap: 4 }}>
           <Dot delay={0} />
@@ -233,13 +236,13 @@ export function AnalysingSheet({
           <Dot delay={320} />
         </View>
         <Text style={[theme.text.heading, { color: theme.color.ink }]}>
-          {items.length === 0 ? 'Je regarde' : 'Je continue'}
+          {items.length === 0 ? t('logging.analysingSheet.looking') : t('logging.analysingSheet.continuing')}
         </Text>
       </View>
 
       {what !== undefined && items.length === 0 && (
         <Text style={[theme.text.body, { paddingHorizontal: theme.space.xs, color: theme.color.inkSecondary }]}>
-          {`«\u00a0${what}\u00a0»`}
+          {t('logging.analysingSheet.quoted', { what })}
         </Text>
       )}
 
@@ -262,7 +265,7 @@ export function AnalysingSheet({
               borderTopColor: theme.color.line,
             }}
           >
-            <Text style={[theme.text.label, { color: theme.color.inkSecondary }]}>Total en cours</Text>
+            <Text style={[theme.text.label, { color: theme.color.inkSecondary }]}>{t('logging.analysingSheet.runningTotal')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { flexShrink: 1, color: theme.color.ink }]}>{formatKcal(runningTotal)}</Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>cal</Text>

@@ -6,6 +6,7 @@ import { authedImageSource, streamPath } from '@/api/client';
 import { Tap } from '@/components/Tap';
 import { Icon } from '@/components/Icon';
 import { Glass } from '@/components/Glass';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 
 /**
@@ -17,6 +18,7 @@ export default function PhotoScreen() {
   // fetching the meal again here would fight with the store that holds it.
   const { id, photos, kind } = useLocalSearchParams<{ id: string; photos?: string; kind?: 'product' }>();
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [sources, setSources] = useState<{ uri: string; headers: Record<string, string> }[]>([]);
@@ -48,7 +50,7 @@ export default function PhotoScreen() {
   return (
     <Tap
       onPress={() => router.back()}
-      accessibilityLabel="Fermer la photo"
+      accessibilityLabel={t('logging.photo.close')}
       style={{ flex: 1, backgroundColor: theme.overlay.camera }}
     >
       {sources.length === 0 ? (
