@@ -196,7 +196,7 @@ export const privacy = {
       ],
       before: [
         "Meal estimates and the coach use a third-party AI model. Only what the feature needs is sent, never your email address. Gloups doesn't keep your name, so it can't send it.",
-        "Each request from the app tells our server which language the app is set to, English or French, so replies and AI answers come back in that language, and the server doesn't keep it.",
+        "Each request from the app says which language the app is set to, English or French. Our server tells the AI model that language so its answers come back in it. The language isn't saved with your account.",
       ],
       id: "ai",
       table: {
