@@ -1,6 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { Icon } from '@/components/Icon';
 import { SheetHeader } from '@/components/SheetHeader';
+import { Segmented } from '@/components/Segmented';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,8 +13,11 @@ import {
   applyDelta,
   downloadCatalog,
   fetchManifest,
+  OFFLINE_COUNTRIES,
   offlineState,
   removeCatalog,
+  suggestedCountry,
+  type OfflineCountry,
   type OfflineManifest,
   type OfflineState,
 } from '@/catalog/offline';
@@ -27,22 +31,29 @@ export default function OfflineSettingsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<OfflineState | null>(null);
+  /** The country on show: the one held, else the one picked, else the phone's own. */
+  const [country, setCountry] = useState<OfflineCountry>(() => suggestedCountry());
   const [manifest, setManifest] = useState<OfflineManifest | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const refresh = useCallback(async () => {
-    setState(await offlineState());
-    setManifest(await fetchManifest());
+  const countryName = (one: OfflineCountry) => t(`account.offline.countries.${one}`);
+
+  const refresh = useCallback(async (picked?: OfflineCountry) => {
+    const held = await offlineState();
+    const shown = held.country ?? picked ?? suggestedCountry();
+    setState(held);
+    setCountry(shown);
+    setManifest(await fetchManifest(shown));
   }, []);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  const download = async () => {
-    if (manifest === null) return;
+  const download = async (target: OfflineManifest | null = manifest) => {
+    if (target === null) return;
 
     setFailed(false);
     setDownloading(true);
@@ -51,7 +62,7 @@ export default function OfflineSettingsScreen() {
     // gets the whole file.
     let done = false;
     try {
-      done = (await applyDelta(manifest)) || (await downloadCatalog(manifest, setProgress));
+      done = (await applyDelta(target)) || (await downloadCatalog(target, setProgress));
     } catch {
       done = false;
     }
@@ -62,13 +73,52 @@ export default function OfflineSettingsScreen() {
     await refresh();
   };
 
+  /**
+   * With nothing held, picking only changes what the switch downloads. With a
+   * catalogue held, the other country replaces it, so the size is asked about first.
+   */
+  const choose = async (next: OfflineCountry) => {
+    if (next === country) return;
+    if (state === null || state.country === null) {
+      setCountry(next);
+      setManifest(null);
+      await refresh(next);
+      return;
+    }
+
+    const held = state.country;
+    const other = await fetchManifest(next);
+    if (other === null) {
+      Alert.alert(t('account.offline.countryUnavailable', { country: countryName(next) }));
+      return;
+    }
+    Alert.alert(
+      t('account.offline.switchTitle', { country: countryName(next) }),
+      t('account.offline.switchBody', {
+        megabytes: Math.round(other.bytes / MEGABYTE),
+        country: countryName(held),
+      }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('account.offline.switchConfirm'),
+          onPress: () => {
+            setCountry(next);
+            setManifest(other);
+            void download(other);
+          },
+        },
+      ],
+    );
+  };
+
   const forget = () => {
     Alert.alert(t('account.offline.removeTitle'), t('account.offline.removeBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
         style: 'destructive',
-        onPress: () => void removeCatalog().then(refresh),
+        onPress: () => void removeCatalog().then(() => refresh(country)),
       },
     ]);
   };
@@ -98,7 +148,9 @@ export default function OfflineSettingsScreen() {
                 <Icon name="barcode" size={18} color={theme.color.inkOnSurface} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('account.offline.catalog')}</Text>
+                <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
+                  {t('account.offline.catalog', { country: countryName(country) })}
+                </Text>
                 <Text accessibilityLiveRegion="polite" style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
                   {busy
                     ? progress === null
@@ -121,7 +173,7 @@ export default function OfflineSettingsScreen() {
                 value={installed || busy}
                 disabled={busy || manifest === null}
                 onValueChange={(next) => (next ? void download() : forget())}
-                accessibilityLabel={t('account.offline.switchLabel')}
+                accessibilityLabel={t('account.offline.switchLabel', { country: countryName(country) })}
                 trackColor={{ true: theme.color.primaryFill, false: theme.color.line }}
               />
             </View>
@@ -160,6 +212,24 @@ export default function OfflineSettingsScreen() {
           )}
           <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
             {t('account.offline.wifi')}
+          </Text>
+        </View>
+
+        <View style={{ gap: 6 }}>
+          <Text accessibilityRole="header" style={[theme.text.label, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
+            {t('account.offline.countryTitle')}
+          </Text>
+          <Segmented
+            options={OFFLINE_COUNTRIES.map((one) => ({ value: one, label: countryName(one) }))}
+            value={country}
+            disabled={busy}
+            onChange={(next) => {
+              const picked = OFFLINE_COUNTRIES.find((one) => one === next);
+              if (picked !== undefined) void choose(picked);
+            }}
+          />
+          <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
+            {t('account.offline.countryHint')}
           </Text>
         </View>
       </ScrollView>

@@ -10,6 +10,7 @@ import type { CatalogUnavailable, OfflineFileMissing, ProductNotFound } from '..
 import { isValidBarcode } from '../domain/product';
 import { CatalogImages } from '../application/catalog-images';
 import { OfflineCatalog } from '../application/offline-catalog';
+import { type OfflineCountry, readOfflineCountry } from '../domain/offline-country';
 
 /**
  * The one place a catalogue failure takes on an HTTP shape. An outage is a 503,
@@ -32,6 +33,12 @@ function sendFile(path: string, headers: Record<string, string>, message: string
   return HttpServerResponse.file(path, { headers }).pipe(Effect.mapError(() => new NotFound({ message })));
 }
 
+/** An unknown country is refused rather than served France: the phone asked for something else. */
+function offlineCountry(query: { readonly country?: string }): Effect.Effect<OfflineCountry, BadRequest> {
+  const country = readOfflineCountry(query.country);
+  return country === null ? Effect.fail(new BadRequest({ message: 'unknown_country' })) : Effect.succeed(country);
+}
+
 function readBarcode(code: string): Effect.Effect<string, BadRequest> {
   return isValidBarcode(code)
     ? Effect.succeed(code)
@@ -48,17 +55,20 @@ export const catalogRoutes = HttpApiBuilder.group(
 
     return (
       handlers
-        .handle('manifest', () => offline.manifest.pipe(Effect.catch(missingFile)))
+        .handle('manifest', ({ query }) =>
+          offlineCountry(query).pipe(Effect.flatMap((country) => offline.manifest(country).pipe(Effect.catch(missingFile)))),
+        )
         /**
          * Streamed rather than loaded: the file is tens of megabytes and several
          * phones may pull it at once.
          */
         .handle(
           'offlineFile',
-          Effect.fn('/catalog/offline/catalog.sqlite')(function* () {
+          Effect.fn('/catalog/offline/catalog.sqlite')(function* ({ query }) {
+            const country = yield* offlineCountry(query);
             // The manifest is written last, so without one the build never finished.
-            yield* offline.manifest.pipe(Effect.catch(missingFile));
-            const path = yield* offline.catalogPath.pipe(Effect.catch(missingFile));
+            yield* offline.manifest(country).pipe(Effect.catch(missingFile));
+            const path = yield* offline.catalogPath(country).pipe(Effect.catch(missingFile));
             // Stored gzipped and declared as such, so the phone's HTTP stack inflates
             // it and no gzip implementation has to ship in the app.
             return yield* sendFile(
@@ -77,10 +87,11 @@ export const catalogRoutes = HttpApiBuilder.group(
         /** The changes since the build before, gzipped JSON, for a phone that holds it. */
         .handle(
           'delta',
-          Effect.fn('/catalog/offline/delta.json')(function* () {
-            const manifest = yield* offline.manifest.pipe(Effect.catch(missingFile));
+          Effect.fn('/catalog/offline/delta.json')(function* ({ query }) {
+            const country = yield* offlineCountry(query);
+            const manifest = yield* offline.manifest(country).pipe(Effect.catch(missingFile));
             if (manifest.delta === null) return yield* new NotFound({ message: 'delta_not_built' });
-            const path = yield* offline.deltaPath.pipe(Effect.catch(missingFile));
+            const path = yield* offline.deltaPath(country).pipe(Effect.catch(missingFile));
             return yield* sendFile(
               path,
               {

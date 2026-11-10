@@ -274,7 +274,7 @@ export const logging: Messages<typeof en> = {
     staleLabel: 'Mettre le catalogue à jour',
     staleTitle: 'Ton catalogue a vieilli',
     staleBody: 'Mets-le à jour pour les nouveautés des rayons.',
-    empty: 'Rien sous ce nom dans le catalogue français. Essaie la marque, ou scanne le code-barres.',
+    empty: 'Rien sous ce nom dans le catalogue. Essaie la marque, ou scanne le code-barres.',
     error: "La recherche n'a pas répondu. Réessaie dans un instant.",
     // French counts 0 as one, as the screen always did.
     results_one: '{{count}} résultat',

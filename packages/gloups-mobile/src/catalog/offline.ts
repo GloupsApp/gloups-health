@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SQLite from 'expo-sqlite';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocales } from 'expo-localization';
 import { assessNutrients, scoreProduct, type AdditiveRisk } from '@gloups/contracts';
 import type { Product } from '@/store/product';
 import { apiFetch, authHeaders, streamPath } from '@/api/client';
@@ -23,14 +24,46 @@ interface Delta {
   deleted: string[];
 }
 
+/** The countries a catalogue is built for. The phone holds one at a time. */
+export const OFFLINE_COUNTRIES = ['fr', 'us'] as const;
+export type OfflineCountry = (typeof OFFLINE_COUNTRIES)[number];
+
 export interface OfflineState {
   version: string | null;
   products: number;
+  /** The country of the catalogue held, null when there is none. */
+  country: OfflineCountry | null;
 }
 
 const VERSION_KEY = 'gloups.catalog.version';
 const PRODUCTS_KEY = 'gloups.catalog.products';
-const DATABASE = 'catalog-fr.db';
+const COUNTRY_KEY = 'gloups.catalog.country';
+
+/** France keeps the file it always had, so a phone holding it downloads nothing again. */
+function databaseOf(country: OfflineCountry): string {
+  return `catalog-${country}.db`;
+}
+
+function isOfflineCountry(value: string | null | undefined): value is OfflineCountry {
+  return OFFLINE_COUNTRIES.some((country) => country === value);
+}
+
+/**
+ * The catalogue to offer first: the United States to a phone set there,
+ * France to everyone else, as before there was a choice.
+ */
+export function suggestedCountry(region = phoneRegion()): OfflineCountry {
+  return region === 'US' ? 'us' : 'fr';
+}
+
+/** None without the native module, as in tests. */
+function phoneRegion(): string | null {
+  try {
+    return getLocales()[0]?.regionCode ?? null;
+  } catch {
+    return null;
+  }
+}
 
 interface Row {
   barcode: string;
@@ -88,13 +121,26 @@ function directory(): string {
 }
 
 export async function offlineState(): Promise<OfflineState> {
-  const stored = await AsyncStorage.getMany([VERSION_KEY, PRODUCTS_KEY]);
-  return { version: stored[VERSION_KEY] ?? null, products: Number(stored[PRODUCTS_KEY] ?? '0') };
+  const stored = await AsyncStorage.getMany([VERSION_KEY, PRODUCTS_KEY, COUNTRY_KEY]);
+  const version = stored[VERSION_KEY] ?? null;
+  const country = stored[COUNTRY_KEY];
+  return {
+    version,
+    products: Number(stored[PRODUCTS_KEY] ?? '0'),
+    // Downloaded before there was a choice, so French.
+    country: version === null ? null : isOfflineCountry(country) ? country : 'fr',
+  };
 }
 
-export async function fetchManifest(): Promise<OfflineManifest | null> {
+function offlinePath(path: string, country: OfflineCountry): string {
+  return `/catalog/offline/${path}?country=${country}`;
+}
+
+export async function fetchManifest(country: OfflineCountry): Promise<OfflineManifest | null> {
   try {
-    return await apiFetch<OfflineManifest>('/catalog/offline/manifest');
+    const manifest = await apiFetch<OfflineManifest>(offlinePath('manifest', country));
+    // A server from before the choice ignores the country and answers France.
+    return manifest.country === country ? manifest : null;
   } catch {
     return null;
   }
@@ -102,13 +148,17 @@ export async function fetchManifest(): Promise<OfflineManifest | null> {
 
 /**
  * Downloads the catalogue and swaps it in only once it is whole: a half
- * written database that answers wrong is worse than no database at all.
+ * written database that answers wrong is worse than no database at all. The
+ * catalogue of another country is replaced, so the phone holds one at a time.
  */
 export async function downloadCatalog(
   manifest: OfflineManifest,
   /** Null while the size is unknown: a bar at nought reads as a failure. */
   onProgress: (fraction: number | null) => void,
 ): Promise<boolean> {
+  const country = manifest.country;
+  if (!isOfflineCountry(country)) return false;
+
   await FileSystem.makeDirectoryAsync(directory(), { intermediates: true }).catch(() => undefined);
 
   // The server sends it gzipped with Content-Encoding, so what lands here is
@@ -116,7 +166,7 @@ export async function downloadCatalog(
   const partial = `${directory()}catalog.part`;
   let reported: number | null | undefined;
   const task = FileSystem.createDownloadResumable(
-    streamPath('/catalog/offline/catalog.sqlite'),
+    streamPath(offlinePath('catalog.sqlite', country)),
     partial,
     { headers: await authHeaders() },
     // The file travels gzipped, so the system cannot say how large it will be
@@ -138,14 +188,20 @@ export async function downloadCatalog(
     if (done === undefined) return false;
 
     swapping = (async () => {
+      const held = await offlineState();
       await close();
-      const target = `${directory()}${DATABASE}`;
+      const target = `${directory()}${databaseOf(country)}`;
       await FileSystem.deleteAsync(target, { idempotent: true });
       await FileSystem.moveAsync({ from: partial, to: target });
       await AsyncStorage.setMany({
         [VERSION_KEY]: manifest.version,
         [PRODUCTS_KEY]: String(manifest.products),
+        [COUNTRY_KEY]: country,
       });
+      // Only once the new one is in: a failed download leaves the old one working.
+      if (held.country !== null && held.country !== country) {
+        await FileSystem.deleteAsync(`${directory()}${databaseOf(held.country)}`, { idempotent: true });
+      }
     })();
     await swapping;
     return true;
@@ -161,15 +217,16 @@ export async function downloadCatalog(
  * Applies what changed rather than fetching everything again: a monthly
  * update is a few hundred kilobytes of moved figures, not thirty megabytes
  * of products that did not move. Only when the phone holds exactly the build
- * the delta starts from; otherwise the full file is the update.
+ * the delta starts from, of the same country; otherwise the full file is the update.
  */
 export async function applyDelta(manifest: OfflineManifest): Promise<boolean> {
   const state = await offlineState();
-  if (!manifest.delta || state.version !== manifest.delta.from) return false;
+  if (!manifest.delta || state.country === null || state.country !== manifest.country) return false;
+  if (state.version !== manifest.delta.from) return false;
 
   let delta: Delta;
   try {
-    delta = await apiFetch<Delta>('/catalog/offline/delta.json');
+    delta = await apiFetch<Delta>(offlinePath('delta.json', state.country));
   } catch {
     return false;
   }
@@ -214,17 +271,20 @@ export async function applyDelta(manifest: OfflineManifest): Promise<boolean> {
 
 export async function removeCatalog(): Promise<void> {
   await close();
-  await FileSystem.deleteAsync(`${directory()}${DATABASE}`, { idempotent: true });
-  await AsyncStorage.removeMany([VERSION_KEY, PRODUCTS_KEY]);
+  // Every country's file, so nothing a switch left behind outlives the choice to remove.
+  for (const country of OFFLINE_COUNTRIES) {
+    await FileSystem.deleteAsync(`${directory()}${databaseOf(country)}`, { idempotent: true });
+  }
+  await AsyncStorage.removeMany([VERSION_KEY, PRODUCTS_KEY, COUNTRY_KEY]);
 }
 
 function open(): Promise<SQLite.SQLiteDatabase | null> {
   opening ??= (async () => {
     if (swapping !== null) await swapping.catch(() => undefined);
-    const { version } = await offlineState();
-    if (version === null) return null;
+    const { country } = await offlineState();
+    if (country === null) return null;
     try {
-      return await SQLite.openDatabaseAsync(DATABASE);
+      return await SQLite.openDatabaseAsync(databaseOf(country));
     } catch {
       return null;
     }
