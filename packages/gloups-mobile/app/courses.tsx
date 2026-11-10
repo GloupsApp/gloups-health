@@ -6,6 +6,7 @@ import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-re
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useLanguageStore } from '@/i18n';
 import { AISLES, aisleFor, type Aisle, type ShoppingItem } from '@gloups/contracts';
 import { mergeLines, type ShoppingLine } from '@/lib/shopping-merge';
 import { useMeStore } from '@/store/me';
@@ -179,6 +180,7 @@ const AddField = memo(function AddField({ onAdd, shop }: { onAdd: (name: string)
 export default function CoursesScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
+  const language = useLanguageStore((state) => state.language);
   const items = useShoppingStore((state) => state.items);
 
   useEffect(() => {
@@ -191,7 +193,7 @@ export default function CoursesScreen() {
   const aisles = useMemo(() => {
     const groups = new Map<Aisle, ShoppingItem[]>();
     for (const item of items) {
-      const aisle = aisleFor(item.name);
+      const aisle = aisleFor(item.name, language);
       const list = groups.get(aisle) ?? [];
       list.push(item);
       groups.set(aisle, list);
@@ -201,7 +203,7 @@ export default function CoursesScreen() {
       const lines = mergeLines(groups.get(aisle) ?? [], today);
       return { aisle, items: [...lines.filter((line) => !line.checked), ...lines.filter((line) => line.checked)] };
     });
-  }, [items, today]);
+  }, [items, today, language]);
   const pantry = useMeStore((state) => state.kitchen.pantry);
   useEffect(() => {
     void useMeStore.getState().load();
