@@ -34,4 +34,11 @@ describe('plateWeight', () => {
       exact: false,
     });
   });
+
+  it('reads the English words for a weight', () => {
+    expect(
+      plateWeight([line('Flour', '250 grams'), line('Chicken', '1 kilogram'), line('Butter', '1 gram')]),
+    ).toEqual({ grams: 1251, exact: true });
+    expect(plateWeight([line('Beef', '1 lb'), line('Cheese', '2 oz')])).toEqual({ grams: 510.3, exact: true });
+  });
 });

@@ -1,7 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { PICKABLE_UNITS, quantityInUnit, quantityStep } from '@gloups/contracts';
+import { PICKABLE_UNITS, quantityInUnit, quantityStep, unitName } from '@gloups/contracts';
 import { useTranslation } from 'react-i18next';
 import { useLanguageStore } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
@@ -27,7 +27,8 @@ export function QuantityEditor({
   const theme = useTheme();
   const { t } = useTranslation();
   // French writes 1,5 where English writes 1.5; the field reads either.
-  const decimal = useLanguageStore((state) => state.language) === 'fr' ? ',' : '.';
+  const language = useLanguageStore((state) => state.language);
+  const decimal = language === 'fr' ? ',' : '.';
   const [typed, setTyped] = useState<string | null>(null);
   const [pickingUnit, setPickingUnit] = useState(false);
 
@@ -72,7 +73,7 @@ export function QuantityEditor({
           accessibilityState={{ expanded: pickingUnit }}
           style={{ minHeight: 44, paddingHorizontal: theme.space.sm, flexDirection: 'row', alignItems: 'center', gap: 4 }}
         >
-          <Text style={[theme.text.label, { color: theme.color.accentText }]}>{unit}</Text>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>{unitName(unit, language)}</Text>
           <View style={{ transform: [{ rotate: pickingUnit ? '180deg' : '0deg' }] }}>
             <Icon name="chevronDown" size={12} weight="bold" color={theme.color.accentText} />
           </View>
@@ -117,7 +118,7 @@ export function QuantityEditor({
                 }}
               >
                 <Text style={[theme.text.meta, { color: option === unit ? theme.color.onPrimary : theme.color.inkOnSurface }]}>
-                  {option}
+                  {unitName(option, language)}
                 </Text>
               </Tap>
             ))}

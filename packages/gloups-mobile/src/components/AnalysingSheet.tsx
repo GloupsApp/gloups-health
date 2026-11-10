@@ -11,8 +11,9 @@ import Animated, {
   ZoomIn,
 } from 'react-native-reanimated';
 import { arrive } from '@/theme/motion';
-import type { EstimationItem } from '@gloups/contracts';
+import { unitLabel, type EstimationItem } from '@gloups/contracts';
 import { useTranslation } from 'react-i18next';
+import { useLanguageStore } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
 import { Glass } from '@/components/Glass';
@@ -73,6 +74,7 @@ function Breathing({ delay, children }: { delay: number; children: React.ReactNo
 
 function ItemRow({ item, divider }: { item: EstimationItem; divider: boolean }) {
   const theme = useTheme();
+  const language = useLanguageStore((state) => state.language);
 
   return (
     <Arriving>
@@ -89,7 +91,7 @@ function ItemRow({ item, divider }: { item: EstimationItem; divider: boolean }) 
         }}
       >
         <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{item.name}</Text>
-        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{`${item.quantity} ${item.unit}`}</Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{`${item.quantity} ${language === 'fr' ? item.unit : unitLabel(item.unit, item.quantity, language)}`}</Text>
         <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{`${item.kcal}\u00a0cal`}</Text>
       </View>
     </Arriving>

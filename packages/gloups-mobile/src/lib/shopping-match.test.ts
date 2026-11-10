@@ -39,3 +39,22 @@ describe('matchingItem', () => {
     expect(matchingItem('Yaourt nature bio', [item('Filet de poulet')])).toBeNull();
   });
 });
+
+describe('matchingItem, in English', () => {
+  const list = [item('Cod'), item('Basmati rice'), item('Frozen green beans')];
+
+  it('finds the line a packaged product answers', () => {
+    expect(matchingItem('Cod fillets MSC 2x130g', list)?.name).toBe('Cod');
+    expect(matchingItem('Organic basmati rice 1kg', list)?.name).toBe('Basmati rice');
+  });
+
+  it('does not match on a word that means nothing', () => {
+    expect(matchingItem('The fresh organic plain yogurt', [item('Fresh chicken fillets')])).toBeNull();
+    expect(matchingItem('Sliced bread with seeds', [item('Sliced ham')])).toBeNull();
+  });
+
+  it('keeps tea apart from the English article', () => {
+    expect(matchingItem('Thé vert bio', [item('Thé')])?.name).toBe('Thé');
+    expect(matchingItem('The green tea', [item('Thé')])).toBeNull();
+  });
+});

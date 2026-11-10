@@ -3,8 +3,17 @@ import { currentLocale, t } from '@/i18n';
 import { dateFormat } from '@/i18n/format';
 import { formatMealType } from '@/lib/format';
 
-const WEIGHT = /^(\d+(?:[.,]\d+)?)\s*(kg|kilos?|grammes?|gr|g)\b/i;
-const TO_GRAMS: Record<string, number> = { kg: 1000, kilo: 1000, kilos: 1000 };
+const WEIGHT = /^(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|kilos?|grammes?|grams?|gr|g|lbs?|oz)\b/i;
+const TO_GRAMS: Record<string, number> = {
+  kg: 1000,
+  kilo: 1000,
+  kilos: 1000,
+  kilogram: 1000,
+  kilograms: 1000,
+  lb: 453.6,
+  lbs: 453.6,
+  oz: 28.35,
+};
 
 /**
  * What the plate weighs, from the lines that say a weight. Eggs, spoons and

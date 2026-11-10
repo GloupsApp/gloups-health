@@ -2,8 +2,9 @@ import { Tap } from '@/components/Tap';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PICKABLE_UNITS, formatPortion, type FavoriteLine, type FoodSuggestion } from '@gloups/contracts';
+import { PICKABLE_UNITS, formatPortion, unitName, type FavoriteLine, type FoodSuggestion } from '@gloups/contracts';
 import { useTranslation } from 'react-i18next';
+import { useLanguageStore } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { useFavoritesStore } from '@/store/favorites';
 import { formatCalories } from '@/lib/format';
@@ -32,6 +33,7 @@ const FoodRow = memo(function FoodRow({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const language = useLanguageStore((state) => state.language);
   return (
     <Tap
       disabled={disabled}
@@ -58,7 +60,7 @@ const FoodRow = memo(function FoodRow({
           {food.name}
         </Text>
         <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-          {`${formatPortion(food.quantity, food.unit, food.grams)} · ${formatCalories(food.kcal)}`}
+          {`${formatPortion(food.quantity, food.unit, food.grams, language)} · ${formatCalories(food.kcal)}`}
         </Text>
       </View>
     </Tap>
@@ -86,6 +88,7 @@ export function AddFoodSheet({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const language = useLanguageStore((state) => state.language);
   const insets = useSafeAreaInsets();
   const search = useFavoritesStore((state) => state.search);
   const [taking, setTaking] = useState(false);
@@ -245,7 +248,7 @@ export function AddFoodSheet({
                 {/* Settings-style rows: the label left, the value typed on the right. */}
                 <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingLeft: theme.space.lg }}>
                   <Field label={t('logging.addFoodSheet.fields.food')} field="name" initial={form.current.name} onEdit={edit} placeholder={t('logging.addFoodSheet.fields.foodPlaceholder')} />
-                  <Field label={t('logging.addFoodSheet.fields.quantity')} field="quantity" initial={form.current.quantity} onEdit={edit} keyboard="decimal-pad" suffix={unit} />
+                  <Field label={t('logging.addFoodSheet.fields.quantity')} field="quantity" initial={form.current.quantity} onEdit={edit} keyboard="decimal-pad" suffix={unitName(unit, language)} />
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -258,7 +261,7 @@ export function AddFoodSheet({
                         <Tap
                           key={option}
                           onPress={() => setUnit(option)}
-                          accessibilityLabel={t('logging.addFoodSheet.unitLabel', { unit: option })}
+                          accessibilityLabel={t('logging.addFoodSheet.unitLabel', { unit: unitName(option, language) })}
                           accessibilityRole="radio"
                           accessibilityState={{ selected: option === unit }}
                           hitSlop={{ top: 6, bottom: 6 }}
@@ -270,7 +273,7 @@ export function AddFoodSheet({
                             backgroundColor: option === unit ? theme.color.card : 'transparent',
                           }}
                         >
-                          <Text style={[theme.text.meta, { color: theme.color.ink }]}>{option}</Text>
+                          <Text style={[theme.text.meta, { color: theme.color.ink }]}>{unitName(option, language)}</Text>
                         </Tap>
                       ))}
                     </View>
