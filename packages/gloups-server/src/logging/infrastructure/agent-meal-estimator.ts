@@ -1,7 +1,7 @@
 import { estimationSchema, safeParse } from '@gloups/contracts';
 import { Effect, Layer } from 'effect';
 import { Agent } from '../../ai/agent';
-import { CIQUAL_TOOL, ground } from './analysis/ciqual';
+import { ciqualTool, ground } from './analysis/ciqual';
 import { localMoment } from './analysis/clock';
 import { personalContext } from './analysis/context';
 import { CORRECTION_SYSTEM_PROMPT, buildCorrectionMessage } from './analysis/correction-prompt';
@@ -45,7 +45,7 @@ export const mealEstimatorLayer = Layer.effect(
             portions: context.portions,
           }),
           schema: estimationJsonSchema(),
-          tools: [CIQUAL_TOOL],
+          tools: [ciqualTool(language)],
           effort: 'low',
           spend: { userId, purpose: 'text' },
           language,
@@ -88,7 +88,7 @@ export const mealEstimatorLayer = Layer.effect(
             photo: image !== undefined,
           }),
           schema: estimationJsonSchema(),
-          tools: [CIQUAL_TOOL],
+          tools: [ciqualTool(language)],
           effort: 'low',
           spend: { userId, purpose: 'correction' },
           language,

@@ -34,8 +34,9 @@ describe('languageInstruction', () => {
     expect(english).toContain('JSON keys, enum values, ids and tool names exactly as specified');
   });
 
-  it('leaves the food table its French names', () => {
-    expect(english).toContain("except where a tool's description asks for French names");
+  it('looks foods up in English, as the table now reads them', () => {
+    expect(english).toContain('food names for the food table lookup included');
+    expect(english).not.toContain('French names');
   });
 
   it('lists every unit the prompts allow and the app counts', () => {
