@@ -1,11 +1,15 @@
 /**
- * Builds the offline French catalogue the app downloads.
+ * Builds the offline catalogue of one country for the app to download.
  *
- * Streams the Open Food Facts CSV export, keeps the French products and the
- * dozen columns a fiche needs, and writes a SQLite file the phone opens as is.
- * Nothing is held in memory: the export is over a gigabyte.
+ * Streams the Open Food Facts CSV export, keeps the products sold in the
+ * country and the dozen columns a fiche needs, and writes a SQLite file the
+ * phone opens as is. Nothing is held in memory: the export is over a gigabyte.
  *
- *   bun run --filter @gloups/api catalog:build
+ *   bun run --filter @gloups/api catalog:build                  # France
+ *   bun run --filter @gloups/api catalog:build -- --country us  # United States
+ *
+ * Each country writes its own catalog-<country>.* files, so two builds never
+ * touch each other's. Product names stay as Open Food Facts has them.
  *
  * Requires SQLite with FTS5 support.
  */
@@ -19,10 +23,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { Schema } from 'effect';
+import type { OfflineCountry } from '../src/catalog/domain/offline-country';
 import { taxonomySchema, toFacts } from '../src/catalog/infrastructure/additives';
+import { countryArgument, offlineFiles, soldIn } from '../src/catalog/infrastructure/offline-files';
 
 const EXPORT_URL = 'https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz';
-const COUNTRY = 'en:france';
 /** The whole additive taxonomy, EFSA verdicts included, in one file. */
 const ADDITIVES_URL = 'https://static.openfoodfacts.org/data/taxonomies/additives.json';
 
@@ -144,32 +149,15 @@ function tags(value: string, prefix: RegExp): string | null {
   return list.length === 0 ? null : list.join(',');
 }
 
-async function build(target: string): Promise<{ products: number; skipped: number }> {
-  const database = new DatabaseSync(target);
-  database.exec('pragma journal_mode = off');
-  database.exec('pragma synchronous = off');
-  database.exec(SCHEMA);
-
-  const facts = await additiveFacts();
-  const addFact = database.prepare(
-    'insert or replace into additives (code, name, risk, adi, source_url) values (?, ?, ?, ?, ?)',
-  );
-  for (const fact of facts) addFact.run(fact.code, fact.name, fact.risk, fact.adi, fact.sourceUrl);
-
-  const insert = database.prepare(
-    `insert or replace into products
-     (barcode, name, brand, kcal, protein, carb, fat, fiber, sugars, satfat, salt,
-      grade, nova, additives, allergens, organic, serving, package, image, scans)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-
+/** The export's lines, inflated as they arrive and never held whole. */
+async function exportLines(): Promise<AsyncIterable<string>> {
   const response = await fetch(EXPORT_URL);
   if (!response.ok || response.body === null) {
     throw new Error(`export_unavailable_${response.status}`);
   }
 
   const reader = response.body.getReader();
-  const lines = createInterface({
+  return createInterface({
     input: Readable.from(
       (async function* () {
         try {
@@ -186,6 +174,30 @@ async function build(target: string): Promise<{ products: number; skipped: numbe
     ).pipe(createGunzip()),
     crlfDelay: Infinity,
   });
+}
+
+export async function build(
+  target: string,
+  country: OfflineCountry,
+  lines: AsyncIterable<string>,
+  facts: readonly ReturnType<typeof toFacts>[],
+): Promise<{ products: number; skipped: number }> {
+  const database = new DatabaseSync(target);
+  database.exec('pragma journal_mode = off');
+  database.exec('pragma synchronous = off');
+  database.exec(SCHEMA);
+
+  const addFact = database.prepare(
+    'insert or replace into additives (code, name, risk, adi, source_url) values (?, ?, ?, ?, ?)',
+  );
+  for (const fact of facts) addFact.run(fact.code, fact.name, fact.risk, fact.adi, fact.sourceUrl);
+
+  const insert = database.prepare(
+    `insert or replace into products
+     (barcode, name, brand, kcal, protein, carb, fat, fiber, sugars, satfat, salt,
+      grade, nova, additives, allergens, organic, serving, package, image, scans)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
 
   let index: Record<string, number> | null = null;
   let products = 0;
@@ -205,7 +217,7 @@ async function build(target: string): Promise<{ products: number; skipped: numbe
 
     const at = (column: (typeof COLUMNS)[number]) => cells[index![column]] ?? '';
 
-    if (!at('countries_tags').includes(COUNTRY)) continue;
+    if (!soldIn(at('countries_tags'), country)) continue;
 
     const barcode = at('code').trim();
     const name = at('product_name').trim();
@@ -257,7 +269,7 @@ async function build(target: string): Promise<{ products: number; skipped: numbe
   database.exec(SEARCH_INDEX);
   database.exec("insert into products_fts (products_fts) values ('optimize')");
 
-  database.prepare('insert into meta (key, value) values (?, ?)').run('country', 'fr');
+  database.prepare('insert into meta (key, value) values (?, ?)').run('country', country);
   database
     .prepare('insert into meta (key, value) values (?, ?)')
     .run('builtAt', new Date().toISOString());
@@ -269,17 +281,21 @@ async function build(target: string): Promise<{ products: number; skipped: numbe
 }
 
 async function main(): Promise<void> {
+  const country = countryArgument(process.argv.slice(2));
+  const files = offlineFiles(country);
   const directory = resolve(process.env.GLOUPS_CATALOG_DIR ?? '.catalog');
   await mkdir(directory, { recursive: true });
 
-  const working = resolve(directory, 'building.sqlite');
+  // One working file per country, so a build of one never clobbers the other's.
+  const working = resolve(directory, `building-${country}.sqlite`);
   await rm(working, { force: true });
 
   const started = Date.now();
-  const { products, skipped } = await build(working);
+  const facts = await additiveFacts();
+  const { products, skipped } = await build(working, country, await exportLines(), facts);
 
   const { size: plain } = await stat(working);
-  const packed = resolve(directory, 'catalog-fr.sqlite.gz');
+  const packed = resolve(directory, files.catalog);
   await pipeline(
     createReadStream(working),
     createGzip({ level: 9 }),
@@ -291,7 +307,7 @@ async function main(): Promise<void> {
 
   const { size } = await stat(packed);
   await writeFile(
-    resolve(directory, 'catalog-fr.json'),
+    resolve(directory, files.manifest),
     JSON.stringify({
       version: new Date().toISOString(),
       products,
@@ -300,14 +316,15 @@ async function main(): Promise<void> {
       // written to disk, and the transport hides how many were sent.
       plainBytes: plain,
       delta: null,
-      country: 'fr',
+      country,
     }),
   );
 
   console.log(
-    `\n${products.toLocaleString('fr-FR')} produits, ${skipped.toLocaleString('fr-FR')} écartés, ` +
+    `\n${country} : ${products.toLocaleString('fr-FR')} produits, ${skipped.toLocaleString('fr-FR')} écartés, ` +
       `${(size / 1024 / 1024).toFixed(1)} Mo, ${Math.round((Date.now() - started) / 1000)} s`,
   );
 }
 
-void main();
+// Imported by a test or a one-off check, it builds nothing on its own.
+if (import.meta.main) void main();

@@ -86,8 +86,10 @@ export default function ProductsScreen() {
   // A catalogue downloaded before today has no pictures in it, and answers
   // before the server does: better to say so than to show grey squares.
   useEffect(() => {
-    void Promise.all([offlineState(), fetchManifest()]).then(([local, manifest]) => {
-      setStale(local.version !== null && manifest !== null && local.version !== manifest.version);
+    void offlineState().then(async (local) => {
+      if (local.country === null) return;
+      const manifest = await fetchManifest(local.country);
+      setStale(manifest !== null && local.version !== manifest.version);
     });
   }, []);
 

@@ -4531,7 +4531,19 @@
           "catalog"
         ],
         "operationId": "catalog.manifest",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []
@@ -4782,7 +4794,19 @@
           "catalog"
         ],
         "operationId": "catalog.offlineFile",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []
@@ -4986,7 +5010,19 @@
           "catalog"
         ],
         "operationId": "catalog.delta",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []

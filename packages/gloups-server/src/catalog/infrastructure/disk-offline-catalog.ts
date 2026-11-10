@@ -2,6 +2,8 @@ import { withDefault } from '@gloups/contracts';
 import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
 import { OfflineCatalog } from '../application/offline-catalog';
 import { OfflineFileMissing } from '../domain/errors';
+import type { OfflineCountry } from '../domain/offline-country';
+import { offlineFiles } from './offline-files';
 
 const offlineManifestSchema = Schema.Struct({
   /** Changes whenever a new catalogue is built; the phone compares it to its own. */
@@ -17,13 +19,10 @@ const offlineManifestSchema = Schema.Struct({
 
 const decodeManifest = Schema.decodeEffect(Schema.fromJsonString(offlineManifestSchema));
 
-const FILE = 'catalog-fr.sqlite.gz';
-const DELTA = 'catalog-fr.delta.json.gz';
-const MANIFEST = 'catalog-fr.json';
-
 /**
- * The French catalogue as one downloadable file, built by scripts/build-offline-catalog.
- * The phone opens it as a SQLite database and never asks the server again.
+ * Each country's catalogue as one downloadable file, built by
+ * scripts/build-offline-catalog. The phone opens it as a SQLite database and
+ * never asks the server again.
  */
 export function offlineCatalogLayer(directory: string) {
   return Layer.effect(
@@ -42,12 +41,13 @@ export function offlineCatalogLayer(directory: string) {
 
       return OfflineCatalog.of({
         /** Written by the build alongside the file, so the two can never disagree. */
-        manifest: fs.readFileString(path.resolve(directory, MANIFEST)).pipe(
-          Effect.flatMap(decodeManifest),
-          Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' })),
-        ),
-        catalogPath: existingPath(FILE, 'catalog'),
-        deltaPath: existingPath(DELTA, 'delta'),
+        manifest: (country: OfflineCountry) =>
+          fs.readFileString(path.resolve(directory, offlineFiles(country).manifest)).pipe(
+            Effect.flatMap(decodeManifest),
+            Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' })),
+          ),
+        catalogPath: (country: OfflineCountry) => existingPath(offlineFiles(country).catalog, 'catalog'),
+        deltaPath: (country: OfflineCountry) => existingPath(offlineFiles(country).delta, 'delta'),
       });
     }),
   );

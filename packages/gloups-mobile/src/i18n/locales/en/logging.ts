@@ -270,7 +270,7 @@ export const logging = {
     staleLabel: 'Update the catalog',
     staleTitle: 'Your catalog is out of date',
     staleBody: 'Update it to get what’s new on the shelves.',
-    empty: 'Nothing by that name in the French catalog. Try the brand, or scan the barcode.',
+    empty: 'Nothing by that name in the catalog. Try the brand, or scan the barcode.',
     error: 'The search didn’t respond. Try again in a moment.',
     results_one: '{{count}} result',
     results_other: '{{count}} results',
