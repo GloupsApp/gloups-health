@@ -1,5 +1,6 @@
 import { Platform, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,9 +19,10 @@ const TAB_BAR = Platform.OS === 'ios' ? 49 : 80;
 /** The most prominent control of the app: tinted glass, solid orange when glass is off. */
 function AddMeal({ inline = false }: { inline?: boolean }) {
   const theme = useTheme();
+  const { t } = useTranslation();
 
   return (
-    <Tap haptic onPress={() => router.push('/camera')} accessibilityLabel="Ajouter un repas" style={{ flex: 1 }}>
+    <Tap haptic onPress={() => router.push('/camera')} accessibilityLabel={t('home.tabs.addMeal')} style={{ flex: 1 }}>
       <Glass
         interactive
         tint={theme.color.primaryFill}
@@ -28,7 +30,7 @@ function AddMeal({ inline = false }: { inline?: boolean }) {
       >
         <Icon name="plus" size={17} weight="bold" color={theme.color.onPrimary} />
         <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[theme.text.button, { color: theme.color.onPrimary }]}>
-          {inline ? 'Ajouter' : 'Ajouter un repas'}
+          {inline ? t('home.tabs.add') : t('home.tabs.addMeal')}
         </Text>
       </Glass>
     </Tap>
@@ -76,6 +78,7 @@ function FloatingAccessory() {
 
 export default function TabsLayout() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
   return (
@@ -92,28 +95,28 @@ export default function TabsLayout() {
             renderingMode="original"
             src={{ default: require('../../assets/tabs/bowl.png'), selected: require('../../assets/tabs/bowl-selected.png') }}
           />
-          <NativeTabs.Trigger.Label>Journée</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{t('home.tabs.today')}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="cuisine">
           <NativeTabs.Trigger.Icon
             renderingMode="original"
             src={{ default: require('../../assets/tabs/pan.png'), selected: require('../../assets/tabs/pan-selected.png') }}
           />
-          <NativeTabs.Trigger.Label>Cuisine</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{t('home.tabs.kitchen')}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="progress">
           <NativeTabs.Trigger.Icon
             renderingMode="original"
             src={{ default: require('../../assets/tabs/curve.png'), selected: require('../../assets/tabs/curve-selected.png') }}
           />
-          <NativeTabs.Trigger.Label>Progrès</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{t('home.tabs.progress')}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="settings">
           <NativeTabs.Trigger.Icon
             renderingMode="original"
             src={{ default: require('../../assets/tabs/sliders.png'), selected: require('../../assets/tabs/sliders-selected.png') }}
           />
-          <NativeTabs.Trigger.Label>Réglages</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{t('home.tabs.settings')}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
       {/* No tab has a navigation bar: without this, scrolled content runs under the clock. */}

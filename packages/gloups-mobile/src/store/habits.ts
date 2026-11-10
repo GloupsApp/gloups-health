@@ -8,6 +8,7 @@ import {
   parse,
 } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
+import { t } from '@/i18n';
 import { sendOrQueue, type LogResult } from './analysis';
 
 /**
@@ -74,7 +75,9 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
                   favorite.items[0]?.unit ?? 'portion',
                   favorite.items[0]?.grams ?? null,
                 )
-              : `${favorite.items.length} ${favorite.items.length === 1 ? 'aliment' : 'aliments'}`,
+              : favorite.items.length === 1
+                ? t('home.habits.foodsOne', { n: favorite.items.length })
+                : t('home.habits.foodsMany', { n: favorite.items.length }),
         }));
 
         const seen = new Set(habits.map((habit) => key(habit.title)));
@@ -85,7 +88,7 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
             favorite: false,
             title: meal.title,
             totalKcal: meal.totalKcal,
-            detail: `${meal.times} fois`,
+            detail: t('home.habits.times', { count: meal.times }),
           });
         }
 

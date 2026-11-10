@@ -2,6 +2,8 @@ import { Tap } from '@/components/Tap';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { PICKABLE_UNITS, quantityInUnit, quantityStep } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
+import { useLanguageStore } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { Icon } from '@/components/Icon';
 
@@ -23,6 +25,9 @@ export function QuantityEditor({
   onChange: (quantity: number, unit?: string) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
+  // French writes 1,5 where English writes 1.5; the field reads either.
+  const decimal = useLanguageStore((state) => state.language) === 'fr' ? ',' : '.';
   const [typed, setTyped] = useState<string | null>(null);
   const [pickingUnit, setPickingUnit] = useState(false);
 
@@ -39,14 +44,14 @@ export function QuantityEditor({
     <View style={{ gap: theme.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
         <TextInput
-          value={typed ?? String(Math.round(quantity * 10) / 10).replace('.', ',')}
+          value={typed ?? String(Math.round(quantity * 10) / 10).replace('.', decimal)}
           onChangeText={setTyped}
           onBlur={commit}
           onSubmitEditing={commit}
           keyboardType="decimal-pad"
           returnKeyType="done"
           selectTextOnFocus
-          accessibilityLabel="Quantité"
+          accessibilityLabel={t('logging.quantityEditor.quantity')}
           style={{
             minWidth: 64,
             minHeight: 44,
@@ -63,7 +68,7 @@ export function QuantityEditor({
 
         <Tap
           onPress={() => setPickingUnit(!pickingUnit)}
-          accessibilityLabel="Changer d'unité"
+          accessibilityLabel={t('logging.quantityEditor.changeUnit')}
           accessibilityState={{ expanded: pickingUnit }}
           style={{ minHeight: 44, paddingHorizontal: theme.space.sm, flexDirection: 'row', alignItems: 'center', gap: 4 }}
         >
@@ -77,11 +82,11 @@ export function QuantityEditor({
 
         {/* Arithmetic, not an analysis: moving a portion costs nothing. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 9, borderCurve: 'continuous', backgroundColor: theme.color.surface }}>
-          <Tap onPress={() => onChange(quantityStep(quantity, unit, -1))} accessibilityLabel="Moins" hitSlop={5} style={step}>
+          <Tap onPress={() => onChange(quantityStep(quantity, unit, -1))} accessibilityLabel={t('logging.quantityEditor.less')} hitSlop={5} style={step}>
             <Icon name="minus" size={15} weight="bold" />
           </Tap>
           <View style={{ width: StyleSheet.hairlineWidth, height: 18, backgroundColor: theme.color.line }} />
-          <Tap onPress={() => onChange(quantityStep(quantity, unit, 1))} accessibilityLabel="Plus" hitSlop={5} style={step}>
+          <Tap onPress={() => onChange(quantityStep(quantity, unit, 1))} accessibilityLabel={t('logging.quantityEditor.more')} hitSlop={5} style={step}>
             <Icon name="plus" size={15} weight="bold" />
           </Tap>
         </View>
@@ -118,7 +123,7 @@ export function QuantityEditor({
             ))}
           </View>
           <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-            Changer d&apos;unité ne change pas les calories.
+            {t('logging.quantityEditor.unitNote')}
           </Text>
         </View>
       )}

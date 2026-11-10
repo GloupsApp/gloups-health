@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Sty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImageManipulator from 'expo-image-manipulator';
 import type { DepthShot } from '@/camera/PlateCamera';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { Tap } from './Tap';
 import { Glass } from './Glass';
@@ -23,6 +24,7 @@ export function PhotoConfirmation({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const note = useRef('');
   const active = useRef(true);
@@ -31,7 +33,10 @@ export function PhotoConfirmation({
   const [waiting, setWaiting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [fit, setFit] = useState<'cover' | 'contain'>('cover');
-  const remainingLabel = remaining === 1 ? '1 restante' : `${remaining} restantes`;
+  const remainingLabel =
+    remaining === 1
+      ? t('logging.photoConfirmation.remainingOne')
+      : t('logging.photoConfirmation.remainingMany', { remaining });
 
   useEffect(() => {
     active.current = true;
@@ -83,13 +88,13 @@ export function PhotoConfirmation({
           const { width, height } = event.nativeEvent.source;
           if (width > height) setFit('contain');
         }}
-        accessibilityLabel="Photo à analyser"
+        accessibilityLabel={t('logging.photoConfirmation.photo')}
         style={StyleSheet.absoluteFill}
       />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'space-between' }}>
         <View style={{ paddingTop: insets.top + theme.space.sm, paddingHorizontal: theme.space.screen, flexDirection: 'row', justifyContent: 'space-between' }}>
           <Tap
-            accessibilityLabel="Fermer"
+            accessibilityLabel={t('common.close')}
             onPress={() => {
               active.current = false;
               Keyboard.dismiss();
@@ -101,7 +106,7 @@ export function PhotoConfirmation({
             </Glass>
           </Tap>
           <Tap
-            accessibilityLabel="Reprendre la photo"
+            accessibilityLabel={t('logging.photoConfirmation.retakeLabel')}
             onPress={() => {
               active.current = false;
               Keyboard.dismiss();
@@ -110,7 +115,7 @@ export function PhotoConfirmation({
           >
             <Glass dark interactive style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: theme.space.lg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="retake" size={16} weight="bold" color={theme.overlay.onGlass} />
-              <Text style={[theme.text.label, { color: theme.overlay.onGlass }]}>Reprendre</Text>
+              <Text style={[theme.text.label, { color: theme.overlay.onGlass }]}>{t('logging.photoConfirmation.retake')}</Text>
             </Glass>
           </Tap>
         </View>
@@ -119,12 +124,12 @@ export function PhotoConfirmation({
           {/* The photo is what gets read; the field only adds what it cannot show. */}
           <Glass dark style={{ borderRadius: 23 }}>
             <TextInput
-              accessibilityLabel="Détail facultatif"
+              accessibilityLabel={t('logging.photoConfirmation.noteLabel')}
               onChangeText={(value) => { note.current = value; }}
               editable={!waiting}
               maxLength={300}
               multiline
-              placeholder={'Un détail que la photo ne montre pas\u202f? (facultatif)'}
+              placeholder={t('logging.photoConfirmation.notePlaceholder')}
               placeholderTextColor={theme.overlay.onGlassDim}
               keyboardAppearance="dark"
               style={{ minHeight: 46, maxHeight: 110, paddingHorizontal: theme.space.lg, paddingTop: 12, paddingBottom: 12, ...theme.text.label, fontWeight: '400', color: theme.overlay.onGlass, textAlignVertical: 'top' }}
@@ -133,19 +138,19 @@ export function PhotoConfirmation({
           {failed && (
             <Glass dark style={{ borderRadius: theme.radius.tile, paddingHorizontal: theme.space.lg, paddingVertical: 10 }}>
               <Text accessibilityRole="alert" style={[theme.text.label, { color: theme.overlay.onGlass }]}>
-                Impossible de préparer cette photo. Reprends-la ou choisis-en une autre.
+                {t('logging.photoConfirmation.failed')}
               </Text>
             </Glass>
           )}
           <Tap
-            accessibilityLabel="Analyser la photo"
+            accessibilityLabel={t('logging.photoConfirmation.analyseLabel')}
             accessibilityHint={remaining === null ? undefined : remainingLabel}
             disabled={waiting || failed}
             onPress={() => void confirm()}
             style={{ minHeight: 52, borderRadius: 26, backgroundColor: theme.color.primaryFill, flexDirection: 'row', gap: theme.space.sm, alignItems: 'center', justifyContent: 'center' }}
           >
             {waiting && <ActivityIndicator color={theme.color.onPrimary} />}
-            <Text style={[theme.text.button, { color: theme.color.onPrimary }]}>{waiting ? 'Préparation...' : 'Analyser'}</Text>
+            <Text style={[theme.text.button, { color: theme.color.onPrimary }]}>{waiting ? t('logging.photoConfirmation.preparing') : t('logging.photoConfirmation.analyse')}</Text>
             {!waiting && remaining !== null && (
               <Text style={[theme.text.caption, { color: theme.color.onPrimary, opacity: 0.85 }]}>{`· ${remainingLabel}`}</Text>
             )}

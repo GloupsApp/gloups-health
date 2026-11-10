@@ -4,6 +4,32 @@ import WidgetKit
 /// Written by the app each time today's summary is read.
 private let appGroup = "group.app.gloups.health"
 private let dayKey = "day"
+/// The app’s language, "en" or "fr", written at launch and whenever it changes in the settings.
+private let languageKey = "language"
+
+/// The widget’s words in the app’s language: the app can speak another one than the phone.
+private struct Copy {
+  let french: Bool
+
+  static var current: Copy {
+    let stored = UserDefaults(suiteName: appGroup)?.string(forKey: languageKey)
+    let language = stored ?? Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "en"
+    return Copy(french: language == "fr")
+  }
+
+  var locale: Locale { Locale(identifier: french ? "fr_FR" : "en_US") }
+  var over: String { french ? "cal en plus" : "cal over" }
+  var left: String { french ? "cal restantes" : "cal left" }
+  var overLabel: String { french ? "en plus" : "over" }
+  var leftLabel: String { french ? "restantes" : "left" }
+  var overShort: String { french ? "cal trop" : "cal over" }
+  var leftShort: String { french ? "cal reste" : "cal left" }
+  var overShortLabel: String { french ? "en trop" : "over" }
+  var goal: String { french ? "Objectif" : "Goal" }
+  var openApp: String { french ? "Ouvre l'app pour ta journée" : "Open the app for your day" }
+  var name: String { french ? "Ta journée" : "Your day" }
+  var summary: String { french ? "Ce qu'il te reste à manger et ce que tu as bougé." : "What you have left to eat and what you moved." }
+}
 
 /// The app's tint and movement green, each in its light and dark value.
 private let accent = dynamic(light: 0xE07A35, dark: 0xFF9A57)
@@ -90,7 +116,7 @@ struct Provider: TimelineProvider {
 private func kcal(_ value: Int) -> String {
   let format = NumberFormatter()
   format.numberStyle = .decimal
-  format.locale = Locale(identifier: "fr_FR")
+  format.locale = Copy.current.locale
   return format.string(from: NSNumber(value: value)) ?? String(value)
 }
 
@@ -151,6 +177,7 @@ private struct DayRings: View {
 struct GloupsWidgetView: View {
   let entry: DayEntry
   @Environment(\.widgetFamily) private var family
+  private let copy = Copy.current
 
   var body: some View {
     if family == .accessoryCircular {
@@ -164,21 +191,21 @@ struct GloupsWidgetView: View {
               .font(.system(size: 22, weight: .bold, design: .rounded))
               .minimumScaleFactor(0.6)
               .lineLimit(1)
-            Text(day.remaining < 0 ? "cal en plus" : "cal restantes")
+            Text(day.remaining < 0 ? copy.over : copy.left)
               .font(.system(size: 11, weight: .medium))
               .foregroundStyle(.secondary)
               .minimumScaleFactor(0.8)
               .lineLimit(1)
           }
           .accessibilityElement(children: .ignore)
-          .accessibilityLabel("\(kcal(abs(day.remaining))) calories \(day.remaining < 0 ? "en plus" : "restantes")")
+          .accessibilityLabel("\(kcal(abs(day.remaining))) calories \(day.remaining < 0 ? copy.overLabel : copy.leftLabel)")
           .padding(.horizontal, day.usual > 0 ? 28 : 16)
         }
         // A stroke is drawn astride its path: half of the outer one would spill past the frame.
         .padding(6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         HStack {
-          Text("Objectif")
+          Text(copy.goal)
             .foregroundStyle(.secondary)
           Spacer(minLength: 4)
           HStack(spacing: 3) {
@@ -191,14 +218,14 @@ struct GloupsWidgetView: View {
         }
         .font(.system(size: 12))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Objectif, \(kcal(day.budget)) calories")
+        .accessibilityLabel("\(copy.goal), \(kcal(day.budget)) calories")
       }
     } else {
       VStack(spacing: 4) {
         Text("Gloups")
           .font(.system(size: 17, weight: .bold, design: .rounded))
           .foregroundStyle(accent)
-        Text("Ouvre l'app pour ta journée")
+        Text(copy.openApp)
           .font(.system(size: 12, weight: .medium))
           .foregroundStyle(.secondary)
           .multilineTextAlignment(.center)
@@ -219,14 +246,14 @@ struct GloupsWidgetView: View {
             .font(.system(size: 14, weight: .bold, design: .rounded))
             .minimumScaleFactor(0.5)
             .lineLimit(1)
-          Text(day.remaining < 0 ? "cal trop" : "cal reste")
+          Text(day.remaining < 0 ? copy.overShort : copy.leftShort)
             .font(.system(size: 9, weight: .medium))
             .foregroundStyle(.secondary)
             .minimumScaleFactor(0.8)
             .lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(kcal(abs(day.remaining))) calories \(day.remaining < 0 ? "en trop" : "restantes")")
+        .accessibilityLabel("\(kcal(abs(day.remaining))) calories \(day.remaining < 0 ? copy.overShortLabel : copy.leftLabel)")
         .padding(.horizontal, 9)
       } else {
         Image(systemName: "fork.knife")
@@ -243,8 +270,8 @@ struct GloupsWidget: Widget {
       GloupsWidgetView(entry: entry)
         .containerBackground(.background, for: .widget)
     }
-    .configurationDisplayName("Ta journée")
-    .description("Ce qu'il te reste à manger et ce que tu as bougé.")
+    .configurationDisplayName(Copy.current.name)
+    .description(Copy.current.summary)
     .supportedFamilies([.systemSmall, .accessoryCircular])
   }
 }

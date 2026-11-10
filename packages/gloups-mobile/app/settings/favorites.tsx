@@ -4,6 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { formatQuantity, type Favorite } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
@@ -18,11 +19,6 @@ import { FavoriteEditor } from '@/components/FavoriteEditor';
 import { GloupMark } from '@/components/GloupMark';
 import { Icon } from '@/components/Icon';
 import { SheetHeader } from '@/components/SheetHeader';
-
-const ROW_ACTIONS = [
-  { name: 'edit', label: 'Retoucher' },
-  { name: 'remove', label: 'Retirer' },
-];
 
 /**
  * A grouped row that opens in place, as a meal folds its figures away: four
@@ -45,8 +41,16 @@ const FavoriteRow = memo(function FavoriteRow({
   onLog: (favorite: Favorite) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const meal = favorite.kind === 'meal';
+  const rowActions = useMemo(
+    () => [
+      { name: 'edit', label: t('account.favorites.edit') },
+      { name: 'remove', label: t('account.favorites.remove') },
+    ],
+    [t],
+  );
 
   return (
     <ReanimatedSwipeable
@@ -60,21 +64,21 @@ const FavoriteRow = memo(function FavoriteRow({
               swipeable.close();
               onEdit(favorite);
             }}
-            accessibilityLabel={`Retoucher ${favorite.title}`}
+            accessibilityLabel={t('account.favorites.editName', { title: favorite.title })}
             style={{ minWidth: 92, paddingHorizontal: theme.space.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface }}
           >
-            <Text style={[theme.text.meta, { color: theme.color.inkOnSurface }]}>Retoucher</Text>
+            <Text style={[theme.text.meta, { color: theme.color.inkOnSurface }]}>{t('account.favorites.edit')}</Text>
           </Tap>
           <Tap
             onPress={() => {
               swipeable.close();
               onRemove(favorite);
             }}
-            accessibilityLabel={`Retirer ${favorite.title} des favoris`}
+            accessibilityLabel={t('account.favorites.removeName', { title: favorite.title })}
             style={{ minWidth: 92, paddingHorizontal: theme.space.md, flexDirection: 'row', gap: theme.space.xs, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.danger }}
           >
             <Icon name="trash" size={15} color={theme.color.onPrimary} />
-            <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>Retirer</Text>
+            <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>{t('account.favorites.remove')}</Text>
           </Tap>
         </View>
       )}
@@ -91,9 +95,12 @@ const FavoriteRow = memo(function FavoriteRow({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
             <Tap
               onPress={() => setOpen((shown) => !shown)}
-              accessibilityLabel={`${favorite.title}, ${formatKcal(favorite.totalKcal)} calories. ${open ? 'Masquer' : 'Voir'} le détail`}
+              accessibilityLabel={t(open ? 'account.favorites.rowHide' : 'account.favorites.rowShow', {
+                title: favorite.title,
+                kcal: formatKcal(favorite.totalKcal),
+              })}
               accessibilityState={{ expanded: open }}
-              accessibilityActions={ROW_ACTIONS}
+              accessibilityActions={rowActions}
               onAccessibilityAction={(event) => {
                 if (event.nativeEvent.actionName === 'edit') onEdit(favorite);
                 else if (event.nativeEvent.actionName === 'remove') onRemove(favorite);
@@ -116,11 +123,11 @@ const FavoriteRow = memo(function FavoriteRow({
             {!open && (
               <Tap
                 onPress={() => onLog(favorite)}
-                accessibilityLabel={`Noter ${favorite.title} aujourd'hui`}
+                accessibilityLabel={t('account.favorites.logName', { title: favorite.title })}
                 hitSlop={6}
                 style={{ minHeight: 44, paddingHorizontal: theme.space.xs, justifyContent: 'center' }}
               >
-                <Text style={[theme.text.label, { color: theme.color.accentText }]}>Noter</Text>
+                <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('account.favorites.log')}</Text>
               </Tap>
             )}
           </View>
@@ -154,22 +161,22 @@ const FavoriteRow = memo(function FavoriteRow({
                   </View>
                 ))}
               </View>
-              <Button label="Noter aujourd'hui" size="compact" onPress={() => onLog(favorite)} accessibilityLabel={`Noter ${favorite.title} aujourd'hui`} style={{ marginTop: theme.space.xs }} />
+              <Button label={t('account.favorites.logToday')} size="compact" onPress={() => onLog(favorite)} accessibilityLabel={t('account.favorites.logName', { title: favorite.title })} style={{ marginTop: theme.space.xs }} />
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 <Button
-                  label="Retoucher"
+                  label={t('account.favorites.edit')}
                   variant="secondary"
                   size="compact"
                   onPress={() => onEdit(favorite)}
-                  accessibilityLabel={`Retoucher ${favorite.title}`}
+                  accessibilityLabel={t('account.favorites.editName', { title: favorite.title })}
                   style={{ flex: 1 }}
                 />
                 <Button
-                  label="Retirer"
+                  label={t('account.favorites.remove')}
                   variant="danger"
                   size="compact"
                   onPress={() => onRemove(favorite)}
-                  accessibilityLabel={`Retirer ${favorite.title} des favoris`}
+                  accessibilityLabel={t('account.favorites.removeName', { title: favorite.title })}
                   style={{ flex: 1 }}
                 />
               </View>
@@ -188,6 +195,7 @@ const FavoriteRow = memo(function FavoriteRow({
  */
 export default function FavoritesScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const favorites = useFavoritesStore((state) => state.favorites);
   const [editing, setEditing] = useState<Favorite | null>(null);
 
@@ -199,11 +207,11 @@ export default function FavoritesScreen() {
   const foods = useMemo(() => favorites.filter((favorite) => favorite.kind === 'food'), [favorites]);
 
   const confirmRemove = useCallback((favorite: Favorite) => {
-    Alert.alert(`Retirer ${favorite.title}\u202f?`, 'Tes repas déjà notés ne bougent pas.', [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Retirer', style: 'destructive', onPress: () => void useFavoritesStore.getState().unpin(favorite.id) },
+    Alert.alert(t('account.favorites.removeTitle', { title: favorite.title }), t('account.favorites.removeBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('account.favorites.remove'), style: 'destructive', onPress: () => void useFavoritesStore.getState().unpin(favorite.id) },
     ]);
-  }, []);
+  }, [t]);
 
   // As from the camera: the toast shows once this modal is gone.
   const logToday = useCallback(async (favorite: Favorite) => {
@@ -211,12 +219,12 @@ export default function FavoritesScreen() {
     if (!useHabitsStore.getState().habits.some((habit) => habit.id === favorite.id)) await useHabitsStore.getState().load();
     const result = await useHabitsStore.getState().log(favorite.id);
     if (result.status === 'error') {
-      Alert.alert("Pas noté", `${favorite.title} n'a pas pu être noté. Réessaie dans un instant.`);
+      Alert.alert(t('account.favorites.notLoggedTitle'), t('account.favorites.notLoggedBody', { title: favorite.title }));
       return;
     }
     router.back();
     announceLogged(result);
-  }, []);
+  }, [t]);
 
   const group = { backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' } as const;
 
@@ -227,29 +235,33 @@ export default function FavoritesScreen() {
       <GestureHandlerRootView style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.xs, paddingBottom: 24, gap: theme.space.xl }}>
           <Text accessibilityRole="header" style={[theme.text.title, { paddingHorizontal: theme.space.xs, color: theme.color.ink }]}>
-            Favoris
+            {t('account.favorites.title')}
           </Text>
 
           {favorites.length === 0 ? (
             <View style={{ alignItems: 'center', paddingTop: theme.space.xxl, paddingHorizontal: theme.space.xl, gap: theme.space.sm }}>
               <GloupMark size={64} enter />
-              <Text style={[theme.text.heading, { textAlign: 'center', color: theme.color.ink }]}>Pas encore de favori</Text>
+              <Text style={[theme.text.heading, { textAlign: 'center', color: theme.color.ink }]}>{t('account.favorites.emptyTitle')}</Text>
               <Text style={[theme.text.body, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-                Touche l&apos;étoile d&apos;un repas ou d&apos;un aliment pour le garder ici.
+                {t('account.favorites.emptyBody')}
               </Text>
             </View>
           ) : (
             <>
               {meals.length > 0 && (
                 <View style={{ gap: 6 }}>
-                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Repas</Eyebrow>
+                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('account.favorites.meals')}</Eyebrow>
                   <View style={group}>
                     {meals.map((favorite, index) => (
                       <FavoriteRow
                         key={favorite.id}
                         favorite={favorite}
                         first={index === 0}
-                        detail={`${favorite.items.length} ${favorite.items.length === 1 ? 'aliment' : 'aliments'}`}
+                        detail={
+                          favorite.items.length === 1
+                            ? t('account.favorites.itemsOne', { count: favorite.items.length })
+                            : t('account.favorites.itemsOther', { count: favorite.items.length })
+                        }
                         onEdit={setEditing}
                         onRemove={confirmRemove}
                         onLog={logToday}
@@ -260,7 +272,7 @@ export default function FavoritesScreen() {
               )}
               {foods.length > 0 && (
                 <View style={{ gap: 6 }}>
-                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Aliments</Eyebrow>
+                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('account.favorites.foods')}</Eyebrow>
                   <View style={group}>
                     {foods.map((favorite, index) => (
                       <FavoriteRow
@@ -277,7 +289,7 @@ export default function FavoritesScreen() {
                 </View>
               )}
               <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-                Balaie une ligne vers la gauche pour la retoucher ou la retirer.
+                {t('account.favorites.swipeHint')}
               </Text>
             </>
           )}

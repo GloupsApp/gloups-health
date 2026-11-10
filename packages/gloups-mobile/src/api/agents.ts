@@ -1,4 +1,5 @@
 import type { AgentScope } from '@gloups/contracts';
+import { t } from '@/i18n';
 import { apiFetch, BASE_URL } from './client';
 
 /** An assistant this person connected to their account, as the server lists it. */
@@ -11,15 +12,20 @@ export interface ConnectedAgent {
   readonly connectedAt: string;
 }
 
-/** What each permission lets an assistant do, in the app's words. */
-export const SCOPE_LABELS: Record<AgentScope, string> = {
-  'meals:read': 'Lire tes repas',
-  'meals:write': 'Noter et corriger tes repas',
-  'body:read': 'Lire ton poids',
-  'body:write': 'Noter une pesée',
-  'plan:read': 'Lire tes menus et tes courses',
-  'plan:write': 'Changer tes menus et tes courses',
-};
+/** Where each permission's words live; a scope's colon would read as a namespace. */
+const SCOPE_KEYS = {
+  'meals:read': 'mealsRead',
+  'meals:write': 'mealsWrite',
+  'body:read': 'bodyRead',
+  'body:write': 'bodyWrite',
+  'plan:read': 'planRead',
+  'plan:write': 'planWrite',
+} as const satisfies Record<AgentScope, string>;
+
+/** What a permission lets an assistant do, in the app's words. */
+export function scopeLabel(scope: AgentScope): string {
+  return t(`account.agents.scopes.${SCOPE_KEYS[scope]}`);
+}
 
 /** The address an assistant adds Gloups with. */
 export const MCP_URL = `${BASE_URL}/mcp`;

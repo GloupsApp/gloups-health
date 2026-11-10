@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle } from 'react-native-svg';
@@ -18,8 +19,9 @@ import { useBatchStore } from '@/store/batch';
 import { useShoppingStore } from '@/store/shopping';
 import { APPLIANCE_LABEL } from '@/lib/kitchen';
 import { formatMealType } from '@/lib/format';
+import { dayName } from '@/lib/planned';
+import { useLocale } from '@/i18n/format';
 
-const LONG_DAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' });
 const RING = 2 * Math.PI * 11;
 
 function clock(ms: number): string {
@@ -33,6 +35,7 @@ function clock(ms: number): string {
  */
 function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (string | null)[]; bottom: number }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const { timers, checked, toggleStep } = useBatchStore(
     useShallow((state) => ({ timers: state.timers, checked: state.checked, toggleStep: state.toggleStep })),
   );
@@ -69,7 +72,7 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
   const total = step.minutes * 60_000;
   const left = Math.max(0, endsAt - now);
   const done = left === 0;
-  const what = [titles[index] ?? step.text, `Minuteur ${step.minutes}\u00a0min`, running.length > 1 ? `+${running.length - 1}` : null]
+  const what = [titles[index] ?? step.text, t('planning.session.timer', { minutes: step.minutes }), running.length > 1 ? `+${running.length - 1}` : null]
     .filter((part) => part !== null)
     .join(' · ');
 
@@ -102,9 +105,9 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
             />
           )}
         </Svg>
-        <View accessible accessibilityLabel={done ? `${what}, c'est prêt` : `${what}, reste ${clock(left)}`} style={{ flex: 1 }}>
+        <View accessible accessibilityLabel={done ? t('planning.session.readyA11y', { what }) : t('planning.session.leftA11y', { what, time: clock(left) })} style={{ flex: 1 }}>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { color: done ? theme.color.positiveText : theme.color.ink, fontVariant: ['tabular-nums'] }]}>
-            {done ? "C'est prêt" : clock(left)}
+            {done ? t('planning.session.ready') : clock(left)}
           </Text>
           <Text numberOfLines={1} style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: theme.color.inkSecondary }]}>
             {what}
@@ -114,7 +117,7 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
           onPress={() => toggleStep(index)}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: false }}
-          accessibilityLabel={`Cocher ${step.text}`}
+          accessibilityLabel={t('planning.session.checkA11y', { step: step.text })}
           style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface }}
         >
           <Icon name="check" size={17} weight="bold" color={done ? theme.color.positiveText : theme.color.ink} />
@@ -149,6 +152,7 @@ const StepRow = memo(function StepRow({
   onTimer: (index: number, minutes: number) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const tags = [recipeTitle, step.appliance === null ? null : APPLIANCE_LABEL[step.appliance], `${step.minutes}\u00a0min`]
     .filter((tag) => tag !== null)
     .join(' · ');
@@ -220,7 +224,7 @@ const StepRow = memo(function StepRow({
           ) : (
             <Tap
               onPress={() => onTimer(index, step.minutes)}
-              accessibilityLabel={`Lancer un minuteur de ${step.minutes} minutes`}
+              accessibilityLabel={t('planning.session.timerA11y', { minutes: step.minutes })}
               hitSlop={8}
               style={{
                 minHeight: 30,
@@ -250,6 +254,8 @@ const StepRow = memo(function StepRow({
 export default function BatchSessionScreen() {
   useKeepAwake();
   const theme = useTheme();
+  const { t } = useTranslation();
+  const locale = useLocale();
   const insets = useSafeAreaInsets();
   const { current, checked, timers, shopped } = useBatchStore(
     useShallow((state) => ({ current: state.current, checked: state.checked, timers: state.timers, shopped: state.shopped })),
@@ -298,12 +304,12 @@ export default function BatchSessionScreen() {
   const callOff = () => {
     if (current === null) return;
     Alert.alert(
-      'Annuler ce batch\u202f?',
-      'Les boîtes pas encore mangées quittent ta semaine. Ta liste de courses reste telle quelle.',
+      t('planning.session.cancelAlert.title'),
+      t('planning.session.cancelAlert.message'),
       [
-        { text: 'Garder', style: 'cancel' },
+        { text: t('planning.session.cancelAlert.keep'), style: 'cancel' },
         {
-          text: 'Annuler le batch',
+          text: t('planning.session.cancelAlert.confirm'),
           style: 'destructive',
           onPress: () => {
             void cancel(current.id);
@@ -319,16 +325,16 @@ export default function BatchSessionScreen() {
   const back = (
     <Tap
       onPress={() => router.back()}
-      accessibilityLabel="Retour"
+      accessibilityLabel={t('common.back')}
       style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -6, paddingRight: theme.space.sm }}
     >
       <Icon name="back" size={20} weight="bold" color={theme.color.accentText} />
-      <Text style={[theme.text.body, { color: theme.color.accentText }]}>Retour</Text>
+      <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.back')}</Text>
     </Tap>
   );
   const cancelRow = (
-    <Tap onPress={callOff} accessibilityLabel="Annuler ce batch" style={[card, { minHeight: 50, alignItems: 'center', justifyContent: 'center' }]}>
-      <Text style={[theme.text.body, { color: theme.color.danger }]}>Annuler ce batch</Text>
+    <Tap onPress={callOff} accessibilityLabel={t('planning.session.cancel')} style={[card, { minHeight: 50, alignItems: 'center', justifyContent: 'center' }]}>
+      <Text style={[theme.text.body, { color: theme.color.danger }]}>{t('planning.session.cancel')}</Text>
     </Tap>
   );
 
@@ -337,7 +343,7 @@ export default function BatchSessionScreen() {
       <View style={{ flex: 1, backgroundColor: theme.color.background, paddingTop: insets.top + 6, paddingHorizontal: theme.space.screen, gap: theme.space.md }}>
         <View style={{ alignSelf: 'flex-start' }}>{back}</View>
         <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-          Pas de session en cours
+          {t('planning.session.none')}
         </Text>
       </View>
     );
@@ -351,12 +357,12 @@ export default function BatchSessionScreen() {
         >
           <View style={{ gap: theme.space.xxs }}>
             <View style={{ alignSelf: 'flex-start' }}>{back}</View>
-            <Eyebrow>Étape 1 sur 2</Eyebrow>
+            <Eyebrow>{t('planning.session.shoppingStep')}</Eyebrow>
             <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-              Les courses
+              {t('planning.session.shoppingTitle')}
             </Text>
             <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-              {`${bought} sur ${toBuy.length} dans le panier · tout est aussi dans ta liste de courses`}
+              {t('planning.session.inCart', { bought, total: toBuy.length })}
             </Text>
           </View>
           <View style={card}>
@@ -404,7 +410,10 @@ export default function BatchSessionScreen() {
                   </Text>
                   {!item.checked && (item.usedFor !== null || item.alternative !== null) && (
                     <Text numberOfLines={2} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                      {[item.usedFor === null ? null : `pour ${item.usedFor}`, item.alternative === null ? null : `sinon\u00a0: ${item.alternative}`]
+                      {[
+                        item.usedFor === null ? null : t('planning.shopping.usedFor', { dishes: item.usedFor }),
+                        item.alternative === null ? null : t('planning.shopping.alternative', { alternative: item.alternative }),
+                      ]
                         .filter((part) => part !== null)
                         .join(' · ')}
                     </Text>
@@ -416,7 +425,7 @@ export default function BatchSessionScreen() {
           {cancelRow}
         </ScrollView>
         <BottomBar>
-          <Button label={bought === toBuy.length ? "J'ai tout, on cuisine" : 'On cuisine'} onPress={() => setShopped(true)} />
+          <Button label={bought === toBuy.length ? t('planning.session.gotEverything') : t('planning.session.cook')} onPress={() => setShopped(true)} />
         </BottomBar>
       </View>
     );
@@ -434,33 +443,37 @@ export default function BatchSessionScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               {back}
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {`${checked.length} sur ${current.steps.length} ${current.steps.length > 1 ? 'étapes' : 'étape'}`}
+                {t('planning.session.steps', { done: checked.length, count: current.steps.length })}
               </Text>
             </View>
             <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-              {`Session du ${LONG_DAY.format(new Date(`${current.cookDate}T12:00:00`))}`}
+              {t('planning.session.title', { day: dayName(new Date(`${current.cookDate}T12:00:00`), 'long', locale) })}
             </Text>
             <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-              {`${current.boxes.length * current.people} boîtes, environ ${timeline.total}\u00a0min · ${current.recipes.map((recipe) => recipe.title).join(', ')}`}
+              {t('planning.session.summary', {
+                boxes: current.boxes.length * current.people,
+                minutes: timeline.total,
+                dishes: current.recipes.map((recipe) => recipe.title).join(', '),
+              })}
             </Text>
             <View
               accessibilityRole="progressbar"
-              accessibilityLabel="Avancement de la session"
+              accessibilityLabel={t('planning.session.progressA11y')}
               accessibilityValue={{ min: 0, max: current.steps.length, now: checked.length }}
               style={{ height: 4, borderRadius: 2, backgroundColor: theme.color.track, marginTop: theme.space.sm, overflow: 'hidden' }}
             >
               <View style={{ height: 4, borderRadius: 2, width: `${(checked.length / Math.max(1, current.steps.length)) * 100}%`, backgroundColor: theme.color.accent }} />
             </View>
             {toBuy.length > 0 && (
-              <Tap onPress={() => setShopped(false)} accessibilityLabel="Revoir les courses" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
-                <Text style={[theme.text.body, { color: theme.color.accentText }]}>{`Revoir les courses (${bought} sur ${toBuy.length})`}</Text>
+              <Tap onPress={() => setShopped(false)} accessibilityLabel={t('planning.session.reviewA11y')} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+                <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('planning.session.review', { bought, total: toBuy.length })}</Text>
               </Tap>
             )}
           </View>
         }
         renderSectionHeader={({ section }) =>
           section.during ? (
-            <Eyebrow style={{ paddingHorizontal: theme.space.lg, marginTop: theme.space.xl, marginBottom: 6 }}>Pendant que ça cuit</Eyebrow>
+            <Eyebrow style={{ paddingHorizontal: theme.space.lg, marginTop: theme.space.xl, marginBottom: 6 }}>{t('planning.session.whileCooking')}</Eyebrow>
           ) : (
             <View style={{ height: theme.space.xl }} />
           )
@@ -481,7 +494,7 @@ export default function BatchSessionScreen() {
         )}
         ListFooterComponent={
           <View style={{ marginTop: theme.space.xl, gap: 6 }}>
-            <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{`Mise en boîtes · ${current.boxes.length * current.people} boîtes`}</Eyebrow>
+            <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('planning.session.boxing', { boxes: current.boxes.length * current.people })}</Eyebrow>
             <View style={card}>
               {current.boxes.map((box, index) => (
                 <View key={`${box.date}-${box.mealType}`} style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingLeft: theme.space.lg }}>
@@ -508,18 +521,18 @@ export default function BatchSessionScreen() {
                         {current.recipes[box.recipe]?.title}
                       </Text>
                       <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                        {`${LONG_DAY.format(new Date(`${box.date}T12:00:00`))}, ${box.mealType === 'snack' ? 'dessert' : formatMealType(box.mealType).toLowerCase()}`}
+                        {`${dayName(new Date(`${box.date}T12:00:00`), 'long', locale)}, ${box.mealType === 'snack' ? t('planning.session.dessert') : formatMealType(box.mealType).toLowerCase()}`}
                       </Text>
                     </View>
                     <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                      {box.storage === 'freezer' ? 'Congélateur' : 'Frigo'}
+                      {box.storage === 'freezer' ? t('planning.storage.freezer') : t('planning.storage.fridge')}
                     </Text>
                   </View>
                 </View>
               ))}
             </View>
             <Text style={[theme.text.caption, { color: theme.color.inkSecondary, paddingHorizontal: theme.space.lg }]}>
-              Laisse tiédir moins de 2&nbsp;h, puis au frais.
+              {t('planning.session.cool')}
             </Text>
             <View style={{ marginTop: theme.space.xl }}>{cancelRow}</View>
           </View>

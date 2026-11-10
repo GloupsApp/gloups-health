@@ -1,6 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
@@ -12,6 +13,7 @@ import {
   parse,
 } from '@gloups/contracts';
 import { apiText } from '@/api/client';
+import { dateFormat } from '@/i18n/format';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal, formatMealType } from '@/lib/format';
 import { MACROS } from '@/lib/macros';
@@ -26,8 +28,8 @@ import { Glass } from '@/components/Glass';
 import { Eyebrow } from '@/components/Eyebrow';
 import { Icon } from '@/components/Icon';
 
-const DAY_TITLE = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-const DAY_TITLE_YEAR = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const DAY_TITLE = { weekday: 'long', day: 'numeric', month: 'long' } as const;
+const DAY_TITLE_YEAR = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } as const;
 
 const MOMENT_ORDER: Record<MealType, number> = { breakfast: 0, lunch: 1, snack: 2, dinner: 3 };
 const MAIN_MOMENTS = Object.keys(DUE_HOUR) as MealType[];
@@ -49,6 +51,7 @@ interface Read {
 
 /** Any day before today, read as the journal reads today: by moment, dinner on top. */
 export default function DayScreen() {
+  const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { date } = useLocalSearchParams<{ date: string }>();
@@ -130,7 +133,7 @@ export default function DayScreen() {
   const previous = shift(-1);
   const next = shift(1);
   const shownDate = new Date(`${date}T12:00:00`);
-  const titled = (shownDate.getFullYear() === new Date().getFullYear() ? DAY_TITLE : DAY_TITLE_YEAR).format(shownDate);
+  const titled = dateFormat(shownDate.getFullYear() === new Date().getFullYear() ? DAY_TITLE : DAY_TITLE_YEAR).format(shownDate);
   const title = titled.charAt(0).toUpperCase() + titled.slice(1);
   const daysAgo = Math.round((new Date(`${today}T12:00:00`).getTime() - shownDate.getTime()) / 86_400_000);
 
@@ -147,7 +150,7 @@ export default function DayScreen() {
           <Glass interactive fallback={theme.color.surface} style={{ height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.space.xs }}>
             <Tap
               onPress={() => router.setParams({ date: previous })}
-              accessibilityLabel="Jour précédent"
+              accessibilityLabel={t('details.day.previous')}
               style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name="back" size={17} weight="bold" color={theme.color.ink} />
@@ -156,16 +159,16 @@ export default function DayScreen() {
               // The day after yesterday is the Today tab, not a page of the journal.
               <Tap
                 onPress={() => router.dismissTo('/')}
-                accessibilityLabel="Aller à aujourd'hui"
+                accessibilityLabel={t('details.day.goToToday')}
                 style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: theme.space.xs, paddingRight: theme.space.sm }}
               >
-                <Text style={[theme.text.meta, { color: theme.color.accentText }]}>Aujourd&apos;hui</Text>
+                <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{t('details.day.today')}</Text>
                 <Icon name="chevron" size={13} weight="bold" color={theme.color.accentText} />
               </Tap>
             ) : (
               <Tap
                 onPress={() => router.setParams({ date: next })}
-                accessibilityLabel="Jour suivant"
+                accessibilityLabel={t('details.day.next')}
                 style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Icon name="chevron" size={17} weight="bold" color={theme.color.ink} />
@@ -177,7 +180,7 @@ export default function DayScreen() {
 
       <View style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm }}>
         <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>
-          {daysAgo === 1 ? 'Hier' : `Il y a ${daysAgo} jours`}
+          {daysAgo === 1 ? t('details.day.yesterday') : t('details.day.daysAgo', { days: daysAgo })}
         </Text>
         <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.title, { color: theme.color.ink }]}>
           {title}
@@ -187,14 +190,12 @@ export default function DayScreen() {
       {summary === null && current?.status === 'error' ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30, gap: 16 }}>
           <Text accessibilityRole="alert" style={[theme.text.bodyStrong, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-            {current.trouble === 'network'
-              ? "Pas de réseau\u00a0: cette journée revient avec la connexion."
-              : "Cette journée n'est pas arrivée. Réessaie dans un instant."}
+            {current.trouble === 'network' ? t('details.day.offline') : t('details.day.failed')}
           </Text>
-          <Button label="Réessayer" variant="secondary" onPress={() => void load()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void load()} />
         </View>
       ) : summary === null ? (
-        <View accessibilityLabel="La journée se charge" style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.md }}>
+        <View accessibilityLabel={t('details.day.loading')} style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.md }}>
           <View style={{ height: 76, borderRadius: theme.radius.card, backgroundColor: theme.color.card }} />
           <View style={{ marginTop: 28, marginHorizontal: theme.space.screen, width: 90, height: 12, borderRadius: 6, backgroundColor: theme.color.track }} />
           <View style={{ marginTop: theme.space.sm, height: 64, borderRadius: theme.radius.card, backgroundColor: theme.color.card }} />
@@ -208,16 +209,26 @@ export default function DayScreen() {
         >
           <View
             accessible
-            accessibilityLabel={`${formatKcal(summary.consumedKcal)} calories mangées sur ${formatKcal(summary.budgetKcal)} calories${over ? `, ${formatKcal(-summary.remainingKcal)} calories au-dessus de l'objectif` : ''}`}
+            accessibilityLabel={
+              over
+                ? t('details.day.eatenLabelOver', {
+                    eaten: formatKcal(summary.consumedKcal),
+                    budget: formatKcal(summary.budgetKcal),
+                    over: formatKcal(-summary.remainingKcal),
+                  })
+                : t('details.day.eatenLabel', { eaten: formatKcal(summary.consumedKcal), budget: formatKcal(summary.budgetKcal) })
+            }
             style={{ marginHorizontal: theme.space.screen, backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg, gap: theme.space.sm }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.space.sm }}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { flexShrink: 1, fontSize: 24, lineHeight: 30, color: theme.color.ink }]}>
                 {formatKcal(summary.consumedKcal)}
               </Text>
-              <Text style={[theme.text.body, { flex: 1, color: theme.color.inkSecondary }]}>cal mangées</Text>
+              <Text style={[theme.text.body, { flex: 1, color: theme.color.inkSecondary }]}>{t('details.day.eaten')}</Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {`sur ${formatKcal(summary.budgetKcal)}\u00a0cal${over ? ` · ${formatKcal(-summary.remainingKcal)}\u00a0cal au-dessus` : ''}`}
+                {over
+                  ? t('details.day.ofOver', { budget: formatKcal(summary.budgetKcal), over: formatKcal(-summary.remainingKcal) })
+                  : t('details.day.of', { budget: formatKcal(summary.budgetKcal) })}
               </Text>
             </View>
             <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.color.surface, flexDirection: 'row', overflow: 'hidden' }}>
@@ -233,9 +244,7 @@ export default function DayScreen() {
           </View>
           {current?.status === 'error' && (
             <Text style={[theme.text.caption, { marginTop: theme.space.sm, paddingHorizontal: 2 * theme.space.screen, color: theme.color.inkSecondary }]}>
-              {current.trouble === 'network'
-                ? "Pas de réseau\u00a0: voici la journée telle qu'elle était."
-                : "Le serveur n'a pas répondu\u00a0: voici la journée telle qu'elle était."}
+              {current.trouble === 'network' ? t('details.day.staleOffline') : t('details.day.staleFailed')}
             </Text>
           )}
 
@@ -268,7 +277,7 @@ export default function DayScreen() {
         <Tap
           haptic
           onPress={() => router.push({ pathname: '/camera', params: { date } })}
-          accessibilityLabel={`Ajouter un repas au ${titled}`}
+          accessibilityLabel={t('details.day.addLabel', { day: titled })}
         >
           <Glass
             interactive
@@ -277,7 +286,7 @@ export default function DayScreen() {
           >
             <Icon name="plus" size={17} weight="bold" color={theme.color.accentText} />
             <Text maxFontSizeMultiplier={1.3} style={[theme.text.button, { color: theme.color.accentText }]}>
-              Ajouter à ce jour
+              {t('details.day.add')}
             </Text>
           </Glass>
         </Tap>

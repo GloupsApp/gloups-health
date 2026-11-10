@@ -1,6 +1,8 @@
 import { memo, useState } from 'react';
 import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { Progress } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
@@ -9,7 +11,6 @@ import { formatDay, formatKg } from '@/lib/progress-format';
 /** Under this gap between the arithmetic and the scale, they agree. */
 const AGREE_KG_PER_WEEK = 0.15;
 
-const kgPerWeek = (value: number) => `${formatKg(value, true)}\u00a0kg par semaine`;
 
 /**
  * Why the weight moves the way it does: the addition the daily objective is built on,
@@ -17,7 +18,9 @@ const kgPerWeek = (value: number) => `${formatKg(value, true)}\u00a0kg par semai
  */
 export const Why = memo(function Why({ progress }: { progress: Progress }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [why, setWhy] = useState(false);
+  const kgPerWeek = (value: number) => t('home.progress.kgPerWeek', { kg: formatKg(value, true) });
   const { balance, hunger, corrections } = progress;
 
   const gap = balance === null ? 0 : balance.spentKcal - balance.eatenKcal;
@@ -38,30 +41,33 @@ export const Why = memo(function Why({ progress }: { progress: Progress }) {
     <View style={{ paddingHorizontal: theme.space.lg, paddingTop: theme.space.xs, paddingBottom: theme.space.lg, gap: 12 }}>
       {balance !== null && (
         <>
-          <Text style={{ ...theme.text.caption, fontSize: 15, lineHeight: 20, color: theme.color.inkTertiary }}>Par jour, en moyenne sur 4 semaines</Text>
+          <Text style={{ ...theme.text.caption, fontSize: 15, lineHeight: 20, color: theme.color.inkTertiary }}>{t('home.progress.why.perDay')}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {figure(formatKcal(balance.spentKcal), 'cal dépensées')}
+            {figure(formatKcal(balance.spentKcal), t('home.progress.why.spent'))}
             {sign('−')}
-            {figure(formatKcal(balance.eatenKcal), 'cal mangées')}
+            {figure(formatKcal(balance.eatenKcal), t('home.progress.why.eaten'))}
             {sign('=')}
-            {figure(formatKcal(Math.abs(gap)), gap >= 0 ? 'cal de moins' : 'cal en trop', theme.color.surface)}
+            {figure(formatKcal(Math.abs(gap)), gap >= 0 ? t('home.progress.why.under') : t('home.progress.why.over'), theme.color.surface)}
           </View>
           <Text style={line}>
             {balance.observedKgPerWeek === null
-              ? `Attendu\u00a0: ${kgPerWeek(balance.expectedKgPerWeek)}.`
+              ? t('home.progress.why.expected', { expected: kgPerWeek(balance.expectedKgPerWeek) })
               : disagrees
-                ? `Attendu ${kgPerWeek(balance.expectedKgPerWeek)}, ta balance dit ${kgPerWeek(balance.observedKgPerWeek)}.`
-                : `Attendu ${kgPerWeek(balance.expectedKgPerWeek)}, ta balance confirme.`}
+                ? t('home.progress.why.disagrees', {
+                    expected: kgPerWeek(balance.expectedKgPerWeek),
+                    observed: kgPerWeek(balance.observedKgPerWeek),
+                  })
+                : t('home.progress.why.agrees', { expected: kgPerWeek(balance.expectedKgPerWeek) })}
           </Text>
           {disagrees && (
             <Tap onPress={() => setWhy((was) => !was)} accessibilityState={{ expanded: why }} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-              <Text style={[theme.text.label, { color: theme.color.accentText }]}>Pourquoi&#8239;?</Text>
+              <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('home.progress.why.whyLink')}</Text>
             </Tap>
           )}
           {disagrees && why && (
             <Text style={line}>
-              {`Ton corps dépense sans doute un peu ${drift > 0 ? 'moins' : 'plus'} que prévu.${
-                balance.nextReview === null ? '' : ` Le prochain ajustement, le ${formatDay(balance.nextReview)}, en tiendra compte.`
+              {`${drift > 0 ? t('home.progress.why.burnsLess') : t('home.progress.why.burnsMore')}${
+                balance.nextReview === null ? '' : ` ${t('home.progress.why.nextReview', { date: formatDay(balance.nextReview) })}`
               }`}
             </Text>
           )}
@@ -70,11 +76,11 @@ export const Why = memo(function Why({ progress }: { progress: Progress }) {
 
       {hunger.answered > 0 && (
         <Text style={line}>
-          {`Faim le soir ${hunger.hungry} fois sur ${hunger.answered}${
+          {`${t('home.progress.why.hunger', { count: hunger.hungry, answered: hunger.answered })}${
             hunger.factor === 'snack'
-              ? ', les jours sans collation.'
+              ? t('home.progress.why.hungerSnack')
               : hunger.factor === 'protein'
-                ? ', les jours où les protéines manquaient.'
+                ? t('home.progress.why.hungerProtein')
                 : '.'
           }`}
         </Text>
@@ -82,7 +88,7 @@ export const Why = memo(function Why({ progress }: { progress: Progress }) {
 
       {corrections !== null && (
         <Text style={{ ...theme.text.body, fontSize: 15, lineHeight: 20, color: theme.color.inkTertiary }}>
-          {`${describeBias(corrections)} Gloups en tient compte.`}
+          {t('home.progress.why.corrections', { bias: describeBias(corrections, t) })}
         </Text>
       )}
     </View>
@@ -90,10 +96,8 @@ export const Why = memo(function Why({ progress }: { progress: Progress }) {
 });
 
 /** What the estimates get wrong, said the way a person would. */
-function describeBias(corrections: { bias: number; spread: number }): string {
+function describeBias(corrections: { bias: number; spread: number }, t: TFunction): string {
   const amount = Math.round(Math.abs(corrections.bias) * 100);
-  if (amount < 5) return `Les photos tombent juste, à ${Math.round(corrections.spread * 100)}\u00a0% près.`;
-  return corrections.bias > 0
-    ? `Les photos surestiment tes portions d'environ ${amount}\u00a0%.`
-    : `Les photos sous-estiment tes portions d'environ ${amount}\u00a0%.`;
+  if (amount < 5) return t('home.progress.why.bias.accurate', { spread: Math.round(corrections.spread * 100) });
+  return corrections.bias > 0 ? t('home.progress.why.bias.over', { amount }) : t('home.progress.why.bias.under', { amount });
 }

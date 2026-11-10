@@ -6,17 +6,19 @@ import { Tap } from '@/components/Tap';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { readSession } from '@/api/session';
 
 const SAMPLE = [
-  { name: 'Riz basmati', kcal: 240, tint: 'carb' },
-  { name: 'Poulet grillé', kcal: 198, tint: 'protein' },
-  { name: 'Sauce coco', kcal: 128, tint: 'fat' },
+  { name: 'rice', kcal: 240, tint: 'carb' },
+  { name: 'chicken', kcal: 198, tint: 'protein' },
+  { name: 'sauce', kcal: 128, tint: 'fat' },
 ] as const;
 
 export default function WelcomeScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
   return (
@@ -32,24 +34,24 @@ export default function WelcomeScreen() {
         <View style={{ alignItems: 'center', paddingHorizontal: theme.space.sm }}>
           <GloupMark size={72} enter />
           <Text accessibilityRole="header" style={[theme.text.title, { marginTop: 20, textAlign: 'center', color: theme.color.ink }]}>
-            Photographie.{'\n'}C&apos;est compté.
+            {t('account.welcome.title')}
           </Text>
           <Text style={[theme.text.body, { marginTop: 10, maxWidth: 330, textAlign: 'center', color: theme.color.inkSecondary }]}>
-            Une photo ou une phrase, et c&apos;est dans ton journal.
+            {t('account.welcome.subtitle')}
           </Text>
         </View>
 
         <View style={{ flex: 1, justifyContent: 'center', paddingVertical: theme.space.xl }}>
           <View
             accessible
-            accessibilityLabel="Exemple&nbsp;: Poulet curry, 566 calories. Riz basmati 240 calories, poulet grillé 198 calories, sauce coco 128 calories."
+            accessibilityLabel={t('account.welcome.sampleLabel')}
             style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.md }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
               <DishArt title="Poulet curry" size={50} radius={14} />
               <View style={{ flex: 1 }}>
-                <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>Poulet curry</Text>
-                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>3 aliments</Text>
+                <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('account.welcome.sample.title')}</Text>
+                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('account.welcome.sample.items')}</Text>
               </View>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { flexShrink: 1, color: theme.color.ink }]}>
                 566
@@ -70,7 +72,7 @@ export default function WelcomeScreen() {
                   }}
                 >
                   <View style={{ width: 6, height: 16, borderRadius: 3, backgroundColor: theme.color[item.tint] }} />
-                  <Text style={[theme.text.label, { flex: 1, fontWeight: '400', color: theme.color.inkOnSurface }]}>{item.name}</Text>
+                  <Text style={[theme.text.label, { flex: 1, fontWeight: '400', color: theme.color.inkOnSurface }]}>{t(`account.welcome.sample.${item.name}`)}</Text>
                   <Text style={[theme.text.label, { color: theme.color.ink }]}>{`${item.kcal}\u00a0cal`}</Text>
                 </View>
               ))}
@@ -80,24 +82,24 @@ export default function WelcomeScreen() {
       </ScrollView>
 
       <View style={{ gap: theme.space.xs, paddingHorizontal: 20, paddingBottom: insets.bottom + theme.space.md }}>
-        <Tap haptic onPress={() => void start()} accessibilityLabel="Commencer">
+        <Tap haptic onPress={() => void start()} accessibilityLabel={t('account.welcome.start')}>
           <Glass
             interactive
             tint={theme.color.primaryFill}
             style={{ minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' }}
           >
             <Text maxFontSizeMultiplier={1.3} style={[theme.text.button, { color: theme.color.onPrimary }]}>
-              Commencer
+              {t('account.welcome.start')}
             </Text>
           </Glass>
         </Tap>
         <Button
-          label="J'ai déjà un compte"
+          label={t('account.welcome.haveAccount')}
           variant="ghost"
           onPress={() => router.replace({ pathname: '/sign-in', params: { mode: 'sign-in' } })}
         />
         <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-          Avec Apple, Google ou ton adresse. Ton premier repas est noté en quinze secondes.
+          {t('account.welcome.footnote')}
         </Text>
       </View>
     </View>

@@ -5,22 +5,25 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { dateFormat } from '@/i18n/format';
 import { useTheme } from '@/theme/useTheme';
 import {
   MCP_URL,
-  SCOPE_LABELS,
   type ConnectedAgent,
   connectedAgents,
   disconnectAgent,
   hostOf,
+  scopeLabel,
 } from '@/api/agents';
 
-const DAY_MONTH_YEAR = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const DAY_MONTH_YEAR = { day: 'numeric', month: 'long', year: 'numeric' } as const;
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; agents: readonly ConnectedAgent[] };
 
 export default function AgentsSettingsScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -38,17 +41,17 @@ export default function AgentsSettingsScreen() {
   }, [refresh]);
 
   const disconnect = (agent: ConnectedAgent) => {
-    Alert.alert(`Déconnecter ${agent.name} ?`, 'Il perd tout de suite l’accès à ton Gloups.', [
-      { text: 'Annuler', style: 'cancel' },
+    Alert.alert(t('account.agents.disconnectTitle', { name: agent.name }), t('account.agents.disconnectBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Déconnecter',
+        text: t('account.agents.disconnect'),
         style: 'destructive',
         onPress: async () => {
           setLeaving(agent.clientId);
           try {
             await disconnectAgent(agent.clientId);
           } catch {
-            Alert.alert('Pas déconnecté', `${agent.name} n’a pas pu être déconnecté. Réessaie dans un instant.`);
+            Alert.alert(t('account.agents.failedTitle'), t('account.agents.failedBody', { name: agent.name }));
           }
           setLeaving(null);
           await refresh();
@@ -73,11 +76,10 @@ export default function AgentsSettingsScreen() {
       >
         <View style={{ gap: theme.space.xs, paddingHorizontal: theme.space.xs }}>
           <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-            Assistants connectés
+            {t('account.agents.title')}
           </Text>
           <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-            Les assistants IA à qui tu as ouvert ton Gloups. Chacun ne voit que ce que tu as accepté, et
-            jamais ton adresse e-mail.
+            {t('account.agents.intro')}
           </Text>
         </View>
 
@@ -86,20 +88,19 @@ export default function AgentsSettingsScreen() {
         {load.state === 'failed' && (
           <View style={{ gap: theme.space.sm }}>
             <Text accessibilityLiveRegion="polite" style={[theme.text.body, { color: theme.color.danger, paddingHorizontal: theme.space.xs }]}>
-              La liste n’a pas pu être chargée.
+              {t('account.agents.loadFailed')}
             </Text>
             <Tap onPress={() => void refresh()} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.space.xs }}>
-              <Text style={[theme.text.body, { color: theme.color.accentText }]}>Réessayer</Text>
+              <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.retry')}</Text>
             </Tap>
           </View>
         )}
 
         {load.state === 'ready' && load.agents.length === 0 && (
           <View style={[group, { padding: theme.space.lg, gap: theme.space.sm }]}>
-            <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>Aucun assistant pour l’instant</Text>
+            <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('account.agents.emptyTitle')}</Text>
             <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-              Dans ton assistant, ajoute un connecteur avec cette adresse. Il t’enverra te connecter et choisir ce
-              qu’il peut faire.
+              {t('account.agents.emptyBody')}
             </Text>
             <Text selectable style={[theme.text.bodyStrong, { color: theme.color.accentText }]}>
               {MCP_URL}
@@ -138,23 +139,23 @@ export default function AgentsSettingsScreen() {
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{agent.name}</Text>
                     <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                      {[host, `connecté le ${DAY_MONTH_YEAR.format(new Date(agent.connectedAt))}`]
+                      {[host, t('account.agents.connectedOn', { date: dateFormat(DAY_MONTH_YEAR).format(new Date(agent.connectedAt)) })]
                         .filter((part) => part !== null)
                         .join(' · ')}
                     </Text>
                     <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                      {agent.scopes.map((scope) => SCOPE_LABELS[scope]).join(', ')}
+                      {agent.scopes.map(scopeLabel).join(', ')}
                     </Text>
                     <Tap
                       onPress={() => disconnect(agent)}
                       disabled={leaving !== null}
-                      accessibilityLabel={`Déconnecter ${agent.name}`}
+                      accessibilityLabel={t('account.agents.disconnectName', { name: agent.name })}
                       style={{ minHeight: 44, justifyContent: 'center' }}
                     >
                       {leaving === agent.clientId ? (
                         <ActivityIndicator color={theme.color.danger} style={{ alignSelf: 'flex-start' }} />
                       ) : (
-                        <Text style={[theme.text.body, { color: theme.color.danger }]}>Déconnecter</Text>
+                        <Text style={[theme.text.body, { color: theme.color.danger }]}>{t('account.agents.disconnect')}</Text>
                       )}
                     </Tap>
                   </View>
@@ -165,8 +166,7 @@ export default function AgentsSettingsScreen() {
         )}
 
         <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-          Ce que tu ouvres à un assistant part chez lui et chez le service d’IA qui le fait tourner, selon leurs
-          propres conditions. Le déconnecter coupe son accès tout de suite.
+          {t('account.agents.footnote')}
         </Text>
       </ScrollView>
     </View>

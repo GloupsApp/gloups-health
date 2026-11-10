@@ -6,6 +6,8 @@ import { Fragment, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
+import { useTranslation } from 'react-i18next';
+import { formatDecimal } from '@/i18n/format';
 import { useTheme } from '@/theme/useTheme';
 import { productImage } from '@/lib/product';
 import { useProductStore, scaleToGrams } from '@/store/product';
@@ -22,6 +24,8 @@ const STEP_G = 10;
 
 export default function ProductScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
+  // French writes 1,5 g where English writes 1.5 g.
   const { barcode } = useLocalSearchParams<{ barcode: string }>();
   const { status, product, grams, saveError, lookup, setGrams, log, reset } = useProductStore(
     useShallow((state) => ({
@@ -75,16 +79,16 @@ export default function ProductScreen() {
         <SheetHeader onClose={close} />
         <View style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.lg, gap: theme.space.md }}>
           <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-            {status === 'unknown' ? 'Produit inconnu' : "Ça n'a pas marché"}
+            {status === 'unknown' ? t('logging.productScreen.unknownTitle') : t('logging.productScreen.errorTitle')}
           </Text>
           <Text style={[theme.text.body, { color: theme.color.inkSecondary, marginBottom: theme.space.sm }]}>
             {status === 'unknown'
-              ? "Ce code-barres n'est pas dans la base. Décris le produit, on l'estimera."
-              : 'Réseau capricieux, sans doute. Tu peux réessayer.'}
+              ? t('logging.productScreen.unknownBody')
+              : t('logging.productScreen.errorBody')}
           </Text>
-          {status === 'error' && barcode && <Button label="Réessayer" onPress={() => void lookup(barcode)} />}
+          {status === 'error' && barcode && <Button label={t('common.retry')} onPress={() => void lookup(barcode)} />}
           <Button
-            label="Le décrire"
+            label={t('logging.productScreen.describe')}
             variant={status === 'error' ? 'secondary' : 'primary'}
             onPress={() => router.replace('/log')}
           />
@@ -95,9 +99,9 @@ export default function ProductScreen() {
 
   const kcal = scaleToGrams(product.kcalPer100, grams);
   const macros: [string, number, string, string][] = [
-    ['Protéines', scaleToGrams(product.proteinPer100, grams), theme.color.protein, theme.color.proteinText],
-    ['Glucides', scaleToGrams(product.carbPer100, grams), theme.color.carb, theme.color.carbText],
-    ['Lipides', scaleToGrams(product.fatPer100, grams), theme.color.fat, theme.color.fatText],
+    [t('logging.productScreen.protein'), scaleToGrams(product.proteinPer100, grams), theme.color.protein, theme.color.proteinText],
+    [t('logging.productScreen.carbs'), scaleToGrams(product.carbPer100, grams), theme.color.carb, theme.color.carbText],
+    [t('logging.productScreen.fat'), scaleToGrams(product.fatPer100, grams), theme.color.fat, theme.color.fatText],
   ];
   const image = productImage(product);
 
@@ -108,7 +112,7 @@ export default function ProductScreen() {
         right={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.color.positiveSoft, borderRadius: theme.radius.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
             <Icon name="check" size={13} weight="bold" color={theme.color.positiveText} />
-            <Text style={[theme.text.meta, { color: theme.color.positiveText }]}>Valeurs exactes</Text>
+            <Text style={[theme.text.meta, { color: theme.color.positiveText }]}>{t('logging.productScreen.exact')}</Text>
           </View>
         }
       />
@@ -122,7 +126,7 @@ export default function ProductScreen() {
           ) : (
             <Tap
               onPress={() => router.push({ pathname: '/photo/[id]', params: { id: product.barcode, kind: 'product' } })}
-              accessibilityLabel="Voir la photo en grand"
+              accessibilityLabel={t('logging.productScreen.enlarge')}
             >
               <Image
                 // The catalogue carries the thumbnail; the sheet shows it at 88
@@ -150,12 +154,12 @@ export default function ProductScreen() {
         <Animated.View entering={arrive(2 * STAGGER_MS)} style={{ gap: 6 }}>
           <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', padding: theme.space.lg, gap: theme.space.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.space.md }}>
-              <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>Quelle quantité&#8239;?</Text>
+              <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('logging.productScreen.howMuch')}</Text>
               {/* The iOS stepper: one capsule, the figure between its two halves. */}
               <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.color.surface, borderRadius: 10, borderCurve: 'continuous' }}>
                 <Tap
                   onPress={() => setGrams(grams - STEP_G)}
-                  accessibilityLabel="Moins"
+                  accessibilityLabel={t('logging.quantityEditor.less')}
                   hitSlop={{ top: 4, bottom: 4 }}
                   style={{ width: 46, height: 36, alignItems: 'center', justifyContent: 'center' }}
                 >
@@ -180,7 +184,7 @@ export default function ProductScreen() {
                 </Text>
                 <Tap
                   onPress={() => setGrams(grams + STEP_G)}
-                  accessibilityLabel="Plus"
+                  accessibilityLabel={t('logging.quantityEditor.more')}
                   hitSlop={{ top: 4, bottom: 4 }}
                   style={{ width: 46, height: 36, alignItems: 'center', justifyContent: 'center' }}
                 >
@@ -220,16 +224,16 @@ export default function ProductScreen() {
 
           {product.allergens.length > 0 && (
             <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-              {`Contient\u00a0: ${product.allergens.join(', ')}.`}
+              {t('logging.productScreen.allergens', { allergens: product.allergens.join(', ') })}
             </Text>
           )}
         </Animated.View>
 
         <Animated.View entering={arrive(3 * STAGGER_MS)} style={{ gap: 6 }}>
-          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{`Pour ${grams}\u00a0g`}</Eyebrow>
+          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('logging.productScreen.forGrams', { grams })}</Eyebrow>
           <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingLeft: theme.space.lg }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingVertical: theme.space.md, paddingRight: theme.space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.color.line }}>
-              <Text style={[theme.text.body, { color: theme.color.ink }]}>Calories</Text>
+              <Text style={[theme.text.body, { color: theme.color.ink }]}>{t('logging.addFoodSheet.fields.calories')}</Text>
               <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figureLarge, { flexShrink: 1, color: theme.color.ink }]}>{formatKcal(kcal)}</Text>
                 <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>cal</Text>
@@ -250,7 +254,7 @@ export default function ProductScreen() {
               >
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colour }} />
                 <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{label}</Text>
-                <Text style={[theme.text.bodyStrong, { color: ink }]}>{`${String(value).replace('.', ',')}\u00a0g`}</Text>
+                <Text style={[theme.text.bodyStrong, { color: ink }]}>{`${formatDecimal(value)}\u00a0g`}</Text>
               </View>
             ))}
           </View>
@@ -261,24 +265,24 @@ export default function ProductScreen() {
       <BottomBar style={{ flexDirection: 'row', alignItems: 'center' }}>
         {saveError ? (
           <Text accessibilityRole="alert" numberOfLines={2} style={[theme.text.caption, { flex: 1, color: theme.color.danger }]}>
-            Ce produit n&apos;est pas parti dans ton journal. Réessaie dans un instant.
+            {t('logging.productScreen.saveError')}
           </Text>
         ) : (
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={[theme.text.meta, { color: theme.color.ink }]}>
-              {`Pour ${grams}\u00a0g · ${formatKcal(kcal)}\u00a0cal`}
+              {`${t('logging.productScreen.forGrams', { grams })} · ${formatKcal(kcal)}\u00a0cal`}
             </Text>
             <Text numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
               {macros.map(([label, value, , ink], index) => (
                 <Fragment key={label}>
                   {index > 0 && ' · '}
-                  <Text style={{ color: ink }}>{`${label.charAt(0)} ${String(value).replace('.', ',')}`}</Text>
+                  <Text style={{ color: ink }}>{`${label.charAt(0)} ${formatDecimal(value)}`}</Text>
                 </Fragment>
               ))}
             </Text>
           </View>
         )}
-        <Button label={saveError ? 'Réessayer' : 'Ajouter'} loading={saving} onPress={() => void confirm()} />
+        <Button label={saveError ? t('common.retry') : t('logging.addFoodSheet.add')} loading={saving} onPress={() => void confirm()} />
       </BottomBar>
     </View>
   );

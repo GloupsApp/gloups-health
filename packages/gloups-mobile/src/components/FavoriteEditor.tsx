@@ -3,6 +3,7 @@ import { memo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatQuantity, type Favorite, type FavoriteLine } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { formatCalories, formatKcal } from '@/lib/format';
 import { QuantityEditor } from './QuantityEditor';
@@ -18,6 +19,7 @@ const TitleField = memo(function TitleField({
   onChange: (title: string) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [title, setTitle] = useState(initial);
   return (
     <TextInput
@@ -26,9 +28,9 @@ const TitleField = memo(function TitleField({
         setTitle(value);
         onChange(value);
       }}
-      placeholder="Nom du favori"
+      placeholder={t('logging.favoriteEditor.name')}
       placeholderTextColor={theme.color.inkTertiary}
-      accessibilityLabel="Nom du favori"
+      accessibilityLabel={t('logging.favoriteEditor.name')}
       style={{
         minHeight: 52,
         backgroundColor: theme.color.card,
@@ -58,6 +60,7 @@ export function FavoriteEditor({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const title = useRef(favorite.title);
   const [named, setNamed] = useState(favorite.title.trim().length > 0);
@@ -97,7 +100,7 @@ export function FavoriteEditor({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, backgroundColor: theme.color.background }}
       >
-        <SheetHeader onClose={onClose} title="Retoucher le favori" />
+        <SheetHeader onClose={onClose} title={t('logging.favoriteEditor.title')} />
 
         <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, paddingBottom: 24, gap: theme.space.md }} keyboardShouldPersistTaps="handled">
           <TitleField
@@ -128,10 +131,10 @@ export function FavoriteEditor({
               {items.length > 1 && (
                 <Tap
                   onPress={() => setItems(items.filter((_, index) => index !== at))}
-                  accessibilityLabel={`Retirer ${item.name} du favori`}
+                  accessibilityLabel={t('logging.favoriteEditor.removeLineLabel', { name: item.name })}
                   style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}
                 >
-                  <Text style={[theme.text.meta, { color: theme.color.danger }]}>Retirer cette ligne</Text>
+                  <Text style={[theme.text.meta, { color: theme.color.danger }]}>{t('logging.favoriteEditor.removeLine')}</Text>
                 </Tap>
               )}
             </View>
@@ -140,10 +143,10 @@ export function FavoriteEditor({
 
         <View style={{ paddingHorizontal: theme.space.screen, paddingBottom: insets.bottom + theme.space.lg, gap: theme.space.sm }}>
           <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-            {`${formatKcal(total)} calories en tout`}
+            {t('logging.favoriteEditor.total', { kcal: formatKcal(total) })}
           </Text>
           <Button
-            label="Enregistrer"
+            label={t('common.save')}
             disabled={!named || items.length === 0}
             onPress={() => onSave({ title: title.current.trim(), items })}
           />

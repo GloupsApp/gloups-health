@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Sha
 import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/components/Button';
 import { CoachButton } from '@/components/CoachButton';
@@ -16,6 +17,9 @@ import { todayKey } from '@/store/day';
 import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL } from '@/lib/links';
 import { getPurchasesBridge } from '@/billing/purchases';
 import { remindersBlocked, remindersOn, setReminders } from '@/notify/reminders';
+import { LANGUAGES, useLanguageStore, type Language, type LanguageChoice } from '@/i18n';
+import { systemLanguage } from '@/i18n/language';
+import { formatTime } from '@/lib/format';
 
 const STORE = Platform.OS === 'android' ? 'Google Play' : 'App Store';
 const VERSION = `Gloups ${Constants.expoConfig?.version ?? ''} (${
@@ -24,21 +28,36 @@ const VERSION = `Gloups ${Constants.expoConfig?.version ?? ''} (${
 
 type Tint = 'accent' | 'inkSecondary';
 
-const ENTRIES: { href: '/settings/profile' | '/settings/kitchen' | '/settings/favorites' | '/settings/offline' | '/settings/health' | '/settings/agents'; label: string; hint: string; icon: IconName; tint: Tint }[] = [
-  { href: '/settings/profile', label: 'Ton profil', hint: 'Morphologie, activité, poids visé', icon: 'person', tint: 'accent' },
-  { href: '/settings/kitchen', label: 'Ta cuisine', hint: 'À table, régime, allergies, appareils', icon: 'pan', tint: 'accent' },
-  { href: '/settings/favorites', label: 'Tes favoris', hint: 'Tes repas et aliments habituels', icon: 'star', tint: 'accent' },
-  { href: '/settings/offline', label: 'Scanner sans réseau', hint: 'Le catalogue français sur ton téléphone', icon: 'download', tint: 'inkSecondary' },
-  { href: '/settings/health', label: 'Montre et balance', hint: 'Ce que Gloups lit et écrit dans Santé', icon: 'heart', tint: 'accent' },
-  { href: '/settings/agents', label: 'Assistants connectés', hint: 'Les IA qui ont accès à ton Gloups', icon: 'sparkles', tint: 'accent' },
+const ENTRIES: {
+  id: 'profile' | 'kitchen' | 'favorites' | 'offline' | 'health' | 'agents';
+  href: '/settings/profile' | '/settings/kitchen' | '/settings/favorites' | '/settings/offline' | '/settings/health' | '/settings/agents';
+  icon: IconName;
+  tint: Tint;
+}[] = [
+  { id: 'profile', href: '/settings/profile', icon: 'person', tint: 'accent' },
+  { id: 'kitchen', href: '/settings/kitchen', icon: 'pan', tint: 'accent' },
+  { id: 'favorites', href: '/settings/favorites', icon: 'star', tint: 'accent' },
+  { id: 'offline', href: '/settings/offline', icon: 'download', tint: 'inkSecondary' },
+  { id: 'health', href: '/settings/health', icon: 'heart', tint: 'accent' },
+  { id: 'agents', href: '/settings/agents', icon: 'sparkles', tint: 'accent' },
 ];
+
+/** Each language in its own words, so someone lost in the other one still finds theirs. */
+const LANGUAGE_NAME: Record<Language, string> = { en: 'English', fr: 'Français' };
+
+/** When the two reminders go off, on the phone's clock. */
+const SHOPPING_AT = new Date(2000, 0, 1, 17, 40);
+const NOTHING_AT = new Date(2000, 0, 1, 20, 30);
 
 /** Everything that is not the journal: the profile, the subscription, what Santé reads. */
 export default function SettingsScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const tier = useMeStore((state) => state.tier);
   const analyses = useMeStore((state) => state.analyses);
   const [reminders, setOn] = useState(false);
+  const languageChoice = useLanguageStore((state) => state.choice);
+  const setLanguageChoice = useLanguageStore((state) => state.setChoice);
   const [busy, setBusy] = useState<'export' | 'sign-out' | 'restore' | null>(null);
   const [email, setEmail] = useState('');
 
@@ -53,14 +72,27 @@ export default function SettingsScreen() {
     setOn(on);
     if (next && !on && (await remindersBlocked())) {
       Alert.alert(
-        'Notifications coupées',
-        'Ton téléphone bloque les notifications de Gloups. Tu peux les rouvrir dans ses réglages.',
+        t('home.settings.notificationsOff.title'),
+        t('home.settings.notificationsOff.message'),
         [
-          { text: 'Plus tard', style: 'cancel' },
-          { text: 'Ouvrir les réglages', onPress: () => void Linking.openSettings() },
+          { text: t('common.later'), style: 'cancel' },
+          { text: t('common.openSettings'), onPress: () => void Linking.openSettings() },
         ],
       );
     }
+  };
+
+  const languageName = (choice: LanguageChoice) =>
+    choice === 'system'
+      ? t('home.settings.language.systemWith', { language: LANGUAGE_NAME[systemLanguage()] })
+      : LANGUAGE_NAME[choice];
+
+  const chooseLanguage = () => {
+    const choices: LanguageChoice[] = ['system', ...LANGUAGES];
+    Alert.alert(t('home.settings.language.label'), undefined, [
+      ...choices.map((choice) => ({ text: languageName(choice), onPress: () => setLanguageChoice(choice) })),
+      { text: t('common.cancel'), style: 'cancel' as const },
+    ]);
   };
 
   // A paid person manages the subscription where the store keeps it; the
@@ -82,7 +114,7 @@ export default function SettingsScreen() {
       await FileSystem.writeAsStringAsync(uri, await apiText('/me/export'));
       await Share.share({ url: uri });
     } catch {
-      Alert.alert('Export impossible', "Tes données n'ont pas pu être préparées. Réessaie dans un instant.");
+      Alert.alert(t('home.settings.exportFailed.title'), t('home.settings.exportFailed.message'));
     } finally {
       setBusy(null);
     }
@@ -93,16 +125,16 @@ export default function SettingsScreen() {
   const leave = async () => {
     const unsent = await unsentMeals().catch(() => 0);
     Alert.alert(
-      'Te déconnecter ?',
+      t('home.settings.signOutAlert.title'),
       unsent === 0
-        ? 'Ton journal reste sur ton compte. Reconnecte-toi pour le retrouver, ici ou sur un autre téléphone.'
+        ? t('home.settings.signOutAlert.keep')
         : unsent === 1
-          ? 'Un repas noté sans réseau n’est pas encore envoyé : il sera perdu.'
-          : `${unsent} repas notés sans réseau ne sont pas encore envoyés : ils seront perdus.`,
+          ? t('home.settings.signOutAlert.unsentOne')
+          : t('home.settings.signOutAlert.unsentMany', { count: unsent }),
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Me déconnecter',
+          text: t('home.settings.signOut.label'),
           style: 'destructive',
           onPress: () => {
             setBusy('sign-out');
@@ -116,18 +148,23 @@ export default function SettingsScreen() {
   const restore = async () => {
     const purchases = getPurchasesBridge();
     if (!purchases) {
-      Alert.alert('Restaurer mes achats', "L'abonnement n'est pas encore disponible sur cette version.");
+      Alert.alert(t('home.settings.links.restore'), t('home.settings.restoreAlert.unavailable'));
       return;
     }
     setBusy('restore');
     try {
       await purchases.restore();
       Alert.alert(
-        'Restaurer mes achats',
-        (await useMeStore.getState().waitForPaid()) ? 'Ton abonnement est de retour.' : `Aucun abonnement trouvé sur ton compte ${STORE}.`,
+        t('home.settings.links.restore'),
+        (await useMeStore.getState().waitForPaid())
+          ? t('home.settings.restoreAlert.back')
+          : t('home.settings.restoreAlert.none', { store: STORE }),
       );
     } catch {
-      Alert.alert('Restaurer mes achats', `Impossible de joindre ${Platform.OS === 'android' ? 'Google Play' : "l'App Store"}. Réessaie dans un instant.`);
+      Alert.alert(
+        t('home.settings.links.restore'),
+        Platform.OS === 'android' ? t('home.settings.restoreAlert.unreachableGoogle') : t('home.settings.restoreAlert.unreachableApple'),
+      );
     } finally {
       setBusy(null);
     }
@@ -135,18 +172,18 @@ export default function SettingsScreen() {
 
   const forget = () => {
     Alert.alert(
-      'Tout effacer\u202f?',
-      'Ton profil, tes repas, tes photos et ton historique de poids. Rien ne peut être récupéré.',
+      t('home.settings.forget.title'),
+      t('home.settings.forget.message'),
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Tout effacer',
+          text: t('home.settings.forget.confirm'),
           style: 'destructive',
           onPress: () =>
             void forgetEverything().catch((error: unknown) =>
               Alert.alert(
-                'Effacement impossible',
-                error instanceof ForgetError ? error.message : "L'effacement s'est arrêté en route. Réessaie dans un instant.",
+                t('home.settings.forget.failedTitle'),
+                error instanceof ForgetError ? error.message : t('home.settings.forget.failed'),
               ),
             ),
         },
@@ -165,25 +202,39 @@ export default function SettingsScreen() {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
         <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
-          Réglages
+          {t('home.settings.title')}
         </Text>
         <CoachButton />
       </View>
 
       {/* Two reminders, no more: the one that can still be acted on, and the one about a day nobody wrote down. */}
       <View style={[group, { marginTop: 12 }]}>
-        <Row icon="bell" tint={theme.color.accent} label="Rappels">
+        <Row icon="bell" tint={theme.color.accent} label={t('home.settings.reminders.label')}>
           <Switch
             style={{ alignSelf: 'center' }}
             value={reminders}
             onValueChange={(next) => void toggleReminders(next)}
-            accessibilityLabel="Rappels"
-            accessibilityHint="17&nbsp;h&nbsp;40, ce qui manque pour le dîner prévu. 20&nbsp;h&nbsp;30, un mot si rien n'est noté."
+            accessibilityLabel={t('home.settings.reminders.label')}
+            accessibilityHint={t('home.settings.reminders.hint', { shopping: formatTime(SHOPPING_AT), nothing: formatTime(NOTHING_AT) })}
             trackColor={{ true: theme.color.positive, false: theme.color.track }}
           />
         </Row>
-        <Row label="Courses du dîner prévu" value={'17 h 40'} />
-        <Row label="Si rien n'est noté" value={'20 h 30'} last />
+        <Row label={t('home.settings.reminders.shopping')} value={formatTime(SHOPPING_AT)} />
+        <Row label={t('home.settings.reminders.nothing')} value={formatTime(NOTHING_AT)} last />
+      </View>
+
+      <View style={group}>
+        <Row
+          icon="globe"
+          tint={theme.color.inkSecondary}
+          label={t('home.settings.language.label')}
+          value={languageChoice === 'system' ? t('home.settings.language.system') : LANGUAGE_NAME[languageChoice]}
+          hint={t('home.settings.language.hint')}
+          last
+          onPress={chooseLanguage}
+        >
+          {chevron}
+        </Row>
       </View>
 
       <View style={group}>
@@ -192,8 +243,8 @@ export default function SettingsScreen() {
             key={entry.href}
             icon={entry.icon}
             tint={theme.color[entry.tint]}
-            label={entry.label}
-            hint={entry.hint}
+            label={t(`home.settings.entries.${entry.id}.label`)}
+            hint={t(`home.settings.entries.${entry.id}.hint`)}
             last={index === ENTRIES.length - 1}
             onPress={() => router.push(entry.href)}
           >
@@ -206,11 +257,11 @@ export default function SettingsScreen() {
         <Row
           icon="crown"
           tint={theme.color.accent}
-          label={tier === 'paid' ? 'Gérer mon abonnement' : 'Ton abonnement'}
+          label={tier === 'paid' ? t('home.settings.subscription.manage') : t('home.settings.subscription.yours')}
           detail={
             tier === 'paid'
-              ? 'Analyses et coach sans limite'
-              : (quotaLabel(analyses) ?? 'Gratuit, 3 analyses par jour')
+              ? t('home.settings.subscription.paid')
+              : (quotaLabel(analyses) ?? t('home.settings.subscription.free'))
           }
           last
           onPress={() => void subscription()}
@@ -223,8 +274,8 @@ export default function SettingsScreen() {
         <Row
           icon="share"
           tint={theme.color.inkSecondary}
-          label="Exporter mes données"
-          hint="Tout ton journal, dans un fichier à garder"
+          label={t('home.settings.export.label')}
+          hint={t('home.settings.export.hint')}
           disabled={busy !== null}
           busy={busy === 'export'}
           onPress={() => void exportData()}
@@ -234,9 +285,9 @@ export default function SettingsScreen() {
         <Row
           icon="key"
           tint={theme.color.inkSecondary}
-          label="Me déconnecter"
+          label={t('home.settings.signOut.label')}
           detail={email === '' ? undefined : email}
-          hint="Ton journal reste sur ton compte"
+          hint={t('home.settings.signOut.hint')}
           disabled={busy !== null}
           busy={busy === 'sign-out'}
           last
@@ -246,7 +297,7 @@ export default function SettingsScreen() {
         </Row>
       </View>
       <Text style={[theme.text.caption, { marginTop: 6, paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-        Tes données sont stockées en France. Ton adresse ne sert qu’à te connecter, et rien n’est vendu.
+        {t('home.settings.privacyNote')}
       </Text>
 
       {/* The button that makes the line above credible. */}
@@ -255,16 +306,16 @@ export default function SettingsScreen() {
         accessibilityRole="button"
         style={({ pressed }) => [group, { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, pressed && { backgroundColor: theme.color.surface }]}
       >
-        <Text style={[theme.text.body, { color: theme.color.danger }]}>Effacer toutes mes données</Text>
+        <Text style={[theme.text.body, { color: theme.color.danger }]}>{t('home.settings.forgetAll')}</Text>
       </Pressable>
 
       <View style={{ marginTop: 20, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: theme.space.lg }}>
           {[
-            { label: 'Nous écrire', onPress: () => void Linking.openURL(`mailto:${CONTACT_EMAIL}`) },
-            { label: 'Confidentialité', onPress: () => void Linking.openURL(PRIVACY_URL) },
-            { label: 'Conditions', onPress: () => void Linking.openURL(TERMS_URL) },
-            { label: busy === 'restore' ? 'Restauration...' : 'Restaurer mes achats', onPress: () => void restore() },
+            { label: t('home.settings.links.contact'), onPress: () => void Linking.openURL(`mailto:${CONTACT_EMAIL}`) },
+            { label: t('home.settings.links.privacy'), onPress: () => void Linking.openURL(PRIVACY_URL) },
+            { label: t('home.settings.links.terms'), onPress: () => void Linking.openURL(TERMS_URL) },
+            { label: busy === 'restore' ? t('home.settings.links.restoring') : t('home.settings.links.restore'), onPress: () => void restore() },
           ].map((link) => (
             <Tap key={link.label} onPress={link.onPress} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary, textDecorationLine: 'underline' }]}>{link.label}</Text>
@@ -355,7 +406,7 @@ function Row({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={detail === undefined ? label : `${label}, ${detail}`}
+      accessibilityLabel={[label, detail, value].filter((part) => part !== undefined).join(', ')}
       accessibilityHint={hint}
       accessibilityState={{ disabled, busy }}
       style={({ pressed }) => [style, pressed && { backgroundColor: theme.color.surface }, disabled && !busy && { opacity: 0.4 }]}

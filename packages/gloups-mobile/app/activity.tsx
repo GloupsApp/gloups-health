@@ -1,11 +1,14 @@
 import { Tap } from '@/components/Tap';
 import { SheetHeader } from '@/components/SheetHeader';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Svg, { Line as SvgLine } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
+import { dateFormat, formatNumber } from '@/i18n/format';
 import { useDayStore, todayKey } from '@/store/day';
 import { lastSyncedAt, syncHealth } from '@/health/auto-sync';
 import { formatKcal } from '@/lib/format';
@@ -13,17 +16,15 @@ import { useMeStore } from '@/store/me';
 import { Icon } from '@/components/Icon';
 import { MIN_BUDGET_KCAL, WATCH_CREDIT } from '@gloups/contracts';
 
-const STORE = 'Apple Santé';
-const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
-
-function ago(date: Date, now: Date): string {
+/** When the health store was last read, as a sentence: "Lu il y a 5 min." */
+function syncedLine(t: TFunction, date: Date, now: Date): string {
   const minutes = Math.round((now.getTime() - date.getTime()) / 60000);
-  if (minutes < 1) return "à l'instant";
-  if (minutes < 60) return `il y a ${minutes}\u00a0min`;
+  if (minutes < 1) return t('details.activity.syncedAgo', { when: t('details.activity.ago.justNow') });
+  if (minutes < 60) return t('details.activity.syncedAgo', { when: t('details.activity.ago.minutes', { minutes }) });
 
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `il y a ${hours}\u00a0h`;
-  return DAY_MONTH.format(date);
+  if (hours < 24) return t('details.activity.syncedAgo', { when: t('details.activity.ago.hours', { hours }) });
+  return t('details.activity.syncedOn', { when: dateFormat({ day: 'numeric', month: 'long' }).format(date) });
 }
 
 /** One row of the addition, in a grouped list. */
@@ -69,10 +70,8 @@ function Line({
 }
 
 const CHART_HEIGHT = 64;
-const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'UTC' });
-
 function weekday(date: string): string {
-  return WEEKDAY.format(new Date(`${date}T12:00:00.000Z`));
+  return dateFormat({ weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00.000Z`));
 }
 
 interface ChartDay {
@@ -86,6 +85,7 @@ interface ChartDay {
  * today after it in the accent colour: the bar the average is compared with.
  */
 function Fortnight({ days, today, usual }: { days: ChartDay[]; today: ChartDay; usual: number }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   // Null is today, whatever length the fortnight arrives with.
   const [chosen, setChosen] = useState<number | null>(null);
@@ -97,9 +97,10 @@ function Fortnight({ days, today, usual }: { days: ChartDay[]; today: ChartDay; 
   return (
     <View style={{ gap: 6 }}>
       <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>
-        {`${picked === days.length ? "Aujourd'hui" : weekday(shown.date)} · ${formatKcal(shown.activeKcal)}\u00a0cal${
-          picked !== days.length && !shown.worn ? ', montre pas portée' : ''
-        }`}
+        {t(picked !== days.length && !shown.worn ? 'details.activity.fortnight.dayNotWorn' : 'details.activity.fortnight.day', {
+          day: picked === days.length ? t('details.activity.fortnight.today') : weekday(shown.date),
+          kcal: formatKcal(shown.activeKcal),
+        })}
       </Text>
       <View style={{ height: CHART_HEIGHT, flexDirection: 'row', alignItems: 'flex-end', gap: 3 }}>
         {all.map((day, index) => {
@@ -108,7 +109,10 @@ function Fortnight({ days, today, usual }: { days: ChartDay[]; today: ChartDay; 
             <Tap
               key={day.date}
               onPress={() => setChosen(isToday ? null : index)}
-              accessibilityLabel={`${isToday ? "Aujourd'hui" : weekday(day.date)}, ${formatKcal(day.activeKcal)} calories`}
+              accessibilityLabel={t('details.activity.fortnight.barLabel', {
+                day: isToday ? t('details.activity.fortnight.today') : weekday(day.date),
+                kcal: formatKcal(day.activeKcal),
+              })}
               accessibilityState={{ selected: index === picked }}
               style={{ flex: 1, height: CHART_HEIGHT, justifyContent: 'flex-end' }}
             >
@@ -129,8 +133,8 @@ function Fortnight({ days, today, usual }: { days: ChartDay[]; today: ChartDay; 
         </Svg>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={[theme.text.caption, { fontSize: 12, color: theme.color.inkSecondary }]}>il y a 14 jours</Text>
-        <Text style={[theme.text.caption, { fontSize: 12, color: theme.color.inkSecondary }]}>aujourd&apos;hui</Text>
+        <Text style={[theme.text.caption, { fontSize: 12, color: theme.color.inkSecondary }]}>{t('details.activity.fortnight.start')}</Text>
+        <Text style={[theme.text.caption, { fontSize: 12, color: theme.color.inkSecondary }]}>{t('details.activity.fortnight.end')}</Text>
       </View>
     </View>
   );
@@ -161,7 +165,9 @@ function Road({ done, usual }: { done: number; usual: number }) {
  * can trace is a number nobody acts on.
  */
 export default function ActivityScreen() {
+  const { t } = useTranslation();
   const theme = useTheme();
+  const store = t('details.activity.store');
   const insets = useSafeAreaInsets();
   const summary = useDayStore((state) => state.summary);
   const profile = useMeStore((state) => state.profile);
@@ -195,7 +201,7 @@ export default function ActivityScreen() {
   const until = summary?.untilRaiseKcal ?? 0;
   const fromWatch = summary?.usualSource === 'watch';
   const bonus = summary?.objectiveSource === 'measured' ? Math.max(0, moving - usual) : 0;
-  const rate = profile?.rateKgPerWeek === undefined ? null : String(profile.rateKgPerWeek).replace('.', ',');
+  const rate = profile?.rateKgPerWeek === undefined ? null : formatNumber(profile.rateKgPerWeek, { useGrouping: false });
   // A day so frugal the clinical floor had to lift it: without this line the
   // addition would not reach the figure on the card.
   const lifted = Math.max(0, objective - (resting + moving + delta + adjust));
@@ -207,8 +213,14 @@ export default function ActivityScreen() {
     walkMinutes === null
       ? null
       : walkMinutes < 60
-        ? `${walkMinutes}\u00a0min`
-        : `${Math.floor(walkMinutes / 60)}\u00a0h${walkMinutes % 60 === 0 ? '' : `\u00a0${String(walkMinutes % 60).padStart(2, '0')}`}`;
+        ? t('details.activity.walk.minutes', { minutes: walkMinutes })
+        : walkMinutes % 60 === 0
+          ? t('details.activity.walk.hours', { hours: Math.floor(walkMinutes / 60) })
+          : t('details.activity.walk.hoursMinutes', {
+              hours: Math.floor(walkMinutes / 60),
+              minutes: walkMinutes % 60,
+              padded: String(walkMinutes % 60).padStart(2, '0'),
+            });
   const card = { marginTop: theme.space.md, backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' } as const;
   const linkRow = {
     minHeight: 48,
@@ -229,19 +241,17 @@ export default function ActivityScreen() {
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingBottom: insets.bottom + 24 }}>
         <Text accessibilityRole="header" style={[theme.text.title, { paddingHorizontal: theme.space.xs, color: theme.color.ink }]}>
-          {`D'où viennent tes ${formatKcal(objective)}\u00a0cal`}
+          {t('details.activity.title', { kcal: formatKcal(objective) })}
         </Text>
 
         <View style={card}>
-          <Line first label="Ton corps dépense" value={formatKcal(resting + usual)} />
+          <Line first label={t('details.activity.bodyBurns')} value={formatKcal(resting + usual)} />
           {delta !== 0 && (
             <Line
               label={
                 rate === null
-                  ? delta < 0
-                    ? 'Pour perdre du poids'
-                    : 'Pour prendre du poids'
-                  : `Pour ${delta < 0 ? 'perdre' : 'prendre'} ${rate}\u00a0kg par semaine`
+                  ? t(delta < 0 ? 'details.activity.lose' : 'details.activity.gain')
+                  : t(delta < 0 ? 'details.activity.loseRate' : 'details.activity.gainRate', { rate })
               }
               value={formatKcal(Math.abs(delta))}
               sign={delta < 0 ? '− ' : '+ '}
@@ -249,8 +259,8 @@ export default function ActivityScreen() {
           )}
           {adjust !== 0 && (
             <Line
-              label="Ajustement"
-              detail="Revu toutes les 2 semaines d'après ta balance."
+              label={t('details.activity.adjustment')}
+              detail={t('details.activity.adjustmentDetail')}
               value={formatKcal(Math.abs(adjust))}
               sign={adjust < 0 ? '− ' : '+ '}
             >
@@ -258,18 +268,18 @@ export default function ActivityScreen() {
                 onPress={() => void useDayStore.getState().undoAdjustment()}
                 style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
               >
-                <Text style={[theme.text.label, { color: theme.color.accentText }]}>Revenir à l&apos;objectif précédent</Text>
+                <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('details.activity.undoAdjustment')}</Text>
               </Tap>
             </Line>
           )}
-          {lifted > 0 && <Line label="Plancher de sécurité" value={formatKcal(lifted)} sign="+ " />}
-          {bonus > 0 && <Line label="Bougé en plus aujourd'hui" value={formatKcal(bonus)} sign="+ " />}
+          {lifted > 0 && <Line label={t('details.activity.floor')} value={formatKcal(lifted)} sign="+ " />}
+          {bonus > 0 && <Line label={t('details.activity.movedMore')} value={formatKcal(bonus)} sign="+ " />}
           <View
             accessible
-            accessibilityLabel={`Égal ton objectif du jour\u00a0: ${formatKcal(objective)} calories`}
+            accessibilityLabel={t('details.activity.totalLabel', { kcal: formatKcal(objective) })}
             style={[linkRow, { alignItems: 'baseline' }]}
           >
-            <Text style={[theme.text.bodyStrong, { flex: 1, fontWeight: '700', color: theme.color.ink }]}>= Ton objectif du jour</Text>
+            <Text style={[theme.text.bodyStrong, { flex: 1, fontWeight: '700', color: theme.color.ink }]}>{t('details.activity.total')}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.body, { flexShrink: 1, color: theme.color.inkSecondary }]}>
               <Text style={[theme.text.figure, { color: theme.color.ink }]}>{formatKcal(objective)}</Text>
               {'\u00a0cal'}
@@ -282,42 +292,46 @@ export default function ActivityScreen() {
             <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
               {bonus > 0 ? (
                 <>
-                  {'Ton objectif du jour monte\u00a0: '}
-                  <Text style={{ color: theme.color.positiveText }}>{`+ ${formatKcal(bonus)}\u00a0cal à manger`}</Text>
-                  {'.'}
+                  {t('details.activity.raised.before')}
+                  <Text style={{ color: theme.color.positiveText }}>
+                    {t('details.activity.raised.highlight', { kcal: formatKcal(bonus) })}
+                  </Text>
+                  {t('details.activity.raised.after')}
                 </>
               ) : until > 0 ? (
                 <>
-                  {'Encore '}
+                  {t('details.activity.until.before')}
                   <Text style={{ color: theme.color.positiveText }}>
-                    {walk === null ? `${formatKcal(until)}\u00a0cal à bouger` : `${walk} de marche`}
+                    {walk === null
+                      ? t('details.activity.until.kcal', { kcal: formatKcal(until) })
+                      : t('details.activity.until.walk', { walk })}
                   </Text>
-                  {' et ton objectif du jour commence à monter.'}
+                  {t('details.activity.until.after')}
                 </>
               ) : (
-                `Au-delà de ${formatKcal(usual)}\u00a0cal bougées, ton objectif du jour monte.`
+                t('details.activity.beyond', { kcal: formatKcal(usual) })
               )}
             </Text>
             <Road done={done} usual={usual} />
             <Text style={[theme.text.caption, { marginTop: -4, color: theme.color.inkSecondary }]}>
-              {`${formatKcal(done)}\u00a0cal bougées sur ${formatKcal(usual)}\u00a0cal d'habitude`}
+              {t('details.activity.movedOfUsual', { done: formatKcal(done), usual: formatKcal(usual) })}
             </Text>
           </View>
         ) : (
           <View style={[card, { padding: theme.space.lg }]}>
             <Text style={paragraph}>
-              Avec une montre, tes journées actives font monter ton objectif.
+              {t('details.activity.noWatch')}
             </Text>
           </View>
         )}
 
         {fromWatch && summary !== null && (
           <View style={[card, { padding: theme.space.lg, gap: 10 }]}>
-            <View accessible accessibilityLabel={`Ta moyenne bougée\u00a0: ${formatKcal(usual)} calories par jour`}>
-              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Ta moyenne bougée</Text>
+            <View accessible accessibilityLabel={t('details.activity.averageLabel', { kcal: formatKcal(usual) })}>
+              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('details.activity.average')}</Text>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.body, { color: theme.color.inkSecondary }]}>
                 <Text style={[theme.text.figure, { color: theme.color.ink }]}>{formatKcal(usual)}</Text>
-                {'\u00a0cal par jour'}
+                {t('details.activity.perDay')}
               </Text>
             </View>
             <Fortnight
@@ -327,7 +341,7 @@ export default function ActivityScreen() {
             />
             {summary.recentActivity.some((day) => !day.worn) && (
               <Text style={[theme.text.caption, { fontSize: 12, color: theme.color.inkSecondary }]}>
-                Les jours sans montre ne comptent pas.
+                {t('details.activity.unwornDays')}
               </Text>
             )}
           </View>
@@ -340,7 +354,7 @@ export default function ActivityScreen() {
             accessibilityState={{ expanded: explained }}
             style={[linkRow, { borderTopWidth: 0 }]}
           >
-            <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>Comment c&apos;est calculé</Text>
+            <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{t('details.activity.howCalculated')}</Text>
             <View style={{ transform: [{ rotate: explained ? '90deg' : '0deg' }] }}>
               <Icon name="chevron" color={theme.color.inkTertiary} size={14} weight="bold" />
             </View>
@@ -348,31 +362,31 @@ export default function ActivityScreen() {
           {explained && (
             <View style={{ marginLeft: theme.space.lg, paddingRight: theme.space.lg, paddingBottom: 14, gap: 8 }}>
               <Text style={paragraph}>
-                {`Ta dépense\u00a0: ton corps au repos (${formatKcal(resting)}\u00a0cal, d'après ton sexe, ton âge, ta taille et ton poids), plus ${
-                  fromWatch
-                    ? `ce que tu bouges d'habitude (${formatKcal(usual)}\u00a0cal, ta moyenne ${STORE} des 14 derniers jours).`
-                    : `une journée ordinaire (${formatKcal(usual)}\u00a0cal, d'après ton profil, le temps d'avoir une semaine de montre).`
-                }`}
+                {t(fromWatch ? 'details.activity.burnWatch' : 'details.activity.burnProfile', {
+                  resting: formatKcal(resting),
+                  usual: formatKcal(usual),
+                  store,
+                })}
               </Text>
               {delta !== 0 && (
                 <Text style={paragraph}>
-                  {`1\u00a0kg de graisse vaut environ 7\u202f700\u00a0cal. Réparti sur 7 jours, ton rythme fait ${formatKcal(Math.abs(delta))}\u00a0cal par jour.`}
+                  {t('details.activity.pace', { kcal: formatKcal(Math.abs(delta)) })}
                 </Text>
               )}
               {profile !== null && (
                 <Text style={paragraph}>
-                  {`Plancher de sécurité\u00a0: Gloups ne prescrit jamais moins de ${formatKcal(MIN_BUDGET_KCAL[profile.sex])}\u00a0cal par jour, quel que soit le rythme visé.`}
+                  {t('details.activity.floorExplained', { kcal: formatKcal(MIN_BUDGET_KCAL[profile.sex]) })}
                 </Text>
               )}
               {fromWatch && (
                 <Text style={paragraph}>
-                  {`Au-delà de ta journée habituelle, chaque 100\u00a0cal bougées t'en donnent ${formatKcal(100 * WATCH_CREDIT)}\u00a0cal à manger\u00a0: les montres surestiment souvent l'effort.`}
+                  {t('details.activity.watchCredit', { kcal: formatKcal(100 * WATCH_CREDIT) })}
                 </Text>
               )}
             </View>
           )}
           <Tap dim={false} onPress={() => router.push('/settings/profile')} style={linkRow}>
-            <Text style={[theme.text.body, { flex: 1, color: theme.color.accentText }]}>Changer mon objectif</Text>
+            <Text style={[theme.text.body, { flex: 1, color: theme.color.accentText }]}>{t('details.activity.changeGoal')}</Text>
             <Icon name="chevron" color={theme.color.inkTertiary} size={14} weight="bold" />
           </Tap>
           <Tap
@@ -383,9 +397,9 @@ export default function ActivityScreen() {
             style={linkRow}
           >
             <View style={{ flex: 1 }}>
-              <Text style={[theme.text.body, { color: theme.color.accentText }]}>{`Relire ${STORE}`}</Text>
+              <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('details.activity.sync', { store })}</Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {synced === null ? `Jamais lu depuis ${STORE}.` : `Lu ${ago(synced, new Date())}.`}
+                {synced === null ? t('details.activity.neverSynced', { store }) : syncedLine(t, synced, new Date())}
               </Text>
             </View>
             {busy && <ActivityIndicator color={theme.color.inkSecondary} />}

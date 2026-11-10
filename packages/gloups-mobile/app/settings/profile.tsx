@@ -10,6 +10,8 @@ import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSheetTop } from '@/lib/sheet';
 import { router, usePreventRemove } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { formatNumber } from '@/i18n/format';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 import { useMeStore, type ProfileDraft } from '@/store/me';
@@ -31,31 +33,30 @@ import {
 
 type Draft = ProfileDraft;
 
-const USUAL_MEALS: { type: Draft['skippedMoments'][number]; label: string }[] = [
-  { type: 'breakfast', label: 'Petit-déj' },
-  { type: 'lunch', label: 'Déjeuner' },
-  { type: 'dinner', label: 'Dîner' },
+const USUAL_MEALS: { type: Draft['skippedMoments'][number]; label: 'account.profile.breakfast' | 'common.mealType.lunch' | 'common.mealType.dinner' }[] = [
+  { type: 'breakfast', label: 'account.profile.breakfast' },
+  { type: 'lunch', label: 'common.mealType.lunch' },
+  { type: 'dinner', label: 'common.mealType.dinner' },
 ];
 
 const RATES = [0.25, 0.5, 0.75] as const;
-
-const FAILED = "L'enregistrement n'a pas abouti. Vérifie tes valeurs et réessaie.";
 
 /** What a toggle adds or removes slides in; the blocks below follow instead of jumping. */
 const settle = LinearTransition.duration(220).reduceMotion(ReduceMotion.System);
 const appear = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 const vanish = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
 
-const GOALS: { value: Draft['goal']; label: string; rate: number }[] = [
-  { value: 'lose', label: 'Perdre', rate: 0.5 },
-  { value: 'maintain', label: 'Maintenir', rate: 0 },
-  { value: 'gain', label: 'Prendre', rate: 0.25 },
+const GOALS: { value: Draft['goal']; rate: number }[] = [
+  { value: 'lose', rate: 0.5 },
+  { value: 'maintain', rate: 0 },
+  { value: 'gain', rate: 0.25 },
 ];
 
-const kg = (value: number) => String(value).replace('.', ',');
+const kg = (value: number) => formatNumber(value);
 
 export default function ProfileSettingsScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const sheetTop = useSheetTop();
   const { profile, load, saveProfile } = useMeStore();
@@ -114,9 +115,9 @@ export default function ProfileSettingsScreen() {
       repeat();
       return;
     }
-    Alert.alert('Abandonner tes modifications\u202f?', "Ce que tu as changé ne sera pas enregistré.", [
-      { text: 'Continuer', style: 'cancel' },
-      { text: 'Abandonner', style: 'destructive', onPress: () => { setDiscarded(true); repeat(); } },
+    Alert.alert(t('account.profile.discard.title'), t('account.profile.discard.body'), [
+      { text: t('common.continue'), style: 'cancel' },
+      { text: t('account.profile.discard.confirm'), style: 'destructive', onPress: () => { setDiscarded(true); repeat(); } },
     ]);
   });
 
@@ -130,7 +131,7 @@ export default function ProfileSettingsScreen() {
 
     if (result === null) {
       setFailed(true);
-      AccessibilityInfo.announceForAccessibility(FAILED);
+      AccessibilityInfo.announceForAccessibility(t('account.profile.failed'));
       return;
     }
 
@@ -242,13 +243,15 @@ export default function ProfileSettingsScreen() {
 
     return {
       value: String(rate),
-      label: date === null ? `${kg(rate)}\u00a0kg par semaine` : `Le ${date}`,
+      label: date === null ? t('account.profile.rates.perWeek', { rate: kg(rate) }) : t('account.profile.rates.byDate', { date }),
       // One shape whatever the figures, so a row keeps its height while they change.
       detail: losing
-        ? `${formatKcal(daily)} calories de moins par jour${maintenance === 0 ? '' : `, ${Math.round(part * 100)}\u00a0% de ta dépense`}`
-        : `${formatKcal(daily)} calories de plus par jour`,
-      aside: date === null ? undefined : `${kg(rate)}\u00a0kg par semaine`,
-      tag: part > MAX_SAFE_DEFICIT_RATIO ? 'Trop rapide' : undefined,
+        ? maintenance === 0
+          ? t('account.profile.rates.less', { kcal: formatKcal(daily) })
+          : t('account.profile.rates.lessShare', { kcal: formatKcal(daily), percent: Math.round(part * 100) })
+        : t('account.profile.rates.more', { kcal: formatKcal(daily) }),
+      aside: date === null ? undefined : t('account.profile.rates.perWeek', { rate: kg(rate) }),
+      tag: part > MAX_SAFE_DEFICIT_RATIO ? t('account.profile.rates.tooFast') : undefined,
       date,
     };
   });
@@ -263,32 +266,32 @@ export default function ProfileSettingsScreen() {
   const fix = minor
     ? null
     : expectingLoss || underFloor
-      ? { label: 'Choisir de maintenir', apply: () => pickGoal('maintain') }
+      ? { label: t('account.profile.fix.maintain'), apply: () => pickGoal('maintain') }
       : aimsUnderFloor
-        ? { label: `Viser ${floor}\u00a0kg`, apply: () => setDraft({ ...draft, targetWeightKg: floor }) }
+        ? { label: t('account.profile.fix.aim', { kg: floor }), apply: () => setDraft({ ...draft, targetWeightKg: floor }) }
         : noTarget
-          ? { label: `Viser ${suggested}\u00a0kg`, apply: () => setDraft({ ...draft, targetWeightKg: suggested }) }
+          ? { label: t('account.profile.fix.aim', { kg: suggested }), apply: () => setDraft({ ...draft, targetWeightKg: suggested }) }
           : null;
 
   const footer = [theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }];
   const warning = [theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.accentText }];
-  const sexLabel = draft.sex === 'female' ? 'Femme' : 'Homme';
+  const sexLabel = t(`account.sex.${draft.sex}`);
   const eaten = USUAL_MEALS.filter((meal) => !draft.skippedMoments.includes(meal.type));
   const toggle = (section: 'body' | 'activity' | 'meals') => setOpen(open === section ? null : section);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.color.background }}>
       <View style={{ paddingTop: sheetTop, paddingHorizontal: theme.space.sm, minHeight: sheetTop + 44, flexDirection: 'row', alignItems: 'center' }}>
-        <Tap onPress={() => router.back()} accessibilityLabel="Annuler" style={{ minWidth: 100, minHeight: 44, paddingHorizontal: theme.space.sm, justifyContent: 'center' }}>
-          <Text style={[theme.text.body, { color: theme.color.accentText }]}>Annuler</Text>
+        <Tap onPress={() => router.back()} accessibilityLabel={t('common.cancel')} style={{ minWidth: 100, minHeight: 44, paddingHorizontal: theme.space.sm, justifyContent: 'center' }}>
+          <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.cancel')}</Text>
         </Tap>
         <Text accessibilityRole="header" numberOfLines={1} style={[theme.text.bodyStrong, { flex: 1, textAlign: 'center', color: theme.color.ink }]}>
-          Ton profil
+          {t('account.profile.title')}
         </Text>
         <Tap
           disabled={saving || unsafe}
           onPress={() => void save()}
-          accessibilityLabel="Enregistrer"
+          accessibilityLabel={t('common.save')}
           accessibilityState={{ disabled: saving || unsafe, busy: saving }}
           dim={!saving}
           style={{ minWidth: 100, minHeight: 44, paddingHorizontal: theme.space.sm, alignItems: 'flex-end', justifyContent: 'center' }}
@@ -296,7 +299,7 @@ export default function ProfileSettingsScreen() {
           {saving ? (
             <ActivityIndicator color={theme.color.accent} />
           ) : (
-            <Text style={[theme.text.bodyStrong, { fontWeight: '700', color: theme.color.accentText }]}>Enregistrer</Text>
+            <Text style={[theme.text.bodyStrong, { fontWeight: '700', color: theme.color.accentText }]}>{t('common.save')}</Text>
           )}
         </Tap>
       </View>
@@ -308,12 +311,13 @@ export default function ProfileSettingsScreen() {
       >
         {shown !== null && <Budget value={shown} maintenance={maintenance} adjust={adjust} goal={draft.goal} dim={unsafe} />}
 
-        <Section label="Ton but">
-          <Segmented options={GOALS} value={draft.goal} onChange={(goal) => pickGoal(goal as Draft['goal'])} />
+        <Section label={t('account.profile.goal')}>
+          <Segmented
+            options={GOALS.map((option) => ({ value: option.value, label: t(`account.profile.goals.${option.value}`) }))} value={draft.goal} onChange={(goal) => pickGoal(goal as Draft['goal'])} />
           {expectingLoss && (
             <Animated.View entering={appear} exiting={vanish} layout={settle}>
               <Text style={warning}>
-                Pendant une grossesse ou un allaitement, Gloups ne calcule pas de déficit. Choisis de maintenir.
+                {t('account.profile.expecting')}
               </Text>
             </Animated.View>
           )}
@@ -321,18 +325,18 @@ export default function ProfileSettingsScreen() {
           <Animated.View layout={settle} style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg, gap: theme.space.sm }}>
             {draft.goal === 'maintain' ? (
               <View>
-                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Rester autour de</Text>
+                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('account.profile.stayAround')}</Text>
                 <Text style={[theme.text.figure, { color: theme.color.ink }]}>{`${formatKg(draft.weightKg)}\u00a0kg`}</Text>
               </View>
             ) : (
               <>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.space.md }}>
                   <View style={{ flexShrink: 1 }}>
-                    <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Ta pesée</Text>
+                    <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('account.profile.weighIn')}</Text>
                     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { color: theme.color.ink }]}>{`${formatKg(draft.weightKg)}\u00a0kg`}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Poids visé</Text>
+                    <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('account.targetWeight')}</Text>
                     {/* Drawn as a field, always there: the one figure on this screen meant to be typed first. */}
                     <View
                       style={{
@@ -350,7 +354,7 @@ export default function ProfileSettingsScreen() {
                         value={draft.targetWeightKg}
                         onChange={(targetWeightKg) => setDraft({ ...draft, targetWeightKg })}
                         placeholder={formatTargetKg(suggested)}
-                        accessibilityLabel="Poids visé, en kilos"
+                        accessibilityLabel={t('account.profile.targetWeightKilos')}
                         style={[theme.text.figure, { flex: 1, minHeight: 44, padding: 0, textAlign: 'right', color: aimsUnderFloor ? theme.color.accentText : theme.color.ink }]}
                       />
                       <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>kg</Text>
@@ -370,16 +374,16 @@ export default function ProfileSettingsScreen() {
                 </Svg>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.space.md }}>
                   <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                    {trendArrival === null ? 'À ce rythme' : 'À ton rythme actuel'}
+                    {trendArrival === null ? t('account.profile.atThisPace') : t('account.profile.atYourPace')}
                   </Text>
                   <Text style={[theme.text.meta, { color: theme.color.ink }]}>
                     {draft.targetWeightKg === null
-                      ? 'Choisis un poids visé'
+                      ? t('account.profile.pickTarget')
                       : trendArrival !== null
                         ? `${trendArrival.charAt(0).toUpperCase()}${trendArrival.slice(1)}`
                         : arrival === null
-                          ? 'Pas de date à ce rythme'
-                          : `Le ${arrival}`}
+                          ? t('account.profile.noDate')
+                          : t('account.profile.rates.byDate', { date: arrival })}
                   </Text>
                 </View>
               </>
@@ -389,8 +393,8 @@ export default function ProfileSettingsScreen() {
             // Always there, as a fact or as a warning, so crossing the floor while typing moves nothing.
             <Animated.Text layout={settle} style={[footer, { minHeight: 36 }, (underFloor || aimsUnderFloor) && { color: theme.color.accentText }]}>
               {underFloor || aimsUnderFloor
-                ? `Sous ${floor}\u00a0kg, tu passerais sous le seuil de santé de ta taille.`
-                : `Seuil de santé pour ta taille\u00a0: ${floor}\u00a0kg.`}
+                ? t('account.profile.floorWarning', { floor })
+                : t('account.profile.floorFact', { floor })}
             </Animated.Text>
           )}
           {fix !== null && (
@@ -401,7 +405,7 @@ export default function ProfileSettingsScreen() {
         </Section>
 
         {draft.goal !== 'maintain' && (
-          <Section label={arrival === null ? 'Ton rythme' : 'Si tu gardes ce rythme'}>
+          <Section label={arrival === null ? t('account.profile.pace') : t('account.profile.keepPace')}>
             <View accessibilityRole="radiogroup" style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
               {rates.map((option, index) => {
                 const active = option.value === String(draft.rateKgPerWeek);
@@ -453,7 +457,7 @@ export default function ProfileSettingsScreen() {
             </View>
             {losing && (
               <Text style={[footer, tooFast && { color: theme.color.accentText }]}>
-                {`Maximum tenable\u00a0: ${kg(safeRate)}\u00a0kg par semaine. Au-delà, le poids revient vite.`}
+                {t('account.profile.maxPace', { rate: kg(safeRate) })}
               </Text>
             )}
           </Section>
@@ -463,9 +467,14 @@ export default function ProfileSettingsScreen() {
           <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
             <Disclosure
               first
-              label="Toi"
+              label={t('account.profile.you')}
               value={`${sexLabel}, ${draft.heightCm}\u00a0cm, ${formatKg(draft.weightKg)}\u00a0kg`}
-              accessibilityValue={`${sexLabel}, ${formatKg(draft.weightKg)} kilos, ${draft.heightCm} centimètres, ${draft.sex === 'female' ? 'née' : 'né'} en ${draft.birthYear}`}
+              accessibilityValue={t(`account.profile.bodyA11y.${draft.sex}`, {
+                sex: sexLabel,
+                kg: formatKg(draft.weightKg),
+                cm: draft.heightCm,
+                year: draft.birthYear,
+              })}
               open={open === 'body'}
               onPress={() => toggle('body')}
             />
@@ -474,19 +483,19 @@ export default function ProfileSettingsScreen() {
                 <View style={{ paddingHorizontal: theme.space.lg, paddingBottom: theme.space.md, gap: theme.space.md }}>
                   <Segmented
                     options={[
-                      { value: 'male', label: 'Homme' },
-                      { value: 'female', label: 'Femme' },
+                      { value: 'male', label: t('account.sex.male') },
+                      { value: 'female', label: t('account.sex.female') },
                     ]}
                     value={draft.sex}
                     onChange={(sex) => setDraft({ ...draft, sex: sex as Draft['sex'], expecting: false })}
                   />
                   {draft.sex === 'female' && (
                     <Animated.View entering={appear} exiting={vanish} layout={settle} style={{ gap: 6 }}>
-                      <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>Grossesse ou allaitement</Text>
+                      <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('account.profile.pregnancy')}</Text>
                       <Segmented
                         options={[
-                          { value: 'no', label: 'Non' },
-                          { value: 'yes', label: 'Oui' },
+                          { value: 'no', label: t('account.profile.no') },
+                          { value: 'yes', label: t('account.profile.yes') },
                         ]}
                         value={draft.expecting ? 'yes' : 'no'}
                         onChange={(value) =>
@@ -501,21 +510,21 @@ export default function ProfileSettingsScreen() {
                   )}
                 </View>
                 <Measure
-                  label={draft.sex === 'female' ? 'Née en' : 'Né en'}
+                  label={t(`account.profile.bornIn.${draft.sex}`)}
                   value={draft.birthYear}
                   onChange={(birthYear) => setDraft({ ...draft, birthYear })}
                 />
-                <Measure label="Taille" suffix="cm" value={draft.heightCm} onChange={(heightCm) => setDraft({ ...draft, heightCm })} />
-                <Measure label="Poids" suffix="kg" value={draft.weightKg} onChange={(weightKg) => setDraft({ ...draft, weightKg })} />
+                <Measure label={t('account.measure.height')} suffix="cm" value={draft.heightCm} onChange={(heightCm) => setDraft({ ...draft, heightCm })} />
+                <Measure label={t('account.measure.weight')} suffix="kg" value={draft.weightKg} onChange={(weightKg) => setDraft({ ...draft, weightKg })} />
                 <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, paddingTop: theme.space.xs, paddingBottom: theme.space.sm, color: theme.color.inkSecondary }]}>
-                  Ton poids suit ta balance dans Santé.
+                  {t('account.profile.weightFollows')}
                 </Text>
               </Animated.View>
             )}
 
             <Disclosure
-              label="Ton activité"
-              value={usual === null ? 'Journée ordinaire' : `${formatKcal(usual)}\u00a0cal par jour`}
+              label={t('account.profile.activity')}
+              value={usual === null ? t('account.profile.typicalDay') : t('account.profile.perDay', { kcal: formatKcal(usual) })}
               open={open === 'activity'}
               onPress={() => toggle('activity')}
             />
@@ -523,22 +532,22 @@ export default function ProfileSettingsScreen() {
               <Animated.View entering={appear} exiting={vanish} layout={settle} style={{ paddingHorizontal: theme.space.lg, paddingBottom: theme.space.lg, gap: theme.space.md }}>
                 {usual !== null ? (
                   <Text style={[theme.text.caption, { color: theme.color.positiveText }]}>
-                    Lu dans Santé sur 14 jours. Rien à régler.
+                    {t('account.profile.readFromHealth')}
                   </Text>
                 ) : (
                   <>
                     <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                      Sans montre, Gloups part d&apos;une journée ordinaire.
+                      {t('account.profile.noWatch')}
                     </Text>
-                    <Button label="Relier Santé" variant="secondary" size="compact" onPress={() => router.push('/settings/health')} style={{ alignSelf: 'flex-start' }} />
+                    <Button label={t('account.profile.linkHealth')} variant="secondary" size="compact" onPress={() => router.push('/settings/health')} style={{ alignSelf: 'flex-start' }} />
                   </>
                 )}
               </Animated.View>
             )}
 
             <Disclosure
-              label="Tes repas"
-              value={eaten.map((meal) => meal.label).join(', ')}
+              label={t('account.profile.meals')}
+              value={eaten.map((meal) => t(meal.label)).join(', ')}
               open={open === 'meals'}
               onPress={() => toggle('meals')}
             />
@@ -574,14 +583,14 @@ export default function ProfileSettingsScreen() {
                           borderTopColor: theme.color.line,
                         }}
                       >
-                        <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{meal.label}</Text>
+                        <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{t(meal.label)}</Text>
                         {on && <Icon name="check" size={17} weight="bold" color={theme.color.accent} />}
                       </View>
                     </Tap>
                   );
                 })}
                 <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, paddingVertical: theme.space.md, color: theme.color.inkSecondary }]}>
-                  Décoche un repas que tu sautes d&apos;habitude.
+                  {t('account.profile.uncheckMeal')}
                 </Text>
               </Animated.View>
             )}
@@ -589,7 +598,7 @@ export default function ProfileSettingsScreen() {
           {minor && (
             <Animated.View entering={appear} exiting={vanish} layout={settle}>
               <Text style={warning}>
-                Gloups calcule pour les adultes, à partir de 18 ans.
+                {t('account.profile.minor')}
               </Text>
             </Animated.View>
           )}
@@ -597,7 +606,7 @@ export default function ProfileSettingsScreen() {
 
         {failed && (
           <Animated.View entering={appear} exiting={vanish} layout={settle}>
-            <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.danger }]}>{FAILED}</Text>
+            <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.danger }]}>{t('account.profile.failed')}</Text>
           </Animated.View>
         )}
       </ScrollView>
@@ -620,6 +629,7 @@ function Budget({
   dim: boolean;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const previous = useRef(value);
   const [delta, setDelta] = useState(0);
 
@@ -638,7 +648,7 @@ function Budget({
   return (
     <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, paddingHorizontal: theme.space.lg, paddingVertical: theme.space.md, gap: 6, opacity: dim ? 0.5 : 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.space.sm }}>
-        <Text style={[theme.text.caption, { flex: 1, color: theme.color.inkSecondary }]}>Ton objectif du jour</Text>
+        <Text style={[theme.text.caption, { flex: 1, color: theme.color.inkSecondary }]}>{t('account.dailyGoal')}</Text>
         {/* Its room is kept while empty, so the figure beside it never shifts. */}
         <Text numberOfLines={1} style={[theme.text.meta, { width: 76, textAlign: 'right', color: theme.color.inkSecondary }]}>
           {delta === 0 ? '' : `${delta > 0 ? '+' : ''}${formatKcal(delta)}\u00a0cal`}
@@ -652,11 +662,13 @@ function Budget({
       )}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.space.sm }}>
         <Text numberOfLines={1} style={[theme.text.caption, { flexShrink: 1, color: theme.color.inkSecondary }]}>
-          {goal === 'maintain' ? 'Autant que ce que ton corps dépense' : `Ta dépense ${formatKcal(maintenance)}\u00a0cal`}
+          {goal === 'maintain'
+            ? t('account.profile.budget.maintain')
+            : t('account.profile.budget.burn', { kcal: formatKcal(maintenance) })}
         </Text>
         {goal !== 'maintain' && (
           <Text numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-            {`${goal === 'lose' ? 'moins' : 'plus'} ${formatKcal(gap)}\u00a0cal${adjust === 0 ? '' : ', ajustement compris'}`}
+            {`${t(goal === 'lose' ? 'account.profile.budget.less' : 'account.profile.budget.more', { kcal: formatKcal(gap) })}${adjust === 0 ? '' : t('account.profile.budget.adjusted')}`}
           </Text>
         )}
       </View>
@@ -778,6 +790,7 @@ function Measure({
   suffix?: string;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   return (
     <View style={{ paddingLeft: theme.space.lg }}>
       <View
@@ -795,7 +808,7 @@ function Measure({
         <NumberField
           value={value}
           onChange={onChange}
-          accessibilityLabel={suffix === undefined ? label : `${label}, en ${suffix}`}
+          accessibilityLabel={suffix === undefined ? label : t('account.profile.inUnit', { label, unit: suffix })}
           style={[theme.text.body, { minWidth: 60, minHeight: 44, padding: 0, textAlign: 'right', color: theme.color.ink }]}
         />
         {suffix !== undefined && <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{suffix}</Text>}

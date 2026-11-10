@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Gloups utilise l'appareil photo pour estimer tes repas.",
+    "NSPhotoLibraryUsageDescription": "Gloups ouvre ta photothèque pour la photo de repas que tu choisis, et rien d'autre.",
+    "NSHealthShareUsageDescription": "Gloups lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
+    "NSHealthUpdateUsageDescription": "Gloups écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit."
+  }
+}

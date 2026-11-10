@@ -1,42 +1,39 @@
 import { Tap } from '@/components/Tap';
 import { memo, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import Svg, { Line, Path } from 'react-native-svg';
 import { RECAP_MIN_DAYS, type MealType, type Progress, type WeekRecap } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
 import { formatKg, formatShortDay } from '@/lib/progress-format';
 
-const LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+/** Monday first, as the week is drawn. */
+const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 const BARS_HEIGHT = 72;
 
-const STRENGTH: Record<NonNullable<WeekRecap['strength']>, string> = {
-  protein_best: 'ta meilleure semaine en protéines du mois.',
-  all_logged: '7 jours notés sur 7.',
-  on_target: 'une moyenne dans ton objectif du jour.',
-  better_trend: "ton poids moyen va mieux que la semaine d'avant.",
-};
+const STRENGTH = {
+  protein_best: 'proteinBest',
+  all_logged: 'allLogged',
+  on_target: 'onTarget',
+  better_trend: 'betterTrend',
+} as const satisfies Record<NonNullable<WeekRecap['strength']>, string>;
 
-const MOMENT: Record<MealType, string> = {
-  breakfast: 'le petit-déjeuner',
-  lunch: 'le déjeuner',
-  dinner: 'le dîner',
-  snack: 'la collation',
-};
-
-function suggestion(recap: WeekRecap): string | null {
+function suggestion(recap: WeekRecap, t: TFunction): string | null {
   switch (recap.suggestion) {
     case 'hunger_snack':
-      return 'une collation, les soirs de faim tombent les jours sans.';
+      return t('home.progress.week.suggestion.hungerSnack');
     case 'hunger_protein':
-      return 'plus de protéines dans la journée, les soirs de faim tombent les jours où elles manquent.';
+      return t('home.progress.week.suggestion.hungerProtein');
     case 'hunger':
-      return 'un déjeuner plus copieux, pour arriver au soir sans faim.';
+      return t('home.progress.week.suggestion.hunger');
     case 'gaps':
-      return "même approximatif, un repas noté vaut mieux qu'un trou.";
-    case 'over_budget':
-      return `${MOMENT[recap.suggestionMoment ?? 'dinner']} pèse le plus, c'est là qu'une portion plus petite compte.`;
+      return t('home.progress.week.suggestion.gaps');
+    case 'over_budget': {
+      const moment: MealType = recap.suggestionMoment ?? 'dinner';
+      return t('home.progress.week.suggestion.overBudget', { moment: t(`home.progress.week.moment.${moment}`) });
+    }
     default:
       return null;
   }
@@ -48,6 +45,7 @@ function suggestion(recap: WeekRecap): string | null {
  */
 export const Week = memo(function Week({ progress }: { progress: Progress }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const { week, recap } = progress;
   const today = progress.month[progress.month.length - 1].date;
   const monday = week.days[0].date === today;
@@ -67,8 +65,11 @@ export const Week = memo(function Week({ progress }: { progress: Progress }) {
   const spoken = past
     .map((day, index) =>
       day.logged
-        ? `${DAY_NAMES[index]} ${formatKcal(day.consumedKcal)} calories${day.consumedKcal > day.budgetKcal ? ", au-dessus de l'objectif du jour" : ''}`
-        : `${DAY_NAMES[index]} rien de noté`,
+        ? t(day.consumedKcal > day.budgetKcal ? 'home.progress.week.spokenOver' : 'home.progress.week.spokenDay', {
+            day: t(`home.dates.weekdays.${WEEK[index]}`),
+            kcal: formatKcal(day.consumedKcal),
+          })
+        : t('home.progress.week.spokenEmpty', { day: t(`home.dates.weekdays.${WEEK[index]}`) }),
     )
     .join(', ');
 
@@ -76,21 +77,21 @@ export const Week = memo(function Week({ progress }: { progress: Progress }) {
     <View style={{ paddingHorizontal: theme.space.lg, paddingTop: theme.space.xs, paddingBottom: theme.space.lg, gap: theme.space.md }}>
       {week.averageKcal > 0 && (
         <Text style={[theme.text.body, { fontSize: 15, lineHeight: 21, color: theme.color.inkSecondary }]}>
-          En moyenne{' '}
+          {t('home.progress.week.averageBefore')}{' '}
           <Text style={{ ...theme.font.bodyHeavy, color: theme.color.ink }}>{`${formatKcal(week.averageKcal)}\u00a0cal`}</Text>
-          {` par jour, objectif ${formatKcal(week.budgetKcal)}\u00a0cal. ${logged} ${logged > 1 ? 'jours notés' : 'jour noté'} sur ${past.length}.`}
+          {t('home.progress.week.averageAfter', { budget: formatKcal(week.budgetKcal), count: logged, total: past.length })}
         </Text>
       )}
 
       {empty ? (
         <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.label, { ...theme.font.body, color: theme.color.inkSecondary }]}>
-          Ta semaine se dessine dès ton premier repas.
+          {t('home.progress.week.empty')}
         </Text>
       ) : (
         <View
           accessible
           accessibilityRole="image"
-          accessibilityLabel={`Calories de la semaine, objectif du jour ${formatKcal(week.budgetKcal)} calories\u00a0: ${spoken}`}
+          accessibilityLabel={t('home.progress.week.chartLabel', { budget: formatKcal(week.budgetKcal), days: spoken })}
           style={{ gap: 6 }}
         >
           <View style={{ height: BARS_HEIGHT }}>
@@ -138,7 +139,7 @@ export const Week = memo(function Week({ progress }: { progress: Progress }) {
                   textDecorationLine: day.date === today ? 'underline' : 'none',
                 }}
               >
-                {LETTERS[index]}
+                {t(`home.progress.week.letters.${WEEK[index]}`)}
               </Text>
             ))}
           </View>
@@ -154,10 +155,10 @@ export const Week = memo(function Week({ progress }: { progress: Progress }) {
           </View>
           <View style={{ flex: 1, gap: 1 }}>
             <Text style={{ ...theme.font.bodyHeavy, fontSize: 15, color: theme.color.positiveText }}>
-              {`+ ${formatKcal(earned)}\u00a0cal gagnées en bougeant`}
+              {t('home.progress.week.earned', { kcal: formatKcal(earned) })}
             </Text>
             <Text style={{ ...theme.font.bodyBold, fontSize: 14, color: theme.color.positiveText }}>
-              {`${moved.length} jour${moved.length > 1 ? 's' : ''} au-dessus de ton habitude`}
+              {t('home.progress.week.movedDays', { count: moved.length })}
             </Text>
           </View>
         </View>
@@ -165,7 +166,7 @@ export const Week = memo(function Week({ progress }: { progress: Progress }) {
 
       {recap !== null && (
         <Tap onPress={() => setShowRecap(true)} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-          <Text style={[theme.text.label, { color: theme.color.accentText }]}>Résumé de la semaine</Text>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('home.progress.week.recapLink')}</Text>
         </Tap>
       )}
     </View>
@@ -174,12 +175,13 @@ export const Week = memo(function Week({ progress }: { progress: Progress }) {
 
 function Recap({ recap, onBack }: { recap: WeekRecap; onBack: (() => void) | null }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const thin = recap.completeDays < RECAP_MIN_DAYS;
-  const tip = suggestion(recap);
+  const tip = suggestion(recap, t);
   const previous = recap.previous.filter((value): value is number => value !== null);
   const line = (label: string, text: string) => (
     <Text style={{ ...theme.text.body, color: theme.color.ink }}>
-      <Text style={{ ...theme.font.bodyHeavy }}>{`${label}\u00a0: `}</Text>
+      <Text style={{ ...theme.font.bodyHeavy }}>{t('home.progress.week.recap.labelled', { label })}</Text>
       {text}
     </Text>
   );
@@ -188,42 +190,43 @@ function Recap({ recap, onBack }: { recap: WeekRecap; onBack: (() => void) | nul
     <View style={{ paddingHorizontal: theme.space.lg, paddingTop: theme.space.xs, paddingBottom: theme.space.lg, gap: theme.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
         <Text style={{ ...theme.text.label, color: theme.color.inkSecondary }}>
-          {`Ta semaine du ${formatShortDay(recap.weekOf)}`}
+          {t('home.progress.week.recap.weekOf', { date: formatShortDay(recap.weekOf) })}
         </Text>
         <Text style={{ ...theme.text.label, color: theme.color.inkTertiary }}>
-          {`${recap.loggedDays} jour${recap.loggedDays > 1 ? 's' : ''} sur 7`}
+          {t('home.progress.week.recap.loggedOf', { count: recap.loggedDays })}
         </Text>
       </View>
 
       {thin ? (
         <Text style={{ ...theme.text.body, color: theme.color.inkOnSurface }}>
-          Trop peu de jours notés pour un résumé.
+          {t('home.progress.week.recap.thin')}
         </Text>
       ) : (
         <>
           {recap.trendDeltaKg !== null && (
             <Text style={{ ...theme.font.displayHeavy, fontSize: 24, lineHeight: 30, color: theme.color.ink }}>
-              {`${formatKg(recap.trendDeltaKg, true)}\u00a0kg sur ton poids moyen`}
+              {t('home.progress.week.recap.delta', { kg: formatKg(recap.trendDeltaKg, true) })}
             </Text>
           )}
           <Text style={{ ...theme.text.body, color: theme.color.inkOnSurface }}>
-            {`En moyenne ${formatKcal(recap.averageKcal)}\u00a0cal par jour, objectif ${formatKcal(recap.budgetKcal)}\u00a0cal.${
-              recap.hungryEvenings === 0 ? '' : ` ${recap.hungryEvenings} soir${recap.hungryEvenings > 1 ? 's' : ''} de faim.`
+            {`${t('home.progress.week.recap.average', { kcal: formatKcal(recap.averageKcal), budget: formatKcal(recap.budgetKcal) })}${
+              recap.hungryEvenings === 0 ? '' : ` ${t('home.progress.week.recap.hungry', { count: recap.hungryEvenings })}`
             }`}
           </Text>
-          {recap.strength !== null && line('Le point fort', STRENGTH[recap.strength])}
-          {tip !== null && line('À essayer', tip)}
+          {recap.strength !== null &&
+            line(t('home.progress.week.recap.strengthLabel'), t(`home.progress.week.strength.${STRENGTH[recap.strength]}`))}
+          {tip !== null && line(t('home.progress.week.recap.tryLabel'), tip)}
         </>
       )}
 
       {previous.length > 0 && (
         <Text style={{ ...theme.text.body, fontSize: 15, lineHeight: 20, color: theme.color.inkTertiary }}>
-          {`Semaines d'avant\u00a0: ${previous.map((value) => `${formatKg(value, true)}\u00a0kg`).join(' · ')}`}
+          {t('home.progress.week.recap.previous', { values: previous.map((value) => `${formatKg(value, true)}\u00a0kg`).join(' · ') })}
         </Text>
       )}
       {onBack !== null && (
         <Tap onPress={onBack} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-          <Text style={[theme.text.label, { color: theme.color.accentText }]}>Semaine en cours</Text>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('home.progress.week.recap.current')}</Text>
         </Tap>
       )}
     </View>

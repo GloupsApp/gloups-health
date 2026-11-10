@@ -2,6 +2,7 @@ import { Tap } from '@/components/Tap';
 import { Text, View } from 'react-native';
 import type { Meal, MealType } from '@gloups/contracts';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { formatKcal } from '@/lib/format';
 import { MACROS } from '@/lib/macros';
@@ -29,6 +30,7 @@ export function MealHeadline({
   onTime?: (eatenAt: Date) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
 
   return (
     <View style={{ gap: theme.space.md }}>
@@ -43,7 +45,7 @@ export function MealHeadline({
                 params: { id: meal.id, photos: meal.photos.map((photo) => photo.id).join(',') },
               })
             }
-            accessibilityLabel={meal.photos.length > 1 ? `Voir les ${meal.photos.length} photos` : 'Voir la photo en grand'}
+            accessibilityLabel={meal.photos.length > 1 ? t('home.headline.photos', { n: meal.photos.length }) : t('home.headline.photo')}
           >
             {/* Several photos keep the square: three of them and a count, rather than a strip pushing the title off the line. */}
             {meal.photos.length > 1 ? (
@@ -76,12 +78,12 @@ export function MealHeadline({
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figureLarge, { flexShrink: 1, color: theme.color.ink }]}>{formatKcal(meal.totalKcal)}</Text>
           {/* A barcode meal has declared values, so it claims no estimate. */}
           <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-            {meal.kcalLow === meal.kcalHigh ? 'cal' : 'cal environ'}
+            {meal.kcalLow === meal.kcalHigh ? 'cal' : t('home.headline.approx')}
           </Text>
         </View>
         <View
           accessible
-          accessibilityLabel={LINE.map((macro) => `${macro.label} ${Math.round(meal[`${macro.key}G`])} grammes`).join(', ')}
+          accessibilityLabel={LINE.map((macro) => t('home.headline.macro', { label: macro.label, grams: Math.round(meal[`${macro.key}G`]) })).join(', ')}
           style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2 }}
         >
           {LINE.map((macro) => (

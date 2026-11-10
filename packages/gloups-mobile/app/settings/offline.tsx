@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { dateFormat, formatNumber } from '@/i18n/format';
 import { useTheme } from '@/theme/useTheme';
 import {
   applyDelta,
@@ -18,10 +20,11 @@ import {
 
 const MEGABYTE = 1024 * 1024;
 
-const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+const DAY_MONTH = { day: 'numeric', month: 'long' } as const;
 
 export default function OfflineSettingsScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<OfflineState | null>(null);
   const [manifest, setManifest] = useState<OfflineManifest | null>(null);
@@ -60,10 +63,10 @@ export default function OfflineSettingsScreen() {
   };
 
   const forget = () => {
-    Alert.alert('Supprimer le catalogue\u202f?', 'Il faudra le retélécharger pour scanner hors ligne.', [
-      { text: 'Annuler', style: 'cancel' },
+    Alert.alert(t('account.offline.removeTitle'), t('account.offline.removeBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Supprimer',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => void removeCatalog().then(refresh),
       },
@@ -81,11 +84,10 @@ export default function OfflineSettingsScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.xs, paddingBottom: insets.bottom + 24, gap: theme.space.xl }}>
         <View style={{ gap: theme.space.xs, paddingHorizontal: theme.space.xs }}>
           <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-            Scanner sans réseau
+            {t('account.offline.title')}
           </Text>
           <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-            Le catalogue français tient sur ton téléphone. Une fois posé, un code-barres est lu
-            instantanément, même au fond d&apos;un magasin sans réseau.
+            {t('account.offline.intro')}
           </Text>
         </View>
 
@@ -96,24 +98,30 @@ export default function OfflineSettingsScreen() {
                 <Icon name="barcode" size={18} color={theme.color.inkOnSurface} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>Catalogue France</Text>
+                <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('account.offline.catalog')}</Text>
                 <Text accessibilityLiveRegion="polite" style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
                   {busy
                     ? progress === null
-                      ? 'Téléchargement en cours'
-                      : `Téléchargement ${Math.round(progress * 100)}\u00a0%`
+                      ? t('account.offline.downloading')
+                      : t('account.offline.downloadingPercent', { percent: Math.round(progress * 100) })
                     : installed
-                      ? `${state.products.toLocaleString('fr-FR')} produits, posé le ${DAY_MONTH.format(new Date(state.version ?? ''))}`
+                      ? t('account.offline.installed', {
+                          products: formatNumber(state.products),
+                          date: dateFormat(DAY_MONTH).format(new Date(state.version ?? '')),
+                        })
                       : manifest === null
-                        ? 'Indisponible pour le moment'
-                        : `${manifest.products.toLocaleString('fr-FR')} produits, ${Math.round(manifest.bytes / MEGABYTE)} Mo`}
+                        ? t('account.offline.unavailable')
+                        : t('account.offline.available', {
+                            products: formatNumber(manifest.products),
+                            megabytes: Math.round(manifest.bytes / MEGABYTE),
+                          })}
                 </Text>
               </View>
               <Switch
                 value={installed || busy}
                 disabled={busy || manifest === null}
                 onValueChange={(next) => (next ? void download() : forget())}
-                accessibilityLabel="Catalogue France sur le téléphone"
+                accessibilityLabel={t('account.offline.switchLabel')}
                 trackColor={{ true: theme.color.primaryFill, false: theme.color.line }}
               />
             </View>
@@ -138,7 +146,7 @@ export default function OfflineSettingsScreen() {
                   style={{ minHeight: 48, paddingRight: theme.space.lg, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.line }}
                 >
                   <Text style={[theme.text.body, { color: theme.color.accentText }]}>
-                    {`Mettre à jour · ${DAY_MONTH.format(new Date(manifest.version))}`}
+                    {t('account.offline.update', { date: dateFormat(DAY_MONTH).format(new Date(manifest.version)) })}
                   </Text>
                 </Tap>
               </View>
@@ -147,11 +155,11 @@ export default function OfflineSettingsScreen() {
 
           {failed && (
             <Text accessibilityLiveRegion="polite" style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.danger }]}>
-              Le téléchargement n&apos;a pas abouti. Rien n&apos;a été gardé à moitié.
+              {t('account.offline.failed')}
             </Text>
           )}
           <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-            À télécharger en wifi. Hors ligne, tu as les valeurs et la note.
+            {t('account.offline.wifi')}
           </Text>
         </View>
       </ScrollView>

@@ -1,3 +1,5 @@
+// First, so every screen and store below starts in the right language.
+import '@/i18n';
 import { useEffect } from 'react';
 import { useFonts, Baloo2_700Bold, Baloo2_800ExtraBold } from '@expo-google-fonts/baloo-2';
 import { router, Stack, type Href } from 'expo-router';

@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { DaySummary, ShoppingItem } from '@gloups/contracts';
+import { t } from '@/i18n';
 
 const SETTING_KEY = 'gloups.reminders';
 
@@ -21,7 +22,7 @@ const JOURNAL_ID = 'gloups.reminder.journal';
 
 /** Every scheduling runs after the one before: launch reads the day several times at once. */
 let chain: Promise<unknown> = Promise.resolve();
-/** What is scheduled now, so an unchanged day schedules nothing. */
+/** What is scheduled now, words included, so an unchanged day schedules nothing and a new language reschedules. */
 let scheduled: string | null = null;
 
 export async function remindersOn(): Promise<boolean> {
@@ -64,8 +65,11 @@ function ingredientsLine(items: ShoppingItem[], date: string): string | null {
     .filter((item) => !item.checked && item.plannedDate === date)
     .map((item) => item.name.toLowerCase());
   if (missing.length === 0) return null;
-  if (missing.length === 1) return `Il te manque ${missing[0]}, si tu passes quelque part.`;
-  return `Il te manque ${missing.slice(0, -1).join(', ')} et ${missing[missing.length - 1]}, si tu passes quelque part.`;
+  if (missing.length === 1) return t('planning.reminders.shopping.missingOne', { item: missing[0] });
+  return t('planning.reminders.shopping.missingMany', {
+    items: missing.slice(0, -1).join(', '),
+    last: missing[missing.length - 1],
+  });
 }
 
 /**
@@ -86,8 +90,14 @@ async function schedule(summary: DaySummary, shopping: ShoppingItem[], date: str
   const missing = dinner === null ? null : ingredientsLine(shopping, date);
   const plan = {
     shopping:
-      dinner !== null && missing !== null ? { title: `${dinner.title} ce soir`, body: missing, data: { href: '/courses' } } : null,
-    journal: summary.meals.length === 0,
+      dinner !== null && missing !== null
+        ? { title: t('planning.reminders.shopping.title', { dish: dinner.title }), body: missing, data: { href: '/courses' } }
+        : null,
+    // The words are in the plan, so a language change makes it differ and reschedules.
+    journal:
+      summary.meals.length === 0
+        ? { title: t('planning.reminders.journal.title'), body: t('planning.reminders.journal.body'), data: { href: '/camera' } }
+        : null,
   };
   const key = JSON.stringify(plan);
   if (key === scheduled) return;
@@ -108,14 +118,10 @@ async function schedule(summary: DaySummary, shopping: ShoppingItem[], date: str
     await Notifications.cancelScheduledNotificationAsync(SHOPPING_ID);
   }
 
-  if (plan.journal) {
+  if (plan.journal !== null) {
     await Notifications.scheduleNotificationAsync({
       identifier: JOURNAL_ID,
-      content: {
-        title: 'Ta journée est vide',
-        body: 'Une photo suffit, même tard\u00a0: Gloups compte pour toi.',
-        data: { href: '/camera' },
-      },
+      content: plan.journal,
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         hour: JOURNAL_HOUR,

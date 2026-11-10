@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { DEFAULT_KITCHEN, type Kitchen } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
+import { t } from '@/i18n';
 
 export interface Quota {
   used: number;
@@ -192,6 +193,6 @@ export const useMeStore = create<MeStore>((set, get) => ({
 
 export function quotaLabel(quota: Pick<Quota, 'remaining'> | null): string | null {
   if (!quota || quota.remaining === null) return null;
-  if (quota.remaining === 0) return "Plus d'analyse aujourd'hui, retour demain matin";
-  return `${quota.remaining} ${quota.remaining === 1 ? 'analyse restante' : 'analyses restantes'} aujourd'hui`;
+  if (quota.remaining === 0) return t('home.quota.noneLeft');
+  return quota.remaining === 1 ? t('home.quota.leftOne', { n: quota.remaining }) : t('home.quota.leftMany', { n: quota.remaining });
 }

@@ -4,6 +4,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
 import type { ProductScore } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import type { Product } from '@/store/product';
 import { fetchAlternatives, type Alternative } from '@/api/catalog';
@@ -25,6 +26,7 @@ export const ScoreRing = memo(function ScoreRing({
   fontSize: number;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const centre = size / 2;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -32,7 +34,11 @@ export const ScoreRing = memo(function ScoreRing({
   return (
     <View
       accessible
-      accessibilityLabel={score === null ? 'Pas de note' : `Note ${score.value} sur 100, ${bandLabel(score.band)}`}
+      accessibilityLabel={
+        score === null
+          ? t('logging.productVerdict.noScore')
+          : t('logging.productVerdict.scoreLabel', { value: score.value, band: bandLabel(score.band) })
+      }
       style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
     >
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
@@ -60,6 +66,7 @@ export const ScoreRing = memo(function ScoreRing({
 
 function FindingRow({ row, last }: { row: Row; last: boolean }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const ink =
     row.tone === 'bad' ? theme.color.danger : row.tone === 'watch' ? theme.color.accentText : theme.color.positiveText;
   const dot =
@@ -70,7 +77,7 @@ function FindingRow({ row, last }: { row: Row; last: boolean }) {
       disabled={row.nutrient === null}
       dim={false}
       onPress={() => router.push({ pathname: '/nutrient/[key]', params: { key: row.nutrient ?? '' } })}
-      accessibilityLabel={row.nutrient === null ? undefined : `${row.title}, en savoir plus`}
+      accessibilityLabel={row.nutrient === null ? undefined : t('logging.productVerdict.learnMore', { title: row.title })}
       style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingLeft: theme.space.lg }}
     >
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} />
@@ -119,6 +126,7 @@ function Group({ rows, title }: { rows: Row[]; title: string }) {
 
 function Alternatives({ barcode }: { barcode: string }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [better, setBetter] = useState<Alternative[] | null>(null);
 
   useEffect(() => {
@@ -137,15 +145,15 @@ function Alternatives({ barcode }: { barcode: string }) {
   return (
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: theme.space.lg }}>
-        <Eyebrow>À la place</Eyebrow>
-        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>même rayon</Text>
+        <Eyebrow>{t('logging.productVerdict.instead')}</Eyebrow>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('logging.productVerdict.sameAisle')}</Text>
       </View>
       <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' }}>
         {better.map((candidate, index) => (
           <Tap
             key={candidate.barcode}
             onPress={() => router.replace({ pathname: '/product', params: { barcode: candidate.barcode } })}
-            accessibilityLabel={`Voir ${candidate.name}`}
+            accessibilityLabel={t('logging.productVerdict.view', { name: candidate.name })}
             style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingLeft: theme.space.lg }}
           >
             {candidate.imageUrl === null ? (
@@ -169,7 +177,7 @@ function Alternatives({ barcode }: { barcode: string }) {
               <View style={{ flex: 1, gap: 1 }}>
                 <Text style={[theme.text.body, { color: theme.color.ink }]}>{candidate.name}</Text>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                  {`${candidate.brand ?? 'Sans marque'} · ${Math.round(candidate.kcalPer100)}\u00a0cal / 100\u00a0g`}
+                  {`${candidate.brand ?? t('logging.productVerdict.noBrand')} · ${Math.round(candidate.kcalPer100)}\u00a0cal / 100\u00a0g`}
                 </Text>
               </View>
               <View style={{ minWidth: 30, borderRadius: theme.radius.pill, paddingHorizontal: 8, paddingVertical: 3, alignItems: 'center', backgroundColor: candidate.nutriscoreGrade <= 'b' ? theme.color.positive : theme.color.accent }}>
@@ -192,6 +200,7 @@ function Alternatives({ barcode }: { barcode: string }) {
  */
 export function ProductVerdict({ product }: { product: Product }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const rows = productRows(product);
   const against = rows.filter((row) => row.tone !== 'good');
   const inFavour = rows.filter((row) => row.tone === 'good');
@@ -200,9 +209,9 @@ export function ProductVerdict({ product }: { product: Product }) {
     <View style={{ gap: 22 }}>
       {product.score === null ? (
         <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', padding: theme.space.lg, gap: 4 }}>
-          <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>Pas de note pour ce produit</Text>
+          <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('logging.productVerdict.noScoreTitle')}</Text>
           <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-            Open Food Facts n&apos;a pas son Nutri-Score. Ce qui suit reste juste.
+            {t('logging.productVerdict.noScoreBody')}
           </Text>
         </View>
       ) : (
@@ -214,25 +223,28 @@ export function ProductVerdict({ product }: { product: Product }) {
                 {bandLabel(product.score.band)}
               </Text>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {`${against.length} point${against.length > 1 ? 's' : ''} négatif${against.length > 1 ? 's' : ''}, ${inFavour.length} positif${inFavour.length > 1 ? 's' : ''}`}
+                {t('logging.productVerdict.summary', {
+                  negative: t('logging.productVerdict.negative', { count: against.length }),
+                  positive: t('logging.productVerdict.positive', { count: inFavour.length }),
+                })}
               </Text>
             </View>
           </View>
 
           {product.score.cappedBy != null && (
             <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-              {`Note limitée à 49\u00a0: contient ${product.score.cappedBy.toUpperCase()}, un additif déconseillé par l'EFSA.`}
+              {t('logging.productVerdict.capped', { additive: product.score.cappedBy.toUpperCase() })}
             </Text>
           )}
         </View>
       )}
 
-      <Group rows={against} title="Négatifs" />
-      <Group rows={inFavour} title="Positifs" />
+      <Group rows={against} title={t('logging.productVerdict.negatives')} />
+      <Group rows={inFavour} title={t('logging.productVerdict.positives')} />
 
       {product.ingredients !== null && (
         <View style={{ gap: 6 }}>
-          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Ingrédients</Eyebrow>
+          <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('logging.productVerdict.ingredients')}</Eyebrow>
           <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', padding: theme.space.lg }}>
             <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{product.ingredients}</Text>
           </View>

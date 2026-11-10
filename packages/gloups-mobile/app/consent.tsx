@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { forgetEverything } from '@/api/forget';
 import { Button } from '@/components/Button';
 import { PRIVACY_URL } from '@/lib/links';
@@ -9,16 +10,12 @@ import { CONSENT_VERSION, recordHealthConsent } from '@/privacy/consent';
 import { useMeStore } from '@/store/me';
 import { useTheme } from '@/theme/useTheme';
 
-const POINTS = [
-  'Elles sont stockées sur un serveur privé en France.',
-  "Tes photos de repas et tes messages au coach, avec le contexte utile (repas, poids, objectif, allergies), passent par un fournisseur d'IA, parfois hors de l'Union européenne.",
-  'Elles ne sont jamais vendues, ni utilisées pour la publicité.',
-  'Tu peux retirer ton accord à tout moment en effaçant tes données dans Réglages.',
-];
+const POINTS = ['storage', 'ai', 'neverSold', 'withdraw'] as const;
 
 /** Comes before any health data is saved: GDPR asks for explicit consent to it. */
 export default function ConsentScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const hasProfile = useMeStore((state) => state.profile !== null);
   const [saving, setSaving] = useState(false);
@@ -31,7 +28,7 @@ export default function ConsentScreen() {
       router.replace(hasProfile ? '/(tabs)' : '/onboarding');
     } catch {
       setSaving(false);
-      Alert.alert('Ton accord n’a pas été enregistré', 'Réessaie dans un instant.');
+      Alert.alert(t('account.consent.saveFailed.title'), t('account.consent.saveFailed.body'));
     }
   };
 
@@ -40,14 +37,14 @@ export default function ConsentScreen() {
       router.replace('/welcome');
       return;
     }
-    Alert.alert('Gloups ne peut pas fonctionner sans ton accord', 'Tu peux effacer toutes tes données maintenant.', [
-      { text: 'Annuler', style: 'cancel' },
+    Alert.alert(t('account.consent.refuse.title'), t('account.consent.refuse.body'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Tout effacer',
+        text: t('account.consent.refuse.erase'),
         style: 'destructive',
         onPress: () =>
           void forgetEverything().catch(() =>
-            Alert.alert('Effacement impossible', "L'effacement s'est arrêté en route. Réessaie dans un instant."),
+            Alert.alert(t('account.consent.eraseFailed.title'), t('account.consent.eraseFailed.body')),
           ),
       },
     ]);
@@ -65,29 +62,28 @@ export default function ConsentScreen() {
         }}
       >
         <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-          Tes données de santé
+          {t('account.consent.title')}
         </Text>
         <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-          Pour fonctionner, Gloups traite des données de santé: ton poids, ta taille, tes repas, et ce que tu autorises
-          dans Santé. Il lui faut ton accord.
+          {t('account.consent.intro')}
         </Text>
         <View style={{ gap: theme.space.sm }}>
           {POINTS.map((point) => (
             <Text key={point} style={[theme.text.body, { color: theme.color.ink }]}>
-              {`•  ${point}`}
+              {`•  ${t(`account.consent.points.${point}`)}`}
             </Text>
           ))}
         </View>
       </ScrollView>
 
       <View style={{ gap: theme.space.xs, paddingHorizontal: 20, paddingBottom: insets.bottom + theme.space.md }}>
-        <Button label="J'accepte" loading={saving} haptic onPress={() => void accept()} />
+        <Button label={t('account.consent.accept')} loading={saving} haptic onPress={() => void accept()} />
         <Button
-          label="Lire la politique de confidentialité"
+          label={t('account.consent.privacy')}
           variant="ghost"
           onPress={() => void Linking.openURL(PRIVACY_URL)}
         />
-        <Button label="Refuser" variant="ghost" onPress={refuse} />
+        <Button label={t('account.consent.decline')} variant="ghost" onPress={refuse} />
       </View>
     </View>
   );

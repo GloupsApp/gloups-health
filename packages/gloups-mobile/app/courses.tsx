@@ -5,6 +5,7 @@ import type { TextInputInstance } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { AISLES, aisleFor, type Aisle, type ShoppingItem } from '@gloups/contracts';
 import { mergeLines, type ShoppingLine } from '@/lib/shopping-merge';
 import { useMeStore } from '@/store/me';
@@ -18,20 +19,6 @@ import { useTheme } from '@/theme/useTheme';
 import { useShoppingStore } from '@/store/shopping';
 import { todayKey } from '@/store/day';
 
-const AISLE_LABEL: Record<Aisle, string> = {
-  produce: 'Fruits et légumes',
-  bakery: 'Boulangerie',
-  meat: 'Boucherie, volaille',
-  deli: 'Charcuterie, traiteur',
-  fish: 'Poissonnerie',
-  dairy: 'Crèmerie, œufs',
-  grocery: 'Épicerie salée',
-  sweet: 'Épicerie sucrée',
-  frozen: 'Surgelés',
-  drinks: 'Boissons',
-  household: 'Maison',
-  other: 'Le reste',
-};
 
 const Row = memo(function Row({
   item,
@@ -45,7 +32,11 @@ const Row = memo(function Row({
   first: boolean;
 }) {
   const theme = useTheme();
-  const detail = [item.usedFor === null ? null : `pour ${item.usedFor}`, item.alternative === null ? null : `sinon\u00a0: ${item.alternative}`]
+  const { t } = useTranslation();
+  const detail = [
+    item.usedFor === null ? null : t('planning.shopping.usedFor', { dishes: item.usedFor }),
+    item.alternative === null ? null : t('planning.shopping.alternative', { alternative: item.alternative }),
+  ]
     .filter((part) => part !== null)
     .join(' · ');
 
@@ -55,9 +46,9 @@ const Row = memo(function Row({
       onLongPress={() => onHold(item)}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: item.checked }}
-      accessibilityLabel={item.tonight && !item.checked ? `${item.name}, pour ce soir` : item.name}
-      accessibilityHint="Garde le doigt dessus pour la retirer ou la ranger au placard"
-      accessibilityActions={[{ name: 'longpress', label: 'Retirer ou ranger au placard' }]}
+      accessibilityLabel={item.tonight && !item.checked ? t('planning.courses.row.tonightA11y', { name: item.name }) : item.name}
+      accessibilityHint={t('planning.courses.row.hint')}
+      accessibilityActions={[{ name: 'longpress', label: t('planning.courses.row.action') }]}
       onAccessibilityAction={() => onHold(item)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingLeft: theme.space.lg }}
     >
@@ -104,7 +95,7 @@ const Row = memo(function Row({
             </Text>
           )}
         </View>
-        {item.tonight && !item.checked && <Text style={[theme.text.meta, { color: theme.color.accentText }]}>ce soir</Text>}
+        {item.tonight && !item.checked && <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{t('planning.courses.row.tonight')}</Text>}
       </View>
     </Tap>
   );
@@ -113,6 +104,7 @@ const Row = memo(function Row({
 /** Keeps its own letters, so typing redraws this bar and not the list. */
 const AddField = memo(function AddField({ onAdd, shop }: { onAdd: (name: string) => void; shop: boolean }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState('');
@@ -148,31 +140,31 @@ const AddField = memo(function AddField({ onAdd, shop }: { onAdd: (name: string)
       ]}
     >
       <View style={{ flex: 1, minHeight: 44, borderRadius: theme.radius.pill, flexDirection: 'row', alignItems: 'center', paddingRight: theme.space.lg, backgroundColor: theme.color.card }}>
-        <Tap onPress={submit} accessibilityLabel="Ajouter à la liste" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Tap onPress={submit} accessibilityLabel={t('planning.courses.add.a11y')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="plus" size={18} weight="bold" color={theme.color.accentText} />
         </Tap>
         <TextInput
           ref={input}
           value={text}
           onChangeText={setText}
-          placeholder="Ajouter un article"
+          placeholder={t('planning.courses.add.placeholder')}
           placeholderTextColor={theme.color.inkSecondary}
           returnKeyType="done"
           submitBehavior="submit"
           onSubmitEditing={submit}
-          accessibilityLabel="Article à ajouter"
+          accessibilityLabel={t('planning.courses.add.fieldA11y')}
           // No line height: on iOS it pushes a single-line field's text off its centre.
           style={{ ...theme.font.body, fontSize: 17, flex: 1, minHeight: 44, paddingVertical: 0, color: theme.color.ink }}
         />
       </View>
       {shop && (
         <Button
-          label="Magasin"
+          label={t('planning.courses.add.shop')}
           icon="barcode"
           variant="secondary"
           onPress={() => router.push({ pathname: '/scanner', params: { mode: 'shop' } })}
-          accessibilityLabel="Mode magasin"
-          accessibilityHint="Scanne un produit en rayon pour voir sa note et le cocher sur ta liste"
+          accessibilityLabel={t('planning.courses.add.shopA11y')}
+          accessibilityHint={t('planning.courses.add.shopHint')}
           style={{ minHeight: 44 }}
         />
       )}
@@ -186,6 +178,7 @@ const AddField = memo(function AddField({ onAdd, shop }: { onAdd: (name: string)
  */
 export default function CoursesScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const items = useShoppingStore((state) => state.items);
 
   useEffect(() => {
@@ -223,17 +216,17 @@ export default function CoursesScreen() {
     Alert.alert(line.name, undefined, [
       {
         // Kept at home for good: off the list now, and never put back on.
-        text: 'Toujours au placard',
+        text: t('planning.courses.hold.pantry'),
         onPress: () => {
           const { kitchen, saveKitchen } = useMeStore.getState();
           void saveKitchen({ pantry: [...kitchen.pantry, line.name.toLowerCase()] });
           for (const id of line.ids) void remove(id);
         },
       },
-      { text: 'Retirer de la liste', style: 'destructive', onPress: () => line.ids.forEach((id) => void remove(id)) },
-      { text: 'Annuler', style: 'cancel' },
+      { text: t('planning.courses.hold.remove'), style: 'destructive', onPress: () => line.ids.forEach((id) => void remove(id)) },
+      { text: t('common.cancel'), style: 'cancel' },
     ]);
-  }, []);
+  }, [t]);
   const onAdd = useCallback((name: string) => void useShoppingStore.getState().add(name, null), []);
   const left = items.filter((item) => !item.checked).length;
 
@@ -243,20 +236,21 @@ export default function CoursesScreen() {
         const open = lines.filter((line) => !line.checked);
         return open.length === 0
           ? null
-          : `${AISLE_LABEL[aisle]}\n${open.map((line) => `- ${line.name}${line.quantity === null ? '' : ` (${line.quantity})`}`).join('\n')}`;
+          : `${t(`planning.courses.aisles.${aisle}`)}\n${open.map((line) => `- ${line.name}${line.quantity === null ? '' : ` (${line.quantity})`}`).join('\n')}`;
       })
       .filter((block) => block !== null)
       .join('\n\n');
-    void Share.share({ title: 'Mes courses', message: `Mes courses\n\n${text}` });
+    const title = t('planning.courses.share.title');
+    void Share.share({ title, message: `${title}\n\n${text}` });
   };
 
   const askClear = () => {
     Alert.alert(
-      'Vider la liste\u202f?',
-      'Les lignes cochées et les autres. Rien ne peut être récupéré.',
+      t('planning.courses.clear.title'),
+      t('planning.courses.clear.message'),
       [
-        { text: 'Annuler', style: 'cancel' },
-        { text: 'Vider', style: 'destructive', onPress: () => void useShoppingStore.getState().clear(false) },
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('planning.courses.clear.confirm'), style: 'destructive', onPress: () => void useShoppingStore.getState().clear(false) },
       ],
     );
   };
@@ -273,19 +267,19 @@ export default function CoursesScreen() {
             items.length > 0 && (
               <View style={{ flexDirection: 'row', gap: theme.space.sm }}>
                 {left > 0 && (
-                  <Tap onPress={share} accessibilityLabel="Partager la liste">
+                  <Tap onPress={share} accessibilityLabel={t('planning.courses.share.a11y')}>
                     <Glass interactive style={pill}>
                       <Icon name="share" size={16} color={theme.color.ink} />
                       <Text maxFontSizeMultiplier={1.3} style={[theme.text.label, { color: theme.color.ink }]}>
-                        Partager
+                        {t('planning.courses.share.label')}
                       </Text>
                     </Glass>
                   </Tap>
                 )}
-                <Tap onPress={askClear} accessibilityLabel="Vider la liste">
+                <Tap onPress={askClear} accessibilityLabel={t('planning.courses.clear.a11y')}>
                   <Glass interactive style={pill}>
                     <Text maxFontSizeMultiplier={1.3} style={[theme.text.label, { color: theme.color.ink }]}>
-                      Vider
+                      {t('planning.courses.clear.label')}
                     </Text>
                   </Glass>
                 </Tap>
@@ -300,16 +294,18 @@ export default function CoursesScreen() {
         >
           <View style={{ gap: theme.space.xxs }}>
             <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-              Tes courses
+              {t('planning.courses.title')}
             </Text>
             <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-              {items.length === 0 ? 'Rien pour le moment' : `${left} ${left === 1 ? 'article à prendre' : 'articles à prendre'} sur ${items.length}`}
+              {items.length === 0
+                ? t('planning.courses.nothing')
+                : t(left === 1 ? 'planning.courses.leftOne' : 'planning.courses.leftOther', { left, total: items.length })}
             </Text>
           </View>
 
           {aisles.map(({ aisle, items: lines }) => (
             <View key={aisle} style={{ gap: 6 }}>
-              <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{AISLE_LABEL[aisle]}</Eyebrow>
+              <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t(`planning.courses.aisles.${aisle}`)}</Eyebrow>
               <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' }}>
                 {lines.map((item, index) => (
                   <Row key={item.key} item={item} first={index === 0} onCheck={onCheck} onHold={onHold} />
@@ -322,7 +318,7 @@ export default function CoursesScreen() {
             <View style={{ alignItems: 'center', gap: theme.space.sm, paddingHorizontal: theme.space.xl }}>
               <GloupMark size={64} enter />
               <Text style={[theme.text.body, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-                Les ingrédients de tes repas prévus arrivent ici.
+                {t('planning.courses.empty')}
               </Text>
             </View>
           )}
@@ -330,12 +326,12 @@ export default function CoursesScreen() {
           <View style={{ gap: theme.space.sm }}>
             {items.length > 0 && (
               <>
-                <Text style={footnote}>Garde le doigt sur une ligne pour la retirer.</Text>
+                <Text style={footnote}>{t('planning.courses.holdTip')}</Text>
               </>
             )}
             {pantry.length > 0 && (
-              <Tap onPress={() => router.push('/settings/kitchen')} accessibilityLabel="Ton placard" style={{ minHeight: 44, justifyContent: 'center' }}>
-                <Text style={footnote}>{`Toujours au placard, jamais ajouté\u00a0: ${pantry.join(', ')}.`}</Text>
+              <Tap onPress={() => router.push('/settings/kitchen')} accessibilityLabel={t('planning.courses.pantryA11y')} style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={footnote}>{t('planning.courses.pantry', { items: pantry.join(', ') })}</Text>
               </Tap>
             )}
           </View>

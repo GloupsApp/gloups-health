@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Tap } from '@/components/Tap';
 import { Icon } from '@/components/Icon';
 import { Glass } from '@/components/Glass';
@@ -23,6 +24,7 @@ export function SheetHeader({
   done?: boolean;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const sheetTop = useSheetTop();
 
   return (
@@ -39,7 +41,7 @@ export function SheetHeader({
       {done ? (
         <View />
       ) : (
-        <Tap onPress={onClose} accessibilityLabel="Fermer">
+        <Tap onPress={onClose} accessibilityLabel={t('common.close')}>
           <Glass interactive fallback={theme.color.surface} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="close" size={17} weight="bold" color={theme.color.ink} />
           </Glass>

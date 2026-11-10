@@ -20,6 +20,8 @@ directory.
   `project.json`. Declare build dependencies and cache outputs there. Keep
   tests uncached.
 - Use public workspace exports.
+- Put mobile copy in `packages/gloups-mobile/src/i18n/locales`, in English and
+  French. English is the default language.
 - For Effect changes in the API, consult the
   [Effect source and examples](packages/gloups-server/README.md#find-effect-source-and-examples)
   for the version pinned by Gloups.

@@ -7,6 +7,7 @@ import { memo, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import Svg, { Path } from 'react-native-svg';
 import type { Allergy, Appliance } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
@@ -14,9 +15,9 @@ import { useMeStore } from '@/store/me';
 import { ALLERGIES, APPLIANCES, COOKING_LEVELS, DIETS } from '@/lib/kitchen';
 
 const NOVELTY = [
-  { novelty: false, label: 'Les classiques', detail: 'Des plats que tu connais, en plus léger' },
-  { novelty: true, label: 'Un peu de nouveauté', detail: "De temps en temps, une cuisine d'ailleurs" },
-];
+  { novelty: false, key: 'classics' },
+  { novelty: true, key: 'new' },
+] as const;
 
 const ApplianceRow = memo(function ApplianceRow({
   appliance,
@@ -57,6 +58,7 @@ const ApplianceRow = memo(function ApplianceRow({
 /** Keeps its own letters and saves once the field is left, not on every key. */
 const Dislikes = memo(function Dislikes({ saved, onSave }: { saved: string; onSave: (text: string) => void }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [text, setText] = useState(saved);
 
   useEffect(() => setText(saved), [saved]);
@@ -69,8 +71,8 @@ const Dislikes = memo(function Dislikes({ saved, onSave }: { saved: string; onSa
         if (text.trim() !== saved) onSave(text.trim());
       }}
       maxLength={200}
-      accessibilityLabel="Ce que tu n'aimes pas"
-      placeholder="Coriandre, champignons, abats..."
+      accessibilityLabel={t('account.kitchen.dislikes')}
+      placeholder={t('account.kitchen.dislikesPlaceholder')}
       placeholderTextColor={theme.color.inkTertiary}
       style={[
         theme.text.body,
@@ -130,6 +132,7 @@ function Section({ title, footer, children }: { title: string; footer?: string; 
  */
 export default function KitchenScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const kitchen = useMeStore((state) => state.kitchen);
   const saveKitchen = useMeStore((state) => state.saveKitchen);
@@ -181,17 +184,19 @@ export default function KitchenScreen() {
       >
         <View style={{ gap: theme.space.xs, paddingHorizontal: theme.space.xs }}>
           <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-            Ta cuisine
+            {t('account.kitchen.title')}
           </Text>
           <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-            Les idées, le batch cooking et le coach respectent tout ce qui est ici.
+            {t('account.kitchen.intro')}
           </Text>
         </View>
 
-        <Section title="À table" footer="Les quantités sont pour tout le monde, les calories restent les tiennes.">
+        <Section title={t('account.kitchen.table.title')} footer={t('account.kitchen.table.footer')}>
           <View style={[group, { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: theme.space.lg, paddingRight: theme.space.sm }]}>
             <Text accessibilityLiveRegion="polite" style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>
-              {`${kitchen.household} ${kitchen.household > 1 ? 'personnes' : 'personne'}`}
+              {kitchen.household > 1
+                ? t('account.kitchen.householdOther', { count: kitchen.household })
+                : t('account.kitchen.householdOne', { count: kitchen.household })}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.color.surface, borderRadius: theme.radius.pill }}>
               {([-1, 1] as const).map((delta) => (
@@ -199,7 +204,7 @@ export default function KitchenScreen() {
                   key={delta}
                   disabled={kitchen.household + delta < 1 || kitchen.household + delta > 8}
                   onPress={() => void saveKitchen({ household: kitchen.household + delta })}
-                  accessibilityLabel={delta < 0 ? 'Moins' : 'Plus'}
+                  accessibilityLabel={delta < 0 ? t('account.kitchen.fewer') : t('account.kitchen.more')}
                   hitSlop={4}
                   style={{
                     width: 48,
@@ -217,7 +222,7 @@ export default function KitchenScreen() {
           </View>
         </Section>
 
-        <Section title="Le temps que tu veux y passer" footer="Chaque recette s'y tient&nbsp;: sa durée, ses étapes, sa difficulté.">
+        <Section title={t('account.kitchen.time.title')} footer={t('account.kitchen.time.footer')}>
           <View accessibilityRole="radiogroup" style={group}>
             {COOKING_LEVELS.map((level, index) =>
               checkRow(level.key, level.label, level.detail, kitchen.cookingLevel === level.key, index === 0, () => void saveKitchen({ cookingLevel: level.key })),
@@ -225,15 +230,22 @@ export default function KitchenScreen() {
           </View>
         </Section>
 
-        <Section title="Tes plats">
+        <Section title={t('account.kitchen.dishes')}>
           <View accessibilityRole="radiogroup" style={group}>
             {NOVELTY.map((option, index) =>
-              checkRow(option.label, option.label, option.detail, kitchen.novelty === option.novelty, index === 0, () => void saveKitchen({ novelty: option.novelty })),
+              checkRow(
+                option.key,
+                t(`account.kitchen.novelty.${option.key}.label`),
+                t(`account.kitchen.novelty.${option.key}.detail`),
+                kitchen.novelty === option.novelty,
+                index === 0,
+                () => void saveKitchen({ novelty: option.novelty }),
+              ),
             )}
           </View>
         </Section>
 
-        <Section title="Ce que tu manges">
+        <Section title={t('account.kitchen.diet')}>
           <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm }}>
             {DIETS.map((diet) => (
               <Chip key={diet.key} label={diet.label} on={kitchen.diet === diet.key} onPress={() => void saveKitchen({ diet: diet.key })} />
@@ -241,7 +253,7 @@ export default function KitchenScreen() {
           </View>
         </Section>
 
-        <Section title="Allergies et intolérances" footer="Jamais dans une recette, sauce comprise.">
+        <Section title={t('account.kitchen.allergies.title')} footer={t('account.kitchen.allergies.footer')}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm }}>
             {ALLERGIES.map((allergy) => (
               <Chip key={allergy.key} multiple label={allergy.label} on={kitchen.allergies.includes(allergy.key)} onPress={() => toggleAllergy(allergy.key)} />
@@ -249,12 +261,12 @@ export default function KitchenScreen() {
           </View>
         </Section>
 
-        <Section title="Ce que tu n'aimes pas">
+        <Section title={t('account.kitchen.dislikes')}>
           <Dislikes saved={kitchen.dislikes} onSave={saveDislikes} />
         </Section>
 
         {kitchen.pantry.length > 0 && (
-          <Section title="Toujours au placard" footer="Jamais ajouté à la liste de courses. Touche pour le retirer.">
+          <Section title={t('account.kitchen.pantry.title')} footer={t('account.kitchen.pantry.footer')}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm }}>
               {kitchen.pantry.map((entry) => (
                 <Chip
@@ -269,7 +281,7 @@ export default function KitchenScreen() {
           </Section>
         )}
 
-        <Section title="Tes appareils" footer="Les recettes n'utilisent que ceux-là, et en profitent quand ça va plus vite.">
+        <Section title={t('account.kitchen.appliances.title')} footer={t('account.kitchen.appliances.footer')}>
           <View style={group}>
             {APPLIANCES.map((appliance, index) => (
               <ApplianceRow

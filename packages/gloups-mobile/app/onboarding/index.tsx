@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import {
   ADULT_AGE,
@@ -15,6 +16,7 @@ import {
 import { useMeStore, type ProfileDraft } from '@/store/me';
 import { useDayStore, todayKey } from '@/store/day';
 import { formatKcal } from '@/lib/format';
+import { formatNumber } from '@/i18n/format';
 import { getHealthBridge } from '@/health/bridge';
 import { connectHealth, healthConnected } from '@/health/sync';
 import { Button } from '@/components/Button';
@@ -28,16 +30,17 @@ const STEPS = 3;
 
 const RATES = [0.25, 0.5, 0.75] as const;
 
-const HEALTH = Platform.OS === 'android' ? 'Health Connect' : 'Santé';
+const HEALTH = Platform.OS === 'android' ? 'android' : 'ios';
 
-const GOALS: { value: Draft['goal']; label: string; detail: string; rate: number; icon: IconName }[] = [
-  { value: 'lose', label: 'Perdre du poids', detail: 'Environ 0,5\u00a0kg par semaine', rate: 0.5, icon: 'trendDown' },
-  { value: 'maintain', label: 'Maintenir', detail: 'Rester où tu es', rate: 0, icon: 'equal' },
-  { value: 'gain', label: 'Prendre du muscle', detail: 'Surplus léger, protéines relevées', rate: 0.25, icon: 'trendUp' },
+const GOALS: { value: Draft['goal']; rate: number; icon: IconName }[] = [
+  { value: 'lose', rate: 0.5, icon: 'trendDown' },
+  { value: 'maintain', rate: 0, icon: 'equal' },
+  { value: 'gain', rate: 0.25, icon: 'trendUp' },
 ];
 
 export default function OnboardingScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
   const [step, setStep] = useState(0);
@@ -129,14 +132,14 @@ export default function OnboardingScreen() {
   const youngest = new Date().getFullYear() - ADULT_AGE;
   const yearHint =
     draft.birthYear < 1920
-      ? 'Une année à partir de 1920.'
+      ? t('account.onboarding.hints.year')
       : draft.birthYear > youngest
-        ? `Gloups est fait pour les adultes, à partir de ${ADULT_AGE}\u00a0ans.`
+        ? t('account.onboarding.hints.adultsOnly', { age: ADULT_AGE })
         : null;
-  const heightHint = draft.heightCm < 100 || draft.heightCm > 250 ? 'Entre 100 et 250\u00a0cm.' : null;
-  const weightHint = draft.weightKg < 30 || draft.weightKg > 400 ? 'Entre 30 et 400\u00a0kg.' : null;
+  const heightHint = draft.heightCm < 100 || draft.heightCm > 250 ? t('account.onboarding.hints.height') : null;
+  const weightHint = draft.weightKg < 30 || draft.weightKg > 400 ? t('account.onboarding.hints.weight') : null;
   const targetHint =
-    draft.targetWeightKg !== null && (draft.targetWeightKg < 30 || draft.targetWeightKg > 400) ? 'Entre 30 et 400\u00a0kg.' : null;
+    draft.targetWeightKg !== null && (draft.targetWeightKg < 30 || draft.targetWeightKg > 400) ? t('account.onboarding.hints.weight') : null;
   const underFloor = draft.goal === 'lose' && !draft.expecting && (draft.weightKg < floor || (draft.targetWeightKg ?? floor) < floor);
 
   const ready = [
@@ -160,11 +163,11 @@ export default function OnboardingScreen() {
         {/* Nothing sits behind step 0: consent replaced this screen. */}
         <Tap
           onPress={() => (step === 0 ? router.replace('/welcome') : setStep(step - 1))}
-          accessibilityLabel="Retour"
+          accessibilityLabel={t('common.back')}
           style={{ minWidth: 90, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 }}
         >
           <Icon name="back" size={20} weight="bold" color={theme.color.accentText} />
-          <Text style={[theme.text.body, { color: theme.color.accentText }]}>Retour</Text>
+          <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.back')}</Text>
         </Tap>
         <View style={{ width: 84, flexDirection: 'row', gap: 4 }}>
           {Array.from({ length: STEPS }, (_, index) => (
@@ -180,10 +183,10 @@ export default function OnboardingScreen() {
           ))}
         </View>
         <Text
-          accessibilityLabel={`Étape ${step + 1} sur ${STEPS}`}
+          accessibilityLabel={t('account.onboarding.stepLabel', { step: step + 1, total: STEPS })}
           style={[theme.text.caption, { minWidth: 90, paddingRight: theme.space.sm, textAlign: 'right', color: theme.color.inkSecondary }]}
         >
-          {`${step + 1} sur ${STEPS}`}
+          {t('account.onboarding.stepCount', { step: step + 1, total: STEPS })}
         </Text>
       </View>
 
@@ -194,11 +197,11 @@ export default function OnboardingScreen() {
         contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.md, paddingBottom: theme.space.xl, gap: theme.space.xl }}
       >
         {step === 0 && (
-          <Question title={'Qui es-tu\u202f?'} hint="Pour estimer ce que ton corps dépense.">
+          <Question title={t('account.onboarding.who.title')} hint={t('account.onboarding.who.hint')}>
             <Segmented
               options={[
-                { value: 'male', label: 'Homme' },
-                { value: 'female', label: 'Femme' },
+                { value: 'male', label: t('account.sex.male') },
+                { value: 'female', label: t('account.sex.female') },
               ]}
               value={draft.sex}
               onChange={(sex) => setDraft((current) => ({ ...current, sex: sex as Draft['sex'], expecting: false }))}
@@ -206,8 +209,8 @@ export default function OnboardingScreen() {
             {draft.sex === 'female' && (
               <Segmented
                 options={[
-                  { value: 'no', label: 'Pas enceinte' },
-                  { value: 'yes', label: 'Enceinte ou allaitante' },
+                  { value: 'no', label: t('account.onboarding.who.notExpecting') },
+                  { value: 'yes', label: t('account.onboarding.who.expecting') },
                 ]}
                 value={draft.expecting ? 'yes' : 'no'}
                 onChange={(value) =>
@@ -223,7 +226,7 @@ export default function OnboardingScreen() {
             <Group hints={[yearHint]}>
               <Measure
                 first
-                label="Année de naissance"
+                label={t('account.onboarding.who.birthYear')}
                 value={draft.birthYear}
                 onChange={(birthYear) => setDraft((current) => ({ ...current, birthYear: Math.round(birthYear) }))}
                 wrong={yearHint !== null}
@@ -240,33 +243,33 @@ export default function OnboardingScreen() {
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
-                  {`Gloups peut lire ta taille et ton poids dans ${HEALTH}`}
+                  {t('account.onboarding.healthCard.title', { store: t(`account.healthStore.${HEALTH}`) })}
                 </Text>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                  Tu n&apos;auras plus qu&apos;à vérifier.
+                  {t('account.onboarding.healthCard.body')}
                 </Text>
               </View>
             </View>
             <View style={{ flexDirection: 'row', gap: theme.space.sm }}>
-              <Button label="Connecter" size="compact" loading={health === 'asking'} onPress={() => void connect()} />
-              <Button label="Plus tard" size="compact" variant="ghost" disabled={health === 'asking'} onPress={() => setHealth('hidden')} />
+              <Button label={t('account.onboarding.healthCard.connect')} size="compact" loading={health === 'asking'} onPress={() => void connect()} />
+              <Button label={t('common.later')} size="compact" variant="ghost" disabled={health === 'asking'} onPress={() => setHealth('hidden')} />
             </View>
           </View>
         )}
 
         {step === 1 && (
-          <Question title="Ta morphologie" hint="Modifiable dans les réglages.">
+          <Question title={t('account.onboarding.body.title')} hint={t('account.onboarding.body.hint')}>
             <Group hints={[heightHint, weightHint]}>
               <Measure
                 first
-                label="Taille"
+                label={t('account.measure.height')}
                 value={draft.heightCm}
                 onChange={(heightCm) => setDraft((current) => ({ ...current, heightCm: Math.round(heightCm) }))}
                 suffix="cm"
                 wrong={heightHint !== null}
               />
               <Measure
-                label="Poids"
+                label={t('account.measure.weight')}
                 value={draft.weightKg}
                 onChange={(weightKg) => setDraft((current) => ({ ...current, weightKg }))}
                 suffix="kg"
@@ -277,7 +280,7 @@ export default function OnboardingScreen() {
         )}
 
         {step === 2 && (
-          <Question title={'Où tu veux aller\u202f?'} hint="On en déduit ton objectif du jour.">
+          <Question title={t('account.onboarding.goal.title')} hint={t('account.onboarding.goal.hint')}>
             <View accessibilityRole="radiogroup" style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
               {GOALS.map((option, index) => {
                 const selected = draft.goal === option.value;
@@ -314,8 +317,10 @@ export default function OnboardingScreen() {
                       }}
                     >
                       <View style={{ flex: 1, gap: 1 }}>
-                        <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{option.label}</Text>
-                        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{option.detail}</Text>
+                        <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t(`account.onboarding.goals.${option.value}.label`)}</Text>
+                        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+                          {t(`account.onboarding.goals.${option.value}.detail`)}
+                        </Text>
                       </View>
                       {selected && <Icon name="check" size={18} weight="bold" color={theme.color.accent} />}
                     </View>
@@ -325,20 +330,20 @@ export default function OnboardingScreen() {
             </View>
             {draft.expecting && (
               <Text style={warning}>
-                Pendant une grossesse ou un allaitement, Gloups ne calcule pas de déficit.
+                {t('account.onboarding.goal.expecting')}
               </Text>
             )}
 
             {draft.targetWeightKg !== null && (
               <>
                 <View style={{ gap: 6 }}>
-                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Poids visé</Eyebrow>
+                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('account.targetWeight')}</Eyebrow>
                   <Group hints={[targetHint]}>
                     <View style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: theme.space.xs, paddingLeft: theme.space.lg, paddingRight: theme.space.sm }}>
                       <NumberField
                         value={draft.targetWeightKg}
                         onChange={(targetWeightKg) => setDraft((current) => ({ ...current, targetWeightKg }))}
-                        accessibilityLabel="Poids visé en kilos"
+                        accessibilityLabel={t('account.onboarding.goal.targetWeightKilos')}
                         style={[theme.text.body, { minHeight: 44, padding: 0, color: targetHint === null ? theme.color.ink : theme.color.danger }]}
                       />
                       <Text style={[theme.text.body, { flex: 1, color: theme.color.inkSecondary }]}>kg</Text>
@@ -351,7 +356,7 @@ export default function OnboardingScreen() {
                                 current.targetWeightKg === null ? current : { ...current, targetWeightKg: current.targetWeightKg + delta },
                               )
                             }
-                            accessibilityLabel={delta < 0 ? 'Un kilo de moins' : 'Un kilo de plus'}
+                            accessibilityLabel={delta < 0 ? t('account.onboarding.goal.kiloLess') : t('account.onboarding.goal.kiloMore')}
                             style={{
                               width: 48,
                               height: 36,
@@ -370,18 +375,18 @@ export default function OnboardingScreen() {
                   </Group>
                 </View>
                 <View style={{ gap: 6 }}>
-                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>Rythme par semaine</Eyebrow>
+                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('account.onboarding.goal.pace')}</Eyebrow>
                   <Segmented
                     options={RATES.map((rate) => ({
                       value: String(rate),
-                      label: `${String(rate).replace('.', ',')}\u00a0kg`,
+                      label: t('account.onboarding.goal.rate', { rate: formatNumber(rate) }),
                     }))}
                     value={String(draft.rateKgPerWeek)}
                     onChange={(rate) => setDraft((current) => ({ ...current, rateKgPerWeek: Number(rate) }))}
                   />
                   {tooFast && (
                     <Text style={warning}>
-                      {`Trop rapide pour tenir. ${String(tenable).replace('.', ',')}\u00a0kg par semaine tiendrait mieux.`}
+                      {t('account.onboarding.goal.tooFast', { rate: formatNumber(tenable) })}
                     </Text>
                   )}
                 </View>
@@ -389,7 +394,7 @@ export default function OnboardingScreen() {
             )}
             {underFloor && (
               <Text style={warning}>
-                {`Sous ${floor}\u00a0kg, tu passerais sous le seuil de santé. Vise ${floor}\u00a0kg au moins.`}
+                {t('account.onboarding.goal.underFloor', { floor })}
               </Text>
             )}
           </Question>
@@ -399,7 +404,7 @@ export default function OnboardingScreen() {
       <View style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, paddingBottom: insets.bottom + theme.space.sm, gap: theme.space.sm }}>
         {saveFailed && (
           <Text accessibilityLiveRegion="polite" style={[theme.text.caption, { textAlign: 'center', paddingHorizontal: theme.space.lg, color: theme.color.danger }]}>
-            Ton profil n&apos;est pas parti. Vérifie ta connexion et réessaie.
+            {t('account.onboarding.saveFailed')}
           </Text>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md }}>
@@ -407,7 +412,7 @@ export default function OnboardingScreen() {
           {last && (
             <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {budget === null ? 'Ton objectif du jour serait' : 'Ton objectif du jour'}
+                {budget === null ? t('account.onboarding.dailyGoalWouldBe') : t('account.dailyGoal')}
               </Text>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { color: theme.color.ink }]}>
                 {formatKcal(budget ?? preview.baseKcal)}
@@ -416,7 +421,7 @@ export default function OnboardingScreen() {
             </View>
           )}
           <Button
-            label={last ? 'Terminer' : 'Continuer'}
+            label={last ? t('account.onboarding.finish') : t('common.continue')}
             loading={saving}
             disabled={!ready || budget !== null}
             onPress={next}
@@ -528,6 +533,7 @@ function Measure({
   first?: boolean;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   return (
     <View style={{ paddingLeft: theme.space.lg }}>
       <View
@@ -546,7 +552,13 @@ function Measure({
           <NumberField
             value={value}
             onChange={onChange}
-            accessibilityLabel={suffix === undefined ? label : `${label} en ${suffix === 'cm' ? 'centimètres' : 'kilos'}`}
+            accessibilityLabel={
+              suffix === undefined
+                ? label
+                : suffix === 'cm'
+                  ? t('account.onboarding.inCentimeters', { label })
+                  : t('account.onboarding.inKilos', { label })
+            }
             style={[theme.text.body, { minWidth: 44, minHeight: 44, padding: 0, textAlign: 'right', color: wrong ? theme.color.danger : theme.color.ink }]}
           />
           {suffix !== undefined && <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{suffix}</Text>}

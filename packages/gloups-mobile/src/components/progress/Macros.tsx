@@ -1,6 +1,7 @@
 import { AskCoach } from '@/components/AskCoach';
 import { memo, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Svg, { Line } from 'react-native-svg';
 import { Segmented } from './Segmented';
 import type { Progress } from '@gloups/contracts';
@@ -20,6 +21,7 @@ interface Targets {
 /** The macros and the days one by one, under the week they belong to. */
 export const Macros = memo(function Macros({ progress, targets }: { progress: Progress; targets: Targets }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [span, setSpan] = useState<7 | 30>(7);
 
   // Days before the install were never written: they are left out, and so is a span that would show them.
@@ -35,10 +37,10 @@ export const Macros = memo(function Macros({ progress, targets }: { progress: Pr
   if (!since.some((day) => day.logged)) return null;
 
   const lines = [
-    { key: 'proteinG' as const, colour: theme.color.protein, label: 'Protéines', target: targets.proteinTargetG },
-    { key: 'carbG' as const, colour: theme.color.carb, label: 'Glucides', target: targets.carbTargetG },
-    { key: 'fatG' as const, colour: theme.color.fat, label: 'Lipides', target: targets.fatTargetG },
-    { key: 'fiberG' as const, colour: theme.color.fiber, label: 'Fibres', target: targets.fiberTargetG },
+    { key: 'proteinG' as const, colour: theme.color.protein, label: t('home.progress.macros.protein'), target: targets.proteinTargetG },
+    { key: 'carbG' as const, colour: theme.color.carb, label: t('home.progress.macros.carbs'), target: targets.carbTargetG },
+    { key: 'fatG' as const, colour: theme.color.fat, label: t('home.progress.macros.fat'), target: targets.fatTargetG },
+    { key: 'fiberG' as const, colour: theme.color.fiber, label: t('home.progress.macros.fiber'), target: targets.fiberTargetG },
   ];
 
   return (
@@ -57,8 +59,8 @@ export const Macros = memo(function Macros({ progress, targets }: { progress: Pr
         <Segmented
           options={([7, 30] as const).map((window) => ({
             key: window,
-            label: `${Math.min(window, since.length)} jours`,
-            accessibilityLabel: `${Math.min(window, since.length)} jours`,
+            label: t('home.progress.macros.days', { n: Math.min(window, since.length) }),
+            accessibilityLabel: t('home.progress.macros.days', { n: Math.min(window, since.length) }),
           }))}
           value={span}
           onChange={setSpan}
@@ -87,8 +89,8 @@ export const Macros = memo(function Macros({ progress, targets }: { progress: Pr
       {span === 30 && (
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <Text style={{ ...theme.text.label, color: theme.color.inkSecondary }}>Calories, jour par jour</Text>
-            <Text style={{ ...theme.text.label, color: theme.color.inkTertiary }}>{`objectif ${formatKcal(target)}\u00a0cal`}</Text>
+            <Text style={{ ...theme.text.label, color: theme.color.inkSecondary }}>{t('home.progress.macros.daily')}</Text>
+            <Text style={{ ...theme.text.label, color: theme.color.inkTertiary }}>{t('home.progress.macros.goal', { kcal: formatKcal(target) })}</Text>
           </View>
           <View style={{ height: TARGET_HEIGHT + 24, justifyContent: 'flex-end' }}>
             <Svg width="100%" height={2} style={{ position: 'absolute', left: 0, bottom: TARGET_HEIGHT - 1, zIndex: 1 }}>
@@ -111,7 +113,7 @@ export const Macros = memo(function Macros({ progress, targets }: { progress: Pr
         </View>
       )}
 
-      <AskCoach question="Comment évolue mon poids ces dernières semaines, et qu'est-ce que je pourrais ajuster&#8239;?" />
+      <AskCoach question={t('home.progress.macros.ask')} />
     </View>
   );
 });

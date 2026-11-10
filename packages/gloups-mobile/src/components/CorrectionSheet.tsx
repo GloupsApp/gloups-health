@@ -1,11 +1,12 @@
 import { Tap } from '@/components/Tap';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/components/Button';
 
 /** The corrections people actually make, in the order they make them. */
-const SHORTCUTS = ['Plus grosse portion', 'Plus petite', 'Sans la sauce', '2 parts'];
+const SHORTCUTS = ['bigger', 'smaller', 'noSauce', 'twoServings'] as const;
 
 /**
  * The sentence correction, drawn as a sheet over the meal. It stays in the
@@ -14,6 +15,7 @@ const SHORTCUTS = ['Plus grosse portion', 'Plus petite', 'Sans la sauce', '2 par
  */
 export function CorrectionSheet({ onSubmit, onCancel }: { onSubmit: (text: string) => void; onCancel?: () => void }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [text, setText] = useState('');
 
   return (
@@ -32,42 +34,45 @@ export function CorrectionSheet({ onSubmit, onCancel }: { onSubmit: (text: strin
     >
       <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center' }}>
         <Text accessibilityRole="header" style={[theme.text.bodyStrong, { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: theme.color.ink }]}>
-          Corriger
+          {t('logging.correctionSheet.title')}
         </Text>
         {onCancel !== undefined && (
           <Tap onPress={onCancel} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={[theme.text.body, { color: theme.color.accentText }]}>Annuler</Text>
+            <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.cancel')}</Text>
           </Tap>
         )}
       </View>
 
       <Text style={[theme.text.label, { fontWeight: '400', color: theme.color.inkSecondary }]}>
-        Dis ce qui n&apos;est pas juste, comme à un serveur.
+        {t('logging.correctionSheet.intro')}
       </Text>
 
       {/* Two by two: easier to aim at than a row running off the edge. */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm }}>
-        {SHORTCUTS.map((shortcut) => (
-          <Tap
-            key={shortcut}
-            onPress={() => onSubmit(shortcut.toLowerCase())}
-            style={{
-              width: '48%',
-              flexGrow: 1,
-              minHeight: 44,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: theme.color.surface,
-              borderRadius: theme.radius.tile,
-              borderCurve: 'continuous',
-              paddingHorizontal: theme.space.sm,
-            }}
-          >
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.label, { color: theme.color.inkOnSurface }]}>
-              {shortcut}
-            </Text>
-          </Tap>
-        ))}
+        {SHORTCUTS.map((id) => {
+          const shortcut = t(`logging.correctionSheet.shortcuts.${id}`);
+          return (
+            <Tap
+              key={id}
+              onPress={() => onSubmit(shortcut.toLowerCase())}
+              style={{
+                width: '48%',
+                flexGrow: 1,
+                minHeight: 44,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: theme.color.surface,
+                borderRadius: theme.radius.tile,
+                borderCurve: 'continuous',
+                paddingHorizontal: theme.space.sm,
+              }}
+            >
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.label, { color: theme.color.inkOnSurface }]}>
+                {shortcut}
+              </Text>
+            </Tap>
+          );
+        })}
       </View>
 
       <TextInput
@@ -75,9 +80,9 @@ export function CorrectionSheet({ onSubmit, onCancel }: { onSubmit: (text: strin
         onChangeText={setText}
         autoFocus
         multiline
-        placeholder="en fait l'assiette était bien pleine, et il y avait un naan"
+        placeholder={t('logging.correctionSheet.placeholder')}
         placeholderTextColor={theme.color.inkSecondary}
-        accessibilityLabel="Ta correction"
+        accessibilityLabel={t('logging.correctionSheet.inputLabel')}
         style={{
           minHeight: 88,
           backgroundColor: theme.color.surface,
@@ -92,10 +97,10 @@ export function CorrectionSheet({ onSubmit, onCancel }: { onSubmit: (text: strin
         }}
       />
 
-      <Button label="Recalculer" disabled={text.trim().length < 2} onPress={() => onSubmit(text.trim())} />
+      <Button label={t('logging.correctionSheet.submit')} disabled={text.trim().length < 2} onPress={() => onSubmit(text.trim())} />
 
       <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-        Tes corrections affinent les estimations suivantes.
+        {t('logging.correctionSheet.footer')}
       </Text>
     </View>
   );

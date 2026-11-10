@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Image, RefreshControl, StyleSheet, Text, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { useMealSearchStore, groupByDay, type DayGroup } from '@/store/history';
 import { MealCard, ROW_INSET } from '@/components/MealCard';
@@ -23,6 +24,7 @@ const openMeal = (id: string) => router.push({ pathname: '/meal/[id]', params: {
 
 export default function HistoryScreen() {
   const theme = useTheme();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const { status, meals, objectives, nextBefore, loadingMore } = useMealSearchStore(
     useShallow((state) => ({
@@ -51,7 +53,9 @@ export default function HistoryScreen() {
     else useProductSearchStore.getState().reset();
   }, [query]);
 
-  const groups = useMemo(() => groupByDay(meals), [meals]);
+  // The day labels are words: they follow the language too.
+  const language = i18n.language;
+  const groups = useMemo(() => groupByDay(meals), [meals, language]);
 
   // One grouped section per day, its total on the right of the header.
   const renderGroup = useCallback(
@@ -75,8 +79,16 @@ export default function HistoryScreen() {
           ) : (
             <Tap
               onPress={() => router.push({ pathname: '/day/[date]', params: { date: item.date } })}
-              accessibilityLabel={`${item.label}, ${formatKcal(item.totalKcal)} calories${objectives[item.date] === undefined ? '' : ` sur ${formatKcal(objectives[item.date])} calories`}`}
-              accessibilityHint="Ouvre cette journée"
+              accessibilityLabel={
+                objectives[item.date] === undefined
+                  ? t('logging.history.dayLabel', { label: item.label, kcal: formatKcal(item.totalKcal) })
+                  : t('logging.history.dayLabelGoal', {
+                      label: item.label,
+                      kcal: formatKcal(item.totalKcal),
+                      goal: formatKcal(objectives[item.date]),
+                    })
+              }
+              accessibilityHint={t('logging.history.openDay')}
               style={{ minHeight: 44, paddingLeft: theme.space.lg, paddingRight: theme.space.sm, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}
             >
               {heading}
@@ -94,7 +106,7 @@ export default function HistoryScreen() {
         </View>
       );
     },
-    [theme, objectives],
+    [theme, objectives, t],
   );
 
   const productHeader = useMemo(() => {
@@ -103,7 +115,7 @@ export default function HistoryScreen() {
     return (
       <View style={{ marginBottom: theme.space.xl }}>
         <View style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.space.lg }}>
-          <Eyebrow>Produits</Eyebrow>
+          <Eyebrow>{t('logging.products.title')}</Eyebrow>
         </View>
         <View style={{ borderRadius: theme.radius.card, overflow: 'hidden', backgroundColor: theme.color.card }}>
           {products.slice(0, 4).map((product, index) => (
@@ -111,7 +123,7 @@ export default function HistoryScreen() {
               {index > 0 && <View style={{ marginLeft: ROW_INSET, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.line }} />}
               <Tap
                 onPress={() => router.push({ pathname: '/product', params: { barcode: product.barcode } })}
-                accessibilityLabel={`Voir ${product.name}`}
+                accessibilityLabel={t('logging.productVerdict.view', { name: product.name })}
                 style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: theme.space.lg, paddingRight: theme.space.md }}
               >
                 {productImage(product) === null ? (
@@ -128,7 +140,7 @@ export default function HistoryScreen() {
                     {product.name}
                   </Text>
                   <Text numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                    {`${product.brand === null ? '' : `${product.brand} · `}${formatKcal(product.kcalPer100)}\u00a0cal pour 100\u00a0g`}
+                    {`${product.brand === null ? '' : `${product.brand} · `}${t('logging.products.per100', { kcal: formatKcal(product.kcalPer100) })}`}
                   </Text>
                 </View>
                 {product.score !== null && (
@@ -143,27 +155,27 @@ export default function HistoryScreen() {
         </View>
       </View>
     );
-  }, [products, theme]);
+  }, [products, theme, t]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.color.background }}>
       <View style={{ paddingTop: insets.top + theme.space.xs, paddingHorizontal: theme.space.screen }}>
-        <Tap onPress={() => router.back()} accessibilityLabel="Retour" style={{ alignSelf: 'flex-start' }}>
+        <Tap onPress={() => router.back()} accessibilityLabel={t('common.back')} style={{ alignSelf: 'flex-start' }}>
           <Glass
             interactive
             fallback={theme.color.card}
             style={{ height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 10, paddingRight: 16 }}
           >
             <Icon name="back" size={17} weight="bold" color={theme.color.ink} />
-            <Text style={[theme.text.body, { color: theme.color.ink }]}>Retour</Text>
+            <Text style={[theme.text.body, { color: theme.color.ink }]}>{t('common.back')}</Text>
           </Glass>
         </Tap>
       </View>
       <View style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, paddingBottom: theme.space.sm, gap: theme.space.sm }}>
         <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-          Journal
+          {t('logging.history.title')}
         </Text>
-        <SearchField placeholder="Chercher dans ton journal" onSearch={setQuery} autoFocus />
+        <SearchField placeholder={t('logging.history.searchPlaceholder')} onSearch={setQuery} autoFocus />
       </View>
 
       {status === 'loading' || status === 'idle' ? (
@@ -174,12 +186,12 @@ export default function HistoryScreen() {
         <View style={{ paddingHorizontal: theme.space.xxl, paddingTop: 40, gap: theme.space.xs, alignItems: 'center' }}>
           <GloupMark size={56} />
           <Text style={[theme.text.heading, { marginTop: theme.space.sm, textAlign: 'center', color: theme.color.ink }]}>
-            {query === '' ? 'Rien encore' : 'Rien de trouvé'}
+            {query === '' ? t('logging.history.emptyTitle') : t('logging.history.notFoundTitle')}
           </Text>
           <Text style={[theme.text.body, { fontSize: 15, lineHeight: 20, textAlign: 'center', color: theme.color.inkSecondary }]}>
             {query === ''
-              ? "Tape le nom d'un repas, d'un aliment ou d'un produit."
-              : `Ni repas ni produit ne parle de «\u00a0${query}\u00a0».`}
+              ? t('logging.history.emptyBody')
+              : t('logging.history.notFoundBody', { query })}
           </Text>
         </View>
       ) : (
@@ -200,7 +212,7 @@ export default function HistoryScreen() {
               <ActivityIndicator color={theme.color.accent} style={{ marginBottom: 20 }} />
             ) : nextBefore === null && groups.length > 2 ? (
               <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary, marginBottom: 20 }]}>
-                C&apos;est tout ton journal.
+                {t('logging.history.end')}
               </Text>
             ) : undefined
           }
@@ -211,14 +223,14 @@ export default function HistoryScreen() {
         <View style={{ marginHorizontal: theme.space.screen, marginBottom: insets.bottom + theme.space.md, flexDirection: 'row', alignItems: 'center', gap: theme.space.md, backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg }}>
           <Icon name="offline" size={20} color={theme.color.inkSecondary} />
           <Text style={[theme.text.caption, { flex: 1, color: theme.color.inkSecondary }]}>
-            Pas de réseau. Ton journal est sur le serveur, il revient avec la connexion.
+            {t('logging.history.offline')}
           </Text>
         </View>
       )}
 
       {status === 'error' && (
         <View style={{ paddingHorizontal: theme.space.screen, paddingBottom: insets.bottom + theme.space.md }}>
-          <Button label="Réessayer" variant="secondary" onPress={() => void useMealSearchStore.getState().load(query)} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void useMealSearchStore.getState().load(query)} />
         </View>
       )}
     </View>

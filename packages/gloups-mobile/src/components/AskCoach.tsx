@@ -1,6 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { Text } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/Icon';
 import { useTheme } from '@/theme/useTheme';
 
@@ -10,15 +11,16 @@ import { useTheme } from '@/theme/useTheme';
  */
 export function AskCoach({ question }: { question: string }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   return (
     <Tap
       onPress={() => router.navigate({ pathname: '/coach', params: { ask: question } })}
-      accessibilityLabel="Demander au coach"
+      accessibilityLabel={t('home.coach.ask')}
       // A side door beside the screen's own actions, drawn as a link like them.
       style={{ alignSelf: 'center', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}
     >
       <Icon name="sparkles" size={15} color={theme.color.accentText} />
-      <Text style={[theme.text.label, { color: theme.color.accentText }]}>Demander au coach</Text>
+      <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('home.coach.ask')}</Text>
     </Tap>
   );
 }

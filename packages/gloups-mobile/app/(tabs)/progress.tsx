@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { CoachButton } from '@/components/CoachButton';
@@ -23,6 +24,7 @@ type Section = 'week' | 'why' | 'weighIns';
  */
 export default function ProgressScreen() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const { status, progress, load } = useProgressStore();
   const profile = useMeStore((state) => state.profile);
   const loadWeights = useWeightsStore((state) => state.load);
@@ -62,11 +64,9 @@ export default function ProgressScreen() {
         {status === 'offline' || status === 'error' ? (
           <View style={{ paddingHorizontal: 30, gap: 14, alignItems: 'center' }}>
             <Text style={[theme.text.body, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-              {status === 'offline'
-                ? 'Pas de réseau. Tes progrès reviennent avec la connexion.'
-                : 'Impossible de charger tes progrès.'}
+              {status === 'offline' ? t('home.progress.screen.offline') : t('home.progress.screen.error')}
             </Text>
-            <Button label="Réessayer" variant="secondary" onPress={reload} />
+            <Button label={t('common.retry')} variant="secondary" onPress={reload} />
           </View>
         ) : (
           <ActivityIndicator color={theme.color.accent} />
@@ -84,16 +84,14 @@ export default function ProgressScreen() {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
         <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
-          Progrès
+          {t('home.progress.screen.title')}
         </Text>
         <CoachButton />
       </View>
       {(status === 'offline' || status === 'error') && (
         <View style={{ marginTop: 12, backgroundColor: theme.color.surface, borderRadius: theme.radius.tile, paddingHorizontal: 16, paddingVertical: 12 }}>
           <Text style={[theme.text.caption, { color: theme.color.inkOnSurface }]}>
-            {status === 'offline'
-              ? 'Pas de réseau\u00a0: tes progrès à ta dernière ouverture.'
-              : "Le serveur n'a pas répondu\u00a0: tes progrès à ta dernière ouverture."}
+            {status === 'offline' ? t('home.progress.screen.staleOffline') : t('home.progress.screen.staleServer')}
           </Text>
         </View>
       )}
@@ -106,8 +104,8 @@ export default function ProgressScreen() {
         <Fold
           section="week"
           icon="calendar"
-          label="Ta semaine"
-          value={progress.week.averageKcal > 0 ? `${formatKcal(progress.week.averageKcal)}\u00a0cal/jour` : ''}
+          label={t('home.progress.screen.week')}
+          value={progress.week.averageKcal > 0 ? t('home.progress.screen.perDay', { kcal: formatKcal(progress.week.averageKcal) }) : ''}
           open={open === 'week'}
           first
           onToggle={toggle}
@@ -116,12 +114,12 @@ export default function ProgressScreen() {
           <Macros progress={progress} targets={targets} />
         </Fold>
         {(progress.balance !== null || progress.hunger.answered > 0 || progress.corrections !== null) && (
-          <Fold section="why" icon="info" label="Pourquoi ton poids bouge" value="" open={open === 'why'} onToggle={toggle}>
+          <Fold section="why" icon="info" label={t('home.progress.screen.why')} value="" open={open === 'why'} onToggle={toggle}>
             <Why progress={progress} />
           </Fold>
         )}
         {weighIns > 0 && (
-          <Fold section="weighIns" icon="list" label="Tes pesées" value={String(weighIns)} open={open === 'weighIns'} onToggle={toggle}>
+          <Fold section="weighIns" icon="list" label={t('home.progress.screen.weighIns')} value={String(weighIns)} open={open === 'weighIns'} onToggle={toggle}>
             <WeighIns />
           </Fold>
         )}

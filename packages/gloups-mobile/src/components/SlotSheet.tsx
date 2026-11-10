@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Choice';
 import { useShallow } from 'zustand/react/shallow';
 import type { MealIdea, MealType } from '@gloups/contracts';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { useIdeasStore } from '@/store/ideas';
 import { apiFetch } from '@/api/client';
@@ -22,12 +23,7 @@ const IDEAS = 3;
 /** About how long one idea takes to write, for the bar to keep pace. */
 const IDEA_MS = 12_000;
 
-const MOMENTS: { type: MealType; label: string }[] = [
-  { type: 'breakfast', label: 'Petit-déj' },
-  { type: 'lunch', label: 'Déjeuner' },
-  { type: 'dinner', label: 'Dîner' },
-  { type: 'snack', label: 'Collation' },
-];
+const MOMENTS: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 /**
  * One slot of the week, filled one of two ways: three ideas sized for that
@@ -49,6 +45,7 @@ export function SlotSheet({
   onPickMeal: (mealId: string, mealType: MealType) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const { ideas, status, writing, asked, ask } = useIdeasStore(
     useShallow((state) => ({ ideas: state.ideas, status: state.status, writing: state.writing, asked: state.asked, ask: state.ask })),
   );
@@ -92,15 +89,15 @@ export function SlotSheet({
         slot !== null && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md }}>
             <Text accessibilityRole="header" style={[theme.text.bodyStrong, { flexShrink: 1, color: theme.color.ink }]}>
-              {`${MOMENTS.find((moment) => moment.type === mealType)?.label ?? ''}, ${slot.label}`}
+              {`${t(`logging.mealMoment.spoken.${mealType}`)}, ${slot.label}`}
             </Text>
             <Tap
               onPress={() => setChoosing((open) => !open)}
-              accessibilityLabel="Changer de moment"
+              accessibilityLabel={t('logging.slotSheet.changeMomentLabel')}
               accessibilityState={{ expanded: choosing }}
               style={{ minHeight: 44, justifyContent: 'center' }}
             >
-              <Text style={[theme.text.body, { color: theme.color.accentText }]}>Changer</Text>
+              <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('logging.slotSheet.changeMoment')}</Text>
             </Tap>
           </View>
         )
@@ -113,11 +110,11 @@ export function SlotSheet({
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
               {MOMENTS.map((moment) => (
                 <Chip
-                  key={moment.type}
-                  label={moment.label}
-                  on={moment.type === mealType}
+                  key={moment}
+                  label={t(`logging.mealMoment.spoken.${moment}`)}
+                  on={moment === mealType}
                   onPress={() => {
-                    setMealType(moment.type);
+                    setMealType(moment);
                     setChoosing(false);
                   }}
                 />
@@ -145,7 +142,7 @@ export function SlotSheet({
                 ]}
               >
                 <Text maxFontSizeMultiplier={1.4} style={[theme.text.meta, { color: theme.color.ink }]}>
-                  {one === 'ideas' ? 'Des idées' : 'Mes repas'}
+                  {one === 'ideas' ? t('logging.slotSheet.tabs.ideas') : t('logging.slotSheet.tabs.mine')}
                 </Text>
               </Tap>
             ))}
@@ -153,10 +150,10 @@ export function SlotSheet({
 
           {tab === 'ideas' && !answered && (
             <>
-              <Button label="Voir trois idées" onPress={() => void ask(slot.date, mealType)} style={{ marginTop: theme.space.xs }} />
+              <Button label={t('logging.slotSheet.ask')} onPress={() => void ask(slot.date, mealType)} style={{ marginTop: theme.space.xs }} />
               {free && (
                 <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary }]}>
-                  Utilise 1 demande de ta semaine, comme le coach.
+                  {t('logging.slotSheet.cost')}
                 </Text>
               )}
             </>
@@ -164,7 +161,7 @@ export function SlotSheet({
 
           {tab === 'ideas' && answered && status === 'loading' && (
             <View style={{ gap: theme.space.md }}>
-              <CookingLoader done={0} total={IDEAS} stepMs={IDEA_MS} caption={`0 sur ${IDEAS}`} />
+              <CookingLoader done={0} total={IDEAS} stepMs={IDEA_MS} caption={t('logging.slotSheet.progress', { done: 0, total: IDEAS })} />
               <View style={card}>
                 {Array.from({ length: IDEAS }, (unused, index) => (
                   <CookingSkeleton key={index} size={56} delay={index * 250} />
@@ -176,10 +173,10 @@ export function SlotSheet({
           {tab === 'ideas' && answered && (status === 'error' || status === 'quota' || status === 'full') && (
             <Text accessibilityLiveRegion="polite" style={[theme.text.body, { color: theme.color.inkSecondary, paddingVertical: theme.space.md }]}>
               {status === 'full'
-                ? 'Cette journée est déjà pleine, il ne reste pas de quoi faire un vrai repas.'
+                ? t('logging.slotSheet.full')
                 : status === 'quota'
-                  ? 'Tes demandes de la semaine sont utilisées. Elles reviennent lundi.'
-                  : "Je n'ai pas réussi à te proposer quelque chose. Réessaie dans un instant."}
+                  ? t('logging.slotSheet.quota')
+                  : t('logging.slotSheet.error')}
             </Text>
           )}
 
@@ -199,14 +196,14 @@ export function SlotSheet({
                 <>
                   <Tap
                     onPress={() => void ask(slot.date, mealType, true)}
-                    accessibilityLabel="Autres idées, 1 demande"
+                    accessibilityLabel={t('logging.slotSheet.moreLabel')}
                     style={[card, { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: theme.space.lg }]}
                   >
-                    <Text style={[theme.text.body, { flex: 1, color: theme.color.accentText }]}>Autres idées</Text>
-                    <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>1 demande</Text>
+                    <Text style={[theme.text.body, { flex: 1, color: theme.color.accentText }]}>{t('logging.slotSheet.more')}</Text>
+                    <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{t('logging.slotSheet.oneRequest')}</Text>
                   </Tap>
                   <Text style={[theme.text.caption, { color: theme.color.inkSecondary, paddingHorizontal: theme.space.lg }]}>
-                    Touche une idée pour la prévoir et ajouter ses courses.
+                    {t('logging.slotSheet.pickHint')}
                   </Text>
                 </>
               )}
@@ -215,7 +212,7 @@ export function SlotSheet({
           {tab === 'mine' &&
             (habits.length === 0 ? (
               <Text style={[theme.text.body, { textAlign: 'center', color: theme.color.inkSecondary, paddingVertical: 20 }]}>
-                Note quelques repas, ils apparaîtront ici.
+                {t('logging.slotSheet.noHabits')}
               </Text>
             ) : (
               <ScrollView contentContainerStyle={{ paddingBottom: 6 }}>
@@ -224,7 +221,7 @@ export function SlotSheet({
                     <Tap
                       key={habit.id}
                       onPress={() => onPickMeal(habit.id, mealType)}
-                      accessibilityLabel={`Prévoir ${habit.title}`}
+                      accessibilityLabel={t('logging.slotSheet.plan', { title: habit.title })}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingLeft: theme.space.lg }}
                     >
                       <DishArt title={habit.title} mealType={mealType} size={44} radius={10} />
@@ -244,7 +241,7 @@ export function SlotSheet({
                         <View style={{ flex: 1 }}>
                           <Text style={[theme.text.label, { color: theme.color.ink }]}>{habit.title}</Text>
                           <Text numberOfLines={1} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                            {`${habit.times} fois`}
+                            {t('logging.slotSheet.times', { count: habit.times })}
                           </Text>
                         </View>
                         <Text style={[theme.text.label, { color: theme.color.inkSecondary }]}>{`${formatKcal(habit.totalKcal)}\u00a0cal`}</Text>
@@ -273,12 +270,13 @@ const IdeaRow = memo(function IdeaRow({
   onPick: (idea: MealIdea, mealType: MealType) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
 
   return (
     <Tap
       onPress={() => onPick(idea, mealType)}
-      accessibilityLabel={`Prévoir ${idea.title}`}
-      accessibilityHint="Prévoit ce plat et ajoute ses courses"
+      accessibilityLabel={t('logging.slotSheet.plan', { title: idea.title })}
+      accessibilityHint={t('logging.slotSheet.planHint')}
       style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.space.md, paddingHorizontal: theme.space.lg, paddingVertical: theme.space.md }}
     >
       <DishArt title={idea.title} mealType={mealType} size={56} radius={12} />

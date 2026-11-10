@@ -3,6 +3,7 @@ import { AccessibilityInfo, Text, View } from 'react-native';
 import Animated, { FadeOutDown, Keyframe, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
+import { useTranslation } from 'react-i18next';
 import { Tap } from '@/components/Tap';
 import { Glass } from '@/components/Glass';
 import { useTheme } from '@/theme/useTheme';
@@ -32,18 +33,21 @@ export function ToastHost() {
   const toast = useToastStore((state) => state.toast);
   const insets = useSafeAreaInsets();
   const { color, text, radius, space } = useTheme();
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (toast === null) return;
     AccessibilityInfo.announceForAccessibility(
-      toast.action === undefined ? toast.message : `${toast.message}. ${toast.action.label} possible.`,
+      toast.action === undefined
+        ? toast.message
+        : t('logging.toast.withAction', { message: toast.message, label: toast.action.label }),
     );
     const timer = setTimeout(
       () => useToastStore.setState((state) => (state.toast?.id === toast.id ? { toast: null } : state)),
       toast.action === undefined ? 3500 : 6000,
     );
     return () => clearTimeout(timer);
-  }, [toast]);
+  }, [toast, t]);
 
   return (
     <View

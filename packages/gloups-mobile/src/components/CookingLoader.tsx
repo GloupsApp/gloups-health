@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -14,16 +15,7 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 
-const LINES = [
-  "J'ouvre le frigo",
-  "J'épluche les idées",
-  'Je fais revenir les oignons',
-  'Je goûte la sauce',
-  "Je dose le fromage, juste ce qu'il faut",
-  'Je compte les calories à la cuillère',
-  'Je relève avec un peu de citron',
-  "Je dresse l'assiette",
-];
+const LINES = ['fridge', 'ideas', 'onions', 'sauce', 'cheese', 'calories', 'lemon', 'plate'] as const;
 const LINE_MS = 2600;
 /** Between two steps, the bar creeps this far toward the next one, never all the way. */
 const CREEP = 0.85;
@@ -96,7 +88,7 @@ export function CookingLoader({
   total,
   stepMs,
   caption,
-  lines = LINES,
+  lines: given,
 }: {
   /** Steps already written, out of total. */
   done: number;
@@ -108,6 +100,8 @@ export function CookingLoader({
   lines?: string[];
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
+  const lines = given ?? LINES.map((key) => t(`planning.cookingLoader.lines.${key}`));
   const [line, setLine] = useState(0);
 
   useEffect(() => {
@@ -147,6 +141,7 @@ export const CookingSkeleton = memo(function CookingSkeleton({
   size?: number;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [width, setWidth] = useState(0);
   const sweep = useSharedValue(0);
 
@@ -169,7 +164,7 @@ export const CookingSkeleton = memo(function CookingSkeleton({
   return (
     <View
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      accessibilityLabel={label === undefined ? 'En préparation' : `${label}, en préparation`}
+      accessibilityLabel={label === undefined ? t('planning.cookingLoader.preparing') : t('planning.cookingLoader.preparingLabel', { label })}
       style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingHorizontal: theme.space.lg, paddingVertical: 10, overflow: 'hidden' }}
     >
       <View style={{ width: size, height: size, borderRadius: 10, backgroundColor: theme.color.surface, overflow: 'hidden' }}>

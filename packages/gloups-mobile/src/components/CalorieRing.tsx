@@ -5,6 +5,8 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { DaySummary, HungerLevel } from '@gloups/contracts';
 import { useTheme } from '@/theme/useTheme';
 import { darkTheme } from '@/theme/tokens';
@@ -66,10 +68,10 @@ const STALE_MS = 60 * 60 * 1000;
 const CELEBRATED_KEY = 'gloups.ring.celebrated';
 
 /** One tap each, and the strip is gone until tomorrow evening. */
-const HUNGER: { level: HungerLevel; label: string; colour: string }[] = [
-  { level: 'ok', label: 'Ça allait', colour: GREEN },
-  { level: 'hungry', label: "J'ai eu faim", colour: ARC_END },
-  { level: 'veryHungry', label: 'Très faim', colour: RED },
+const HUNGER: { level: HungerLevel; colour: string }[] = [
+  { level: 'ok', colour: GREEN },
+  { level: 'hungry', colour: ARC_END },
+  { level: 'veryHungry', colour: RED },
 ];
 
 /** The figure and its word live inside a ring that cannot grow with the text. */
@@ -124,9 +126,9 @@ function Term({
   );
 }
 
-function ago(at: Date): string {
+function ago(at: Date, t: TFunction): string {
   const minutes = Math.round((Date.now() - at.getTime()) / 60000);
-  return minutes < 60 ? `lu il y a ${minutes}\u00a0min` : `lu il y a ${Math.round(minutes / 60)}\u00a0h`;
+  return minutes < 60 ? t('home.ring.agoMinutes', { n: minutes }) : t('home.ring.agoHours', { n: Math.round(minutes / 60) });
 }
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -187,6 +189,7 @@ export const CalorieRing = memo(function CalorieRing({
   onHunger?: (level: HungerLevel) => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const [peek, setPeek] = useState(false);
   const [cheer, setCheer] = useState(false);
   const pulse = useSharedValue(0);
@@ -206,34 +209,44 @@ export const CalorieRing = memo(function CalorieRing({
   // Ta dépense as the activity page adds it up: the body, the usual movement, and what the watch added.
   const spentKcal = summary.restingKcal + summary.usualMovingKcal + bonus;
   const pastSpent = over && summary.consumedKcal > spentKcal;
+  const figures = {
+    eaten: formatKcal(summary.consumedKcal),
+    budget: formatKcal(summary.budgetKcal),
+    moved: formatKcal(summary.activeDoneKcal),
+    usual: formatKcal(summary.usualMovingKcal),
+    bonus: formatKcal(bonus),
+    until: formatKcal(summary.untilRaiseKcal),
+    past: formatKcal(summary.consumedKcal - spentKcal),
+    before: formatKcal(spentKcal - summary.consumedKcal),
+  };
   const door = over
     ? pastSpent
-      ? `${formatKcal(summary.consumedKcal - spentKcal)}\u00a0cal au-dessus de l'équilibre`
-      : 'Toujours une journée de perte'
+      ? t('home.ring.door.pastSpent', { kcal: figures.past })
+      : t('home.ring.door.losing')
     : raised
-      ? "Plus actif que d'habitude"
-      : "D'où vient ce chiffre\u202f?";
-  const doorNote = pastSpent
-    ? 'Un jour seul ne fait pas la semaine'
-    : `Encore ${formatKcal(spentKcal - summary.consumedKcal)}\u00a0cal avant l'équilibre`;
+      ? t('home.ring.door.active')
+      : t('home.ring.door.where');
+  const doorNote = pastSpent ? t('home.ring.door.oneDay') : t('home.ring.door.before', { kcal: figures.before });
   const peekText = !moved
-    ? `${formatKcal(summary.consumedKcal)}\u00a0cal mangées sur un objectif du jour de ${formatKcal(summary.budgetKcal)}\u00a0cal.`
+    ? t('home.ring.peek.notMoved', figures)
     : raised
-      ? `${formatKcal(summary.activeDoneKcal)}\u00a0cal bougées, soit ${formatKcal(bonus)}\u00a0cal de plus à manger.`
+      ? t('home.ring.peek.raised', figures)
       : summary.untilRaiseKcal > 0
-        ? `${formatKcal(summary.activeDoneKcal)}\u00a0cal bougées sur ${formatKcal(summary.usualMovingKcal)}\u00a0cal d'habitude. Encore ${formatKcal(summary.untilRaiseKcal)}\u00a0cal et ton objectif du jour monte.`
-        : `${formatKcal(summary.activeDoneKcal)}\u00a0cal bougées sur ${formatKcal(summary.usualMovingKcal)}\u00a0cal d'habitude.`;
+        ? t('home.ring.peek.untilRaise', figures)
+        : t('home.ring.peek.usual', figures);
   const ringLabel = `${
     over
-      ? `${formatKcal(summary.consumedKcal)} calories mangées, ${formatKcal(-summary.remainingKcal)} calories au-dessus de l'objectif du jour, ${
-          pastSpent
-            ? `${formatKcal(summary.consumedKcal - spentKcal)} calories au-dessus de l'équilibre`
-            : `encore ${formatKcal(spentKcal - summary.consumedKcal)} calories avant l'équilibre`
-        }`
-      : `${formatKcal(summary.remainingKcal)} calories restantes sur ton objectif du jour de ${formatKcal(summary.budgetKcal)} calories`
-  }${
-    moved ? `, ${formatKcal(summary.activeDoneKcal)} calories bougées sur ${formatKcal(summary.usualMovingKcal)} habituelles` : ''
-  }${moved && !raised && summary.untilRaiseKcal > 0 ? `. Encore ${formatKcal(summary.untilRaiseKcal)} calories et ton objectif du jour monte` : ''}`;
+      ? t('home.ring.label.over', {
+          eaten: figures.eaten,
+          over: formatKcal(-summary.remainingKcal),
+          balance: pastSpent
+            ? t('home.ring.label.pastSpent', { kcal: figures.past })
+            : t('home.ring.label.before', { kcal: figures.before }),
+        })
+      : t('home.ring.label.left', { left: formatKcal(summary.remainingKcal), budget: figures.budget })
+  }${moved ? `, ${t('home.ring.movedUsualLabel', figures)}` : ''}${
+    moved && !raised && summary.untilRaiseKcal > 0 ? t('home.ring.label.until', figures) : ''
+  }`;
 
   // The moment movement starts paying is felt once a day: a tap in the hand,
   // the inner ring breathing twice, and what it earned said for two seconds.
@@ -339,7 +352,7 @@ export const CalorieRing = memo(function CalorieRing({
           onPressOut={() => setPeek(false)}
           delayLongPress={300}
           accessibilityLabel={ringLabel}
-          accessibilityHint="Ouvre le détail de ton objectif du jour"
+          accessibilityHint={t('home.ring.hint')}
           style={{ width: SIZE, height: SIZE }}
         >
           {/* Wider than the ring by the halo, which spills over the margin without moving the layout. */}
@@ -560,7 +573,7 @@ export const CalorieRing = memo(function CalorieRing({
               minimumFontScale={0.55}
               style={[theme.text.caption, { fontSize: 12, lineHeight: 15, color: DIM }]}
             >
-              {over ? 'cal mangées' : summary.consumedKcal === 0 ? 'cal à manger' : 'cal restantes'}
+              {over ? t('home.ring.centre.eaten') : summary.consumedKcal === 0 ? t('home.ring.centre.toEat') : t('home.ring.centre.left')}
             </Text>
             {cheer ? (
               <Animated.View
@@ -582,7 +595,7 @@ export const CalorieRing = memo(function CalorieRing({
                   minimumFontScale={0.6}
                   style={[theme.text.caption, { fontSize: 11, lineHeight: 14, color: DIM }]}
                 >
-                  {`${formatKcal(summary.steps)} pas`}
+                  {t('home.ring.steps', { steps: formatKcal(summary.steps) })}
                 </Text>
               )
             )}
@@ -591,40 +604,38 @@ export const CalorieRing = memo(function CalorieRing({
 
         <View style={{ flex: 1, gap: moved ? 4 : 8 }}>
           <Term
-            label="Objectif du jour"
+            label={t('home.ring.goal')}
             value={summary.budgetKcal}
             colour={INK}
             onPress={() => router.push('/activity')}
-            accessibilityLabel={`Objectif du jour, ${formatKcal(summary.budgetKcal)} calories. Ouvre le détail`}
+            accessibilityLabel={t('home.ring.goalLabel', { kcal: figures.budget })}
           />
           <Term
             // A glass of wine noted as a snack is not a meal: what is counted
             // here is how many times something was written down.
-            label={eaten.length === 0 ? 'Mangé' : `Mangé · ${eaten.length} fois`}
+            label={eaten.length === 0 ? t('home.ring.eaten') : t('home.ring.eatenTimes', { count: eaten.length })}
             value={summary.consumedKcal}
             colour={INK}
             onPress={onMeals}
-            accessibilityLabel={onMeals === undefined ? undefined : `Mangé, ${formatKcal(summary.consumedKcal)} calories. Montre les repas`}
+            accessibilityLabel={onMeals === undefined ? undefined : t('home.ring.eatenLabel', { kcal: figures.eaten })}
           />
           {moved && (
             <Term
-              label="Bougé"
+              label={t('home.ring.moved')}
               value={summary.activeDoneKcal}
               colour={darkTheme.color.positiveText}
               aside={raised ? `+${formatKcal(bonus)}\u00a0cal` : `/ ${formatKcal(summary.usualMovingKcal)}\u00a0cal`}
               asideColour={raised ? darkTheme.color.positiveText : undefined}
               note={
                 stale && readAt !== null
-                  ? ago(readAt)
+                  ? ago(readAt, t)
                   : summary.steps > 0
-                    ? `${formatKcal(summary.steps)} pas`
+                    ? t('home.ring.steps', { steps: formatKcal(summary.steps) })
                     : undefined
               }
               onPress={() => router.push('/activity')}
               accessibilityLabel={
-                raised
-                  ? `${formatKcal(summary.activeDoneKcal)} calories bougées, ${formatKcal(bonus)} calories de plus à manger`
-                  : `${formatKcal(summary.activeDoneKcal)} calories bougées sur ${formatKcal(summary.usualMovingKcal)} habituelles`
+                raised ? t('home.ring.movedRaisedLabel', figures) : t('home.ring.movedUsualLabel', figures)
               }
             />
           )}
@@ -661,7 +672,11 @@ export const CalorieRing = memo(function CalorieRing({
             <Tap
               key={macro.key}
               onPress={() => router.push({ pathname: '/macro/[key]', params: { key: macro.key } })}
-              accessibilityLabel={`${macro.label}, ${Math.round(consumedG)} grammes sur ${Math.round(targetG)}${past ? ', au-dessus' : ''}`}
+              accessibilityLabel={t(past ? 'home.ring.macroLabelOver' : 'home.ring.macroLabel', {
+                label: macro.label,
+                consumed: Math.round(consumedG),
+                target: Math.round(targetG),
+              })}
               style={{ flex: 1, minHeight: 44, justifyContent: 'center', gap: 4 }}
             >
               <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: DIM }]}>
@@ -694,13 +709,16 @@ export const CalorieRing = memo(function CalorieRing({
       {summary.alcoholG > 0 && (
         <View
           accessible
-          accessibilityLabel={`Alcool, ${Math.round(summary.alcoholG)} grammes, ${formatKcal(Math.round(summary.alcoholG * 7))} calories comptées dans le mangé, hors macros`}
+          accessibilityLabel={t('home.ring.alcohol.label', {
+            grams: Math.round(summary.alcoholG),
+            kcal: formatKcal(Math.round(summary.alcoholG * 7)),
+          })}
           style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: theme.space.md, paddingTop: theme.space.md }, rule]}
         >
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: WINE }} />
-          <Text style={[theme.text.meta, { color: INK }]}>Alcool</Text>
+          <Text style={[theme.text.meta, { color: INK }]}>{t('home.ring.alcohol.title')}</Text>
           <Text numberOfLines={1} style={[theme.text.caption, { flex: 1, color: DIM }]}>
-            hors macros
+            {t('home.ring.alcohol.outside')}
           </Text>
           <Text style={[theme.text.meta, { color: INK }]}>{formatGrams(summary.alcoholG)}</Text>
           <Text style={[theme.text.caption, { color: DIM }]}>
@@ -716,13 +734,13 @@ export const CalorieRing = memo(function CalorieRing({
       */}
       {summary.asksHunger && onHunger !== undefined && (
         <View style={[{ marginTop: theme.space.md, paddingTop: theme.space.md, gap: theme.space.sm }, rule]}>
-          <Text style={[theme.text.label, { color: INK }]}>Ta faim aujourd&apos;hui&#8239;?</Text>
+          <Text style={[theme.text.label, { color: INK }]}>{t('home.ring.hunger.question')}</Text>
           <View style={{ flexDirection: 'row', gap: theme.space.sm }}>
             {HUNGER.map((answer) => (
               <Tap
                 key={answer.level}
                 onPress={() => onHunger(answer.level)}
-                accessibilityLabel={answer.label}
+                accessibilityLabel={t(`home.ring.hunger.${answer.level}`)}
                 style={{
                   flex: 1,
                   minHeight: 44,
@@ -736,7 +754,7 @@ export const CalorieRing = memo(function CalorieRing({
               >
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: answer.colour }} />
                 <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: INK }]}>
-                  {answer.label}
+                  {t(`home.ring.hunger.${answer.level}`)}
                 </Text>
               </Tap>
             ))}
