@@ -96,6 +96,51 @@ describe('routes on the edge of the journal', () => {
     expect(response.headers.get('content-disposition')).toBeNull();
   });
 
+  it('answers France when asked for it by name, as when no country is named', async () => {
+    const response = await send('/catalog/offline/manifest?country=fr');
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { country: string }).country).toBe('fr');
+  });
+
+  it('refuses a country no catalogue is built for', async () => {
+    for (const path of ['manifest', 'catalog.sqlite', 'delta.json']) {
+      const response = await send(`/catalog/offline/${path}?country=de`);
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { message: string }).message).toBe('unknown_country');
+    }
+  });
+
+  it('serves the United States from its own files once they are built', async () => {
+    const missing = await send('/catalog/offline/manifest?country=us');
+    expect(missing.status).toBe(404);
+    expect(((await missing.json()) as { message: string }).message).toBe('catalog_not_built');
+
+    const american = gzipSync('american sqlite');
+    const directory = api.env.GLOUPS_CATALOG_DIR;
+    await writeFile(join(directory, 'catalog-us.sqlite.gz'), american);
+    await writeFile(
+      join(directory, 'catalog-us.json'),
+      JSON.stringify({ version: '2026-11-06', products: 1, bytes: american.length, country: 'us', delta: null }),
+    );
+
+    const manifest = await send('/catalog/offline/manifest?country=us');
+    expect(await manifest.json()).toEqual({
+      version: '2026-11-06',
+      products: 1,
+      bytes: american.length,
+      country: 'us',
+      delta: null,
+    });
+    const file = await send('/catalog/offline/catalog.sqlite?country=us');
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array(american));
+    // France is untouched by the other country's build.
+    const french = await send('/catalog/offline/catalog.sqlite');
+    expect(new Uint8Array(await french.arrayBuffer())).toEqual(new Uint8Array(sqlite));
+    const delta = await send('/catalog/offline/delta.json?country=us');
+    expect(delta.status).toBe(404);
+    expect(((await delta.json()) as { message: string }).message).toBe('delta_not_built');
+  });
+
   it('sends the privacy page to the website', async () => {
     const response = await fetch(`${api.url}/privacy`, { redirect: 'manual' });
     expect(response.status).toBe(302);

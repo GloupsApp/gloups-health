@@ -17,13 +17,18 @@ const run = <A, E>(
 
 const manifest = { version: '2026-11-05', products: 2, bytes: 10, country: 'fr' };
 
-function holding(text: string) {
-  return { readFileString: () => Effect.succeed(text) };
+function holding(text: string, read: string[] = []) {
+  return {
+    readFileString: (path: string) => {
+      read.push(path);
+      return Effect.succeed(text);
+    },
+  };
 }
 
 describe('the offline catalogue', () => {
   it('reads a manifest with no delta as having none', async () => {
-    const read = await run(holding(JSON.stringify(manifest)), (catalog) => catalog.manifest);
+    const read = await run(holding(JSON.stringify(manifest)), (catalog) => catalog.manifest('fr'));
 
     expect(read).toEqual({ ...manifest, delta: null });
   });
@@ -31,7 +36,7 @@ describe('the offline catalogue', () => {
   it('keeps the delta a manifest names', async () => {
     const delta = { from: '2026-11-04', bytes: 4 };
 
-    const read = await run(holding(JSON.stringify({ ...manifest, delta })), (catalog) => catalog.manifest);
+    const read = await run(holding(JSON.stringify({ ...manifest, delta })), (catalog) => catalog.manifest('fr'));
 
     expect(read.delta).toEqual(delta);
   });
@@ -40,20 +45,20 @@ describe('the offline catalogue', () => {
     ['not JSON', 'not json'],
     ['the wrong shape', JSON.stringify({ version: 1 })],
   ])('treats a manifest that is %s as missing', async (_, text) => {
-    const failure = await run(holding(text), (catalog) => Effect.flip(catalog.manifest));
+    const failure = await run(holding(text), (catalog) => Effect.flip(catalog.manifest('fr')));
 
     expect(failure.file).toBe('catalog');
   });
 
   it('treats an unreadable manifest as missing', async () => {
-    const failure = await run({}, (catalog) => Effect.flip(catalog.manifest));
+    const failure = await run({}, (catalog) => Effect.flip(catalog.manifest('fr')));
 
     expect(failure.file).toBe('catalog');
   });
 
   it('names which file was not built', async () => {
     const [catalogue, delta] = await run({}, (catalog) =>
-      Effect.all([Effect.flip(catalog.catalogPath), Effect.flip(catalog.deltaPath)]),
+      Effect.all([Effect.flip(catalog.catalogPath('fr')), Effect.flip(catalog.deltaPath('fr'))]),
     );
 
     expect([catalogue.file, delta.file]).toEqual(['catalog', 'delta']);
@@ -62,8 +67,21 @@ describe('the offline catalogue', () => {
   it('finds the files the build wrote', async () => {
     const stat = () => Effect.succeed({} as FileSystem.File.Info);
 
-    const paths = await run({ stat }, (catalog) => Effect.all([catalog.catalogPath, catalog.deltaPath]));
+    const paths = await run({ stat }, (catalog) => Effect.all([catalog.catalogPath('fr'), catalog.deltaPath('fr')]));
 
     expect(paths).toEqual(['/catalog/catalog-fr.sqlite.gz', '/catalog/catalog-fr.delta.json.gz']);
+  });
+
+  it('reads each country from its own files, France under the names it always had', async () => {
+    const read: string[] = [];
+    const stat = () => Effect.succeed({} as FileSystem.File.Info);
+    const text = JSON.stringify({ ...manifest, country: 'us' });
+
+    const paths = await run({ ...holding(text, read), stat }, (catalog) =>
+      Effect.all([catalog.manifest('us'), catalog.manifest('fr'), catalog.catalogPath('us'), catalog.deltaPath('us')]),
+    );
+
+    expect(read).toEqual(['/catalog/catalog-us.json', '/catalog/catalog-fr.json']);
+    expect(paths.slice(2)).toEqual(['/catalog/catalog-us.sqlite.gz', '/catalog/catalog-us.delta.json.gz']);
   });
 });

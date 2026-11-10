@@ -89,10 +89,13 @@ const Manifest = Schema.Struct({
   delta: Schema.NullOr(Schema.Struct({ from: Schema.String, bytes: Schema.Finite })),
 });
 
+/** `fr` or `us`; France when left out, as every build before the United States asked. */
+const offlineQuery = { country: Schema.optionalKey(QueryText) };
+
 export const catalogApi = HttpApiGroup.make('catalog')
-  .add(HttpApiEndpoint.get('manifest', '/catalog/offline/manifest', { error: NotFoundBody, success: Manifest }).middleware(Authenticated))
-  .add(HttpApiEndpoint.get('offlineFile', '/catalog/offline/catalog.sqlite', { error: NotFoundBody, success: file('application/vnd.sqlite3') }).middleware(Authenticated))
-  .add(HttpApiEndpoint.get('delta', '/catalog/offline/delta.json', { error: NotFoundBody, success: file('application/json') }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('manifest', '/catalog/offline/manifest', { error: [BadRequestBody, NotFoundBody], success: Manifest, query: offlineQuery }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('offlineFile', '/catalog/offline/catalog.sqlite', { error: [BadRequestBody, NotFoundBody], success: file('application/vnd.sqlite3'), query: offlineQuery }).middleware(Authenticated))
+  .add(HttpApiEndpoint.get('delta', '/catalog/offline/delta.json', { error: [BadRequestBody, NotFoundBody], success: file('application/json'), query: offlineQuery }).middleware(Authenticated))
   .add(
     HttpApiEndpoint.get('search', '/catalog/search', { error: BadRequestBody, success: Schema.Struct({ products: list(Product) }),
       query: { q: Schema.optionalKey(QueryText) },

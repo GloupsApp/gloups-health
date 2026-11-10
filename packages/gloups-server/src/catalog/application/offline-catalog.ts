@@ -1,5 +1,6 @@
 import { Context, type Effect } from 'effect';
 import type { OfflineFileMissing } from '../domain/errors';
+import type { OfflineCountry } from '../domain/offline-country';
 
 export interface OfflineManifest {
   /** Changes whenever a new catalogue is built; the phone compares it to its own. */
@@ -13,12 +14,12 @@ export interface OfflineManifest {
   readonly delta: { readonly from: string; readonly bytes: number } | null;
 }
 
-/** The catalogue built for phones to hold, and where to read it from. */
+/** The catalogues built for phones to hold, one per country, and where to read them from. */
 export class OfflineCatalog extends Context.Service<
   OfflineCatalog,
   {
-    readonly manifest: Effect.Effect<OfflineManifest, OfflineFileMissing>;
-    readonly catalogPath: Effect.Effect<string, OfflineFileMissing>;
-    readonly deltaPath: Effect.Effect<string, OfflineFileMissing>;
+    readonly manifest: (country: OfflineCountry) => Effect.Effect<OfflineManifest, OfflineFileMissing>;
+    readonly catalogPath: (country: OfflineCountry) => Effect.Effect<string, OfflineFileMissing>;
+    readonly deltaPath: (country: OfflineCountry) => Effect.Effect<string, OfflineFileMissing>;
   }
 >()('gloups/catalog/OfflineCatalog') {}
