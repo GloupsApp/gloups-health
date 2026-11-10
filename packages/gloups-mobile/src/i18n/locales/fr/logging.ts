@@ -83,11 +83,14 @@ export const logging: Messages<typeof en> = {
   },
   absentMoment: {
     skipped: '{{moment}} sauté',
+    skipped_snack: '{{moment}} sautée',
     notLogged: 'Pas de {{moment}} noté',
+    notLogged_snack: 'Pas de {{moment}} notée',
     nothingLogged: 'Rien noté',
     undo: 'Annuler',
     didNotEat: "Je n'ai pas mangé",
     logLabel: 'Noter le {{moment}}',
+    logLabel_snack: 'Noter la {{moment}}',
     log: 'Noter',
   },
   favoriteEditor: {

@@ -30,10 +30,12 @@ export const AbsentMoment = memo(function AbsentMoment({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  // Collation is feminine: "Collation sautée", "Noter la collation".
+  const context = moment === 'snack' ? 'snack' : undefined;
   const label = fasted
-    ? t('logging.absentMoment.skipped', { moment: formatMealType(moment) })
+    ? t('logging.absentMoment.skipped', { moment: formatMealType(moment), context })
     : date === undefined
-      ? t('logging.absentMoment.notLogged', { moment: formatMealType(moment).toLowerCase() })
+      ? t('logging.absentMoment.notLogged', { moment: formatMealType(moment).toLowerCase(), context })
       : t('logging.absentMoment.nothingLogged');
   const action = fasted ? t('logging.absentMoment.undo') : t('logging.absentMoment.didNotEat');
 
@@ -90,7 +92,7 @@ export const AbsentMoment = memo(function AbsentMoment({
         // The moment is read from what the photo shows, not passed along.
         <Tap
           onPress={() => router.push({ pathname: '/camera', params: { date } })}
-          accessibilityLabel={t('logging.absentMoment.logLabel', { moment: formatMealType(moment).toLowerCase() })}
+          accessibilityLabel={t('logging.absentMoment.logLabel', { moment: formatMealType(moment).toLowerCase(), context })}
           style={{ minHeight: 44, paddingHorizontal: theme.space.md, justifyContent: 'center' }}
         >
           <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('logging.absentMoment.log')}</Text>

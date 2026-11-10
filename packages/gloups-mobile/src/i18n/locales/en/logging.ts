@@ -80,11 +80,14 @@ export const logging = {
   },
   absentMoment: {
     skipped: '{{moment}} skipped',
+    skipped_snack: '{{moment}} skipped',
     notLogged: 'No {{moment}} logged',
+    notLogged_snack: 'No {{moment}} logged',
     nothingLogged: 'Nothing logged',
     undo: 'Undo',
     didNotEat: 'I didn’t eat',
     logLabel: 'Log {{moment}}',
+    logLabel_snack: 'Log {{moment}}',
     log: 'Log',
   },
   favoriteEditor: {
