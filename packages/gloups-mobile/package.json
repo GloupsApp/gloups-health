@@ -6,7 +6,7 @@
   "scripts": {
     "eas-build-post-install": "cd ../.. && bun run nx run @gloups/contracts:build",
     "start": "expo start",
-    "release:ios": "bunx eas-cli@27.5.0 build --platform ios --profile production --non-interactive --auto-submit && bun run symbols:upload",
+    "release:ios": "bunx eas-cli@27.5.0 build --platform ios --profile production --non-interactive && bunx eas-cli@27.5.0 submit --platform ios --profile production --latest --non-interactive --groups 'Gloups health checks' && bun run symbols:upload",
     "symbols:upload": "bun scripts/upload-symbols.ts",
     "build": "tsc --noEmit",
     "lint": "tsc --noEmit",

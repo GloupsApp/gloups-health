@@ -1,9 +1,10 @@
 /**
  * Sends a finished iOS build's source maps and dSYMs to GlitchTip, so its
  * crashes read as code. GlitchTip stays private: the upload goes through an SSH
- * forward to the server, and the token comes from the environment.
+ * forward to the server, and the token comes from the environment or the
+ * Keychain item gloups-glitchtip-token.
  *
- *   SENTRY_AUTH_TOKEN=... bun run symbols:upload [eas-build-id]
+ *   bun run symbols:upload [eas-build-id]
  *
  * Without an id, it takes the latest finished iOS build.
  */
@@ -60,7 +61,23 @@ async function forwardOpens() {
   throw new Error('The SSH forward did not open');
 }
 
-if (!process.env['SENTRY_AUTH_TOKEN']) throw new Error('Set SENTRY_AUTH_TOKEN');
+/** The upload token lives in the login Keychain, so a release needs no variable set by hand. */
+const KEYCHAIN_ITEM = 'gloups-glitchtip-token';
+
+async function keychainToken(): Promise<string | undefined> {
+  if (process.platform !== 'darwin') return undefined;
+  try {
+    const { stdout } = await exec('security', ['find-generic-password', '-s', KEYCHAIN_ITEM, '-w']);
+    return stdout.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+process.env['SENTRY_AUTH_TOKEN'] ||= await keychainToken();
+if (!process.env['SENTRY_AUTH_TOKEN']) {
+  throw new Error(`Set SENTRY_AUTH_TOKEN, or store the token in the Keychain item ${KEYCHAIN_ITEM}`);
+}
 
 const build = await findBuild(process.argv[2]);
 const url = build.artifacts?.buildArtifactsUrl;
