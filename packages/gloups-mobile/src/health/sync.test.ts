@@ -159,6 +159,21 @@ describe('pushMealToHealth', () => {
     expect(written).toEqual(meal);
   });
 
+  it('never rejects when Health itself fails, since nobody awaits the write', async () => {
+    // Native failures arrive with no stack; one that escaped became an unhandled rejection.
+    const failing = bridgeStub({
+      isAvailable: async () => {
+        throw new Error('native');
+      },
+    });
+
+    await expect(pushMealToHealth(failing, meal)).resolves.toBe(false);
+    await expect(forgetMealInHealth(failing, meal.id)).resolves.toBeUndefined();
+    await expect(
+      pushWeightToHealth(failing, { kg: 74.2, measuredAt: '2026-09-12T07:00:00.000Z' }),
+    ).resolves.toBe(false);
+  });
+
   it('swallows a write failure so logging a meal still succeeds', async () => {
     const ok = await pushMealToHealth(
       bridgeStub({

@@ -1,5 +1,10 @@
 import type { ErrorEvent, StackFrame, Stacktrace } from "@sentry/react-native";
 
+/** The part of the SDK's event hint this filter reads. */
+interface CrashHint {
+  readonly originalException?: unknown;
+}
+
 type DebugImage = NonNullable<
   NonNullable<ErrorEvent["debug_meta"]>["images"]
 >[number];
@@ -71,18 +76,40 @@ const frames = (stack: Stacktrace | undefined): Stacktrace => ({
   }),
 });
 
+const CODE = /^-?[A-Za-z0-9_.:-]{1,64}$/u;
+const NAME = /^[A-Za-z][\w$]{0,63}$/u;
+
+/**
+ * An error raised in native code often reaches JavaScript with no stack, so
+ * its code and class name are the only clue to where it came from. Both are
+ * kept only when they look like identifiers; the message never is.
+ */
+const nativeClue = (original: unknown): string | undefined => {
+  if (typeof original !== "object" || original === null) return;
+  const { code, name } = original as { code?: unknown; name?: unknown };
+  const parts = [
+    typeof name === "string" && name !== "Error" && NAME.test(name) ? name : undefined,
+    (typeof code === "string" || typeof code === "number") && CODE.test(String(code)) ? `code ${code}` : undefined,
+  ].filter((part) => part !== undefined);
+  return parts.length > 0 ? parts.join(" ") : undefined;
+};
+
 /** Rebuild the event from diagnostic fields; arbitrary context never survives. */
-export const sanitizeCrashEvent = (event: ErrorEvent): ErrorEvent => {
+export const sanitizeCrashEvent = (event: ErrorEvent, hint?: CrashHint): ErrorEvent => {
+  const exceptions = (event.exception?.values ?? []).slice(-5);
+  const clue = nativeClue(hint?.originalException);
   const clean: ErrorEvent = {
     environment: "production",
     exception: {
-      values: (event.exception?.values ?? []).slice(-5).map((exception) => ({
+      values: exceptions.map((exception, index) => ({
         mechanism: {
           handled: exception.mechanism?.handled ?? false,
           type: safeIdentifier(exception.mechanism?.type) ?? "generic",
         },
         stacktrace: frames(exception.stacktrace),
         type: safeIdentifier(exception.type) ?? "Error",
+        // The SDK lists the original error last.
+        ...(clue !== undefined && index === exceptions.length - 1 ? { value: clue } : {}),
       })),
     },
     threads: {

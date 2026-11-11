@@ -293,7 +293,7 @@ export const privacy = {
           ],
           [
             "Crash reports",
-            "14 days. They hold the error type and code location, with no error message, screen content, ID, or health data",
+            "14 days. They hold the error type, error code, and code location, with no error message, screen content, ID, or health data",
           ],
           ["Server logs and traces", "Up to 7 days"],
           ["IP addresses for rate limits", "Briefly, in memory only"],
@@ -369,5 +369,5 @@ export const privacy = {
     "If you connect an AI assistant, it reaches only what you allow, never your email, and you can disconnect it at any time.",
     "You can erase everything yourself from Settings, at any time.",
   ],
-  updated: "10 November 2026",
+  updated: "11 November 2026",
 } as const;
