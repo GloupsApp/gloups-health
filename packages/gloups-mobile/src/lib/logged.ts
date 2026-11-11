@@ -24,7 +24,7 @@ export function announceLogged(result: Exclude<LogResult, { status: 'error' }>):
   }
 
   const { meal } = result;
-  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
   const said = t(`logging.logged.added.${meal.mealType}`, { calories: formatCalories(meal.totalKcal) });
   const undo = {
     label: t('logging.logged.undo'),
@@ -55,7 +55,7 @@ export function announceLogged(result: Exclude<LogResult, { status: 'error' }>):
         t('logging.logged.momentExplained', { said }),
         undo,
       );
-      void AsyncStorage.setItem(MOMENT_EXPLAINED_KEY, '1');
+      void AsyncStorage.setItem(MOMENT_EXPLAINED_KEY, '1').catch(() => undefined);
     })
     .catch(() => showToast(said, undo));
 }

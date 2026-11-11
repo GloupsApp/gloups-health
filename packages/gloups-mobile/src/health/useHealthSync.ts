@@ -17,11 +17,14 @@ export function useHealthSync(onSynced: () => void): Date | null {
   useEffect(() => {
     let lastLive = 0;
     const run = (force: boolean) => {
-      void syncHealth({ force }).then(async (outcome) => {
-        if (outcome?.status === 'synced' && (outcome.daysWritten > 0 || outcome.weightsWritten > 0)) onSynced();
-        const at = await lastSyncedAt();
-        setReadAt((previous) => (previous?.getTime() === at?.getTime() ? previous : at));
-      });
+      void syncHealth({ force })
+        .then(async (outcome) => {
+          if (outcome?.status === 'synced' && (outcome.daysWritten > 0 || outcome.weightsWritten > 0)) onSynced();
+          const at = await lastSyncedAt();
+          setReadAt((previous) => (previous?.getTime() === at?.getTime() ? previous : at));
+        })
+        // The next foreground or Health change tries again.
+        .catch(() => undefined);
     };
 
     const bridge = getHealthBridge();

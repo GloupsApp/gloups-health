@@ -25,23 +25,36 @@ let chain: Promise<unknown> = Promise.resolve();
 /** What is scheduled now, words included, so an unchanged day schedules nothing and a new language reschedules. */
 let scheduled: string | null = null;
 
+/*
+ * Screens call these without a catch. Storage and the notification module can
+ * reject from native code with no stack, so each answers "off" instead.
+ */
+
 export async function remindersOn(): Promise<boolean> {
-  return (await AsyncStorage.getItem(SETTING_KEY)) === 'on';
+  try {
+    return (await AsyncStorage.getItem(SETTING_KEY)) === 'on';
+  } catch {
+    return false;
+  }
 }
 
 /** Turning them on is also when the phone gets asked; a refusal turns them off. */
 export async function setReminders(on: boolean): Promise<boolean> {
-  if (!on) {
-    await AsyncStorage.setItem(SETTING_KEY, 'off');
-    scheduled = null;
-    await Notifications.cancelAllScheduledNotificationsAsync();
+  try {
+    if (!on) {
+      await AsyncStorage.setItem(SETTING_KEY, 'off');
+      scheduled = null;
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      return false;
+    }
+
+    const asked = await Notifications.requestPermissionsAsync();
+    const granted = asked.status === 'granted';
+    await AsyncStorage.setItem(SETTING_KEY, granted ? 'on' : 'off');
+    return granted;
+  } catch {
     return false;
   }
-
-  const asked = await Notifications.requestPermissionsAsync();
-  const granted = asked.status === 'granted';
-  await AsyncStorage.setItem(SETTING_KEY, granted ? 'on' : 'off');
-  return granted;
 }
 
 /**
@@ -49,8 +62,12 @@ export async function setReminders(on: boolean): Promise<boolean> {
  * person to the system settings, with Linking.openSettings.
  */
 export async function remindersBlocked(): Promise<boolean> {
-  const permission = await Notifications.getPermissionsAsync();
-  return permission.status === 'denied' && !permission.canAskAgain;
+  try {
+    const permission = await Notifications.getPermissionsAsync();
+    return permission.status === 'denied' && !permission.canAskAgain;
+  } catch {
+    return false;
+  }
 }
 
 /** Drops every reminder and what was remembered of them, for an account being erased. */
@@ -78,8 +95,10 @@ function ingredientsLine(items: ShoppingItem[], date: string): string | null {
  * when it was last opened: rescheduling on every read is what keeps them true.
  */
 export function syncReminders(summary: DaySummary, shopping: ShoppingItem[], date: string): Promise<void> {
-  const run = chain.then(() => schedule(summary, shopping, date));
-  chain = run.catch(() => undefined);
+  // Callers fire and forget, and the next read reschedules from scratch, so a
+  // native scheduling failure must not surface as an unhandled rejection.
+  const run = chain.then(() => schedule(summary, shopping, date)).catch(() => undefined);
+  chain = run;
   return run;
 }
 

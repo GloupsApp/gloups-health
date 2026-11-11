@@ -259,7 +259,7 @@ export const CalorieRing = memo(function CalorieRing({
       const seen = await AsyncStorage.getItem(CELEBRATED_KEY).catch(() => null);
       if (cancelled || seen === today) return;
       await AsyncStorage.setItem(CELEBRATED_KEY, today).catch(() => undefined);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       pulse.value = withRepeat(
         withSequence(
           withTiming(1, { duration: 380, reduceMotion: ReduceMotion.System }),
@@ -346,7 +346,7 @@ export const CalorieRing = memo(function CalorieRing({
         <Tap
           onPress={() => router.push('/activity')}
           onLongPress={() => {
-            void Haptics.selectionAsync();
+            void Haptics.selectionAsync().catch(() => undefined);
             setPeek(true);
           }}
           onPressOut={() => setPeek(false)}

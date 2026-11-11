@@ -41,7 +41,7 @@ export const RemindersOffer = memo(function RemindersOffer() {
     await AsyncStorage.setItem(OFFERED_KEY, yes ? 'yes' : 'later').catch(() => undefined);
     if (!yes) return;
     if (await remindersBlocked()) {
-      void Linking.openSettings();
+      void Linking.openSettings().catch(() => undefined);
       return;
     }
     if (!(await setReminders(true))) return;

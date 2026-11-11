@@ -93,3 +93,49 @@ test("network URL path credentials never become crash frame filenames", () => {
 
   expect(JSON.stringify(clean)).not.toMatch(new RegExp(token, "u"));
 });
+
+test("a stackless native rejection keeps its identifier-shaped code and class name, never its message", () => {
+  const original = Object.assign(new Error("secret-health-message"), {
+    code: "ERR_UNAVAILABLE",
+    name: "CodedError",
+  });
+  const event: ErrorEvent = {
+    exception: {
+      values: [
+        {
+          mechanism: { handled: true, type: "onunhandledrejection" },
+          stacktrace: { frames: [] },
+          type: "Error",
+          value: "secret-health-message",
+        },
+      ],
+    },
+    type: undefined,
+  };
+
+  const clean = sanitizeCrashEvent(event, { originalException: original });
+
+  expect(clean.exception?.values?.[0]?.value).toEqual("CodedError code ERR_UNAVAILABLE");
+  expect(JSON.stringify(clean)).not.toMatch(/secret/u);
+});
+
+test("codes and names that are not identifiers never leave the phone", () => {
+  const event = (): ErrorEvent => ({
+    exception: { values: [{ type: "Error", value: "secret" }] },
+    type: undefined,
+  });
+  const originals = [
+    { code: "synthetic@example.test", name: "Error" },
+    { code: "has spaces in it", name: "a name with spaces" },
+    { code: { nested: "secret" }, name: 42 },
+    "secret string rejection",
+    undefined,
+  ];
+
+  for (const originalException of originals) {
+    expect(sanitizeCrashEvent(event(), { originalException }).exception?.values?.[0]).not.toHaveProperty("value");
+  }
+  expect(sanitizeCrashEvent(event(), { originalException: { code: -1009 } }).exception?.values?.[0]?.value).toEqual(
+    "code -1009",
+  );
+});

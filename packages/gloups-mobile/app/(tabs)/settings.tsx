@@ -64,7 +64,9 @@ export default function SettingsScreen() {
   useEffect(() => {
     void useMeStore.getState().load();
     void remindersOn().then(setOn);
-    void readSession().then((session) => setEmail(session?.email ?? ''));
+    void readSession()
+      .then((session) => setEmail(session?.email ?? ''))
+      .catch(() => undefined);
   }, []);
 
   const toggleReminders = async (next: boolean) => {
@@ -76,7 +78,7 @@ export default function SettingsScreen() {
         t('home.settings.notificationsOff.message'),
         [
           { text: t('common.later'), style: 'cancel' },
-          { text: t('common.openSettings'), onPress: () => void Linking.openSettings() },
+          { text: t('common.openSettings'), onPress: () => void Linking.openSettings().catch(() => undefined) },
         ],
       );
     }

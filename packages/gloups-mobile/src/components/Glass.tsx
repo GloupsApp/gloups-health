@@ -7,7 +7,9 @@ const GLASS = Platform.OS === 'ios' && isGlassEffectAPIAvailable();
 
 const useReduceTransparency = create(() => false);
 if (GLASS) {
-  void AccessibilityInfo.isReduceTransparencyEnabled().then((reduced) => useReduceTransparency.setState(reduced, true));
+  void AccessibilityInfo.isReduceTransparencyEnabled()
+    .then((reduced) => useReduceTransparency.setState(reduced, true))
+    .catch(() => undefined);
   AccessibilityInfo.addEventListener('reduceTransparencyChanged', (reduced) => useReduceTransparency.setState(reduced, true));
 }
 

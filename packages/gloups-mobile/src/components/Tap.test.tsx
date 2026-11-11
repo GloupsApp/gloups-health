@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Tap } from './Tap';
 
-jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: { Light: 'light' } }));
+jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: 'light' } }));
 
 describe('Tap', () => {
   beforeEach(() => jest.clearAllMocks());

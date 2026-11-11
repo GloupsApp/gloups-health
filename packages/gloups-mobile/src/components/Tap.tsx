@@ -37,7 +37,7 @@ export function Tap({
         onPressOut?.(event);
       }}
       onPress={(event) => {
-        if (haptic) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        if (haptic) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
         onPress?.(event);
       }}
       style={[style, pressed, dim && props.disabled === true && DISABLED]}
