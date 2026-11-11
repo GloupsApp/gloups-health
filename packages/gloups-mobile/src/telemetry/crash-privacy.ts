@@ -77,27 +77,22 @@ const frames = (stack: Stacktrace | undefined): Stacktrace => ({
 });
 
 const CODE = /^-?[A-Za-z0-9_.:-]{1,64}$/u;
-const NAME = /^[A-Za-z][\w$]{0,63}$/u;
 
 /**
  * An error raised in native code often reaches JavaScript with no stack, so
- * its code and class name are the only clue to where it came from. Both are
- * kept only when they look like identifiers; the message never is.
+ * its code is the only clue to where it came from. It is kept only when it
+ * looks like an identifier; the message never is.
  */
-const nativeClue = (original: unknown): string | undefined => {
+const errorCode = (original: unknown): string | undefined => {
   if (typeof original !== "object" || original === null) return;
-  const { code, name } = original as { code?: unknown; name?: unknown };
-  const parts = [
-    typeof name === "string" && name !== "Error" && NAME.test(name) ? name : undefined,
-    (typeof code === "string" || typeof code === "number") && CODE.test(String(code)) ? `code ${code}` : undefined,
-  ].filter((part) => part !== undefined);
-  return parts.length > 0 ? parts.join(" ") : undefined;
+  const { code } = original as { code?: unknown };
+  return (typeof code === "string" || typeof code === "number") && CODE.test(String(code)) ? String(code) : undefined;
 };
 
 /** Rebuild the event from diagnostic fields; arbitrary context never survives. */
 export const sanitizeCrashEvent = (event: ErrorEvent, hint?: CrashHint): ErrorEvent => {
   const exceptions = (event.exception?.values ?? []).slice(-5);
-  const clue = nativeClue(hint?.originalException);
+  const code = errorCode(hint?.originalException);
   const clean: ErrorEvent = {
     environment: "production",
     exception: {
@@ -107,9 +102,11 @@ export const sanitizeCrashEvent = (event: ErrorEvent, hint?: CrashHint): ErrorEv
           type: safeIdentifier(exception.mechanism?.type) ?? "generic",
         },
         stacktrace: frames(exception.stacktrace),
-        type: safeIdentifier(exception.type) ?? "Error",
-        // The SDK lists the original error last.
-        ...(clue !== undefined && index === exceptions.length - 1 ? { value: clue } : {}),
+        // The code rides in the type: the server redacts every value, and a
+        // code per issue is the grouping wanted. The SDK lists the original last.
+        type:
+          (safeIdentifier(exception.type) ?? "Error") +
+          (code !== undefined && index === exceptions.length - 1 ? `(${code})` : ""),
       })),
     },
     threads: {
