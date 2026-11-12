@@ -18,6 +18,8 @@ them or `bun run nx graph` to see their dependencies. See [AGENTS.md](AGENTS.md)
 for repository conventions.
 
 See [Run the API locally](packages/gloups-server/README.md) for the server setup.
+The [security audit of 2026-11-08](docs/security-audit-2026-11-08.md) lists the
+open leads that still need validation.
 
 ## Install and verify
 
