@@ -3,7 +3,7 @@ import { apiFetch } from '@/api/client';
 
 const CONSENT_KEY = 'gloups.consent.health';
 /** Raise this when what the person agrees to changes, so everyone is asked again. */
-export const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 2;
 
 /** The phone's copy, so a background sync can answer without the network. */
 export async function hasHealthConsent(): Promise<boolean> {

@@ -2,7 +2,7 @@ import { BunCrypto, BunHttpServer } from '@effect/platform-bun';
 import { ConfigProvider, Effect, Layer, ManagedRuntime, Option, Scope } from 'effect';
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServer } from 'effect/http';
 import { Agent } from './ai/agent';
-import { openCodeAgentLayer } from './ai/opencode-agent';
+import { claudeAgentLayer } from './ai/claude-agent';
 import { EventProducerScope } from './ai/sse';
 import { AgentAccess } from './account/application/agent-access';
 import { Auth } from './account/application/auth';
@@ -95,7 +95,7 @@ function outboundLayer(fetch: typeof globalThis.fetch | undefined) {
 /** Everything the routes need, each part stated once and built once. */
 function servicesLayer(config: Effect.Success<ReturnType<typeof appConfig.parse>>, agent: Agent | undefined) {
   const foundations = Layer.mergeAll(
-    agent === undefined ? openCodeAgentLayer(config.agent) : Layer.succeed(Agent, agent),
+    agent === undefined ? claudeAgentLayer(config.agent) : Layer.succeed(Agent, agent),
     Layer.effect(EventProducerScope, Effect.service(Scope.Scope)),
     BunCrypto.layerDigest,
     BunCrypto.layerSecureRandom,

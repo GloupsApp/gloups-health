@@ -13,10 +13,10 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { Console, Data, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
-import { openCodeConfig } from '../src/config';
+import { modelConfig } from '../src/config';
 import { totalsFromEstimation, safeParse } from '@gloups/contracts';
 import type { Agent } from '../src/ai/agent';
-import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
+import { makeClaudeAgent } from '../src/ai/claude-agent';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/logging/infrastructure/analysis/photo-prompt';
 import { IncrementalItemParser } from '../src/logging/infrastructure/analysis/item-stream';
 import { CIQUAL_TOOL, ground } from '../src/logging/infrastructure/analysis/ciqual';
@@ -26,6 +26,36 @@ import {
   photoEstimationSchema,
 } from '../src/logging/infrastructure/analysis/schema';
 import { localMoment } from '../src/logging/infrastructure/analysis/clock';
+
+/**
+ * What a phone's depth sensor would report for these photos, set with
+ * EVAL_DEPTH=1. The dataset's camera hangs 35.9 cm over the tray and one pixel
+ * covers 5.957e-3 cm², so the 640-pixel frame is 49 cm wide at the plate.
+ */
+const OVERHEAD_DEPTH = { distanceCm: 35.9, frameWidthCm: 640 * Math.sqrt(5.957e-3) };
+
+/**
+ * What the provider says each call used, read off its own stream, so a run
+ * also tells the price of a photo. Tokens written to and read from the cache
+ * are counted apart from the rest of the input.
+ */
+const used = { calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+  const response = await realFetch(...args);
+  if (response.body === null) return response;
+  const [ours, theirs] = response.body.tee();
+  used.calls += 1;
+  void new Response(ours).text().then((stream) => {
+    const last = (field: string) =>
+      Number([...stream.matchAll(new RegExp(`"${field}":(\\d+)`, 'g'))].at(-1)?.[1] ?? 0);
+    used.input += last('input_tokens');
+    used.cacheWrite += last('cache_creation_input_tokens');
+    used.cacheRead += last('cache_read_input_tokens');
+    used.output += last('output_tokens');
+  });
+  return new Response(theirs, response);
+}) as typeof fetch;
 
 class PhotoEvalError extends Data.TaggedError('PhotoEvalError')<{ readonly message: string }> {}
 
@@ -52,12 +82,12 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase
   const asked = agent.stream<unknown>(
     {
       system: PHOTO_SYSTEM_PROMPT,
-      effort: 'medium',
+      effort: (process.env.EVAL_EFFORT ?? 'medium') as 'low' | 'medium' | 'high',
       language: 'fr',
       text: buildPhotoMessage({
         eatenAtLabel: localMoment(new Date(2026, 8, 10, 12, 0, 0), 'Europe/Paris'),
         note: undefined,
-        depth: undefined,
+        depth: process.env.EVAL_DEPTH === '1' ? OVERHEAD_DEPTH : undefined,
         recentCorrections: [],
         habits: '',
         portions: '',
@@ -125,12 +155,12 @@ const main = Effect.gen(function* () {
     async () =>
       JSON.parse(await readFile(resolve(__dirname, 'photo-dataset.json'), 'utf8')) as { cases: PhotoCase[] },
   );
-  const agent = makeOpenCodeAgent(yield* openCodeConfig);
+  const agent = makeClaudeAgent(yield* modelConfig);
   // Without a token every call ends before any answer, and each dish would read as a failure.
   if (!agent.available()) {
     return yield* new PhotoEvalError({
       message:
-        'no model token: set OPENCODE_API_KEY in packages/gloups-server/.env',
+        'no model token: set ANTHROPIC_API_KEY in packages/gloups-server/.env',
     });
   }
   const results = [];
@@ -165,6 +195,13 @@ const main = Effect.gen(function* () {
   yield* Console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
   yield* Console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
   yield* Console.log(`mass MAPE        ${(mean((r) => r.massError) * 100).toFixed(1)}%`);
+  yield* Console.log(
+    `tokens per dish  input ${Math.round(used.input / results.length)}, cache write ${Math.round(
+      used.cacheWrite / results.length,
+    )}, cache read ${Math.round(used.cacheRead / results.length)}, output ${Math.round(
+      used.output / results.length,
+    )}, over ${(used.calls / results.length).toFixed(1)} calls`,
+  );
   yield* Console.log(`mass bias        ${(mean((r) => r.massBias) * 100).toFixed(1)}%`);
   yield* Console.log(
     `first item p50   ${median(scored.flatMap((r) => (r.firstItemMs === null ? [] : [r.firstItemMs])))} ms`,

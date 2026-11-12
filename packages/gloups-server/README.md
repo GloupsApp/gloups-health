@@ -22,31 +22,42 @@ Request `http://localhost:3000/health` to check that the server responds.
 
 ## Model provider
 
-The API calls DeepSeek V4.1 Flash through [OpenCode Go](https://opencode.ai/docs/go/)
-for every model feature. This is the MVP choice and is expected to change. If it
-does, update the [privacy policy](../gloups-front/src/data/privacy.ts).
+The API calls [Anthropic's API](https://platform.claude.com/docs) for every model
+feature, through `@effect/ai-anthropic`: Claude Haiku 5.5 for words, and Claude
+Sonnet 5.5 for any request that carries a photo. On the photo eval Haiku counted
+about 1.6 times the weight on the plate at every effort level, with or without a
+depth measurement; Sonnet was closer and twice as fast. If the provider or the
+model changes, update the [privacy policy](../gloups-front/src/data/privacy.ts)
+and the app's consent screen in the same pull request.
 
-Set `OPENCODE_API_KEY` to enable the model. Without it, model features are
-unavailable.
+Set `ANTHROPIC_API_KEY` to enable the model. Without it, model features are
+unavailable. `ANTHROPIC_MODEL` and `ANTHROPIC_PHOTO_MODEL` name other models, and
+`ANTHROPIC_API_URL` another endpoint.
 
-OpenCode Go has limits that the API inherits:
+The account is billed per token, from its credit balance:
 
-- Usage is capped per model in monthly dollars, with 5-hour (20%) and weekly (50%)
-  allowances inside the cap. The Go plan's cap for this model is $100 a month.
-- At the cap, requests stop. The API answers `ai_rate_limited` until the allowance
-  resets. Enabling Extra Usage in OpenCode falls back to the account's balance.
-- Go is designed for coding agents, and OpenCode monitors traffic for abuse.
-- Go and Go Plus are for a single-member workspace.
+- When the balance is spent or a rate limit is reached, requests stop and the API
+  answers `ai_rate_limited`.
+- Each call's tokens and list price are written to `ai_spend`, so the cost of a
+  photo or a coach request can be read from the database.
 
-Calls send a `gloups-api/1.0` user agent and a session ID per conversation, because
-Go refuses a call without `x-opencode-session`. They do not send `response_format`,
-because one of Go's upstreams refuses it at random, so answers are validated after
-they arrive. An answer that is not usable JSON is retried once.
+Calls send a `gloups-api/1.0` user agent and ask for inference in the United States
+(`inference_geo`), which the privacy policy states and which costs 1.1 times the
+list price. The model thinks before it answers, at the effort each feature asks
+for, with a ceiling of 16,000 output
+tokens that covers the thinking. Answers are not constrained by a schema at the
+provider: the prompt asks for the shape, the answer is validated after it arrives,
+and one that is not usable JSON is retried once. The French system prompt
+and the tools carry a cache marker, so a second call within five minutes reads
+them back at a fraction of the price; the language instruction sits after the
+marker so one cached prefix serves both languages. On the last turn of a question
+the API asks for the answer in words instead of withdrawing the tools, because a
+history that holds tool calls needs them defined.
 
 After the backend migration, try TypeSafe's Jev through `@effect/ai-typesafe` as an
 optional first step for photos: `Decision.probability` for "is this food?" and
-`Decision.locate` to box the plate while DeepSeek writes the estimate. Jev returns
-typed decisions rather than meal estimates, so it adds to DeepSeek and does not
+`Decision.locate` to box the plate while the model writes the estimate. Jev returns
+typed decisions rather than meal estimates, so it adds to the model and does not
 replace it. TypeSafe labels images and Box as not production-ready, so check their
 status first.
 
@@ -262,7 +273,7 @@ After `bun install --frozen-lockfile`, the published TypeScript source is under
 `packages/gloups-server/node_modules/effect/src`,
 `packages/gloups-server/node_modules/@effect/platform-bun/src`,
 `packages/gloups-server/node_modules/@effect/sql-pg/src`, and
-`packages/gloups-server/node_modules/@effect/ai-openai-compat/src`.
+`packages/gloups-server/node_modules/@effect/ai-anthropic/src`.
 Point `rg --no-ignore` at the relevant source directory.
 
 For upstream tests and examples, reuse the checkout for the API's pinned

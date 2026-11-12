@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiFetch } from '@/api/client';
-import { hasHealthConsent, recordHealthConsent } from './consent';
+import { CONSENT_VERSION, hasHealthConsent, recordHealthConsent } from './consent';
 
 jest.mock('@/api/client', () => ({ apiFetch: jest.fn(async () => ({})) }));
 
@@ -16,7 +16,7 @@ describe('health consent', () => {
 
   it('sends consent to the server and remembers it', async () => {
     await recordHealthConsent();
-    expect(apiFetch).toHaveBeenCalledWith('/me/health-consent', { method: 'PUT', body: '{"version":1}' });
+    expect(apiFetch).toHaveBeenCalledWith('/me/health-consent', { method: 'PUT', body: JSON.stringify({ version: CONSENT_VERSION }) });
     expect(await hasHealthConsent()).toBe(true);
   });
 
@@ -27,7 +27,7 @@ describe('health consent', () => {
   });
 
   it('asks again after an older version', async () => {
-    await AsyncStorage.setItem('gloups.consent.health', '0');
+    await AsyncStorage.setItem('gloups.consent.health', String(CONSENT_VERSION - 1));
     expect(await hasHealthConsent()).toBe(false);
   });
 });

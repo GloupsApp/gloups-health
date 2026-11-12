@@ -13,8 +13,8 @@ export class AiAnswerError extends Data.TaggedError('AiAnswerError')<{
 export type AgentError = AiProviderError | AiUnavailable;
 
 /**
- * What a provider refusal means to the person waiting. OpenCode Go's monthly
- * cap arrives as a rate limit or a spent quota, so it reads as ai_rate_limited.
+ * What a provider refusal means to the person waiting. A spent credit balance
+ * and a rate limit both read as ai_rate_limited.
  */
 export function translateAiError(reason: string, cause: unknown): AgentError {
   switch (reason) {
@@ -27,6 +27,6 @@ export function translateAiError(reason: string, cause: unknown): AgentError {
     case 'NetworkError':
       return new AiUnavailable({ code: 'ai_overloaded' });
     default:
-      return new AiProviderError({ cause, message: 'OpenCode call failed' });
+      return new AiProviderError({ cause, message: 'Model call failed' });
   }
 }
