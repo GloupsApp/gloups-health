@@ -13,7 +13,6 @@ export const account = {
   healthStore: {
     ios: 'Health',
     iosFull: 'Apple Health',
-    android: 'Health Connect',
   },
   google: {
     continue: 'Continue with Google',
@@ -396,6 +395,7 @@ export const account = {
     perDay: '{{kcal}} cal a day',
     readFromHealth: 'Read from Health over 14 days. Nothing to set.',
     noWatch: 'Without a watch, Gloups starts from a typical day.',
+    typicalDayOnly: 'Gloups starts from a typical day.',
     linkHealth: 'Connect Health',
     meals: 'Your meals',
     uncheckMeal: 'Uncheck a meal you usually skip.',

@@ -16,6 +16,7 @@ import { readSession } from '@/api/session';
 import { todayKey } from '@/store/day';
 import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL } from '@/lib/links';
 import { getPurchasesBridge } from '@/billing/purchases';
+import { healthStoreOffered } from '@/health/offered';
 import { remindersBlocked, remindersOn, setReminders } from '@/notify/reminders';
 import { LANGUAGES, useLanguageStore, type Language, type LanguageChoice } from '@/i18n';
 import { systemLanguage } from '@/i18n/language';
@@ -60,6 +61,8 @@ export default function SettingsScreen() {
   const setLanguageChoice = useLanguageStore((state) => state.setChoice);
   const [busy, setBusy] = useState<'export' | 'sign-out' | 'restore' | null>(null);
   const [email, setEmail] = useState('');
+  // Android has no health store to connect, so its entry is not there at all.
+  const entries = ENTRIES.filter((entry) => entry.id !== 'health' || healthStoreOffered());
 
   useEffect(() => {
     void useMeStore.getState().load();
@@ -240,14 +243,14 @@ export default function SettingsScreen() {
       </View>
 
       <View style={group}>
-        {ENTRIES.map((entry, index) => (
+        {entries.map((entry, index) => (
           <Row
             key={entry.href}
             icon={entry.icon}
             tint={theme.color[entry.tint]}
             label={t(`home.settings.entries.${entry.id}.label`)}
             hint={t(`home.settings.entries.${entry.id}.hint`)}
-            last={index === ENTRIES.length - 1}
+            last={index === entries.length - 1}
             onPress={() => router.push(entry.href)}
           >
             {chevron}

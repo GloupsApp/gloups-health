@@ -1,6 +1,6 @@
 import { Tap } from '@/components/Tap';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,7 @@ import { useDayStore, todayKey } from '@/store/day';
 import { formatKcal } from '@/lib/format';
 import { formatNumber } from '@/i18n/format';
 import { getHealthBridge } from '@/health/bridge';
+import { healthStoreOffered } from '@/health/offered';
 import { connectHealth, healthConnected } from '@/health/sync';
 import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
@@ -30,7 +31,6 @@ const STEPS = 3;
 
 const RATES = [0.25, 0.5, 0.75] as const;
 
-const HEALTH = Platform.OS === 'android' ? 'android' : 'ios';
 
 const GOALS: { value: Draft['goal']; rate: number; icon: IconName }[] = [
   { value: 'lose', rate: 0.5, icon: 'trendDown' },
@@ -77,7 +77,8 @@ export default function OnboardingScreen() {
 
   // Whatever Health already knows of the body is not asked twice.
   useEffect(() => {
-    const bridge = getHealthBridge();
+    // Android has no store to connect: the card never shows there.
+    const bridge = healthStoreOffered() ? getHealthBridge() : null;
     if (bridge === null) return;
     void (async () => {
       if (!(await bridge.isAvailable())) return;
@@ -243,7 +244,7 @@ export default function OnboardingScreen() {
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
-                  {t('account.onboarding.healthCard.title', { store: t(`account.healthStore.${HEALTH}`) })}
+                  {t('account.onboarding.healthCard.title', { store: t('account.healthStore.ios') })}
                 </Text>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
                   {t('account.onboarding.healthCard.body')}

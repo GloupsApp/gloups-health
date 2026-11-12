@@ -3,14 +3,15 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { Icon } from '@/components/Icon';
 import { SheetHeader } from '@/components/SheetHeader';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { t as translate } from '@/i18n';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 import { getHealthBridge } from '@/health/bridge';
+import { healthStoreOffered } from '@/health/offered';
 import { connectHealth, healthConnected, pullFromHealth, type SyncOutcome } from '@/health/sync';
 import {
   DEFAULT_PREFERENCES,
@@ -21,10 +22,8 @@ import {
 import { apiFetch } from '@/api/client';
 import { useDayStore, todayKey } from '@/store/day';
 
-const STORE_KEY = Platform.OS === 'android' ? 'android' : 'iosFull';
-
-/** "Apple Santé" or "Health Connect", in the app's current language. */
-const storeName = () => translate(`account.healthStore.${STORE_KEY}`);
+/** "Apple Health" or "Apple Santé", in the app's current language. */
+const storeName = () => translate('account.healthStore.iosFull');
 
 const READ_ROWS = [
   { key: 'activity', path: 'M13 3 5 14h6l-1 7 8-11h-6z' },
@@ -32,7 +31,13 @@ const READ_ROWS = [
   { key: 'steps', path: 'M8 20c-1.5-2 0-4 0-6a3 3 0 1 1 6 0c0 2 1.5 4 0 6z' },
 ] as const satisfies readonly { key: keyof HealthPreferences; path: string }[];
 
-export default function HealthSettingsScreen() {
+/** Only iOS has a store to connect; a link that lands here elsewhere goes home. */
+export default function HealthSettingsRoute() {
+  if (!healthStoreOffered()) return <Redirect href="/" />;
+  return <HealthSettingsScreen />;
+}
+
+function HealthSettingsScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
