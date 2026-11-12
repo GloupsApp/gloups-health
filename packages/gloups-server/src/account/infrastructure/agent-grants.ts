@@ -1,5 +1,5 @@
 import { and, arrayContains, eq, gt, inArray, isNull, or } from 'drizzle-orm';
-import { Clock, Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import type { Database } from '../../db/database';
 import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken } from '../../db/schema';
 import { UserId } from '../../shared/domain/user-id';
@@ -23,7 +23,7 @@ export async function digestToken(token: string) {
 export function agentGrants(db: Database, resource: string) {
   const grant = Effect.fn('AgentGrants.grant')(function* (token: string) {
     const hashed = yield* Effect.promise(() => digestToken(token));
-    const now = new Date(yield* Clock.currentTimeMillis);
+    const now = yield* DateTime.nowAsDate;
     const [row] = yield* db
       .select({
         userId: oauthAccessToken.userId,

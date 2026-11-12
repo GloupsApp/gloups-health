@@ -21,6 +21,7 @@ import { MacroWriter } from './macro-writer';
 import { ProductJournal } from './product-journal';
 import { ProductSource } from './product-source';
 import { Products } from './products';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 export interface ProductLog {
   readonly userId: UserId;
@@ -141,7 +142,7 @@ export class Catalog extends Context.Service<
 
         const fresh = answer.success;
         const complete = yield* fill(fresh, false);
-        yield* products.save(complete, complete !== fresh, new Date(now));
+        yield* products.save(complete, complete !== fresh, dateAt(now));
         return yield* rate(complete);
       });
 

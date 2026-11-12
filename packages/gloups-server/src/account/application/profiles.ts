@@ -1,5 +1,5 @@
 import { dayKey, usualActivity, USUAL_WINDOW_DAYS, type Kitchen } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { AccountGone, GoalRefused } from '../domain/errors';
 import { normalizeKitchen } from '../domain/kitchen';
@@ -13,6 +13,7 @@ import {
 } from '../domain/profile';
 import { AccountFiles } from './account-files';
 import { ProfileStore, type HealthConsent } from './profile-store';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 const DAY_MS = 86_400_000;
 
@@ -47,7 +48,7 @@ export class Profiles extends Context.Service<
       const usual = Effect.fnUntraced(function* (userId: UserId, timeZone: string, now: Date) {
         const days = yield* store.activitySince(
           userId,
-          new Date(now.getTime() - (USUAL_WINDOW_DAYS + 1) * DAY_MS),
+          dateAt(now.getTime() - (USUAL_WINDOW_DAYS + 1) * DAY_MS),
         );
         return usualActivity(
           days.map((day) => ({ date: day.date.toISOString().slice(0, 10), activeKcal: day.activeKcal })),
@@ -59,7 +60,7 @@ export class Profiles extends Context.Service<
         const reason = goalRefusal(input);
         if (reason !== null) return yield* new GoalRefused({ reason });
 
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         const data = toStored(input);
         const adjustKcal = yield* store.save(userId, data, now);
         return profileView(
@@ -74,7 +75,7 @@ export class Profiles extends Context.Service<
         const stored = yield* store.find(userId);
         if (stored === undefined) return null;
 
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         return profileView(
           fromStored(stored),
           yield* usual(userId, stored.timeZone, now),
@@ -105,7 +106,7 @@ export class Profiles extends Context.Service<
       });
 
       const saveHealthConsent = Effect.fn('Profiles.saveHealthConsent')(function* (userId: UserId, version: number) {
-        const consent = { version, givenAt: new Date(yield* Clock.currentTimeMillis) };
+        const consent = { version, givenAt: yield* DateTime.nowAsDate };
         const saved = yield* store.saveHealthConsent(userId, consent);
         if (!saved) return yield* new AccountGone();
         return consent;

@@ -53,6 +53,7 @@ import {
   list,
 } from '@gloups/contracts';
 import { localMoment } from '../../logging/infrastructure/analysis/clock';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 /** The turns read back into the prompt, before the character window applies. */
 const HISTORY_TURNS = 10;
@@ -344,7 +345,7 @@ class CoachMindAdapter {
                 Effect.gen({ self: this }, function* () {
                   const now = yield* Clock.currentTimeMillis;
                   const entries = yield* this.db.query.weightEntry.findMany({
-                    where: { userId, measuredAt: { gte: new Date(now - weeks * 7 * DAY_MS) } },
+                    where: { userId, measuredAt: { gte: dateAt(now - weeks * 7 * DAY_MS) } },
                     orderBy: { measuredAt: 'asc' },
                     columns: { measuredAt: true, kg: true },
                   });
@@ -372,7 +373,7 @@ class CoachMindAdapter {
   ) {
     return Effect.gen({ self: this }, function* () {
       const now = yield* DateTime.nowAsDate;
-      const since = new Date(now);
+      const since = dateAt(now.getTime());
       since.setUTCMonth(since.getUTCMonth() - WEIGHT_MONTHS);
       // Her midnight, not the server's: a question asked at 00:30 in Paris is
       // about the new day even while UTC is still on the old one.

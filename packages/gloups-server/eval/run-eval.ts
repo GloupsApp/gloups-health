@@ -19,6 +19,8 @@ import { estimationJsonSchema } from '../src/logging/infrastructure/analysis/sch
 import type { Agent } from '../src/ai/agent';
 import { makeClaudeAgent } from '../src/ai/claude-agent';
 import { localMoment } from '../src/logging/infrastructure/analysis/clock';
+import { dateAt } from '../src/shared/domain/wall-clock';
+import { fromJson } from '../src/shared/domain/json';
 
 interface EvalCase {
   id: string;
@@ -31,7 +33,8 @@ interface EvalCase {
 }
 
 const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: EvalCase) {
-  const eatenAt = new Date(2026, 8, 10, testCase.hour, 0, 0);
+  // Paris is two hours ahead of UTC in September.
+  const eatenAt = dateAt(`2026-09-10T${String(testCase.hour).padStart(2, '0')}:00:00+02:00`);
 
   const asked = agent.run<unknown>({
     system: ESTIMATION_SYSTEM_PROMPT,
@@ -77,10 +80,9 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: EvalCase)
 });
 
 const main = Effect.gen(function* () {
-  const dataset = yield* Effect.tryPromise(
-    async () =>
-      JSON.parse(await readFile(resolve(__dirname, 'dataset.json'), 'utf8')) as { cases: EvalCase[] },
-  );
+  const dataset = (yield* Effect.promise(() => readFile(resolve(__dirname, 'dataset.json'), 'utf8')).pipe(
+    Effect.flatMap(fromJson),
+  )) as { cases: EvalCase[] };
   const agent = makeClaudeAgent(yield* modelConfig);
   const results = [];
 

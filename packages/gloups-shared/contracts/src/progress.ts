@@ -1,5 +1,5 @@
 import * as Schema from 'effect/Schema';
-import { nonNegative, positive, nonNegativeInt, positiveInt, between, list, withDefault } from './schema';
+import { nonNegative, positive, nonNegativeInt, positiveInt, list, withDefault } from './schema';
 import { ACTIVITY_MULTIPLIER, activityLevelSchema, goalSchema, type ActivityLevel, type Goal } from './nutrition';
 import { mealTypeSchema, type MealType } from './meal';
 

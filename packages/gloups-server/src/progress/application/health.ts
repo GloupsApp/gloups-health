@@ -10,6 +10,7 @@ import {
   type WeightReading,
 } from '../domain/health';
 import { WeightHistory } from './weight-history';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 const DAY_MS = 86_400_000;
 
@@ -84,7 +85,7 @@ export class Health extends Context.Service<
 
       const history = Effect.fn('Health.history')(function* (userId: UserId, days: number) {
         const now = yield* Clock.currentTimeMillis;
-        return yield* weights.since(userId, new Date(now - days * DAY_MS));
+        return yield* weights.since(userId, dateAt(now - days * DAY_MS));
       });
 
       const editWeight = Effect.fn('Health.editWeight')(function* (

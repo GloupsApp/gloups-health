@@ -6,12 +6,13 @@ import {
   type Meal,
   type MealType,
 } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 import { adjustAt } from '../../shared/domain/body-history';
 import type { UserId } from '../../shared/domain/user-id';
 import { dayObjectives, daySummary, hungerValue, mealDates } from '../domain/day';
 import { DayNeighbours } from './day-neighbours';
 import { DayRecords, type HistoryOptions } from './day-records';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 export class Days extends Context.Service<
   Days,
@@ -46,14 +47,14 @@ export class Days extends Context.Service<
         if (dates.length === 0) return { meals, nextBefore, objectives: {} };
 
         const record = yield* records.historyRecord(userId, dates);
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         return { meals, nextBefore, objectives: dayObjectives(profile, record, dates, now) };
       });
 
       const setHunger = Effect.fn('Days.setHunger')(function* (userId: UserId, level: HungerLevel) {
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         const profile = yield* records.profile(userId);
-        const date = new Date(`${dayKey(now, profile?.timeZone ?? 'Europe/Paris')}T00:00:00.000Z`);
+        const date = dateAt(`${dayKey(now, profile?.timeZone ?? 'Europe/Paris')}T00:00:00.000Z`);
         yield* records.saveHunger(userId, date, hungerValue(level));
       });
 
@@ -63,11 +64,11 @@ export class Days extends Context.Service<
         mealType: MealType,
         fasted: boolean,
       ) {
-        yield* records.setFasted(userId, new Date(`${date}T00:00:00.000Z`), mealType, fasted);
+        yield* records.setFasted(userId, dateAt(`${date}T00:00:00.000Z`), mealType, fasted);
       });
 
       const getDay = Effect.fn('Days.getDay')(function* (userId: UserId, date: string, at?: Date) {
-        const now = at ?? new Date(yield* Clock.currentTimeMillis);
+        const now = at ?? (yield* DateTime.nowAsDate);
         const profile = yield* records.profile(userId);
         const timeZone = profile?.timeZone ?? 'Europe/Paris';
 

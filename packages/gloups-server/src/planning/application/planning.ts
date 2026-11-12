@@ -1,5 +1,5 @@
 import type { Meal, PlannedMeal, PlannedMealInput } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { PlannedMealNotFound, SourceMealNotFound } from '../domain/errors';
 import {
@@ -63,7 +63,7 @@ export class Planning extends Context.Service<
       });
 
       const eaten = Effect.fn('Planning.eaten')(function* (userId: UserId, id: PlannedMealId) {
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         return yield* plans.withPlanLock(
           userId,
           Effect.gen(function* () {

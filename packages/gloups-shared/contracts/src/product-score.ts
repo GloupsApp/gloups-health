@@ -42,7 +42,7 @@ const MAX_ADDITIVES = 25;
 const MAX_PROCESSING = 10;
 const MAX_ORGANIC = 10;
 
-const NUTRITION_POINTS: Record<string, number> = { a: 55, b: 41, c: 28, d: 14, e: 0 };
+const NUTRITION_POINTS: Record<string, number> = { a: MAX_NUTRITION, b: 41, c: 28, d: 14, e: 0 };
 
 /** One additive the EFSA flags for overexposure keeps the product out of "good". */
 const HIGH_RISK_CEILING = 49;
