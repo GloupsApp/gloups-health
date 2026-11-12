@@ -82,7 +82,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase
   const asked = agent.stream<unknown>(
     {
       system: PHOTO_SYSTEM_PROMPT,
-      effort: 'medium',
+      effort: (process.env.EVAL_EFFORT ?? 'medium') as 'low' | 'medium' | 'high',
       language: 'fr',
       text: buildPhotoMessage({
         eatenAtLabel: localMoment(new Date(2026, 8, 10, 12, 0, 0), 'Europe/Paris'),
