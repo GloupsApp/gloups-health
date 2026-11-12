@@ -48,6 +48,16 @@ results.
 Update it in the same pull request as any new provider, data type, or retention
 period. The app links here, and the API's `/privacy` redirects here for older builds.
 
+## Terms, support, and account deletion
+
+[`src/data/terms.ts`](src/data/terms.ts) holds the terms served at `/terms`.
+[`src/data/help.ts`](src/data/help.ts) holds `/support` and `/delete-account`.
+The store listings link to all three, and the app's paywall links to the terms.
+Keep the button names they quote in step with the app's English strings, and
+change them in the same pull request as the plan, the free allowance, or what an
+erase removes. [`legal-page.astro`](src/components/legal-page.astro) renders
+these pages and the privacy policy.
+
 ## Links
 
 [`src/data/links.ts`](src/data/links.ts) holds the nav destinations. Docs, iOS,
