@@ -71,8 +71,13 @@ RUN cd packages/gloups-web && bun run build
 
 FROM base AS web
 ARG REVISION=unknown
+# The values web-builder fixed in the pages, so a release can check the image.
+ARG GLOUPS_API_URL=https://api.gloups.app
+ARG GLOUPS_SOCIAL=
 LABEL org.opencontainers.image.source="https://github.com/GloupsApp/gloups-health" \
-      org.opencontainers.image.revision=$REVISION
+      org.opencontainers.image.revision=$REVISION \
+      app.gloups.web.api-url=$GLOUPS_API_URL \
+      app.gloups.web.social=$GLOUPS_SOCIAL
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=4346 HOSTNAME=0.0.0.0
 COPY --from=web-builder /app/packages/gloups-web/.next/standalone ./
 COPY --from=web-builder /app/packages/gloups-web/.next/static ./packages/gloups-web/.next/static
