@@ -54,7 +54,7 @@ const OATS_ANSWER = {
 
 describe('catalog', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let accessToken: string;
   let calls = 0;
   const images: string[] = [];

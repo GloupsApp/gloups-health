@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 
 const apply = process.argv.includes('--apply');
 
-async function main(db: Database): Promise<void> {
+async function main(db: Database['Service']): Promise<void> {
   const root = resolve(process.env.GLOUPS_PHOTO_DIR ?? '.photos');
 
   const users = new Set(

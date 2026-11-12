@@ -1,6 +1,6 @@
 import { promisify } from 'node:util';
 import { brotliDecompress, gunzip, inflate } from 'node:zlib';
-import { ByteSize, Cause, Effect } from 'effect';
+import { ByteSize, Cause, Effect, Schema } from 'effect';
 import { HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiError } from 'effect/http-api';
 import { recordFailure } from '../observability/operations';
@@ -84,7 +84,7 @@ export function settleFailure<E>(cause: Cause.Cause<E>, method: string, route: s
   if (HttpApiError.HttpApiSchemaError.is(failure) && failure.kind !== 'Body' && failure.kind !== 'ResponseHeaders') {
     return Effect.fail(invalidBody);
   }
-  if (failure instanceof AccountGone) {
+  if (Schema.is(AccountGone)(failure)) {
     return Effect.succeed(
       HttpServerResponse.jsonUnsafe(
         { statusCode: 401, message: 'user_no_longer_exists', error: 'Unauthorized' },

@@ -9,7 +9,7 @@ import { signInAs } from './sign-in';
 
 describe('meal history', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let accessToken: string;
   let userId: string;
 

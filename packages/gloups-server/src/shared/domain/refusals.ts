@@ -32,11 +32,8 @@ export class UnexpectedFailure extends Data.TaggedError('UnexpectedFailure')<{ r
 /** Why another context could not do what was asked, whichever one was asked. */
 export type Upstream = AccountGone | AiUnavailable | HouseFull | QuotaExhausted | UnexpectedFailure;
 
+const isRefusal = Schema.is(Schema.Union([AccountGone, AiUnavailable, HouseFull, QuotaExhausted]));
+
 export function asUpstream(error: Error): Upstream {
-  return error instanceof AccountGone ||
-    error instanceof AiUnavailable ||
-    error instanceof HouseFull ||
-    error instanceof QuotaExhausted
-    ? error
-    : new UnexpectedFailure({ cause: error });
+  return isRefusal(error) ? error : new UnexpectedFailure({ cause: error });
 }

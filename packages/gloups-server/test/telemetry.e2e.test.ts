@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { SecureRandom } from 'effect/crypto';
 import { AgentStub } from './agent-stub';
 import { request } from './http';
 import { startTestApi, type TestApi } from './test-api';
@@ -142,7 +143,7 @@ describe('telemetry', () => {
     const answer = await fetch(`${api.url}/api/auth/sign-up/email`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', traceparent: `00-${chosen}-${'b'.repeat(16)}-01` },
-      body: JSON.stringify({ email: emailFor(crypto.randomUUID()), password: SYNTHETIC_PASSWORD, name: '' }),
+      body: JSON.stringify({ email: emailFor(SecureRandom.uuidV4Unsafe()), password: SYNTHETIC_PASSWORD, name: '' }),
     });
     expect(answer.status).toBe(200);
     await api.close();

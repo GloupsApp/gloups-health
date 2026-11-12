@@ -1,7 +1,13 @@
 "use client";
 
-import type { AgentScope } from "@gloups/contracts";
-import { Data, Effect } from "effect";
+import { agentScopeSchema } from "@gloups/contracts";
+import { Data, Effect, Layer, Schema } from "effect";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 import { Atom } from "effect/reactivity";
 
 import { authClient } from "./auth-client";
@@ -110,45 +116,64 @@ export const decide = Atom.fn((decision: Decision) =>
   )
 );
 
+/**
+ * The client for the API's own routes. It sends the web's session cookie and
+ * leaves trace headers off, which the API does not allow across origins.
+ */
+const apiRuntime = Atom.runtime(
+  Layer.mergeAll(
+    FetchHttpClient.layer,
+    Layer.succeed(FetchHttpClient.RequestInit, { credentials: "include" }),
+    Layer.succeed(HttpClient.TracerPropagationEnabled, false)
+  )
+);
+
 /** A call to the API's own routes, with the web's session cookie. */
-const send = (path: string, init: RequestInit = {}) =>
-  Effect.tryPromise({
-    catch: () => new AuthRefused({ code: "NETWORK" }),
-    try: () => fetch(`${API_URL}${path}`, { ...init, credentials: "include" }),
-  }).pipe(
+const send = (method: "GET" | "DELETE", path: string) =>
+  HttpClient.execute(HttpClientRequest.make(method)(`${API_URL}${path}`)).pipe(
+    Effect.mapError(() => new AuthRefused({ code: "NETWORK" })),
     Effect.flatMap((response) => {
       if (response.status === 401) {
         return Effect.fail(new AuthRefused({ code: "SIGNED_OUT" }));
       }
 
-      return response.ok
+      return response.status >= 200 && response.status < 300
         ? Effect.succeed(response)
         : Effect.fail(new AuthRefused({ code: `HTTP_${response.status}` }));
     })
   );
 
-export interface ConnectedAgent {
-  readonly clientId: string;
-  readonly name: string;
-  readonly uri: string | null;
-  readonly icon: string | null;
-  readonly scopes: readonly AgentScope[];
-  readonly connectedAt: string;
-}
+const connectedAgentSchema = Schema.Struct({
+  clientId: Schema.String,
+  connectedAt: Schema.String,
+  icon: Schema.NullOr(Schema.String),
+  name: Schema.String,
+  scopes: Schema.Array(agentScopeSchema),
+  uri: Schema.NullOr(Schema.String),
+});
+
+export type ConnectedAgent = typeof connectedAgentSchema.Type;
+
+/** What the API answers on `/me/agents`. */
+const connectedAgentsSchema = Schema.Struct({
+  agents: Schema.Array(connectedAgentSchema),
+});
 
 /** The assistants this person let in. Refreshed after each disconnection. */
-export const connectedAgents = Atom.make(
-  send("/me/agents").pipe(
+export const connectedAgents = apiRuntime.atom(
+  send("GET", "/me/agents").pipe(
     Effect.flatMap((response) =>
-      Effect.promise<{ agents: ConnectedAgent[] }>(() => response.json())
+      Effect.orDie(
+        HttpClientResponse.schemaBodyJson(connectedAgentsSchema)(response)
+      )
     ),
     Effect.map(({ agents }) => agents)
   )
 );
 
 /** Ends one assistant's access at once. */
-export const disconnect = Atom.fn((clientId: string) =>
-  send(`/me/agents/${encodeURIComponent(clientId)}`, { method: "DELETE" }).pipe(
+export const disconnect = apiRuntime.fn((clientId: string) =>
+  send("DELETE", `/me/agents/${encodeURIComponent(clientId)}`).pipe(
     Effect.asVoid
   )
 );

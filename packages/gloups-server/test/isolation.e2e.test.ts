@@ -43,7 +43,7 @@ const estimation: Estimation = {
  */
 describe('tenant isolation', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
 
   let alice = { token: '', userId: '', mealId: '' };
   let mallory = { token: '', userId: '' };

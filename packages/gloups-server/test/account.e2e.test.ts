@@ -10,7 +10,7 @@ import { emailFor, signInAs } from './sign-in';
 
 describe('account export and sign-in on another phone', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
 
   const signIn = async (label: string) => (await signInAs(app.url, label)).body;
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });

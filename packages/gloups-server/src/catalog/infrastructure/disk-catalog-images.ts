@@ -26,7 +26,7 @@ function noImage(barcode: string) {
 }
 
 function diskCatalogImages(
-  db: Database,
+  db: Database['Service'],
   config: CatalogConfig,
   scope: Scope.Scope,
   fs: FileSystem.FileSystem,

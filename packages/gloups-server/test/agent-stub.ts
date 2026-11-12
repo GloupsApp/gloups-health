@@ -11,11 +11,13 @@ import type { Estimation } from '@gloups/contracts';
 import type { Language } from '../src/shared/domain/language';
 import { toJson } from '../src/shared/domain/json';
 
+type AgentService = Agent['Service'];
+
 /**
  * Stands in for the model in the end to end runs: the same methods, answering
  * from a script rather than from a provider.
  */
-export class AgentStub implements Agent {
+export class AgentStub implements AgentService {
   calls = 0;
   failNext = false;
   streamDelayMs = 0;

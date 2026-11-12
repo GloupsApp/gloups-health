@@ -12,7 +12,7 @@ const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
 describe('sign-in', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
 
   const signUp = (label: string, extra: Record<string, unknown> = {}) =>
     request(app.url)

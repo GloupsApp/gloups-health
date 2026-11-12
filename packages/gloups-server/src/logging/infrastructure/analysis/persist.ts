@@ -25,7 +25,7 @@ export interface PersistInput {
  * failure a phone cannot tell from a refusal, so it sends again.
  */
 export const alreadyLogged = Effect.fn('alreadyLogged')(function* (
-  db: Database,
+  db: Database['Service'],
   userId: string,
   requestId: string | undefined,
 ) {
@@ -38,7 +38,7 @@ export const alreadyLogged = Effect.fn('alreadyLogged')(function* (
 });
 
 export const persistEstimation = Effect.fn('persistEstimation')(function* (
-  db: Database,
+  db: Database['Service'],
   input: PersistInput,
 ) {
   const already = yield* alreadyLogged(db, input.userId, input.requestId);

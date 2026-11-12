@@ -75,7 +75,7 @@ import { tipJournalLayer, tipWriterLayer } from './coaching/infrastructure/tip-a
 interface ServerOptions {
   readonly port?: number;
   readonly hostname?: string;
-  readonly agent?: Agent;
+  readonly agent?: Agent['Service'];
   /** Answers in place of the outside services. */
   readonly fetch?: typeof globalThis.fetch;
 }
@@ -93,7 +93,7 @@ function outboundLayer(fetch: typeof globalThis.fetch | undefined) {
 }
 
 /** Everything the routes need, each part stated once and built once. */
-function servicesLayer(config: Effect.Success<ReturnType<typeof appConfig.parse>>, agent: Agent | undefined) {
+function servicesLayer(config: Effect.Success<ReturnType<typeof appConfig.parse>>, agent: Agent['Service'] | undefined) {
   const foundations = Layer.mergeAll(
     agent === undefined ? claudeAgentLayer(config.agent) : Layer.succeed(Agent, agent),
     Layer.effect(EventProducerScope, Effect.service(Scope.Scope)),

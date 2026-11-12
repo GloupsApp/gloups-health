@@ -7,9 +7,7 @@ import { relations } from './relations';
 
 const makeDatabase = makeWithDefaults({ relations });
 
-export type Database = Effect.Success<typeof makeDatabase>;
-
-export const Database = Context.Service<Database>('gloups/db/Database');
+export class Database extends Context.Service<Database, Effect.Success<typeof makeDatabase>>()('gloups/db/Database') {}
 
 /** How the connections are being used, for metrics. */
 export class DatabasePool extends Context.Service<DatabasePool, { readonly stats: Effect.Effect<Pool.Stats> }>()(
@@ -47,7 +45,7 @@ export function databaseLayer(url: Redacted.Redacted<string>) {
   return Layer.merge(Layer.effect(Database, connectedDatabase), pool).pipe(Layer.provide(client));
 }
 
-export function withDatabase<A>(use: (database: Database) => Promise<A>): Promise<A> {
+export function withDatabase<A>(use: (database: Database['Service']) => Promise<A>): Promise<A> {
   return Effect.runPromise(
     Effect.gen(function* () {
       const url = yield* databaseUrl;

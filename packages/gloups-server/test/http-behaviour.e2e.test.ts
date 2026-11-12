@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { Effect } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 import { connect } from 'node:net';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 import { signInAs } from './sign-in';
@@ -17,7 +19,7 @@ describe('HTTP behaviour', () => {
   beforeAll(async () => {
     api = await startTestApi(undefined, { NODE_ENV: 'development' });
     base = api.url;
-    token = (await signInAs(base, crypto.randomUUID())).body.accessToken;
+    token = (await signInAs(base, SecureRandom.uuidV4Unsafe())).body.accessToken;
   });
 
   afterAll(() => api.close());
@@ -31,17 +33,19 @@ describe('HTTP behaviour', () => {
   /** The request line exactly as written: fetch would tidy the slashes away. */
   function sendRaw(target: string) {
     const { hostname, port } = new URL(base);
-    return new Promise<string>((resolve, reject) => {
-      let answer = '';
-      const socket = connect(Number(port), hostname, () => {
-        socket.write(`GET ${target} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n`);
-      });
-      socket.on('data', (chunk) => {
-        answer += String(chunk);
-      });
-      socket.on('end', () => resolve(answer));
-      socket.on('error', reject);
-    });
+    return Effect.runPromise(
+      Effect.callback<string, Error>((resume) => {
+        let answer = '';
+        const socket = connect(Number(port), hostname, () => {
+          socket.write(`GET ${target} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n`);
+        });
+        socket.on('data', (chunk) => {
+          answer += String(chunk);
+        });
+        socket.on('end', () => resume(Effect.succeed(answer)));
+        socket.on('error', (error) => resume(Effect.fail(error)));
+      }),
+    );
   }
 
   const json = { 'content-type': 'application/json' };
