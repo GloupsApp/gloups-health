@@ -4,35 +4,51 @@ import { defineAgentTool, type AgentRequest } from './agent';
 import { AiUnavailable } from '../shared/domain/refusals';
 import { AiProviderError } from './errors';
 import { languageInstruction } from './language-instruction';
-import { makeOpenCodeAgent } from './opencode-agent';
+import { makeClaudeAgent } from './claude-agent';
 
-type Delta = Record<string, unknown>;
+const event = (type: string, data: Record<string, unknown>) =>
+  `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 
-const chunk = (delta: Delta, finish: string | null = null) =>
-  `data: ${JSON.stringify({
-    id: 'chunk',
-    object: 'chat.completion.chunk',
-    created: 1,
-    model: 'stub',
-    choices: [{ index: 0, delta, finish_reason: finish }],
-  })}\n\n`;
+const usage = { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
 
-const answer = (...parts: string[]) => [
-  ...parts.map((content) => chunk({ role: 'assistant', content })),
-  chunk({}, 'stop'),
-];
-
-const toolCall = [
-  chunk({
+const opening = event('message_start', {
+  message: {
+    id: 'msg_stub',
+    type: 'message',
     role: 'assistant',
-    tool_calls: [
-      { index: 0, id: 'call-1', type: 'function', function: { name: 'lookup', arguments: '{"food":"riz"}' } },
-    ],
-  }),
-  chunk({}, 'tool_calls'),
+    model: 'stub',
+    content: [],
+    stop_reason: null,
+    stop_sequence: null,
+    usage,
+  },
+});
+
+const closing = (reason: 'end_turn' | 'tool_use') => [
+  event('message_delta', { delta: { stop_reason: reason, stop_sequence: null }, usage: { output_tokens: 5 } }),
+  event('message_stop', {}),
 ];
 
-const toolCallAfterWords = [chunk({ role: 'assistant', content: 'Je regarde' }), ...toolCall];
+const words = (index: number, ...parts: string[]) => [
+  event('content_block_start', { index, content_block: { type: 'text', text: '' } }),
+  ...parts.map((text) => event('content_block_delta', { index, delta: { type: 'text_delta', text } })),
+  event('content_block_stop', { index }),
+];
+
+const lookupCall = (index: number) => [
+  event('content_block_start', {
+    index,
+    content_block: { type: 'tool_use', id: 'toolu_1', name: 'lookup', input: {} },
+  }),
+  event('content_block_delta', { index, delta: { type: 'input_json_delta', partial_json: '{"food":"riz"}' } }),
+  event('content_block_stop', { index }),
+];
+
+const answer = (...parts: string[]) => [opening, ...words(0, ...parts), ...closing('end_turn')];
+
+const toolCall = [opening, ...lookupCall(0), ...closing('tool_use')];
+
+const toolCallAfterWords = [opening, ...words(0, 'Je regarde'), ...lookupCall(1), ...closing('tool_use')];
 
 let replies: string[][] = [];
 let failure: number | null = null;
@@ -45,13 +61,13 @@ const server = Bun.serve({
     calls.push({ headers: request.headers, body: (await request.json()) as Record<string, unknown> });
     if (failure !== null) return Response.json({ error: { message: 'refused' } }, { status: failure });
     const reply = replies.shift() ?? answer('{}');
-    return new Response(`${reply.join('')}data: [DONE]\n\n`, {
+    return new Response(reply.join(''), {
       headers: { 'content-type': 'text/event-stream' },
     });
   },
 });
 
-const agent = makeOpenCodeAgent({
+const agent = makeClaudeAgent({
   apiKey: Redacted.make('synthetic-key'),
   apiUrl: `http://127.0.0.1:${server.port}`,
   model: 'stub-model',
@@ -66,28 +82,36 @@ function reset(...next: string[][]) {
   calls.length = 0;
 }
 
-describe('makeOpenCodeAgent', () => {
+describe('makeClaudeAgent', () => {
   beforeAll(() => reset());
   afterAll(() => server.stop(true));
 
-  it('names itself and gives each call its own session', async () => {
-    reset(answer('{"a":1}'), answer('{"a":2}'));
-    await Effect.runPromise(agent.run(request));
+  it('names itself and sends its key', async () => {
+    reset(answer('{"a":1}'));
     await Effect.runPromise(agent.run(request));
 
-    const [first, second] = calls.map(({ headers }) => headers);
-    expect(first?.get('user-agent')).toBe('gloups-api/1.0');
-    expect(first?.get('x-opencode-session')).toBeTruthy();
-    expect(first?.get('x-opencode-session')).not.toBe(second?.get('x-opencode-session'));
+    expect(calls[0]?.headers.get('user-agent')).toBe('gloups-api/1.0');
+    expect(calls[0]?.headers.get('x-api-key')).toBe('synthetic-key');
   });
 
-  it('asks for the shape in the prompt, at the effort requested', async () => {
-    reset(answer('{}'));
+  it('asks for the shape in the prompt, at medium effort or above', async () => {
+    reset(answer('{}'), answer('{}'));
     await Effect.runPromise(agent.run({ ...request, schema: { title: 'estimation' } }));
+    await Effect.runPromise(agent.run({ ...request, effort: 'high' }));
 
-    expect(calls[0]?.body.response_format).toBeUndefined();
-    expect(calls[0]?.body.reasoning_effort).toBe('low');
-    expect(JSON.stringify(calls[0]?.body.messages)).toContain('estimation');
+    expect(calls[0]?.body.output_config).toEqual({ effort: 'medium' });
+    expect(calls[1]?.body.output_config).toEqual({ effort: 'high' });
+    expect(calls[0]?.body.model).toBe('stub-model');
+    expect(calls[0]?.body.max_tokens).toBe(16_000);
+    expect(calls[0]?.body.inference_geo).toBe('us');
+    expect(JSON.stringify(calls[0]?.body.system)).toContain('estimation');
+  });
+
+  it('sends a photo as an image', async () => {
+    reset(answer('{}'));
+    await Effect.runPromise(agent.run({ ...request, image: { base64: 'AAAA', mediaType: 'image/jpeg' } }));
+
+    expect(JSON.stringify(calls[0]?.body.messages)).toContain('"type":"image"');
   });
 
   it('hands over each delta and parses the whole answer', async () => {
@@ -165,7 +189,7 @@ describe('makeOpenCodeAgent', () => {
   });
 
   it('lets a coach tool ask the model while every permit is taken', async () => {
-    const narrow = makeOpenCodeAgent({
+    const narrow = makeClaudeAgent({
       apiKey: Redacted.make('synthetic-key'),
       apiUrl: `http://127.0.0.1:${server.port}`,
       model: 'stub-model',
@@ -208,7 +232,7 @@ describe('makeOpenCodeAgent', () => {
     expect(JSON.stringify(calls[1]?.body.messages)).toContain('130 kcal');
   });
 
-  it('stops offering tools on the last turn', async () => {
+  it('asks for the answer on the last turn', async () => {
     reset(toolCall, toolCall, answer('{}'));
     const lookup = defineAgentTool({
       name: 'lookup',
@@ -219,13 +243,13 @@ describe('makeOpenCodeAgent', () => {
     await Effect.runPromise(agent.run({ ...request, tools: [lookup] }));
 
     expect(calls).toHaveLength(3);
-    expect(calls[2]?.body.tool_choice).toBe('none');
+    expect(JSON.stringify(calls[1]?.body.messages)).not.toContain('Réponds maintenant');
+    expect(JSON.stringify(calls[2]?.body.messages)).toContain('Réponds maintenant');
+    expect(calls[2]?.body.tools).toBeDefined();
   });
 
   const systemOf = (call: (typeof calls)[number] | undefined) =>
-    (call?.body.messages as { role: string; content: string }[] | undefined)?.find(
-      (message) => message.role === 'system',
-    )?.content;
+    (call?.body.system as { text: string }[] | undefined)?.map((block) => block.text).join('');
 
   it('keeps the French system prompt byte for byte', async () => {
     reset(answer('{"a":1}'));
@@ -263,7 +287,7 @@ describe('makeOpenCodeAgent', () => {
     expect(error).toBeInstanceOf(AiProviderError);
   });
 
-  it('reads the cap on the subscription as a limit the person can be told about', async () => {
+  it('reads a rate limit as a limit the person can be told about', async () => {
     reset();
     failure = 429;
     const error = await Effect.runPromise(Effect.flip(agent.run(request)));
@@ -272,7 +296,7 @@ describe('makeOpenCodeAgent', () => {
   });
 
   it('is unavailable without a key', () => {
-    const missing = makeOpenCodeAgent({
+    const missing = makeClaudeAgent({
       apiKey: Redacted.make(''),
       apiUrl: 'http://127.0.0.1',
       model: 'stub',

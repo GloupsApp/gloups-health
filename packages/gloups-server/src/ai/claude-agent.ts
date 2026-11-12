@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto';
-import { OpenAiClient, OpenAiLanguageModel } from '@effect/ai-openai-compat';
+import { AnthropicClient, AnthropicLanguageModel } from '@effect/ai-anthropic';
 import { Clock, Effect, Layer, Redacted, Schema, Semaphore, Stream } from 'effect';
 import { AiError, Chat, Tool, Toolkit, type Prompt, type Response } from 'effect/ai';
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
-import type { OpenCodeConfig } from '../config';
+import type { ModelConfig } from '../config';
 import { Database } from '../db/database';
 import * as tables from '../db/schema';
 import {
@@ -23,12 +22,21 @@ import { languageInstruction } from './language-instruction';
 
 /** Room to look things up and answer. */
 const MAX_TURNS = 3;
+/** List prices per token for prompts under 100,000 tokens, which every Gloups prompt is. */
+const INPUT_USD = 0.1 / 1_000_000;
+const OUTPUT_USD = 0.5 / 1_000_000;
 /**
- * Go is a flat subscription, so a call has no bill of its own. These are the
- * list prices per token at off-peak hours, enough to compare what things cost.
+ * Thinking counts as output, so the ceiling leaves room for it before the
+ * answer. The provider's own default is the model's maximum.
  */
-const INPUT_USD = 0.15 / 1_000_000;
-const OUTPUT_USD = 0.6 / 1_000_000;
+const MAX_OUTPUT_TOKENS = 16_000;
+/**
+ * Callers chose their levels for the previous model, where low was enough.
+ * This one is run at medium at least.
+ */
+/** Said on the last turn, in the language of the prompts. */
+const LAST_TURN = "Réponds maintenant avec ce que tu sais, sans appeler d'outil.";
+const EFFORT: Record<EffortLevel, 'medium' | 'high'> = { low: 'medium', medium: 'medium', high: 'high' };
 
 interface Tokens {
   input: number;
@@ -59,7 +67,7 @@ function toolkitFor(tools: AgentTool[]) {
 
 /**
  * The system prompt as the model reads it. The language goes last, after the
- * prompt and its schema, so the French prefix the provider caches never moves.
+ * prompt and its schema, so the French prefix never moves.
  */
 function jsonSystem(request: AgentRequest): string {
   const schema = JSON.stringify(request.schema);
@@ -94,20 +102,16 @@ function agentError<E>(cause: E) {
   return cause as Exclude<E, AiError.AiError>;
 }
 
-/** The model behind every feature: DeepSeek V4.1 Flash through OpenCode Go. */
-export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent {
+/** The model behind every feature: Claude Haiku 5.5, on Anthropic's API. */
+export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
   const apiKey = Redacted.value(config.apiKey);
   const limiter = Semaphore.makeUnsafe(config.concurrency);
 
-  /** Go refuses a call without a session, and routes and caches each conversation by it. */
-  const clientFor = (session: string) =>
-    OpenAiClient.layer({
-      apiKey: config.apiKey,
-      apiUrl: config.apiUrl,
-      transformClient: HttpClient.mapRequest(
-        HttpClientRequest.setHeaders({ 'user-agent': 'gloups-api/1.0', 'x-opencode-session': session }),
-      ),
-    }).pipe(Layer.provide(FetchHttpClient.layer));
+  const client = AnthropicClient.layer({
+    apiKey: config.apiKey,
+    apiUrl: config.apiUrl,
+    transformClient: HttpClient.mapRequest(HttpClientRequest.setHeader('user-agent', 'gloups-api/1.0')),
+  }).pipe(Layer.provide(FetchHttpClient.layer));
 
   /**
    * What the call used, kept as it is reported. An app open to everyone has to
@@ -137,16 +141,22 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
     maxTurns: number;
     effort: EffortLevel;
     spend: Spend | undefined;
-    /** Takes the tools away on the last turn, so an answer has to come. */
+    /** Asks for the answer on the last turn, so the turns do not end on a tool call. */
     mustAnswer: boolean;
     onTurn: () => void;
     onText: (delta: string) => Effect.Effect<void, E, R>;
     onTool: (name: string) => Effect.Effect<void, E, R>;
   }) => {
     const { toolkit, layer } = toolkitFor(input.tools);
-    const model = OpenAiLanguageModel.model(config.model, { reasoning_effort: input.effort });
-    // No response_format: one of Go's upstreams refuses it at random, so the
-    // shape rests on the prompt and on the caller validating the answer.
+    // The shape rests on the prompt and on the caller validating the answer.
+    // Tool inputs have optional fields, which strict schemas do not allow.
+    const model = AnthropicLanguageModel.model(config.model, {
+      max_tokens: MAX_OUTPUT_TOKENS,
+      // The privacy policy says where requests are processed.
+      inference_geo: 'us',
+      output_config: { effort: EFFORT[input.effort] },
+      strictJsonSchema: false,
+    });
     return Effect.gen(function* () {
       const startedAt = yield* Clock.currentTimeMillis;
       const tokens: Tokens = { input: 0, output: 0, cached: 0 };
@@ -160,11 +170,13 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
         let reason: Response.FinishReason | 'none' = 'none';
         let usage: 'reported' | 'missing' = 'missing';
         input.onTurn();
+        // The tools stay offered: the provider drops them when told to use
+        // none, and a history that holds tool calls needs them defined.
+        const last = input.mustAnswer && turn > 1 && turn === input.maxTurns;
         yield* session
           .streamText({
-            prompt: [],
+            prompt: last ? [{ role: 'user', content: LAST_TURN }] : [],
             toolkit: tools,
-            toolChoice: input.mustAnswer && turn === input.maxTurns ? 'none' : 'auto',
           })
           .pipe(
             Stream.runForEach((part) => {
@@ -198,14 +210,14 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
       yield* record(input.spend, tokens, finishedAt - startedAt);
       return answer;
     }).pipe(
-      Effect.provide(Layer.merge(model, layer).pipe(Layer.provide(clientFor(randomUUID())))),
+      Effect.provide(Layer.merge(model, layer).pipe(Layer.provide(client))),
       // The provider has no use for our trace ids.
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.mapError(agentError),
       observeDependency({
         dependency: 'model',
         operation: input.spend?.purpose ?? 'unknown',
-        provider: 'opencode',
+        provider: 'anthropic',
       }),
     );
   };
@@ -294,9 +306,9 @@ export function makeOpenCodeAgent(config: OpenCodeConfig, db?: Database): Agent 
 }
 
 /** One agent for the whole server, so its limit on concurrent calls holds. */
-export function openCodeAgentLayer(config: OpenCodeConfig) {
+export function claudeAgentLayer(config: ModelConfig) {
   return Layer.effect(
     Agent,
-    Effect.map(Effect.service(Database), (db) => makeOpenCodeAgent(config, db)),
+    Effect.map(Effect.service(Database), (db) => makeClaudeAgent(config, db)),
   );
 }

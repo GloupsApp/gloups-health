@@ -64,13 +64,11 @@ const quotaConfig = Config.all({
   freeCoachPerWeek: nonNegativeInt('GLOUPS_FREE_COACH_PER_WEEK', 10),
 });
 
-export const openCodeConfig = Config.all({
-  apiKey: optionalSecret('OPENCODE_API_KEY'),
-  apiUrl: Config.String('OPENCODE_API_URL').pipe(
-    Config.withDefault('https://opencode.ai/inference/go/openai/v1'),
-  ),
-  model: Config.String('OPENCODE_MODEL').pipe(Config.withDefault('deepseek-v4.1-flash')),
-  concurrency: positiveInt('OPENCODE_CONCURRENCY', 4),
+export const modelConfig = Config.all({
+  apiKey: optionalSecret('ANTHROPIC_API_KEY'),
+  apiUrl: Config.String('ANTHROPIC_API_URL').pipe(Config.withDefault('https://api.anthropic.com')),
+  model: Config.String('ANTHROPIC_MODEL').pipe(Config.withDefault('claude-haiku-5-5')),
+  concurrency: positiveInt('ANTHROPIC_CONCURRENCY', 4),
 });
 
 const billingConfig = Config.all({
@@ -108,7 +106,7 @@ export const appConfig = Config.all({
     Config.withDefault(3000),
   ),
   photoDirectory: Config.String('GLOUPS_PHOTO_DIR').pipe(Config.withDefault('.photos')),
-  agent: openCodeConfig,
+  agent: modelConfig,
   auth: authConfig,
   billing: billingConfig,
   catalog: catalogConfig,
@@ -116,7 +114,7 @@ export const appConfig = Config.all({
   telemetry: telemetryConfig,
 });
 
-export type OpenCodeConfig = Config.Success<typeof openCodeConfig>;
+export type ModelConfig = Config.Success<typeof modelConfig>;
 export type AuthConfig = Config.Success<typeof authConfig>;
 export type BillingConfig = Config.Success<typeof billingConfig>;
 export type TelemetryConfig = Config.Success<typeof telemetryConfig>;

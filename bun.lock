@@ -118,7 +118,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@better-auth/oauth-provider": "1.7.18",
-        "@effect/ai-openai-compat": "4.1.2",
+        "@effect/ai-anthropic": "4.1.2",
         "@effect/platform-bun": "4.1.2",
         "@effect/sql-pg": "4.1.2",
         "@gloups/contracts": "workspace:*",
@@ -560,7 +560,7 @@
 
     "@e2e-dev/mobile": ["@e2e-dev/mobile@0.12.5", "", { "dependencies": { "agent-device": "0.21.35", "pngjs": "7.0.0", "zod": "4.6.7" }, "peerDependencies": { "ai": "^7.0.0", "e2e": ">=0.15.0 <1" }, "optionalPeers": ["ai"] }, "sha512-mKQOZDiJ9M4aQig+5tOafZXnjFoFtsg2/E4QG+WRQ9nsE0nH7Qp4WC7Kl2XTTCQXRXad/3qgHzEnmNmaJJ54jA=="],
 
-    "@effect/ai-openai-compat": ["@effect/ai-openai-compat@4.1.2", "", { "peerDependencies": { "effect": "^4.1.2" } }, "sha512-6NRpW6GTLoCIuGcs0mCX3cBSZZKJRX1Fo0oDA6NwUKraaAoYJM1gw8/P2vRfi0+G9xXS7EqO2Asgf7ecJb5/AQ=="],
+    "@effect/ai-anthropic": ["@effect/ai-anthropic@4.1.2", "", { "peerDependencies": { "effect": "^4.1.2" } }, "sha512-HeFop5b4QY5YKKWXmdM1FJdqIqk91wueqt6hcGGTd9bASpQX2Pw2tjIzCsu+HxZgOKVW2EDQ9G1MpVOC+Tvs8g=="],
 
     "@effect/atom-react": ["@effect/atom-react@4.1.2", "", { "peerDependencies": { "effect": "^4.1.2", "react": ">=19.0.0 <20.0.0", "scheduler": ">=0.25.0 <0.29.0" } }, "sha512-XRAm4lks2kzNFQIz9QTGKR02CaDTR9VJNRXDjDAR8OzM15ybrK4YkB7OlFZ9U+hxXe3DXJZx7RU1/xI2Em2PGQ=="],
 

@@ -13,10 +13,10 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { Console, Data, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
-import { openCodeConfig } from '../src/config';
+import { modelConfig } from '../src/config';
 import { totalsFromEstimation, safeParse } from '@gloups/contracts';
 import type { Agent } from '../src/ai/agent';
-import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
+import { makeClaudeAgent } from '../src/ai/claude-agent';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from '../src/logging/infrastructure/analysis/photo-prompt';
 import { IncrementalItemParser } from '../src/logging/infrastructure/analysis/item-stream';
 import { CIQUAL_TOOL, ground } from '../src/logging/infrastructure/analysis/ciqual';
@@ -125,12 +125,12 @@ const main = Effect.gen(function* () {
     async () =>
       JSON.parse(await readFile(resolve(__dirname, 'photo-dataset.json'), 'utf8')) as { cases: PhotoCase[] },
   );
-  const agent = makeOpenCodeAgent(yield* openCodeConfig);
+  const agent = makeClaudeAgent(yield* modelConfig);
   // Without a token every call ends before any answer, and each dish would read as a failure.
   if (!agent.available()) {
     return yield* new PhotoEvalError({
       message:
-        'no model token: set OPENCODE_API_KEY in packages/gloups-server/.env',
+        'no model token: set ANTHROPIC_API_KEY in packages/gloups-server/.env',
     });
   }
   const results = [];

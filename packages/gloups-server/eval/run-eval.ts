@@ -11,13 +11,13 @@
 import { readFile } from 'node:fs/promises';
 import { Console, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
-import { openCodeConfig } from '../src/config';
+import { modelConfig } from '../src/config';
 import { estimationSchema, totalsFromEstimation, safeParse } from '@gloups/contracts';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../src/logging/infrastructure/analysis/prompt';
 import { CIQUAL_TOOL, ground } from '../src/logging/infrastructure/analysis/ciqual';
 import { estimationJsonSchema } from '../src/logging/infrastructure/analysis/schema';
 import type { Agent } from '../src/ai/agent';
-import { makeOpenCodeAgent } from '../src/ai/opencode-agent';
+import { makeClaudeAgent } from '../src/ai/claude-agent';
 import { localMoment } from '../src/logging/infrastructure/analysis/clock';
 
 interface EvalCase {
@@ -81,7 +81,7 @@ const main = Effect.gen(function* () {
     async () =>
       JSON.parse(await readFile(resolve(__dirname, 'dataset.json'), 'utf8')) as { cases: EvalCase[] },
   );
-  const agent = makeOpenCodeAgent(yield* openCodeConfig);
+  const agent = makeClaudeAgent(yield* modelConfig);
   const results = [];
 
   for (const testCase of dataset.cases) {

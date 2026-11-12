@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.18",
-    "@effect/ai-openai-compat": "4.1.2",
+    "@effect/ai-anthropic": "4.1.2",
     "@effect/platform-bun": "4.1.2",
     "@effect/sql-pg": "4.1.2",
     "@gloups/contracts": "workspace:*",

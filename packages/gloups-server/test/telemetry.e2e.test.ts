@@ -212,24 +212,41 @@ describe('telemetry', () => {
     const seen: Headers[] = [];
     let status = 200;
     let ended = true;
-    let usage: Record<string, number> | undefined;
     let provider: ReturnType<typeof Bun.serve>;
 
-    const chunk = (delta: Record<string, unknown>, finish: string | null) =>
-      `data: ${JSON.stringify({
-        id: 'chunk',
-        object: 'chat.completion.chunk',
-        created: 1,
-        model: 'stub',
-        choices: [{ index: 0, delta, finish_reason: finish }],
-        ...(finish === null || usage === undefined ? {} : { usage }),
-      })}\n\n`;
+    const event = (type: string, data: Record<string, unknown>) =>
+      `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+    const usage = { input_tokens: 10, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+    const said = [
+      event('message_start', {
+        message: {
+          id: 'msg_stub',
+          type: 'message',
+          role: 'assistant',
+          model: 'stub',
+          content: [],
+          stop_reason: null,
+          stop_sequence: null,
+          usage,
+        },
+      }),
+      event('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }),
+      event('content_block_delta', {
+        index: 0,
+        delta: { type: 'text_delta', text: '{"title":"SYNTHETICSECRET"}' },
+      }),
+      event('content_block_stop', { index: 0 }),
+    ].join('');
+    // The reason an answer ended and what it used both arrive at its close.
+    const close = [
+      event('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } }),
+      event('message_stop', {}),
+    ].join('');
 
     beforeEach(async () => {
       seen.length = 0;
       status = 200;
       ended = true;
-      usage = undefined;
       provider = Bun.serve({
         port: 0,
         hostname: '127.0.0.1',
@@ -238,8 +255,7 @@ describe('telemetry', () => {
           if (status !== 200) {
             return Response.json({ error: { message: 'SYNTHETICSECRET refused' } }, { status });
           }
-          const body = chunk({ role: 'assistant', content: '{"title":"SYNTHETICSECRET"}' }, null);
-          return new Response(ended ? `${body}${chunk({}, 'stop')}data: [DONE]\n\n` : body, {
+          return new Response(ended ? `${said}${close}` : said, {
             headers: { 'content-type': 'text/event-stream' },
           });
         },
@@ -248,8 +264,8 @@ describe('telemetry', () => {
       api = await startTestApi(undefined, {
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${collector.port}/v1/traces`,
         METRICS_PORT: String(METRICS_PORT),
-        OPENCODE_API_KEY: 'synthetic-key',
-        OPENCODE_API_URL: `http://127.0.0.1:${provider.port}`,
+        ANTHROPIC_API_KEY: 'synthetic-key',
+        ANTHROPIC_API_URL: `http://127.0.0.1:${provider.port}`,
       });
     });
 
@@ -308,6 +324,7 @@ describe('telemetry', () => {
     });
 
     it('tells a round that reported its usage from one that did not', async () => {
+      ended = false;
       const without = await askTheModel();
       expect(rounds(without).some((line) => line.includes('usage="missing"'))).toBe(true);
       expect(rounds(without).some((line) => line.includes('usage="reported"'))).toBe(false);
@@ -315,10 +332,10 @@ describe('telemetry', () => {
       await api.close();
       api = await startTestApi(undefined, {
         METRICS_PORT: String(METRICS_PORT),
-        OPENCODE_API_KEY: 'synthetic-key',
-        OPENCODE_API_URL: `http://127.0.0.1:${provider.port}`,
+        ANTHROPIC_API_KEY: 'synthetic-key',
+        ANTHROPIC_API_URL: `http://127.0.0.1:${provider.port}`,
       });
-      usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 };
+      ended = true;
       const reported = await askTheModel();
       expect(rounds(reported).some((line) => line.includes('usage="reported"'))).toBe(true);
     });

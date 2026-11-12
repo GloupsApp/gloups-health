@@ -25,7 +25,7 @@ export class AgentStub implements Agent {
   languages: Language[] = [];
   /** What the next estimation should return; the coach reads its own script. */
   next: Estimation | null = null;
-  readonly model = 'deepseek-v4.1-flash';
+  readonly model = 'claude-haiku-5-5';
 
   /** What the coach should answer, and which of its tools to run on the way. */
   reply = 'Rien à ajouter.';
