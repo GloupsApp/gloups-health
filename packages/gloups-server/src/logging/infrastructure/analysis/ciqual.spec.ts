@@ -136,4 +136,13 @@ describe('ciqual grounding', () => {
     };
     expect(ground(estimation).items[0].kcal).toBe(290);
   });
+
+  it('puts the food itself before dishes made with it, in English', () => {
+    expect(search('butter', 4, 'en')[0]?.nameEn).toMatch(/^Butter,/);
+    expect(search('cooked rice', 4, 'en').every((food) => food.nameEn.startsWith('Rice'))).toBe(true);
+  });
+
+  it('keeps the French order as it was', () => {
+    expect(search('beurre', 4, 'fr').map((food) => food.code)).toEqual([20195, 16400, 16403, 16030]);
+  });
 });

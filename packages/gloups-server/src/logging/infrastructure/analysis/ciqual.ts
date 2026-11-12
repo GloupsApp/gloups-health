@@ -82,10 +82,10 @@ const ENGLISH_FILLERS = new Set(['an', 'and', 'in', 'of', 'on', 'or', 'the', 'to
  * none of them is close: the model can still write "feta" or "ratatouille".
  */
 export function search(query: string, limit = 4, language: Language = 'fr'): CiqualFood[] {
-  if (language === 'fr') return closest(normalise(query), (row) => row.tokens, (row) => row.name, limit);
+  if (language === 'fr') return closest(normalise(query), (row) => row.tokens, (row) => row.name, limit, false);
   const asked = normalise(query).filter((word) => !ENGLISH_FILLERS.has(word));
-  const found = closest(asked, (row) => row.tokensEn, (row) => row.nameEn, limit);
-  return found.length > 0 ? found : closest(asked, (row) => row.tokens, (row) => row.name, limit);
+  const found = closest(asked, (row) => row.tokensEn, (row) => row.nameEn, limit, true);
+  return found.length > 0 ? found : closest(asked, (row) => row.tokens, (row) => row.name, limit, false);
 }
 
 function closest(
@@ -93,21 +93,39 @@ function closest(
   tokensOf: (row: Indexed) => string[],
   nameOf: (row: Indexed) => string,
   limit: number,
+  /** Rank whole words and names that open with an asked word first. */
+  exact: boolean,
 ): CiqualFood[] {
   if (asked.length === 0) return [];
 
-  const scored: { row: Indexed; hits: number }[] = [];
+  // In the English names a whole word counts for more than the start of one,
+  // and a name that opens with an asked word is that food rather than a dish
+  // made with it: "butter" wants "Butter, 80% fat" before "Cocoa butter". With
+  // the old order the model asked again in English, one more round-trip. The
+  // French order is left as it was measured.
+  const scored: { row: Indexed; hits: number; whole: number; leads: boolean }[] = [];
   for (const row of load()) {
     const tokens = tokensOf(row);
     let hits = 0;
+    let whole = 0;
     for (const word of asked) {
-      if (tokens.some((token) => token.startsWith(word) || word.startsWith(token))) hits += 1;
+      if (tokens.includes(word)) {
+        hits += 1;
+        whole += 1;
+      } else if (tokens.some((token) => token.startsWith(word) || word.startsWith(token))) {
+        hits += 1;
+      }
     }
-    if (hits > 0) scored.push({ row, hits });
+    if (hits > 0) scored.push({ row, hits, whole, leads: asked.includes(tokens[0] ?? '') });
   }
 
   return scored
-    .sort((a, b) => b.hits - a.hits || nameOf(a.row).length - nameOf(b.row).length)
+    .sort(
+      (a, b) =>
+        b.hits - a.hits ||
+        (exact ? b.whole - a.whole || Number(b.leads) - Number(a.leads) : 0) ||
+        nameOf(a.row).length - nameOf(b.row).length,
+    )
     .slice(0, limit)
     .map(({ row }) => strip(row));
 }
