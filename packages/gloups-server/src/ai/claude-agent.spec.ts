@@ -71,6 +71,7 @@ const agent = makeClaudeAgent({
   apiKey: Redacted.make('synthetic-key'),
   apiUrl: `http://127.0.0.1:${server.port}`,
   model: 'stub-model',
+  photoModel: 'stub-photo-model',
   concurrency: 4,
 });
 
@@ -94,12 +95,12 @@ describe('makeClaudeAgent', () => {
     expect(calls[0]?.headers.get('x-api-key')).toBe('synthetic-key');
   });
 
-  it('asks for the shape in the prompt, at medium effort or above', async () => {
+  it('asks for the shape in the prompt, at the effort requested', async () => {
     reset(answer('{}'), answer('{}'));
     await Effect.runPromise(agent.run({ ...request, schema: { title: 'estimation' } }));
     await Effect.runPromise(agent.run({ ...request, effort: 'high' }));
 
-    expect(calls[0]?.body.output_config).toEqual({ effort: 'medium' });
+    expect(calls[0]?.body.output_config).toEqual({ effort: 'low' });
     expect(calls[1]?.body.output_config).toEqual({ effort: 'high' });
     expect(calls[0]?.body.model).toBe('stub-model');
     expect(calls[0]?.body.max_tokens).toBe(16_000);
@@ -107,11 +108,15 @@ describe('makeClaudeAgent', () => {
     expect(JSON.stringify(calls[0]?.body.system)).toContain('estimation');
   });
 
-  it('sends a photo as an image', async () => {
+  it('sends a photo as an image, to the model that reads photos', async () => {
     reset(answer('{}'));
-    await Effect.runPromise(agent.run({ ...request, image: { base64: 'AAAA', mediaType: 'image/jpeg' } }));
+    const result = await Effect.runPromise(
+      agent.run({ ...request, image: { base64: 'AAAA', mediaType: 'image/jpeg' } }),
+    );
 
     expect(JSON.stringify(calls[0]?.body.messages)).toContain('"type":"image"');
+    expect(calls[0]?.body.model).toBe('stub-photo-model');
+    expect(result.model).toBe('stub-photo-model');
   });
 
   it('hands over each delta and parses the whole answer', async () => {
@@ -193,6 +198,7 @@ describe('makeClaudeAgent', () => {
       apiKey: Redacted.make('synthetic-key'),
       apiUrl: `http://127.0.0.1:${server.port}`,
       model: 'stub-model',
+      photoModel: 'stub-photo-model',
       concurrency: 1,
     });
     reset(toolCall, answer('{"a":1}'), answer('Voilà'));
@@ -311,6 +317,7 @@ describe('makeClaudeAgent', () => {
       apiKey: Redacted.make(''),
       apiUrl: 'http://127.0.0.1',
       model: 'stub',
+      photoModel: 'stub',
       concurrency: 4,
     });
 

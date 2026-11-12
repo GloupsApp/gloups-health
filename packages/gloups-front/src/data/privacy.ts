@@ -150,7 +150,7 @@ export const privacy = {
         rows: [
           [
             "Anthropic",
-            "Runs Claude Haiku 5.5, the AI model behind meal estimates and the coach",
+            "Runs Claude, the AI models behind meal estimates and the coach",
             "The AI inputs described in section 6",
             "United States",
           ],
@@ -184,7 +184,7 @@ export const privacy = {
     },
     {
       after: [
-        "We currently use Claude Haiku 5.5, a model made and run by Anthropic. We ask Anthropic to process every request in the United States. Under its terms for business customers, Anthropic doesn't use what we send or what the model answers to train its models, and it deletes both within 30 days, unless it must keep them longer to enforce its usage policy or to comply with the law. Its data processing addendum, with the EU standard contractual clauses, applies to these transfers. These are the provider's commitments. This choice may change, and if the provider or its terms change, we'll update this page and ask for your consent again.",
+        "We currently use Claude models made and run by Anthropic: Claude Sonnet 5.5 to read meal photos, and Claude Haiku 5.5 for everything else. We ask Anthropic to process every request in the United States. Under its terms for business customers, Anthropic doesn't use what we send or what the model answers to train its models, and it deletes both within 30 days, unless it must keep them longer to enforce its usage policy or to comply with the law. Its data processing addendum, with the EU standard contractual clauses, applies to these transfers. These are the provider's commitments. This choice may change, and if the provider or its terms change, we'll update this page and ask for your consent again.",
         "Your nutritional data comes from ANSES-CIQUAL and Open Food Facts, which are public databases. Our server queries them directly, so nothing personal is sent to them.",
         "AI can be wrong. Check estimates before you rely on them. Gloups and its coach don't give medical advice and don't replace a health professional. If you have an eating disorder, are pregnant, or have a medical condition or treatment, talk to a professional.",
       ],

@@ -68,6 +68,8 @@ export const modelConfig = Config.all({
   apiKey: optionalSecret('ANTHROPIC_API_KEY'),
   apiUrl: Config.String('ANTHROPIC_API_URL').pipe(Config.withDefault('https://api.anthropic.com')),
   model: Config.String('ANTHROPIC_MODEL').pipe(Config.withDefault('claude-haiku-5-5')),
+  /** The model that reads a photo. */
+  photoModel: Config.String('ANTHROPIC_PHOTO_MODEL').pipe(Config.withDefault('claude-sonnet-5-5')),
   concurrency: positiveInt('ANTHROPIC_CONCURRENCY', 4),
 });
 

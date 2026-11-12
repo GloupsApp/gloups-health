@@ -22,14 +22,17 @@ Request `http://localhost:3000/health` to check that the server responds.
 
 ## Model provider
 
-The API calls Claude Haiku 5.5 on [Anthropic's API](https://platform.claude.com/docs)
-for every model feature, through `@effect/ai-anthropic`. If the provider or the
+The API calls [Anthropic's API](https://platform.claude.com/docs) for every model
+feature, through `@effect/ai-anthropic`: Claude Haiku 5.5 for words, and Claude
+Sonnet 5.5 for any request that carries a photo. On the photo eval Haiku counted
+about 1.6 times the weight on the plate at every effort level, with or without a
+depth measurement; Sonnet was closer and twice as fast. If the provider or the
 model changes, update the [privacy policy](../gloups-front/src/data/privacy.ts)
 and the app's consent screen in the same pull request.
 
 Set `ANTHROPIC_API_KEY` to enable the model. Without it, model features are
-unavailable. `ANTHROPIC_MODEL` names another model, and `ANTHROPIC_API_URL`
-another endpoint.
+unavailable. `ANTHROPIC_MODEL` and `ANTHROPIC_PHOTO_MODEL` name other models, and
+`ANTHROPIC_API_URL` another endpoint.
 
 The account is billed per token, from its credit balance:
 
@@ -40,11 +43,14 @@ The account is billed per token, from its credit balance:
 
 Calls send a `gloups-api/1.0` user agent and ask for inference in the United States
 (`inference_geo`), which the privacy policy states and which costs 1.1 times the
-list price. The model thinks before it answers, at
-medium effort unless a caller asks for high, with a ceiling of 16,000 output
+list price. The model thinks before it answers, at the effort each feature asks
+for, with a ceiling of 16,000 output
 tokens that covers the thinking. Answers are not constrained by a schema at the
 provider: the prompt asks for the shape, the answer is validated after it arrives,
-and one that is not usable JSON is retried once. On the last turn of a question
+and one that is not usable JSON is retried once. The French system prompt
+and the tools carry a cache marker, so a second call within five minutes reads
+them back at a fraction of the price; the language instruction sits after the
+marker so one cached prefix serves both languages. On the last turn of a question
 the API asks for the answer in words instead of withdrawing the tools, because a
 history that holds tool calls needs them defined.
 

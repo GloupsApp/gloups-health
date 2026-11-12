@@ -22,23 +22,33 @@ import { languageInstruction } from './language-instruction';
 
 /** Room to look things up and answer. */
 const MAX_TURNS = 3;
-/** List prices per token for prompts under 100,000 tokens, which every Gloups prompt is. */
-const INPUT_USD = 0.1 / 1_000_000;
-/** Input read back from the provider's cache costs a tenth. */
-const CACHED_USD = INPUT_USD / 10;
-const OUTPUT_USD = 0.5 / 1_000_000;
+/**
+ * List prices in dollars per million tokens, for prompts under 100,000 tokens,
+ * which every Gloups prompt is. Cached is input read back from the provider's
+ * cache. A model missing here is recorded with its tokens and no price.
+ */
+const PRICES: Record<string, { input: number; cached: number; output: number }> = {
+  'claude-haiku-5-5': { input: 0.1, cached: 0.01, output: 0.5 },
+  'claude-sonnet-5-5': { input: 2, cached: 0.1, output: 10 },
+  'claude-opus-5-5': { input: 4, cached: 0.2, output: 20 },
+};
+/** What asking for inference in the United States adds to the list price. */
+const US_INFERENCE = 1.1;
 /**
  * Thinking counts as output, so the ceiling leaves room for it before the
  * answer. The provider's own default is the model's maximum.
  */
 const MAX_OUTPUT_TOKENS = 16_000;
-/**
- * Callers chose their levels for the previous model, where low was enough.
- * This one is run at medium at least.
- */
 /** Said on the last turn, in the language of the prompts. */
 const LAST_TURN = "Réponds maintenant avec ce que tu sais, sans appeler d'outil.";
-const EFFORT: Record<EffortLevel, 'medium' | 'high'> = { low: 'medium', medium: 'medium', high: 'high' };
+
+function priceOf(model: string, tokens: Tokens): number {
+  const price = PRICES[model];
+  if (price === undefined) return 0;
+  const dollars =
+    (tokens.input - tokens.cached) * price.input + tokens.cached * price.cached + tokens.output * price.output;
+  return (dollars / 1_000_000) * US_INFERENCE;
+}
 
 interface Tokens {
   input: number;
@@ -108,7 +118,10 @@ function agentError<E>(cause: E) {
   return cause as Exclude<E, AiError.AiError>;
 }
 
-/** The model behind every feature: Claude Haiku 5.5, on Anthropic's API. */
+/**
+ * The models behind every feature, on Anthropic's API: one for words, and one
+ * for reading a photo, where the smaller model counts far too much on the plate.
+ */
 export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
   const apiKey = Redacted.value(config.apiKey);
   const limiter = Semaphore.makeUnsafe(config.concurrency);
@@ -123,16 +136,15 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
    * What the call used, kept as it is reported. An app open to everyone has to
    * know the price of a photo before it promises anything.
    */
-  const record = (spend: Spend | undefined, tokens: Tokens, durationMs: number) => {
+  const record = (spend: Spend | undefined, model: string, tokens: Tokens, durationMs: number) => {
     if (spend === undefined || db === undefined) return Effect.void;
     return db
       .insert(tables.aiSpend)
       .values({
         userId: spend.userId,
         purpose: spend.purpose,
-        model: config.model,
-        costUsd:
-          (tokens.input - tokens.cached) * INPUT_USD + tokens.cached * CACHED_USD + tokens.output * OUTPUT_USD,
+        model,
+        costUsd: priceOf(model, tokens),
         inputTokens: tokens.input,
         outputTokens: tokens.output,
         cachedTokens: tokens.cached,
@@ -143,6 +155,7 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
 
   /** Turns until the model answers without calling a tool, or the turns run out. */
   const talk = <E, R>(input: {
+    model: string;
     prompt: Prompt.RawInput;
     tools: AgentTool[];
     maxTurns: number;
@@ -157,11 +170,11 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
     const { toolkit, layer } = toolkitFor(input.tools);
     // The shape rests on the prompt and on the caller validating the answer.
     // Tool inputs have optional fields, which strict schemas do not allow.
-    const model = AnthropicLanguageModel.model(config.model, {
+    const model = AnthropicLanguageModel.model(input.model, {
       max_tokens: MAX_OUTPUT_TOKENS,
       // The privacy policy says where requests are processed.
       inference_geo: 'us',
-      output_config: { effort: EFFORT[input.effort] },
+      output_config: { effort: input.effort },
       strictJsonSchema: false,
     });
     return Effect.gen(function* () {
@@ -214,7 +227,7 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
       }
 
       const finishedAt = yield* Clock.currentTimeMillis;
-      yield* record(input.spend, tokens, finishedAt - startedAt);
+      yield* record(input.spend, input.model, tokens, finishedAt - startedAt);
       return answer;
     }).pipe(
       Effect.provide(Layer.merge(model, layer).pipe(Layer.provide(client))),
@@ -230,9 +243,11 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
   };
 
   function ask<T, E, R>(request: AgentRequest, emit: (delta: string) => Effect.Effect<void, E, R>) {
+    const model = request.image === undefined ? config.model : config.photoModel;
     const attempt = Effect.suspend(() => {
       let turnText = '';
       return talk({
+        model,
         prompt: jsonPrompt(request),
         tools: request.tools ?? [],
         maxTurns: MAX_TURNS,
@@ -261,7 +276,7 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
           (parsed): parsed is T => parsed !== null,
           () => attempt,
         ),
-        Effect.map((parsed) => ({ parsed, model: config.model })),
+        Effect.map((parsed) => ({ parsed, model })),
       ),
     );
   }
@@ -276,6 +291,7 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
   ) {
     let spoken = false;
     return talk({
+      model: config.model,
       prompt: [
         ...systemMessages(request.system, request.language),
         { role: 'user', content: request.text },
