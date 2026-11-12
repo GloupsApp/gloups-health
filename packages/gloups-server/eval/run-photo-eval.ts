@@ -34,6 +34,29 @@ import { localMoment } from '../src/logging/infrastructure/analysis/clock';
  */
 const OVERHEAD_DEPTH = { distanceCm: 35.9, frameWidthCm: 640 * Math.sqrt(5.957e-3) };
 
+/**
+ * What the provider says each call used, read off its own stream, so a run
+ * also tells the price of a photo. Tokens written to and read from the cache
+ * are counted apart from the rest of the input.
+ */
+const used = { calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+  const response = await realFetch(...args);
+  if (response.body === null) return response;
+  const [ours, theirs] = response.body.tee();
+  used.calls += 1;
+  void new Response(ours).text().then((stream) => {
+    const last = (field: string) =>
+      Number([...stream.matchAll(new RegExp(`"${field}":(\\d+)`, 'g'))].at(-1)?.[1] ?? 0);
+    used.input += last('input_tokens');
+    used.cacheWrite += last('cache_creation_input_tokens');
+    used.cacheRead += last('cache_read_input_tokens');
+    used.output += last('output_tokens');
+  });
+  return new Response(theirs, response);
+}) as typeof fetch;
+
 class PhotoEvalError extends Data.TaggedError('PhotoEvalError')<{ readonly message: string }> {}
 
 interface PhotoCase {
@@ -172,6 +195,13 @@ const main = Effect.gen(function* () {
   yield* Console.log(`carb MAPE        ${(mean((r) => r.carbError) * 100).toFixed(1)}%`);
   yield* Console.log(`fat MAPE         ${(mean((r) => r.fatError) * 100).toFixed(1)}%`);
   yield* Console.log(`mass MAPE        ${(mean((r) => r.massError) * 100).toFixed(1)}%`);
+  yield* Console.log(
+    `tokens per dish  input ${Math.round(used.input / results.length)}, cache write ${Math.round(
+      used.cacheWrite / results.length,
+    )}, cache read ${Math.round(used.cacheRead / results.length)}, output ${Math.round(
+      used.output / results.length,
+    )}, over ${(used.calls / results.length).toFixed(1)} calls`,
+  );
   yield* Console.log(`mass bias        ${(mean((r) => r.massBias) * 100).toFixed(1)}%`);
   yield* Console.log(
     `first item p50   ${median(scored.flatMap((r) => (r.firstItemMs === null ? [] : [r.firstItemMs])))} ms`,
