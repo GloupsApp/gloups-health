@@ -41,6 +41,18 @@ directory.
 Report the checks you ran and any missing prerequisites. The
 [CI workflow](.github/workflows/ci.yml) lists the full gate.
 
+## Read the sources, not memory
+
+Effect 4, Drizzle 1.0, Better Auth, Astro, and the Health and subscription
+clients move faster than any training data. `bun run references` clones each
+one's source, at the version this workspace installs, into
+`.local/references/<name>` (ignored by Git, Nx and the linters). Read the code,
+tests and docs there before using an API, and rerun the command after an
+upgrade. Effect also ships agent docs in `.local/references/effect/ai-docs`, and
+Next.js ships its docs in `packages/gloups-web/node_modules/next/dist/docs`.
+Add a framework to [`scripts/references.ts`](scripts/references.ts) when agents
+start to lean on it.
+
 ## Maintain this guide
 
 Keep agent instructions here. Put setup steps, design rationale, and historical

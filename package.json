@@ -9,7 +9,8 @@
   "scripts": {
     "build": "bun run typecheck && nx run-many -t build",
     "check": "vp check --deny-warnings && bun run lint:frameworks && nx run-many -t lint -p @gloups/api @gloups/contracts gloups-web",
-    "typecheck": "nx run-many -t typecheck && tsc --project tsconfig.json && tsc --project tsconfig.vite.json",
+    "typecheck": "nx run-many -t typecheck && tsc --project tsconfig.json && tsc --project tsconfig.vite.json && tsc --project scripts/tsconfig.json",
+    "references": "bun scripts/references.ts",
     "fix": "vp check --fix --deny-warnings && bun run lint:frameworks --fix && nx run @gloups/api:lint --fix && nx run-many -t lint -p @gloups/contracts gloups-web",
     "lint": "vp lint --deny-warnings && bun run lint:frameworks && nx run-many -t lint -p @gloups/api @gloups/contracts gloups-web",
     "format": "vp fmt --write .",
@@ -29,6 +30,7 @@
     "@eslint/compat": "2.1.1",
     "@gloups/shared": "workspace:*",
     "@react-native/eslint-plugin": "0.88.1",
+    "@types/bun": "1.4.4",
     "@types/node": "26.6.6",
     "@typescript-eslint/parser": "8.72.1",
     "eslint": "10.14.0",

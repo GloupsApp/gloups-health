@@ -10,6 +10,7 @@
         "@eslint/compat": "2.1.1",
         "@gloups/shared": "workspace:*",
         "@react-native/eslint-plugin": "0.88.1",
+        "@types/bun": "1.4.4",
         "@types/node": "26.6.6",
         "@typescript-eslint/parser": "8.72.1",
         "eslint": "10.14.0",
