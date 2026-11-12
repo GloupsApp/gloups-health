@@ -11,7 +11,7 @@ function lenient<S extends Schema.Top>(schema: S) {
 
 const offNumber = lenient(Schema.Finite);
 const offString = lenient(Schema.String);
-const offTags = lenient(list(Schema.String));
+const offTags = Schema.String.pipe(list, lenient);
 const offQuantity = lenient(Schema.Union([Schema.Finite, Schema.String]));
 
 const offNutrimentsSchema = Schema.Struct({

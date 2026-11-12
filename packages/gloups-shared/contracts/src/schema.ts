@@ -75,7 +75,7 @@ export function nullable<S extends Schema.Top>(schema: S) {
 
 /** A list callers may keep as it is, between two lengths when they matter. */
 export function list<Item extends Schema.Top>(item: Item, length: { min?: number; max?: number } = {}) {
-  const array = Schema.mutable(Schema.Array(item));
+  const array = item.pipe(Schema.Array, Schema.mutable);
   if (length.min !== undefined && length.max !== undefined) {
     return array.check(Schema.isMinLength(length.min), Schema.isMaxLength(length.max));
   }

@@ -55,7 +55,7 @@ export const weekRecapSchema = Schema.Struct({
   /** The moment that went furthest past its share, for over_budget. */
   suggestionMoment: Schema.NullOr(mealTypeSchema),
   /** The three weeks before, most recent first. */
-  previous: list(Schema.NullOr(Schema.Finite)),
+  previous: Schema.Finite.pipe(Schema.NullOr, list),
 });
 
 export const progressSchema = Schema.Struct({

@@ -79,7 +79,7 @@ function closed(node: unknown): unknown {
 export function toolParameters(tool: AgentTool): Record<string, unknown> {
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    ...(closed(modelSchema(Schema.Struct(tool.input))) as Record<string, unknown>),
+    ...(Schema.Struct(tool.input).pipe(modelSchema, closed) as Record<string, unknown>),
   };
 }
 
