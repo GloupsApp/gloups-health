@@ -11,7 +11,7 @@
  */
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { Clock, Console, Data, Effect, Result } from 'effect';
+import { Clock, Config, Console, Data, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
 import { modelConfig } from '../src/config';
 import { totalsFromEstimation, safeParse } from '@gloups/contracts';
@@ -81,16 +81,18 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase
   const parser = new IncrementalItemParser();
 
   const image = yield* Effect.promise(() => readFile(file));
+  const effort = yield* Config.String('EVAL_EFFORT').pipe(Config.withDefault('medium'));
+  const depth = yield* Config.String('EVAL_DEPTH').pipe(Config.withDefault(''));
   const asked = agent.stream<unknown>(
     {
       system: PHOTO_SYSTEM_PROMPT,
-      effort: (process.env.EVAL_EFFORT ?? 'medium') as 'low' | 'medium' | 'high',
+      effort: effort as 'low' | 'medium' | 'high',
       language: 'fr',
       text: buildPhotoMessage({
         // Noon in Paris, which is two hours ahead of UTC in September.
         eatenAtLabel: localMoment(dateAt('2026-09-10T12:00:00+02:00'), 'Europe/Paris'),
         note: undefined,
-        depth: process.env.EVAL_DEPTH === '1' ? OVERHEAD_DEPTH : undefined,
+        depth: depth === '1' ? OVERHEAD_DEPTH : undefined,
         recentCorrections: [],
         habits: '',
         portions: '',
