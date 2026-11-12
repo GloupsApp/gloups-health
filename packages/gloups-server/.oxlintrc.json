@@ -9,6 +9,7 @@
     "effecttsgo/crypto-random-uuid-in-effect": "error",
     "effecttsgo/effect-do-notation": "error",
     "effecttsgo/effect-try-without-catch": "error",
+    "effecttsgo/extends-native-error": "error",
     "effecttsgo/global-date-in-effect": "error",
     "effecttsgo/global-fetch-in-effect": "error",
     "effecttsgo/global-json-in-effect": "error",
