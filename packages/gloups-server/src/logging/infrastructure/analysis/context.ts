@@ -27,7 +27,7 @@ export interface PersonalContext {
  * often, since nothing has been named yet.
  */
 export const personalContext = Effect.fn('personalContext')(function* (
-  db: Database,
+  db: Database['Service'],
   userId: string,
   text?: string,
 ) {

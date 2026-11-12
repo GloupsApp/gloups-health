@@ -1,4 +1,4 @@
-import { Cause, Exit, Option, Tracer } from 'effect';
+import { Cause, Data, Exit, Option, Tracer } from 'effect';
 
 /**
  * Everything a span may say. Effect records the URL with its query, the user
@@ -40,9 +40,9 @@ export function failureKind(cause: Cause.Cause<unknown>) {
 }
 
 /** Stands in for a failure at export, so the exporter has only its kind to report. */
-class PrivateFailure extends Error {
+class PrivateFailure extends Data.Error<{ readonly message: string }> {
   constructor(kind: string) {
-    super(kind);
+    super({ message: kind });
     this.name = kind;
     this.stack = kind;
   }

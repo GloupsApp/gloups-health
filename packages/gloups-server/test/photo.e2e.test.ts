@@ -90,7 +90,7 @@ function parseSse(body: string): SseEvent[] {
 
 describe('photo analysis', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let claude: AgentStub;
   let accessToken: string;
 

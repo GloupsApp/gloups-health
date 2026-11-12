@@ -7,7 +7,7 @@ import { EstimationCache, type PhotoRequest } from '../../application/estimation
 import { estimationCacheLayer } from './estimation-adapters';
 
 const cache = estimationCacheLayer.pipe(
-  Layer.provide(Layer.merge(Layer.succeed(Database, {} as Database), BunCrypto.layerDigest)),
+  Layer.provide(Layer.merge(Layer.succeed(Database, {} as Database['Service']), BunCrypto.layerDigest)),
 );
 
 const run = <A>(use: (service: EstimationCache['Service']) => Effect.Effect<A>) =>

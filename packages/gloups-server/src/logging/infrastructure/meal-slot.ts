@@ -6,7 +6,7 @@ import { clockAgrees, dayStartOf, LEARN_FROM, usualPlace } from '../domain/meal'
 const DEFAULT_ZONE = 'Europe/Paris';
 
 /** The person's clock, or the one the app stands in with before onboarding. */
-export const zoneOf = Effect.fn('zoneOf')(function* (db: Database, userId: string) {
+export const zoneOf = Effect.fn('zoneOf')(function* (db: Database['Service'], userId: string) {
   const profile = yield* db.query.profile.findFirst({ where: { userId }, columns: { timeZone: true } });
   return profile?.timeZone ?? DEFAULT_ZONE;
 });
@@ -23,7 +23,7 @@ export const zoneOf = Effect.fn('zoneOf')(function* (db: Database, userId: strin
  * to a sensible one. Only ever earlier: nothing gets moved into the future.
  */
 export const placeInSlot = Effect.fn('placeInSlot')(function* (
-  db: Database,
+  db: Database['Service'],
   userId: string,
   mealType: MealType,
   loggedAt: Date,

@@ -7,7 +7,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { catalogEntry } from '../src/db/schema';
-import { Effect } from 'effect';
+import { Console, Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
 import { DatabaseSync } from 'node:sqlite';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
@@ -41,7 +41,7 @@ interface Row {
   scans: number | null;
 }
 
-async function main(db: Database): Promise<void> {
+async function main(db: Database['Service']): Promise<void> {
   const directory = resolve(process.env.GLOUPS_CATALOG_DIR ?? '.catalog');
   const file = resolve(directory, 'catalog-fr.sqlite');
 
@@ -107,7 +107,7 @@ async function main(db: Database): Promise<void> {
               .onConflictDoNothing();
 
             written += rows.length;
-            if (written % 50_000 < BATCH) console.log(`${written} / ${total}`);
+            if (written % 50_000 < BATCH) yield* Console.log(`${written} / ${total}`);
           }
           return written;
         }),

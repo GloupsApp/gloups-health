@@ -28,7 +28,7 @@ function brandKey(brand: string | null): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-async function main(db: Database): Promise<void> {
+async function main(db: Database['Service']): Promise<void> {
   const started = Date.now();
 
   const blocks = new Map<string, Entry[]>();

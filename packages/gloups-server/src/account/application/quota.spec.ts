@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { AccountGone, HouseFull, QuotaExhausted } from '../domain/errors';
 import type { QuotaAccount } from '../domain/quota';
@@ -50,7 +50,7 @@ const run = <A, E>(use: (quota: Quota['Service']) => Effect.Effect<A, E>, limits
   );
 
 function resetOf(error: unknown) {
-  return error instanceof QuotaExhausted ? error.resetsAt.toISOString() : null;
+  return Schema.is(QuotaExhausted)(error) ? error.resetsAt.toISOString() : null;
 }
 
 beforeEach(() => {
@@ -72,7 +72,7 @@ describe('Quota.consume', () => {
     account = { ...free, quotaDate: new Date(Date.UTC(2026, 8, 9)), quotaUsed: 2 };
     const error = await run((quota) => Effect.flip(quota.consume(user, now)));
 
-    expect(resetOf(error)).toBe('2026-09-10T00:00:00.000Z');
+    expect(error.pipe(resetOf)).toBe('2026-09-10T00:00:00.000Z');
     expect(recorded).toEqual([]);
   });
 
@@ -110,6 +110,6 @@ describe('Quota.consumeCoach', () => {
     account = { ...free, coachWeek: new Date(Date.UTC(2026, 8, 7)), coachUsed: 2 };
     const error = await run((quota) => Effect.flip(quota.consumeCoach(user, now)));
 
-    expect(resetOf(error)).toBe('2026-09-14T00:00:00.000Z');
+    expect(error.pipe(resetOf)).toBe('2026-09-14T00:00:00.000Z');
   });
 });

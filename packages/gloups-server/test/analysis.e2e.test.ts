@@ -71,7 +71,7 @@ const estimation: Estimation = {
 
 describe('analysis', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let claude: AgentStub;
   let accessToken: string;
   let userId: string;

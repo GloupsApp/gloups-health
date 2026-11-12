@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'bun:test';
+import { Schema } from 'effect';
 import { AiUnavailable } from '../shared/domain/refusals';
 import { AiProviderError, translateAiError } from './errors';
 
 const code = (reason: string) => {
   const translated = translateAiError(reason, undefined);
-  return translated instanceof AiUnavailable ? { code: translated.code } : null;
+  return Schema.is(AiUnavailable)(translated) ? { code: translated.code } : null;
 };
 
 describe('translateAiError', () => {

@@ -11,7 +11,7 @@ if (!databaseUrl) throw new Error('Set TEST_DATABASE_URL to a disposable, migrat
 export type TestApi = Awaited<ReturnType<typeof startTestApi>>;
 
 export async function startTestApi(
-  agent?: Agent,
+  agent?: Agent['Service'],
   overrides: NodeJS.ProcessEnv = {},
   fetch?: typeof globalThis.fetch,
 ) {

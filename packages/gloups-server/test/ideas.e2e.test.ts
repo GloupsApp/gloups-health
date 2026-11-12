@@ -35,7 +35,7 @@ const onboarding = {
 
 describe('ideas', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let claude: AgentStub;
   let accessToken: string;
   // Tomorrow, so no moment is left behind by the clock while the test runs.

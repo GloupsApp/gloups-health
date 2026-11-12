@@ -8,7 +8,7 @@
 
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';
-async function main(db: Database): Promise<void> {
+async function main(db: Database['Service']): Promise<void> {
   const days = Number(process.argv[2] ?? '30');
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 

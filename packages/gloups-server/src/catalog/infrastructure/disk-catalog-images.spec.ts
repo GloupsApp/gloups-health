@@ -23,7 +23,7 @@ const database = {
     catalogEntry: { findFirst: () => Effect.succeed({ imageUrl: THUMBNAIL }) },
     product: { findFirst: () => Effect.undefined },
   },
-} as unknown as Database;
+} as unknown as Database['Service'];
 
 let asked: { url: string; userAgent: string | undefined }[];
 let saved: string[];

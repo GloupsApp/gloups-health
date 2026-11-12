@@ -4,7 +4,7 @@ import type { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import { meal, mealItem, mealPhoto } from '../../db/schema';
 
-type MealWrites = Pick<Database, 'insert' | 'update' | 'query'>;
+type MealWrites = Pick<Database['Service'], 'insert' | 'update' | 'query'>;
 type ItemValues = Omit<typeof mealItem.$inferInsert, 'mealId'>;
 type PhotoValues = Omit<typeof mealPhoto.$inferInsert, 'mealId'>;
 

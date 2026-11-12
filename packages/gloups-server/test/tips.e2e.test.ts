@@ -54,7 +54,7 @@ const tip = (fields: Partial<TipAnswer['tips'][number]>): TipAnswer['tips'][numb
 
 describe('tips', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let claude: AgentStub;
   let accessToken: string;
   let userId: string;

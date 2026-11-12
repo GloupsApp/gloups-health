@@ -79,29 +79,30 @@ function closed(node: unknown): unknown {
 export function toolParameters(tool: AgentTool): Record<string, unknown> {
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    ...(closed(modelSchema(Schema.Struct(tool.input))) as Record<string, unknown>),
+    ...(Schema.Struct(tool.input).pipe(modelSchema, closed) as Record<string, unknown>),
   };
 }
 
 /** What every feature asks of the model. */
-export interface Agent {
-  available(): boolean;
-  run<T>(request: AgentRequest): Effect.Effect<AgentAnswer<T>, AgentError>;
-  stream<T, E = never, R = never>(
-    request: AgentRequest,
-    emit: (delta: string) => Effect.Effect<void, E, R>,
-  ): Effect.Effect<AgentAnswer<T>, AgentError | E, R>;
-  /**
-   * A conversation can use tools and answer in plain words. A null withdraws
-   * the words said before a tool call, and a { tool } names the tool.
-   */
-  converse<E, R>(
-    request: AgentConversation,
-    emit: (event: AgentConversationEvent) => Effect.Effect<void, E, R>,
-  ): Effect.Effect<{ text: string; model: string }, AgentError | E, R>;
-}
-
-export const Agent = Context.Service<Agent>('gloups/ai/Agent');
+export class Agent extends Context.Service<
+  Agent,
+  {
+    available(): boolean;
+    run<T>(request: AgentRequest): Effect.Effect<AgentAnswer<T>, AgentError>;
+    stream<T, E = never, R = never>(
+      request: AgentRequest,
+      emit: (delta: string) => Effect.Effect<void, E, R>,
+    ): Effect.Effect<AgentAnswer<T>, AgentError | E, R>;
+    /**
+     * A conversation can use tools and answer in plain words. A null withdraws
+     * the words said before a tool call, and a { tool } names the tool.
+     */
+    converse<E, R>(
+      request: AgentConversation,
+      emit: (event: AgentConversationEvent) => Effect.Effect<void, E, R>,
+    ): Effect.Effect<{ text: string; model: string }, AgentError | E, R>;
+  }
+>()('gloups/ai/Agent') {}
 
 /** The model answers with the schema, but sometimes wrapped in a fenced block. */
 export function parseAnswer<T>(text: string): T | null {

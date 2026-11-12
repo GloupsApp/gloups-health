@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { Effect, Option, Tracer } from 'effect';
+import { Data, Effect, Option, Tracer } from 'effect';
 import { privateTracer } from './private-tracer';
 
 interface Recorded {
@@ -105,12 +105,10 @@ describe('the private tracer', () => {
 
   it('reports a failure by its kind and loses its message', async () => {
     const { native, spans } = recordingTracer();
-    class SyntheticFailure extends Error {
-      readonly _tag = 'SyntheticFailure';
-    }
+    class SyntheticFailure extends Data.TaggedError('SyntheticFailure')<{ readonly message: string }> {}
     await traced(
       privateTracer(native, 1),
-      Effect.fail(new SyntheticFailure('the meal text')).pipe(Effect.withSpan('call')),
+      Effect.fail(new SyntheticFailure({ message: 'the meal text' })).pipe(Effect.withSpan('call')),
     );
     expect(spans[0]?.attributes.get('error.type')).toBe('SyntheticFailure');
     expect(Bun.inspect(spans[0]?.exit)).not.toContain('the meal text');

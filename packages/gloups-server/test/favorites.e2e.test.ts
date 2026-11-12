@@ -53,7 +53,7 @@ const salad: Estimation = {
 
 describe('favorites', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let claude: AgentStub;
   let accessToken: string;
   let mealId: string;
