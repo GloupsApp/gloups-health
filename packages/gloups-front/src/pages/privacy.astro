@@ -1,74 +1,13 @@
 ---
-import "../styles/landing.css";
-
-import DocumentHead from "../components/document-head.astro";
+import LegalPage from "../components/legal-page.astro";
 import { privacy } from "../data/privacy";
-import { site } from "../data/site";
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <DocumentHead
-      description="What Gloups collects, where it's stored, which providers handle it, and how to erase it."
-      title={`Privacy Policy — ${site.name}`}
-    />
-    <link rel="canonical" href={`${site.url}privacy`} />
-  </head>
-  <body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <main class="legal" id="main">
-      <a class="legal-home" href="/">
-        <img src="/media/gloup.svg" width="42" height="39" alt="" />
-        Gloups
-      </a>
-      <h1 class="display-type">Privacy Policy</h1>
-      <p class="legal-date">Last updated {privacy.updated}</p>
-
-      <aside class="legal-summary" aria-labelledby="summary-title">
-        <h2 id="summary-title">In short</h2>
-        <ul>
-          {privacy.summary.map((line) => <li>{line}</li>)}
-        </ul>
-      </aside>
-
-      {
-        privacy.sections.map((section, index) => (
-          <section aria-labelledby={section.id} id={`section-${section.id}`}>
-            <h2 id={section.id}>
-              {index + 1}. {section.title}
-            </h2>
-            {section.before?.map((text) => <p>{text}</p>)}
-            {section.table && (
-              <div class="legal-table" role="region" aria-labelledby={section.id} tabindex="0">
-                <table>
-                  <thead>
-                    <tr>
-                      {section.table.head.map((cell) => (
-                        <th scope="col">{cell}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {section.table.rows.map((row) => (
-                      <tr>
-                        {row.map((cell, column) =>
-                          column === 0 ? <th scope="row">{cell}</th> : <td>{cell}</td>,
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {section.after?.map((text) => <p>{text}</p>)}
-          </section>
-        ))
-      }
-
-      <p class="legal-contact">
-        Questions or requests: <a href={`mailto:${site.email}`}>{site.email}</a>
-      </p>
-    </main>
-  </body>
-</html>
+<LegalPage
+  description="What Gloups collects, where it's stored, which providers handle it, and how to erase it."
+  path="privacy"
+  sections={privacy.sections}
+  summary={privacy.summary}
+  title="Privacy Policy"
+  updated={privacy.updated}
+/>

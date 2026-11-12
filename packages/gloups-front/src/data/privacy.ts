@@ -1,10 +1,4 @@
-export interface PrivacySection {
-  after?: readonly string[];
-  before?: readonly string[];
-  id: string;
-  table?: { head: readonly string[]; rows: readonly (readonly string[])[] };
-  title: string;
-}
+import type { LegalSection } from "./legal";
 
 // Every statement here has to match what the product does. Change this page in
 // the same pull request as any new provider, data type, or retention period.
@@ -51,7 +45,7 @@ export const privacy = {
           [
             "Apple Health data",
             "Read: active calories, steps, weight, height, sex, date of birth. Written: meal calories, protein, carbohydrates, fat, and weigh-ins",
-            "Only for the types you allow in Apple Health",
+            "On iPhone, only for the types you allow in Apple Health",
           ],
           [
             "Coach conversations",
@@ -66,7 +60,7 @@ export const privacy = {
           [
             "Subscription status",
             "Whether a subscription is active. We never see your payment method",
-            "If you subscribe through the App Store",
+            "If you subscribe through the App Store or Google Play",
           ],
           [
             "Technical data",
@@ -174,8 +168,8 @@ export const privacy = {
           ],
           [
             "Google",
-            "Runs Sign in with Google, if you choose it",
-            "Google confirms your email address to us. Google's own privacy policy applies",
+            "Runs Sign in with Google if you choose it and, on Android, Google Play and its payments",
+            "If you sign in with Google, Google confirms your email address to us. On Android, payment details go directly to Google. Google's own privacy policy applies",
             "Worldwide",
           ],
         ],
@@ -252,7 +246,7 @@ export const privacy = {
           ],
           [
             "Erase everything",
-            "In Settings, with “Effacer toutes mes données” (Erase all my data)",
+            "In Settings, with “Delete all my data”. Without the app, see gloups.app/delete-account",
           ],
           ["Withdraw consent", "Erase everything from Settings, or email us"],
         ],
@@ -354,7 +348,7 @@ export const privacy = {
       id: "changes",
       title: "Changes to this policy",
     },
-  ] satisfies readonly PrivacySection[],
+  ] satisfies readonly LegalSection[],
   summary: [
     "You sign in with an email address, Apple, or Google. Gloups keeps your address, never your name or picture.",
     "Your data is stored on a private server in France.",
