@@ -31,7 +31,6 @@ const STEPS = 3;
 
 const RATES = [0.25, 0.5, 0.75] as const;
 
-
 const GOALS: { value: Draft['goal']; rate: number; icon: IconName }[] = [
   { value: 'lose', rate: 0.5, icon: 'trendDown' },
   { value: 'maintain', rate: 0, icon: 'equal' },
