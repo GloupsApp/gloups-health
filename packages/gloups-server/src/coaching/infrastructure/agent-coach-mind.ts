@@ -482,13 +482,15 @@ export const coachMindLayer = Layer.effect(
                 language,
               }),
             ),
-            Effect.map(({ meal }) => ({
-              id: meal.id,
-              title: meal.title,
-              totalKcal: meal.totalKcal,
-              action: 'logged' as const,
-            })),
-            Effect.mapError(upstream),
+            Effect.mapBoth({
+              onSuccess: ({ meal }) => ({
+                id: meal.id,
+                title: meal.title,
+                totalKcal: meal.totalKcal,
+                action: 'logged' as const,
+              }),
+              onFailure: upstream,
+            }),
           ),
     });
   }),
