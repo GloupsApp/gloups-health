@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { formatNumber } from '@/i18n/format';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
+import { healthStoreOffered } from '@/health/offered';
 import { useMeStore, type ProfileDraft } from '@/store/me';
 import { useDayStore, todayKey } from '@/store/day';
 import { useProgressStore } from '@/store/progress';
@@ -517,9 +518,11 @@ export default function ProfileSettingsScreen() {
                 />
                 <Measure label={t('account.measure.height')} suffix="cm" value={draft.heightCm} onChange={(heightCm) => setDraft({ ...draft, heightCm })} />
                 <Measure label={t('account.measure.weight')} suffix="kg" value={draft.weightKg} onChange={(weightKg) => setDraft({ ...draft, weightKg })} />
-                <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, paddingTop: theme.space.xs, paddingBottom: theme.space.sm, color: theme.color.inkSecondary }]}>
-                  {t('account.profile.weightFollows')}
-                </Text>
+                {healthStoreOffered() && (
+                  <Text style={[theme.text.caption, { paddingHorizontal: theme.space.lg, paddingTop: theme.space.xs, paddingBottom: theme.space.sm, color: theme.color.inkSecondary }]}>
+                    {t('account.profile.weightFollows')}
+                  </Text>
+                )}
               </Animated.View>
             )}
 
@@ -535,13 +538,17 @@ export default function ProfileSettingsScreen() {
                   <Text style={[theme.text.caption, { color: theme.color.positiveText }]}>
                     {t('account.profile.readFromHealth')}
                   </Text>
-                ) : (
+                ) : healthStoreOffered() ? (
                   <>
                     <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
                       {t('account.profile.noWatch')}
                     </Text>
                     <Button label={t('account.profile.linkHealth')} variant="secondary" size="compact" onPress={() => router.push('/settings/health')} style={{ alignSelf: 'flex-start' }} />
                   </>
+                ) : (
+                  <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+                    {t('account.profile.typicalDayOnly')}
+                  </Text>
                 )}
               </Animated.View>
             )}

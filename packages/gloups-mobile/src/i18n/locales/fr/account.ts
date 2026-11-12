@@ -15,7 +15,6 @@ export const account: Messages<typeof en> = {
   healthStore: {
     ios: 'Santé',
     iosFull: 'Apple Santé',
-    android: 'Health Connect',
   },
   google: {
     continue: 'Continuer avec Google',
@@ -400,6 +399,7 @@ export const account: Messages<typeof en> = {
     perDay: '{{kcal}} cal par jour',
     readFromHealth: 'Lu dans Santé sur 14 jours. Rien à régler.',
     noWatch: "Sans montre, Gloups part d'une journée ordinaire.",
+    typicalDayOnly: "Gloups part d'une journée ordinaire.",
     linkHealth: 'Relier Santé',
     meals: 'Tes repas',
     uncheckMeal: "Décoche un repas que tu sautes d'habitude.",

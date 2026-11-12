@@ -11,6 +11,7 @@ import { useTheme } from '@/theme/useTheme';
 import { dateFormat, formatNumber } from '@/i18n/format';
 import { useDayStore, todayKey } from '@/store/day';
 import { lastSyncedAt, syncHealth } from '@/health/auto-sync';
+import { healthStoreOffered } from '@/health/offered';
 import { formatKcal } from '@/lib/format';
 import { useMeStore } from '@/store/me';
 import { Icon } from '@/components/Icon';
@@ -200,6 +201,8 @@ export default function ActivityScreen() {
   const done = summary?.activeDoneKcal ?? 0;
   const until = summary?.untilRaiseKcal ?? 0;
   const fromWatch = summary?.usualSource === 'watch';
+  // Without a store to connect, no line may promise what a watch would add.
+  const offered = healthStoreOffered();
   const bonus = summary?.objectiveSource === 'measured' ? Math.max(0, moving - usual) : 0;
   const rate = profile?.rateKgPerWeek === undefined ? null : formatNumber(profile.rateKgPerWeek, { useGrouping: false });
   // A day so frugal the clinical floor had to lift it: without this line the
@@ -318,11 +321,13 @@ export default function ActivityScreen() {
             </Text>
           </View>
         ) : (
-          <View style={[card, { padding: theme.space.lg }]}>
-            <Text style={paragraph}>
-              {t('details.activity.noWatch')}
-            </Text>
-          </View>
+          offered && (
+            <View style={[card, { padding: theme.space.lg }]}>
+              <Text style={paragraph}>
+                {t('details.activity.noWatch')}
+              </Text>
+            </View>
+          )
         )}
 
         {fromWatch && summary !== null && (
@@ -362,7 +367,7 @@ export default function ActivityScreen() {
           {explained && (
             <View style={{ marginLeft: theme.space.lg, paddingRight: theme.space.lg, paddingBottom: 14, gap: 8 }}>
               <Text style={paragraph}>
-                {t(fromWatch ? 'details.activity.burnWatch' : 'details.activity.burnProfile', {
+                {t(fromWatch ? 'details.activity.burnWatch' : offered ? 'details.activity.burnProfile' : 'details.activity.burnTypicalDay', {
                   resting: formatKcal(resting),
                   usual: formatKcal(usual),
                   store,
@@ -389,21 +394,23 @@ export default function ActivityScreen() {
             <Text style={[theme.text.body, { flex: 1, color: theme.color.accentText }]}>{t('details.activity.changeGoal')}</Text>
             <Icon name="chevron" color={theme.color.inkTertiary} size={14} weight="bold" />
           </Tap>
-          <Tap
-            dim={false}
-            disabled={busy}
-            onPress={() => void now()}
-            accessibilityState={{ busy }}
-            style={linkRow}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('details.activity.sync', { store })}</Text>
-              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {synced === null ? t('details.activity.neverSynced', { store }) : syncedLine(t, synced, new Date())}
-              </Text>
-            </View>
-            {busy && <ActivityIndicator color={theme.color.inkSecondary} />}
-          </Tap>
+          {offered && (
+            <Tap
+              dim={false}
+              disabled={busy}
+              onPress={() => void now()}
+              accessibilityState={{ busy }}
+              style={linkRow}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('details.activity.sync', { store })}</Text>
+                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+                  {synced === null ? t('details.activity.neverSynced', { store }) : syncedLine(t, synced, new Date())}
+                </Text>
+              </View>
+              {busy && <ActivityIndicator color={theme.color.inkSecondary} />}
+            </Tap>
+          )}
         </View>
       </ScrollView>
     </View>

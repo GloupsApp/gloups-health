@@ -58,6 +58,8 @@ export const details: Messages<typeof en> = {
       "Ta dépense : ton corps au repos ({{resting}} cal, d'après ton sexe, ton âge, ta taille et ton poids), plus ce que tu bouges d'habitude ({{usual}} cal, ta moyenne {{store}} des 14 derniers jours).",
     burnProfile:
       "Ta dépense : ton corps au repos ({{resting}} cal, d'après ton sexe, ton âge, ta taille et ton poids), plus une journée ordinaire ({{usual}} cal, d'après ton profil, le temps d'avoir une semaine de montre).",
+    burnTypicalDay:
+      "Ta dépense : ton corps au repos ({{resting}} cal, d'après ton sexe, ton âge, ta taille et ton poids), plus une journée ordinaire ({{usual}} cal, d'après ton profil).",
     pace: '1 kg de graisse vaut environ 7 700 cal. Réparti sur 7 jours, ton rythme fait {{kcal}} cal par jour.',
     floorExplained:
       'Plancher de sécurité : Gloups ne prescrit jamais moins de {{kcal}} cal par jour, quel que soit le rythme visé.',

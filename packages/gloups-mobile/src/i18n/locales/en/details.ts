@@ -56,6 +56,8 @@ export const details = {
       'Your burn: your body at rest ({{resting}} cal, from your sex, age, height and weight), plus what you usually move ({{usual}} cal, your {{store}} average over the last 14 days).',
     burnProfile:
       'Your burn: your body at rest ({{resting}} cal, from your sex, age, height and weight), plus an ordinary day ({{usual}} cal, from your profile, until you have a week of watch data).',
+    burnTypicalDay:
+      'Your burn: your body at rest ({{resting}} cal, from your sex, age, height and weight), plus an ordinary day ({{usual}} cal, from your profile).',
     pace: '1 kg of fat is about 7,700 cal. Spread over 7 days, your pace comes to {{kcal}} cal a day.',
     floorExplained: 'Safety floor: Gloups never sets less than {{kcal}} cal a day, whatever pace you aim for.',
     watchCredit:
