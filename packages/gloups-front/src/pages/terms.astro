@@ -1,0 +1,13 @@
+---
+import LegalPage from "../components/legal-page.astro";
+import { terms } from "../data/terms";
+---
+
+<LegalPage
+  description="The agreement for using Gloups: what it is, the subscription, your content, and how to leave."
+  path="terms"
+  sections={terms.sections}
+  summary={terms.summary}
+  title="Terms of Use"
+  updated={terms.updated}
+/>

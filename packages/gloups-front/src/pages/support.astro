@@ -1,0 +1,12 @@
+---
+import LegalPage from "../components/legal-page.astro";
+import { support } from "../data/help";
+---
+
+<LegalPage
+  description="How to reach Gloups, and answers about sign-in, subscriptions, refunds, exports, and deleting your account."
+  path="support"
+  sections={support.sections}
+  title="Support"
+  updated={support.updated}
+/>
