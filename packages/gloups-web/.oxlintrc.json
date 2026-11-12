@@ -3,7 +3,6 @@
   "extends": ["../gloups-server/.oxlintrc.json"],
   "categories": { "correctness": "off" },
   "rules": {
-    "effecttsgo/global-fetch-in-effect": "off",
     "typescript/no-base-to-string": "off"
   }
 }
