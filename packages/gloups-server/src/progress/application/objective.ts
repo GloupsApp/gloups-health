@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { reviewBudget, reviewSchedule, tomorrow, type Adjustment } from '../domain/budget-review';
 import { AdjustmentNotFound } from '../domain/errors';
@@ -42,14 +42,14 @@ export class Objective extends Context.Service<
       });
 
       const acknowledge = Effect.fn('Objective.acknowledge')(function* (userId: UserId) {
-        yield* reviews.acknowledge(userId, new Date(yield* Clock.currentTimeMillis));
+        yield* reviews.acknowledge(userId, yield* DateTime.nowAsDate);
       });
 
       const undo = Effect.fn('Objective.undo')(function* (userId: UserId) {
         const move = yield* reviews.latestMove(userId);
         if (move === undefined) return yield* new AdjustmentNotFound();
 
-        const undone = yield* reviews.undo(userId, move, new Date(yield* Clock.currentTimeMillis));
+        const undone = yield* reviews.undo(userId, move, yield* DateTime.nowAsDate);
         if (!undone) return yield* new AdjustmentNotFound();
       });
 

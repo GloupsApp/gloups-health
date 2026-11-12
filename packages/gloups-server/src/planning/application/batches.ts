@@ -1,6 +1,6 @@
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import { dealBoxes, type Batch, type BatchAnswer, type BatchRecipe, type BatchRequest } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Clock, Context, DateTime, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -22,6 +22,7 @@ import { CookingContext } from './cooking-context';
 import { Pantry } from './pantry';
 import { PlannedMeals } from './planned-meals';
 import { ShoppingItems } from './shopping-items';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 export type BatchEvent =
   | { type: 'started' }
@@ -83,7 +84,7 @@ export class Batches extends Context.Service<
         emit: Emit,
         swap?: { readonly id: BatchId; readonly index: number; readonly plan: BatchAnswer },
       ) {
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         const brief = yield* cooking.read(userId, now);
         const quota = yield* allowance.consume(userId, now);
         // The question is paid for: the caller can open the stream now, long
@@ -168,12 +169,12 @@ export class Batches extends Context.Service<
 
       const draft = Effect.fn('Batches.draft')(function* (userId: UserId) {
         const now = yield* Clock.currentTimeMillis;
-        return yield* sessions.latestDraft(userId, new Date(now - DRAFT_MS));
+        return yield* sessions.latestDraft(userId, dateAt(now - DRAFT_MS));
       });
 
       const current = Effect.fn('Batches.current')(function* (userId: UserId) {
         const now = yield* Clock.currentTimeMillis;
-        return yield* sessions.latestConfirmed(userId, new Date(now - CURRENT_MS));
+        return yield* sessions.latestConfirmed(userId, dateAt(now - CURRENT_MS));
       });
 
       const confirm = Effect.fn('Batches.confirm')(function* (userId: UserId, id: BatchId, language: Language) {

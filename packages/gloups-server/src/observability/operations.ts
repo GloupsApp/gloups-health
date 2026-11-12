@@ -1,5 +1,6 @@
 import { Cause, Clock, Console, Context, DateTime, Effect, Exit, Metric, Option } from 'effect';
 import { failureKind } from './private-tracer';
+import { toJson } from '../shared/domain/json';
 
 const DURATION_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60];
 
@@ -68,7 +69,7 @@ function writeLine(line: OperationalLine) {
       onSome: ({ spanId, traceId }) => ({ span_id: spanId, trace_id: traceId }),
     });
     const timestamp = DateTime.formatIso(yield* DateTime.now);
-    yield* Console.log(JSON.stringify({ observability: true, timestamp, ...deployment, ...trace, ...line }));
+    yield* Console.log(yield* toJson({ observability: true, timestamp, ...deployment, ...trace, ...line }));
   });
 }
 

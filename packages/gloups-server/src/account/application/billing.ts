@@ -1,6 +1,7 @@
 import { Context, Effect, Layer } from 'effect';
 import { billingAction, type BillingEvent } from '../domain/billing';
 import { Subscriptions } from './subscriptions';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 export class Billing extends Context.Service<
   Billing,
@@ -21,7 +22,7 @@ export class Billing extends Context.Service<
         const action = billingAction(event.type);
         if (action === 'grant') {
           const { expiresAtMs } = event;
-          const expiresAt = expiresAtMs === null || expiresAtMs === undefined ? null : new Date(expiresAtMs);
+          const expiresAt = expiresAtMs === null || expiresAtMs === undefined ? null : dateAt(expiresAtMs);
           yield* subscriptions.grant(event.userId, event.productId ?? 'unknown', expiresAt);
           return { handled: true };
         }

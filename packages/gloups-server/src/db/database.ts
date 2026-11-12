@@ -52,7 +52,8 @@ export function withDatabase<A>(use: (database: Database) => Promise<A>): Promis
     Effect.gen(function* () {
       const url = yield* databaseUrl;
       return yield* Database.pipe(
-        Effect.flatMap((database) => Effect.tryPromise(() => use(database))),
+        // A script's own failure is not something to recover from here.
+        Effect.flatMap((database) => Effect.promise(() => use(database))),
         Effect.provide(databaseLayer(url)),
       );
     }),

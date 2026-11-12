@@ -92,8 +92,10 @@ export const coachRoutes = HttpApiBuilder.group(
           CurrentUser.use((userId) =>
             RequestLanguage.use((language) =>
               tips.suggest(userId, params.id, language).pipe(
-                Effect.map((list) => ({ tips: list })),
-                Effect.mapError(() => new NotFound({ message: 'meal_not_found' })),
+                Effect.mapBoth({
+                  onSuccess: (list) => ({ tips: list }),
+                  onFailure: () => new NotFound({ message: 'meal_not_found' }),
+                }),
               ),
             ),
           ),

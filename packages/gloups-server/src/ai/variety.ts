@@ -1,5 +1,6 @@
 import { Effect, Random } from 'effect';
 import type { Database } from '../db/database';
+import { dateAt } from '../shared/domain/wall-clock';
 
 const DAY_MS = 86_400_000;
 const RECENT_DAYS = 14;
@@ -40,7 +41,7 @@ const BASES = [
 
 /** The dishes eaten or planned lately, the latest first: what not to serve again. */
 export const recentTitles = Effect.fnUntraced(function* (db: Database, userId: string, now: Date) {
-  const since = new Date(now.getTime() - RECENT_DAYS * DAY_MS);
+  const since = dateAt(now.getTime() - RECENT_DAYS * DAY_MS);
   const [eaten, planned] = yield* Effect.all(
     [
       db.query.meal.findMany({
@@ -50,7 +51,7 @@ export const recentTitles = Effect.fnUntraced(function* (db: Database, userId: s
         columns: { title: true },
       }),
       db.query.plannedMeal.findMany({
-        where: { userId, date: { gte: since, lte: new Date(now.getTime() + AHEAD_DAYS * DAY_MS) } },
+        where: { userId, date: { gte: since, lte: dateAt(now.getTime() + AHEAD_DAYS * DAY_MS) } },
         orderBy: { createdAt: 'desc' },
         limit: 40,
         columns: { title: true },

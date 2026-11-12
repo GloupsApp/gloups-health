@@ -1,5 +1,5 @@
 import { dayKey, type Meal, type MealTip, type TipAction } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer, Schema } from 'effect';
+import { Context, DateTime, Effect, Layer, Schema } from 'effect';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import { InvalidTipAction, tipsWorthShowing } from '../domain/tips';
@@ -30,7 +30,7 @@ export class Tips extends Context.Service<
       const writer = yield* TipWriter;
 
       const suggest = Effect.fn('Tips.suggest')(function* (userId: UserId, mealId: string, language: Language) {
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         const meal = yield* journal.meal(userId, mealId);
         if (meal === undefined) return yield* new TipMealNotFound();
 

@@ -1,6 +1,6 @@
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import type { MealIdea, MealType } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -49,7 +49,7 @@ export class Ideas extends Context.Service<
         language: Language,
         emit: (event: IdeasEvent) => Effect.Effect<void>,
       ) {
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         const brief = yield* cooking.readDays(userId, [date], now);
         const target = slotTarget(brief.summaries[0], {
           date,
