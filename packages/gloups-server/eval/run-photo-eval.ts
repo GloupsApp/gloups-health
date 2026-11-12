@@ -27,6 +27,13 @@ import {
 } from '../src/logging/infrastructure/analysis/schema';
 import { localMoment } from '../src/logging/infrastructure/analysis/clock';
 
+/**
+ * What a phone's depth sensor would report for these photos, set with
+ * EVAL_DEPTH=1. The dataset's camera hangs 35.9 cm over the tray and one pixel
+ * covers 5.957e-3 cm², so the 640-pixel frame is 49 cm wide at the plate.
+ */
+const OVERHEAD_DEPTH = { distanceCm: 35.9, frameWidthCm: 640 * Math.sqrt(5.957e-3) };
+
 class PhotoEvalError extends Data.TaggedError('PhotoEvalError')<{ readonly message: string }> {}
 
 interface PhotoCase {
@@ -57,7 +64,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase
       text: buildPhotoMessage({
         eatenAtLabel: localMoment(new Date(2026, 8, 10, 12, 0, 0), 'Europe/Paris'),
         note: undefined,
-        depth: undefined,
+        depth: process.env.EVAL_DEPTH === '1' ? OVERHEAD_DEPTH : undefined,
         recentCorrections: [],
         habits: '',
         portions: '',

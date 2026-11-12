@@ -260,6 +260,17 @@ describe('makeClaudeAgent', () => {
     );
   });
 
+  it('asks the provider to cache the French prompt, and leaves the language out of it', async () => {
+    reset(answer('{"a":1}'));
+    await Effect.runPromise(agent.run({ ...request, language: 'en' }));
+
+    const blocks = calls[0]?.body.system as { text: string; cache_control?: unknown }[];
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0]?.cache_control).toEqual({ type: 'ephemeral' });
+    expect(blocks[1]?.cache_control ?? null).toBeNull();
+    expect(blocks[1]?.text).toBe(languageInstruction('en'));
+  });
+
   it('asks for English at the very end, after the prompt and its schema', async () => {
     reset(answer('{"a":1}'), answer('{"a":1}'));
     await Effect.runPromise(agent.run({ ...request, schema: { type: 'object' } }));

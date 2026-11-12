@@ -24,6 +24,8 @@ import { languageInstruction } from './language-instruction';
 const MAX_TURNS = 3;
 /** List prices per token for prompts under 100,000 tokens, which every Gloups prompt is. */
 const INPUT_USD = 0.1 / 1_000_000;
+/** Input read back from the provider's cache costs a tenth. */
+const CACHED_USD = INPUT_USD / 10;
 const OUTPUT_USD = 0.5 / 1_000_000;
 /**
  * Thinking counts as output, so the ceiling leaves room for it before the
@@ -66,21 +68,25 @@ function toolkitFor(tools: AgentTool[]) {
 }
 
 /**
- * The system prompt as the model reads it. The language goes last, after the
- * prompt and its schema, so the French prefix never moves.
+ * The system prompt as the model reads it. The French part is the same for
+ * everyone, so the provider is asked to cache it, with the tools ahead of it.
+ * The language goes after the marker, in a block of its own: one cached prefix
+ * then serves both languages.
  */
-function jsonSystem(request: AgentRequest): string {
-  const schema = JSON.stringify(request.schema);
-  return `${request.system}\n\nRéponds uniquement avec un objet JSON conforme à ce schéma, sans bloc de code:\n${schema}${languageInstruction(request.language)}`;
+function systemMessages(prefix: string, language: AgentRequest['language']): Prompt.MessageEncoded[] {
+  const instruction = languageInstruction(language);
+  return [
+    { role: 'system', content: prefix, options: { anthropic: { cacheControl: { type: 'ephemeral' } } } },
+    ...(instruction === '' ? [] : [{ role: 'system' as const, content: instruction }]),
+  ];
 }
 
-/** A conversation's system prompt, with the same language block at its end. */
-function conversationSystem(request: AgentConversation): string {
-  return `${request.system}${languageInstruction(request.language)}`;
+function jsonSystem(request: AgentRequest): string {
+  const schema = JSON.stringify(request.schema);
+  return `${request.system}\n\nRéponds uniquement avec un objet JSON conforme à ce schéma, sans bloc de code:\n${schema}`;
 }
 
 function jsonPrompt(request: AgentRequest): Prompt.RawInput {
-  const system = jsonSystem(request);
   const image =
     request.image === undefined
       ? []
@@ -92,7 +98,7 @@ function jsonPrompt(request: AgentRequest): Prompt.RawInput {
           },
         ];
   return [
-    { role: 'system', content: system },
+    ...systemMessages(jsonSystem(request), request.language),
     { role: 'user', content: [...image, { type: 'text', text: request.text }] },
   ];
 }
@@ -125,7 +131,8 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
         userId: spend.userId,
         purpose: spend.purpose,
         model: config.model,
-        costUsd: tokens.input * INPUT_USD + tokens.output * OUTPUT_USD,
+        costUsd:
+          (tokens.input - tokens.cached) * INPUT_USD + tokens.cached * CACHED_USD + tokens.output * OUTPUT_USD,
         inputTokens: tokens.input,
         outputTokens: tokens.output,
         cachedTokens: tokens.cached,
@@ -270,7 +277,7 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
     let spoken = false;
     return talk({
       prompt: [
-        { role: 'system', content: conversationSystem(request) },
+        ...systemMessages(request.system, request.language),
         { role: 'user', content: request.text },
       ],
       tools: request.tools,
