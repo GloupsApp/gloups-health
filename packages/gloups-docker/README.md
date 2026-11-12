@@ -7,7 +7,7 @@ and Compose file that run on any Docker host.
 | ------------------------ | -------------------------------------------------- |
 | `docker-compose.dev.yml` | PostgreSQL, and telemetry under a compose profile  |
 | `docker-compose.yml`     | The API as it is deployed                          |
-| `gloups-api/Dockerfile`  | The API image                                      |
+| `gloups/Dockerfile`      | The API and web images                             |
 | `otel-collector/`        | Sends traces to Tempo and ClickHouse               |
 | `alloy/`                 | Sends the API container's operational logs to Loki |
 | `grafana/provisioning/`  | The ClickHouse data source                         |
@@ -70,14 +70,43 @@ The same Dockerfile builds [gloups-web](../gloups-web/README.md), which the
 Compose file runs as the `web` service, on port 4346, under the `web` profile:
 
 ```sh
-docker build --target web --build-arg GLOUPS_API_URL=https://api.gloups.app \
-  -f packages/gloups-docker/gloups/Dockerfile -t gloups-web:<tag> .
+make -C packages/gloups-docker web-build GLOUPS_API_URL=https://api.gloups.app TAG=<tag>
 WEB_IMAGE=gloups-web:<tag> docker compose -f packages/gloups-docker/docker-compose.yml \
   --profile web up --detach --no-deps web
 ```
 
-`GLOUPS_API_URL` and `GLOUPS_SOCIAL` are fixed in the image at build time. A bare
-`up` never starts `web`, so a host that serves only the API needs no change.
+`GLOUPS_API_URL` and `GLOUPS_SOCIAL` are fixed in the image at build time, and
+the image carries them as the labels `app.gloups.web.api-url` and
+`app.gloups.web.social`. A bare `up` never starts `web`, so a host that serves
+only the API needs no change.
+
+## Build the release images
+
+For each push to `main` that changes the API, the web, or their images, and for
+each manual run, `CI Docker` leaves two images in the CI runner's Docker, tagged
+with the commit's full SHA:
+
+- `gloups-api:<sha>`, the API image it checked.
+- `gloups-web:<sha>`, built from the same commit.
+
+Both carry `org.opencontainers.image.revision=<sha>`, and the job summary lists
+their image IDs. Pull requests build the API image only and keep no release
+image.
+
+The web image is built with two repository variables, and the run fails if
+either is empty:
+
+| Variable         | Value                                               |
+| ---------------- | --------------------------------------------------- |
+| `GLOUPS_API_URL` | Where the browser reaches the API                   |
+| `GLOUPS_SOCIAL`  | The social sign-ins the web offers, comma-separated |
+
+To build the images for a commit the path filter skipped, or again after the
+runner lost them, run the workflow by hand with the commit's full SHA:
+
+```sh
+gh workflow run "CI Docker" -f revision=<sha>
+```
 
 ## Deploy the API
 
