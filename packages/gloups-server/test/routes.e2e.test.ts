@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { SecureRandom } from 'effect/crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -56,7 +57,7 @@ describe('routes on the edge of the journal', () => {
         delta: { from: '2026-11-04', bytes: delta.length },
       }),
     );
-    token = (await signInAs(api.url, crypto.randomUUID())).body.accessToken;
+    token = (await signInAs(api.url, SecureRandom.uuidV4Unsafe())).body.accessToken;
   });
 
   afterAll(() => api.close());
