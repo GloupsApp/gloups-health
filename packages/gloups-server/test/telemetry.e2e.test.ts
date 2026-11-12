@@ -323,13 +323,21 @@ describe('telemetry', () => {
       expect(rounds(metrics).join('\n')).not.toMatch(SECRET);
     });
 
+    // The counters live as long as the process, so each kind is read as a
+    // total: a round adds to its own kind and leaves the other where it was.
+    const counted = (metrics: string, usage: 'missing' | 'reported') =>
+      rounds(metrics)
+        .filter((line) => line.includes(`usage="${usage}"`))
+        .reduce((total, line) => total + Number(line.split(' ').at(-1)), 0);
+
     it('tells a round that reported its usage from one that did not', async () => {
+      const before = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
+      // The provider gives the usage at the close of an answer: cut short, there is none.
       ended = false;
       const without = await askTheModel();
-      expect(rounds(without).some((line) => line.includes('usage="missing"'))).toBe(true);
-      expect(rounds(without).some((line) => line.includes('usage="reported"'))).toBe(false);
+      expect(counted(without, 'missing')).toBeGreaterThan(counted(before, 'missing'));
+      expect(counted(without, 'reported')).toBe(counted(before, 'reported'));
 
-      await api.close();
       api = await startTestApi(undefined, {
         METRICS_PORT: String(METRICS_PORT),
         ANTHROPIC_API_KEY: 'synthetic-key',
@@ -337,7 +345,7 @@ describe('telemetry', () => {
       });
       ended = true;
       const reported = await askTheModel();
-      expect(rounds(reported).some((line) => line.includes('usage="reported"'))).toBe(true);
+      expect(counted(reported, 'reported')).toBeGreaterThan(counted(without, 'reported'));
     });
 
     it('counts a stream that closed without a reason as none', async () => {
