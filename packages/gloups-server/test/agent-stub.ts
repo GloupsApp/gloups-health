@@ -9,6 +9,7 @@ import type {
 } from '../src/ai/agent';
 import type { Estimation } from '@gloups/contracts';
 import type { Language } from '../src/shared/domain/language';
+import { toJson } from '../src/shared/domain/json';
 
 /**
  * Stands in for the model in the end to end runs: the same methods, answering
@@ -68,7 +69,7 @@ export class AgentStub implements Agent {
         return yield* new AiProviderError({ cause: undefined, message: 'model_unavailable' });
       }
 
-      const json = JSON.stringify(this.next);
+      const json = yield* toJson(this.next);
       for (let at = 0; at < json.length; at += 24) {
         if (at > 0 && this.streamDelayMs > 0) yield* Effect.sleep(this.streamDelayMs);
         yield* emit(json.slice(at, at + 24));

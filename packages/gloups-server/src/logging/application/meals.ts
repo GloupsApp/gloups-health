@@ -8,7 +8,7 @@ import {
   type MealType,
   type ScaleSize,
 } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -41,6 +41,7 @@ import {
 } from '../domain/meal';
 import { MealAllowance, MealEstimator, MealPhotos } from './meal-neighbours';
 import { MealRecords, type NewLine } from './meal-records';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 type Line = MealNotFound | ItemNotFound;
 
@@ -228,7 +229,7 @@ export class Meals extends Context.Service<
         userId: UserId,
         work: Effect.Effect<A, E>,
       ) {
-        const reservedAt = new Date(yield* Clock.currentTimeMillis);
+        const reservedAt = yield* DateTime.nowAsDate;
         const quota = yield* allowance.consume(userId, reservedAt);
         const result = yield* work.pipe(
           Effect.onError(() => (quota.limit === null ? Effect.void : allowance.release(userId, reservedAt))),
@@ -481,7 +482,7 @@ export class Meals extends Context.Service<
           taken.map((item) => item.id),
           totalsFor(meal, kept),
           {
-            eatenAt: new Date(meal.eatenAt.getTime() + 60_000),
+            eatenAt: dateAt(meal.eatenAt.getTime() + 60_000),
             mealType: meal.mealType,
             source: meal.source,
             title: taken[0].name,

@@ -6,6 +6,7 @@ import { HttpApiError } from 'effect/http-api';
 import { recordFailure } from '../observability/operations';
 import { AccountGone } from '../shared/domain/refusals';
 import { BadRequest, PayloadTooLarge, UnsupportedEncoding } from './errors';
+import { fromJson } from '../shared/domain/json';
 
 const bodyLimit = ByteSize.mebibytes(8);
 const decompressors = {
@@ -57,18 +58,16 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
                 : invalidBody,
           }),
     ),
-    Effect.flatMap((bytes) =>
-      Effect.try({
-        try: (): ParsedBody => {
-          if (bytes.length === 0) return noBody;
-          const text = new TextDecoder().decode(bytes);
-          const value: unknown = JSON.parse(text);
-          if (value === null || typeof value !== 'object') throw invalidBody;
-          return { value, text };
-        },
-        catch: () => invalidBody,
-      }),
-    ),
+    Effect.flatMap((bytes): Effect.Effect<ParsedBody, typeof invalidBody> => {
+      if (bytes.length === 0) return Effect.succeed(noBody);
+      const text = new TextDecoder().decode(bytes);
+      return fromJson(text).pipe(
+        Effect.mapError(() => invalidBody),
+        Effect.flatMap((value) =>
+          value === null || typeof value !== 'object' ? Effect.fail(invalidBody) : Effect.succeed({ value, text }),
+        ),
+      );
+    }),
   );
 }
 

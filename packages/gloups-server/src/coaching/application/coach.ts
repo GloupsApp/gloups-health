@@ -1,5 +1,5 @@
 import type { Lever } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer, Schema } from 'effect';
+import { Context, DateTime, Effect, Layer, Schema } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -113,7 +113,7 @@ export class Coach extends Context.Service<
         language: Language,
         emit: (event: CoachEvent) => Effect.Effect<void>,
       ) {
-        const askedAt = new Date(yield* Clock.currentTimeMillis);
+        const askedAt = yield* DateTime.nowAsDate;
         const quota = yield* questions.consume(userId, askedAt);
         // Any way the turn fails gives the question back, a defect included.
         const turn = yield* mind.converse(userId, question, language, emit).pipe(

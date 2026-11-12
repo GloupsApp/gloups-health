@@ -1,5 +1,5 @@
 import type { DayPoint } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { progressDays, progressReport, REPORT_LOOKBACK_DAYS } from '../domain/progress-report';
 import { ProgressRecords } from './progress-records';
@@ -18,12 +18,12 @@ export class ProgressReports extends Context.Service<
       const records = yield* ProgressRecords;
 
       const get = Effect.fn('ProgressReports.get')(function* (userId: UserId, at?: Date) {
-        const now = at ?? new Date(yield* Clock.currentTimeMillis);
+        const now = at ?? (yield* DateTime.nowAsDate);
         return progressReport(yield* records.read(userId, REPORT_LOOKBACK_DAYS, now), now);
       });
 
       const days = Effect.fn('ProgressReports.days')(function* (userId: UserId, count: number) {
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         return progressDays(yield* records.read(userId, count, now), count, now);
       });
 

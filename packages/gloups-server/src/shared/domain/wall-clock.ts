@@ -1,5 +1,10 @@
 import { DateTime } from 'effect';
 
+/** The instant these milliseconds, or this ISO string, name. Reads no clock. */
+export function dateAt(instant: number | string): Date {
+  return DateTime.toDateUtc(DateTime.makeUnsafe(instant));
+}
+
 /** A calendar day, counted back on the calendar: no clock change can shift it. */
 export function daysBefore(date: string, days: number): string {
   return DateTime.formatIsoDate(DateTime.subtract(DateTime.makeUnsafe(date), { days }));

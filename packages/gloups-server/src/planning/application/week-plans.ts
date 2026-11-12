@@ -1,6 +1,6 @@
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import type { PlannedMeal, WeekMeal, WeekRequest } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -50,7 +50,7 @@ export class WeekPlans extends Context.Service<
         language: Language,
         emit: (event: WeekEvent) => Effect.Effect<void>,
       ) {
-        const now = new Date(yield* Clock.currentTimeMillis);
+        const now = yield* DateTime.nowAsDate;
         const unique = [
           ...new Map(request.slots.map((slot) => [`${slot.date}:${slot.mealType}`, slot])).values(),
         ];

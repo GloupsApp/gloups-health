@@ -1,4 +1,5 @@
 import { Clock, Effect, Redacted } from 'effect';
+import { toJson } from '../../shared/domain/json';
 
 /** Apple refuses a client secret meant to last longer than six months. */
 const LIFETIME_SECONDS = 180 * 86_400;
@@ -36,7 +37,7 @@ export const appleClientSecret = Effect.fn('AppleClientSecret.sign')(function* (
     aud: 'https://appleid.apple.com',
     sub: key.serviceId,
   };
-  const signingInput = `${base64url(Buffer.from(JSON.stringify(header)))}.${base64url(Buffer.from(JSON.stringify(claims)))}`;
+  const signingInput = `${base64url(Buffer.from(yield* toJson(header)))}.${base64url(Buffer.from(yield* toJson(claims)))}`;
   const signature = yield* Effect.promise(async () => {
     const cryptoKey = await crypto.subtle.importKey(
       'pkcs8',

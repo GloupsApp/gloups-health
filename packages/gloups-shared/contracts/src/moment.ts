@@ -34,7 +34,7 @@ export function groupByMoment(meals: Meal[]): MomentGroup[] {
 
   // A snack goes before a moment only when it comes before every meal from
   // that moment on: a breakfast noted late must not pull the afternoon down.
-  const earliest = new Array<number>(anchors.length);
+  const earliest = Array.from<number>({ length: anchors.length });
   let min = Infinity;
   for (let index = anchors.length - 1; index >= 0; index -= 1) {
     min = Math.min(min, anchors[index].eatenAt.getTime());

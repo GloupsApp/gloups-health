@@ -1,5 +1,5 @@
 import type { EstimationItem, Meal } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer, Result } from 'effect';
+import { Context, DateTime, Effect, Layer, Result } from 'effect';
 import { localHour } from '../../shared/domain/local-hour';
 import type { QuotaState } from '../../shared/domain/quota';
 import { NotFood, type MealUpstream } from '../domain/errors';
@@ -65,7 +65,7 @@ export class Analysis extends Context.Service<
           return { meal, quota: yield* allowance.peek(userId), cached: true };
         }
 
-        const reservedAt = new Date(yield* Clock.currentTimeMillis);
+        const reservedAt = yield* DateTime.nowAsDate;
         const quota = yield* allowance.consume(userId, reservedAt);
         const release = quota.limit === null ? Effect.void : allowance.release(userId, reservedAt);
 
@@ -109,7 +109,7 @@ export class Analysis extends Context.Service<
           return { type: 'done', meal, quota, cached: true } satisfies PhotoAnalysis;
         }
 
-        const reservedAt = new Date(yield* Clock.currentTimeMillis);
+        const reservedAt = yield* DateTime.nowAsDate;
         const reservation = yield* Effect.result(allowance.consume(userId, reservedAt));
         if (Result.isFailure(reservation)) {
           // The day's ceiling for everyone reads as a busy server.

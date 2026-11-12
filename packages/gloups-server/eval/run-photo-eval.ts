@@ -11,7 +11,7 @@
  */
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { Console, Data, Effect, Result } from 'effect';
+import { Clock, Console, Data, Effect, Result } from 'effect';
 import { resolve } from 'node:path';
 import { modelConfig } from '../src/config';
 import { totalsFromEstimation, safeParse } from '@gloups/contracts';
@@ -26,6 +26,8 @@ import {
   photoEstimationSchema,
 } from '../src/logging/infrastructure/analysis/schema';
 import { localMoment } from '../src/logging/infrastructure/analysis/clock';
+import { dateAt } from '../src/shared/domain/wall-clock';
+import { fromJson } from '../src/shared/domain/json';
 
 /**
  * What a phone's depth sensor would report for these photos, set with
@@ -74,18 +76,19 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase
   if (!existsSync(file))
     return yield* new PhotoEvalError({ message: `${testCase.id}: photo missing, run eval:photos first` });
 
-  const started = Date.now();
+  const started = yield* Clock.currentTimeMillis;
   let firstItemMs: number | null = null;
   const parser = new IncrementalItemParser();
 
-  const image = yield* Effect.tryPromise(() => readFile(file));
+  const image = yield* Effect.promise(() => readFile(file));
   const asked = agent.stream<unknown>(
     {
       system: PHOTO_SYSTEM_PROMPT,
       effort: (process.env.EVAL_EFFORT ?? 'medium') as 'low' | 'medium' | 'high',
       language: 'fr',
       text: buildPhotoMessage({
-        eatenAtLabel: localMoment(new Date(2026, 8, 10, 12, 0, 0), 'Europe/Paris'),
+        // Noon in Paris, which is two hours ahead of UTC in September.
+        eatenAtLabel: localMoment(dateAt('2026-09-10T12:00:00+02:00'), 'Europe/Paris'),
         note: undefined,
         depth: process.env.EVAL_DEPTH === '1' ? OVERHEAD_DEPTH : undefined,
         recentCorrections: [],
@@ -97,11 +100,11 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase
       tools: [CIQUAL_TOOL],
     },
     (delta) =>
-      Effect.sync(() => {
+      Effect.map(Clock.currentTimeMillis, (now) => {
         if (firstItemMs !== null) return;
         for (const candidate of parser.push(delta)) {
           if (safeParse(photoEstimationItemSchema, candidate).success) {
-            firstItemMs = Date.now() - started;
+            firstItemMs = now - started;
             break;
           }
         }
@@ -109,7 +112,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase
   );
   // A refused call counts against the model, and the rest of the set still runs.
   const answer = yield* Effect.result(asked);
-  const totalMs = Date.now() - started;
+  const totalMs = (yield* Clock.currentTimeMillis) - started;
   if (Result.isFailure(answer)) {
     return { id: testCase.id, failed: true as const, reason: 'provider error' };
   }
@@ -151,10 +154,9 @@ function median(values: number[]): number {
 
 const main = Effect.gen(function* () {
   const runs = Math.max(1, Number(process.argv[2] ?? 1));
-  const dataset = yield* Effect.tryPromise(
-    async () =>
-      JSON.parse(await readFile(resolve(__dirname, 'photo-dataset.json'), 'utf8')) as { cases: PhotoCase[] },
-  );
+  const dataset = (yield* Effect.promise(() => readFile(resolve(__dirname, 'photo-dataset.json'), 'utf8')).pipe(
+    Effect.flatMap(fromJson),
+  )) as { cases: PhotoCase[] };
   const agent = makeClaudeAgent(yield* modelConfig);
   // Without a token every call ends before any answer, and each dish would read as a failure.
   if (!agent.available()) {
