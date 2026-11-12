@@ -10,6 +10,7 @@
       "distribution": "store",
       "environment": "production",
       "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" },
+      "android": { "buildType": "app-bundle" },
       "ios": {
         "env": {
           "COMPOSE_SOURCEMAP_PATH": "scripts/compose-sourcemaps.cjs",
@@ -19,11 +20,17 @@
     },
     "internal": {
       "extends": "production",
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
     }
   },
   "submit": {
     "production": {
+      "android": {
+        "serviceAccountKeyPath": "$HOME/.config/gloups/secrets/google-service-account.json",
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
       "ios": { "appleTeamId": "67D7J237CV", "ascAppId": "6826825434" }
     }
   }
