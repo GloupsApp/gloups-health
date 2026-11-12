@@ -11,7 +11,7 @@ type Verification = { id: string; identifier: string; value: string; expiresAt: 
 /** Better Auth's storage, driven the way Better Auth drives it, on the real database. */
 describe('Better Auth on the Effect database', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let adapter: ReturnType<ReturnType<typeof betterAuthDatabase>['database']>;
 
   const prefix = 'test-adapter-';

@@ -21,7 +21,7 @@ function capitals(value: string) {
 }
 
 /** Exports the fields a person can take with them from a single database snapshot. */
-function readExport(db: Database, userId: string) {
+function readExport(db: Database['Service'], userId: string) {
   return db.transaction(
     (tx) =>
       Effect.gen(function* () {

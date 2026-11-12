@@ -8,7 +8,7 @@ export function requireRow<T>(row: T | undefined): T {
 }
 
 export function insertMealFixture(
-  db: Database,
+  db: Database['Service'],
   data: typeof meal.$inferInsert,
   items: Omit<typeof mealItem.$inferInsert, 'mealId'>[],
 ) {

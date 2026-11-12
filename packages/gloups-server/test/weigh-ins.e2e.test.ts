@@ -11,7 +11,7 @@ import { signInAs } from './sign-in';
 
 describe('weigh-ins', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let alice = { token: '', userId: '' };
   let mallory = { token: '', userId: '' };
 

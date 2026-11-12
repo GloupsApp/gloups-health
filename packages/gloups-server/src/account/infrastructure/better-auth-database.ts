@@ -127,12 +127,12 @@ function selection(table: PgTable, select: readonly string[] | undefined) {
 }
 
 /** At most one row: Better Auth's single-row writes must never touch a second. */
-function oneRow(db: Database, table: PgTable, where: SQL | undefined) {
+function oneRow(db: Database['Service'], table: PgTable, where: SQL | undefined) {
   const id = columnOf(table, 'id');
   return inArray(id, db.select({ id }).from(table).where(where).limit(1));
 }
 
-function queries(db: Database, run: Runner): CustomAdapter {
+function queries(db: Database['Service'], run: Runner): CustomAdapter {
   // A failed query is ours to see, as a defect, and Better Auth answers it with a 500.
   const rows = <E>(effect: Effect.Effect<unknown, E>) => run(Effect.orDie(effect)) as Promise<Row[]>;
 
@@ -223,7 +223,7 @@ function queries(db: Database, run: Runner): CustomAdapter {
  * call runs in the Effect context of the request that made it, so its queries
  * join that request's trace; Better Auth's transactions are the database's own.
  */
-export function betterAuthDatabase(db: Database, fallback: Context.Context<never>) {
+export function betterAuthDatabase(db: Database['Service'], fallback: Context.Context<never>) {
   const current = new AsyncLocalStorage<Context.Context<never>>();
   const run: Runner = (effect) => Effect.runPromiseWith(current.getStore() ?? fallback)(effect);
 

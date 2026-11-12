@@ -32,7 +32,7 @@ interface EvalCase {
   fatG: number;
 }
 
-const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: EvalCase) {
+const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase: EvalCase) {
   // Paris is two hours ahead of UTC in September.
   const eatenAt = dateAt(`2026-09-10T${String(testCase.hour).padStart(2, '0')}:00:00+02:00`);
 

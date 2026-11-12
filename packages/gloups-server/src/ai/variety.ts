@@ -40,7 +40,7 @@ const BASES = [
 ] as const;
 
 /** The dishes eaten or planned lately, the latest first: what not to serve again. */
-export const recentTitles = Effect.fnUntraced(function* (db: Database, userId: string, now: Date) {
+export const recentTitles = Effect.fnUntraced(function* (db: Database['Service'], userId: string, now: Date) {
   const since = dateAt(now.getTime() - RECENT_DAYS * DAY_MS);
   const [eaten, planned] = yield* Effect.all(
     [

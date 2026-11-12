@@ -7,7 +7,7 @@ import { Database, databaseLayer } from './database';
 
 const migrationsFolder = resolve(import.meta.dirname, '../../drizzle');
 
-function applyMigrations(db: Database) {
+function applyMigrations(db: Database['Service']) {
   return db.transaction(() =>
     Effect.gen(function* () {
       yield* db.execute(sql`SELECT pg_advisory_xact_lock(hashtext('gloups:drizzle:migrate'))`);

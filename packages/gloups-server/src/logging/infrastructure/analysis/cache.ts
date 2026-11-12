@@ -11,7 +11,7 @@ import type { Database } from '../../../db/database';
  * serving a meal with a macro missing.
  */
 export const readCachedEstimation = Effect.fn('readCachedEstimation')(function* (
-  db: Database,
+  db: Database['Service'],
   hash: string,
 ) {
   const row = yield* db.query.analysisCache.findFirst({ where: { hash } });
@@ -38,7 +38,7 @@ export const readCachedEstimation = Effect.fn('readCachedEstimation')(function* 
  * and the answer that replaces it has to be allowed to land on top of it.
  */
 export const writeCachedEstimation = Effect.fn('writeCachedEstimation')(function* (
-  db: Database,
+  db: Database['Service'],
   hash: string,
   estimation: Estimation,
   model: string,

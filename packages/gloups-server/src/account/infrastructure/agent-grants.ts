@@ -20,7 +20,7 @@ export async function digestToken(token: string) {
  * checked here on every call rather than trusted until it expires, so taking
  * an agent's access away ends it at once.
  */
-export function agentGrants(db: Database, resource: string) {
+export function agentGrants(db: Database['Service'], resource: string) {
   const grant = Effect.fn('AgentGrants.grant')(function* (token: string) {
     const hashed = yield* Effect.promise(() => digestToken(token));
     const now = yield* DateTime.nowAsDate;

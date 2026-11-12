@@ -41,7 +41,7 @@ interface Row {
   scans: number | null;
 }
 
-async function main(db: Database): Promise<void> {
+async function main(db: Database['Service']): Promise<void> {
   const directory = resolve(process.env.GLOUPS_CATALOG_DIR ?? '.catalog');
   const file = resolve(directory, 'catalog-fr.sqlite');
 

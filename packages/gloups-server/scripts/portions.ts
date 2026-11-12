@@ -13,7 +13,7 @@ function percent(value: number): string {
   return `${value > 0 ? '+' : ''}${Math.round(value * 100)}%`;
 }
 
-async function main(db: Database): Promise<void> {
+async function main(db: Database['Service']): Promise<void> {
   const users = await Effect.runPromise(
     db.query.user.findMany({ columns: { id: true } }),
   );

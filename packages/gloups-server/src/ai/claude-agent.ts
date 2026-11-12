@@ -122,7 +122,7 @@ function agentError<E>(cause: E) {
  * The models behind every feature, on Anthropic's API: one for words, and one
  * for reading a photo, where the smaller model counts far too much on the plate.
  */
-export function makeClaudeAgent(config: ModelConfig, db?: Database): Agent {
+export function makeClaudeAgent(config: ModelConfig, db?: Database['Service']): Agent['Service'] {
   const apiKey = Redacted.value(config.apiKey);
   const limiter = Semaphore.makeUnsafe(config.concurrency);
 

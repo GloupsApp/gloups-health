@@ -10,7 +10,7 @@ import { signInAs } from './sign-in';
 
 describe('profile and billing', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let accessToken: string;
   let userId: string;
 

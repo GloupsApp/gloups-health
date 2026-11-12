@@ -37,7 +37,7 @@ const estimation: Estimation = {
 
 describe('the language of an answer', () => {
   let app: TestApi;
-  let db: Database;
+  let db: Database['Service'];
   let claude: AgentStub;
   let accessToken: string;
 

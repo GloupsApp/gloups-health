@@ -25,6 +25,7 @@
     "effecttsgo/prefer-schema-type-property": "error",
     "effecttsgo/provide-merge-all-to-array": "error",
     "effecttsgo/schema-union-of-literals": "error",
+    "effecttsgo/service-not-as-class": "error",
     "effecttsgo/strict-effect-provide": "error",
     "effecttsgo/type-union-to-schema-union": "error",
     "effecttsgo/unnecessary-arrow-block": "error",

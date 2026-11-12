@@ -71,7 +71,7 @@ interface PhotoCase {
   massG: number;
 }
 
-const scoreCase = Effect.fnUntraced(function* (agent: Agent, testCase: PhotoCase) {
+const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase: PhotoCase) {
   const file = resolve(__dirname, 'photos', `${testCase.id}.png`);
   if (!existsSync(file))
     return yield* new PhotoEvalError({ message: `${testCase.id}: photo missing, run eval:photos first` });

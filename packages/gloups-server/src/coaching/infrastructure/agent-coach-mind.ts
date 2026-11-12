@@ -84,8 +84,8 @@ function spentQuota(cause: Upstream) {
 
 class CoachMindAdapter {
   constructor(
-    private readonly db: Database,
-    private readonly agent: Agent,
+    private readonly db: Database['Service'],
+    private readonly agent: Agent['Service'],
     private readonly analysis: Analysis['Service'],
     private readonly progress: ProgressReports['Service'],
     private readonly days: Days['Service'],
