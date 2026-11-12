@@ -1,0 +1,12 @@
+---
+import LegalPage from "../components/legal-page.astro";
+import { deletion } from "../data/help";
+---
+
+<LegalPage
+  description="How to delete your Gloups account and data, in the app or by email, and what is erased or kept."
+  path="delete-account"
+  sections={deletion.sections}
+  title="Delete your account"
+  updated={deletion.updated}
+/>

@@ -80,6 +80,9 @@ const llmsLinks = `## Links
 
 - [Website](${site.url}): What Gloups does and how to get early access.
 - [Privacy Policy](${absoluteUrl("/privacy")}): Data collected, providers, retention, and rights.
+- [Terms of Use](${absoluteUrl("/terms")}): The subscription, your content, and how to leave.
+- [Support](${absoluteUrl("/support")}): Contact and common questions.
+- [Delete your account](${absoluteUrl("/delete-account")}): How to erase an account and what is kept.
 - [Roadmap](${links.roadmap}): Public roadmap, requests, and votes.
 - [Contact](mailto:${site.email}): Questions about Gloups.`;
 
