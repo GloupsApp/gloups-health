@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { useTheme } from '@/theme/useTheme';
@@ -21,11 +21,10 @@ export function SearchField({
 }) {
   const theme = useTheme();
   const [text, setText] = useState('');
-  const search = useRef(onSearch);
-  search.current = onSearch;
+  const search = useEffectEvent(onSearch);
 
   useEffect(() => {
-    const timer = setTimeout(() => search.current(text.trim()), text === '' ? 0 : delayMs);
+    const timer = setTimeout(() => search(text.trim()), text === '' ? 0 : delayMs);
     return () => clearTimeout(timer);
   }, [text, delayMs]);
 

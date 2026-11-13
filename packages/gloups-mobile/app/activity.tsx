@@ -173,16 +173,27 @@ export default function ActivityScreen() {
   const summary = useDayStore((state) => state.summary);
   const profile = useMeStore((state) => state.profile);
   const [synced, setSynced] = useState<Date | null>(null);
+  // When the sync time was last read, so "synced 5 min ago" counts from a fixed clock.
+  const [checkedAt, setCheckedAt] = useState(() => new Date());
   const [busy, setBusy] = useState(false);
   const [explained, setExplained] = useState(false);
 
   const refresh = useCallback(async () => {
     setSynced(await lastSyncedAt());
+    setCheckedAt(new Date());
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let live = true;
+    void lastSyncedAt().then((at) => {
+      if (!live) return;
+      setSynced(at);
+      setCheckedAt(new Date());
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const now = async () => {
     setBusy(true);
@@ -405,7 +416,7 @@ export default function ActivityScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('details.activity.sync', { store })}</Text>
                 <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                  {synced === null ? t('details.activity.neverSynced', { store }) : syncedLine(t, synced, new Date())}
+                  {synced === null ? t('details.activity.neverSynced', { store }) : syncedLine(t, synced, checkedAt)}
                 </Text>
               </View>
               {busy && <ActivityIndicator color={theme.color.inkSecondary} />}

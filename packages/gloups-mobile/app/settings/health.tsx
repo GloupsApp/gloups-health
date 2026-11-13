@@ -2,7 +2,7 @@ import { Tap } from '@/components/Tap';
 import { Eyebrow } from '@/components/Eyebrow';
 import { Icon } from '@/components/Icon';
 import { SheetHeader } from '@/components/SheetHeader';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, router } from 'expo-router';
@@ -42,7 +42,8 @@ function HealthSettingsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [outcome, setOutcome] = useState<SyncOutcome | null>(null);
-  const [busy, setBusy] = useState(false);
+  // The screen reads Health as soon as it opens.
+  const [busy, setBusy] = useState(true);
   const [preferences, setPreferences] = useState<HealthPreferences>(DEFAULT_PREFERENCES);
   const [available, setAvailable] = useState(false);
 
@@ -53,49 +54,45 @@ function HealthSettingsScreen() {
   };
 
   /** Reads Health; `ask` raises the permission sheet first, which only a tap may do. */
-  const runSync = async (ask: boolean) => {
-    setBusy(true);
-    try {
-      const bridge = getHealthBridge();
-      const stored = await readPreferences();
-      setPreferences(stored);
-      const present = bridge !== null && (await bridge.isAvailable());
-      setAvailable(present);
-      if (!present) {
-        setOutcome({ status: 'unavailable', daysWritten: 0, weightsWritten: 0 });
-        return;
-      }
-      if (ask ? !(await connectHealth(bridge)) : !(await healthConnected())) {
-        setOutcome(ask ? { status: 'denied', daysWritten: 0, weightsWritten: 0 } : null);
-        return;
-      }
+  const runSync = (ask: boolean) =>
+    readPreferences()
+      .then(async (stored) => {
+        const bridge = getHealthBridge();
+        setPreferences(stored);
+        const present = bridge !== null && (await bridge.isAvailable());
+        setAvailable(present);
+        if (!present) {
+          setOutcome({ status: 'unavailable', daysWritten: 0, weightsWritten: 0 });
+          return;
+        }
+        if (ask ? !(await connectHealth(bridge)) : !(await healthConnected())) {
+          setOutcome(ask ? { status: 'denied', daysWritten: 0, weightsWritten: 0 } : null);
+          return;
+        }
 
-      const result = await pullFromHealth(
-        bridge,
-        {
-          sync: (payload) =>
-            apiFetch('/health/sync', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(payload),
-            }),
-        },
-        new Date(),
-        stored,
-      );
-      setOutcome(result);
-      if (result.status === 'synced') await useDayStore.getState().load(todayKey());
-    } catch {
-      setOutcome({ status: 'failed', daysWritten: 0, weightsWritten: 0 });
-    } finally {
-      setBusy(false);
-    }
-  };
+        const result = await pullFromHealth(
+          bridge,
+          {
+            sync: (payload) =>
+              apiFetch('/health/sync', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(payload),
+              }),
+          },
+          new Date(),
+          stored,
+        );
+        setOutcome(result);
+        if (result.status === 'synced') await useDayStore.getState().load(todayKey());
+      })
+      .catch(() => setOutcome({ status: 'failed', daysWritten: 0, weightsWritten: 0 }))
+      .finally(() => setBusy(false));
 
+  // Only on entry: the button below is how you ask for another pass.
+  const syncOnEntry = useEffectEvent(() => void runSync(false));
   useEffect(() => {
-    void runSync(false);
-    // Only on entry: the button below is how you ask for another pass.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    syncOnEntry();
   }, []);
 
   const connected = outcome?.status === 'synced';
@@ -136,7 +133,10 @@ function HealthSettingsScreen() {
           </View>
           <View style={{ paddingLeft: theme.space.lg }}>
             <Tap
-              onPress={() => void runSync(!linked)}
+              onPress={() => {
+                setBusy(true);
+                void runSync(!linked);
+              }}
               disabled={busy || (!available && outcome !== null)}
               dim={!busy}
               accessibilityLabel={linked ? t('account.health.syncNow') : t('account.health.connect')}

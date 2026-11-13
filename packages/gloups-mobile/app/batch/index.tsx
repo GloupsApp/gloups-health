@@ -183,16 +183,18 @@ const RecipeRow = memo(function RecipeRow({
 export default function BatchScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { status, recipes, draft, request, swapping } = useBatchStore(
+  const { status, recipes, draft, request, swapping, again, confirm, discard } = useBatchStore(
     useShallow((state) => ({
       status: state.status,
       recipes: state.recipes,
       draft: state.draft,
       request: state.request,
       swapping: state.swapping,
+      again: state.again,
+      confirm: state.confirm,
+      discard: state.discard,
     })),
   );
-  const { again, confirm, discard } = useBatchStore.getState();
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {

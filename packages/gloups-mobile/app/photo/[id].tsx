@@ -13,6 +13,8 @@ import { useTheme } from '@/theme/useTheme';
  * The plate, as large as the screen allows. A thumbnail is enough to tell two
  * meals apart and no help at all for arguing with a portion.
  */
+const photoIds = (photos: string | undefined) => (photos === undefined || photos.length === 0 ? [] : photos.split(','));
+
 export default function PhotoScreen() {
   // The ids travel with the route: the meal screen already has them, and
   // fetching the meal again here would fight with the store that holds it.
@@ -21,30 +23,26 @@ export default function PhotoScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [sources, setSources] = useState<{ uri: string; headers: Record<string, string> }[]>([]);
+  const [fetched, setFetched] = useState<{ uri: string; headers: Record<string, string> }[]>([]);
   const [shown, setShown] = useState(0);
-
-  const ids = photos === undefined || photos.length === 0 ? [] : photos.split(',');
+  // A product's packaging is public photography: served full size, without a token.
+  const sources =
+    kind === 'product' && id ? [{ uri: streamPath(`/catalog/image/${id}?size=full`), headers: {} }] : fetched;
 
   useEffect(() => {
-    if (!id) return;
-    // A product's packaging is public photography: served full size, without a token.
-    if (kind === 'product') {
-      setSources([{ uri: streamPath(`/catalog/image/${id}?size=full`), headers: {} }]);
-      return;
-    }
+    if (!id || kind === 'product') return;
     let alive = true;
 
+    const ids = photoIds(photos);
     const paths =
       ids.length === 0 ? [`/meals/${id}/photo`] : ids.map((one) => `/meals/${id}/photos/${one}`);
     void Promise.all(paths.map((path) => authedImageSource(path))).then((next) => {
-      if (alive) setSources(next);
+      if (alive) setFetched(next);
     });
 
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, photos, kind]);
 
   return (

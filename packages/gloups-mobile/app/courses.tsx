@@ -326,11 +326,7 @@ export default function CoursesScreen() {
           )}
 
           <View style={{ gap: theme.space.sm }}>
-            {items.length > 0 && (
-              <>
-                <Text style={footnote}>{t('planning.courses.holdTip')}</Text>
-              </>
-            )}
+            {items.length > 0 && <Text style={footnote}>{t('planning.courses.holdTip')}</Text>}
             {pantry.length > 0 && (
               <Tap onPress={() => router.push('/settings/kitchen')} accessibilityLabel={t('planning.courses.pantryA11y')} style={{ minHeight: 44, justifyContent: 'center' }}>
                 <Text style={footnote}>{t('planning.courses.pantry', { items: pantry.join(', ') })}</Text>

@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
+import { useNow } from '@/lib/now';
 import { useMealSearchStore, groupByDay, type DayGroup } from '@/store/history';
 import { MealCard, ROW_INSET } from '@/components/MealCard';
 import { GloupMark } from '@/components/GloupMark';
@@ -24,7 +25,7 @@ const openMeal = (id: string) => router.push({ pathname: '/meal/[id]', params: {
 
 export default function HistoryScreen() {
   const theme = useTheme();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { status, meals, objectives, nextBefore, loadingMore } = useMealSearchStore(
     useShallow((state) => ({
@@ -53,9 +54,9 @@ export default function HistoryScreen() {
     else useProductSearchStore.getState().reset();
   }, [query]);
 
-  // The day labels are words: they follow the language too.
-  const language = i18n.language;
-  const groups = useMemo(() => groupByDay(meals), [meals, language]);
+  // The day labels are words: `t` changes with the language, so the groups follow it.
+  const now = useNow();
+  const groups = useMemo(() => groupByDay(meals, now, t), [meals, now, t]);
 
   // One grouped section per day, its total on the right of the header.
   const renderGroup = useCallback(

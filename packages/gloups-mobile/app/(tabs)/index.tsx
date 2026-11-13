@@ -58,6 +58,7 @@ import { useHealthSync } from '@/health/useHealthSync';
 import { useShoppingStore } from '@/store/shopping';
 import { syncReminders } from '@/notify/reminders';
 import { dateFormat, useLocale } from '@/i18n/format';
+import { useNow } from '@/lib/now';
 
 const TITLE_DATE: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
 
@@ -221,10 +222,11 @@ function TodayTitle() {
   const theme = useTheme();
   const { t } = useTranslation();
   const locale = useLocale();
+  const now = useNow();
 
   return (
     <View style={{ paddingHorizontal: theme.space.screen }}>
-      <Eyebrow>{dateFormat(TITLE_DATE, locale).format(new Date())}</Eyebrow>
+      <Eyebrow>{dateFormat(TITLE_DATE, locale).format(now)}</Eyebrow>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
         <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.title, { flex: 1, color: theme.color.ink }]}>
           {t('home.today.title')}
@@ -263,13 +265,20 @@ export default function TodayScreen() {
   const summary = useDayStore((state) => state.summary);
   const status = useDayStore((state) => state.status);
   const trouble = useDayStore((state) => state.trouble);
-  const { seenAdjustment, undoAdjustment, answerHunger, setFasted } = useDayStore.getState();
+  const { seenAdjustment, undoAdjustment, answerHunger, setFasted } = useDayStore(
+    useShallow((state) => ({
+      seenAdjustment: state.seenAdjustment,
+      undoAdjustment: state.undoAdjustment,
+      answerHunger: state.answerHunger,
+      setFasted: state.setFasted,
+    })),
+  );
 
   // The first meals of the day rise in turn; one noted later just appears.
-  const arrived = useRef(false);
-  useEffect(() => {
-    if (summary !== null && summary.meals.length > 0) arrived.current = true;
-  }, [summary]);
+  // The day the first meals came with; any later one has arrived already.
+  const [firstMeals, setFirstMeals] = useState<typeof summary>(null);
+  if (firstMeals === null && summary !== null && summary.meals.length > 0) setFirstMeals(summary);
+  const arrived = firstMeals !== null && firstMeals !== summary;
   let order = 0;
 
   const consentVersion = useMeStore((state) => state.healthConsentVersion);
@@ -284,7 +293,7 @@ export default function TodayScreen() {
       loadingMore: state.loadingMore,
     })),
   );
-  const loadMore = useHistoryStore.getState().loadMore;
+  const loadMore = useHistoryStore((state) => state.loadMore);
 
   // The breakfast or the dessert eaten the same way day after day waits in
   // dashes, one tap from the journal. The breakfast is not asked once the day
@@ -332,7 +341,8 @@ export default function TodayScreen() {
       .map((group) => ({ ...group, data: group.meals }));
   }, [past]);
 
-  const hour = new Date().getHours();
+  const now = useNow();
+  const hour = now.getHours();
   const skipped = profile?.skippedMoments;
   const returning = earlier.length > 0;
 
@@ -406,14 +416,21 @@ export default function TodayScreen() {
     } finally {
       adding.current = false;
     }
-  }, []);
+  }, [t]);
 
   const [openPlanned, setOpenPlanned] = useState<string | null>(null);
   const shopping = useShoppingStore((state) => state.items);
   const [refreshing, setRefreshing] = useState(false);
   const pendingCount = useAnalysisStore((state) => state.pendingCount);
   const dropped = useAnalysisStore((state) => state.dropped);
-  const { flushQueue, countPending, forgetPending, dismissDropped } = useAnalysisStore.getState();
+  const { flushQueue, countPending, forgetPending, dismissDropped } = useAnalysisStore(
+    useShallow((state) => ({
+      flushQueue: state.flushQueue,
+      countPending: state.countPending,
+      forgetPending: state.forgetPending,
+      dismissDropped: state.dismissDropped,
+    })),
+  );
 
   // The day itself is read by the focus effect below, which also runs on mount.
   useEffect(() => {
@@ -490,13 +507,10 @@ export default function TodayScreen() {
   }, []);
 
   // Local reminders can only know what the app knew when it was last opened,
-  // so they are rewritten whenever what they say could change.
-  const emptyDay = summary === null ? null : summary.meals.length === 0;
-  const dinnerPlanned = summary?.planned.find((meal) => meal.mealType === 'dinner')?.title ?? null;
+  // so they are rewritten whenever the day or the list changes.
   useEffect(() => {
-    const day = useDayStore.getState().summary;
-    if (day !== null) void syncReminders(day, shopping, todayKey());
-  }, [emptyDay, dinnerPlanned, shopping]);
+    if (summary !== null) void syncReminders(summary, shopping, todayKey());
+  }, [summary, shopping]);
 
   useEffect(() => {
     // No profile means the person signed in but never finished onboarding, and
@@ -684,7 +698,7 @@ export default function TodayScreen() {
         )}
 
         <View style={{ marginTop: theme.space.md }}>
-          <CalorieRing summary={summary} readAt={readAt} onMeals={showMeals} onHunger={answerHunger} />
+          <CalorieRing summary={summary} readAt={readAt} now={now} onMeals={showMeals} onHunger={answerHunger} />
         </View>
 
         {/*
@@ -715,7 +729,11 @@ export default function TodayScreen() {
             </Tap>
           )}
 
-        <View onLayout={(event) => (mealsAt.current = event.nativeEvent.layout.y)} />
+        <View
+          onLayout={(event) => {
+            mealsAt.current = event.nativeEvent.layout.y;
+          }}
+        />
         {moments.length === 0 ? (
           <EmptyJournal />
         ) : (
@@ -737,7 +755,7 @@ export default function TodayScreen() {
                 return (
                   <Animated.View
                     key={meal.id}
-                    entering={arrived.current ? POP_IN : arrive(order * STAGGER_MS)}
+                    entering={arrived ? POP_IN : arrive(order * STAGGER_MS)}
                     exiting={FADE_OUT}
                     layout={REFLOW}
                   >

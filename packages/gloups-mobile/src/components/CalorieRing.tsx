@@ -177,12 +177,15 @@ function Notch({ x, y }: { x: number; y: number }) {
 export const CalorieRing = memo(function CalorieRing({
   summary,
   readAt = null,
+  now,
   onMeals,
   onHunger,
 }: {
   summary: DaySummary;
   /** When Health was last read; an old reading dims the movement ring. */
   readAt?: Date | null;
+  /** The screen's clock, which the stale mark is measured against. */
+  now: Date;
   /** Brings the day's meals into view. */
   onMeals?: () => void;
   /** Given only where the question can be answered, which is today. */
@@ -204,7 +207,7 @@ export const CalorieRing = memo(function CalorieRing({
   const usual = Math.max(1, summary.usualMovingKcal);
   const movedRatio = Math.min(1, summary.activeDoneKcal / usual);
   const lapRatio = Math.min(1, Math.max(0, summary.activeDoneKcal - usual) / usual);
-  const stale = moved && readAt !== null && Date.now() - readAt.getTime() > STALE_MS;
+  const stale = moved && readAt !== null && now.getTime() - readAt.getTime() > STALE_MS;
   const over = summary.remainingKcal < 0;
   // Ta dépense as the activity page adds it up: the body, the usual movement, and what the watch added.
   const spentKcal = summary.restingKcal + summary.usualMovingKcal + bonus;
@@ -252,12 +255,11 @@ export const CalorieRing = memo(function CalorieRing({
   // the inner ring breathing twice, and what it earned said for two seconds.
   useEffect(() => {
     if (!raised) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pending: { cancelled: boolean; timer?: ReturnType<typeof setTimeout> } = { cancelled: false };
     void (async () => {
       const today = todayKey();
       const seen = await AsyncStorage.getItem(CELEBRATED_KEY).catch(() => null);
-      if (cancelled || seen === today) return;
+      if (pending.cancelled || seen === today) return;
       await AsyncStorage.setItem(CELEBRATED_KEY, today).catch(() => undefined);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       pulse.value = withRepeat(
@@ -268,11 +270,11 @@ export const CalorieRing = memo(function CalorieRing({
         2,
       );
       setCheer(true);
-      timer = setTimeout(() => setCheer(false), 2200);
+      pending.timer = setTimeout(() => setCheer(false), 2200);
     })();
     return () => {
-      cancelled = true;
-      if (timer !== undefined) clearTimeout(timer);
+      pending.cancelled = true;
+      if (pending.timer !== undefined) clearTimeout(pending.timer);
     };
   }, [raised, pulse]);
 

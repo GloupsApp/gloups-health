@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { AccessibilityInfo, Text, View } from 'react-native';
 import type { FavoriteLine } from '@gloups/contracts';
 import { useTranslation } from 'react-i18next';
@@ -20,12 +20,11 @@ export function UndoRemove({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const expire = useRef(onExpire);
-  expire.current = onExpire;
+  const expire = useEffectEvent(onExpire);
 
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(t('logging.undoRemove.announce', { name: line.name }));
-    const timer = setTimeout(() => expire.current(), 6000);
+    const timer = setTimeout(() => expire(), 6000);
     return () => clearTimeout(timer);
   }, [line, t]);
 

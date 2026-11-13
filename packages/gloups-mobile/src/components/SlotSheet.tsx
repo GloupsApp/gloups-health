@@ -51,16 +51,19 @@ export function SlotSheet({
   );
   const [habits, setHabits] = useState<FrequentMeal[]>([]);
   const free = useMeStore((state) => state.tier === 'free');
-  const [mealType, setMealType] = useState<MealType>('dinner');
+  const [mealType, setMealType] = useState<MealType>(slot?.mealType ?? 'dinner');
   const [tab, setTab] = useState<'ideas' | 'mine'>('ideas');
   // The slot touched says the moment; changing it is the exception, folded away.
   const [choosing, setChoosing] = useState(false);
 
-  useEffect(() => {
-    if (slot === null) return;
-    setMealType(slot.mealType);
-    setChoosing(false);
-  }, [slot]);
+  const [seenSlot, setSeenSlot] = useState(slot);
+  if (slot !== seenSlot) {
+    setSeenSlot(slot);
+    if (slot !== null) {
+      setMealType(slot.mealType);
+      setChoosing(false);
+    }
+  }
 
   // Planning a dinner, the breakfasts eaten most often are no help.
   useEffect(() => {

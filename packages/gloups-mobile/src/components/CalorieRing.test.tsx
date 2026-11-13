@@ -36,7 +36,7 @@ const summary: DaySummary = {
 
 describe('CalorieRing', () => {
   it('shows the remaining calories and the three figures behind them', async () => {
-    await render(<CalorieRing summary={summary} />);
+    await render(<CalorieRing now={new Date()} summary={summary} />);
 
     expect(screen.getByText('1 270')).toBeTruthy();
     expect(screen.getByText('cal restantes')).toBeTruthy();
@@ -46,14 +46,14 @@ describe('CalorieRing', () => {
   });
 
   it('shows only what the watch added past the usual day', async () => {
-    await render(<CalorieRing summary={summary} />);
+    await render(<CalorieRing now={new Date()} summary={summary} />);
 
     expect(screen.getByLabelText('320 calories bougées, 80 calories de plus à manger')).toBeTruthy();
     expect(screen.getByText('+80 cal')).toBeTruthy();
   });
 
   it('keeps the arithmetic to its own page', async () => {
-    await render(<CalorieRing summary={summary} />);
+    await render(<CalorieRing now={new Date()} summary={summary} />);
 
     expect(screen.queryByText(/prévues/)).toBeNull();
     expect(screen.queryByText(/de base/)).toBeNull();
@@ -61,13 +61,13 @@ describe('CalorieRing', () => {
   });
 
   it('opens the arithmetic from a plain door on a day no watch followed', async () => {
-    await render(<CalorieRing summary={{ ...summary, objectiveSource: 'estimated', activeKcal: 0, activeDoneKcal: 0 }} />);
+    await render(<CalorieRing now={new Date()} summary={{ ...summary, objectiveSource: 'estimated', activeKcal: 0, activeDoneKcal: 0 }} />);
 
     expect(screen.getByLabelText("D'où vient ce chiffre ?")).toBeTruthy();
   });
 
   it('carries the macros in the same card', async () => {
-    await render(<CalorieRing summary={summary} />);
+    await render(<CalorieRing now={new Date()} summary={summary} />);
 
     expect(screen.getByLabelText('Protéines, 68 grammes sur 130')).toBeTruthy();
     expect(screen.getByText('126')).toBeTruthy();
@@ -76,7 +76,7 @@ describe('CalorieRing', () => {
   });
 
   it('says a macro went past its target without leaning on colour', async () => {
-    await render(<CalorieRing summary={{ ...summary, protein: { consumedG: 152, targetG: 130 } }} />);
+    await render(<CalorieRing now={new Date()} summary={{ ...summary, protein: { consumedG: 152, targetG: 130 } }} />);
 
     expect(screen.getByLabelText('Protéines, 152 grammes sur 130, au-dessus')).toBeTruthy();
     expect(screen.getByText('152')).toBeTruthy();
@@ -85,6 +85,7 @@ describe('CalorieRing', () => {
   it('draws no green arc on a day no watch followed', async () => {
     await render(
       <CalorieRing
+        now={new Date()}
         summary={{ ...summary, objectiveSource: 'estimated', usualSource: 'profile', activeKcal: 0, activeDoneKcal: 0, movingKcal: 552, steps: 0, budgetKcal: 2100, remainingKcal: 950 }}
       />,
     );
@@ -95,6 +96,7 @@ describe('CalorieRing', () => {
   it('reads as a budget rather than a remainder on an untouched day', async () => {
     await render(
       <CalorieRing
+        now={new Date()}
         summary={{
           ...summary,
           activeKcal: 0,
@@ -110,20 +112,20 @@ describe('CalorieRing', () => {
   });
 
   it('counts the steps under what was moved', async () => {
-    await render(<CalorieRing summary={summary} />);
+    await render(<CalorieRing now={new Date()} summary={summary} />);
 
     expect(screen.getByText('8 000 pas')).toBeTruthy();
   });
 
   it('shows alcohol under the macros, outside them', async () => {
-    await render(<CalorieRing summary={{ ...summary, alcoholG: 18.2 }} />);
+    await render(<CalorieRing now={new Date()} summary={{ ...summary, alcoholG: 18.2 }} />);
 
     expect(screen.getByText('hors macros')).toBeTruthy();
     expect(screen.getByText('127 cal')).toBeTruthy();
   });
 
   it('says when the movement shown is an old reading', async () => {
-    await render(<CalorieRing summary={summary} readAt={new Date(Date.now() - 2 * 60 * 60 * 1000)} />);
+    await render(<CalorieRing now={new Date()} summary={summary} readAt={new Date(Date.now() - 2 * 60 * 60 * 1000)} />);
 
     expect(screen.getByText('lu il y a 2 h')).toBeTruthy();
     expect(screen.queryByText('8 000 pas')).toBeNull();
@@ -132,6 +134,7 @@ describe('CalorieRing', () => {
   it('shows how far the watch still is from the usual day', async () => {
     await render(
       <CalorieRing
+        now={new Date()}
         summary={{ ...summary, objectiveSource: 'estimated', activeKcal: 0, activeDoneKcal: 290, movingKcal: 410, usualMovingKcal: 410, untilRaiseKcal: 120, steps: 7716 }}
       />,
     );
@@ -144,7 +147,7 @@ describe('CalorieRing', () => {
 
   // Ta dépense here is 2 100 at rest, 240 usual and 80 more from the watch: 2 420.
   it('says a day past the objective but under ta dépense is still a losing day', async () => {
-    await render(<CalorieRing summary={{ ...summary, budgetKcal: 1870, consumedKcal: 1990, remainingKcal: -120 }} />);
+    await render(<CalorieRing now={new Date()} summary={{ ...summary, budgetKcal: 1870, consumedKcal: 1990, remainingKcal: -120 }} />);
 
     // In the ring and beside it, under Mangé.
     expect(screen.getAllByText('1 990')).toHaveLength(2);
@@ -158,7 +161,7 @@ describe('CalorieRing', () => {
   });
 
   it('says how far past ta dépense a day went, without weighing on the week', async () => {
-    await render(<CalorieRing summary={{ ...summary, budgetKcal: 1870, consumedKcal: 2534, remainingKcal: -664 }} />);
+    await render(<CalorieRing now={new Date()} summary={{ ...summary, budgetKcal: 1870, consumedKcal: 2534, remainingKcal: -664 }} />);
 
     // In the ring and beside it, under Mangé.
     expect(screen.getAllByText('2 534')).toHaveLength(2);
@@ -173,6 +176,7 @@ describe('CalorieRing', () => {
   it('tells VoiceOver how much more movement raises the objective', async () => {
     await render(
       <CalorieRing
+        now={new Date()}
         summary={{ ...summary, objectiveSource: 'estimated', activeDoneKcal: 290, usualMovingKcal: 410, untilRaiseKcal: 120 }}
       />,
     );

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { mealSchema, type Meal, parse } from '@gloups/contracts';
 import { apiFetch } from '@/api/client';
-import { t } from '@/i18n';
+import { t as translate } from '@/i18n';
 import { todayKey } from './day';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error' | 'offline';
@@ -136,7 +136,8 @@ const MONTHS = [
 ] as const;
 
 /** Grouped by day so the history reads as a journal rather than a flat list. */
-export function groupByDay(meals: Meal[], now: Date = new Date()): DayGroup[] {
+/** `t` is passed by screens so a change of language regroups with the new words. */
+export function groupByDay(meals: Meal[], now: Date = new Date(), t: typeof translate = translate): DayGroup[] {
   const groups = new Map<string, Meal[]>();
 
   for (const meal of meals) {
@@ -148,13 +149,13 @@ export function groupByDay(meals: Meal[], now: Date = new Date()): DayGroup[] {
 
   return [...groups.entries()].map(([date, dayMeals]) => ({
     date,
-    label: labelFor(date, now),
+    label: labelFor(date, now, t),
     totalKcal: dayMeals.reduce((total, meal) => total + meal.totalKcal, 0),
     meals: dayMeals,
   }));
 }
 
-function labelFor(date: string, now: Date): string {
+function labelFor(date: string, now: Date, t: typeof translate): string {
   if (date === todayKey(now)) return t('logging.history.today');
   if (date === todayKey(new Date(now.getTime() - 86_400_000))) return t('logging.history.yesterday');
 

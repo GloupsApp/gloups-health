@@ -61,7 +61,11 @@ const Dislikes = memo(function Dislikes({ saved, onSave }: { saved: string; onSa
   const { t } = useTranslation();
   const [text, setText] = useState(saved);
 
-  useEffect(() => setText(saved), [saved]);
+  const [seen, setSeen] = useState(saved);
+  if (saved !== seen) {
+    setSeen(saved);
+    setText(saved);
+  }
 
   return (
     <TextInput

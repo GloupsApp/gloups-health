@@ -40,13 +40,16 @@ export default function OfflineSettingsScreen() {
 
   const countryName = (one: OfflineCountry) => t(`account.offline.countries.${one}`);
 
-  const refresh = useCallback(async (picked?: OfflineCountry) => {
-    const held = await offlineState();
-    const shown = held.country ?? picked ?? suggestedCountry();
-    setState(held);
-    setCountry(shown);
-    setManifest(await fetchManifest(shown));
-  }, []);
+  const refresh = useCallback(
+    (picked?: OfflineCountry) =>
+      offlineState().then(async (held) => {
+        const shown = held.country ?? picked ?? suggestedCountry();
+        setState(held);
+        setCountry(shown);
+        setManifest(await fetchManifest(shown));
+      }),
+    [],
+  );
 
   useEffect(() => {
     void refresh();

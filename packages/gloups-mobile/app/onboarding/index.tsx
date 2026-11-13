@@ -1,5 +1,6 @@
 import { Tap } from '@/components/Tap';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useNow } from '@/lib/now';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -43,9 +44,10 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
 
   const [step, setStep] = useState(0);
+  const thisYear = useNow().getFullYear();
   const [draft, setDraft] = useState<Draft>({
     sex: 'male',
-    birthYear: new Date().getFullYear() - 30,
+    birthYear: thisYear - 30,
     heightCm: 175,
     weightKg: 75,
     // Stands in only until Health has a week of watch: a quiet guess costs nobody a meal.
@@ -62,7 +64,7 @@ export default function OnboardingScreen() {
   // The Health sheet only ever opens from the card's own button, never over a question.
   const [health, setHealth] = useState<'hidden' | 'offer' | 'asking'>('hidden');
 
-  const readBody = async () => {
+  const readBody = useCallback(async () => {
     const known = await getHealthBridge()?.readBody().catch(() => null);
     if (known === null || known === undefined) return;
     setDraft((current) => ({
@@ -72,7 +74,7 @@ export default function OnboardingScreen() {
       heightCm: known.heightCm ?? current.heightCm,
       weightKg: known.weightKg ?? current.weightKg,
     }));
-  };
+  }, []);
 
   // Whatever Health already knows of the body is not asked twice.
   useEffect(() => {
@@ -84,7 +86,7 @@ export default function OnboardingScreen() {
       if (await healthConnected()) await readBody();
       else setHealth('offer');
     })();
-  }, []);
+  }, [readBody]);
 
   const connect = async () => {
     setHealth('asking');
@@ -129,7 +131,7 @@ export default function OnboardingScreen() {
   const floor = lowestHealthyKg(draft.heightCm);
 
   // The same bounds as the server, so "Terminer" never sends what it refuses.
-  const youngest = new Date().getFullYear() - ADULT_AGE;
+  const youngest = thisYear - ADULT_AGE;
   const yearHint =
     draft.birthYear < 1920
       ? t('account.onboarding.hints.year')
