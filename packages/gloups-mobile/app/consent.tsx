@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { forgetEverything } from '@/api/forget';
 import { Button } from '@/components/Button';
-import { PRIVACY_URL } from '@/lib/links';
+import { PRIVACY_URL, openLink } from '@/lib/links';
 import { CONSENT_VERSION, recordHealthConsent } from '@/privacy/consent';
 import { useMeStore } from '@/store/me';
 import { useTheme } from '@/theme/useTheme';
@@ -81,7 +81,7 @@ export default function ConsentScreen() {
         <Button
           label={t('account.consent.privacy')}
           variant="ghost"
-          onPress={() => void Linking.openURL(PRIVACY_URL)}
+          onPress={() => openLink(PRIVACY_URL)}
         />
         <Button label={t('account.consent.decline')} variant="ghost" onPress={refuse} />
       </View>

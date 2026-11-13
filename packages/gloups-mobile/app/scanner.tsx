@@ -1,6 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Linking, Platform, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Text, TextInput, View } from 'react-native';
+import { openAppSettings } from '@/lib/links';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -105,7 +106,7 @@ export default function ScannerScreen() {
         {permission.canAskAgain ? (
           <Button label={t('logging.scanner.allow')} onPress={() => void requestPermission()} />
         ) : (
-          <Button label={t('common.openSettings')} onPress={() => void Linking.openSettings()} />
+          <Button label={t('common.openSettings')} onPress={openAppSettings} />
         )}
         <Button label={t('logging.scanner.typeCode')} variant="ghost" onPress={() => setTyping(true)} />
       </View>
