@@ -5,9 +5,8 @@ import { defineConfig } from "vite-plus";
 import base from "./packages/gloups-shared/config/ultracite/base.ts";
 import fmt from "./packages/gloups-shared/config/ultracite/format.ts";
 
-// Keep the Gloups import in its upstream style.
+// Keep the Gloups imports in their upstream style.
 const importedPackages = [
-  "packages/gloups-mobile/**",
   "packages/gloups-server/**",
   "packages/gloups-shared/contracts/**",
 ];
@@ -32,7 +31,11 @@ export default defineConfig({
       {
         ...react,
         env: { browser: true, node: false },
-        files: ["packages/gloups-ui/**", "packages/gloups-web/**"],
+        files: [
+          "packages/gloups-mobile/**",
+          "packages/gloups-ui/**",
+          "packages/gloups-web/**",
+        ],
       },
       {
         ...next,
