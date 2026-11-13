@@ -254,15 +254,15 @@ class CoachMindAdapter {
                 "Affiche une carte d'assiette sous ta réponse: les aliments, la quantité de chacun, le total. À utiliser dès que tu donnes des quantités pour un repas, une fois par réponse; elle pourra la noter d'un geste.",
               input: {
                 title: maxText(40).annotate({
-                  description: "Le repas, à la deuxième personne: 'Ton dîner', 'Ton déjeuner'.",
+                  description: "Le repas, à la deuxième personne, dans la langue de la conversation: 'Ton dîner' ou 'Your dinner'.",
                 }),
                 items: list(
                   Schema.Struct({
                     name: maxText(60).annotate({
-                      description: "L'aliment, précis: 'patate douce rôtie', 'viande hachée 5 %'.",
+                      description: "L'aliment, précis, dans la langue de la conversation: 'patate douce rôtie' ou 'roasted sweet potato'.",
                     }),
                     quantity: maxText(30).annotate({
-                      description: "La quantité lisible: '250 g', '1 c. à c.', '2 œufs'.",
+                      description: "La quantité lisible, dans la langue de la conversation: '250 g', '1 c. à c.', '2 œufs' en français; '250 g', '1 tsp', '2 eggs' en anglais.",
                     }),
                   }),
                   { min: 1, max: 8 },
@@ -287,7 +287,7 @@ class CoachMindAdapter {
               input: {
                 title: boundedText(3, 60).annotate({
                   description:
-                    "L'habitude en quelques mots, à la deuxième personne implicite: '90 g de protéines par jour'.",
+                    "L'habitude en quelques mots, à la deuxième personne implicite, dans la langue de la conversation: '90 g de protéines par jour' ou '90 g of protein a day'.",
                 }),
                 kind: leverKindSchema.annotate({
                   description:
