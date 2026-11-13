@@ -50,6 +50,18 @@ describe('Billing.handle', () => {
     expect(granted).toEqual([{ productId: 'unknown', expiresAt: null }]);
   });
 
+  it('grants an entitlement given by hand until its end date', async () => {
+    expect(
+      await handle('NON_RENEWING_PURCHASE', { productId: 'rc_promo_gloups_pro_lifetime', expiresAtMs: 2_000 }),
+    ).toEqual({ handled: true });
+    expect(granted).toEqual([{ productId: 'rc_promo_gloups_pro_lifetime', expiresAt: new Date(2_000) }]);
+  });
+
+  it('ignores a purchase that never renews and never ends', async () => {
+    expect(await handle('NON_RENEWING_PURCHASE', { expiresAtMs: null })).toEqual({ handled: false });
+    expect(granted).toEqual([]);
+  });
+
   it('revokes on an expiration and a refund', async () => {
     await handle('EXPIRATION');
     await handle('REFUND');

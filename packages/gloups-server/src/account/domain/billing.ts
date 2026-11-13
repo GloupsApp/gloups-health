@@ -6,6 +6,13 @@ const ENTITLING = new Set([
   'SUBSCRIPTION_EXTENDED',
 ]);
 
+/**
+ * A purchase that never renews. The store sends it for an entitlement granted
+ * by hand (store PROMOTIONAL), such as the App Review account's. It only pays
+ * with an end date: one without could unlock the app for good.
+ */
+const BOUNDED = 'NON_RENEWING_PURCHASE';
+
 const REVOKING = new Set(['EXPIRATION', 'REFUND', 'SUBSCRIPTION_PAUSED']);
 
 /** The slice of a store event that decides whether someone is paying. */
@@ -16,8 +23,9 @@ export interface BillingEvent {
   readonly expiresAtMs: number | null | undefined;
 }
 
-export function billingAction(type: string): 'grant' | 'revoke' | 'none' {
+export function billingAction(type: string, expiresAtMs?: number | null): 'grant' | 'revoke' | 'none' {
   if (ENTITLING.has(type)) return 'grant';
+  if (type === BOUNDED) return typeof expiresAtMs === 'number' ? 'grant' : 'none';
   if (REVOKING.has(type)) return 'revoke';
   return 'none';
 }
