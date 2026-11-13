@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import {
   Image,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Text,
   TextInput,
@@ -19,6 +18,7 @@ import { Glass } from "@/components/glass";
 import { Icon } from "@/components/icon";
 import { ScoreRing } from "@/components/product-verdict";
 import { Tap } from "@/components/tap";
+import { openAppSettings } from "@/lib/links";
 import { bandColor } from "@/lib/product";
 import { matchingItem } from "@/lib/shopping-match";
 import { useScanSessionStore } from "@/store/scan-session";
@@ -178,12 +178,7 @@ const ScannerScreen = () => {
             }}
           />
         ) : (
-          <Button
-            label={t("common.openSettings")}
-            onPress={() => {
-              void Linking.openSettings();
-            }}
-          />
+          <Button label={t("common.openSettings")} onPress={openAppSettings} />
         )}
         <Button
           label={t("logging.scanner.typeCode")}

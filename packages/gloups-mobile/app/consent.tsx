@@ -1,12 +1,12 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Linking, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { forgetEverything } from "@/api/forget";
 import { Button } from "@/components/button";
-import { PRIVACY_URL } from "@/lib/links";
+import { PRIVACY_URL, openLink } from "@/lib/links";
 import { CONSENT_VERSION, recordHealthConsent } from "@/privacy/consent";
 import { useMeStore } from "@/store/me";
 import { useTheme } from "@/theme/use-theme";
@@ -116,7 +116,7 @@ const ConsentScreen = () => {
           label={t("account.consent.privacy")}
           variant="ghost"
           onPress={() => {
-            void Linking.openURL(PRIVACY_URL);
+            openLink(PRIVACY_URL);
           }}
         />
         <Button

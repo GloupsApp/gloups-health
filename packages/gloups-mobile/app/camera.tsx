@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
   Image,
   Keyboard,
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -32,6 +31,7 @@ import { Icon } from "@/components/icon";
 import { PhotoConfirmation } from "@/components/photo-confirmation";
 import { Tap } from "@/components/tap";
 import { formatCalories } from "@/lib/format";
+import { openAppSettings } from "@/lib/links";
 import { announceLogged } from "@/lib/logged";
 import { productImage } from "@/lib/product";
 import { useAnalysisStore } from "@/store/analysis";
@@ -812,9 +812,7 @@ const CameraScreen = () => {
           ) : (
             <Button
               label={t("common.openSettings")}
-              onPress={() => {
-                void Linking.openSettings();
-              }}
+              onPress={openAppSettings}
             />
           )}
           <Button

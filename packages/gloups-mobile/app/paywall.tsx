@@ -1,14 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Linking,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { getPurchasesBridge } from "@/billing/purchases";
 import { BottomBar } from "@/components/bottom-bar";
@@ -16,7 +9,7 @@ import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { SheetHeader } from "@/components/sheet-header";
 import { Tap } from "@/components/tap";
-import { PRIVACY_URL, TERMS_URL } from "@/lib/links";
+import { PRIVACY_URL, TERMS_URL, openLink } from "@/lib/links";
 import { useMeStore } from "@/store/me";
 import { useTheme } from "@/theme/use-theme";
 
@@ -192,7 +185,7 @@ const PaywallScreen = () => {
               label={t("account.paywall.paid.manage")}
               icon="external"
               onPress={() => {
-                void Linking.openURL(manageUrl);
+                openLink(manageUrl);
               }}
             />
           </BottomBar>
@@ -375,10 +368,10 @@ const PaywallScreen = () => {
               }}
             >
               {link(t("account.paywall.links.terms"), () => {
-                void Linking.openURL(TERMS_URL);
+                openLink(TERMS_URL);
               })}
               {link(t("account.paywall.links.privacy"), () => {
-                void Linking.openURL(PRIVACY_URL);
+                openLink(PRIVACY_URL);
               })}
               {link(t("account.paywall.links.restore"), () => {
                 void restore();

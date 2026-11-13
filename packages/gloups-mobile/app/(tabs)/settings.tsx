@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -36,7 +35,14 @@ import { LANGUAGES, useLanguageStore } from "@/i18n";
 import type { Language, LanguageChoice } from "@/i18n";
 import { systemLanguage } from "@/i18n/language";
 import { formatTime } from "@/lib/format";
-import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL } from "@/lib/links";
+import {
+  CONTACT_EMAIL,
+  PRIVACY_URL,
+  TERMS_URL,
+  openAppSettings,
+  openLink,
+  writeTo,
+} from "@/lib/links";
 import {
   remindersBlocked,
   remindersOn,
@@ -266,9 +272,7 @@ const SettingsScreen = () => {
         [
           { style: "cancel", text: t("common.later") },
           {
-            onPress: () => {
-              void Linking.openSettings().catch(() => null);
-            },
+            onPress: openAppSettings,
             text: t("common.openSettings"),
           },
         ]
@@ -308,7 +312,9 @@ const SettingsScreen = () => {
     if (url === null) {
       router.push({ params: { reason: "settings" }, pathname: "/paywall" });
     } else {
-      void Linking.openURL(url);
+      openLink(url, () =>
+        router.push({ params: { reason: "settings" }, pathname: "/paywall" })
+      );
     }
   };
 
@@ -644,19 +650,19 @@ const SettingsScreen = () => {
           {[
             {
               handlePress: () => {
-                void Linking.openURL(`mailto:${CONTACT_EMAIL}`);
+                writeTo(CONTACT_EMAIL, t("home.settings.links.contact"));
               },
               label: t("home.settings.links.contact"),
             },
             {
               handlePress: () => {
-                void Linking.openURL(PRIVACY_URL);
+                openLink(PRIVACY_URL);
               },
               label: t("home.settings.links.privacy"),
             },
             {
               handlePress: () => {
-                void Linking.openURL(TERMS_URL);
+                openLink(TERMS_URL);
               },
               label: t("home.settings.links.terms"),
             },
