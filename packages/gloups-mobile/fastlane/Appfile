@@ -1,0 +1,7 @@
+# Which app the lanes act on. The keys stay outside the repository, in
+# ~/.config/gloups/secrets (mode 600), and are read by the Fastfile.
+app_identifier("app.gloups.health")
+team_id("67D7J237CV")
+
+package_name("app.gloups.health")
+json_key_file(File.expand_path("~/.config/gloups/secrets/google-service-account.json"))
