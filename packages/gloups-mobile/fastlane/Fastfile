@@ -1,0 +1,26 @@
+# Store chores that have no EAS command: TestFlight testers and store listings.
+# Builds and binary uploads stay with EAS (see package.json release scripts).
+#
+# Keys, kept out of the repository:
+# - App Store Connect API key, in fastlane's JSON format:
+#   ~/.config/gloups/secrets/asc-api-key.json ({ "key_id", "issuer_id", "key" })
+# - Google Play service account: ~/.config/gloups/secrets/google-service-account.json
+#
+# Run from packages/gloups-mobile: `fastlane ios check`, `fastlane android check`.
+
+ASC_API_KEY = File.expand_path("~/.config/gloups/secrets/asc-api-key.json")
+
+platform :ios do
+  desc "Checks the App Store Connect key by listing the latest TestFlight builds"
+  lane :check do
+    latest = latest_testflight_build_number(api_key_path: ASC_API_KEY)
+    UI.success("App Store Connect key works, latest TestFlight build: #{latest}")
+  end
+end
+
+platform :android do
+  desc "Checks the Google Play service account"
+  lane :check do
+    validate_play_store_json_key
+  end
+end

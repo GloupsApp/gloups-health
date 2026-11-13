@@ -64,3 +64,7 @@ packages/gloups-server/data/
 
 # Eval photos are downloaded on demand.
 packages/gloups-server/eval/photos/
+
+# fastlane run output
+packages/gloups-mobile/fastlane/report.xml
+packages/gloups-mobile/fastlane/README.md
