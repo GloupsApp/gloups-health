@@ -72,16 +72,16 @@ export const productChapters: ProductChapters = [
     title: "Keep water in view",
   },
   {
-    action: "Ask Gloop",
+    action: "Ask Gloups",
     alt: "Example questions on the Gloups chat welcome screen",
     backdrop: "meadow.jpg",
     description:
       "Ask a question and come back to the conversation when you have a moment.",
     detail: "Suggested question",
     howTitle: "Ask when you’re curious",
-    id: "gloop",
-    image: "app-gloop.png",
-    label: "Gloop",
+    id: "coach",
+    image: "app-coach.png",
+    label: "Coach",
     rows: [
       { label: "Protein so far", value: "62 g" },
       { label: "Left for dinner", value: "640 kcal" },
@@ -89,20 +89,20 @@ export const productChapters: ProductChapters = [
     sample: "What could I eat for a balanced lunch?",
     step: "New conversation",
     summary:
-      "Talk through a question with Gloop and pick up your conversation later.",
-    title: "Talk it through with Gloop",
+      "Talk through a question with Gloups and pick up your conversation later.",
+    title: "Talk it through with Gloups",
   },
 ];
 
 export const questions: readonly Question[] = [
   {
     answer:
-      "Gloups is a mobile health app for keeping a food diary, tracking water, and talking things through with Gloop, its AI coach. It's still in development.",
+      "Gloups is a mobile health app for keeping a food diary, tracking water, and talking things through with its AI coach. It's still in development.",
     question: "What is Gloups?",
   },
   {
     answer:
-      "You can keep a food diary, set nutrition goals, record water, and chat with Gloop. The screens on this page are real development captures with sample data.",
+      "You can keep a food diary, set nutrition goals, record water, and chat with Gloups, its AI coach. The screens on this page are real development captures with sample data.",
     question: "What can I do in the app?",
   },
   {
@@ -117,8 +117,8 @@ export const questions: readonly Question[] = [
   },
   {
     answer:
-      "Yes. Gloop reads your diary and your goals, so its answers fit the day you're actually having.",
-    question: "Does Gloop know about my meals?",
+      "Yes. Gloups reads your diary and your goals, so its answers fit the day you're actually having.",
+    question: "Does Gloups know about my meals?",
   },
   {
     answer:
@@ -127,12 +127,12 @@ export const questions: readonly Question[] = [
   },
   {
     answer:
-      "No. Gloop isn't a doctor. For an eating disorder, a pregnancy, a treatment, or a medical condition, it says so plainly and points you to a professional.",
+      "No. Gloups isn't a doctor. For an eating disorder, a pregnancy, a treatment, or a medical condition, it says so plainly and points you to a professional.",
     question: "Does Gloups give medical advice?",
   },
   {
     answer:
-      "Your data sits on a private server in France and is never sold or shared with advertisers. Meal photos, coach messages, and the context Gloop needs, such as your recent meals and weight trend, go to an outside AI provider, which can process them outside the EU. You can erase everything from Settings at any time.",
+      "Your data sits on a private server in France and is never sold or shared with advertisers. Meal photos, coach messages, and the context the coach needs, such as your recent meals and weight trend, go to an outside AI provider, which can process them outside the EU. You can erase everything from Settings at any time.",
     question: "What happens to my health data?",
   },
   {
