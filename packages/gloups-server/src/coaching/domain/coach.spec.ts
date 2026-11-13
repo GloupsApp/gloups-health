@@ -40,6 +40,11 @@ describe('replyOf', () => {
     expect(replyOf('', [meal], 'en')).toBe('Riz logged, 300 cal.');
   });
 
+  it('introduces a plate card that came with no words', () => {
+    expect(replyOf('', [], 'fr', true)).toBe('Voici une idée, avec les quantités juste en dessous.');
+    expect(replyOf('', [], 'en', true)).toBe("Here's an idea, with the amounts just below.");
+  });
+
   it('owns up when nothing was done', () => {
     expect(replyOf('', [], 'fr')).toBe("Je n'ai pas réussi à aller au bout, reformule ?");
     expect(replyOf('', [], 'en')).toBe("I couldn't get to the end of that. Could you rephrase?");

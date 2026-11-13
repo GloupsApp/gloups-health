@@ -277,7 +277,7 @@ class CoachMindAdapter {
                   const parsed = safeParse(coachPlateSchema, input);
                   if (!parsed.success) return 'Carte refusée: vérifie les aliments et les quantités.';
                   plate = parsed.data;
-                  return 'Carte affichée sous ta réponse. Ne répète pas les quantités dans ton texte.';
+                  return 'Carte affichée sous ta réponse. Écris quand même une ou deux phrases pour la présenter, sans répéter les quantités.';
                 }),
             }),
             defineAgentTool({
@@ -361,7 +361,7 @@ class CoachMindAdapter {
         emit,
       );
 
-      const reply = replyOf(answer.text, touched, language);
+      const reply = replyOf(answer.text, touched, language, plate !== null);
       return { text: reply, meals: touched, lever: chosen, plate } satisfies CoachTurn;
     });
   }

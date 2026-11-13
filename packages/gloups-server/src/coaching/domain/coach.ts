@@ -77,19 +77,27 @@ const ACTION_LABEL_EN: Record<CoachMeal['action'], string> = {
 };
 
 /**
- * A turn that ran out of rounds may still have done what was asked. This one
- * the person reads as it is, so it is written in their language.
+ * A turn that ran out of rounds, or ended on a card with no words, may still
+ * have done what was asked. This one the person reads as it is, so it is
+ * written in their language.
  */
-export function replyOf(answer: string, touched: readonly CoachMeal[], language: Language): string {
+export function replyOf(
+  answer: string,
+  touched: readonly CoachMeal[],
+  language: Language,
+  showedPlate = false,
+): string {
   if (answer.length > 0) return answer;
   if (language === 'fr') {
-    return touched.length > 0
-      ? touched.map((meal) => `${meal.title} ${ACTION_LABEL[meal.action]}, ${meal.totalKcal} kcal.`).join(' ')
-      : "Je n'ai pas réussi à aller au bout, reformule ?";
+    if (touched.length > 0) {
+      return touched.map((meal) => `${meal.title} ${ACTION_LABEL[meal.action]}, ${meal.totalKcal} kcal.`).join(' ');
+    }
+    return showedPlate ? 'Voici une idée, avec les quantités juste en dessous.' : "Je n'ai pas réussi à aller au bout, reformule ?";
   }
-  return touched.length > 0
-    ? touched.map((meal) => `${meal.title} ${ACTION_LABEL_EN[meal.action]}, ${meal.totalKcal} cal.`).join(' ')
-    : "I couldn't get to the end of that. Could you rephrase?";
+  if (touched.length > 0) {
+    return touched.map((meal) => `${meal.title} ${ACTION_LABEL_EN[meal.action]}, ${meal.totalKcal} cal.`).join(' ');
+  }
+  return showedPlate ? "Here's an idea, with the amounts just below." : "I couldn't get to the end of that. Could you rephrase?";
 }
 
 /** Where the week's lever stands, or the invitation to choose one. */
