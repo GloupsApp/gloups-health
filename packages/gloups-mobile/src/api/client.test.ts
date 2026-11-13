@@ -1,10 +1,15 @@
-jest.mock('./session', () => ({
-  readSession: jest.fn(async () => ({ token: 'token-1', userId: 'user-1', email: '' })),
+jest.mock("./session", () => ({
+  readSession: jest.fn(async () => ({
+    token: "token-1",
+    userId: "user-1",
+    email: "",
+  })),
   forgetSession: jest.fn(async () => undefined),
 }));
 
-import { apiFetch, authHeaders } from './client';
-import { useLanguageStore } from '@/i18n';
+import { useLanguageStore } from "@/i18n";
+
+import { apiFetch, authHeaders } from "./client";
 
 const originalFetch = globalThis.fetch;
 
@@ -12,58 +17,70 @@ function reply(status: number, body?: string): void {
   globalThis.fetch = jest.fn(async () => ({
     ok: status < 400,
     status,
-    text: async () => body ?? '',
-    json: async () => JSON.parse(body ?? ''),
+    text: async () => body ?? "",
+    json: async () => JSON.parse(body ?? ""),
   })) as unknown as typeof fetch;
 }
 
-describe('apiFetch', () => {
+describe("apiFetch", () => {
   afterAll(() => {
     globalThis.fetch = originalFetch;
   });
 
-  it('accepts a 204 with no body rather than choking on it', async () => {
+  it("accepts a 204 with no body rather than choking on it", async () => {
     reply(204);
-    await expect(apiFetch('/meals/m1', { method: 'DELETE' })).resolves.toBeUndefined();
+    await expect(
+      apiFetch("/meals/m1", { method: "DELETE" })
+    ).resolves.toBeUndefined();
   });
 
-  it('accepts a 200 whose body happens to be empty', async () => {
-    reply(200, '');
-    await expect(apiFetch('/whatever')).resolves.toBeUndefined();
+  it("accepts a 200 whose body happens to be empty", async () => {
+    reply(200, "");
+    await expect(apiFetch("/whatever")).resolves.toBeUndefined();
   });
 
-  it('parses a normal answer', async () => {
+  it("parses a normal answer", async () => {
     reply(200, '{"ok":true}');
-    await expect(apiFetch('/whatever')).resolves.toEqual({ ok: true });
+    await expect(apiFetch("/whatever")).resolves.toEqual({ ok: true });
   });
 
-  it('reports the status of a refusal', async () => {
+  it("reports the status of a refusal", async () => {
     reply(403, '{"code":"quota_exhausted"}');
-    await expect(apiFetch('/whatever')).rejects.toThrow('api_error_403');
+    await expect(apiFetch("/whatever")).rejects.toThrow("api_error_403");
   });
 
-  it('tells the server the language the app speaks', async () => {
-    reply(200, '{}');
-    await apiFetch('/whatever', { headers: { 'x-extra': '1' } });
+  it("tells the server the language the app speaks", async () => {
+    reply(200, "{}");
+    await apiFetch("/whatever", { headers: { "x-extra": "1" } });
 
-    const [, init] = (globalThis.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
-    expect(init.headers).toMatchObject({ 'accept-language': 'fr', 'x-extra': '1', authorization: 'Bearer token-1' });
+    const [, init] = (globalThis.fetch as jest.Mock).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
+    expect(init.headers).toMatchObject({
+      "accept-language": "fr",
+      "x-extra": "1",
+      authorization: "Bearer token-1",
+    });
   });
 
-  it('follows a change of language from the next request on', async () => {
-    useLanguageStore.setState({ language: 'en' });
+  it("follows a change of language from the next request on", async () => {
+    useLanguageStore.setState({ language: "en" });
     try {
-      expect(await authHeaders()).toEqual({ authorization: 'Bearer token-1', 'accept-language': 'en' });
+      expect(await authHeaders()).toEqual({
+        authorization: "Bearer token-1",
+        "accept-language": "en",
+      });
     } finally {
-      useLanguageStore.setState({ language: 'fr' });
+      useLanguageStore.setState({ language: "fr" });
     }
   });
 
-  it('tells a network failure apart from a refusal', async () => {
+  it("tells a network failure apart from a refusal", async () => {
     globalThis.fetch = jest.fn(async () => {
-      throw new TypeError('Network request failed');
+      throw new TypeError("Network request failed");
     }) as unknown as typeof fetch;
 
-    await expect(apiFetch('/whatever')).rejects.toThrow('network_error');
+    await expect(apiFetch("/whatever")).rejects.toThrow("network_error");
   });
 });

@@ -1,13 +1,18 @@
-import { create } from 'zustand';
-import { weightHistorySchema, type WeightEntry, parse } from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
-import { useProgressStore } from '@/store/progress';
-import { useMeStore } from '@/store/me';
+import {
+  weightHistorySchema,
+  type WeightEntry,
+  parse,
+} from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch } from "@/api/client";
+import { useMeStore } from "@/store/me";
+import { useProgressStore } from "@/store/progress";
 
 /** What a scale can plausibly read; the server accepts a wider range. */
 export const KG_RANGE = { min: 25, max: 350 };
 
-const json = { 'content-type': 'application/json' };
+const json = { "content-type": "application/json" };
 
 interface WeightsStore {
   /** Newest first. */
@@ -26,10 +31,11 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
 
   load: async () => {
     try {
-      const payload = await apiFetch<unknown>('/health/weight?days=365');
+      const payload = await apiFetch<unknown>("/health/weight?days=365");
       const { weights } = parse(weightHistorySchema, payload);
       // The same readings keep the same array, so the rows drawn from it stay still.
-      if (JSON.stringify(weights) !== JSON.stringify(get().weights)) set({ weights });
+      if (JSON.stringify(weights) !== JSON.stringify(get().weights))
+        set({ weights });
     } catch {
       // The list is a convenience: the trend and the chart come from /progress.
     }
@@ -38,11 +44,23 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
   correct: async (id, kg) => {
     const before = get().weights.find((weight) => weight.id === id);
     if (before === undefined) return false;
-    set({ weights: get().weights.map((weight) => (weight.id === id ? { ...weight, kg } : weight)) });
+    set({
+      weights: get().weights.map((weight) =>
+        weight.id === id ? { ...weight, kg } : weight
+      ),
+    });
     try {
-      await apiFetch(`/health/weight/${id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ kg }) });
+      await apiFetch(`/health/weight/${id}`, {
+        method: "PATCH",
+        headers: json,
+        body: JSON.stringify({ kg }),
+      });
     } catch {
-      set({ weights: get().weights.map((weight) => (weight.id === id ? before : weight)) });
+      set({
+        weights: get().weights.map((weight) =>
+          weight.id === id ? before : weight
+        ),
+      });
       return false;
     }
     void useProgressStore.getState().load();
@@ -54,7 +72,7 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
   remove: async (weight) => {
     set({ weights: get().weights.filter((kept) => kept.id !== weight.id) });
     try {
-      await apiFetch(`/health/weight/${weight.id}`, { method: 'DELETE' });
+      await apiFetch(`/health/weight/${weight.id}`, { method: "DELETE" });
     } catch {
       void get().load();
       return false;
@@ -65,10 +83,14 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
   },
 
   restore: async (weight) => {
-    set({ weights: [...get().weights, weight].sort((a, b) => b.measuredAt.localeCompare(a.measuredAt)) });
+    set({
+      weights: [...get().weights, weight].sort((a, b) =>
+        b.measuredAt.localeCompare(a.measuredAt)
+      ),
+    });
     try {
-      await apiFetch('/health/weight', {
-        method: 'POST',
+      await apiFetch("/health/weight", {
+        method: "POST",
         headers: json,
         body: JSON.stringify({ kg: weight.kg, measuredAt: weight.measuredAt }),
       });

@@ -1,16 +1,25 @@
-import { AccessibilityInfo, Platform, StyleSheet, View, type ViewProps } from 'react-native';
-import { GlassView, isGlassEffectAPIAvailable } from 'expo-glass-effect';
-import { create } from 'zustand';
-import { useTheme } from '@/theme/useTheme';
+import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
+import {
+  AccessibilityInfo,
+  Platform,
+  StyleSheet,
+  View,
+  type ViewProps,
+} from "react-native";
+import { create } from "zustand";
 
-const GLASS = Platform.OS === 'ios' && isGlassEffectAPIAvailable();
+import { useTheme } from "@/theme/useTheme";
+
+const GLASS = Platform.OS === "ios" && isGlassEffectAPIAvailable();
 
 const useReduceTransparency = create(() => false);
 if (GLASS) {
   void AccessibilityInfo.isReduceTransparencyEnabled()
     .then((reduced) => useReduceTransparency.setState(reduced, true))
     .catch(() => undefined);
-  AccessibilityInfo.addEventListener('reduceTransparencyChanged', (reduced) => useReduceTransparency.setState(reduced, true));
+  AccessibilityInfo.addEventListener("reduceTransparencyChanged", (reduced) =>
+    useReduceTransparency.setState(reduced, true)
+  );
 }
 
 /**
@@ -45,12 +54,25 @@ export function Glass({
         {...props}
         style={[
           fill === undefined
-            ? { backgroundColor: theme.color.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.color.line }
+            ? {
+                backgroundColor: theme.color.card,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: theme.color.line,
+              }
             : { backgroundColor: fill },
           style,
         ]}
       />
     );
   }
-  return <GlassView {...props} glassEffectStyle="regular" colorScheme={dark ? 'dark' : 'auto'} tintColor={tint} isInteractive={interactive} style={style} />;
+  return (
+    <GlassView
+      {...props}
+      glassEffectStyle="regular"
+      colorScheme={dark ? "dark" : "auto"}
+      tintColor={tint}
+      isInteractive={interactive}
+      style={style}
+    />
+  );
 }

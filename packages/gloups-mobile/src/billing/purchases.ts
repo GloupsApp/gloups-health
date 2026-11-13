@@ -1,9 +1,10 @@
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
-import { currentUserId } from '@/api/client';
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+
+import { currentUserId } from "@/api/client";
 
 export interface PurchaseOutcome {
-  status: 'purchased' | 'cancelled' | 'unavailable' | 'failed';
+  status: "purchased" | "cancelled" | "unavailable" | "failed";
 }
 
 export interface PurchasesBridge {
@@ -33,8 +34,11 @@ export function getPurchasesBridge(): PurchasesBridge | null {
 }
 
 export function apiKey(): string | null {
-  const { revenueCatKey, revenueCatAndroidKey } = Constants.expoConfig?.extra ?? {};
-  const key = (Platform.OS === 'android' ? revenueCatAndroidKey : revenueCatKey) as string | undefined;
+  const { revenueCatKey, revenueCatAndroidKey } =
+    Constants.expoConfig?.extra ?? {};
+  const key = (
+    Platform.OS === "android" ? revenueCatAndroidKey : revenueCatKey
+  ) as string | undefined;
   return key !== undefined && key.length > 0 ? key : null;
 }
 
@@ -78,7 +82,9 @@ interface NativePackage {
 interface NativePurchases {
   configure: (options: { apiKey: string; appUserID: string }) => void;
   logIn: (appUserID: string) => Promise<unknown>;
-  getOfferings: () => Promise<{ current?: { monthly?: NativePackage | null } | null }>;
+  getOfferings: () => Promise<{
+    current?: { monthly?: NativePackage | null } | null;
+  }>;
   purchasePackage: (pkg: NativePackage) => Promise<unknown>;
   restorePurchases: () => Promise<unknown>;
   getCustomerInfo: () => Promise<{ managementURL: string | null }>;
@@ -88,7 +94,9 @@ function loadNativeBridge(): PurchasesBridge | null {
   try {
     // Resolved lazily: the module only exists in a native build.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const Purchases = (require('react-native-purchases') as { default: NativePurchases }).default;
+    const Purchases = (
+      require("react-native-purchases") as { default: NativePurchases }
+    ).default;
 
     let configured = false;
     bridge = {
@@ -102,27 +110,31 @@ function loadNativeBridge(): PurchasesBridge | null {
         configured = true;
       },
       purchaseMonthly: async () => {
-        if (!(await initPurchases())) return { status: 'unavailable' };
+        if (!(await initPurchases())) return { status: "unavailable" };
         const monthly = (await Purchases.getOfferings()).current?.monthly;
-        if (!monthly) return { status: 'unavailable' };
+        if (!monthly) return { status: "unavailable" };
 
         try {
           await Purchases.purchasePackage(monthly);
-          return { status: 'purchased' };
+          return { status: "purchased" };
         } catch (error) {
-          const cancelled = (error as { userCancelled?: boolean }).userCancelled === true;
-          return { status: cancelled ? 'cancelled' : 'failed' };
+          const cancelled =
+            (error as { userCancelled?: boolean }).userCancelled === true;
+          return { status: cancelled ? "cancelled" : "failed" };
         }
       },
       restore: async () => {
-        if (!(await initPurchases())) throw new Error('purchases_unavailable');
+        if (!(await initPurchases())) throw new Error("purchases_unavailable");
         await Purchases.restorePurchases();
         return true;
       },
       monthlyPrice: async () => {
         if (!(await initPurchases())) return null;
         try {
-          return (await Purchases.getOfferings()).current?.monthly?.product.priceString ?? null;
+          return (
+            (await Purchases.getOfferings()).current?.monthly?.product
+              .priceString ?? null
+          );
         } catch {
           return null;
         }

@@ -1,13 +1,15 @@
-import { create } from 'zustand';
 import {
   type AdditiveRisk,
   type Meal,
   type NutrientFinding,
   type ProductScore,
-} from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
-import { lookupOffline } from '@/catalog/offline';
-import { sendOrQueue } from './analysis';
+} from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch } from "@/api/client";
+import { lookupOffline } from "@/catalog/offline";
+
+import { sendOrQueue } from "./analysis";
 
 export interface Portion {
   label: string;
@@ -49,7 +51,7 @@ export interface Product {
 }
 
 /** 'error' is a product that could not be read; a failed save keeps the product and sets saveError. */
-type Status = 'idle' | 'loading' | 'ready' | 'unknown' | 'error' | 'logged';
+type Status = "idle" | "loading" | "ready" | "unknown" | "error" | "logged";
 
 interface ProductStore {
   status: Status;
@@ -73,7 +75,7 @@ const GRAM_STEP = 10;
 let latestLookup = 0;
 
 export const useProductStore = create<ProductStore>((set, get) => ({
-  status: 'idle',
+  status: "idle",
   product: null,
   grams: 100,
   meal: null,
@@ -82,14 +84,22 @@ export const useProductStore = create<ProductStore>((set, get) => ({
 
   lookup: async (barcode) => {
     const mine = ++latestLookup;
-    set({ status: 'loading', product: null, meal: null, queued: false, saveError: false });
+    set({
+      status: "loading",
+      product: null,
+      meal: null,
+      queued: false,
+      saveError: false,
+    });
 
     // Start on the declared serving when there is one: that is what people eat.
     const show = (product: Product) =>
       set({
-        status: 'ready',
+        status: "ready",
         product,
-        grams: product.portions.find((portion) => portion.grams !== 100)?.grams ?? 100,
+        grams:
+          product.portions.find((portion) => portion.grams !== 100)?.grams ??
+          100,
       });
 
     // The downloaded catalogue answers first: in an aisle the network is the
@@ -105,8 +115,9 @@ export const useProductStore = create<ProductStore>((set, get) => ({
       const product = await apiFetch<Product>(`/catalog/barcode/${barcode}`);
       if (mine === latestLookup) show(product);
     } catch (error) {
-      const message = error instanceof Error ? error.message : '';
-      if (mine === latestLookup) set({ status: message === 'api_error_404' ? 'unknown' : 'error' });
+      const message = error instanceof Error ? error.message : "";
+      if (mine === latestLookup)
+        set({ status: message === "api_error_404" ? "unknown" : "error" });
     }
   },
 
@@ -117,19 +128,31 @@ export const useProductStore = create<ProductStore>((set, get) => ({
     if (!product) return;
 
     set({ saveError: false });
-    const result = await sendOrQueue('/catalog/log', {
+    const result = await sendOrQueue("/catalog/log", {
       barcode: product.barcode,
       grams,
       eatenAt: new Date().toISOString(),
     });
     if (get().product !== product) return;
-    if (result.status === 'error') set({ saveError: true });
-    else set({ status: 'logged', meal: result.status === 'logged' ? result.meal : null, queued: result.status === 'queued' });
+    if (result.status === "error") set({ saveError: true });
+    else
+      set({
+        status: "logged",
+        meal: result.status === "logged" ? result.meal : null,
+        queued: result.status === "queued",
+      });
   },
 
   reset: () => {
     latestLookup += 1;
-    set({ status: 'idle', product: null, grams: 100, meal: null, queued: false, saveError: false });
+    set({
+      status: "idle",
+      product: null,
+      grams: 100,
+      meal: null,
+      queued: false,
+      saveError: false,
+    });
   },
 }));
 

@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@gloups/contracts";
+import * as AppleAuthentication from "expo-apple-authentication";
+import { router, useLocalSearchParams } from "expo-router";
+import type { TFunction } from "i18next";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,29 +13,38 @@ import {
   TextInput,
   type TextInputInstance,
   View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
-import * as AppleAuthentication from 'expo-apple-authentication';
-import type { TFunction } from 'i18next';
-import { useTranslation } from 'react-i18next';
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@gloups/contracts';
-import { SignInError, type SignInTrouble, signInWithEmail, signUpWithEmail } from '@/api/auth';
-import { resetStores } from '@/api/forget';
-import { SignInCancelled, appleSignInAvailable, signInWithApple, signInWithGoogle } from '@/api/native-sign-in';
-import { initPurchases, purchasesChangeHands } from '@/billing/purchases';
-import { Button } from '@/components/Button';
-import { GloupMark } from '@/components/GloupMark';
-import { GoogleButton } from '@/components/GoogleButton';
-import { useMeStore } from '@/store/me';
-import { useTheme } from '@/theme/useTheme';
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type Mode = 'sign-up' | 'sign-in';
-type Way = 'apple' | 'google' | 'email';
+import {
+  SignInError,
+  type SignInTrouble,
+  signInWithEmail,
+  signUpWithEmail,
+} from "@/api/auth";
+import { resetStores } from "@/api/forget";
+import {
+  SignInCancelled,
+  appleSignInAvailable,
+  signInWithApple,
+  signInWithGoogle,
+} from "@/api/native-sign-in";
+import { initPurchases, purchasesChangeHands } from "@/billing/purchases";
+import { Button } from "@/components/Button";
+import { GloupMark } from "@/components/GloupMark";
+import { GoogleButton } from "@/components/GoogleButton";
+import { useMeStore } from "@/store/me";
+import { useTheme } from "@/theme/useTheme";
+
+type Mode = "sign-up" | "sign-in";
+type Way = "apple" | "google" | "email";
 
 /** What went wrong, in the person's words; the password bounds come from the contract. */
 function troubleText(t: TFunction, trouble: SignInTrouble): string {
-  return t(`account.signIn.troubles.${trouble}`, { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH });
+  return t(`account.signIn.troubles.${trouble}`, {
+    min: PASSWORD_MIN_LENGTH,
+    max: PASSWORD_MAX_LENGTH,
+  });
 }
 
 /**
@@ -43,7 +57,9 @@ async function enter(): Promise<void> {
   void initPurchases();
   await useMeStore.getState().load();
   const { status, profile } = useMeStore.getState();
-  router.replace(status === 'ready' && profile === null ? '/consent' : '/(tabs)');
+  router.replace(
+    status === "ready" && profile === null ? "/consent" : "/(tabs)"
+  );
 }
 
 export default function SignInScreen() {
@@ -51,9 +67,11 @@ export default function SignInScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ mode?: Mode }>();
-  const [mode, setMode] = useState<Mode>(params.mode === 'sign-in' ? 'sign-in' : 'sign-up');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [mode, setMode] = useState<Mode>(
+    params.mode === "sign-in" ? "sign-in" : "sign-up"
+  );
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<Way | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [apple, setApple] = useState(false);
@@ -72,22 +90,31 @@ export default function SignInScreen() {
       await enter();
     } catch (error) {
       if (!(error instanceof SignInCancelled)) {
-        setTrouble(troubleText(t, error instanceof SignInError ? error.trouble : 'refused'));
+        setTrouble(
+          troubleText(
+            t,
+            error instanceof SignInError ? error.trouble : "refused"
+          )
+        );
       }
       setBusy(null);
     }
   };
 
   const submit = () => {
-    if (email.trim() === '' || password === '') {
-      setTrouble(t('account.signIn.emptyFields'));
+    if (email.trim() === "" || password === "") {
+      setTrouble(t("account.signIn.emptyFields"));
       return;
     }
-    if (mode === 'sign-up' && password.length < PASSWORD_MIN_LENGTH) {
-      setTrouble(troubleText(t, 'password_too_short'));
+    if (mode === "sign-up" && password.length < PASSWORD_MIN_LENGTH) {
+      setTrouble(troubleText(t, "password_too_short"));
       return;
     }
-    void attempt('email', () => (mode === 'sign-up' ? signUpWithEmail(email, password) : signInWithEmail(email, password)));
+    void attempt("email", () =>
+      mode === "sign-up"
+        ? signUpWithEmail(email, password)
+        : signInWithEmail(email, password)
+    );
   };
 
   const field = [
@@ -103,7 +130,7 @@ export default function SignInScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1, backgroundColor: theme.color.background }}
     >
       <ScrollView
@@ -116,59 +143,102 @@ export default function SignInScreen() {
           gap: theme.space.md,
         }}
       >
-        <View style={{ alignItems: 'center', marginBottom: theme.space.lg }}>
+        <View style={{ alignItems: "center", marginBottom: theme.space.lg }}>
           <GloupMark size={56} />
           <Text
             accessibilityRole="header"
-            style={[theme.text.title, { marginTop: 16, textAlign: 'center', color: theme.color.ink }]}
+            style={[
+              theme.text.title,
+              { marginTop: 16, textAlign: "center", color: theme.color.ink },
+            ]}
           >
-            {mode === 'sign-up' ? t('account.signIn.title.signUp') : t('account.signIn.title.signIn')}
+            {mode === "sign-up"
+              ? t("account.signIn.title.signUp")
+              : t("account.signIn.title.signIn")}
           </Text>
-          <Text style={[theme.text.body, { marginTop: 8, maxWidth: 320, textAlign: 'center', color: theme.color.inkSecondary }]}>
-            {mode === 'sign-up' ? t('account.signIn.subtitle.signUp') : t('account.signIn.subtitle.signIn')}
+          <Text
+            style={[
+              theme.text.body,
+              {
+                marginTop: 8,
+                maxWidth: 320,
+                textAlign: "center",
+                color: theme.color.inkSecondary,
+              },
+            ]}
+          >
+            {mode === "sign-up"
+              ? t("account.signIn.subtitle.signUp")
+              : t("account.signIn.subtitle.signIn")}
           </Text>
         </View>
 
         {apple && (
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={
-              mode === 'sign-up'
+              mode === "sign-up"
                 ? AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP
                 : AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN
             }
             buttonStyle={
-              theme.mode === 'dark'
+              theme.mode === "dark"
                 ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
                 : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
             }
             cornerRadius={25}
-            style={{ height: 50, opacity: busy !== null && busy !== 'apple' ? 0.5 : 1 }}
-            onPress={() => void attempt('apple', signInWithApple)}
+            style={{
+              height: 50,
+              opacity: busy !== null && busy !== "apple" ? 0.5 : 1,
+            }}
+            onPress={() => void attempt("apple", signInWithApple)}
           />
         )}
         <GoogleButton
-          loading={busy === 'google'}
-          disabled={busy !== null && busy !== 'google'}
-          onPress={() => void attempt('google', signInWithGoogle)}
+          loading={busy === "google"}
+          disabled={busy !== null && busy !== "google"}
+          onPress={() => void attempt("google", signInWithGoogle)}
         />
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, marginVertical: theme.space.xs }}>
-          <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.line }} />
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('account.signIn.orEmail')}</Text>
-          <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.line }} />
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: theme.space.sm,
+            marginVertical: theme.space.xs,
+          }}
+        >
+          <View
+            style={{
+              flex: 1,
+              height: StyleSheet.hairlineWidth,
+              backgroundColor: theme.color.line,
+            }}
+          />
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {t("account.signIn.orEmail")}
+          </Text>
+          <View
+            style={{
+              flex: 1,
+              height: StyleSheet.hairlineWidth,
+              backgroundColor: theme.color.line,
+            }}
+          />
         </View>
 
         <TextInput
           value={email}
           onChangeText={setEmail}
-          accessibilityLabel={t('account.signIn.email')}
-          placeholder={t('account.signIn.email')}
+          accessibilityLabel={t("account.signIn.email")}
+          placeholder={t("account.signIn.email")}
           placeholderTextColor={theme.color.inkTertiary}
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="email"
           keyboardType="email-address"
-          textContentType={mode === 'sign-up' ? 'username' : 'emailAddress'}
+          textContentType={mode === "sign-up" ? "username" : "emailAddress"}
           returnKeyType="next"
           onSubmitEditing={() => passwordField.current?.focus()}
           maxLength={254}
@@ -178,18 +248,20 @@ export default function SignInScreen() {
           ref={passwordField}
           value={password}
           onChangeText={setPassword}
-          accessibilityLabel={t('account.signIn.password')}
+          accessibilityLabel={t("account.signIn.password")}
           placeholder={
-            mode === 'sign-up'
-              ? t('account.signIn.newPassword', { min: PASSWORD_MIN_LENGTH })
-              : t('account.signIn.password')
+            mode === "sign-up"
+              ? t("account.signIn.newPassword", { min: PASSWORD_MIN_LENGTH })
+              : t("account.signIn.password")
           }
           placeholderTextColor={theme.color.inkTertiary}
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
-          autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
-          textContentType={mode === 'sign-up' ? 'newPassword' : 'password'}
+          autoComplete={
+            mode === "sign-up" ? "new-password" : "current-password"
+          }
+          textContentType={mode === "sign-up" ? "newPassword" : "password"}
           returnKeyType="go"
           onSubmitEditing={submit}
           maxLength={PASSWORD_MAX_LENGTH}
@@ -197,30 +269,47 @@ export default function SignInScreen() {
         />
 
         {trouble !== null && (
-          <Text accessibilityLiveRegion="polite" style={[theme.text.caption, { color: theme.color.danger }]}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[theme.text.caption, { color: theme.color.danger }]}
+          >
             {trouble}
           </Text>
         )}
 
         <Button
-          label={mode === 'sign-up' ? t('account.signIn.submit.signUp') : t('account.signIn.submit.signIn')}
-          loading={busy === 'email'}
-          disabled={busy !== null && busy !== 'email'}
+          label={
+            mode === "sign-up"
+              ? t("account.signIn.submit.signUp")
+              : t("account.signIn.submit.signIn")
+          }
+          loading={busy === "email"}
+          disabled={busy !== null && busy !== "email"}
           haptic
           onPress={submit}
         />
         <Button
-          label={mode === 'sign-up' ? t('account.signIn.switchMode.signUp') : t('account.signIn.switchMode.signIn')}
+          label={
+            mode === "sign-up"
+              ? t("account.signIn.switchMode.signUp")
+              : t("account.signIn.switchMode.signIn")
+          }
           variant="ghost"
           disabled={busy !== null}
           onPress={() => {
-            setMode(mode === 'sign-up' ? 'sign-in' : 'sign-up');
+            setMode(mode === "sign-up" ? "sign-in" : "sign-up");
             setTrouble(null);
           }}
         />
 
         <View style={{ flex: 1 }} />
-        <Button label={t('common.back')} variant="ghost" size="compact" disabled={busy !== null} onPress={() => router.replace('/welcome')} />
+        <Button
+          label={t("common.back")}
+          variant="ghost"
+          size="compact"
+          disabled={busy !== null}
+          onPress={() => router.replace("/welcome")}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -22,12 +22,8 @@
         "CFBundleDevelopmentRegion": "en"
       },
       "entitlements": {
-        "com.apple.developer.applesignin": [
-          "Default"
-        ],
-        "com.apple.security.application-groups": [
-          "group.app.gloups.health"
-        ]
+        "com.apple.developer.applesignin": ["Default"],
+        "com.apple.security.application-groups": ["group.app.gloups.health"]
       }
     },
     "android": {
@@ -98,14 +94,8 @@
         "expo-localization",
         {
           "supportedLocales": {
-            "ios": [
-              "en",
-              "fr"
-            ],
-            "android": [
-              "en",
-              "fr"
-            ]
+            "ios": ["en", "fr"],
+            "android": ["en", "fr"]
           }
         }
       ],

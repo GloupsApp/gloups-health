@@ -1,8 +1,15 @@
-import type { ReactNode } from 'react';
-import { Modal, Pressable, Text, View, type DimensionValue } from 'react-native';
-import { initialWindowMetrics } from 'react-native-safe-area-context';
-import { OkButton } from '@/components/OkButton';
-import { useTheme } from '@/theme/useTheme';
+import type { ReactNode } from "react";
+import {
+  Modal,
+  Pressable,
+  Text,
+  View,
+  type DimensionValue,
+} from "react-native";
+import { initialWindowMetrics } from "react-native-safe-area-context";
+
+import { OkButton } from "@/components/OkButton";
+import { useTheme } from "@/theme/useTheme";
 
 /** The window's own inset: inside a tab, the screen's bottom inset also counts the tab bar the sheet covers. */
 const HOME_INDICATOR = initialWindowMetrics?.insets.bottom ?? 0;
@@ -19,7 +26,7 @@ export function BottomSheet({
   onDismiss,
   title,
   background,
-  maxHeight = '90%',
+  maxHeight = "90%",
   gap = 12,
   children,
 }: {
@@ -37,7 +44,13 @@ export function BottomSheet({
   const theme = useTheme();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      onDismiss={onDismiss}
+    >
       <Pressable
         onPress={onClose}
         accessible={false}
@@ -53,24 +66,52 @@ export function BottomSheet({
           marginBottom: 8,
           backgroundColor: background ?? theme.color.card,
           borderRadius: theme.radius.sheet,
-          borderCurve: 'continuous',
+          borderCurve: "continuous",
           paddingHorizontal: theme.space.xl,
           paddingTop: theme.space.sm,
-          paddingBottom: Math.max(HOME_INDICATOR - 8 - theme.space.md, 0) + theme.space.md,
+          paddingBottom:
+            Math.max(HOME_INDICATOR - 8 - theme.space.md, 0) + theme.space.md,
           gap,
-          shadowColor: '#000000',
+          shadowColor: "#000000",
           shadowOpacity: 0.18,
           shadowRadius: 24,
           shadowOffset: { width: 0, height: 8 },
         }}
       >
-        <View style={{ position: 'absolute', left: 0, right: 0, top: 5, alignItems: 'center' }}>
-          <View style={{ width: 36, height: 5, borderRadius: theme.radius.pill, backgroundColor: theme.color.inkTertiary, opacity: 0.35 }} />
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: 5,
+            alignItems: "center",
+          }}
+        >
+          <View
+            style={{
+              width: 36,
+              height: 5,
+              borderRadius: theme.radius.pill,
+              backgroundColor: theme.color.inkTertiary,
+              opacity: 0.35,
+            }}
+          />
         </View>
-        <View style={{ minHeight: 44, marginTop: theme.space.sm, flexDirection: 'row', alignItems: 'center', gap: theme.space.md }}>
+        <View
+          style={{
+            minHeight: 44,
+            marginTop: theme.space.sm,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: theme.space.md,
+          }}
+        >
           <View style={{ flex: 1 }}>
-            {typeof title === 'string' ? (
-              <Text accessibilityRole="header" style={[theme.text.heading, { color: theme.color.ink }]}>
+            {typeof title === "string" ? (
+              <Text
+                accessibilityRole="header"
+                style={[theme.text.heading, { color: theme.color.ink }]}
+              >
                 {title}
               </Text>
             ) : (

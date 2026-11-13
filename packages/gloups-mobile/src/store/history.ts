@@ -1,10 +1,12 @@
-import { create } from 'zustand';
-import { mealSchema, type Meal, parse } from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
-import { t as translate } from '@/i18n';
-import { todayKey } from './day';
+import { mealSchema, type Meal, parse } from "@gloups/contracts";
+import { create } from "zustand";
 
-type Status = 'idle' | 'loading' | 'ready' | 'error' | 'offline';
+import { apiFetch } from "@/api/client";
+import { t as translate } from "@/i18n";
+
+import { todayKey } from "./day";
+
+type Status = "idle" | "loading" | "ready" | "error" | "offline";
 
 interface HistoryStore {
   status: Status;
@@ -28,14 +30,17 @@ interface Page {
 }
 
 function failure(error: unknown): Status {
-  return error instanceof Error && error.message === 'network_error' ? 'offline' : 'error';
+  return error instanceof Error && error.message === "network_error"
+    ? "offline"
+    : "error";
 }
 
 const PAGE = 30;
 
 function pagePath(query: string, before: string | null): string {
-  const search = query.trim().length >= 2 ? `&q=${encodeURIComponent(query.trim())}` : '';
-  const from = before === null ? '' : `&before=${encodeURIComponent(before)}`;
+  const search =
+    query.trim().length >= 2 ? `&q=${encodeURIComponent(query.trim())}` : "";
+  const from = before === null ? "" : `&before=${encodeURIComponent(before)}`;
   return `/days?limit=${PAGE}${from}${search}`;
 }
 
@@ -46,17 +51,23 @@ function mealList() {
     let latest = 0;
 
     return {
-      status: 'idle',
+      status: "idle",
       meals: [],
       objectives: {},
-      query: '',
+      query: "",
       nextBefore: null,
       loadingMore: false,
 
-      load: async (query = '') => {
+      load: async (query = "") => {
         const mine = ++latest;
         if (query !== get().query || get().meals.length === 0) {
-          set({ status: 'loading', meals: [], nextBefore: null, query, loadingMore: false });
+          set({
+            status: "loading",
+            meals: [],
+            nextBefore: null,
+            query,
+            loadingMore: false,
+          });
         } else {
           set({ loadingMore: false });
         }
@@ -67,14 +78,19 @@ function mealList() {
           const state = get();
           // The same page keeps the same objects: a refresh must not redraw every row of the journal.
           if (
-            state.status === 'ready' &&
+            state.status === "ready" &&
             state.nextBefore === page.nextBefore &&
             JSON.stringify(state.meals) === JSON.stringify(meals) &&
             JSON.stringify(state.objectives) === JSON.stringify(page.objectives)
           ) {
             return;
           }
-          set({ status: 'ready', meals, objectives: page.objectives, nextBefore: page.nextBefore });
+          set({
+            status: "ready",
+            meals,
+            objectives: page.objectives,
+            nextBefore: page.nextBefore,
+          });
         } catch (error) {
           if (mine === latest) set({ status: failure(error) });
         }
@@ -109,7 +125,9 @@ function mealList() {
         set({
           meals: meals
             .map((one) => (one.id === meal.id ? meal : one))
-            .sort((left, right) => right.eatenAt.getTime() - left.eatenAt.getTime()),
+            .sort(
+              (left, right) => right.eatenAt.getTime() - left.eatenAt.getTime()
+            ),
         });
       },
     };
@@ -129,15 +147,37 @@ export interface DayGroup {
   meals: Meal[];
 }
 
-const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+const WEEKDAYS = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+] as const;
 const MONTHS = [
-  'january', 'february', 'march', 'april', 'may', 'june',
-  'july', 'august', 'september', 'october', 'november', 'december',
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
 ] as const;
 
 /** Grouped by day so the history reads as a journal rather than a flat list. */
 /** `t` is passed by screens so a change of language regroups with the new words. */
-export function groupByDay(meals: Meal[], now: Date = new Date(), t: typeof translate = translate): DayGroup[] {
+export function groupByDay(
+  meals: Meal[],
+  now: Date = new Date(),
+  t: typeof translate = translate
+): DayGroup[] {
   const groups = new Map<string, Meal[]>();
 
   for (const meal of meals) {
@@ -156,11 +196,12 @@ export function groupByDay(meals: Meal[], now: Date = new Date(), t: typeof tran
 }
 
 function labelFor(date: string, now: Date, t: typeof translate): string {
-  if (date === todayKey(now)) return t('logging.history.today');
-  if (date === todayKey(new Date(now.getTime() - 86_400_000))) return t('logging.history.yesterday');
+  if (date === todayKey(now)) return t("logging.history.today");
+  if (date === todayKey(new Date(now.getTime() - 86_400_000)))
+    return t("logging.history.yesterday");
 
   const parsed = new Date(`${date}T12:00:00`);
-  return t('logging.history.day', {
+  return t("logging.history.day", {
     weekday: t(`logging.history.weekdays.${WEEKDAYS[parsed.getDay()]}`),
     day: parsed.getDate(),
     month: t(`logging.history.months.${MONTHS[parsed.getMonth()]}`),

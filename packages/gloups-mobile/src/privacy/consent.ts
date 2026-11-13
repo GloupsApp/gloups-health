@@ -1,7 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { apiFetch } from '@/api/client';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const CONSENT_KEY = 'gloups.consent.health';
+import { apiFetch } from "@/api/client";
+
+const CONSENT_KEY = "gloups.consent.health";
 /** Raise this when what the person agrees to changes, so everyone is asked again. */
 export const CONSENT_VERSION = 2;
 
@@ -17,6 +18,9 @@ export async function rememberHealthConsent(): Promise<void> {
 
 /** The server holds the record. Erasing everything removes it with the account. */
 export async function recordHealthConsent(): Promise<void> {
-  await apiFetch('/me/health-consent', { method: 'PUT', body: JSON.stringify({ version: CONSENT_VERSION }) });
+  await apiFetch("/me/health-consent", {
+    method: "PUT",
+    body: JSON.stringify({ version: CONSENT_VERSION }),
+  });
   await rememberHealthConsent();
 }

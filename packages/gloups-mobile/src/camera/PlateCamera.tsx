@@ -1,7 +1,12 @@
-import { forwardRef, memo, useImperativeHandle, useRef } from 'react';
-import { Platform, type StyleProp, type ViewStyle } from 'react-native';
-import { CameraView } from 'expo-camera';
-import { DepthCameraView, type DepthCameraRef, type DepthShot } from '../../modules/depth-camera';
+import { CameraView } from "expo-camera";
+import { forwardRef, memo, useImperativeHandle, useRef } from "react";
+import { Platform, type StyleProp, type ViewStyle } from "react-native";
+
+import {
+  DepthCameraView,
+  type DepthCameraRef,
+  type DepthShot,
+} from "../../modules/depth-camera";
 
 export type { DepthShot };
 
@@ -15,46 +20,53 @@ export interface PlateCameraRef {
  * shot simply carries no measurement. Memoised: the native view must not be
  * redrawn by the screen around it, so callers pass stable props.
  */
-export const PlateCamera = memo(forwardRef<
-  PlateCameraRef,
-  {
-    style: StyleProp<ViewStyle>;
-    onBarcode: (data: string) => void;
-    onDistance?: (distanceCm: number) => void;
-  }
->(function PlateCamera({ style, onBarcode, onDistance }, ref) {
-  const native = useRef<DepthCameraRef>(null);
-  const plain = useRef<CameraView>(null);
+export const PlateCamera = memo(
+  forwardRef<
+    PlateCameraRef,
+    {
+      style: StyleProp<ViewStyle>;
+      onBarcode: (data: string) => void;
+      onDistance?: (distanceCm: number) => void;
+    }
+  >(function PlateCamera({ style, onBarcode, onDistance }, ref) {
+    const native = useRef<DepthCameraRef>(null);
+    const plain = useRef<CameraView>(null);
 
-  useImperativeHandle(ref, () => ({
-    takePicture: async () => {
-      if (Platform.OS === 'ios') {
-        if (native.current === null) return null;
-        return native.current.takePicture();
-      }
-      const shot = await plain.current?.takePictureAsync({ quality: 1, skipProcessing: true });
-      return shot ? { uri: shot.uri, depth: null } : null;
-    },
-  }));
+    useImperativeHandle(ref, () => ({
+      takePicture: async () => {
+        if (Platform.OS === "ios") {
+          if (native.current === null) return null;
+          return native.current.takePicture();
+        }
+        const shot = await plain.current?.takePictureAsync({
+          quality: 1,
+          skipProcessing: true,
+        });
+        return shot ? { uri: shot.uri, depth: null } : null;
+      },
+    }));
 
-  if (Platform.OS === 'ios') {
+    if (Platform.OS === "ios") {
+      return (
+        <DepthCameraView
+          ref={native}
+          style={style}
+          onBarcode={({ nativeEvent }) => onBarcode(nativeEvent.data)}
+          onDistance={({ nativeEvent }) => onDistance?.(nativeEvent.distanceCm)}
+        />
+      );
+    }
+
     return (
-      <DepthCameraView
-        ref={native}
+      <CameraView
+        ref={plain}
         style={style}
-        onBarcode={({ nativeEvent }) => onBarcode(nativeEvent.data)}
-        onDistance={({ nativeEvent }) => onDistance?.(nativeEvent.distanceCm)}
+        facing="back"
+        barcodeScannerSettings={{
+          barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"],
+        }}
+        onBarcodeScanned={({ data }) => onBarcode(data)}
       />
     );
-  }
-
-  return (
-    <CameraView
-      ref={plain}
-      style={style}
-      facing="back"
-      barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
-      onBarcodeScanned={({ data }) => onBarcode(data)}
-    />
-  );
-}));
+  })
+);

@@ -1,11 +1,3 @@
-import { Tap } from '@/components/Tap';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { useNow } from '@/lib/now';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import { useTheme } from '@/theme/useTheme';
 import {
   ADULT_AGE,
   KCAL_PER_KG,
@@ -13,18 +5,27 @@ import {
   computeDailyBudget,
   lowestHealthyKg,
   safeRateKgPerWeek,
-} from '@gloups/contracts';
-import { useMeStore, type ProfileDraft } from '@/store/me';
-import { useDayStore, todayKey } from '@/store/day';
-import { formatKcal } from '@/lib/format';
-import { formatNumber } from '@/i18n/format';
-import { getHealthBridge } from '@/health/bridge';
-import { healthStoreOffered } from '@/health/offered';
-import { connectHealth, healthConnected } from '@/health/sync';
-import { Button } from '@/components/Button';
-import { Eyebrow } from '@/components/Eyebrow';
-import { Icon, type IconName } from '@/components/Icon';
-import { NumberField } from '@/components/NumberField';
+} from "@gloups/contracts";
+import { router } from "expo-router";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Button } from "@/components/Button";
+import { Eyebrow } from "@/components/Eyebrow";
+import { Icon, type IconName } from "@/components/Icon";
+import { NumberField } from "@/components/NumberField";
+import { Tap } from "@/components/Tap";
+import { getHealthBridge } from "@/health/bridge";
+import { healthStoreOffered } from "@/health/offered";
+import { connectHealth, healthConnected } from "@/health/sync";
+import { formatNumber } from "@/i18n/format";
+import { formatKcal } from "@/lib/format";
+import { useNow } from "@/lib/now";
+import { useDayStore, todayKey } from "@/store/day";
+import { useMeStore, type ProfileDraft } from "@/store/me";
+import { useTheme } from "@/theme/useTheme";
 
 type Draft = ProfileDraft;
 
@@ -32,10 +33,10 @@ const STEPS = 3;
 
 const RATES = [0.25, 0.5, 0.75] as const;
 
-const GOALS: { value: Draft['goal']; rate: number; icon: IconName }[] = [
-  { value: 'lose', rate: 0.5, icon: 'trendDown' },
-  { value: 'maintain', rate: 0, icon: 'equal' },
-  { value: 'gain', rate: 0.25, icon: 'trendUp' },
+const GOALS: { value: Draft["goal"]; rate: number; icon: IconName }[] = [
+  { value: "lose", rate: 0.5, icon: "trendDown" },
+  { value: "maintain", rate: 0, icon: "equal" },
+  { value: "gain", rate: 0.25, icon: "trendUp" },
 ];
 
 export default function OnboardingScreen() {
@@ -46,13 +47,13 @@ export default function OnboardingScreen() {
   const [step, setStep] = useState(0);
   const thisYear = useNow().getFullYear();
   const [draft, setDraft] = useState<Draft>({
-    sex: 'male',
+    sex: "male",
     birthYear: thisYear - 30,
     heightCm: 175,
     weightKg: 75,
     // Stands in only until Health has a week of watch: a quiet guess costs nobody a meal.
-    activityLevel: 'light',
-    goal: 'lose',
+    activityLevel: "light",
+    goal: "lose",
     rateKgPerWeek: 0.5,
     targetWeightKg: 70,
     expecting: false,
@@ -62,10 +63,12 @@ export default function OnboardingScreen() {
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   // The Health sheet only ever opens from the card's own button, never over a question.
-  const [health, setHealth] = useState<'hidden' | 'offer' | 'asking'>('hidden');
+  const [health, setHealth] = useState<"hidden" | "offer" | "asking">("hidden");
 
   const readBody = useCallback(async () => {
-    const known = await getHealthBridge()?.readBody().catch(() => null);
+    const known = await getHealthBridge()
+      ?.readBody()
+      .catch(() => null);
     if (known === null || known === undefined) return;
     setDraft((current) => ({
       ...current,
@@ -84,14 +87,14 @@ export default function OnboardingScreen() {
     void (async () => {
       if (!(await bridge.isAvailable())) return;
       if (await healthConnected()) await readBody();
-      else setHealth('offer');
+      else setHealth("offer");
     })();
   }, [readBody]);
 
   const connect = async () => {
-    setHealth('asking');
+    setHealth("asking");
     const granted = await connectHealth(getHealthBridge());
-    setHealth('hidden');
+    setHealth("hidden");
     if (granted) await readBody();
   };
 
@@ -108,7 +111,7 @@ export default function OnboardingScreen() {
     setBudget(result);
     void useDayStore.getState().load(todayKey());
     // Let the figure land before leaving: it is the answer to three questions.
-    setTimeout(() => router.replace('/(tabs)'), 900);
+    setTimeout(() => router.replace("/(tabs)"), 900);
   };
 
   const body = {
@@ -127,22 +130,35 @@ export default function OnboardingScreen() {
   const deficit = (draft.rateKgPerWeek * KCAL_PER_KG) / 7;
   // Nobody should leave onboarding on a pace their body cannot hold.
   const tenable = safeRateKgPerWeek(preview.maintenanceKcal);
-  const tooFast = draft.goal === 'lose' && deficit > preview.maintenanceKcal * 0.25;
+  const tooFast =
+    draft.goal === "lose" && deficit > preview.maintenanceKcal * 0.25;
   const floor = lowestHealthyKg(draft.heightCm);
 
   // The same bounds as the server, so "Terminer" never sends what it refuses.
   const youngest = thisYear - ADULT_AGE;
   const yearHint =
     draft.birthYear < 1920
-      ? t('account.onboarding.hints.year')
+      ? t("account.onboarding.hints.year")
       : draft.birthYear > youngest
-        ? t('account.onboarding.hints.adultsOnly', { age: ADULT_AGE })
+        ? t("account.onboarding.hints.adultsOnly", { age: ADULT_AGE })
         : null;
-  const heightHint = draft.heightCm < 100 || draft.heightCm > 250 ? t('account.onboarding.hints.height') : null;
-  const weightHint = draft.weightKg < 30 || draft.weightKg > 400 ? t('account.onboarding.hints.weight') : null;
+  const heightHint =
+    draft.heightCm < 100 || draft.heightCm > 250
+      ? t("account.onboarding.hints.height")
+      : null;
+  const weightHint =
+    draft.weightKg < 30 || draft.weightKg > 400
+      ? t("account.onboarding.hints.weight")
+      : null;
   const targetHint =
-    draft.targetWeightKg !== null && (draft.targetWeightKg < 30 || draft.targetWeightKg > 400) ? t('account.onboarding.hints.weight') : null;
-  const underFloor = draft.goal === 'lose' && !draft.expecting && (draft.weightKg < floor || (draft.targetWeightKg ?? floor) < floor);
+    draft.targetWeightKg !== null &&
+    (draft.targetWeightKg < 30 || draft.targetWeightKg > 400)
+      ? t("account.onboarding.hints.weight")
+      : null;
+  const underFloor =
+    draft.goal === "lose" &&
+    !draft.expecting &&
+    (draft.weightKg < floor || (draft.targetWeightKg ?? floor) < floor);
 
   const ready = [
     yearHint === null,
@@ -151,27 +167,58 @@ export default function OnboardingScreen() {
       heightHint === null &&
       weightHint === null &&
       targetHint === null &&
-      !(draft.goal === 'lose' && draft.expecting) &&
+      !(draft.goal === "lose" && draft.expecting) &&
       !underFloor,
   ][step];
 
   const next = () => (step === STEPS - 1 ? void finish() : setStep(step + 1));
   const last = step === STEPS - 1;
-  const warning = [theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.accentText }];
+  const warning = [
+    theme.text.caption,
+    { paddingHorizontal: theme.space.lg, color: theme.color.accentText },
+  ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background, paddingTop: insets.top + theme.space.xs }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: theme.space.sm }}>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: theme.color.background,
+        paddingTop: insets.top + theme.space.xs,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          paddingHorizontal: theme.space.sm,
+        }}
+      >
         {/* Nothing sits behind step 0: consent replaced this screen. */}
         <Tap
-          onPress={() => (step === 0 ? router.replace('/welcome') : setStep(step - 1))}
-          accessibilityLabel={t('common.back')}
-          style={{ minWidth: 90, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 }}
+          onPress={() =>
+            step === 0 ? router.replace("/welcome") : setStep(step - 1)
+          }
+          accessibilityLabel={t("common.back")}
+          style={{
+            minWidth: 90,
+            minHeight: 44,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 2,
+          }}
         >
-          <Icon name="back" size={20} weight="bold" color={theme.color.accentText} />
-          <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.back')}</Text>
+          <Icon
+            name="back"
+            size={20}
+            weight="bold"
+            color={theme.color.accentText}
+          />
+          <Text style={[theme.text.body, { color: theme.color.accentText }]}>
+            {t("common.back")}
+          </Text>
         </Tap>
-        <View style={{ width: 84, flexDirection: 'row', gap: 4 }}>
+        <View style={{ width: 84, flexDirection: "row", gap: 4 }}>
           {Array.from({ length: STEPS }, (_, index) => (
             <View
               key={index}
@@ -179,16 +226,28 @@ export default function OnboardingScreen() {
                 flex: 1,
                 height: 4,
                 borderRadius: theme.radius.pill,
-                backgroundColor: index <= step ? theme.color.accent : theme.color.track,
+                backgroundColor:
+                  index <= step ? theme.color.accent : theme.color.track,
               }}
             />
           ))}
         </View>
         <Text
-          accessibilityLabel={t('account.onboarding.stepLabel', { step: step + 1, total: STEPS })}
-          style={[theme.text.caption, { minWidth: 90, paddingRight: theme.space.sm, textAlign: 'right', color: theme.color.inkSecondary }]}
+          accessibilityLabel={t("account.onboarding.stepLabel", {
+            step: step + 1,
+            total: STEPS,
+          })}
+          style={[
+            theme.text.caption,
+            {
+              minWidth: 90,
+              paddingRight: theme.space.sm,
+              textAlign: "right",
+              color: theme.color.inkSecondary,
+            },
+          ]}
         >
-          {t('account.onboarding.stepCount', { step: step + 1, total: STEPS })}
+          {t("account.onboarding.stepCount", { step: step + 1, total: STEPS })}
         </Text>
       </View>
 
@@ -196,31 +255,57 @@ export default function OnboardingScreen() {
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.md, paddingBottom: theme.space.xl, gap: theme.space.xl }}
+        contentContainerStyle={{
+          paddingHorizontal: theme.space.screen,
+          paddingTop: theme.space.md,
+          paddingBottom: theme.space.xl,
+          gap: theme.space.xl,
+        }}
       >
         {step === 0 && (
-          <Question title={t('account.onboarding.who.title')} hint={t('account.onboarding.who.hint')}>
+          <Question
+            title={t("account.onboarding.who.title")}
+            hint={t("account.onboarding.who.hint")}
+          >
             <Segmented
               options={[
-                { value: 'male', label: t('account.sex.male') },
-                { value: 'female', label: t('account.sex.female') },
+                { value: "male", label: t("account.sex.male") },
+                { value: "female", label: t("account.sex.female") },
               ]}
               value={draft.sex}
-              onChange={(sex) => setDraft((current) => ({ ...current, sex: sex as Draft['sex'], expecting: false }))}
+              onChange={(sex) =>
+                setDraft((current) => ({
+                  ...current,
+                  sex: sex as Draft["sex"],
+                  expecting: false,
+                }))
+              }
             />
-            {draft.sex === 'female' && (
+            {draft.sex === "female" && (
               <Segmented
                 options={[
-                  { value: 'no', label: t('account.onboarding.who.notExpecting') },
-                  { value: 'yes', label: t('account.onboarding.who.expecting') },
+                  {
+                    value: "no",
+                    label: t("account.onboarding.who.notExpecting"),
+                  },
+                  {
+                    value: "yes",
+                    label: t("account.onboarding.who.expecting"),
+                  },
                 ]}
-                value={draft.expecting ? 'yes' : 'no'}
+                value={draft.expecting ? "yes" : "no"}
                 onChange={(value) =>
                   setDraft((current) =>
                     // A deficit is not on the table: the goal steps back to maintaining.
-                    value === 'yes' && current.goal === 'lose'
-                      ? { ...current, expecting: true, goal: 'maintain', rateKgPerWeek: 0, targetWeightKg: null }
-                      : { ...current, expecting: value === 'yes' },
+                    value === "yes" && current.goal === "lose"
+                      ? {
+                          ...current,
+                          expecting: true,
+                          goal: "maintain",
+                          rateKgPerWeek: 0,
+                          targetWeightKg: null,
+                        }
+                      : { ...current, expecting: value === "yes" }
                   )
                 }
               />
@@ -228,52 +313,103 @@ export default function OnboardingScreen() {
             <Group hints={[yearHint]}>
               <Measure
                 first
-                label={t('account.onboarding.who.birthYear')}
+                label={t("account.onboarding.who.birthYear")}
                 value={draft.birthYear}
-                onChange={(birthYear) => setDraft((current) => ({ ...current, birthYear: Math.round(birthYear) }))}
+                onChange={(birthYear) =>
+                  setDraft((current) => ({
+                    ...current,
+                    birthYear: Math.round(birthYear),
+                  }))
+                }
                 wrong={yearHint !== null}
               />
             </Group>
           </Question>
         )}
 
-        {step === 0 && health !== 'hidden' && (
-          <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg, gap: theme.space.md }}>
-            <View style={{ flexDirection: 'row', gap: theme.space.md }}>
-              <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' }}>
+        {step === 0 && health !== "hidden" && (
+          <View
+            style={{
+              backgroundColor: theme.color.card,
+              borderRadius: theme.radius.card,
+              padding: theme.space.lg,
+              gap: theme.space.md,
+            }}
+          >
+            <View style={{ flexDirection: "row", gap: theme.space.md }}>
+              <View
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 8,
+                  backgroundColor: theme.color.surface,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
                 <Icon name="heart" fill={theme.color.danger} size={17} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
-                  {t('account.onboarding.healthCard.title', { store: t('account.healthStore.ios') })}
+                <Text
+                  style={[theme.text.bodyStrong, { color: theme.color.ink }]}
+                >
+                  {t("account.onboarding.healthCard.title", {
+                    store: t("account.healthStore.ios"),
+                  })}
                 </Text>
-                <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                  {t('account.onboarding.healthCard.body')}
+                <Text
+                  style={[
+                    theme.text.caption,
+                    { color: theme.color.inkSecondary },
+                  ]}
+                >
+                  {t("account.onboarding.healthCard.body")}
                 </Text>
               </View>
             </View>
-            <View style={{ flexDirection: 'row', gap: theme.space.sm }}>
-              <Button label={t('account.onboarding.healthCard.connect')} size="compact" loading={health === 'asking'} onPress={() => void connect()} />
-              <Button label={t('common.later')} size="compact" variant="ghost" disabled={health === 'asking'} onPress={() => setHealth('hidden')} />
+            <View style={{ flexDirection: "row", gap: theme.space.sm }}>
+              <Button
+                label={t("account.onboarding.healthCard.connect")}
+                size="compact"
+                loading={health === "asking"}
+                onPress={() => void connect()}
+              />
+              <Button
+                label={t("common.later")}
+                size="compact"
+                variant="ghost"
+                disabled={health === "asking"}
+                onPress={() => setHealth("hidden")}
+              />
             </View>
           </View>
         )}
 
         {step === 1 && (
-          <Question title={t('account.onboarding.body.title')} hint={t('account.onboarding.body.hint')}>
+          <Question
+            title={t("account.onboarding.body.title")}
+            hint={t("account.onboarding.body.hint")}
+          >
             <Group hints={[heightHint, weightHint]}>
               <Measure
                 first
-                label={t('account.measure.height')}
+                label={t("account.measure.height")}
                 value={draft.heightCm}
-                onChange={(heightCm) => setDraft((current) => ({ ...current, heightCm: Math.round(heightCm) }))}
+                onChange={(heightCm) =>
+                  setDraft((current) => ({
+                    ...current,
+                    heightCm: Math.round(heightCm),
+                  }))
+                }
                 suffix="cm"
                 wrong={heightHint !== null}
               />
               <Measure
-                label={t('account.measure.weight')}
+                label={t("account.measure.weight")}
                 value={draft.weightKg}
-                onChange={(weightKg) => setDraft((current) => ({ ...current, weightKg }))}
+                onChange={(weightKg) =>
+                  setDraft((current) => ({ ...current, weightKg }))
+                }
                 suffix="kg"
                 wrong={weightHint !== null}
               />
@@ -282,8 +418,18 @@ export default function OnboardingScreen() {
         )}
 
         {step === 2 && (
-          <Question title={t('account.onboarding.goal.title')} hint={t('account.onboarding.goal.hint')}>
-            <View accessibilityRole="radiogroup" style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>
+          <Question
+            title={t("account.onboarding.goal.title")}
+            hint={t("account.onboarding.goal.hint")}
+          >
+            <View
+              accessibilityRole="radiogroup"
+              style={{
+                backgroundColor: theme.color.card,
+                borderRadius: theme.radius.card,
+                overflow: "hidden",
+              }}
+            >
               {GOALS.map((option, index) => {
                 const selected = draft.goal === option.value;
                 return (
@@ -293,16 +439,41 @@ export default function OnboardingScreen() {
                       setDraft((current) => ({
                         ...current,
                         goal: option.value,
-                        rateKgPerWeek: option.value === 'lose' ? Math.min(option.rate, tenable) : option.rate,
-                        targetWeightKg: suggestTarget(current.weightKg, current.heightCm, option.value),
+                        rateKgPerWeek:
+                          option.value === "lose"
+                            ? Math.min(option.rate, tenable)
+                            : option.rate,
+                        targetWeightKg: suggestTarget(
+                          current.weightKg,
+                          current.heightCm,
+                          option.value
+                        ),
                       }))
                     }
                     accessibilityRole="radio"
                     accessibilityState={{ selected, checked: selected }}
-                    style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: theme.space.lg }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      paddingLeft: theme.space.lg,
+                    }}
                   >
-                    <View style={{ width: 30, height: 30, borderRadius: 7, backgroundColor: theme.color.accent, alignItems: 'center', justifyContent: 'center' }}>
-                      <Icon name={option.icon} size={17} weight="semibold" color={theme.color.onPrimary} />
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 7,
+                        backgroundColor: theme.color.accent,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Icon
+                        name={option.icon}
+                        size={17}
+                        weight="semibold"
+                        color={theme.color.onPrimary}
+                      />
                     </View>
                     <View
                       style={{
@@ -311,20 +482,40 @@ export default function OnboardingScreen() {
                         marginLeft: theme.space.md,
                         paddingRight: theme.space.lg,
                         paddingVertical: 10,
-                        flexDirection: 'row',
-                        alignItems: 'center',
+                        flexDirection: "row",
+                        alignItems: "center",
                         gap: theme.space.md,
-                        borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                        borderTopWidth:
+                          index === 0 ? 0 : StyleSheet.hairlineWidth,
                         borderTopColor: theme.color.line,
                       }}
                     >
                       <View style={{ flex: 1, gap: 1 }}>
-                        <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t(`account.onboarding.goals.${option.value}.label`)}</Text>
-                        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+                        <Text
+                          style={[
+                            theme.text.bodyStrong,
+                            { color: theme.color.ink },
+                          ]}
+                        >
+                          {t(`account.onboarding.goals.${option.value}.label`)}
+                        </Text>
+                        <Text
+                          style={[
+                            theme.text.caption,
+                            { color: theme.color.inkSecondary },
+                          ]}
+                        >
                           {t(`account.onboarding.goals.${option.value}.detail`)}
                         </Text>
                       </View>
-                      {selected && <Icon name="check" size={18} weight="bold" color={theme.color.accent} />}
+                      {selected && (
+                        <Icon
+                          name="check"
+                          size={18}
+                          weight="bold"
+                          color={theme.color.accent}
+                        />
+                      )}
                     </View>
                   </Tap>
                 );
@@ -332,44 +523,101 @@ export default function OnboardingScreen() {
             </View>
             {draft.expecting && (
               <Text style={warning}>
-                {t('account.onboarding.goal.expecting')}
+                {t("account.onboarding.goal.expecting")}
               </Text>
             )}
 
             {draft.targetWeightKg !== null && (
               <>
                 <View style={{ gap: 6 }}>
-                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('account.targetWeight')}</Eyebrow>
+                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>
+                    {t("account.targetWeight")}
+                  </Eyebrow>
                   <Group hints={[targetHint]}>
-                    <View style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: theme.space.xs, paddingLeft: theme.space.lg, paddingRight: theme.space.sm }}>
+                    <View
+                      style={{
+                        minHeight: 52,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: theme.space.xs,
+                        paddingLeft: theme.space.lg,
+                        paddingRight: theme.space.sm,
+                      }}
+                    >
                       <NumberField
                         value={draft.targetWeightKg}
-                        onChange={(targetWeightKg) => setDraft((current) => ({ ...current, targetWeightKg }))}
-                        accessibilityLabel={t('account.onboarding.goal.targetWeightKilos')}
-                        style={[theme.text.body, { minHeight: 44, padding: 0, color: targetHint === null ? theme.color.ink : theme.color.danger }]}
+                        onChange={(targetWeightKg) =>
+                          setDraft((current) => ({
+                            ...current,
+                            targetWeightKg,
+                          }))
+                        }
+                        accessibilityLabel={t(
+                          "account.onboarding.goal.targetWeightKilos"
+                        )}
+                        style={[
+                          theme.text.body,
+                          {
+                            minHeight: 44,
+                            padding: 0,
+                            color:
+                              targetHint === null
+                                ? theme.color.ink
+                                : theme.color.danger,
+                          },
+                        ]}
                       />
-                      <Text style={[theme.text.body, { flex: 1, color: theme.color.inkSecondary }]}>kg</Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.color.surface, borderRadius: theme.radius.pill }}>
+                      <Text
+                        style={[
+                          theme.text.body,
+                          { flex: 1, color: theme.color.inkSecondary },
+                        ]}
+                      >
+                        kg
+                      </Text>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          backgroundColor: theme.color.surface,
+                          borderRadius: theme.radius.pill,
+                        }}
+                      >
                         {([-1, 1] as const).map((delta) => (
                           <Tap
                             key={delta}
                             onPress={() =>
                               setDraft((current) =>
-                                current.targetWeightKg === null ? current : { ...current, targetWeightKg: current.targetWeightKg + delta },
+                                current.targetWeightKg === null
+                                  ? current
+                                  : {
+                                      ...current,
+                                      targetWeightKg:
+                                        current.targetWeightKg + delta,
+                                    }
                               )
                             }
-                            accessibilityLabel={delta < 0 ? t('account.onboarding.goal.kiloLess') : t('account.onboarding.goal.kiloMore')}
+                            accessibilityLabel={
+                              delta < 0
+                                ? t("account.onboarding.goal.kiloLess")
+                                : t("account.onboarding.goal.kiloMore")
+                            }
                             style={{
                               width: 48,
                               height: 36,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              borderLeftWidth: delta > 0 ? StyleSheet.hairlineWidth : 0,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              borderLeftWidth:
+                                delta > 0 ? StyleSheet.hairlineWidth : 0,
                               borderLeftColor: theme.color.line,
                             }}
                             hitSlop={4}
                           >
-                            <Icon name={delta < 0 ? 'minus' : 'plus'} size={17} weight="bold" />
+                            <Icon
+                              name={delta < 0 ? "minus" : "plus"}
+                              size={17}
+                              weight="bold"
+                            />
                           </Tap>
                         ))}
                       </View>
@@ -377,18 +625,29 @@ export default function OnboardingScreen() {
                   </Group>
                 </View>
                 <View style={{ gap: 6 }}>
-                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('account.onboarding.goal.pace')}</Eyebrow>
+                  <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>
+                    {t("account.onboarding.goal.pace")}
+                  </Eyebrow>
                   <Segmented
                     options={RATES.map((rate) => ({
                       value: String(rate),
-                      label: t('account.onboarding.goal.rate', { rate: formatNumber(rate) }),
+                      label: t("account.onboarding.goal.rate", {
+                        rate: formatNumber(rate),
+                      }),
                     }))}
                     value={String(draft.rateKgPerWeek)}
-                    onChange={(rate) => setDraft((current) => ({ ...current, rateKgPerWeek: Number(rate) }))}
+                    onChange={(rate) =>
+                      setDraft((current) => ({
+                        ...current,
+                        rateKgPerWeek: Number(rate),
+                      }))
+                    }
                   />
                   {tooFast && (
                     <Text style={warning}>
-                      {t('account.onboarding.goal.tooFast', { rate: formatNumber(tenable) })}
+                      {t("account.onboarding.goal.tooFast", {
+                        rate: formatNumber(tenable),
+                      })}
                     </Text>
                   )}
                 </View>
@@ -396,34 +655,73 @@ export default function OnboardingScreen() {
             )}
             {underFloor && (
               <Text style={warning}>
-                {t('account.onboarding.goal.underFloor', { floor })}
+                {t("account.onboarding.goal.underFloor", { floor })}
               </Text>
             )}
           </Question>
         )}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, paddingBottom: insets.bottom + theme.space.sm, gap: theme.space.sm }}>
+      <View
+        style={{
+          paddingHorizontal: theme.space.screen,
+          paddingTop: theme.space.sm,
+          paddingBottom: insets.bottom + theme.space.sm,
+          gap: theme.space.sm,
+        }}
+      >
         {saveFailed && (
-          <Text accessibilityLiveRegion="polite" style={[theme.text.caption, { textAlign: 'center', paddingHorizontal: theme.space.lg, color: theme.color.danger }]}>
-            {t('account.onboarding.saveFailed')}
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[
+              theme.text.caption,
+              {
+                textAlign: "center",
+                paddingHorizontal: theme.space.lg,
+                color: theme.color.danger,
+              },
+            ]}
+          >
+            {t("account.onboarding.saveFailed")}
           </Text>
         )}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: theme.space.md,
+          }}
+        >
           {/* The figure the three questions were for, before committing to it. */}
           {last && (
             <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
-              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {budget === null ? t('account.onboarding.dailyGoalWouldBe') : t('account.dailyGoal')}
+              <Text
+                style={[
+                  theme.text.caption,
+                  { color: theme.color.inkSecondary },
+                ]}
+              >
+                {budget === null
+                  ? t("account.onboarding.dailyGoalWouldBe")
+                  : t("account.dailyGoal")}
               </Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { color: theme.color.ink }]}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+                style={[theme.text.figure, { color: theme.color.ink }]}
+              >
                 {formatKcal(budget ?? preview.baseKcal)}
-                <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>{'\u00a0cal'}</Text>
+                <Text
+                  style={[theme.text.meta, { color: theme.color.inkSecondary }]}
+                >
+                  {"\u00a0cal"}
+                </Text>
               </Text>
             </View>
           )}
           <Button
-            label={last ? t('account.onboarding.finish') : t('common.continue')}
+            label={last ? t("account.onboarding.finish") : t("common.continue")}
             loading={saving}
             disabled={!ready || budget !== null}
             onPress={next}
@@ -436,21 +734,39 @@ export default function OnboardingScreen() {
 }
 
 /** A first guess the person can move: five kilos is a season's worth of work, never below a healthy weight. */
-function suggestTarget(weightKg: number, heightCm: number, goal: Draft['goal']): number | null {
-  if (goal === 'lose') return Math.max(lowestHealthyKg(heightCm), Math.round(weightKg - 5));
-  if (goal === 'gain') return Math.round(weightKg + 5);
+function suggestTarget(
+  weightKg: number,
+  heightCm: number,
+  goal: Draft["goal"]
+): number | null {
+  if (goal === "lose")
+    return Math.max(lowestHealthyKg(heightCm), Math.round(weightKg - 5));
+  if (goal === "gain") return Math.round(weightKg + 5);
   return null;
 }
 
-function Question({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+function Question({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint: string;
+  children: ReactNode;
+}) {
   const theme = useTheme();
   return (
     <View style={{ gap: theme.space.xl }}>
       <View style={{ gap: theme.space.xs, paddingHorizontal: theme.space.xs }}>
-        <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
+        <Text
+          accessibilityRole="header"
+          style={[theme.text.title, { color: theme.color.ink }]}
+        >
           {title}
         </Text>
-        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{hint}</Text>
+        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
+          {hint}
+        </Text>
       </View>
       <View style={{ gap: theme.space.xl }}>{children}</View>
     </View>
@@ -458,18 +774,42 @@ function Question({ title, hint, children }: { title: string; hint: string; chil
 }
 
 /** A grouped section, and under it what is wrong with its figures: a greyed button alone says nothing. */
-function Group({ hints, children }: { hints: (string | null)[]; children: ReactNode }) {
+function Group({
+  hints,
+  children,
+}: {
+  hints: (string | null)[];
+  children: ReactNode;
+}) {
   const theme = useTheme();
   return (
     <View style={{ gap: 6 }}>
-      <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, overflow: 'hidden' }}>{children}</View>
+      <View
+        style={{
+          backgroundColor: theme.color.card,
+          borderRadius: theme.radius.card,
+          overflow: "hidden",
+        }}
+      >
+        {children}
+      </View>
       {hints.map(
         (hint) =>
           hint !== null && (
-            <Text key={hint} accessibilityLiveRegion="polite" style={[theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.danger }]}>
+            <Text
+              key={hint}
+              accessibilityLiveRegion="polite"
+              style={[
+                theme.text.caption,
+                {
+                  paddingHorizontal: theme.space.lg,
+                  color: theme.color.danger,
+                },
+              ]}
+            >
               {hint}
             </Text>
-          ),
+          )
       )}
     </View>
   );
@@ -487,7 +827,15 @@ function Segmented({
 }) {
   const theme = useTheme();
   return (
-    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 2, borderRadius: theme.radius.pill, backgroundColor: theme.color.track }}>
+    <View
+      accessibilityRole="radiogroup"
+      style={{
+        flexDirection: "row",
+        padding: 2,
+        borderRadius: theme.radius.pill,
+        backgroundColor: theme.color.track,
+      }}
+    >
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -498,17 +846,32 @@ function Segmented({
             accessibilityState={{ selected: active, checked: active }}
             hitSlop={{ top: 4, bottom: 4 }}
             style={[
-              { flex: 1, minHeight: 36, paddingHorizontal: theme.space.sm, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
+              {
+                flex: 1,
+                minHeight: 36,
+                paddingHorizontal: theme.space.sm,
+                borderRadius: theme.radius.pill,
+                alignItems: "center",
+                justifyContent: "center",
+              },
               active && {
-                backgroundColor: theme.mode === 'dark' ? theme.color.surface : theme.color.card,
-                shadowColor: '#000000',
+                backgroundColor:
+                  theme.mode === "dark"
+                    ? theme.color.surface
+                    : theme.color.card,
+                shadowColor: "#000000",
                 shadowOpacity: 0.12,
                 shadowRadius: 3,
                 shadowOffset: { width: 0, height: 1 },
               },
             ]}
           >
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[theme.text.label, { color: theme.color.ink }]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={[theme.text.label, { color: theme.color.ink }]}
+            >
               {option.label}
             </Text>
           </Tap>
@@ -541,29 +904,52 @@ function Measure({
       <View
         style={{
           minHeight: 52,
-          flexDirection: 'row',
-          alignItems: 'center',
+          flexDirection: "row",
+          alignItems: "center",
           gap: theme.space.sm,
           paddingRight: theme.space.lg,
           borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
           borderTopColor: theme.color.line,
         }}
       >
-        <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{label}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.xs }}>
+        <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>
+          {label}
+        </Text>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: theme.space.xs,
+          }}
+        >
           <NumberField
             value={value}
             onChange={onChange}
             accessibilityLabel={
               suffix === undefined
                 ? label
-                : suffix === 'cm'
-                  ? t('account.onboarding.inCentimeters', { label })
-                  : t('account.onboarding.inKilos', { label })
+                : suffix === "cm"
+                  ? t("account.onboarding.inCentimeters", { label })
+                  : t("account.onboarding.inKilos", { label })
             }
-            style={[theme.text.body, { minWidth: 44, minHeight: 44, padding: 0, textAlign: 'right', color: wrong ? theme.color.danger : theme.color.ink }]}
+            style={[
+              theme.text.body,
+              {
+                minWidth: 44,
+                minHeight: 44,
+                padding: 0,
+                textAlign: "right",
+                color: wrong ? theme.color.danger : theme.color.ink,
+              },
+            ]}
           />
-          {suffix !== undefined && <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{suffix}</Text>}
+          {suffix !== undefined && (
+            <Text
+              style={[theme.text.body, { color: theme.color.inkSecondary }]}
+            >
+              {suffix}
+            </Text>
+          )}
         </View>
       </View>
     </View>

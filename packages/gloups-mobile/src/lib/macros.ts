@@ -1,10 +1,10 @@
-import { t } from '@/i18n';
+import { t } from "@/i18n";
 
 /**
  * The key is deliberately the same word everywhere: the theme colour, the day
  * summary field and, suffixed with G, the gram field on a meal and an item.
  */
-export type MacroKey = 'protein' | 'carb' | 'fat' | 'fiber';
+export type MacroKey = "protein" | "carb" | "fat" | "fiber";
 
 export interface Macro {
   key: MacroKey;
@@ -37,4 +37,9 @@ function macro(key: MacroKey, kcalPerG: number | null): Macro {
   };
 }
 
-export const MACROS: readonly Macro[] = [macro('protein', 4), macro('carb', 4), macro('fat', 9), macro('fiber', null)];
+export const MACROS: readonly Macro[] = [
+  macro("protein", 4),
+  macro("carb", 4),
+  macro("fat", 9),
+  macro("fiber", null),
+];

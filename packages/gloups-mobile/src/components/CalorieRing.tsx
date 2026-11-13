@@ -1,16 +1,12 @@
-import { Tap } from '@/components/Tap';
-import { StyleSheet, Text, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
-import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import type { DaySummary, HungerLevel } from '@gloups/contracts';
-import { useTheme } from '@/theme/useTheme';
-import { darkTheme } from '@/theme/tokens';
-import { memo, useEffect, useState } from 'react';
+import type { DaySummary, HungerLevel } from "@gloups/contracts";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import type { TFunction } from "i18next";
+import { memo, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -22,14 +18,25 @@ import Animated, {
   withSequence,
   withSpring,
   withTiming,
-} from 'react-native-reanimated';
-import type { CircleProps } from 'react-native-svg';
-import { AnimatedNumber } from '@/components/AnimatedNumber';
-import { Icon } from '@/components/Icon';
-import { figure, STAGGER_MS } from '@/theme/motion';
-import { formatGrams, formatKcal } from '@/lib/format';
-import { todayKey } from '@/store/day';
-import { MACROS } from '@/lib/macros';
+} from "react-native-reanimated";
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient as SvgGradient,
+  Path,
+  Stop,
+} from "react-native-svg";
+import type { CircleProps } from "react-native-svg";
+
+import { AnimatedNumber } from "@/components/AnimatedNumber";
+import { Icon } from "@/components/Icon";
+import { Tap } from "@/components/Tap";
+import { formatGrams, formatKcal } from "@/lib/format";
+import { MACROS } from "@/lib/macros";
+import { todayKey } from "@/store/day";
+import { figure, STAGGER_MS } from "@/theme/motion";
+import { darkTheme } from "@/theme/tokens";
+import { useTheme } from "@/theme/useTheme";
 
 const SIZE = 132;
 const STROKE = 14;
@@ -46,32 +53,32 @@ const HALO_RADIUS = RADIUS + STROKE / 2 + 3 + HALO_STROKE / 2;
 const HALO_CIRCUMFERENCE = 2 * Math.PI * HALO_RADIUS;
 const HALO_PAD = HALO_RADIUS + HALO_STROKE / 2 - SIZE / 2;
 
-const BOLT = 'M13 3 5 14h6l-1 7 8-11h-6z';
+const BOLT = "M13 3 5 14h6l-1 7 8-11h-6z";
 /** The card is warm and dark in either mode, so it carries its own colours; data colours come from the dark palette. */
-const CARD_TOP = '#5A3A22';
-const CARD_DEEP = '#2B211A';
-const INK = '#F6EDE1';
-const DIM = 'rgba(246, 237, 225, 0.7)';
-const LINE = 'rgba(246, 237, 225, 0.14)';
-const ARC_START = '#FFC266';
-const ARC_END = '#EB7F3F';
-const RED = '#FF7A6B';
+const CARD_TOP = "#5A3A22";
+const CARD_DEEP = "#2B211A";
+const INK = "#F6EDE1";
+const DIM = "rgba(246, 237, 225, 0.7)";
+const LINE = "rgba(246, 237, 225, 0.14)";
+const ARC_START = "#FFC266";
+const ARC_END = "#EB7F3F";
+const RED = "#FF7A6B";
 const GREEN = darkTheme.color.positive;
 /** The movement ring's second lap, a green apart from the first. */
-const LAP = '#A6F0B8';
+const LAP = "#A6F0B8";
 /** Alcohol has no data colour of its own: it sits outside the four macros. */
-const WINE = '#D98BA8';
+const WINE = "#D98BA8";
 
 /** Past this, the movement shown is an old reading and says so. */
 const STALE_MS = 60 * 60 * 1000;
 /** The day the usual one was passed and celebrated, so it is celebrated once. */
-const CELEBRATED_KEY = 'gloups.ring.celebrated';
+const CELEBRATED_KEY = "gloups.ring.celebrated";
 
 /** One tap each, and the strip is gone until tomorrow evening. */
 const HUNGER: { level: HungerLevel; colour: string }[] = [
-  { level: 'ok', colour: GREEN },
-  { level: 'hungry', colour: ARC_END },
-  { level: 'veryHungry', colour: RED },
+  { level: "ok", colour: GREEN },
+  { level: "hungry", colour: ARC_END },
+  { level: "veryHungry", colour: RED },
 ];
 
 /** The figure and its word live inside a ring that cannot grow with the text. */
@@ -81,7 +88,7 @@ function Term({
   label,
   value,
   colour,
-  aside = 'cal',
+  aside = "cal",
   asideColour,
   note,
   onPress,
@@ -104,8 +111,14 @@ function Term({
         {label}
       </Text>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-        <AnimatedNumber value={value} format={formatKcal} style={[theme.text.figure, { color: colour }]} />
-        <Text style={[theme.text.caption, { color: asideColour ?? DIM }]}>{`\u00a0${aside}`}</Text>
+        <AnimatedNumber
+          value={value}
+          format={formatKcal}
+          style={[theme.text.figure, { color: colour }]}
+        />
+        <Text
+          style={[theme.text.caption, { color: asideColour ?? DIM }]}
+        >{`\u00a0${aside}`}</Text>
       </Text>
       {note !== undefined && (
         <Text numberOfLines={1} style={[theme.text.caption, { color: DIM }]}>
@@ -116,11 +129,18 @@ function Term({
   );
 
   return onPress === undefined ? (
-    <View accessible={accessibilityLabel !== undefined} accessibilityLabel={accessibilityLabel}>
+    <View
+      accessible={accessibilityLabel !== undefined}
+      accessibilityLabel={accessibilityLabel}
+    >
       {content}
     </View>
   ) : (
-    <Tap onPress={onPress} accessibilityLabel={accessibilityLabel} hitSlop={{ left: 8, right: 8 }}>
+    <Tap
+      onPress={onPress}
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={{ left: 8, right: 8 }}
+    >
       {content}
     </Tap>
   );
@@ -128,7 +148,9 @@ function Term({
 
 function ago(at: Date, t: TFunction): string {
   const minutes = Math.round((Date.now() - at.getTime()) / 60000);
-  return minutes < 60 ? t('home.ring.agoMinutes', { n: minutes }) : t('home.ring.agoHours', { n: Math.round(minutes / 60) });
+  return minutes < 60
+    ? t("home.ring.agoMinutes", { n: minutes })
+    : t("home.ring.agoHours", { n: Math.round(minutes / 60) });
 }
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -139,7 +161,10 @@ function Arc({
   delay,
   circumference = CIRCUMFERENCE,
   ...circle
-}: { length: number; delay: number; circumference?: number } & Omit<CircleProps, 'strokeDasharray'>) {
+}: { length: number; delay: number; circumference?: number } & Omit<
+  CircleProps,
+  "strokeDasharray"
+>) {
   const drawn = useSharedValue(0);
 
   useEffect(() => {
@@ -157,12 +182,23 @@ function Notch({ x, y }: { x: number; y: number }) {
   const opacity = useSharedValue(0);
 
   useEffect(() => {
-    opacity.value = withDelay(900, withTiming(1, { duration: 200, reduceMotion: ReduceMotion.System }));
+    opacity.value = withDelay(
+      900,
+      withTiming(1, { duration: 200, reduceMotion: ReduceMotion.System })
+    );
   }, [opacity]);
 
   const animatedProps = useAnimatedProps(() => ({ opacity: opacity.value }));
 
-  return <AnimatedCircle cx={x} cy={y} r={2.5} fill={CARD_DEEP} animatedProps={animatedProps} />;
+  return (
+    <AnimatedCircle
+      cx={x}
+      cy={y}
+      r={2.5}
+      fill={CARD_DEEP}
+      animatedProps={animatedProps}
+    />
+  );
 }
 
 /**
@@ -200,14 +236,20 @@ export const CalorieRing = memo(function CalorieRing({
   // The usual day is already in the objective: only what the watch adds
   // beyond it is drawn on the day's ring, so green there always means "eat more".
   const bonus =
-    summary.objectiveSource === 'measured' ? Math.max(0, summary.movingKcal - summary.usualMovingKcal) : 0;
+    summary.objectiveSource === "measured"
+      ? Math.max(0, summary.movingKcal - summary.usualMovingKcal)
+      : 0;
   const raised = bonus > 0;
   // The inner ring fills towards the usual day, then laps it in another green.
-  const moved = summary.usualSource === 'watch' || summary.activeDoneKcal > 0;
+  const moved = summary.usualSource === "watch" || summary.activeDoneKcal > 0;
   const usual = Math.max(1, summary.usualMovingKcal);
   const movedRatio = Math.min(1, summary.activeDoneKcal / usual);
-  const lapRatio = Math.min(1, Math.max(0, summary.activeDoneKcal - usual) / usual);
-  const stale = moved && readAt !== null && now.getTime() - readAt.getTime() > STALE_MS;
+  const lapRatio = Math.min(
+    1,
+    Math.max(0, summary.activeDoneKcal - usual) / usual
+  );
+  const stale =
+    moved && readAt !== null && now.getTime() - readAt.getTime() > STALE_MS;
   const over = summary.remainingKcal < 0;
   // Ta dépense as the activity page adds it up: the body, the usual movement, and what the watch added.
   const spentKcal = summary.restingKcal + summary.usualMovingKcal + bonus;
@@ -224,50 +266,62 @@ export const CalorieRing = memo(function CalorieRing({
   };
   const door = over
     ? pastSpent
-      ? t('home.ring.door.pastSpent', { kcal: figures.past })
-      : t('home.ring.door.losing')
+      ? t("home.ring.door.pastSpent", { kcal: figures.past })
+      : t("home.ring.door.losing")
     : raised
-      ? t('home.ring.door.active')
-      : t('home.ring.door.where');
-  const doorNote = pastSpent ? t('home.ring.door.oneDay') : t('home.ring.door.before', { kcal: figures.before });
+      ? t("home.ring.door.active")
+      : t("home.ring.door.where");
+  const doorNote = pastSpent
+    ? t("home.ring.door.oneDay")
+    : t("home.ring.door.before", { kcal: figures.before });
   const peekText = !moved
-    ? t('home.ring.peek.notMoved', figures)
+    ? t("home.ring.peek.notMoved", figures)
     : raised
-      ? t('home.ring.peek.raised', figures)
+      ? t("home.ring.peek.raised", figures)
       : summary.untilRaiseKcal > 0
-        ? t('home.ring.peek.untilRaise', figures)
-        : t('home.ring.peek.usual', figures);
+        ? t("home.ring.peek.untilRaise", figures)
+        : t("home.ring.peek.usual", figures);
   const ringLabel = `${
     over
-      ? t('home.ring.label.over', {
+      ? t("home.ring.label.over", {
           eaten: figures.eaten,
           over: formatKcal(-summary.remainingKcal),
           balance: pastSpent
-            ? t('home.ring.label.pastSpent', { kcal: figures.past })
-            : t('home.ring.label.before', { kcal: figures.before }),
+            ? t("home.ring.label.pastSpent", { kcal: figures.past })
+            : t("home.ring.label.before", { kcal: figures.before }),
         })
-      : t('home.ring.label.left', { left: formatKcal(summary.remainingKcal), budget: figures.budget })
-  }${moved ? `, ${t('home.ring.movedUsualLabel', figures)}` : ''}${
-    moved && !raised && summary.untilRaiseKcal > 0 ? t('home.ring.label.until', figures) : ''
+      : t("home.ring.label.left", {
+          left: formatKcal(summary.remainingKcal),
+          budget: figures.budget,
+        })
+  }${moved ? `, ${t("home.ring.movedUsualLabel", figures)}` : ""}${
+    moved && !raised && summary.untilRaiseKcal > 0
+      ? t("home.ring.label.until", figures)
+      : ""
   }`;
 
   // The moment movement starts paying is felt once a day: a tap in the hand,
   // the inner ring breathing twice, and what it earned said for two seconds.
   useEffect(() => {
     if (!raised) return;
-    const pending: { cancelled: boolean; timer?: ReturnType<typeof setTimeout> } = { cancelled: false };
+    const pending: {
+      cancelled: boolean;
+      timer?: ReturnType<typeof setTimeout>;
+    } = { cancelled: false };
     void (async () => {
       const today = todayKey();
       const seen = await AsyncStorage.getItem(CELEBRATED_KEY).catch(() => null);
       if (pending.cancelled || seen === today) return;
       await AsyncStorage.setItem(CELEBRATED_KEY, today).catch(() => undefined);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      void Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Success
+      ).catch(() => undefined);
       pulse.value = withRepeat(
         withSequence(
           withTiming(1, { duration: 380, reduceMotion: ReduceMotion.System }),
-          withTiming(0, { duration: 520, reduceMotion: ReduceMotion.System }),
+          withTiming(0, { duration: 520, reduceMotion: ReduceMotion.System })
         ),
-        2,
+        2
       );
       setCheer(true);
       pending.timer = setTimeout(() => setCheer(false), 2200);
@@ -278,28 +332,41 @@ export const CalorieRing = memo(function CalorieRing({
     };
   }, [raised, pulse]);
 
-  const pulseProps = useAnimatedProps(() => ({ strokeOpacity: pulse.value * 0.4 }));
+  const pulseProps = useAnimatedProps(() => ({
+    strokeOpacity: pulse.value * 0.4,
+  }));
   // Sized to clear the inner ring, which leaves less room once movement is drawn.
   const centreKcal = over ? summary.consumedKcal : summary.remainingKcal;
   const long = formatKcal(centreKcal).length > 3;
   const figureSize = moved ? (long ? 22 : 28) : long ? 28 : 34;
   // The free disc inside the innermost ring, less 10 pt a side so no word touches a stroke.
-  const centreWidth = 2 * ((moved ? INNER_RADIUS - INNER_STROKE / 2 : RADIUS - STROKE / 2) - 10);
-  const eaten = summary.meals.filter((meal) => meal.status === 'analyzed');
+  const centreWidth =
+    2 * ((moved ? INNER_RADIUS - INNER_STROKE / 2 : RADIUS - STROKE / 2) - 10);
+  const eaten = summary.meals.filter((meal) => meal.status === "analyzed");
 
   const consumedRatio =
-    summary.budgetKcal > 0 ? Math.min(1, summary.consumedKcal / summary.budgetKcal) : 0;
+    summary.budgetKcal > 0
+      ? Math.min(1, summary.consumedKcal / summary.budgetKcal)
+      : 0;
   // The halo closes exactly at l'équilibre; only a day past it can reach here with ta dépense at or under the objective.
-  const haloRatio = pastSpent ? 1 : -summary.remainingKcal / (spentKcal - summary.budgetKcal);
+  const haloRatio = pastSpent
+    ? 1
+    : -summary.remainingKcal / (spentKcal - summary.budgetKcal);
   const pastRatio =
-    pastSpent && summary.budgetKcal > 0 ? Math.min(1, (summary.consumedKcal - spentKcal) / summary.budgetKcal) : 0;
-  const activityRatio = summary.budgetKcal > 0 ? Math.min(1, bonus / summary.budgetKcal) : 0;
+    pastSpent && summary.budgetKcal > 0
+      ? Math.min(1, (summary.consumedKcal - spentKcal) / summary.budgetKcal)
+      : 0;
+  const activityRatio =
+    summary.budgetKcal > 0 ? Math.min(1, bonus / summary.budgetKcal) : 0;
   const consumedLength = CIRCUMFERENCE * consumedRatio;
   // What is planned rides just after what is eaten, thinner: it says where
   // the day lands if the evening goes as decided, and nothing more.
   const plannedRatio =
     summary.budgetKcal > 0
-      ? Math.max(0, Math.min(1 - consumedRatio, summary.plannedKcal / summary.budgetKcal))
+      ? Math.max(
+          0,
+          Math.min(1 - consumedRatio, summary.plannedKcal / summary.budgetKcal)
+        )
       : 0;
   const plannedLength = CIRCUMFERENCE * plannedRatio;
   const activityLength = CIRCUMFERENCE * activityRatio;
@@ -322,7 +389,10 @@ export const CalorieRing = memo(function CalorieRing({
     });
   }
 
-  const rule = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE };
+  const rule = {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: LINE,
+  };
 
   return (
     <LinearGradient
@@ -338,15 +408,15 @@ export const CalorieRing = memo(function CalorieRing({
         padding: theme.space.lg,
         // The last row is a 44 pt target whose own space below its words stands for the padding.
         paddingBottom: theme.space.xs,
-        shadowColor: '#3C1E0A',
+        shadowColor: "#3C1E0A",
         shadowOpacity: 0.25,
         shadowRadius: 14,
         shadowOffset: { width: 0, height: 10 },
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
         <Tap
-          onPress={() => router.push('/activity')}
+          onPress={() => router.push("/activity")}
           onLongPress={() => {
             void Haptics.selectionAsync().catch(() => undefined);
             setPeek(true);
@@ -354,7 +424,7 @@ export const CalorieRing = memo(function CalorieRing({
           onPressOut={() => setPeek(false)}
           delayLongPress={300}
           accessibilityLabel={ringLabel}
-          accessibilityHint={t('home.ring.hint')}
+          accessibilityHint={t("home.ring.hint")}
           style={{ width: SIZE, height: SIZE }}
         >
           {/* Wider than the ring by the halo, which spills over the margin without moving the layout. */}
@@ -370,7 +440,14 @@ export const CalorieRing = memo(function CalorieRing({
                 <Stop offset="1" stopColor={ARC_END} />
               </SvgGradient>
             </Defs>
-            <Circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" stroke={LINE} strokeWidth={STROKE} />
+            <Circle
+              cx={SIZE / 2}
+              cy={SIZE / 2}
+              r={RADIUS}
+              fill="none"
+              stroke={LINE}
+              strokeWidth={STROKE}
+            />
             {raised && (
               <Arc
                 length={activityLength}
@@ -524,7 +601,7 @@ export const CalorieRing = memo(function CalorieRing({
             <View
               pointerEvents="none"
               style={{
-                position: 'absolute',
+                position: "absolute",
                 left: SIZE / 2 - BOLT_SIZE / 2,
                 top: SIZE / 2 - INNER_RADIUS - BOLT_SIZE / 2,
                 width: BOLT_SIZE,
@@ -532,8 +609,8 @@ export const CalorieRing = memo(function CalorieRing({
                 borderRadius: BOLT_SIZE / 2,
                 backgroundColor: GREEN,
                 opacity: stale && !raised ? 0.45 : 1,
-                alignItems: 'center',
-                justifyContent: 'center',
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
               <Svg width={9} height={9} viewBox="0 0 24 24" fill={CARD_DEEP}>
@@ -544,13 +621,13 @@ export const CalorieRing = memo(function CalorieRing({
 
           <View
             style={{
-              position: 'absolute',
+              position: "absolute",
               top: 0,
               bottom: 0,
               left: SIZE / 2 - centreWidth / 2,
               width: centreWidth,
-              alignItems: 'center',
-              justifyContent: 'center',
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
             <Text
@@ -565,7 +642,11 @@ export const CalorieRing = memo(function CalorieRing({
                 color: cheer ? darkTheme.color.positiveText : INK,
               }}
             >
-              <AnimatedNumber value={centreKcal} format={formatKcal} maxFontSizeMultiplier={RING_TEXT_SCALE} />
+              <AnimatedNumber
+                value={centreKcal}
+                format={formatKcal}
+                maxFontSizeMultiplier={RING_TEXT_SCALE}
+              />
             </Text>
             {/* The unit leads the word line: the inside of the movement ring is too narrow to hold it beside the figure. */}
             <Text
@@ -573,17 +654,36 @@ export const CalorieRing = memo(function CalorieRing({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.55}
-              style={[theme.text.caption, { fontSize: 12, lineHeight: 15, color: DIM }]}
+              style={[
+                theme.text.caption,
+                { fontSize: 12, lineHeight: 15, color: DIM },
+              ]}
             >
-              {over ? t('home.ring.centre.eaten') : summary.consumedKcal === 0 ? t('home.ring.centre.toEat') : t('home.ring.centre.left')}
+              {over
+                ? t("home.ring.centre.eaten")
+                : summary.consumedKcal === 0
+                  ? t("home.ring.centre.toEat")
+                  : t("home.ring.centre.left")}
             </Text>
             {cheer ? (
               <Animated.View
                 entering={FadeIn.duration(200)}
                 exiting={FadeOut.duration(300)}
-                style={{ marginTop: 3, borderRadius: theme.radius.pill, backgroundColor: GREEN, paddingHorizontal: 7, paddingVertical: 1 }}
+                style={{
+                  marginTop: 3,
+                  borderRadius: theme.radius.pill,
+                  backgroundColor: GREEN,
+                  paddingHorizontal: 7,
+                  paddingVertical: 1,
+                }}
               >
-                <Text maxFontSizeMultiplier={RING_TEXT_SCALE} style={[theme.text.meta, { fontSize: 11, lineHeight: 14, color: CARD_DEEP }]}>
+                <Text
+                  maxFontSizeMultiplier={RING_TEXT_SCALE}
+                  style={[
+                    theme.text.meta,
+                    { fontSize: 11, lineHeight: 14, color: CARD_DEEP },
+                  ]}
+                >
                   {`+${formatKcal(bonus)}\u00a0cal`}
                 </Text>
               </Animated.View>
@@ -595,9 +695,12 @@ export const CalorieRing = memo(function CalorieRing({
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.6}
-                  style={[theme.text.caption, { fontSize: 11, lineHeight: 14, color: DIM }]}
+                  style={[
+                    theme.text.caption,
+                    { fontSize: 11, lineHeight: 14, color: DIM },
+                  ]}
                 >
-                  {t('home.ring.steps', { steps: formatKcal(summary.steps) })}
+                  {t("home.ring.steps", { steps: formatKcal(summary.steps) })}
                 </Text>
               )
             )}
@@ -606,38 +709,54 @@ export const CalorieRing = memo(function CalorieRing({
 
         <View style={{ flex: 1, gap: moved ? 4 : 8 }}>
           <Term
-            label={t('home.ring.goal')}
+            label={t("home.ring.goal")}
             value={summary.budgetKcal}
             colour={INK}
-            onPress={() => router.push('/activity')}
-            accessibilityLabel={t('home.ring.goalLabel', { kcal: figures.budget })}
+            onPress={() => router.push("/activity")}
+            accessibilityLabel={t("home.ring.goalLabel", {
+              kcal: figures.budget,
+            })}
           />
           <Term
             // A glass of wine noted as a snack is not a meal: what is counted
             // here is how many times something was written down.
-            label={eaten.length === 0 ? t('home.ring.eaten') : t('home.ring.eatenTimes', { count: eaten.length })}
+            label={
+              eaten.length === 0
+                ? t("home.ring.eaten")
+                : t("home.ring.eatenTimes", { count: eaten.length })
+            }
             value={summary.consumedKcal}
             colour={INK}
             onPress={onMeals}
-            accessibilityLabel={onMeals === undefined ? undefined : t('home.ring.eatenLabel', { kcal: figures.eaten })}
+            accessibilityLabel={
+              onMeals === undefined
+                ? undefined
+                : t("home.ring.eatenLabel", { kcal: figures.eaten })
+            }
           />
           {moved && (
             <Term
-              label={t('home.ring.moved')}
+              label={t("home.ring.moved")}
               value={summary.activeDoneKcal}
               colour={darkTheme.color.positiveText}
-              aside={raised ? `+${formatKcal(bonus)}\u00a0cal` : `/ ${formatKcal(summary.usualMovingKcal)}\u00a0cal`}
+              aside={
+                raised
+                  ? `+${formatKcal(bonus)}\u00a0cal`
+                  : `/ ${formatKcal(summary.usualMovingKcal)}\u00a0cal`
+              }
               asideColour={raised ? darkTheme.color.positiveText : undefined}
               note={
                 stale && readAt !== null
                   ? ago(readAt, t)
                   : summary.steps > 0
-                    ? t('home.ring.steps', { steps: formatKcal(summary.steps) })
+                    ? t("home.ring.steps", { steps: formatKcal(summary.steps) })
                     : undefined
               }
-              onPress={() => router.push('/activity')}
+              onPress={() => router.push("/activity")}
               accessibilityLabel={
-                raised ? t('home.ring.movedRaisedLabel', figures) : t('home.ring.movedUsualLabel', figures)
+                raised
+                  ? t("home.ring.movedRaisedLabel", figures)
+                  : t("home.ring.movedUsualLabel", figures)
               }
             />
           )}
@@ -647,7 +766,7 @@ export const CalorieRing = memo(function CalorieRing({
           <View
             pointerEvents="none"
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: 0,
               top: -8,
               maxWidth: 240,
@@ -657,47 +776,102 @@ export const CalorieRing = memo(function CalorieRing({
               paddingVertical: 9,
             }}
           >
-            <Text style={[theme.text.caption, { color: CARD_DEEP }]}>{peekText}</Text>
+            <Text style={[theme.text.caption, { color: CARD_DEEP }]}>
+              {peekText}
+            </Text>
           </View>
         )}
       </View>
 
       {/* One line, a thin gauge per macro: the figures stay, the rings would take twice the room. */}
-      <View style={[{ flexDirection: 'row', gap: theme.space.md, marginTop: theme.space.lg, paddingTop: theme.space.md }, rule]}>
+      <View
+        style={[
+          {
+            flexDirection: "row",
+            gap: theme.space.md,
+            marginTop: theme.space.lg,
+            paddingTop: theme.space.md,
+          },
+          rule,
+        ]}
+      >
         {MACROS.map((macro) => {
           const { consumedG, targetG } = summary[macro.key];
           const ratio = targetG > 0 ? Math.min(1, consumedG / targetG) : 0;
           // A full gauge cannot say how far past it went: the figure turns heavy instead.
-          const past = targetG > 0 && Math.round(consumedG) > Math.round(targetG);
+          const past =
+            targetG > 0 && Math.round(consumedG) > Math.round(targetG);
 
           return (
             <Tap
               key={macro.key}
-              onPress={() => router.push({ pathname: '/macro/[key]', params: { key: macro.key } })}
-              accessibilityLabel={t(past ? 'home.ring.macroLabelOver' : 'home.ring.macroLabel', {
-                label: macro.label,
-                consumed: Math.round(consumedG),
-                target: Math.round(targetG),
-              })}
-              style={{ flex: 1, minHeight: 44, justifyContent: 'center', gap: 4 }}
+              onPress={() =>
+                router.push({
+                  pathname: "/macro/[key]",
+                  params: { key: macro.key },
+                })
+              }
+              accessibilityLabel={t(
+                past ? "home.ring.macroLabelOver" : "home.ring.macroLabel",
+                {
+                  label: macro.label,
+                  consumed: Math.round(consumedG),
+                  target: Math.round(targetG),
+                }
+              )}
+              style={{
+                flex: 1,
+                minHeight: 44,
+                justifyContent: "center",
+                gap: 4,
+              }}
             >
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: DIM }]}>
-                {macro.key === 'fiber' ? macro.label : `${macro.short}.`}
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+                style={[
+                  theme.text.caption,
+                  { fontSize: 12, lineHeight: 16, color: DIM },
+                ]}
+              >
+                {macro.key === "fiber" ? macro.label : `${macro.short}.`}
               </Text>
-              <View style={{ height: 5, borderRadius: 3, backgroundColor: LINE, overflow: 'hidden' }}>
-                {ratio > 0 && <View style={{ width: `${ratio * 100}%`, height: 5, borderRadius: 3, backgroundColor: darkTheme.color[macro.key] }} />}
+              <View
+                style={{
+                  height: 5,
+                  borderRadius: 3,
+                  backgroundColor: LINE,
+                  overflow: "hidden",
+                }}
+              >
+                {ratio > 0 && (
+                  <View
+                    style={{
+                      width: `${ratio * 100}%`,
+                      height: 5,
+                      borderRadius: 3,
+                      backgroundColor: darkTheme.color[macro.key],
+                    }}
+                  />
+                )}
               </View>
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.6}
                 maxFontSizeMultiplier={1.3}
-                style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: DIM }]}
+                style={[
+                  theme.text.caption,
+                  { fontSize: 12, lineHeight: 16, color: DIM },
+                ]}
               >
                 <AnimatedNumber
                   value={consumedG}
                   format={formatKcal}
-                  style={{ ...(past ? theme.font.displayHeavy : theme.font.bodyHeavy), color: INK }}
+                  style={{
+                    ...(past ? theme.font.displayHeavy : theme.font.bodyHeavy),
+                    color: INK,
+                  }}
                 />
                 {`/${formatKcal(targetG)}\u00a0g`}
               </Text>
@@ -711,18 +885,41 @@ export const CalorieRing = memo(function CalorieRing({
       {summary.alcoholG > 0 && (
         <View
           accessible
-          accessibilityLabel={t('home.ring.alcohol.label', {
+          accessibilityLabel={t("home.ring.alcohol.label", {
             grams: Math.round(summary.alcoholG),
             kcal: formatKcal(Math.round(summary.alcoholG * 7)),
           })}
-          style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: theme.space.md, paddingTop: theme.space.md }, rule]}
+          style={[
+            {
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              marginTop: theme.space.md,
+              paddingTop: theme.space.md,
+            },
+            rule,
+          ]}
         >
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: WINE }} />
-          <Text style={[theme.text.meta, { color: INK }]}>{t('home.ring.alcohol.title')}</Text>
-          <Text numberOfLines={1} style={[theme.text.caption, { flex: 1, color: DIM }]}>
-            {t('home.ring.alcohol.outside')}
+          <View
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: WINE,
+            }}
+          />
+          <Text style={[theme.text.meta, { color: INK }]}>
+            {t("home.ring.alcohol.title")}
           </Text>
-          <Text style={[theme.text.meta, { color: INK }]}>{formatGrams(summary.alcoholG)}</Text>
+          <Text
+            numberOfLines={1}
+            style={[theme.text.caption, { flex: 1, color: DIM }]}
+          >
+            {t("home.ring.alcohol.outside")}
+          </Text>
+          <Text style={[theme.text.meta, { color: INK }]}>
+            {formatGrams(summary.alcoholG)}
+          </Text>
           <Text style={[theme.text.caption, { color: DIM }]}>
             {`${formatKcal(Math.round(summary.alcoholG * 7))}\u00a0cal`}
           </Text>
@@ -735,9 +932,20 @@ export const CalorieRing = memo(function CalorieRing({
         makes people stop answering is the asking, not the precision.
       */}
       {summary.asksHunger && onHunger !== undefined && (
-        <View style={[{ marginTop: theme.space.md, paddingTop: theme.space.md, gap: theme.space.sm }, rule]}>
-          <Text style={[theme.text.label, { color: INK }]}>{t('home.ring.hunger.question')}</Text>
-          <View style={{ flexDirection: 'row', gap: theme.space.sm }}>
+        <View
+          style={[
+            {
+              marginTop: theme.space.md,
+              paddingTop: theme.space.md,
+              gap: theme.space.sm,
+            },
+            rule,
+          ]}
+        >
+          <Text style={[theme.text.label, { color: INK }]}>
+            {t("home.ring.hunger.question")}
+          </Text>
+          <View style={{ flexDirection: "row", gap: theme.space.sm }}>
             {HUNGER.map((answer) => (
               <Tap
                 key={answer.level}
@@ -748,14 +956,25 @@ export const CalorieRing = memo(function CalorieRing({
                   minHeight: 44,
                   borderRadius: theme.radius.pill,
                   backgroundColor: LINE,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
                   gap: 6,
                 }}
               >
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: answer.colour }} />
-                <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: INK }]}>
+                <View
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: answer.colour,
+                  }}
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[theme.text.meta, { color: INK }]}
+                >
                   {t(`home.ring.hunger.${answer.level}`)}
                 </Text>
               </Tap>
@@ -767,13 +986,31 @@ export const CalorieRing = memo(function CalorieRing({
       {/* One door to the whole arithmetic, rather than the arithmetic itself
           scattered over the thing people look at twenty times a day. */}
       <Tap
-        onPress={() => router.push('/activity')}
+        onPress={() => router.push("/activity")}
         accessibilityLabel={over ? `${door}. ${doorNote}` : door}
-        style={[{ marginTop: theme.space.md, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }, rule]}
+        style={[
+          {
+            marginTop: theme.space.md,
+            minHeight: 44,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+          },
+          rule,
+        ]}
       >
         <View style={{ flex: 1, paddingVertical: over ? theme.space.xs : 0 }}>
-          <Text style={[theme.text.meta, { color: pastSpent ? RED : over ? INK : ARC_START }]}>{door}</Text>
-          {over && <Text style={[theme.text.caption, { color: DIM }]}>{doorNote}</Text>}
+          <Text
+            style={[
+              theme.text.meta,
+              { color: pastSpent ? RED : over ? INK : ARC_START },
+            ]}
+          >
+            {door}
+          </Text>
+          {over && (
+            <Text style={[theme.text.caption, { color: DIM }]}>{doorNote}</Text>
+          )}
         </View>
         <Icon name="chevron" size={13} weight="bold" color={DIM} />
       </Tap>

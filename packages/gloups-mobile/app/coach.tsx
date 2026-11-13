@@ -1,7 +1,20 @@
-import { Tap } from '@/components/Tap';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { ScrollViewInstance, TextInputInstance } from 'react-native';
+import type { CoachPlate } from "@gloups/contracts";
+import { router, useLocalSearchParams } from "expo-router";
+import type { TFunction } from "i18next";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Alert,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import type { ScrollViewInstance, TextInputInstance } from "react-native";
 import Animated, {
   FadeIn,
   ReduceMotion,
@@ -11,28 +24,32 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withTiming,
-} from 'react-native-reanimated';
-import { GloupMark } from '@/components/GloupMark';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSheetTop } from '@/lib/sheet';
-import { router, useLocalSearchParams } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
-import { useShallow } from 'zustand/react/shallow';
-import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import { useTheme } from '@/theme/useTheme';
-import { Button } from '@/components/Button';
-import { DishArt } from '@/components/DishArt';
-import { Glass } from '@/components/Glass';
-import { Icon } from '@/components/Icon';
-import { useMeStore } from '@/store/me';
-import type { CoachPlate } from '@gloups/contracts';
-import { useCoachStore, suggestionsFor, type CoachMeal, type CoachMessage, type Suggestion } from '@/store/coach';
-import { useDayStore, todayKey } from '@/store/day';
-import { useProgressStore } from '@/store/progress';
-import { CoachCompass } from '@/components/CoachCompass';
-import { formatKcal, formatTime } from '@/lib/format';
-import { dateFormat } from '@/i18n/format';
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
+import { useShallow } from "zustand/react/shallow";
+
+import { Button } from "@/components/Button";
+import { CoachCompass } from "@/components/CoachCompass";
+import { DishArt } from "@/components/DishArt";
+import { Glass } from "@/components/Glass";
+import { GloupMark } from "@/components/GloupMark";
+import { Icon } from "@/components/Icon";
+import { Tap } from "@/components/Tap";
+import { dateFormat } from "@/i18n/format";
+import { formatKcal, formatTime } from "@/lib/format";
+import { useSheetTop } from "@/lib/sheet";
+import {
+  useCoachStore,
+  suggestionsFor,
+  type CoachMeal,
+  type CoachMessage,
+  type Suggestion,
+} from "@/store/coach";
+import { useDayStore, todayKey } from "@/store/day";
+import { useMeStore } from "@/store/me";
+import { useProgressStore } from "@/store/progress";
+import { useTheme } from "@/theme/useTheme";
 
 /** A pause this long in the thread gets its time written above the next message. */
 const STAMP_GAP_MS = 60 * 60_000;
@@ -40,16 +57,22 @@ const BUBBLE_RADIUS = 20;
 const NO_CHIPS: Suggestion[] = [];
 
 /** A meal the coach touched, opened from the thread, and an addition taken back where it was made. */
-function MealCard({ meal, onUndo }: { meal: CoachMeal; onUndo: (mealId: string) => void }) {
+function MealCard({
+  meal,
+  onUndo,
+}: {
+  meal: CoachMeal;
+  onUndo: (mealId: string) => void;
+}) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const gone = meal.undone === true || meal.action === 'removed';
+  const gone = meal.undone === true || meal.action === "removed";
 
   return (
     <View
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: "row",
+        alignItems: "center",
         gap: 10,
         backgroundColor: theme.color.card,
         borderRadius: BUBBLE_RADIUS,
@@ -61,27 +84,79 @@ function MealCard({ meal, onUndo }: { meal: CoachMeal; onUndo: (mealId: string) 
       <Tap
         disabled={gone}
         dim={false}
-        onPress={() => router.push({ pathname: '/meal/[id]', params: { id: meal.id } })}
-        accessibilityLabel={t('planning.coach.meal.viewA11y', { title: meal.title })}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}
+        onPress={() =>
+          router.push({ pathname: "/meal/[id]", params: { id: meal.id } })
+        }
+        accessibilityLabel={t("planning.coach.meal.viewA11y", {
+          title: meal.title,
+        })}
+        style={{
+          flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          minHeight: 44,
+        }}
       >
-        <View style={{ width: 24, height: 24, borderRadius: 999, backgroundColor: gone ? theme.color.track : theme.color.positive, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={gone ? 'close' : 'check'} color={gone ? theme.color.inkSecondary : theme.color.onPrimary} size={13} weight="bold" />
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 999,
+            backgroundColor: gone ? theme.color.track : theme.color.positive,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon
+            name={gone ? "close" : "check"}
+            color={gone ? theme.color.inkSecondary : theme.color.onPrimary}
+            size={13}
+            weight="bold"
+          />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[theme.text.label, { ...theme.font.bodyHeavy, color: gone ? theme.color.inkSecondary : theme.color.ink }]}>
-            {t(gone ? 'planning.coach.meal.removed' : meal.action === 'fixed' ? 'planning.coach.meal.fixed' : 'planning.coach.meal.added', { title: meal.title })}
+          <Text
+            style={[
+              theme.text.label,
+              {
+                ...theme.font.bodyHeavy,
+                color: gone ? theme.color.inkSecondary : theme.color.ink,
+              },
+            ]}
+          >
+            {t(
+              gone
+                ? "planning.coach.meal.removed"
+                : meal.action === "fixed"
+                  ? "planning.coach.meal.fixed"
+                  : "planning.coach.meal.added",
+              { title: meal.title }
+            )}
           </Text>
-          {!gone && <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{`${meal.totalKcal}\u00a0cal`}</Text>}
+          {!gone && (
+            <Text
+              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+            >{`${meal.totalKcal}\u00a0cal`}</Text>
+          )}
         </View>
       </Tap>
-      {meal.action === 'logged' && !gone && (
+      {meal.action === "logged" && !gone && (
         <Tap
           onPress={() => onUndo(meal.id)}
-          accessibilityLabel={t('planning.coach.meal.undoA11y', { title: meal.title })}
-          style={{ minHeight: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
+          accessibilityLabel={t("planning.coach.meal.undoA11y", {
+            title: meal.title,
+          })}
+          style={{
+            minHeight: 44,
+            paddingHorizontal: 12,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
-          <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('planning.coach.meal.undo')}</Text>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>
+            {t("planning.coach.meal.undo")}
+          </Text>
         </Tap>
       )}
     </View>
@@ -89,23 +164,58 @@ function MealCard({ meal, onUndo }: { meal: CoachMeal; onUndo: (mealId: string) 
 }
 
 /** The portions an answer gives, read as a list rather than a sentence, and noted in one tap. */
-function PlateCard({ plate, noted, onNote }: { plate: CoachPlate; noted: boolean; onNote: () => void }) {
+function PlateCard({
+  plate,
+  noted,
+  onNote,
+}: {
+  plate: CoachPlate;
+  noted: boolean;
+  onNote: () => void;
+}) {
   const theme = useTheme();
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
-  const separator = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.line } as const;
+  const separator = {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.color.line,
+  } as const;
 
   return (
-    <View style={{ backgroundColor: theme.color.card, borderRadius: BUBBLE_RADIUS, overflow: 'hidden' }}>
+    <View
+      style={{
+        backgroundColor: theme.color.card,
+        borderRadius: BUBBLE_RADIUS,
+        overflow: "hidden",
+      }}
+    >
       <View
         accessible
-        accessibilityLabel={t('planning.coach.plate.a11y', { title: plate.title, kcal: formatKcal(plate.totalKcal), protein: plate.proteinG })}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}
+        accessibilityLabel={t("planning.coach.plate.a11y", {
+          title: plate.title,
+          kcal: formatKcal(plate.totalKcal),
+          protein: plate.proteinG,
+        })}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          padding: 12,
+        }}
       >
         <DishArt title={plate.title} size={48} radius={12} />
         <View style={{ flex: 1 }}>
-          <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{plate.title}</Text>
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('planning.coach.plate.figures', { kcal: formatKcal(plate.totalKcal), protein: plate.proteinG })}</Text>
+          <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
+            {plate.title}
+          </Text>
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {t("planning.coach.plate.figures", {
+              kcal: formatKcal(plate.totalKcal),
+              protein: plate.proteinG,
+            })}
+          </Text>
         </View>
       </View>
       {plate.items.map((item, index) => (
@@ -113,10 +223,34 @@ function PlateCard({ plate, noted, onNote }: { plate: CoachPlate; noted: boolean
           key={`${index}-${item.name}`}
           accessible
           accessibilityLabel={`${item.name}, ${item.quantity}`}
-          style={[separator, { marginLeft: 12, paddingRight: 12, flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 9 }]}
+          style={[
+            separator,
+            {
+              marginLeft: 12,
+              paddingRight: 12,
+              flexDirection: "row",
+              justifyContent: "space-between",
+              gap: 12,
+              paddingVertical: 9,
+            },
+          ]}
         >
-          <Text style={[theme.text.label, { flex: 1, ...theme.font.body, color: theme.color.ink }]}>{item.name}</Text>
-          <Text style={[theme.text.label, { ...theme.font.body, color: theme.color.inkSecondary }]}>{item.quantity}</Text>
+          <Text
+            style={[
+              theme.text.label,
+              { flex: 1, ...theme.font.body, color: theme.color.ink },
+            ]}
+          >
+            {item.name}
+          </Text>
+          <Text
+            style={[
+              theme.text.label,
+              { ...theme.font.body, color: theme.color.inkSecondary },
+            ]}
+          >
+            {item.quantity}
+          </Text>
         </View>
       ))}
       {!noted && (
@@ -129,15 +263,38 @@ function PlateCard({ plate, noted, onNote }: { plate: CoachPlate; noted: boolean
             setPending(true);
             onNote();
           }}
-          style={[separator, { minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }]}
+          style={[
+            separator,
+            {
+              minHeight: 46,
+              paddingHorizontal: 12,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+            },
+          ]}
         >
-          <Text style={[theme.text.label, { flex: 1, ...theme.font.bodyHeavy, color: theme.color.accentText }]}>
-            {t('planning.coach.plate.note')}
+          <Text
+            style={[
+              theme.text.label,
+              {
+                flex: 1,
+                ...theme.font.bodyHeavy,
+                color: theme.color.accentText,
+              },
+            ]}
+          >
+            {t("planning.coach.plate.note")}
           </Text>
           {pending ? (
             <ActivityIndicator color={theme.color.accentText} />
           ) : (
-            <Icon name="plus" color={theme.color.accentText} size={15} weight="bold" />
+            <Icon
+              name="plus"
+              color={theme.color.accentText}
+              size={15}
+              weight="bold"
+            />
           )}
         </Tap>
       )}
@@ -146,14 +303,25 @@ function PlateCard({ plate, noted, onNote }: { plate: CoachPlate; noted: boolean
 }
 
 /** What the coach is doing, named after the tool it reached for. */
-const STEP_KEY: Partial<Record<string, 'logMeal' | 'fixMeal' | 'removeMeal' | 'readDays' | 'readWeights' | 'setLever' | 'showPlate'>> = {
-  log_meal: 'logMeal',
-  fix_meal: 'fixMeal',
-  remove_meal: 'removeMeal',
-  read_days: 'readDays',
-  read_weights: 'readWeights',
-  set_lever: 'setLever',
-  show_plate: 'showPlate',
+const STEP_KEY: Partial<
+  Record<
+    string,
+    | "logMeal"
+    | "fixMeal"
+    | "removeMeal"
+    | "readDays"
+    | "readWeights"
+    | "setLever"
+    | "showPlate"
+  >
+> = {
+  log_meal: "logMeal",
+  fix_meal: "fixMeal",
+  remove_meal: "removeMeal",
+  read_days: "readDays",
+  read_weights: "readWeights",
+  set_lever: "setLever",
+  show_plate: "showPlate",
 };
 
 /** The wait, said truthfully: the sparkle at work and the step it is on. */
@@ -161,12 +329,13 @@ function Thinking({ step }: { step: string | null }) {
   const theme = useTheme();
   const { t } = useTranslation();
   const key = step !== null ? STEP_KEY[step] : undefined;
-  const label = t(`planning.coach.steps.${key ?? 'thinking'}`);
-  const thinking = t('planning.coach.steps.thinking');
+  const label = t(`planning.coach.steps.${key ?? "thinking"}`);
+  const thinking = t("planning.coach.steps.thinking");
 
   // VoiceOver has no live regions: the wait is said once, as it starts.
   useEffect(() => {
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(thinking);
+    if (Platform.OS === "ios")
+      AccessibilityInfo.announceForAccessibility(thinking);
   }, [thinking]);
 
   return (
@@ -175,9 +344,9 @@ function Thinking({ step }: { step: string | null }) {
       accessibilityLabel={label}
       accessibilityLiveRegion="polite"
       style={{
-        alignSelf: 'flex-start',
-        flexDirection: 'row',
-        alignItems: 'center',
+        alignSelf: "flex-start",
+        flexDirection: "row",
+        alignItems: "center",
         gap: 10,
         backgroundColor: theme.color.card,
         borderRadius: BUBBLE_RADIUS,
@@ -191,7 +360,10 @@ function Thinking({ step }: { step: string | null }) {
       <Animated.Text
         key={label}
         entering={FadeIn.duration(260).reduceMotion(ReduceMotion.System)}
-        style={[theme.text.label, { ...theme.font.body, color: theme.color.inkSecondary }]}
+        style={[
+          theme.text.label,
+          { ...theme.font.body, color: theme.color.inkSecondary },
+        ]}
       >
         {label}
       </Animated.Text>
@@ -206,7 +378,13 @@ function PlateSkeleton() {
   const pulse = useSharedValue(0.45);
 
   useEffect(() => {
-    pulse.value = withRepeat(withTiming(1, { duration: 700 }), -1, true, undefined, ReduceMotion.System);
+    pulse.value = withRepeat(
+      withTiming(1, { duration: 700 }),
+      -1,
+      true,
+      undefined,
+      ReduceMotion.System
+    );
     return () => cancelAnimation(pulse);
   }, [pulse]);
 
@@ -215,15 +393,45 @@ function PlateSkeleton() {
   return (
     <View
       accessible
-      accessibilityLabel={t('planning.coach.plate.preparing')}
-      style={{ alignSelf: 'flex-start', width: '84%', backgroundColor: theme.color.card, borderRadius: BUBBLE_RADIUS, padding: 12, gap: 12 }}
+      accessibilityLabel={t("planning.coach.plate.preparing")}
+      style={{
+        alignSelf: "flex-start",
+        width: "84%",
+        backgroundColor: theme.color.card,
+        borderRadius: BUBBLE_RADIUS,
+        padding: 12,
+        gap: 12,
+      }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Animated.View style={[{ width: 48, height: 48, borderRadius: 12, backgroundColor: theme.color.track }, breathe]} />
-        <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('planning.coach.plate.yours')}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Animated.View
+          style={[
+            {
+              width: 48,
+              height: 48,
+              borderRadius: 12,
+              backgroundColor: theme.color.track,
+            },
+            breathe,
+          ]}
+        />
+        <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
+          {t("planning.coach.plate.yours")}
+        </Text>
       </View>
-      {['100%', '78%', '90%'].map((width) => (
-        <Animated.View key={width} style={[{ width: width as `${number}%`, height: 10, borderRadius: 5, backgroundColor: theme.color.track }, breathe]} />
+      {["100%", "78%", "90%"].map((width) => (
+        <Animated.View
+          key={width}
+          style={[
+            {
+              width: width as `${number}%`,
+              height: 10,
+              borderRadius: 5,
+              backgroundColor: theme.color.track,
+            },
+            breathe,
+          ]}
+        />
       ))}
     </View>
   );
@@ -235,18 +443,31 @@ function PlateSkeleton() {
  */
 function Answer() {
   const theme = useTheme();
-  const { writing, step } = useCoachStore(useShallow((state) => ({ writing: state.writing, step: state.step })));
+  const { writing, step } = useCoachStore(
+    useShallow((state) => ({ writing: state.writing, step: state.step }))
+  );
 
   return (
     <>
       {writing.length === 0 ? (
         <Thinking step={step} />
       ) : (
-        <View style={{ alignSelf: 'flex-start', maxWidth: '84%', backgroundColor: theme.color.card, borderRadius: BUBBLE_RADIUS, paddingHorizontal: 14, paddingVertical: 9 }}>
-          <Text style={[theme.text.body, { color: theme.color.ink }]}>{writing}</Text>
+        <View
+          style={{
+            alignSelf: "flex-start",
+            maxWidth: "84%",
+            backgroundColor: theme.color.card,
+            borderRadius: BUBBLE_RADIUS,
+            paddingHorizontal: 14,
+            paddingVertical: 9,
+          }}
+        >
+          <Text style={[theme.text.body, { color: theme.color.ink }]}>
+            {writing}
+          </Text>
         </View>
       )}
-      {step === 'show_plate' && <PlateSkeleton />}
+      {step === "show_plate" && <PlateSkeleton />}
     </>
   );
 }
@@ -258,10 +479,10 @@ function stampOf(createdAt: string, now: Date, t: TFunction): string {
   midnight.setHours(0, 0, 0, 0);
   const day =
     at >= midnight
-      ? t('planning.coach.stamp.today')
+      ? t("planning.coach.stamp.today")
       : at.getTime() >= midnight.getTime() - 86_400_000
-        ? t('planning.coach.stamp.yesterday')
-        : dateFormat({ day: 'numeric', month: 'long' }).format(at);
+        ? t("planning.coach.stamp.yesterday")
+        : dateFormat({ day: "numeric", month: "long" }).format(at);
   return `${day} ${formatTime(at)}`;
 }
 
@@ -278,40 +499,91 @@ const Bubble = memo(function Bubble({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const mine = message.role === 'user';
+  const mine = message.role === "user";
   const plate = message.plate;
   const noted =
-    plate?.mealId !== undefined && message.meals.some((meal) => meal.id === plate.mealId && meal.undone !== true);
+    plate?.mealId !== undefined &&
+    message.meals.some(
+      (meal) => meal.id === plate.mealId && meal.undone !== true
+    );
 
   return (
     <>
       {stamp !== null && (
-        <Text style={[theme.text.caption, { fontSize: 12, textAlign: 'center', color: theme.color.inkSecondary, marginTop: 4 }]}>{stamp}</Text>
+        <Text
+          style={[
+            theme.text.caption,
+            {
+              fontSize: 12,
+              textAlign: "center",
+              color: theme.color.inkSecondary,
+              marginTop: 4,
+            },
+          ]}
+        >
+          {stamp}
+        </Text>
       )}
-      <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: mine ? '78%' : '84%', gap: 6 }}>
-        <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+      <View
+        style={{
+          alignSelf: mine ? "flex-end" : "flex-start",
+          maxWidth: mine ? "78%" : "84%",
+          gap: 6,
+        }}
+      >
+        <View
+          style={{
+            alignSelf: mine ? "flex-end" : "flex-start",
+            flexDirection: "row",
+            alignItems: "flex-end",
+            gap: 6,
+          }}
+        >
           {!mine && <GloupMark size={26} />}
           <View
             accessible
-            accessibilityLabel={t(mine ? 'planning.coach.bubble.you' : 'planning.coach.bubble.coach', { content: message.content })}
+            accessibilityLabel={t(
+              mine
+                ? "planning.coach.bubble.you"
+                : "planning.coach.bubble.coach",
+              { content: message.content }
+            )}
             style={{
               flexShrink: 1,
-              backgroundColor: mine ? theme.color.primaryFill : theme.color.card,
+              backgroundColor: mine
+                ? theme.color.primaryFill
+                : theme.color.card,
               borderRadius: BUBBLE_RADIUS,
               paddingHorizontal: 14,
               paddingVertical: 9,
             }}
           >
-            <Text style={[theme.text.body, { color: mine ? theme.color.onPrimary : theme.color.ink }]}>{message.content}</Text>
+            <Text
+              style={[
+                theme.text.body,
+                { color: mine ? theme.color.onPrimary : theme.color.ink },
+              ]}
+            >
+              {message.content}
+            </Text>
           </View>
         </View>
 
         {plate !== undefined && plate !== null && message.id !== undefined && (
-          <PlateCard key={noted ? 'noted' : 'open'} plate={plate} noted={noted} onNote={() => onNotePlate(message.id!)} />
+          <PlateCard
+            key={noted ? "noted" : "open"}
+            plate={plate}
+            noted={noted}
+            onNote={() => onNotePlate(message.id!)}
+          />
         )}
 
         {message.meals.map((meal) => (
-          <MealCard key={`${meal.id}-${meal.action}`} meal={meal} onUndo={onUndo} />
+          <MealCard
+            key={`${meal.id}-${meal.action}`}
+            meal={meal}
+            onUndo={onUndo}
+          />
         ))}
       </View>
     </>
@@ -334,17 +606,33 @@ const Chips = memo(function Chips({
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       style={{ marginHorizontal: -12 }}
-      contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4, gap: 6 }}
+      contentContainerStyle={{
+        paddingHorizontal: 12,
+        paddingVertical: 4,
+        gap: 6,
+      }}
     >
       {chips.map((chip) => (
         <Tap
           key={chip.label}
           onPress={() => onPick(chip)}
-          accessibilityHint={chip.draft !== undefined ? t('planning.coach.chips.draftHint') : t('planning.coach.chips.sendHint')}
-          style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 13, borderRadius: theme.radius.pill, backgroundColor: theme.color.card }}
+          accessibilityHint={
+            chip.draft !== undefined
+              ? t("planning.coach.chips.draftHint")
+              : t("planning.coach.chips.sendHint")
+          }
+          style={{
+            minHeight: 36,
+            justifyContent: "center",
+            paddingHorizontal: 13,
+            borderRadius: theme.radius.pill,
+            backgroundColor: theme.color.card,
+          }}
           hitSlop={4}
         >
-          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{chip.label}</Text>
+          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+            {chip.label}
+          </Text>
         </Tap>
       ))}
     </ScrollView>
@@ -374,7 +662,7 @@ const Composer = memo(function Composer({
   const input = useRef<TextInputInstance>(null);
   // A question that went unanswered comes back here, ready to send again.
   const failed = useCoachStore((state) => state.failed);
-  const [draft, setDraft] = useState(() => failed ?? seed?.text ?? '');
+  const [draft, setDraft] = useState(() => failed ?? seed?.text ?? "");
   // A new seed or a new failure replaces the letters, the failure last.
   const [seenSeed, setSeenSeed] = useState(seed);
   const [seenFailed, setSeenFailed] = useState(failed);
@@ -416,8 +704,8 @@ const Composer = memo(function Composer({
       <View
         style={{
           backgroundColor: theme.color.card,
-          flexDirection: 'row',
-          alignItems: 'flex-end',
+          flexDirection: "row",
+          alignItems: "flex-end",
           gap: 8,
           borderRadius: 24,
           paddingLeft: 16,
@@ -429,8 +717,8 @@ const Composer = memo(function Composer({
           ref={input}
           value={draft}
           onChangeText={setDraft}
-          placeholder={t('planning.coach.composer.placeholder')}
-          accessibilityLabel={t('planning.coach.composer.a11y')}
+          placeholder={t("planning.coach.composer.placeholder")}
+          accessibilityLabel={t("planning.coach.composer.a11y")}
           placeholderTextColor={theme.color.inkSecondary}
           multiline
           style={{
@@ -448,29 +736,49 @@ const Composer = memo(function Composer({
           dim={false}
           onPress={() => {
             const text = draft.trim();
-            setDraft('');
+            setDraft("");
             onSend(text);
           }}
-          accessibilityLabel={t('planning.coach.composer.send')}
+          accessibilityLabel={t("planning.coach.composer.send")}
           hitSlop={4}
           style={{
             width: 38,
             height: 38,
             borderRadius: 999,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: blocked ? theme.color.track : theme.color.primaryFill,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: blocked
+              ? theme.color.track
+              : theme.color.primaryFill,
           }}
         >
-          <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke={blocked ? theme.color.inkSecondary : theme.color.onPrimary} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+          <Svg
+            width={19}
+            height={19}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={blocked ? theme.color.inkSecondary : theme.color.onPrimary}
+            strokeWidth={2.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <Path d="M12 19V5M6 11l6-6 6 6" />
           </Svg>
         </Tap>
       </View>
       {/* The full count lives in the menu; the field only warns when it runs low. */}
       {remaining !== null && remaining <= 2 && (
-        <Text style={[theme.text.caption, { fontSize: 12, textAlign: 'center', color: theme.color.inkSecondary }]}>
-          {t('planning.coach.composer.remaining', { count: remaining })}
+        <Text
+          style={[
+            theme.text.caption,
+            {
+              fontSize: 12,
+              textAlign: "center",
+              color: theme.color.inkSecondary,
+            },
+          ]}
+        >
+          {t("planning.coach.composer.remaining", { count: remaining })}
         </Text>
       )}
     </Animated.View>
@@ -485,16 +793,16 @@ export default function CoachScreen() {
   // A question handed over from another screen lands in the field, unsent.
   const { ask: handed } = useLocalSearchParams<{ ask?: string }>();
   const [seed, setSeed] = useState<{ text: string } | null>(() =>
-    handed === undefined || handed === '' ? null : { text: handed },
+    handed === undefined || handed === "" ? null : { text: handed }
   );
   const [seenHanded, setSeenHanded] = useState(handed);
   if (handed !== seenHanded) {
     setSeenHanded(handed);
-    if (handed !== undefined && handed !== '') setSeed({ text: handed });
+    if (handed !== undefined && handed !== "") setSeed({ text: handed });
   }
   useEffect(() => {
-    if (handed === undefined || handed === '') return;
-    router.setParams({ ask: '' });
+    if (handed === undefined || handed === "") return;
+    router.setParams({ ask: "" });
   }, [handed]);
   const { status, messages, lever, load, ask, clear, undo } = useCoachStore(
     useShallow((state) => ({
@@ -505,7 +813,7 @@ export default function CoachScreen() {
       ask: state.ask,
       clear: state.clear,
       undo: state.undo,
-    })),
+    }))
   );
   const progress = useProgressStore((state) => state.progress);
   const loadProgress = useProgressStore((state) => state.load);
@@ -515,28 +823,34 @@ export default function CoachScreen() {
   const openMenu = () => {
     const remaining = useCoachStore.getState().remaining;
     Alert.alert(
-      t('planning.coach.title'),
-      remaining !== null && Number.isFinite(remaining) ? `${t('planning.coach.composer.remaining', { count: remaining })}.` : undefined,
+      t("planning.coach.title"),
+      remaining !== null && Number.isFinite(remaining)
+        ? `${t("planning.coach.composer.remaining", { count: remaining })}.`
+        : undefined,
       [
-        { text: t('common.close'), style: 'cancel' },
+        { text: t("common.close"), style: "cancel" },
         ...(useCoachStore.getState().messages.length > 0
           ? [
               {
-                text: t('planning.coach.menu.newConversation'),
-                style: 'destructive' as const,
+                text: t("planning.coach.menu.newConversation"),
+                style: "destructive" as const,
                 onPress: () =>
                   Alert.alert(
-                    t('planning.coach.menu.confirmTitle'),
-                    t('planning.coach.menu.confirmMessage'),
+                    t("planning.coach.menu.confirmTitle"),
+                    t("planning.coach.menu.confirmMessage"),
                     [
-                      { text: t('common.cancel'), style: 'cancel' },
-                      { text: t('planning.coach.menu.erase'), style: 'destructive', onPress: () => void clear() },
-                    ],
+                      { text: t("common.cancel"), style: "cancel" },
+                      {
+                        text: t("planning.coach.menu.erase"),
+                        style: "destructive",
+                        onPress: () => void clear(),
+                      },
+                    ]
                   ),
               },
             ]
           : []),
-      ],
+      ]
     );
   };
   const loadDay = useDayStore((state) => state.load);
@@ -550,19 +864,20 @@ export default function CoachScreen() {
   const send = useCallback(
     async (text: string) => {
       // The compass asks too, and must not cut in on an answer being written.
-      if (useCoachStore.getState().status === 'sending') return;
+      if (useCoachStore.getState().status === "sending") return;
       const lastLever = useCoachStore.getState().lever;
       await ask(text);
       const after = useCoachStore.getState();
       const answer = after.messages.at(-1);
-      if (answer?.role === 'assistant') AccessibilityInfo.announceForAccessibility(answer.content);
+      if (answer?.role === "assistant")
+        AccessibilityInfo.announceForAccessibility(answer.content);
       if ((after.messages.at(-1)?.meals.length ?? 0) > 0) {
         await Promise.all([loadDay(todayKey()), loadProgress()]);
       } else if (after.lever !== lastLever) {
         await loadProgress();
       }
     },
-    [ask, loadDay, loadProgress],
+    [ask, loadDay, loadProgress]
   );
   const askFromCompass = useCallback((text: string) => void send(text), [send]);
   const pick = useCallback(
@@ -570,7 +885,7 @@ export default function CoachScreen() {
       if (chip.draft !== undefined) setSeed({ text: chip.draft });
       else void send(chip.label);
     },
-    [send],
+    [send]
   );
   const takeBack = useCallback(
     (mealId: string) => {
@@ -578,7 +893,7 @@ export default function CoachScreen() {
         if (done) void loadDay(todayKey());
       });
     },
-    [undo, loadDay],
+    [undo, loadDay]
   );
 
   const notePlate = useCallback(
@@ -587,15 +902,20 @@ export default function CoachScreen() {
         .getState()
         .notePlate(messageId)
         .then((outcome) => {
-          if (outcome === 'noted') void Promise.all([loadDay(todayKey()), loadProgress()]);
+          if (outcome === "noted")
+            void Promise.all([loadDay(todayKey()), loadProgress()]);
           else
             Alert.alert(
-              outcome === 'quota' ? t('planning.coach.notePlate.quotaTitle') : t('planning.coach.notePlate.errorTitle'),
-              outcome === 'quota' ? t('planning.coach.notePlate.quotaMessage') : t('planning.coach.notePlate.errorMessage'),
+              outcome === "quota"
+                ? t("planning.coach.notePlate.quotaTitle")
+                : t("planning.coach.notePlate.errorTitle"),
+              outcome === "quota"
+                ? t("planning.coach.notePlate.quotaMessage")
+                : t("planning.coach.notePlate.errorMessage")
             );
         });
     },
-    [loadDay, loadProgress, t],
+    [loadDay, loadProgress, t]
   );
 
   // One scroll at most every quarter second while an answer streams in, and
@@ -613,7 +933,7 @@ export default function CoachScreen() {
     () => () => {
       if (follow.current !== null) clearTimeout(follow.current);
     },
-    [],
+    []
   );
 
   // The clock the chips and stamps read: taken again when the thread grows or
@@ -622,113 +942,249 @@ export default function CoachScreen() {
   useEffect(
     () =>
       useCoachStore.subscribe((state, previous) => {
-        if (state.messages.length !== previous.messages.length) setNow(new Date());
+        if (state.messages.length !== previous.messages.length)
+          setNow(new Date());
       }),
-    [],
+    []
   );
   useEffect(() => {
     const changed = () => setNow(new Date());
-    i18n.on('languageChanged', changed);
-    return () => i18n.off('languageChanged', changed);
+    i18n.on("languageChanged", changed);
+    return () => i18n.off("languageChanged", changed);
   }, [i18n]);
   const skipped = useMeStore((state) => state.profile?.skippedMoments);
-  const chips = useMemo(() => suggestionsFor(summary, now, skipped), [summary, now, skipped]);
+  const chips = useMemo(
+    () => suggestionsFor(summary, now, skipped),
+    [summary, now, skipped]
+  );
   // Under an answer, two next steps are enough, and never a question the thread already asked.
   const followUps = useMemo(() => {
-    const asked = new Set(messages.filter((message) => message.role === 'user').map((message) => message.content.trim()));
+    const asked = new Set(
+      messages
+        .filter((message) => message.role === "user")
+        .map((message) => message.content.trim())
+    );
     return chips.filter((chip) => !asked.has(chip.label)).slice(0, 2);
   }, [chips, messages]);
   const empty = messages.length === 0;
   const shownChips = useMemo(() => {
-    if (empty) return status !== 'loading' && status !== 'error' ? chips : NO_CHIPS;
-    return status === 'ready' || status === 'idle' ? followUps : NO_CHIPS;
+    if (empty)
+      return status !== "loading" && status !== "error" ? chips : NO_CHIPS;
+    return status === "ready" || status === "idle" ? followUps : NO_CHIPS;
   }, [empty, status, chips, followUps]);
   const stamps = useMemo(() => {
     return messages.map((message, index) =>
-      index === 0 || Date.parse(message.createdAt) - Date.parse(messages[index - 1].createdAt) > STAMP_GAP_MS
+      index === 0 ||
+      Date.parse(message.createdAt) -
+        Date.parse(messages[index - 1].createdAt) >
+        STAMP_GAP_MS
         ? stampOf(message.createdAt, now, t)
-        : null,
+        : null
     );
   }, [messages, now, t]);
 
-  const glassButton = { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' } as const;
+  const glassButton = {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  } as const;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.color.background }}>
-      <View style={{ paddingTop: sheetTop, paddingHorizontal: theme.space.screen, paddingBottom: theme.space.sm, flexDirection: 'row', alignItems: 'center' }}>
-        <Tap onPress={() => router.back()} accessibilityLabel={t('planning.coach.closeA11y')}>
+      <View
+        style={{
+          paddingTop: sheetTop,
+          paddingHorizontal: theme.space.screen,
+          paddingBottom: theme.space.sm,
+          flexDirection: "row",
+          alignItems: "center",
+        }}
+      >
+        <Tap
+          onPress={() => router.back()}
+          accessibilityLabel={t("planning.coach.closeA11y")}
+        >
           <Glass interactive style={glassButton}>
-            <Icon name="close" size={17} weight="bold" color={theme.color.ink} />
+            <Icon
+              name="close"
+              size={17}
+              weight="bold"
+              color={theme.color.ink}
+            />
           </Glass>
         </Tap>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+          }}
+        >
           <GloupMark size={30} enter />
-          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.heading, { flexShrink: 1, color: theme.color.ink }]}>
-            {t('planning.coach.title')}
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            style={[
+              theme.text.heading,
+              { flexShrink: 1, color: theme.color.ink },
+            ]}
+          >
+            {t("planning.coach.title")}
           </Text>
         </View>
-        <Tap onPress={openMenu} accessibilityLabel={t('planning.coach.moreA11y')}>
+        <Tap
+          onPress={openMenu}
+          accessibilityLabel={t("planning.coach.moreA11y")}
+        >
           <Glass interactive style={glassButton}>
             <Icon name="more" size={19} weight="bold" color={theme.color.ink} />
           </Glass>
         </Tap>
       </View>
 
-      <View style={{ marginHorizontal: theme.space.screen, marginBottom: theme.space.xs }}>
-        <CoachCompass progress={progress} lever={lever} today={todayKey()} onAsk={askFromCompass} />
+      <View
+        style={{
+          marginHorizontal: theme.space.screen,
+          marginBottom: theme.space.xs,
+        }}
+      >
+        <CoachCompass
+          progress={progress}
+          lever={lever}
+          today={todayKey()}
+          onAsk={askFromCompass}
+        />
       </View>
 
       <ScrollView
         ref={scroll}
         onContentSizeChange={empty ? undefined : followEnd}
         // The keyboard shrinks the thread without changing its content: keep the end in view.
-        onLayout={empty ? undefined : () => scroll.current?.scrollToEnd({ animated: false })}
-        contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, paddingBottom: theme.space.lg, gap: 8 }}
+        onLayout={
+          empty
+            ? undefined
+            : () => scroll.current?.scrollToEnd({ animated: false })
+        }
+        contentContainerStyle={{
+          paddingHorizontal: theme.space.screen,
+          paddingTop: theme.space.sm,
+          paddingBottom: theme.space.lg,
+          gap: 8,
+        }}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
       >
-        {empty && status !== 'loading' && status !== 'error' && (
-          <Text style={[theme.text.label, { ...theme.font.body, textAlign: 'center', color: theme.color.inkSecondary, marginTop: theme.space.lg }]}>
-            {t('planning.coach.empty')}
+        {empty && status !== "loading" && status !== "error" && (
+          <Text
+            style={[
+              theme.text.label,
+              {
+                ...theme.font.body,
+                textAlign: "center",
+                color: theme.color.inkSecondary,
+                marginTop: theme.space.lg,
+              },
+            ]}
+          >
+            {t("planning.coach.empty")}
           </Text>
         )}
 
         {messages.map((message, index) => (
-          <Bubble key={`${message.createdAt}-${index}`} message={message} stamp={stamps[index]} onUndo={takeBack} onNotePlate={notePlate} />
+          <Bubble
+            key={`${message.createdAt}-${index}`}
+            message={message}
+            stamp={stamps[index]}
+            onUndo={takeBack}
+            onNotePlate={notePlate}
+          />
         ))}
 
-        {status === 'sending' && <Answer />}
+        {status === "sending" && <Answer />}
 
-        {(status === 'error' || status === 'offline') && (
-          <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg, gap: 6 }}>
+        {(status === "error" || status === "offline") && (
+          <View
+            style={{
+              backgroundColor: theme.color.card,
+              borderRadius: theme.radius.card,
+              padding: theme.space.lg,
+              gap: 6,
+            }}
+          >
             <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
-              {status === 'offline' ? t('planning.coach.offline.title') : t('planning.coach.error.title')}
+              {status === "offline"
+                ? t("planning.coach.offline.title")
+                : t("planning.coach.error.title")}
             </Text>
-            <Text style={[theme.text.label, { ...theme.font.body, color: theme.color.inkSecondary }]}>
-              {status === 'offline' ? t('planning.coach.offline.message') : t('planning.coach.error.message')}
+            <Text
+              style={[
+                theme.text.label,
+                { ...theme.font.body, color: theme.color.inkSecondary },
+              ]}
+            >
+              {status === "offline"
+                ? t("planning.coach.offline.message")
+                : t("planning.coach.error.message")}
             </Text>
-            <Button label={t('planning.coach.reload')} variant="secondary" size="compact" style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => void load()} />
+            <Button
+              label={t("planning.coach.reload")}
+              variant="secondary"
+              size="compact"
+              style={{ alignSelf: "flex-start", marginTop: 6 }}
+              onPress={() => void load()}
+            />
           </View>
         )}
 
-        {status === 'quota' && (
-          <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, padding: theme.space.lg, gap: 6 }}>
-            <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>{t('planning.coach.quota.title')}</Text>
-            <Text style={[theme.text.label, { ...theme.font.body, color: theme.color.inkSecondary }]}>
-              {t('planning.coach.quota.message')}
+        {status === "quota" && (
+          <View
+            style={{
+              backgroundColor: theme.color.card,
+              borderRadius: theme.radius.card,
+              padding: theme.space.lg,
+              gap: 6,
+            }}
+          >
+            <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
+              {t("planning.coach.quota.title")}
+            </Text>
+            <Text
+              style={[
+                theme.text.label,
+                { ...theme.font.body, color: theme.color.inkSecondary },
+              ]}
+            >
+              {t("planning.coach.quota.message")}
             </Text>
             <Button
-              label={t('planning.coach.quota.unlimited')}
+              label={t("planning.coach.quota.unlimited")}
               variant="secondary"
               size="compact"
-              style={{ alignSelf: 'flex-start', marginTop: 6 }}
-              onPress={() => router.push({ pathname: '/paywall', params: { reason: 'coach' } })}
+              style={{ alignSelf: "flex-start", marginTop: 6 }}
+              onPress={() =>
+                router.push({
+                  pathname: "/paywall",
+                  params: { reason: "coach" },
+                })
+              }
             />
           </View>
         )}
       </ScrollView>
 
-      <Composer busy={status === 'sending'} seed={seed} chips={shownChips} onPick={pick} onSend={send} />
+      <Composer
+        busy={status === "sending"}
+        seed={seed}
+        chips={shownChips}
+        onPick={pick}
+        onSend={send}
+      />
     </View>
   );
 }

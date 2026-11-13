@@ -86,11 +86,17 @@ const CODE = /^-?[A-Za-z0-9_.:-]{1,64}$/u;
 const errorCode = (original: unknown): string | undefined => {
   if (typeof original !== "object" || original === null) return;
   const { code } = original as { code?: unknown };
-  return (typeof code === "string" || typeof code === "number") && CODE.test(String(code)) ? String(code) : undefined;
+  return (typeof code === "string" || typeof code === "number") &&
+    CODE.test(String(code))
+    ? String(code)
+    : undefined;
 };
 
 /** Rebuild the event from diagnostic fields; arbitrary context never survives. */
-export const sanitizeCrashEvent = (event: ErrorEvent, hint?: CrashHint): ErrorEvent => {
+export const sanitizeCrashEvent = (
+  event: ErrorEvent,
+  hint?: CrashHint
+): ErrorEvent => {
   const exceptions = (event.exception?.values ?? []).slice(-5);
   const code = errorCode(hint?.originalException);
   const clean: ErrorEvent = {
@@ -106,7 +112,9 @@ export const sanitizeCrashEvent = (event: ErrorEvent, hint?: CrashHint): ErrorEv
         // code per issue is the grouping wanted. The SDK lists the original last.
         type:
           (safeIdentifier(exception.type) ?? "Error") +
-          (code !== undefined && index === exceptions.length - 1 ? `(${code})` : ""),
+          (code !== undefined && index === exceptions.length - 1
+            ? `(${code})`
+            : ""),
       })),
     },
     threads: {

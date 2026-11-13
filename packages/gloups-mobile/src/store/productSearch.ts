@@ -1,9 +1,11 @@
-import { create } from 'zustand';
-import { apiFetch } from '@/api/client';
-import { searchOffline } from '@/catalog/offline';
-import type { Product } from './product';
+import { create } from "zustand";
 
-type Status = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
+import { apiFetch } from "@/api/client";
+import { searchOffline } from "@/catalog/offline";
+
+import type { Product } from "./product";
+
+type Status = "idle" | "loading" | "ready" | "empty" | "error";
 
 interface ProductSearchState {
   products: Product[];
@@ -22,11 +24,11 @@ export const useProductSearchStore = create<ProductSearchState>((set) => {
 
   return {
     products: [],
-    status: 'idle',
+    status: "idle",
 
     search: async (query) => {
       const mine = ++latest;
-      set({ status: 'loading' });
+      set({ status: "loading" });
 
       // The catalogue on the phone answers first and offline; the server is
       // asked as well when the phone found only a few, which is where a
@@ -34,28 +36,35 @@ export const useProductSearchStore = create<ProductSearchState>((set) => {
       const local = await searchOffline(query);
       if (mine !== latest) return;
       if (local.length >= ENOUGH) {
-        set({ products: local, status: 'ready' });
+        set({ products: local, status: "ready" });
         return;
       }
-      if (local.length > 0) set({ products: local, status: 'ready' });
+      if (local.length > 0) set({ products: local, status: "ready" });
 
       try {
         const body = await apiFetch<{ products: Product[] }>(
-          `/catalog/search?q=${encodeURIComponent(query)}`,
+          `/catalog/search?q=${encodeURIComponent(query)}`
         );
         if (mine !== latest) return;
         const known = new Set(local.map((product) => product.barcode));
-        const products = [...local, ...body.products.filter((product) => !known.has(product.barcode))];
-        set({ products, status: products.length === 0 ? 'empty' : 'ready' });
+        const products = [
+          ...local,
+          ...body.products.filter((product) => !known.has(product.barcode)),
+        ];
+        set({ products, status: products.length === 0 ? "empty" : "ready" });
       } catch {
         if (mine !== latest) return;
-        set(local.length > 0 ? { products: local, status: 'ready' } : { products: [], status: 'error' });
+        set(
+          local.length > 0
+            ? { products: local, status: "ready" }
+            : { products: [], status: "error" }
+        );
       }
     },
 
     reset: () => {
       latest += 1;
-      set({ products: [], status: 'idle' });
+      set({ products: [], status: "idle" });
     },
   };
 });

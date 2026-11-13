@@ -1,9 +1,10 @@
-import * as Notifications from 'expo-notifications';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { DaySummary, ShoppingItem } from '@gloups/contracts';
-import { t } from '@/i18n';
+import type { DaySummary, ShoppingItem } from "@gloups/contracts";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
 
-const SETTING_KEY = 'gloups.reminders';
+import { t } from "@/i18n";
+
+const SETTING_KEY = "gloups.reminders";
 
 /**
  * Late enough to be home from work, early enough to still pass a shop. A
@@ -17,8 +18,8 @@ const JOURNAL_HOUR = 20;
 const JOURNAL_MINUTE = 30;
 
 /** Fixed names: scheduling under one replaces what it held, so nothing doubles. */
-const SHOPPING_ID = 'gloups.reminder.shopping';
-const JOURNAL_ID = 'gloups.reminder.journal';
+const SHOPPING_ID = "gloups.reminder.shopping";
+const JOURNAL_ID = "gloups.reminder.journal";
 
 /** Every scheduling runs after the one before: launch reads the day several times at once. */
 let chain: Promise<unknown> = Promise.resolve();
@@ -32,7 +33,7 @@ let scheduled: string | null = null;
 
 export async function remindersOn(): Promise<boolean> {
   try {
-    return (await AsyncStorage.getItem(SETTING_KEY)) === 'on';
+    return (await AsyncStorage.getItem(SETTING_KEY)) === "on";
   } catch {
     return false;
   }
@@ -42,15 +43,15 @@ export async function remindersOn(): Promise<boolean> {
 export async function setReminders(on: boolean): Promise<boolean> {
   try {
     if (!on) {
-      await AsyncStorage.setItem(SETTING_KEY, 'off');
+      await AsyncStorage.setItem(SETTING_KEY, "off");
       scheduled = null;
       await Notifications.cancelAllScheduledNotificationsAsync();
       return false;
     }
 
     const asked = await Notifications.requestPermissionsAsync();
-    const granted = asked.status === 'granted';
-    await AsyncStorage.setItem(SETTING_KEY, granted ? 'on' : 'off');
+    const granted = asked.status === "granted";
+    await AsyncStorage.setItem(SETTING_KEY, granted ? "on" : "off");
     return granted;
   } catch {
     return false;
@@ -64,7 +65,7 @@ export async function setReminders(on: boolean): Promise<boolean> {
 export async function remindersBlocked(): Promise<boolean> {
   try {
     const permission = await Notifications.getPermissionsAsync();
-    return permission.status === 'denied' && !permission.canAskAgain;
+    return permission.status === "denied" && !permission.canAskAgain;
   } catch {
     return false;
   }
@@ -82,9 +83,10 @@ function ingredientsLine(items: ShoppingItem[], date: string): string | null {
     .filter((item) => !item.checked && item.plannedDate === date)
     .map((item) => item.name.toLowerCase());
   if (missing.length === 0) return null;
-  if (missing.length === 1) return t('planning.reminders.shopping.missingOne', { item: missing[0] });
-  return t('planning.reminders.shopping.missingMany', {
-    items: missing.slice(0, -1).join(', '),
+  if (missing.length === 1)
+    return t("planning.reminders.shopping.missingOne", { item: missing[0] });
+  return t("planning.reminders.shopping.missingMany", {
+    items: missing.slice(0, -1).join(", "),
     last: missing[missing.length - 1],
   });
 }
@@ -94,34 +96,56 @@ function ingredientsLine(items: ShoppingItem[], date: string): string | null {
  * the day is read. They are local, so they can only know what the app knew
  * when it was last opened: rescheduling on every read is what keeps them true.
  */
-export function syncReminders(summary: DaySummary, shopping: ShoppingItem[], date: string): Promise<void> {
+export function syncReminders(
+  summary: DaySummary,
+  shopping: ShoppingItem[],
+  date: string
+): Promise<void> {
   // Callers fire and forget, and the next read reschedules from scratch, so a
   // native scheduling failure must not surface as an unhandled rejection.
-  const run = chain.then(() => schedule(summary, shopping, date)).catch(() => undefined);
+  const run = chain
+    .then(() => schedule(summary, shopping, date))
+    .catch(() => undefined);
   chain = run;
   return run;
 }
 
-async function schedule(summary: DaySummary, shopping: ShoppingItem[], date: string): Promise<void> {
+async function schedule(
+  summary: DaySummary,
+  shopping: ShoppingItem[],
+  date: string
+): Promise<void> {
   if (!(await remindersOn())) return;
 
-  const dinner = summary.planned.find((meal) => meal.mealType === 'dinner') ?? null;
+  const dinner =
+    summary.planned.find((meal) => meal.mealType === "dinner") ?? null;
   const missing = dinner === null ? null : ingredientsLine(shopping, date);
   const plan = {
     shopping:
       dinner !== null && missing !== null
-        ? { title: t('planning.reminders.shopping.title', { dish: dinner.title }), body: missing, data: { href: '/courses' } }
+        ? {
+            title: t("planning.reminders.shopping.title", {
+              dish: dinner.title,
+            }),
+            body: missing,
+            data: { href: "/courses" },
+          }
         : null,
     // The words are in the plan, so a language change makes it differ and reschedules.
     journal:
       summary.meals.length === 0
-        ? { title: t('planning.reminders.journal.title'), body: t('planning.reminders.journal.body'), data: { href: '/camera' } }
+        ? {
+            title: t("planning.reminders.journal.title"),
+            body: t("planning.reminders.journal.body"),
+            data: { href: "/camera" },
+          }
         : null,
   };
   const key = JSON.stringify(plan);
   if (key === scheduled) return;
   // A launch starts clean once: earlier versions scheduled under random names.
-  if (scheduled === null) await Notifications.cancelAllScheduledNotificationsAsync();
+  if (scheduled === null)
+    await Notifications.cancelAllScheduledNotificationsAsync();
 
   if (plan.shopping !== null) {
     await Notifications.scheduleNotificationAsync({

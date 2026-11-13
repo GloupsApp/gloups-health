@@ -1,5 +1,6 @@
-import { sanitizeCrashEvent } from "./crash-privacy";
 import type { ErrorEvent } from "@sentry/react-native";
+
+import { sanitizeCrashEvent } from "./crash-privacy";
 
 test("crash reports preserve source-map evidence while discarding credential-bearing context", () => {
   const event: ErrorEvent = {
@@ -58,7 +59,9 @@ test("crash reports preserve source-map evidence while discarding credential-bea
   };
 
   const clean = sanitizeCrashEvent(event);
-  expect(JSON.stringify(clean)).not.toMatch(/secret|synthetic@example|cookie|password|accessToken/u);
+  expect(JSON.stringify(clean)).not.toMatch(
+    /secret|synthetic@example|cookie|password|accessToken/u
+  );
   expect(clean.exception?.values?.[0]?.type).toEqual("TypeError");
   expect(clean.exception?.values?.[0]?.stacktrace?.frames?.[0]).toEqual({
     colno: 12_345,
@@ -66,7 +69,9 @@ test("crash reports preserve source-map evidence while discarding credential-bea
     function: "performAuthAction",
     lineno: 1,
   });
-  expect(clean.debug_meta?.images?.[0]?.debug_id).toEqual("7b142aa6-973f-48e2-9ba1-ba9675867b6d");
+  expect(clean.debug_meta?.images?.[0]?.debug_id).toEqual(
+    "7b142aa6-973f-48e2-9ba1-ba9675867b6d"
+  );
   expect(clean.release).toEqual("mobile.synthetic.1");
   expect(event.user?.email).toEqual("synthetic@example.test");
 });
@@ -139,9 +144,13 @@ test("codes that are not identifiers never leave the phone", () => {
   ];
 
   for (const originalException of originals) {
-    expect(sanitizeCrashEvent(event(), { originalException }).exception?.values?.[0]?.type).toEqual("Error");
+    expect(
+      sanitizeCrashEvent(event(), { originalException }).exception?.values?.[0]
+        ?.type
+    ).toEqual("Error");
   }
-  expect(sanitizeCrashEvent(event(), { originalException: { code: -1009 } }).exception?.values?.[0]?.type).toEqual(
-    "Error(-1009)",
-  );
+  expect(
+    sanitizeCrashEvent(event(), { originalException: { code: -1009 } })
+      .exception?.values?.[0]?.type
+  ).toEqual("Error(-1009)");
 });

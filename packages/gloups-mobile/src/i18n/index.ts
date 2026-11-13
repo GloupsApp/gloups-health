@@ -1,9 +1,9 @@
-import i18next from 'i18next';
-import { initReactI18next } from 'react-i18next';
-import { create } from 'zustand';
-import { shareLanguage } from '@/lib/widget';
-import { en } from './locales/en';
-import { fr } from './locales/fr';
+import i18next from "i18next";
+import { initReactI18next } from "react-i18next";
+import { create } from "zustand";
+
+import { shareLanguage } from "@/lib/widget";
+
 import {
   DEFAULT_LANGUAGE,
   LANGUAGES,
@@ -12,11 +12,13 @@ import {
   resolveLanguage,
   type Language,
   type LanguageChoice,
-} from './language';
+} from "./language";
+import { en } from "./locales/en";
+import { fr } from "./locales/fr";
 
-export { LANGUAGES, type Language, type LanguageChoice } from './language';
+export { LANGUAGES, type Language, type LanguageChoice } from "./language";
 
-const CHOICE_KEY = 'gloups.language';
+const CHOICE_KEY = "gloups.language";
 
 interface ChoiceStorage {
   getItemSync(key: string): string | null;
@@ -30,7 +32,8 @@ interface ChoiceStorage {
 function choiceStorage(): ChoiceStorage | null {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return (require('expo-sqlite/kv-store') as { Storage: ChoiceStorage }).Storage;
+    return (require("expo-sqlite/kv-store") as { Storage: ChoiceStorage })
+      .Storage;
   } catch {
     return null;
   }
@@ -39,9 +42,9 @@ function choiceStorage(): ChoiceStorage | null {
 function storedChoice(): LanguageChoice {
   try {
     const stored = choiceStorage()?.getItemSync(CHOICE_KEY);
-    return isLanguageChoice(stored) ? stored : 'system';
+    return isLanguageChoice(stored) ? stored : "system";
   } catch {
-    return 'system';
+    return "system";
   }
 }
 

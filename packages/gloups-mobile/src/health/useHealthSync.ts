@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
-import { lastSyncedAt, syncHealth } from './auto-sync';
-import { getHealthBridge } from './bridge';
+import { useEffect, useState } from "react";
+import { AppState } from "react-native";
+
+import { lastSyncedAt, syncHealth } from "./auto-sync";
+import { getHealthBridge } from "./bridge";
 
 /** A workout writes samples by the dozen: one read a minute is plenty to follow it. */
 const LIVE_THROTTLE_MS = 60 * 1000;
@@ -19,9 +20,15 @@ export function useHealthSync(onSynced: () => void): Date | null {
     const run = (force: boolean) => {
       void syncHealth({ force })
         .then(async (outcome) => {
-          if (outcome?.status === 'synced' && (outcome.daysWritten > 0 || outcome.weightsWritten > 0)) onSynced();
+          if (
+            outcome?.status === "synced" &&
+            (outcome.daysWritten > 0 || outcome.weightsWritten > 0)
+          )
+            onSynced();
           const at = await lastSyncedAt();
-          setReadAt((previous) => (previous?.getTime() === at?.getTime() ? previous : at));
+          setReadAt((previous) =>
+            previous?.getTime() === at?.getTime() ? previous : at
+          );
         })
         // The next foreground or Health change tries again.
         .catch(() => undefined);
@@ -48,8 +55,8 @@ export function useHealthSync(onSynced: () => void): Date | null {
 
     run(false);
     watch();
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
         run(false);
         watch();
       } else {

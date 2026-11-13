@@ -1,17 +1,25 @@
-import { Tap } from '@/components/Tap';
-import Animated from 'react-native-reanimated';
-import { Rise } from '@/components/Rise';
-import { arrive, STAGGER_MS } from '@/theme/motion';
-import { useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { COUNTED_CONFIDENCE, type Meal, type MealItem, type MealTip, type MealType } from '@gloups/contracts';
-import { useTranslation } from 'react-i18next';
-import { useTheme } from '@/theme/useTheme';
-import { formatCalories } from '@/lib/format';
-import { Eyebrow } from '@/components/Eyebrow';
-import { Icon } from '@/components/Icon';
-import { MealHeadline } from './MealHeadline';
-import { MealItemRow } from './MealItemRow';
+import {
+  COUNTED_CONFIDENCE,
+  type Meal,
+  type MealItem,
+  type MealTip,
+  type MealType,
+} from "@gloups/contracts";
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
+
+import { Eyebrow } from "@/components/Eyebrow";
+import { Icon } from "@/components/Icon";
+import { Rise } from "@/components/Rise";
+import { Tap } from "@/components/Tap";
+import { formatCalories } from "@/lib/format";
+import { arrive, STAGGER_MS } from "@/theme/motion";
+import { useTheme } from "@/theme/useTheme";
+
+import { MealHeadline } from "./MealHeadline";
+import { MealItemRow } from "./MealItemRow";
 
 /**
  * A meal as one sheet, the same after an analysis and in the journal: the
@@ -61,7 +69,13 @@ export function MealResult({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const card = { backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous' as const, paddingLeft: theme.space.lg, overflow: 'hidden' as const };
+  const card = {
+    backgroundColor: theme.color.card,
+    borderRadius: theme.radius.card,
+    borderCurve: "continuous" as const,
+    paddingLeft: theme.space.lg,
+    overflow: "hidden" as const,
+  };
 
   // The cooking fat the estimate assumed is one line however many items it
   // takes; the lines nobody could name come first.
@@ -77,7 +91,8 @@ export function MealResult({
     return { unsure, settled, assumed };
   }, [meal.items]);
 
-  const removable = plate.unsure.length + plate.settled.length > 1 ? onRemove : undefined;
+  const removable =
+    plate.unsure.length + plate.settled.length > 1 ? onRemove : undefined;
   const row = (item: MealItem, divider: boolean) => (
     <MealItemRow
       key={item.id}
@@ -92,33 +107,81 @@ export function MealResult({
       pinned={pinned?.has(item.id)}
     />
   );
-  const action = { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, paddingRight: theme.space.lg } as const;
+  const action = {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.space.sm,
+    paddingRight: theme.space.lg,
+  } as const;
 
   return (
-    <View style={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, gap: theme.space.xl }}>
+    <View
+      style={{
+        paddingHorizontal: theme.space.screen,
+        paddingTop: theme.space.sm,
+        gap: theme.space.xl,
+      }}
+    >
       <Rise index={0}>
-        <MealHeadline meal={meal} thumbnail={thumbnail} onMealType={onMealType} onTime={onTime} />
+        <MealHeadline
+          meal={meal}
+          thumbnail={thumbnail}
+          onMealType={onMealType}
+          onTime={onTime}
+        />
       </Rise>
 
-      <Animated.View entering={arrive(STAGGER_MS)} style={{ gap: theme.space.sm }}>
-        <Eyebrow style={{ marginLeft: theme.space.lg }}>{t('logging.mealResult.onThePlate')}</Eyebrow>
+      <Animated.View
+        entering={arrive(STAGGER_MS)}
+        style={{ gap: theme.space.sm }}
+      >
+        <Eyebrow style={{ marginLeft: theme.space.lg }}>
+          {t("logging.mealResult.onThePlate")}
+        </Eyebrow>
         <View style={card}>
           {plate.unsure.map((item, index) => row(item, index > 0))}
           {plate.assumed.length > 0 && (
-            <CookingLine assumed={plate.assumed} divider={plate.unsure.length > 0} onAnswer={onCooking} />
+            <CookingLine
+              assumed={plate.assumed}
+              divider={plate.unsure.length > 0}
+              onAnswer={onCooking}
+            />
           )}
-          {plate.settled.map((item, index) => row(item, index > 0 || plate.unsure.length + plate.assumed.length > 0))}
+          {plate.settled.map((item, index) =>
+            row(
+              item,
+              index > 0 || plate.unsure.length + plate.assumed.length > 0
+            )
+          )}
           {tip !== undefined && onTip !== undefined && (
             <Tap
               onPress={() => onTip(tip)}
               accessibilityLabel={tip.text}
-              style={[action, { minHeight: 52, paddingVertical: 11, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.line }]}
+              style={[
+                action,
+                {
+                  minHeight: 52,
+                  paddingVertical: 11,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: theme.color.line,
+                },
+              ]}
             >
               <Icon name="sparkles" size={15} color={theme.color.accentText} />
-              <Text style={[theme.text.label, { flex: 1, fontWeight: '400', color: theme.color.ink }]}>{tip.text}</Text>
+              <Text
+                style={[
+                  theme.text.label,
+                  { flex: 1, fontWeight: "400", color: theme.color.ink },
+                ]}
+              >
+                {tip.text}
+              </Text>
               {tip.deltaKcal !== 0 && (
-                <Text style={[theme.text.meta, { color: theme.color.positiveText }]}>
-                  {`${tip.deltaKcal > 0 ? '+' : '-'}${formatCalories(Math.abs(tip.deltaKcal))}`}
+                <Text
+                  style={[theme.text.meta, { color: theme.color.positiveText }]}
+                >
+                  {`${tip.deltaKcal > 0 ? "+" : "-"}${formatCalories(Math.abs(tip.deltaKcal))}`}
                 </Text>
               )}
             </Tap>
@@ -128,19 +191,49 @@ export function MealResult({
         {(onAdd !== undefined || onCorrect !== undefined) && (
           <View style={[card, { marginTop: theme.space.xs }]}>
             {onAdd !== undefined && (
-              <Tap onPress={onAdd} disabled={adding} dim={false} accessibilityLabel={t('logging.mealResult.addFood')} accessibilityState={{ busy: adding }} style={action}>
-                {adding ? <ActivityIndicator color={theme.color.accentText} /> : <Icon name="plus" size={15} weight="bold" color={theme.color.accentText} />}
-                <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('logging.mealResult.addFood')}</Text>
+              <Tap
+                onPress={onAdd}
+                disabled={adding}
+                dim={false}
+                accessibilityLabel={t("logging.mealResult.addFood")}
+                accessibilityState={{ busy: adding }}
+                style={action}
+              >
+                {adding ? (
+                  <ActivityIndicator color={theme.color.accentText} />
+                ) : (
+                  <Icon
+                    name="plus"
+                    size={15}
+                    weight="bold"
+                    color={theme.color.accentText}
+                  />
+                )}
+                <Text
+                  style={[theme.text.body, { color: theme.color.accentText }]}
+                >
+                  {t("logging.mealResult.addFood")}
+                </Text>
               </Tap>
             )}
             {/* A sentence rewrites the whole meal: the last resort, since a line is corrected on the line. */}
             {onCorrect !== undefined && (
               <Tap
                 onPress={onCorrect}
-                style={[action, onAdd !== undefined && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.line }]}
+                style={[
+                  action,
+                  onAdd !== undefined && {
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderTopColor: theme.color.line,
+                  },
+                ]}
               >
                 <Icon name="pencil" size={15} color={theme.color.accentText} />
-                <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('logging.mealResult.correct')}</Text>
+                <Text
+                  style={[theme.text.body, { color: theme.color.accentText }]}
+                >
+                  {t("logging.mealResult.correct")}
+                </Text>
               </Tap>
             )}
           </View>
@@ -154,30 +247,99 @@ export function MealResult({
  * The one thing a photo cannot tell: how it was cooked. The estimate counted
  * some fat it never saw; the first answer keeps it, the second takes it out.
  */
-function CookingLine({ assumed, divider, onAnswer }: { assumed: MealItem[]; divider: boolean; onAnswer?: (fat: boolean) => void }) {
+function CookingLine({
+  assumed,
+  divider,
+  onAnswer,
+}: {
+  assumed: MealItem[];
+  divider: boolean;
+  onAnswer?: (fat: boolean) => void;
+}) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const grams = Math.round(assumed.reduce((total, item) => total + (item.grams ?? item.quantity), 0));
+  const grams = Math.round(
+    assumed.reduce((total, item) => total + (item.grams ?? item.quantity), 0)
+  );
   const kcal = assumed.reduce((total, item) => total + item.kcal, 0);
-  const chip = { minHeight: 32, justifyContent: 'center' as const, paddingHorizontal: 12, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface };
+  const chip = {
+    minHeight: 32,
+    justifyContent: "center" as const,
+    paddingHorizontal: 12,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.color.surface,
+  };
 
   return (
-    <View style={{ paddingRight: theme.space.lg, paddingVertical: 11, gap: 10, borderTopWidth: divider ? StyleSheet.hairlineWidth : 0, borderTopColor: theme.color.line }}>
-      <View style={{ minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm }}>
-        <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: theme.color.accent }} />
+    <View
+      style={{
+        paddingRight: theme.space.lg,
+        paddingVertical: 11,
+        gap: 10,
+        borderTopWidth: divider ? StyleSheet.hairlineWidth : 0,
+        borderTopColor: theme.color.line,
+      }}
+    >
+      <View
+        style={{
+          minHeight: 26,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: theme.space.sm,
+        }}
+      >
+        <View
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 999,
+            backgroundColor: theme.color.accent,
+          }}
+        />
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-          <Text style={[theme.text.body, { color: theme.color.ink }]}>{t('logging.mealResult.cooking.title')}</Text>
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('logging.mealResult.cooking.grams', { grams })}</Text>
+          <Text style={[theme.text.body, { color: theme.color.ink }]}>
+            {t("logging.mealResult.cooking.title")}
+          </Text>
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {t("logging.mealResult.cooking.grams", { grams })}
+          </Text>
         </View>
-        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{formatCalories(kcal)}</Text>
+        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
+          {formatCalories(kcal)}
+        </Text>
       </View>
       {onAnswer !== undefined && (
-        <View style={{ marginLeft: 15, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <Tap onPress={() => onAnswer(true)} hitSlop={6} accessibilityLabel={t('logging.mealResult.cooking.yesLabel')} style={chip}>
-            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{t('logging.mealResult.cooking.yes')}</Text>
+        <View
+          style={{
+            marginLeft: 15,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: 6,
+          }}
+        >
+          <Tap
+            onPress={() => onAnswer(true)}
+            hitSlop={6}
+            accessibilityLabel={t("logging.mealResult.cooking.yesLabel")}
+            style={chip}
+          >
+            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+              {t("logging.mealResult.cooking.yes")}
+            </Text>
           </Tap>
-          <Tap onPress={() => onAnswer(false)} hitSlop={6} accessibilityLabel={t('logging.mealResult.cooking.noLabel')} style={chip}>
-            <Text style={[theme.text.meta, { color: theme.color.inkOnSurface }]}>{t('logging.mealResult.cooking.no')}</Text>
+          <Tap
+            onPress={() => onAnswer(false)}
+            hitSlop={6}
+            accessibilityLabel={t("logging.mealResult.cooking.noLabel")}
+            style={chip}
+          >
+            <Text
+              style={[theme.text.meta, { color: theme.color.inkOnSurface }]}
+            >
+              {t("logging.mealResult.cooking.no")}
+            </Text>
           </Tap>
         </View>
       )}

@@ -1,40 +1,57 @@
-import { Tap } from '@/components/Tap';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useShallow } from 'zustand/react/shallow';
-import type { FavoriteLine, MealItem, MealType } from '@gloups/contracts';
-import { useTranslation } from 'react-i18next';
-import { useTheme } from '@/theme/useTheme';
-import { formatCalories, formatKcal } from '@/lib/format';
-import { announceLogged } from '@/lib/logged';
-import { useAnalysisStore, type AnalysisPhase } from '@/store/analysis';
-import { useDayStore, todayKey } from '@/store/day';
-import { useHabitsStore, type Habit } from '@/store/habits';
-import { quotaLabel, useMeStore } from '@/store/me';
-import { AnalysingSheet } from '@/components/AnalysingSheet';
-import { MealResult } from '@/components/MealResult';
-import { CorrectionSheet } from '@/components/CorrectionSheet';
-import { AddFoodSheet } from '@/components/AddFoodSheet';
-import { UndoRemove } from '@/components/UndoRemove';
-import { Button } from '@/components/Button';
-import { Icon, type IconName } from '@/components/Icon';
-import { Eyebrow } from '@/components/Eyebrow';
-import { BottomBar } from '@/components/BottomBar';
-import { SheetHeader } from '@/components/SheetHeader';
+import type { FavoriteLine, MealItem, MealType } from "@gloups/contracts";
+import { router, useLocalSearchParams } from "expo-router";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useShallow } from "zustand/react/shallow";
 
-const SUGGESTIONS = ['coffee', 'apple', 'croissant', 'pasta', 'wine'] as const;
+import { AddFoodSheet } from "@/components/AddFoodSheet";
+import { AnalysingSheet } from "@/components/AnalysingSheet";
+import { BottomBar } from "@/components/BottomBar";
+import { Button } from "@/components/Button";
+import { CorrectionSheet } from "@/components/CorrectionSheet";
+import { Eyebrow } from "@/components/Eyebrow";
+import { Icon, type IconName } from "@/components/Icon";
+import { MealResult } from "@/components/MealResult";
+import { SheetHeader } from "@/components/SheetHeader";
+import { Tap } from "@/components/Tap";
+import { UndoRemove } from "@/components/UndoRemove";
+import { formatCalories, formatKcal } from "@/lib/format";
+import { announceLogged } from "@/lib/logged";
+import { useAnalysisStore, type AnalysisPhase } from "@/store/analysis";
+import { useDayStore, todayKey } from "@/store/day";
+import { useHabitsStore, type Habit } from "@/store/habits";
+import { quotaLabel, useMeStore } from "@/store/me";
+import { useTheme } from "@/theme/useTheme";
 
-type Trouble = 'quota' | 'unreadable' | 'nofood' | 'unavailable' | 'queued' | 'error';
+const SUGGESTIONS = ["coffee", "apple", "croissant", "pasta", "wine"] as const;
+
+type Trouble =
+  | "quota"
+  | "unreadable"
+  | "nofood"
+  | "unavailable"
+  | "queued"
+  | "error";
 
 /** Each way an analysis can end without a plate; its title is also what VoiceOver says. */
 const TROUBLE: Record<Trouble, IconName> = {
-  quota: 'hourglass',
-  unreadable: 'eyeSlash',
-  nofood: 'forkKnife',
-  unavailable: 'clock',
-  queued: 'offline',
-  error: 'warning',
+  quota: "hourglass",
+  unreadable: "eyeSlash",
+  nofood: "forkKnife",
+  unavailable: "clock",
+  queued: "offline",
+  error: "warning",
 };
 
 function isTrouble(phase: AnalysisPhase): phase is Trouble {
@@ -62,12 +79,12 @@ const QuickMeal = memo(function QuickMeal({
       disabled={busy}
       dim={!mine}
       onPress={() => onLog(habit.id)}
-      accessibilityLabel={t('logging.log.again', { title: habit.title })}
+      accessibilityLabel={t("logging.log.again", { title: habit.title })}
       accessibilityState={{ disabled: busy, busy: mine }}
       style={{
         minHeight: 52,
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: "row",
+        alignItems: "center",
         gap: 10,
         paddingRight: theme.space.lg,
         paddingVertical: 10,
@@ -76,20 +93,26 @@ const QuickMeal = memo(function QuickMeal({
       }}
     >
       <Icon
-        name={habit.favorite ? 'star' : 'clock'}
+        name={habit.favorite ? "star" : "clock"}
         size={16}
         weight="light"
         color={habit.favorite ? theme.color.accent : theme.color.inkSecondary}
-        fill={habit.favorite ? theme.color.accent : 'none'}
+        fill={habit.favorite ? theme.color.accent : "none"}
       />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[theme.text.body, { color: theme.color.ink }]}>{habit.title}</Text>
-        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{habit.detail}</Text>
+        <Text style={[theme.text.body, { color: theme.color.ink }]}>
+          {habit.title}
+        </Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {habit.detail}
+        </Text>
       </View>
       {mine ? (
         <ActivityIndicator color={theme.color.accentText} />
       ) : (
-        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>{formatCalories(habit.totalKcal)}</Text>
+        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
+          {formatCalories(habit.totalKcal)}
+        </Text>
       )}
     </Tap>
   );
@@ -111,7 +134,7 @@ const Habits = memo(function Habits() {
     if (useHabitsStore.getState().logging !== null) return;
     setFailed(false);
     const result = await useHabitsStore.getState().log(id);
-    if (result.status === 'error') {
+    if (result.status === "error") {
       setFailed(true);
       return;
     }
@@ -123,8 +146,18 @@ const Habits = memo(function Habits() {
 
   return (
     <View style={{ gap: theme.space.sm }}>
-      <Eyebrow style={{ marginLeft: theme.space.lg }}>{t('logging.log.habits')}</Eyebrow>
-      <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingLeft: theme.space.lg, overflow: 'hidden' }}>
+      <Eyebrow style={{ marginLeft: theme.space.lg }}>
+        {t("logging.log.habits")}
+      </Eyebrow>
+      <View
+        style={{
+          backgroundColor: theme.color.card,
+          borderRadius: theme.radius.card,
+          borderCurve: "continuous",
+          paddingLeft: theme.space.lg,
+          overflow: "hidden",
+        }}
+      >
         {habits.map((habit, index) => (
           <QuickMeal
             key={habit.id}
@@ -137,8 +170,14 @@ const Habits = memo(function Habits() {
         ))}
       </View>
       {failed && (
-        <Text accessibilityRole="alert" style={[theme.text.caption, { marginLeft: theme.space.lg, color: theme.color.danger }]}>
-          {t('logging.log.habitFailed')}
+        <Text
+          accessibilityRole="alert"
+          style={[
+            theme.text.caption,
+            { marginLeft: theme.space.lg, color: theme.color.danger },
+          ]}
+        >
+          {t("logging.log.habitFailed")}
         </Text>
       )}
     </View>
@@ -168,10 +207,21 @@ const Composer = memo(function Composer({
 
   return (
     <>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.sm, paddingBottom: 24, gap: theme.space.xl }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: theme.space.screen,
+          paddingTop: theme.space.sm,
+          paddingBottom: 24,
+          gap: theme.space.xl,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={{ gap: theme.space.md }}>
-          <Text accessibilityRole="header" style={[theme.text.heading, { color: theme.color.ink }]}>
-            {t('logging.log.question')}
+          <Text
+            accessibilityRole="header"
+            style={[theme.text.heading, { color: theme.color.ink }]}
+          >
+            {t("logging.log.question")}
           </Text>
 
           <TextInput
@@ -179,20 +229,20 @@ const Composer = memo(function Composer({
             onChangeText={setText}
             autoFocus
             multiline
-            placeholder={t('logging.log.placeholder')}
+            placeholder={t("logging.log.placeholder")}
             placeholderTextColor={theme.color.inkSecondary}
-            accessibilityLabel={t('logging.log.inputLabel')}
+            accessibilityLabel={t("logging.log.inputLabel")}
             style={{
               minHeight: 88,
               backgroundColor: theme.color.card,
               borderRadius: 18,
-              borderCurve: 'continuous',
+              borderCurve: "continuous",
               paddingHorizontal: theme.space.lg,
               paddingTop: 14,
               paddingBottom: 14,
               ...theme.text.body,
               color: theme.color.ink,
-              textAlignVertical: 'top',
+              textAlignVertical: "top",
             }}
           />
 
@@ -201,38 +251,84 @@ const Composer = memo(function Composer({
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             style={{ marginHorizontal: -theme.space.screen }}
-            contentContainerStyle={{ paddingHorizontal: theme.space.screen, gap: theme.space.sm }}
+            contentContainerStyle={{
+              paddingHorizontal: theme.space.screen,
+              gap: theme.space.sm,
+            }}
           >
-            {SUGGESTIONS.map((id) => t(`logging.log.suggestions.${id}`)).map((suggestion) => (
-              <Tap
-                key={suggestion}
-                onPress={() => setText(suggestion)}
-                style={{ minHeight: 36, justifyContent: 'center', backgroundColor: theme.color.card, borderRadius: theme.radius.pill, paddingHorizontal: 14 }}
-                hitSlop={4}
-              >
-                <Text style={[theme.text.label, { fontWeight: '400', color: theme.color.ink }]}>{suggestion}</Text>
-              </Tap>
-            ))}
+            {SUGGESTIONS.map((id) => t(`logging.log.suggestions.${id}`)).map(
+              (suggestion) => (
+                <Tap
+                  key={suggestion}
+                  onPress={() => setText(suggestion)}
+                  style={{
+                    minHeight: 36,
+                    justifyContent: "center",
+                    backgroundColor: theme.color.card,
+                    borderRadius: theme.radius.pill,
+                    paddingHorizontal: 14,
+                  }}
+                  hitSlop={4}
+                >
+                  <Text
+                    style={[
+                      theme.text.label,
+                      { fontWeight: "400", color: theme.color.ink },
+                    ]}
+                  >
+                    {suggestion}
+                  </Text>
+                </Tap>
+              )
+            )}
           </ScrollView>
         </View>
 
         {date === undefined && <Habits />}
 
         <Tap
-          onPress={() => router.push({ pathname: '/manual', params: { q: written.length > 0 ? written : undefined, date } })}
-          style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingHorizontal: theme.space.lg }}
+          onPress={() =>
+            router.push({
+              pathname: "/manual",
+              params: { q: written.length > 0 ? written : undefined, date },
+            })
+          }
+          style={{
+            minHeight: 48,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            backgroundColor: theme.color.card,
+            borderRadius: theme.radius.card,
+            borderCurve: "continuous",
+            paddingHorizontal: theme.space.lg,
+          }}
         >
           <Icon name="pencil" size={17} color={theme.color.accentText} />
-          <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>{t('logging.log.manual')}</Text>
-          <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
+          <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>
+            {t("logging.log.manual")}
+          </Text>
+          <Icon
+            name="chevron"
+            size={13}
+            weight="bold"
+            color={theme.color.inkTertiary}
+          />
         </Tap>
       </ScrollView>
 
       {/* The accessory that rides on the keyboard: the quota beside the one action it spends. */}
-      <BottomBar style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={[theme.text.caption, { flex: 1, color: theme.color.inkSecondary }]}>{quota ?? ''}</Text>
+      <BottomBar style={{ flexDirection: "row", alignItems: "center" }}>
+        <Text
+          style={[
+            theme.text.caption,
+            { flex: 1, color: theme.color.inkSecondary },
+          ]}
+        >
+          {quota ?? ""}
+        </Text>
         <Button
-          label={t('logging.photoConfirmation.analyse')}
+          label={t("logging.photoConfirmation.analyse")}
           disabled={written.length < 2}
           loading={sending}
           onPress={() => {
@@ -254,8 +350,11 @@ export default function LogScreen() {
   // A sentence written on the camera screen arrives with the route: the sheet
   // is where an analysis is watched, wherever it was asked for.
   const { q, date } = useLocalSearchParams<{ q?: string; date?: string }>();
-  const eatenAt = useMemo(() => (date === undefined ? undefined : new Date(`${date}T12:00:00`)), [date]);
-  const [asked, setAsked] = useState(q ?? '');
+  const eatenAt = useMemo(
+    () => (date === undefined ? undefined : new Date(`${date}T12:00:00`)),
+    [date]
+  );
+  const [asked, setAsked] = useState(q ?? "");
   const started = useRef(false);
   const {
     phase,
@@ -300,7 +399,7 @@ export default function LogScreen() {
       answerCooking: state.answerCooking,
       applyTip: state.applyTip,
       reset: state.reset,
-    })),
+    }))
   );
   const loadDay = useDayStore((state) => state.load);
   const summary = useDayStore((state) => state.summary);
@@ -311,8 +410,13 @@ export default function LogScreen() {
   // A tip about a food taken off the plate, or answered away like the oil, has
   // nothing left to act on; of the rest, one is shown.
   const tip = useMemo(
-    () => tips.find((candidate) => meal?.items.some((item) => item.id === candidate.action.itemId && !item.hidden)),
-    [tips, meal],
+    () =>
+      tips.find((candidate) =>
+        meal?.items.some(
+          (item) => item.id === candidate.action.itemId && !item.hidden
+        )
+      ),
+    [tips, meal]
   );
 
   // The sheet closes on the tap, so the wait has to show on the plate itself.
@@ -325,9 +429,9 @@ export default function LogScreen() {
   const analyse = useCallback(
     (text: string) => {
       setAsked(text);
-      return analyseText(text, 'text', eatenAt);
+      return analyseText(text, "text", eatenAt);
     },
-    [analyseText, eatenAt],
+    [analyseText, eatenAt]
   );
 
   useEffect(() => {
@@ -337,25 +441,30 @@ export default function LogScreen() {
   // The meal is in the journal before this screen draws, so the day it
   // changed is the one thing the screen can still tell.
   useEffect(() => {
-    if (phase === 'done') void loadDay(todayKey());
+    if (phase === "done") void loadDay(todayKey());
   }, [phase, loadDay]);
 
   // The outcome replaces the wait without a sound: VoiceOver has to be told.
   useEffect(() => {
-    if (phase === 'done') {
+    if (phase === "done") {
       const landed = useAnalysisStore.getState().meal;
       if (landed !== null) {
-        AccessibilityInfo.announceForAccessibility(t('logging.log.done', { calories: formatCalories(landed.totalKcal) }));
+        AccessibilityInfo.announceForAccessibility(
+          t("logging.log.done", { calories: formatCalories(landed.totalKcal) })
+        );
       }
       return;
     }
-    if (isTrouble(phase)) AccessibilityInfo.announceForAccessibility(t(`logging.log.trouble.${phase}.title`));
+    if (isTrouble(phase))
+      AccessibilityInfo.announceForAccessibility(
+        t(`logging.log.trouble.${phase}.title`)
+      );
   }, [phase, t]);
 
   useEffect(() => {
     if (started.current || q === undefined || q.trim().length < 2) return;
     started.current = true;
-    void analyseText(q.trim(), 'text', eatenAt);
+    void analyseText(q.trim(), "text", eatenAt);
   }, [q, analyseText, eatenAt]);
 
   const close = () => {
@@ -371,19 +480,39 @@ export default function LogScreen() {
   };
 
   // Stable, so a row that did not change is not redrawn when another one does.
-  const onSwap = useCallback((itemId: string, name: string) => void swapItem(itemId, name), [swapItem]);
-  const onConfirm = useCallback((itemId: string) => void confirmItem(itemId), [confirmItem]);
-  const onResize = useCallback((itemId: string, quantity: number, unit?: string) => void resizeItem(itemId, quantity, unit), [resizeItem]);
+  const onSwap = useCallback(
+    (itemId: string, name: string) => void swapItem(itemId, name),
+    [swapItem]
+  );
+  const onConfirm = useCallback(
+    (itemId: string) => void confirmItem(itemId),
+    [confirmItem]
+  );
+  const onResize = useCallback(
+    (itemId: string, quantity: number, unit?: string) =>
+      void resizeItem(itemId, quantity, unit),
+    [resizeItem]
+  );
   const onRemove = useCallback(
     (itemId: string) => {
-      setRemoved(useAnalysisStore.getState().meal?.items.find((item) => item.id === itemId) ?? null);
+      setRemoved(
+        useAnalysisStore
+          .getState()
+          .meal?.items.find((item) => item.id === itemId) ?? null
+      );
       void removeItem(itemId);
     },
-    [removeItem],
+    [removeItem]
   );
   const onTime = useCallback((at: Date) => void setTime(at), [setTime]);
-  const onMealType = useCallback((type: MealType) => void setMoment(type), [setMoment]);
-  const onCooking = useCallback((fat: boolean) => void answerCooking(fat), [answerCooking]);
+  const onMealType = useCallback(
+    (type: MealType) => void setMoment(type),
+    [setMoment]
+  );
+  const onCooking = useCallback(
+    (fat: boolean) => void answerCooking(fat),
+    [answerCooking]
+  );
 
   const trouble = isTrouble(phase)
     ? {
@@ -395,27 +524,35 @@ export default function LogScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1, backgroundColor: theme.color.background }}
     >
       <SheetHeader
         onClose={close}
-        title={phase === 'idle' ? t('logging.log.title') : undefined}
+        title={phase === "idle" ? t("logging.log.title") : undefined}
       />
 
-      {phase === 'idle' ? (
+      {phase === "idle" ? (
         <Composer initial={asked} date={date} onAnalyse={analyse} />
       ) : (
         <>
           <ScrollView
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: 24, justifyContent: trouble === undefined ? 'flex-start' : 'center' }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingBottom: 24,
+              justifyContent: trouble === undefined ? "flex-start" : "center",
+            }}
             keyboardShouldPersistTaps="handled"
           >
-            {phase === 'analysing' && (
-              <AnalysingSheet what={asked.length > 0 ? asked : undefined} photo={photo} items={streamedItems} />
+            {phase === "analysing" && (
+              <AnalysingSheet
+                what={asked.length > 0 ? asked : undefined}
+                photo={photo}
+                items={streamedItems}
+              />
             )}
 
-            {phase === 'done' && meal && (
+            {phase === "done" && meal && (
               <MealResult
                 meal={meal}
                 onTime={onTime}
@@ -433,54 +570,133 @@ export default function LogScreen() {
               />
             )}
 
-            {phase === 'correcting' && (
+            {phase === "correcting" && (
               <CorrectionSheet
                 onSubmit={(value) => void correct(value)}
-                onCancel={() => useAnalysisStore.setState({ phase: 'done' })}
+                onCancel={() => useAnalysisStore.setState({ phase: "done" })}
               />
             )}
 
             {trouble !== undefined && (
-              <View style={{ paddingHorizontal: 32, alignItems: 'center' }}>
-                <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name={trouble.icon} size={24} color={theme.color.accentText} />
+              <View style={{ paddingHorizontal: 32, alignItems: "center" }}>
+                <View
+                  style={{
+                    width: 52,
+                    height: 52,
+                    borderRadius: 26,
+                    backgroundColor: theme.color.surface,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Icon
+                    name={trouble.icon}
+                    size={24}
+                    color={theme.color.accentText}
+                  />
                 </View>
-                <Text accessibilityRole="header" style={[theme.text.heading, { marginTop: theme.space.md, textAlign: 'center', color: theme.color.ink }]}>
+                <Text
+                  accessibilityRole="header"
+                  style={[
+                    theme.text.heading,
+                    {
+                      marginTop: theme.space.md,
+                      textAlign: "center",
+                      color: theme.color.ink,
+                    },
+                  ]}
+                >
                   {trouble.title}
                 </Text>
-                <Text style={[theme.text.body, { marginTop: theme.space.sm, textAlign: 'center', color: theme.color.inkSecondary }]}>
+                <Text
+                  style={[
+                    theme.text.body,
+                    {
+                      marginTop: theme.space.sm,
+                      textAlign: "center",
+                      color: theme.color.inkSecondary,
+                    },
+                  ]}
+                >
                   {trouble.body}
                 </Text>
-                <View style={{ alignSelf: 'stretch', marginTop: theme.space.xl, gap: theme.space.sm }}>
-                  {phase === 'quota' && (
+                <View
+                  style={{
+                    alignSelf: "stretch",
+                    marginTop: theme.space.xl,
+                    gap: theme.space.sm,
+                  }}
+                >
+                  {phase === "quota" && (
                     <>
-                      <Button label={t('logging.log.manualShort')} icon="pencil" onPress={() => router.replace({ pathname: '/manual', params: { date } })} />
-                      <Button label={t('logging.log.options')} variant="secondary" onPress={() => router.replace('/paywall')} />
+                      <Button
+                        label={t("logging.log.manualShort")}
+                        icon="pencil"
+                        onPress={() =>
+                          router.replace({
+                            pathname: "/manual",
+                            params: { date },
+                          })
+                        }
+                      />
+                      <Button
+                        label={t("logging.log.options")}
+                        variant="secondary"
+                        onPress={() => router.replace("/paywall")}
+                      />
                     </>
                   )}
-                  {phase === 'unreadable' && (
+                  {phase === "unreadable" && (
                     <>
-                      <Button label={t('logging.photoConfirmation.retakeLabel')} icon="camera" onPress={() => router.replace({ pathname: '/camera', params: { date } })} />
-                      <Button label={t('logging.productScreen.describe')} icon="keyboard" variant="secondary" onPress={() => reset()} />
+                      <Button
+                        label={t("logging.photoConfirmation.retakeLabel")}
+                        icon="camera"
+                        onPress={() =>
+                          router.replace({
+                            pathname: "/camera",
+                            params: { date },
+                          })
+                        }
+                      />
+                      <Button
+                        label={t("logging.productScreen.describe")}
+                        icon="keyboard"
+                        variant="secondary"
+                        onPress={() => reset()}
+                      />
                     </>
                   )}
-                  {phase === 'nofood' && <Button label={t('logging.log.restart')} onPress={reset} />}
+                  {phase === "nofood" && (
+                    <Button label={t("logging.log.restart")} onPress={reset} />
+                  )}
                   {/* The same sentence or the same photo, under the same name: nothing to redo. */}
-                  {(phase === 'error' || phase === 'unavailable') && <Button label={t('common.retry')} onPress={() => void retry()} />}
-                  {phase === 'queued' && <Button label={t('common.close')} onPress={close} />}
+                  {(phase === "error" || phase === "unavailable") && (
+                    <Button
+                      label={t("common.retry")}
+                      onPress={() => void retry()}
+                    />
+                  )}
+                  {phase === "queued" && (
+                    <Button label={t("common.close")} onPress={close} />
+                  )}
                 </View>
               </View>
             )}
           </ScrollView>
 
-          {phase === 'analysing' && (
+          {phase === "analysing" && (
             <BottomBar>
               {/* Leaving does not stop the analysis, and nothing else said so. */}
-              <Button label={t('logging.log.background')} variant="secondary" accessibilityLabel={t('logging.log.backgroundLabel')} onPress={close} />
+              <Button
+                label={t("logging.log.background")}
+                variant="secondary"
+                accessibilityLabel={t("logging.log.backgroundLabel")}
+                onPress={close}
+              />
             </BottomBar>
           )}
 
-          {phase === 'done' && (
+          {phase === "done" && (
             <BottomBar>
               {removed !== null && meal !== null && (
                 <UndoRemove
@@ -490,22 +706,46 @@ export default function LogScreen() {
                   onUndo={(line) => {
                     setRemoved(null);
                     // A removal that failed left the line where it was.
-                    if (!meal.items.some((item) => item.id === removed.id)) void add({ items: [line] });
+                    if (!meal.items.some((item) => item.id === removed.id))
+                      void add({ items: [line] });
                   }}
                 />
               )}
-              {quota !== null && quota.remaining !== null && quota.remaining <= 1 && (
-                <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary }]}>{quotaLabel(quota)}</Text>
-              )}
+              {quota !== null &&
+                quota.remaining !== null &&
+                quota.remaining <= 1 && (
+                  <Text
+                    style={[
+                      theme.text.caption,
+                      { textAlign: "center", color: theme.color.inkSecondary },
+                    ]}
+                  >
+                    {quotaLabel(quota)}
+                  </Text>
+                )}
               {/* The meal is in the journal before this screen draws, so there is nothing to confirm: one button to leave. */}
               {summary !== null && date === undefined && (
-                <Text style={[theme.text.caption, { textAlign: 'center', color: theme.color.inkSecondary }]}>
+                <Text
+                  style={[
+                    theme.text.caption,
+                    { textAlign: "center", color: theme.color.inkSecondary },
+                  ]}
+                >
                   {summary.remainingKcal < 0
-                    ? t('logging.log.over', { kcal: formatKcal(-summary.remainingKcal) })
-                    : t('logging.log.left', { kcal: formatKcal(summary.remainingKcal) })}
+                    ? t("logging.log.over", {
+                        kcal: formatKcal(-summary.remainingKcal),
+                      })
+                    : t("logging.log.left", {
+                        kcal: formatKcal(summary.remainingKcal),
+                      })}
                 </Text>
               )}
-              <Button label={t('common.done')} icon="check" haptic onPress={confirm} />
+              <Button
+                label={t("common.done")}
+                icon="check"
+                haptic
+                onPress={confirm}
+              />
             </BottomBar>
           )}
         </>

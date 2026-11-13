@@ -1,9 +1,10 @@
-import { useEffect, useEffectEvent } from 'react';
-import { AccessibilityInfo, Text, View } from 'react-native';
-import type { FavoriteLine } from '@gloups/contracts';
-import { useTranslation } from 'react-i18next';
-import { Tap } from '@/components/Tap';
-import { useTheme } from '@/theme/useTheme';
+import type { FavoriteLine } from "@gloups/contracts";
+import { useEffect, useEffectEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { AccessibilityInfo, Text, View } from "react-native";
+
+import { Tap } from "@/components/Tap";
+import { useTheme } from "@/theme/useTheme";
 
 /**
  * A food just taken off, with the way back while it is fresh. It sits in the
@@ -23,7 +24,9 @@ export function UndoRemove({
   const expire = useEffectEvent(onExpire);
 
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(t('logging.undoRemove.announce', { name: line.name }));
+    AccessibilityInfo.announceForAccessibility(
+      t("logging.undoRemove.announce", { name: line.name })
+    );
     const timer = setTimeout(() => expire(), 6000);
     return () => clearTimeout(timer);
   }, [line, t]);
@@ -32,21 +35,27 @@ export function UndoRemove({
     <View
       style={{
         minHeight: 48,
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: "row",
+        alignItems: "center",
         gap: theme.space.sm,
         backgroundColor: theme.color.card,
         borderRadius: theme.radius.pill,
         paddingLeft: theme.space.lg,
         paddingRight: theme.space.xs,
-        shadowColor: '#000000',
+        shadowColor: "#000000",
         shadowOpacity: 0.12,
         shadowRadius: 16,
         shadowOffset: { width: 0, height: 4 },
       }}
     >
-      <Text numberOfLines={2} style={[theme.text.label, { flex: 1, fontWeight: '400', color: theme.color.ink }]}>
-        {t('logging.undoRemove.removed', { name: line.name })}
+      <Text
+        numberOfLines={2}
+        style={[
+          theme.text.label,
+          { flex: 1, fontWeight: "400", color: theme.color.ink },
+        ]}
+      >
+        {t("logging.undoRemove.removed", { name: line.name })}
       </Text>
       <Tap
         // A meal line carries ids and alternatives; only the food goes back.
@@ -65,11 +74,22 @@ export function UndoRemove({
             alcoholG: line.alcoholG,
           })
         }
-        accessibilityLabel={t('logging.undoRemove.undoLabel', { name: line.name })}
-        style={{ minHeight: 44, minWidth: 44, paddingHorizontal: theme.space.md, alignItems: 'center', justifyContent: 'center' }}
+        accessibilityLabel={t("logging.undoRemove.undoLabel", {
+          name: line.name,
+        })}
+        style={{
+          minHeight: 44,
+          minWidth: 44,
+          paddingHorizontal: theme.space.md,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
       >
-        <Text maxFontSizeMultiplier={1.3} style={[theme.text.label, { color: theme.color.accentText }]}>
-          {t('logging.undoRemove.undo')}
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={[theme.text.label, { color: theme.color.accentText }]}
+        >
+          {t("logging.undoRemove.undo")}
         </Text>
       </Tap>
     </View>

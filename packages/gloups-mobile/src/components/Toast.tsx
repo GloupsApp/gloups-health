@@ -1,16 +1,23 @@
-import { useEffect } from 'react';
-import { AccessibilityInfo, Text, View } from 'react-native';
-import Animated, { FadeOutDown, Keyframe, ReduceMotion } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { create } from 'zustand';
-import { useTranslation } from 'react-i18next';
-import { Tap } from '@/components/Tap';
-import { Glass } from '@/components/Glass';
-import { useTheme } from '@/theme/useTheme';
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { AccessibilityInfo, Text, View } from "react-native";
+import Animated, {
+  FadeOutDown,
+  Keyframe,
+  ReduceMotion,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { create } from "zustand";
+
+import { Glass } from "@/components/Glass";
+import { Tap } from "@/components/Tap";
+import { useTheme } from "@/theme/useTheme";
 
 type ToastAction = { label: string; onPress: () => void };
 
-const useToastStore = create<{ toast: { id: number; message: string; action?: ToastAction } | null }>(() => ({ toast: null }));
+const useToastStore = create<{
+  toast: { id: number; message: string; action?: ToastAction } | null;
+}>(() => ({ toast: null }));
 
 let lastId = 0;
 
@@ -40,11 +47,17 @@ export function ToastHost() {
     AccessibilityInfo.announceForAccessibility(
       toast.action === undefined
         ? toast.message
-        : t('logging.toast.withAction', { message: toast.message, label: toast.action.label }),
+        : t("logging.toast.withAction", {
+            message: toast.message,
+            label: toast.action.label,
+          })
     );
     const timer = setTimeout(
-      () => useToastStore.setState((state) => (state.toast?.id === toast.id ? { toast: null } : state)),
-      toast.action === undefined ? 3500 : 6000,
+      () =>
+        useToastStore.setState((state) =>
+          state.toast?.id === toast.id ? { toast: null } : state
+        ),
+      toast.action === undefined ? 3500 : 6000
     );
     return () => clearTimeout(timer);
   }, [toast, t]);
@@ -53,15 +66,27 @@ export function ToastHost() {
     <View
       pointerEvents="box-none"
       // Clears the tab bar and the floating "Ajouter un repas" above it.
-      style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 112, alignItems: 'center', paddingHorizontal: space.lg }}
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: insets.bottom + 112,
+        alignItems: "center",
+        paddingHorizontal: space.lg,
+      }}
     >
       {toast !== null && (
-        <Animated.View key={toast.id} entering={ARRIVE} exiting={FadeOutDown.duration(180).reduceMotion(ReduceMotion.System)} style={{ maxWidth: 480, width: '100%' }}>
+        <Animated.View
+          key={toast.id}
+          entering={ARRIVE}
+          exiting={FadeOutDown.duration(180).reduceMotion(ReduceMotion.System)}
+          style={{ maxWidth: 480, width: "100%" }}
+        >
           <Glass
             style={{
               minHeight: 48,
-              flexDirection: 'row',
-              alignItems: 'center',
+              flexDirection: "row",
+              alignItems: "center",
               gap: space.sm,
               borderRadius: radius.pill,
               paddingLeft: space.xl,
@@ -69,7 +94,14 @@ export function ToastHost() {
               paddingVertical: space.xxs,
             }}
           >
-            <Text style={[text.label, { flex: 1, paddingVertical: space.sm, color: color.ink }]}>{toast.message}</Text>
+            <Text
+              style={[
+                text.label,
+                { flex: 1, paddingVertical: space.sm, color: color.ink },
+              ]}
+            >
+              {toast.message}
+            </Text>
             {toast.action !== undefined && (
               <Tap
                 onPress={() => {
@@ -77,9 +109,18 @@ export function ToastHost() {
                   toast.action?.onPress();
                 }}
                 accessibilityLabel={toast.action.label}
-                style={{ minHeight: 44, minWidth: 44, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center' }}
+                style={{
+                  minHeight: 44,
+                  minWidth: 44,
+                  paddingHorizontal: space.lg,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
               >
-                <Text maxFontSizeMultiplier={1.3} style={[text.label, { color: color.accentText }]}>
+                <Text
+                  maxFontSizeMultiplier={1.3}
+                  style={[text.label, { color: color.accentText }]}
+                >
                   {toast.action.label}
                 </Text>
               </Tap>

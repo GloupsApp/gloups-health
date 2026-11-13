@@ -1,8 +1,9 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as FileSystem from 'expo-file-system/legacy';
-import type { PendingEntry, QueueStore } from './pending';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as FileSystem from "expo-file-system/legacy";
 
-const KEY = 'gloups.pendingQueue';
+import type { PendingEntry, QueueStore } from "./pending";
+
+const KEY = "gloups.pendingQueue";
 
 /**
  * Photos wait as files: a list holding megabytes of base64 outgrows what
@@ -12,14 +13,20 @@ const DIRECTORY = `${FileSystem.documentDirectory}pending/`;
 
 /** Writes a waiting photo to its own file and returns where it is. */
 export async function keepPhoto(id: string, base64: string): Promise<string> {
-  await FileSystem.makeDirectoryAsync(DIRECTORY, { intermediates: true }).catch(() => undefined);
+  await FileSystem.makeDirectoryAsync(DIRECTORY, { intermediates: true }).catch(
+    () => undefined
+  );
   const uri = `${DIRECTORY}${id}.jpg`;
-  await FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 });
+  await FileSystem.writeAsStringAsync(uri, base64, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
   return uri;
 }
 
 export function readPhoto(entry: PendingEntry): Promise<string> {
-  return FileSystem.readAsStringAsync(entry.payload, { encoding: FileSystem.EncodingType.Base64 });
+  return FileSystem.readAsStringAsync(entry.payload, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
 }
 
 /** Every waiting photo, for an account being erased. */
@@ -40,13 +47,17 @@ export const asyncStorageQueue: QueueStore = {
     }
 
     // Queues written before photos moved to files still hold the base64 inline.
-    const inline = entries.filter((entry) => entry.kind === 'photo' && !entry.payload.startsWith('file:'));
+    const inline = entries.filter(
+      (entry) => entry.kind === "photo" && !entry.payload.startsWith("file:")
+    );
     if (inline.length === 0) return entries;
 
     const moved = await Promise.all(
       entries.map(async (entry) =>
-        inline.includes(entry) ? { ...entry, payload: await keepPhoto(entry.id, entry.payload) } : entry,
-      ),
+        inline.includes(entry)
+          ? { ...entry, payload: await keepPhoto(entry.id, entry.payload) }
+          : entry
+      )
     );
     await AsyncStorage.setItem(KEY, JSON.stringify(moved));
     return moved;
@@ -55,6 +66,9 @@ export const asyncStorageQueue: QueueStore = {
     await AsyncStorage.setItem(KEY, JSON.stringify(entries));
   },
   release: async (entry) => {
-    if (entry.kind === 'photo') await FileSystem.deleteAsync(entry.payload, { idempotent: true }).catch(() => undefined);
+    if (entry.kind === "photo")
+      await FileSystem.deleteAsync(entry.payload, { idempotent: true }).catch(
+        () => undefined
+      );
   },
 };

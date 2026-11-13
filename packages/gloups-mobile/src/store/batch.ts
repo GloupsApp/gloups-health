@@ -1,4 +1,3 @@
-import { create } from 'zustand';
 import {
   batchRecipeSchema,
   batchSchema,
@@ -7,12 +6,14 @@ import {
   type BatchRequest,
   parse,
   safeParse,
-} from '@gloups/contracts';
-import { apiFetch, authHeaders, streamPath } from '@/api/client';
-import { streamSse } from '@/api/sse';
+} from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch, authHeaders, streamPath } from "@/api/client";
+import { streamSse } from "@/api/sse";
 
 /** recovering: the stream was cut, and the answer the server still writes is awaited. */
-type Status = 'idle' | 'composing' | 'recovering' | 'ready' | 'error' | 'quota';
+type Status = "idle" | "composing" | "recovering" | "ready" | "error" | "quota";
 
 /** How long a cut stream's answer is waited for, and how often it is asked for. */
 const RECOVER_MS = 120_000;
@@ -67,7 +68,7 @@ interface BatchState {
 let recovery = 0;
 
 export const useBatchStore = create<BatchState>((set, get) => ({
-  status: 'idle',
+  status: "idle",
   recipes: [],
   draft: null,
   current: null,
@@ -85,14 +86,16 @@ export const useBatchStore = create<BatchState>((set, get) => ({
     })),
 
   startTimer: (index, minutes) =>
-    set((state) => ({ timers: { ...state.timers, [index]: Date.now() + minutes * 60_000 } })),
+    set((state) => ({
+      timers: { ...state.timers, [index]: Date.now() + minutes * 60_000 },
+    })),
 
   request: null,
   swapping: false,
 
   compose: (request) => {
     set({ request, swapping: false });
-    return stream(set, get, '/batch', request);
+    return stream(set, get, "/batch", request);
   },
 
   again: async () => {
@@ -104,7 +107,10 @@ export const useBatchStore = create<BatchState>((set, get) => ({
         ? null
         : {
             cookDate: draft.cookDate,
-            slots: draft.boxes.map(({ date, mealType }) => ({ date, mealType })),
+            slots: draft.boxes.map(({ date, mealType }) => ({
+              date,
+              mealType,
+            })),
             people: draft.people,
             inBox: draft.inBox,
           });
@@ -119,11 +125,12 @@ export const useBatchStore = create<BatchState>((set, get) => ({
   },
 
   loadDraft: async () => {
-    if (get().draft !== null || get().status !== 'idle') return;
+    if (get().draft !== null || get().status !== "idle") return;
     try {
-      const body = await apiFetch<{ batch: unknown }>('/batch/draft');
+      const body = await apiFetch<{ batch: unknown }>("/batch/draft");
       const parsed = safeParse(batchSchema, body.batch);
-      if (parsed.success && get().status === 'idle') set({ status: 'ready', draft: parsed.data });
+      if (parsed.success && get().status === "idle")
+        set({ status: "ready", draft: parsed.data });
     } catch {
       // Nothing waiting is the ordinary case.
     }
@@ -131,10 +138,10 @@ export const useBatchStore = create<BatchState>((set, get) => ({
 
   discard: async () => {
     const draft = get().draft;
-    set({ status: 'idle', draft: null, recipes: [] });
+    set({ status: "idle", draft: null, recipes: [] });
     if (draft === null) return;
     try {
-      await apiFetch(`/batch/${draft.id}`, { method: 'DELETE' });
+      await apiFetch(`/batch/${draft.id}`, { method: "DELETE" });
     } catch {
       // Left on the server, it is offered again for two hours at most.
     }
@@ -144,8 +151,19 @@ export const useBatchStore = create<BatchState>((set, get) => ({
     const draft = get().draft;
     if (draft === null) return null;
     try {
-      const saved = parse(batchSchema, await apiFetch(`/batch/${draft.id}/confirm`, { method: 'POST' }));
-      set({ current: saved, draft: null, recipes: [], status: 'idle', checked: [], timers: {}, shopped: false });
+      const saved = parse(
+        batchSchema,
+        await apiFetch(`/batch/${draft.id}/confirm`, { method: "POST" })
+      );
+      set({
+        current: saved,
+        draft: null,
+        recipes: [],
+        status: "idle",
+        checked: [],
+        timers: {},
+        shopped: false,
+      });
       return saved;
     } catch {
       return null;
@@ -154,15 +172,16 @@ export const useBatchStore = create<BatchState>((set, get) => ({
 
   loadCurrent: async () => {
     try {
-      const body = await apiFetch<{ batch: unknown }>('/batch/current');
-      const current = body.batch === null ? null : parse(batchSchema, body.batch);
+      const body = await apiFetch<{ batch: unknown }>("/batch/current");
+      const current =
+        body.batch === null ? null : parse(batchSchema, body.batch);
       // Another session's ticks mean nothing for this one.
       set((state) =>
         JSON.stringify(state.current) === JSON.stringify(current)
           ? state
           : state.current?.id === current?.id
             ? { current }
-            : { current, checked: [], timers: {}, shopped: false },
+            : { current, checked: [], timers: {}, shopped: false }
       );
     } catch {
       // The card simply stays as it was.
@@ -171,31 +190,44 @@ export const useBatchStore = create<BatchState>((set, get) => ({
 
   stopRecovery: () => {
     recovery += 1;
-    set((state) => (state.status === 'recovering' ? { status: state.draft === null ? 'idle' : 'ready' } : {}));
+    set((state) =>
+      state.status === "recovering"
+        ? { status: state.draft === null ? "idle" : "ready" }
+        : {}
+    );
   },
 
   cancel: async (id) => {
-    set((state) => ({ current: state.current?.id === id ? null : state.current }));
+    set((state) => ({
+      current: state.current?.id === id ? null : state.current,
+    }));
     try {
-      await apiFetch(`/batch/${id}`, { method: 'DELETE' });
+      await apiFetch(`/batch/${id}`, { method: "DELETE" });
     } catch {
       // The next read brings it back, which is the right failure.
     }
   },
 }));
 
-type Set = (partial: Partial<BatchState> | ((state: BatchState) => Partial<BatchState>)) => void;
+type Set = (
+  partial: Partial<BatchState> | ((state: BatchState) => Partial<BatchState>)
+) => void;
 
 /**
  * Reads a composing stream to its plan. A stream cut on the way is not a
  * failure yet: the server finishes and keeps the proposal, so it is asked for
  * until it shows up, and the question already paid for is not lost.
  */
-async function stream(set: Set, get: () => BatchState, path: string, body: unknown): Promise<void> {
+async function stream(
+  set: Set,
+  get: () => BatchState,
+  path: string,
+  body: unknown
+): Promise<void> {
   const before = JSON.stringify(get().draft?.recipes ?? null);
   // The server said it could not: no answer is coming to wait for.
   let refused = false;
-  set({ status: 'composing', recipes: [] });
+  set({ status: "composing", recipes: [] });
 
   try {
     await streamSse({
@@ -205,53 +237,58 @@ async function stream(set: Set, get: () => BatchState, path: string, body: unkno
       onMessage: (message) => {
         const payload = JSON.parse(message.data) as Record<string, unknown>;
 
-        if (message.event === 'recipe') {
+        if (message.event === "recipe") {
           const parsed = safeParse(batchRecipeSchema, payload.recipe);
-          if (parsed.success) set((state) => ({ recipes: [...state.recipes, parsed.data] }));
+          if (parsed.success)
+            set((state) => ({ recipes: [...state.recipes, parsed.data] }));
           return;
         }
 
-        if (message.event === 'done') {
+        if (message.event === "done") {
           const parsed = safeParse(batchSchema, payload.batch);
-          set(parsed.success ? { status: 'ready', draft: parsed.data } : { status: 'error' });
+          set(
+            parsed.success
+              ? { status: "ready", draft: parsed.data }
+              : { status: "error" }
+          );
           return;
         }
 
-        if (message.event === 'error') refused = true;
+        if (message.event === "error") refused = true;
       },
     });
   } catch (error) {
-    if (error instanceof Error && error.message === 'api_error_403') {
-      set({ status: 'quota' });
+    if (error instanceof Error && error.message === "api_error_403") {
+      set({ status: "quota" });
       return;
     }
   }
-  if (get().status !== 'composing') return;
+  if (get().status !== "composing") return;
   if (refused) {
     // A proposal already on screen survives a swap that failed.
-    set({ status: get().draft === null ? 'error' : 'ready' });
+    set({ status: get().draft === null ? "error" : "ready" });
     return;
   }
 
-  set({ status: 'recovering' });
+  set({ status: "recovering" });
   const mine = ++recovery;
-  const waiting = () => mine === recovery && get().status === 'recovering';
+  const waiting = () => mine === recovery && get().status === "recovering";
   const until = Date.now() + RECOVER_MS;
   while (Date.now() < until) {
     await new Promise((resolve) => setTimeout(resolve, RECOVER_EVERY_MS));
     if (!waiting()) return;
     try {
-      const answer = await apiFetch<{ batch: unknown }>('/batch/draft');
+      const answer = await apiFetch<{ batch: unknown }>("/batch/draft");
       if (!waiting()) return;
       const parsed = safeParse(batchSchema, answer.batch);
       // The proposal that was on screen before is not the answer awaited.
       if (parsed.success && JSON.stringify(parsed.data.recipes) !== before) {
-        set({ status: 'ready', draft: parsed.data });
+        set({ status: "ready", draft: parsed.data });
         return;
       }
     } catch {
       // Still no network, or still writing: ask again.
     }
   }
-  if (waiting()) set({ status: get().draft === null ? 'error' : 'ready' });
+  if (waiting()) set({ status: get().draft === null ? "error" : "ready" });
 }

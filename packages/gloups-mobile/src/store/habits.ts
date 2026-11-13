@@ -1,4 +1,3 @@
-import { create } from 'zustand';
 import {
   favoriteSchema,
   formatPortion,
@@ -6,10 +5,13 @@ import {
   type Favorite,
   list,
   parse,
-} from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
-import { currentLanguage, t } from '@/i18n';
-import { sendOrQueue, type LogResult } from './analysis';
+} from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch } from "@/api/client";
+import { currentLanguage, t } from "@/i18n";
+
+import { sendOrQueue, type LogResult } from "./analysis";
 
 /**
  * What this person logs again and again, pinned or simply repeated. Two lists
@@ -42,7 +44,7 @@ interface HabitsStore {
   log: (id: string) => Promise<LogResult>;
 }
 
-const key = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '');
+const key = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 export const useHabitsStore = create<HabitsStore>((set, get) => {
   let pinned: Favorite[] = [];
@@ -54,8 +56,8 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
     load: async () => {
       try {
         const [favorites, frequent] = await Promise.all([
-          apiFetch<unknown[]>('/favorites'),
-          apiFetch<FrequentMeal[]>('/meals/frequent'),
+          apiFetch<unknown[]>("/favorites"),
+          apiFetch<FrequentMeal[]>("/meals/frequent"),
         ]);
 
         // Meals and foods both: starring a square of chocolate and not finding
@@ -69,16 +71,16 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
           title: favorite.title,
           totalKcal: favorite.totalKcal,
           detail:
-            favorite.kind === 'food'
+            favorite.kind === "food"
               ? formatPortion(
                   favorite.items[0]?.quantity ?? 1,
-                  favorite.items[0]?.unit ?? 'portion',
+                  favorite.items[0]?.unit ?? "portion",
                   favorite.items[0]?.grams ?? null,
-                  currentLanguage(),
+                  currentLanguage()
                 )
               : favorite.items.length === 1
-                ? t('home.habits.foodsOne', { n: favorite.items.length })
-                : t('home.habits.foodsMany', { n: favorite.items.length }),
+                ? t("home.habits.foodsOne", { n: favorite.items.length })
+                : t("home.habits.foodsMany", { n: favorite.items.length }),
         }));
 
         const seen = new Set(habits.map((habit) => key(habit.title)));
@@ -89,7 +91,7 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
             favorite: false,
             title: meal.title,
             totalKcal: meal.totalKcal,
-            detail: t('home.habits.times', { count: meal.times }),
+            detail: t("home.habits.times", { count: meal.times }),
           });
         }
 
@@ -102,23 +104,28 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
     log: async (id) => {
       const habit = get().habits.find((candidate) => candidate.id === id);
       const favorite = pinned.find((candidate) => candidate.id === id);
-      if (habit === undefined || (habit.favorite && favorite === undefined)) return { status: 'error' };
+      if (habit === undefined || (habit.favorite && favorite === undefined))
+        return { status: "error" };
 
       set({ logging: id });
       const now = new Date();
       try {
         // The moment is read now: a repeat replayed later must not land in the dinner.
         if (!habit.favorite) {
-          return await sendOrQueue(`/meals/${id}/repeat`, { mealType: mealTypeForHour(now.getHours()) });
+          return await sendOrQueue(`/meals/${id}/repeat`, {
+            mealType: mealTypeForHour(now.getHours()),
+          });
         }
 
-        const result = await sendOrQueue('/meals', {
+        const result = await sendOrQueue("/meals", {
           title: favorite!.title,
           items: favorite!.items,
           eatenAt: now.toISOString(),
         });
-        if (result.status === 'logged') {
-          void apiFetch<unknown>(`/favorites/${id}/used`, { method: 'POST' }).catch(() => undefined);
+        if (result.status === "logged") {
+          void apiFetch<unknown>(`/favorites/${id}/used`, {
+            method: "POST",
+          }).catch(() => undefined);
         }
         return result;
       } finally {

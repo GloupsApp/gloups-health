@@ -1,43 +1,63 @@
-import { Tap } from '@/components/Tap';
-import { memo, useEffect, useMemo, useState } from 'react';
-import { Alert, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import { useKeepAwake } from 'expo-keep-awake';
-import * as Haptics from 'expo-haptics';
-import Svg, { Circle } from 'react-native-svg';
-import { useShallow } from 'zustand/react/shallow';
-import type { BatchStep } from '@gloups/contracts';
-import { Button } from '@/components/Button';
-import { Eyebrow } from '@/components/Eyebrow';
-import { Glass } from '@/components/Glass';
-import { BottomBar } from '@/components/BottomBar';
-import { Icon } from '@/components/Icon';
-import { useTheme } from '@/theme/useTheme';
-import { useBatchStore } from '@/store/batch';
-import { useShoppingStore } from '@/store/shopping';
-import { APPLIANCE_LABEL } from '@/lib/kitchen';
-import { formatMealType } from '@/lib/format';
-import { dayName } from '@/lib/planned';
-import { useLocale } from '@/i18n/format';
+import type { BatchStep } from "@gloups/contracts";
+import * as Haptics from "expo-haptics";
+import { useKeepAwake } from "expo-keep-awake";
+import { router } from "expo-router";
+import { memo, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  Alert,
+  ScrollView,
+  SectionList,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle } from "react-native-svg";
+import { useShallow } from "zustand/react/shallow";
+
+import { BottomBar } from "@/components/BottomBar";
+import { Button } from "@/components/Button";
+import { Eyebrow } from "@/components/Eyebrow";
+import { Glass } from "@/components/Glass";
+import { Icon } from "@/components/Icon";
+import { Tap } from "@/components/Tap";
+import { useLocale } from "@/i18n/format";
+import { formatMealType } from "@/lib/format";
+import { APPLIANCE_LABEL } from "@/lib/kitchen";
+import { dayName } from "@/lib/planned";
+import { useBatchStore } from "@/store/batch";
+import { useShoppingStore } from "@/store/shopping";
+import { useTheme } from "@/theme/useTheme";
 
 const RING = 2 * Math.PI * 11;
 
 function clock(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 /**
  * The timer that ends first, floating over the list whatever step is in view.
  * It counts down on its own, so a ticking second redraws this capsule and nothing else.
  */
-function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (string | null)[]; bottom: number }) {
+function TimerCapsule({
+  steps,
+  titles,
+  bottom,
+}: {
+  steps: BatchStep[];
+  titles: (string | null)[];
+  bottom: number;
+}) {
   const theme = useTheme();
   const { t } = useTranslation();
   const { timers, checked, toggleStep } = useBatchStore(
-    useShallow((state) => ({ timers: state.timers, checked: state.checked, toggleStep: state.toggleStep })),
+    useShallow((state) => ({
+      timers: state.timers,
+      checked: state.checked,
+      toggleStep: state.toggleStep,
+    }))
   );
   const [now, setNow] = useState(Date.now);
 
@@ -48,7 +68,7 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
         .map(([index, endsAt]) => ({ index: Number(index), endsAt }))
         .filter((timer) => !checked.includes(timer.index))
         .sort((one, other) => one.endsAt - other.endsAt),
-    [timers, checked],
+    [timers, checked]
   );
 
   useEffect(() => {
@@ -56,8 +76,12 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
     const clock = { last: Date.now() };
     const tick = setInterval(() => {
       const at = Date.now();
-      if (running.some((timer) => timer.endsAt > clock.last && timer.endsAt <= at)) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (
+        running.some((timer) => timer.endsAt > clock.last && timer.endsAt <= at)
+      ) {
+        void Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success
+        );
       }
       clock.last = at;
       setNow(at);
@@ -72,16 +96,23 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
   const total = step.minutes * 60_000;
   const left = Math.max(0, endsAt - now);
   const done = left === 0;
-  const what = [titles[index] ?? step.text, t('planning.session.timer', { minutes: step.minutes }), running.length > 1 ? `+${running.length - 1}` : null]
+  const what = [
+    titles[index] ?? step.text,
+    t("planning.session.timer", { minutes: step.minutes }),
+    running.length > 1 ? `+${running.length - 1}` : null,
+  ]
     .filter((part) => part !== null)
-    .join(' · ');
+    .join(" · ");
 
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 30, right: 30, bottom }}>
+    <View
+      pointerEvents="box-none"
+      style={{ position: "absolute", left: 30, right: 30, bottom }}
+    >
       <Glass
         style={{
-          flexDirection: 'row',
-          alignItems: 'center',
+          flexDirection: "row",
+          alignItems: "center",
           gap: theme.space.md,
           borderRadius: theme.radius.pill,
           paddingLeft: theme.space.lg,
@@ -90,7 +121,14 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
         }}
       >
         <Svg width={28} height={28} viewBox="0 0 28 28">
-          <Circle cx={14} cy={14} r={11} fill="none" stroke={theme.color.track} strokeWidth={3} />
+          <Circle
+            cx={14}
+            cy={14}
+            r={11}
+            fill="none"
+            stroke={theme.color.track}
+            strokeWidth={3}
+          />
           {left < total && (
             <Circle
               cx={14}
@@ -105,11 +143,36 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
             />
           )}
         </Svg>
-        <View accessible accessibilityLabel={done ? t('planning.session.readyA11y', { what }) : t('planning.session.leftA11y', { what, time: clock(left) })} style={{ flex: 1 }}>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[theme.text.figure, { color: done ? theme.color.positiveText : theme.color.ink, fontVariant: ['tabular-nums'] }]}>
-            {done ? t('planning.session.ready') : clock(left)}
+        <View
+          accessible
+          accessibilityLabel={
+            done
+              ? t("planning.session.readyA11y", { what })
+              : t("planning.session.leftA11y", { what, time: clock(left) })
+          }
+          style={{ flex: 1 }}
+        >
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            style={[
+              theme.text.figure,
+              {
+                color: done ? theme.color.positiveText : theme.color.ink,
+                fontVariant: ["tabular-nums"],
+              },
+            ]}
+          >
+            {done ? t("planning.session.ready") : clock(left)}
           </Text>
-          <Text numberOfLines={1} style={[theme.text.caption, { fontSize: 12, lineHeight: 16, color: theme.color.inkSecondary }]}>
+          <Text
+            numberOfLines={1}
+            style={[
+              theme.text.caption,
+              { fontSize: 12, lineHeight: 16, color: theme.color.inkSecondary },
+            ]}
+          >
             {what}
           </Text>
         </View>
@@ -117,10 +180,24 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
           onPress={() => toggleStep(index)}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: false }}
-          accessibilityLabel={t('planning.session.checkA11y', { step: step.text })}
-          style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface }}
+          accessibilityLabel={t("planning.session.checkA11y", {
+            step: step.text,
+          })}
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: theme.color.surface,
+          }}
         >
-          <Icon name="check" size={17} weight="bold" color={done ? theme.color.positiveText : theme.color.ink} />
+          <Icon
+            name="check"
+            size={17}
+            weight="bold"
+            color={done ? theme.color.positiveText : theme.color.ink}
+          />
         </Tap>
       </Glass>
     </View>
@@ -153,9 +230,13 @@ const StepRow = memo(function StepRow({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const tags = [recipeTitle, step.appliance === null ? null : APPLIANCE_LABEL[step.appliance], `${step.minutes}\u00a0min`]
+  const tags = [
+    recipeTitle,
+    step.appliance === null ? null : APPLIANCE_LABEL[step.appliance],
+    `${step.minutes}\u00a0min`,
+  ]
     .filter((tag) => tag !== null)
-    .join(' · ');
+    .join(" · ");
 
   return (
     <View
@@ -165,9 +246,9 @@ const StepRow = memo(function StepRow({
         borderTopRightRadius: first ? theme.radius.card : 0,
         borderBottomLeftRadius: last ? theme.radius.card : 0,
         borderBottomRightRadius: last ? theme.radius.card : 0,
-        borderCurve: 'continuous',
-        flexDirection: 'row',
-        alignItems: 'flex-start',
+        borderCurve: "continuous",
+        flexDirection: "row",
+        alignItems: "flex-start",
         gap: theme.space.md,
         paddingLeft: theme.space.lg,
       }}
@@ -185,19 +266,26 @@ const StepRow = memo(function StepRow({
           borderRadius: 12,
           borderWidth: done ? 0 : 1.5,
           borderColor: theme.color.line,
-          backgroundColor: done ? theme.color.primaryFill : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
+          backgroundColor: done ? theme.color.primaryFill : "transparent",
+          alignItems: "center",
+          justifyContent: "center",
         }}
       >
-        {done && <Icon name="check" size={13} weight="bold" color={theme.color.onPrimary} />}
+        {done && (
+          <Icon
+            name="check"
+            size={13}
+            weight="bold"
+            color={theme.color.onPrimary}
+          />
+        )}
       </Tap>
 
       <View
         style={{
           flex: 1,
-          flexDirection: 'row',
-          alignItems: 'center',
+          flexDirection: "row",
+          alignItems: "center",
           gap: theme.space.sm,
           paddingVertical: 10,
           paddingRight: theme.space.lg,
@@ -209,12 +297,19 @@ const StepRow = memo(function StepRow({
           <Text
             style={[
               current ? theme.text.bodyStrong : theme.text.body,
-              { color: done ? theme.color.inkSecondary : theme.color.ink, textDecorationLine: done ? 'line-through' : 'none' },
+              {
+                color: done ? theme.color.inkSecondary : theme.color.ink,
+                textDecorationLine: done ? "line-through" : "none",
+              },
             ]}
           >
             {step.text}
           </Text>
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{tags}</Text>
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {tags}
+          </Text>
         </View>
 
         {step.passive &&
@@ -224,7 +319,9 @@ const StepRow = memo(function StepRow({
           ) : (
             <Tap
               onPress={() => onTimer(index, step.minutes)}
-              accessibilityLabel={t('planning.session.timerA11y', { minutes: step.minutes })}
+              accessibilityLabel={t("planning.session.timerA11y", {
+                minutes: step.minutes,
+              })}
               hitSlop={8}
               style={{
                 minHeight: 30,
@@ -232,13 +329,16 @@ const StepRow = memo(function StepRow({
                 borderRadius: theme.radius.pill,
                 borderWidth: StyleSheet.hairlineWidth * 2,
                 borderColor: theme.color.line,
-                flexDirection: 'row',
-                alignItems: 'center',
+                flexDirection: "row",
+                alignItems: "center",
                 gap: 5,
               }}
             >
               <Icon name="timer" size={14} color={theme.color.accentText} />
-              <Text maxFontSizeMultiplier={1.3} style={[theme.text.meta, { color: theme.color.accentText }]}>{`${step.minutes}\u00a0min`}</Text>
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={[theme.text.meta, { color: theme.color.accentText }]}
+              >{`${step.minutes}\u00a0min`}</Text>
             </Tap>
           ))}
       </View>
@@ -257,7 +357,16 @@ export default function BatchSessionScreen() {
   const { t } = useTranslation();
   const locale = useLocale();
   const insets = useSafeAreaInsets();
-  const { current, checked, timers, shopped, toggleStep, startTimer, setShopped, cancel } = useBatchStore(
+  const {
+    current,
+    checked,
+    timers,
+    shopped,
+    toggleStep,
+    startTimer,
+    setShopped,
+    cancel,
+  } = useBatchStore(
     useShallow((state) => ({
       current: state.current,
       checked: state.checked,
@@ -267,7 +376,7 @@ export default function BatchSessionScreen() {
       startTimer: state.startTimer,
       setShopped: state.setShopped,
       cancel: state.cancel,
-    })),
+    }))
   );
   const items = useShoppingStore((state) => state.items);
   const check = useShoppingStore((state) => state.check);
@@ -280,15 +389,25 @@ export default function BatchSessionScreen() {
   // What this session needs from the shop, unticked first: the list is the
   // same one as in Courses, so a line ticked here is ticked there.
   const toBuy = useMemo(() => {
-    const lines = items.filter((item) => current !== null && item.batchId === current.id);
-    return [...lines.filter((item) => !item.checked), ...lines.filter((item) => item.checked)];
+    const lines = items.filter(
+      (item) => current !== null && item.batchId === current.id
+    );
+    return [
+      ...lines.filter((item) => !item.checked),
+      ...lines.filter((item) => item.checked),
+    ];
   }, [items, current]);
   const bought = toBuy.filter((item) => item.checked).length;
 
   // The steps in runs, in order: those that fill a cooking running on its own
   // make their own group. Also when the whole thing is likely to end.
   const timeline = useMemo(() => {
-    if (current === null) return { sections: [] as { during: boolean; data: number[] }[], total: 0, titles: [] as (string | null)[] };
+    if (current === null)
+      return {
+        sections: [] as { during: boolean; data: number[] }[],
+        total: 0,
+        titles: [] as (string | null)[],
+      };
     let elapsed = 0;
     let until = 0;
     const sections: { during: boolean; data: number[] }[] = [];
@@ -303,55 +422,101 @@ export default function BatchSessionScreen() {
       if (run !== undefined && run.during === during) run.data.push(index);
       else sections.push({ during, data: [index] });
     }
-    const titles = current.steps.map((step) => (step.recipe === null ? null : (current.recipes[step.recipe]?.title ?? null)));
+    const titles = current.steps.map((step) =>
+      step.recipe === null
+        ? null
+        : (current.recipes[step.recipe]?.title ?? null)
+    );
     return { sections, total: Math.max(elapsed, until), titles };
   }, [current]);
 
-  const next = current === null ? -1 : current.steps.findIndex((step, index) => !checked.includes(index));
+  const next =
+    current === null
+      ? -1
+      : current.steps.findIndex((step, index) => !checked.includes(index));
 
   const callOff = () => {
     if (current === null) return;
     Alert.alert(
-      t('planning.session.cancelAlert.title'),
-      t('planning.session.cancelAlert.message'),
+      t("planning.session.cancelAlert.title"),
+      t("planning.session.cancelAlert.message"),
       [
-        { text: t('planning.session.cancelAlert.keep'), style: 'cancel' },
+        { text: t("planning.session.cancelAlert.keep"), style: "cancel" },
         {
-          text: t('planning.session.cancelAlert.confirm'),
-          style: 'destructive',
+          text: t("planning.session.cancelAlert.confirm"),
+          style: "destructive",
           onPress: () => {
             void cancel(current.id);
             // Straight back to the choices, so a new session starts from scratch.
-            router.replace('/week');
+            router.replace("/week");
           },
         },
-      ],
+      ]
     );
   };
 
-  const card = { backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' } as const;
+  const card = {
+    backgroundColor: theme.color.card,
+    borderRadius: theme.radius.card,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  } as const;
   const back = (
     <Tap
       onPress={() => router.back()}
-      accessibilityLabel={t('common.back')}
-      style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -6, paddingRight: theme.space.sm }}
+      accessibilityLabel={t("common.back")}
+      style={{
+        minHeight: 44,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 2,
+        marginLeft: -6,
+        paddingRight: theme.space.sm,
+      }}
     >
-      <Icon name="back" size={20} weight="bold" color={theme.color.accentText} />
-      <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.back')}</Text>
+      <Icon
+        name="back"
+        size={20}
+        weight="bold"
+        color={theme.color.accentText}
+      />
+      <Text style={[theme.text.body, { color: theme.color.accentText }]}>
+        {t("common.back")}
+      </Text>
     </Tap>
   );
   const cancelRow = (
-    <Tap onPress={callOff} accessibilityLabel={t('planning.session.cancel')} style={[card, { minHeight: 50, alignItems: 'center', justifyContent: 'center' }]}>
-      <Text style={[theme.text.body, { color: theme.color.danger }]}>{t('planning.session.cancel')}</Text>
+    <Tap
+      onPress={callOff}
+      accessibilityLabel={t("planning.session.cancel")}
+      style={[
+        card,
+        { minHeight: 50, alignItems: "center", justifyContent: "center" },
+      ]}
+    >
+      <Text style={[theme.text.body, { color: theme.color.danger }]}>
+        {t("planning.session.cancel")}
+      </Text>
     </Tap>
   );
 
   if (current === null) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.color.background, paddingTop: insets.top + 6, paddingHorizontal: theme.space.screen, gap: theme.space.md }}>
-        <View style={{ alignSelf: 'flex-start' }}>{back}</View>
-        <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-          {t('planning.session.none')}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: theme.color.background,
+          paddingTop: insets.top + 6,
+          paddingHorizontal: theme.space.screen,
+          gap: theme.space.md,
+        }}
+      >
+        <View style={{ alignSelf: "flex-start" }}>{back}</View>
+        <Text
+          accessibilityRole="header"
+          style={[theme.text.title, { color: theme.color.ink }]}
+        >
+          {t("planning.session.none")}
         </Text>
       </View>
     );
@@ -361,16 +526,26 @@ export default function BatchSessionScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.color.background }}>
         <ScrollView
-          contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: theme.space.screen, paddingBottom: 24, gap: theme.space.xl }}
+          contentContainerStyle={{
+            paddingTop: insets.top + 6,
+            paddingHorizontal: theme.space.screen,
+            paddingBottom: 24,
+            gap: theme.space.xl,
+          }}
         >
           <View style={{ gap: theme.space.xxs }}>
-            <View style={{ alignSelf: 'flex-start' }}>{back}</View>
-            <Eyebrow>{t('planning.session.shoppingStep')}</Eyebrow>
-            <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-              {t('planning.session.shoppingTitle')}
+            <View style={{ alignSelf: "flex-start" }}>{back}</View>
+            <Eyebrow>{t("planning.session.shoppingStep")}</Eyebrow>
+            <Text
+              accessibilityRole="header"
+              style={[theme.text.title, { color: theme.color.ink }]}
+            >
+              {t("planning.session.shoppingTitle")}
             </Text>
-            <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-              {t('planning.session.inCart', { bought, total: toBuy.length })}
+            <Text
+              style={[theme.text.body, { color: theme.color.inkSecondary }]}
+            >
+              {t("planning.session.inCart", { bought, total: toBuy.length })}
             </Text>
           </View>
           <View style={card}>
@@ -381,7 +556,12 @@ export default function BatchSessionScreen() {
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: item.checked }}
                 accessibilityLabel={item.name}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingLeft: theme.space.lg }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: theme.space.md,
+                  paddingLeft: theme.space.lg,
+                }}
               >
                 <View
                   style={{
@@ -390,18 +570,27 @@ export default function BatchSessionScreen() {
                     borderRadius: 12,
                     borderWidth: item.checked ? 0 : 1.5,
                     borderColor: theme.color.line,
-                    backgroundColor: item.checked ? theme.color.primaryFill : 'transparent',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    backgroundColor: item.checked
+                      ? theme.color.primaryFill
+                      : "transparent",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
-                  {item.checked && <Icon name="check" size={13} weight="bold" color={theme.color.onPrimary} />}
+                  {item.checked && (
+                    <Icon
+                      name="check"
+                      size={13}
+                      weight="bold"
+                      color={theme.color.onPrimary}
+                    />
+                  )}
                 </View>
                 <View
                   style={{
                     flex: 1,
                     minHeight: 50,
-                    justifyContent: 'center',
+                    justifyContent: "center",
                     paddingVertical: theme.space.sm,
                     paddingRight: theme.space.lg,
                     borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
@@ -411,21 +600,45 @@ export default function BatchSessionScreen() {
                   <Text
                     style={[
                       theme.text.body,
-                      { color: item.checked ? theme.color.inkSecondary : theme.color.ink, textDecorationLine: item.checked ? 'line-through' : 'none' },
+                      {
+                        color: item.checked
+                          ? theme.color.inkSecondary
+                          : theme.color.ink,
+                        textDecorationLine: item.checked
+                          ? "line-through"
+                          : "none",
+                      },
                     ]}
                   >
-                    {item.quantity === null ? item.name : `${item.name}, ${item.quantity}`}
+                    {item.quantity === null
+                      ? item.name
+                      : `${item.name}, ${item.quantity}`}
                   </Text>
-                  {!item.checked && (item.usedFor !== null || item.alternative !== null) && (
-                    <Text numberOfLines={2} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                      {[
-                        item.usedFor === null ? null : t('planning.shopping.usedFor', { dishes: item.usedFor }),
-                        item.alternative === null ? null : t('planning.shopping.alternative', { alternative: item.alternative }),
-                      ]
-                        .filter((part) => part !== null)
-                        .join(' · ')}
-                    </Text>
-                  )}
+                  {!item.checked &&
+                    (item.usedFor !== null || item.alternative !== null) && (
+                      <Text
+                        numberOfLines={2}
+                        style={[
+                          theme.text.caption,
+                          { color: theme.color.inkSecondary },
+                        ]}
+                      >
+                        {[
+                          item.usedFor === null
+                            ? null
+                            : t("planning.shopping.usedFor", {
+                                dishes: item.usedFor,
+                              }),
+                          item.alternative === null
+                            ? null
+                            : t("planning.shopping.alternative", {
+                                alternative: item.alternative,
+                              }),
+                        ]
+                          .filter((part) => part !== null)
+                          .join(" · ")}
+                      </Text>
+                    )}
                 </View>
               </Tap>
             ))}
@@ -433,7 +646,14 @@ export default function BatchSessionScreen() {
           {cancelRow}
         </ScrollView>
         <BottomBar>
-          <Button label={bought === toBuy.length ? t('planning.session.gotEverything') : t('planning.session.cook')} onPress={() => setShopped(true)} />
+          <Button
+            label={
+              bought === toBuy.length
+                ? t("planning.session.gotEverything")
+                : t("planning.session.cook")
+            }
+            onPress={() => setShopped(true)}
+          />
         </BottomBar>
       </View>
     );
@@ -445,43 +665,114 @@ export default function BatchSessionScreen() {
         sections={timeline.sections}
         keyExtractor={(index) => String(index)}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: theme.space.screen, paddingBottom: insets.bottom + 110 }}
+        contentContainerStyle={{
+          paddingTop: insets.top + 6,
+          paddingHorizontal: theme.space.screen,
+          paddingBottom: insets.bottom + 110,
+        }}
         ListHeaderComponent={
           <View style={{ gap: theme.space.xxs }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
               {back}
-              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {t('planning.session.steps', { done: checked.length, count: current.steps.length })}
+              <Text
+                style={[
+                  theme.text.caption,
+                  { color: theme.color.inkSecondary },
+                ]}
+              >
+                {t("planning.session.steps", {
+                  done: checked.length,
+                  count: current.steps.length,
+                })}
               </Text>
             </View>
-            <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-              {t('planning.session.title', { day: dayName(new Date(`${current.cookDate}T12:00:00`), 'long', locale) })}
+            <Text
+              accessibilityRole="header"
+              style={[theme.text.title, { color: theme.color.ink }]}
+            >
+              {t("planning.session.title", {
+                day: dayName(
+                  new Date(`${current.cookDate}T12:00:00`),
+                  "long",
+                  locale
+                ),
+              })}
             </Text>
-            <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-              {t('planning.session.summary', {
+            <Text
+              style={[theme.text.body, { color: theme.color.inkSecondary }]}
+            >
+              {t("planning.session.summary", {
                 boxes: current.boxes.length * current.people,
                 minutes: timeline.total,
-                dishes: current.recipes.map((recipe) => recipe.title).join(', '),
+                dishes: current.recipes
+                  .map((recipe) => recipe.title)
+                  .join(", "),
               })}
             </Text>
             <View
               accessibilityRole="progressbar"
-              accessibilityLabel={t('planning.session.progressA11y')}
-              accessibilityValue={{ min: 0, max: current.steps.length, now: checked.length }}
-              style={{ height: 4, borderRadius: 2, backgroundColor: theme.color.track, marginTop: theme.space.sm, overflow: 'hidden' }}
+              accessibilityLabel={t("planning.session.progressA11y")}
+              accessibilityValue={{
+                min: 0,
+                max: current.steps.length,
+                now: checked.length,
+              }}
+              style={{
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: theme.color.track,
+                marginTop: theme.space.sm,
+                overflow: "hidden",
+              }}
             >
-              <View style={{ height: 4, borderRadius: 2, width: `${(checked.length / Math.max(1, current.steps.length)) * 100}%`, backgroundColor: theme.color.accent }} />
+              <View
+                style={{
+                  height: 4,
+                  borderRadius: 2,
+                  width: `${(checked.length / Math.max(1, current.steps.length)) * 100}%`,
+                  backgroundColor: theme.color.accent,
+                }}
+              />
             </View>
             {toBuy.length > 0 && (
-              <Tap onPress={() => setShopped(false)} accessibilityLabel={t('planning.session.reviewA11y')} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
-                <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('planning.session.review', { bought, total: toBuy.length })}</Text>
+              <Tap
+                onPress={() => setShopped(false)}
+                accessibilityLabel={t("planning.session.reviewA11y")}
+                style={{
+                  alignSelf: "flex-start",
+                  minHeight: 44,
+                  justifyContent: "center",
+                }}
+              >
+                <Text
+                  style={[theme.text.body, { color: theme.color.accentText }]}
+                >
+                  {t("planning.session.review", {
+                    bought,
+                    total: toBuy.length,
+                  })}
+                </Text>
               </Tap>
             )}
           </View>
         }
         renderSectionHeader={({ section }) =>
           section.during ? (
-            <Eyebrow style={{ paddingHorizontal: theme.space.lg, marginTop: theme.space.xl, marginBottom: 6 }}>{t('planning.session.whileCooking')}</Eyebrow>
+            <Eyebrow
+              style={{
+                paddingHorizontal: theme.space.lg,
+                marginTop: theme.space.xl,
+                marginBottom: 6,
+              }}
+            >
+              {t("planning.session.whileCooking")}
+            </Eyebrow>
           ) : (
             <View style={{ height: theme.space.xl }} />
           )
@@ -502,51 +793,91 @@ export default function BatchSessionScreen() {
         )}
         ListFooterComponent={
           <View style={{ marginTop: theme.space.xl, gap: 6 }}>
-            <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{t('planning.session.boxing', { boxes: current.boxes.length * current.people })}</Eyebrow>
+            <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>
+              {t("planning.session.boxing", {
+                boxes: current.boxes.length * current.people,
+              })}
+            </Eyebrow>
             <View style={card}>
               {current.boxes.map((box, index) => (
-                <View key={`${box.date}-${box.mealType}`} style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingLeft: theme.space.lg }}>
+                <View
+                  key={`${box.date}-${box.mealType}`}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: theme.space.md,
+                    paddingLeft: theme.space.lg,
+                  }}
+                >
                   <Icon
-                    name={box.storage === 'freezer' ? 'snowflake' : 'fridge'}
+                    name={box.storage === "freezer" ? "snowflake" : "fridge"}
                     size={17}
                     color={theme.color.inkSecondary}
                   />
                   <View
                     style={{
                       flex: 1,
-                      flexDirection: 'row',
-                      alignItems: 'center',
+                      flexDirection: "row",
+                      alignItems: "center",
                       gap: theme.space.md,
                       minHeight: 50,
                       paddingVertical: theme.space.sm,
                       paddingRight: theme.space.lg,
-                      borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                      borderTopWidth:
+                        index === 0 ? 0 : StyleSheet.hairlineWidth,
                       borderTopColor: theme.color.line,
                     }}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text numberOfLines={1} style={[theme.text.body, { color: theme.color.ink }]}>
+                      <Text
+                        numberOfLines={1}
+                        style={[theme.text.body, { color: theme.color.ink }]}
+                      >
                         {current.recipes[box.recipe]?.title}
                       </Text>
-                      <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                        {`${dayName(new Date(`${box.date}T12:00:00`), 'long', locale)}, ${box.mealType === 'snack' ? t('planning.session.dessert') : formatMealType(box.mealType).toLowerCase()}`}
+                      <Text
+                        style={[
+                          theme.text.caption,
+                          { color: theme.color.inkSecondary },
+                        ]}
+                      >
+                        {`${dayName(new Date(`${box.date}T12:00:00`), "long", locale)}, ${box.mealType === "snack" ? t("planning.session.dessert") : formatMealType(box.mealType).toLowerCase()}`}
                       </Text>
                     </View>
-                    <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                      {box.storage === 'freezer' ? t('planning.storage.freezer') : t('planning.storage.fridge')}
+                    <Text
+                      style={[
+                        theme.text.caption,
+                        { color: theme.color.inkSecondary },
+                      ]}
+                    >
+                      {box.storage === "freezer"
+                        ? t("planning.storage.freezer")
+                        : t("planning.storage.fridge")}
                     </Text>
                   </View>
                 </View>
               ))}
             </View>
-            <Text style={[theme.text.caption, { color: theme.color.inkSecondary, paddingHorizontal: theme.space.lg }]}>
-              {t('planning.session.cool')}
+            <Text
+              style={[
+                theme.text.caption,
+                {
+                  color: theme.color.inkSecondary,
+                  paddingHorizontal: theme.space.lg,
+                },
+              ]}
+            >
+              {t("planning.session.cool")}
             </Text>
             <View style={{ marginTop: theme.space.xl }}>{cancelRow}</View>
           </View>
         }
       />
-      <TimerCapsule steps={current.steps} titles={timeline.titles} bottom={insets.bottom + 8} />
+      <TimerCapsule
+        steps={current.steps}
+        titles={timeline.titles}
+        bottom={insets.bottom + 8}
+      />
     </View>
   );
 }

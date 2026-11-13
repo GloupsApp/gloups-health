@@ -11,24 +11,32 @@ import {
   queryStatisticsCollectionForQuantity,
   requestAuthorization,
   saveQuantitySample,
-} from '@kingstinct/react-native-healthkit';
-import { todayKey } from '@/store/day';
-import type { DailyActivity, HealthBody, HealthBridge, MealExport, WeightReading } from './bridge';
+} from "@kingstinct/react-native-healthkit";
+
+import { todayKey } from "@/store/day";
+
+import type {
+  DailyActivity,
+  HealthBody,
+  HealthBridge,
+  MealExport,
+  WeightReading,
+} from "./bridge";
 
 const READ = [
-  'HKQuantityTypeIdentifierActiveEnergyBurned',
-  'HKQuantityTypeIdentifierBodyMass',
-  'HKQuantityTypeIdentifierStepCount',
-  'HKQuantityTypeIdentifierHeight',
-  'HKCharacteristicTypeIdentifierBiologicalSex',
-  'HKCharacteristicTypeIdentifierDateOfBirth',
+  "HKQuantityTypeIdentifierActiveEnergyBurned",
+  "HKQuantityTypeIdentifierBodyMass",
+  "HKQuantityTypeIdentifierStepCount",
+  "HKQuantityTypeIdentifierHeight",
+  "HKCharacteristicTypeIdentifierBiologicalSex",
+  "HKCharacteristicTypeIdentifierDateOfBirth",
 ] as const;
 
 const WRITE = [
-  'HKQuantityTypeIdentifierDietaryEnergyConsumed',
-  'HKQuantityTypeIdentifierDietaryProtein',
-  'HKQuantityTypeIdentifierDietaryCarbohydrates',
-  'HKQuantityTypeIdentifierDietaryFatTotal',
+  "HKQuantityTypeIdentifierDietaryEnergyConsumed",
+  "HKQuantityTypeIdentifierDietaryProtein",
+  "HKQuantityTypeIdentifierDietaryCarbohydrates",
+  "HKQuantityTypeIdentifierDietaryFatTotal",
 ] as const;
 
 function isoDay(value: Date | string): string {
@@ -41,19 +49,25 @@ function isoDay(value: Date | string): string {
  */
 async function sumByDay(
   identifier:
-    | 'HKQuantityTypeIdentifierActiveEnergyBurned'
-    | 'HKQuantityTypeIdentifierStepCount',
-  unit: 'kcal' | 'count',
-  sinceIso: string,
+    | "HKQuantityTypeIdentifierActiveEnergyBurned"
+    | "HKQuantityTypeIdentifierStepCount",
+  unit: "kcal" | "count",
+  sinceIso: string
 ): Promise<Map<string, number>> {
   // From local midnight, so the first day is counted whole rather than from the hour of the sync.
   const midnight = new Date(sinceIso);
   midnight.setHours(0, 0, 0, 0);
 
-  const days = await queryStatisticsCollectionForQuantity(identifier, ['cumulativeSum'], midnight, { day: 1 }, {
-    filter: { date: { startDate: midnight, endDate: new Date() } },
-    unit,
-  });
+  const days = await queryStatisticsCollectionForQuantity(
+    identifier,
+    ["cumulativeSum"],
+    midnight,
+    { day: 1 },
+    {
+      filter: { date: { startDate: midnight, endDate: new Date() } },
+      unit,
+    }
+  );
 
   const totals = new Map<string, number>();
   for (const day of days) {
@@ -65,18 +79,22 @@ async function sumByDay(
 }
 
 /** The metadata key each sample carries, so a meal can find its own samples again. */
-const MEAL_KEY = 'app.gloups.health.meal';
+const MEAL_KEY = "app.gloups.health.meal";
 
 async function forgetMeal(mealId: string): Promise<void> {
   for (const identifier of WRITE) {
     await deleteObjects(identifier, {
-      metadata: { withMetadataKey: MEAL_KEY, operatorType: ComparisonPredicateOperator.equalTo, value: mealId },
+      metadata: {
+        withMetadataKey: MEAL_KEY,
+        operatorType: ComparisonPredicateOperator.equalTo,
+        value: mealId,
+      },
     });
   }
 }
 
 export const appleHealthBridge: HealthBridge = {
-  name: 'apple-health',
+  name: "apple-health",
 
   isAvailable: async () => {
     try {
@@ -92,7 +110,7 @@ export const appleHealthBridge: HealthBridge = {
       // means the sheet was answered, not that data will come back.
       return await requestAuthorization({
         toRead: [...READ],
-        toShare: [...WRITE, 'HKQuantityTypeIdentifierBodyMass'],
+        toShare: [...WRITE, "HKQuantityTypeIdentifierBodyMass"],
       });
     } catch {
       return false;
@@ -101,8 +119,8 @@ export const appleHealthBridge: HealthBridge = {
 
   readActivity: async (sinceIso: string): Promise<DailyActivity[]> => {
     const [energy, steps] = await Promise.all([
-      sumByDay('HKQuantityTypeIdentifierActiveEnergyBurned', 'kcal', sinceIso),
-      sumByDay('HKQuantityTypeIdentifierStepCount', 'count', sinceIso),
+      sumByDay("HKQuantityTypeIdentifierActiveEnergyBurned", "kcal", sinceIso),
+      sumByDay("HKQuantityTypeIdentifierStepCount", "count", sinceIso),
     ]);
 
     const days = new Set([...energy.keys(), ...steps.keys()]);
@@ -117,11 +135,16 @@ export const appleHealthBridge: HealthBridge = {
   },
 
   readWeights: async (sinceIso: string): Promise<WeightReading[]> => {
-    const samples = (await queryQuantitySamples('HKQuantityTypeIdentifierBodyMass', {
-      filter: { date: { startDate: new Date(sinceIso), endDate: new Date() } },
-      limit: -1,
-      unit: 'kg',
-    })) as readonly { quantity: number; startDate: Date | string }[];
+    const samples = (await queryQuantitySamples(
+      "HKQuantityTypeIdentifierBodyMass",
+      {
+        filter: {
+          date: { startDate: new Date(sinceIso), endDate: new Date() },
+        },
+        limit: -1,
+        unit: "kg",
+      }
+    )) as readonly { quantity: number; startDate: Date | string }[];
 
     // One reading per day, the last one, so a curious morning does not count twice.
     const byDay = new Map<string, WeightReading>();
@@ -131,7 +154,9 @@ export const appleHealthBridge: HealthBridge = {
         kg: Math.round(sample.quantity * 10) / 10,
       });
     }
-    return [...byDay.values()].sort((a, b) => a.measuredAt.localeCompare(b.measuredAt));
+    return [...byDay.values()].sort((a, b) =>
+      a.measuredAt.localeCompare(b.measuredAt)
+    );
   },
 
   readBody: async (): Promise<HealthBody> => {
@@ -139,20 +164,34 @@ export const appleHealthBridge: HealthBridge = {
     const [sex, birth, height, weight] = await Promise.all([
       getBiologicalSexAsync().catch(() => BiologicalSex.notSet),
       getDateOfBirthAsync().catch(() => undefined),
-      getMostRecentQuantitySample('HKQuantityTypeIdentifierHeight', 'cm').catch(() => undefined),
-      getMostRecentQuantitySample('HKQuantityTypeIdentifierBodyMass', 'kg').catch(() => undefined),
+      getMostRecentQuantitySample("HKQuantityTypeIdentifierHeight", "cm").catch(
+        () => undefined
+      ),
+      getMostRecentQuantitySample(
+        "HKQuantityTypeIdentifierBodyMass",
+        "kg"
+      ).catch(() => undefined),
     ]);
 
     return {
-      sex: sex === BiologicalSex.male ? 'male' : sex === BiologicalSex.female ? 'female' : null,
+      sex:
+        sex === BiologicalSex.male
+          ? "male"
+          : sex === BiologicalSex.female
+            ? "female"
+            : null,
       birthYear: birth === undefined ? null : new Date(birth).getFullYear(),
       heightCm: height === undefined ? null : Math.round(height.quantity),
-      weightKg: weight === undefined ? null : Math.round(weight.quantity * 10) / 10,
+      weightKg:
+        weight === undefined ? null : Math.round(weight.quantity * 10) / 10,
     };
   },
 
   watchActivity: (onChange: () => void) => {
-    const subscription = subscribeToChanges('HKQuantityTypeIdentifierActiveEnergyBurned', () => onChange());
+    const subscription = subscribeToChanges(
+      "HKQuantityTypeIdentifierActiveEnergyBurned",
+      () => onChange()
+    );
     return () => {
       subscription.remove();
     };
@@ -164,24 +203,32 @@ export const appleHealthBridge: HealthBridge = {
     await forgetMeal(meal.id);
 
     const at = new Date(meal.eatenAt);
-    const entries: [(typeof WRITE)[number], 'kcal' | 'g', number][] = [
-      ['HKQuantityTypeIdentifierDietaryEnergyConsumed', 'kcal', meal.kcal],
-      ['HKQuantityTypeIdentifierDietaryProtein', 'g', meal.proteinG],
-      ['HKQuantityTypeIdentifierDietaryCarbohydrates', 'g', meal.carbG],
-      ['HKQuantityTypeIdentifierDietaryFatTotal', 'g', meal.fatG],
+    const entries: [(typeof WRITE)[number], "kcal" | "g", number][] = [
+      ["HKQuantityTypeIdentifierDietaryEnergyConsumed", "kcal", meal.kcal],
+      ["HKQuantityTypeIdentifierDietaryProtein", "g", meal.proteinG],
+      ["HKQuantityTypeIdentifierDietaryCarbohydrates", "g", meal.carbG],
+      ["HKQuantityTypeIdentifierDietaryFatTotal", "g", meal.fatG],
     ];
 
     for (const [identifier, unit, value] of entries) {
       // The library types allow no custom key on dietary samples; HealthKit does,
       // and the key is what lets the meal find its samples again.
       if (value > 0) {
-        await saveQuantitySample(identifier, unit, value, at, at, { [MEAL_KEY]: meal.id } as never);
+        await saveQuantitySample(identifier, unit, value, at, at, {
+          [MEAL_KEY]: meal.id,
+        } as never);
       }
     }
   },
   writeWeight: async (reading: WeightReading) => {
     const at = new Date(reading.measuredAt);
-    await saveQuantitySample('HKQuantityTypeIdentifierBodyMass', 'kg', reading.kg, at, at);
+    await saveQuantitySample(
+      "HKQuantityTypeIdentifierBodyMass",
+      "kg",
+      reading.kg,
+      at,
+      at
+    );
   },
 
   forgetMeal,
@@ -189,7 +236,9 @@ export const appleHealthBridge: HealthBridge = {
   forgetAllMeals: async () => {
     // A key with no value matches every sample that carries it, whatever the meal.
     for (const identifier of WRITE) {
-      await deleteObjects(identifier, { metadata: { withMetadataKey: MEAL_KEY } });
+      await deleteObjects(identifier, {
+        metadata: { withMetadataKey: MEAL_KEY },
+      });
     }
   },
 };

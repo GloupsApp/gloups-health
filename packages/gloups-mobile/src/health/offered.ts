@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform } from "react-native";
 
 /**
  * Whether this phone has a health store Gloups can connect. Android ships
@@ -6,5 +6,5 @@ import { Platform } from 'react-native';
  * no settings entry, no onboarding card, no "read again" button.
  */
 export function healthStoreOffered(): boolean {
-  return Platform.OS === 'ios';
+  return Platform.OS === "ios";
 }

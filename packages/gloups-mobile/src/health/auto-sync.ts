@@ -1,13 +1,15 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { apiFetch } from '@/api/client';
-import { hasHealthConsent } from '@/privacy/consent';
-import { getHealthBridge } from './bridge';
-import { readPreferences } from './preferences';
-import { healthConnected, pullFromHealth, type SyncOutcome } from './sync';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const LAST_SYNC_KEY = 'gloups.health.lastSync';
+import { apiFetch } from "@/api/client";
+import { hasHealthConsent } from "@/privacy/consent";
+
+import { getHealthBridge } from "./bridge";
+import { readPreferences } from "./preferences";
+import { healthConnected, pullFromHealth, type SyncOutcome } from "./sync";
+
+const LAST_SYNC_KEY = "gloups.health.lastSync";
 /** Set once the scale's past has been read, whenever the app was installed. */
-const WEIGHTS_BACKFILLED_KEY = 'gloups.health.weightsBackfilled';
+const WEIGHTS_BACKFILLED_KEY = "gloups.health.weightsBackfilled";
 
 /** Reading HealthKit costs battery, so a foreground return does not re-read. */
 const QUIET_PERIOD_MS = 5 * 60 * 1000;
@@ -25,7 +27,9 @@ let syncInFlight: Promise<SyncOutcome | null> | null = null;
  * runs behind the day screen, and a watch that says nothing must not produce
  * an error the person did not ask for. A caller arriving mid-read joins it.
  */
-export async function syncHealth(options: { force?: boolean } = {}): Promise<SyncOutcome | null> {
+export async function syncHealth(
+  options: { force?: boolean } = {}
+): Promise<SyncOutcome | null> {
   if (syncInFlight !== null) return syncInFlight;
   syncInFlight = runSync(options.force === true);
   try {
@@ -37,7 +41,8 @@ export async function syncHealth(options: { force?: boolean } = {}): Promise<Syn
 
 async function runSync(force: boolean): Promise<SyncOutcome | null> {
   // Never connected means never asked: the sheet only rises from a tap.
-  if (!(await healthConnected())) return { status: 'denied', daysWritten: 0, weightsWritten: 0 };
+  if (!(await healthConnected()))
+    return { status: "denied", daysWritten: 0, weightsWritten: 0 };
 
   if (!(await hasHealthConsent())) return null;
 
@@ -60,22 +65,22 @@ async function runSync(force: boolean): Promise<SyncOutcome | null> {
     getHealthBridge(),
     {
       sync: (payload) =>
-        apiFetch('/health/sync', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
+        apiFetch("/health/sync", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
           body: JSON.stringify(payload),
         }),
     },
     new Date(),
     preferences,
-    backfill,
+    backfill
   );
 
   // Only a real read moves the clock: a denied or absent store would otherwise
   // hold the quiet period open forever.
-  if (outcome.status === 'synced') {
+  if (outcome.status === "synced") {
     await AsyncStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
-    if (backfill) await AsyncStorage.setItem(WEIGHTS_BACKFILLED_KEY, 'true');
+    if (backfill) await AsyncStorage.setItem(WEIGHTS_BACKFILLED_KEY, "true");
   }
 
   return outcome;

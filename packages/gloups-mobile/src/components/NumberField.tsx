@@ -1,9 +1,16 @@
-import { useEffect, useEffectEvent, useState, type ComponentProps } from 'react';
-import { TextInput } from 'react-native';
-import { useTheme } from '@/theme/useTheme';
-import { formatDecimal } from '@/i18n/format';
+import {
+  useEffect,
+  useEffectEvent,
+  useState,
+  type ComponentProps,
+} from "react";
+import { TextInput } from "react-native";
 
-const write = (value: number | null) => (value === null ? '' : formatDecimal(value));
+import { formatDecimal } from "@/i18n/format";
+import { useTheme } from "@/theme/useTheme";
+
+const write = (value: number | null) =>
+  value === null ? "" : formatDecimal(value);
 
 /**
  * The typing lives here, and only a settled figure leaves: "72," on its way to
@@ -19,7 +26,7 @@ export function NumberField({
   /** Null while nothing is chosen: the field stays empty and shows the placeholder. */
   value: number | null;
   onChange: (value: number) => void;
-  style: ComponentProps<typeof TextInput>['style'];
+  style: ComponentProps<typeof TextInput>["style"];
   accessibilityLabel: string;
   placeholder?: string;
 }) {
@@ -31,12 +38,16 @@ export function NumberField({
   const [shown, setShown] = useState(value);
   if (!Object.is(shown, value)) {
     setShown(value);
-    setText(value !== null && Number(text.replace(',', '.')) === value ? text : write(value));
+    setText(
+      value !== null && Number(text.replace(",", ".")) === value
+        ? text
+        : write(value)
+    );
   }
 
   useEffect(() => {
-    const figure = Number(text.replace(',', '.'));
-    if (text === '' || !(figure > 0) || figure === value) return;
+    const figure = Number(text.replace(",", "."));
+    if (text === "" || !(figure > 0) || figure === value) return;
     const timer = setTimeout(() => change(figure), 500);
     return () => clearTimeout(timer);
   }, [text, value]);
@@ -46,7 +57,7 @@ export function NumberField({
       value={text}
       onChangeText={setText}
       onEndEditing={() => {
-        const figure = Number(text.replace(',', '.'));
+        const figure = Number(text.replace(",", "."));
         if (figure > 0 && figure !== value) onChange(figure);
         else setText(write(value));
       }}

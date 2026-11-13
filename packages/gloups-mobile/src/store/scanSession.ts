@@ -1,8 +1,10 @@
-import { create } from 'zustand';
-import type { ProductScore } from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
-import { lookupOffline } from '@/catalog/offline';
-import type { Product } from './product';
+import type { ProductScore } from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch } from "@/api/client";
+import { lookupOffline } from "@/catalog/offline";
+
+import type { Product } from "./product";
 
 export interface ScannedProduct {
   barcode: string;
@@ -20,7 +22,7 @@ export interface ScannedProduct {
  */
 const REPEAT_WINDOW_MS = 4000;
 
-type Outcome = 'added' | 'repeat' | 'unknown' | 'failed';
+type Outcome = "added" | "repeat" | "unknown" | "failed";
 
 interface ScanSessionStore {
   products: ScannedProduct[];
@@ -40,16 +42,18 @@ export const useScanSessionStore = create<ScanSessionStore>((set, get) => ({
   scan: async (barcode) => {
     const now = Date.now();
     const seen = lastSeen.get(barcode);
-    if (seen !== undefined && now - seen < REPEAT_WINDOW_MS) return 'repeat';
+    if (seen !== undefined && now - seen < REPEAT_WINDOW_MS) return "repeat";
     lastSeen.set(barcode, now);
 
-    if (get().products.some((product) => product.barcode === barcode)) return 'repeat';
-    if (get().pending === barcode) return 'repeat';
+    if (get().products.some((product) => product.barcode === barcode))
+      return "repeat";
+    if (get().pending === barcode) return "repeat";
 
     set({ pending: barcode });
     try {
       const product =
-        (await lookupOffline(barcode)) ?? (await apiFetch<Product>(`/catalog/barcode/${barcode}`));
+        (await lookupOffline(barcode)) ??
+        (await apiFetch<Product>(`/catalog/barcode/${barcode}`));
       set((state) => ({
         pending: null,
         // Newest first: the pile reads like a stack of things just picked up.
@@ -66,16 +70,20 @@ export const useScanSessionStore = create<ScanSessionStore>((set, get) => ({
           ...state.products,
         ],
       }));
-      return 'added';
+      return "added";
     } catch (error) {
       set({ pending: null });
       // A code the base has never heard of must not be retried on every frame.
-      return error instanceof Error && error.message === 'api_error_404' ? 'unknown' : 'failed';
+      return error instanceof Error && error.message === "api_error_404"
+        ? "unknown"
+        : "failed";
     }
   },
 
   remove: (barcode) =>
-    set((state) => ({ products: state.products.filter((one) => one.barcode !== barcode) })),
+    set((state) => ({
+      products: state.products.filter((one) => one.barcode !== barcode),
+    })),
 
   clear: () => {
     lastSeen.clear();

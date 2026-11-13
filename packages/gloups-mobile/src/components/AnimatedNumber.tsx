@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Text, type StyleProp, type TextStyle } from 'react-native';
-import { useAnimatedReaction, useSharedValue, withSpring } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
-import { figure } from '@/theme/motion';
+import { useEffect, useState } from "react";
+import { Text, type StyleProp, type TextStyle } from "react-native";
+import {
+  useAnimatedReaction,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+
+import { figure } from "@/theme/motion";
 
 /**
  * A figure that runs to its new value. It stays a real Text, the only kind that sits on the
@@ -34,11 +39,15 @@ export function AnimatedNumber({
     () => Math.round(shown.value),
     (current, previous) => {
       if (current !== previous) scheduleOnRN(setDisplayed, current);
-    },
+    }
   );
 
   return (
-    <Text style={style} maxFontSizeMultiplier={maxFontSizeMultiplier} accessibilityLabel={format(value)}>
+    <Text
+      style={style}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      accessibilityLabel={format(value)}
+    >
       {format(displayed)}
     </Text>
   );

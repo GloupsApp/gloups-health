@@ -1,7 +1,8 @@
-import { useEffect, useEffectEvent, useState } from 'react';
-import { TextInput, View } from 'react-native';
-import { Icon } from '@/components/Icon';
-import { useTheme } from '@/theme/useTheme';
+import { useEffect, useEffectEvent, useState } from "react";
+import { TextInput, View } from "react-native";
+
+import { Icon } from "@/components/Icon";
+import { useTheme } from "@/theme/useTheme";
 
 /**
  * The typing lives here, and only the settled word leaves. A screen that holds
@@ -20,11 +21,14 @@ export function SearchField({
   delayMs?: number;
 }) {
   const theme = useTheme();
-  const [text, setText] = useState('');
+  const [text, setText] = useState("");
   const search = useEffectEvent(onSearch);
 
   useEffect(() => {
-    const timer = setTimeout(() => search(text.trim()), text === '' ? 0 : delayMs);
+    const timer = setTimeout(
+      () => search(text.trim()),
+      text === "" ? 0 : delayMs
+    );
     return () => clearTimeout(timer);
   }, [text, delayMs]);
 
@@ -34,8 +38,8 @@ export function SearchField({
         minHeight: 44,
         borderRadius: theme.radius.pill,
         backgroundColor: theme.color.surface,
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: "row",
+        alignItems: "center",
         gap: 6,
         paddingHorizontal: 12,
       }}
@@ -50,7 +54,13 @@ export function SearchField({
         placeholder={placeholder}
         placeholderTextColor={theme.color.inkSecondary}
         returnKeyType="search"
-        style={{ flex: 1, ...theme.font.body, fontSize: 17, paddingVertical: 10, color: theme.color.ink }}
+        style={{
+          flex: 1,
+          ...theme.font.body,
+          fontSize: 17,
+          paddingVertical: 10,
+          color: theme.color.ink,
+        }}
       />
     </View>
   );

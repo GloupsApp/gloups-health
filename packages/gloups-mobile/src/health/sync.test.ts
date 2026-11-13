@@ -1,5 +1,6 @@
-import type { HealthBridge } from './bridge';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import type { HealthBridge } from "./bridge";
 import {
   connectHealth,
   forgetMealInHealth,
@@ -8,19 +9,24 @@ import {
   pushMealToHealth,
   pushWeightToHealth,
   type HealthApi,
-} from './sync';
+} from "./sync";
 
-const activity = [{ date: '2026-09-12', activeKcal: 420, steps: 11200 }];
-const weights = [{ measuredAt: '2026-09-12T07:00:00.000Z', kg: 74.2 }];
+const activity = [{ date: "2026-09-12", activeKcal: 420, steps: 11200 }];
+const weights = [{ measuredAt: "2026-09-12T07:00:00.000Z", kg: 74.2 }];
 
 function bridgeStub(overrides: Partial<HealthBridge> = {}): HealthBridge {
   return {
-    name: 'apple-health',
+    name: "apple-health",
     isAvailable: async () => true,
     requestPermissions: async () => true,
     readActivity: async () => activity,
     readWeights: async () => weights,
-    readBody: async () => ({ sex: null, birthYear: null, heightCm: null, weightKg: null }),
+    readBody: async () => ({
+      sex: null,
+      birthYear: null,
+      heightCm: null,
+      weightKg: null,
+    }),
     watchActivity: () => () => undefined,
     writeMeal: async () => undefined,
     writeWeight: async () => undefined,
@@ -41,58 +47,66 @@ function apiStub(): HealthApi & { payloads: unknown[] } {
   };
 }
 
-describe('pullFromHealth', () => {
-  it('pushes what it reads and reports what landed', async () => {
+describe("pullFromHealth", () => {
+  it("pushes what it reads and reports what landed", async () => {
     const api = apiStub();
     const outcome = await pullFromHealth(bridgeStub(), api);
 
-    expect(outcome).toEqual({ status: 'synced', daysWritten: 1, weightsWritten: 1 });
+    expect(outcome).toEqual({
+      status: "synced",
+      daysWritten: 1,
+      weightsWritten: 1,
+    });
     expect(api.payloads[0]).toEqual({ activity, weights });
   });
 
-  it('says so when there is no bridge at all', async () => {
+  it("says so when there is no bridge at all", async () => {
     const api = apiStub();
     expect(await pullFromHealth(null, api)).toEqual({
-      status: 'unavailable',
+      status: "unavailable",
       daysWritten: 0,
       weightsWritten: 0,
     });
     expect(api.payloads).toHaveLength(0);
   });
 
-  it('never raises the permission sheet itself', async () => {
+  it("never raises the permission sheet itself", async () => {
     const requestPermissions = jest.fn(async () => true);
     await pullFromHealth(bridgeStub({ requestPermissions }), apiStub());
 
     expect(requestPermissions).not.toHaveBeenCalled();
   });
 
-  it('skips the round trip when the store has nothing new', async () => {
+  it("skips the round trip when the store has nothing new", async () => {
     const api = apiStub();
     const outcome = await pullFromHealth(
       bridgeStub({ readActivity: async () => [], readWeights: async () => [] }),
-      api,
+      api
     );
 
-    expect(outcome).toEqual({ status: 'synced', daysWritten: 0, weightsWritten: 0 });
+    expect(outcome).toEqual({
+      status: "synced",
+      daysWritten: 0,
+      weightsWritten: 0,
+    });
     expect(api.payloads).toHaveLength(0);
   });
 
-  it('reports a read failure rather than throwing at the caller', async () => {
+  it("reports a read failure rather than throwing at the caller", async () => {
     const outcome = await pullFromHealth(
       bridgeStub({
         readActivity: async () => {
-          throw new Error('healthkit_unavailable');
+          throw new Error("healthkit_unavailable");
         },
       }),
-      apiStub(),
+      apiStub()
     );
 
-    expect(outcome.status).toBe('failed');
+    expect(outcome.status).toBe("failed");
   });
 
-  it('asks for a fourteen day window', async () => {
-    let asked = '';
+  it("asks for a fourteen day window", async () => {
+    let asked = "";
     await pullFromHealth(
       bridgeStub({
         readActivity: async (since) => {
@@ -101,14 +115,14 @@ describe('pullFromHealth', () => {
         },
       }),
       apiStub(),
-      new Date('2026-09-20T12:00:00.000Z'),
+      new Date("2026-09-20T12:00:00.000Z")
     );
 
-    expect(asked).toBe('2026-09-06T12:00:00.000Z');
+    expect(asked).toBe("2026-09-06T12:00:00.000Z");
   });
 
-  it('reaches two years back for the scale alone when asked to backfill', async () => {
-    const asked = { activity: '', weights: '' };
+  it("reaches two years back for the scale alone when asked to backfill", async () => {
+    const asked = { activity: "", weights: "" };
     await pullFromHealth(
       bridgeStub({
         readActivity: async (since) => {
@@ -121,30 +135,30 @@ describe('pullFromHealth', () => {
         },
       }),
       apiStub(),
-      new Date('2026-09-20T12:00:00.000Z'),
+      new Date("2026-09-20T12:00:00.000Z"),
       undefined,
-      true,
+      true
     );
 
     expect(asked).toEqual({
-      activity: '2026-09-06T12:00:00.000Z',
-      weights: '2024-09-20T12:00:00.000Z',
+      activity: "2026-09-06T12:00:00.000Z",
+      weights: "2024-09-20T12:00:00.000Z",
     });
   });
 });
 
-describe('pushMealToHealth', () => {
+describe("pushMealToHealth", () => {
   const meal = {
-    id: 'm1',
-    eatenAt: '2026-09-12T19:20:00.000Z',
-    title: 'Poulet curry',
+    id: "m1",
+    eatenAt: "2026-09-12T19:20:00.000Z",
+    title: "Poulet curry",
     kcal: 566,
     proteinG: 42,
     carbG: 56,
     fatG: 17,
   };
 
-  it('writes the meal back to the store', async () => {
+  it("writes the meal back to the store", async () => {
     let written: unknown = null;
     const ok = await pushMealToHealth(
       bridgeStub({
@@ -152,42 +166,45 @@ describe('pushMealToHealth', () => {
           written = payload;
         },
       }),
-      meal,
+      meal
     );
 
     expect(ok).toBe(true);
     expect(written).toEqual(meal);
   });
 
-  it('never rejects when Health itself fails, since nobody awaits the write', async () => {
+  it("never rejects when Health itself fails, since nobody awaits the write", async () => {
     // Native failures arrive with no stack; one that escaped became an unhandled rejection.
     const failing = bridgeStub({
       isAvailable: async () => {
-        throw new Error('native');
+        throw new Error("native");
       },
     });
 
     await expect(pushMealToHealth(failing, meal)).resolves.toBe(false);
     await expect(forgetMealInHealth(failing, meal.id)).resolves.toBeUndefined();
     await expect(
-      pushWeightToHealth(failing, { kg: 74.2, measuredAt: '2026-09-12T07:00:00.000Z' }),
+      pushWeightToHealth(failing, {
+        kg: 74.2,
+        measuredAt: "2026-09-12T07:00:00.000Z",
+      })
     ).resolves.toBe(false);
   });
 
-  it('swallows a write failure so logging a meal still succeeds', async () => {
+  it("swallows a write failure so logging a meal still succeeds", async () => {
     const ok = await pushMealToHealth(
       bridgeStub({
         writeMeal: async () => {
-          throw new Error('denied');
+          throw new Error("denied");
         },
       }),
-      { ...meal, id: 'm2' },
+      { ...meal, id: "m2" }
     );
 
     expect(ok).toBe(false);
   });
 
-  it('writes two quick edits one after the other, the latest last', async () => {
+  it("writes two quick edits one after the other, the latest last", async () => {
     const steps: string[] = [];
     const bridge = bridgeStub({
       writeMeal: async (payload) => {
@@ -198,9 +215,9 @@ describe('pushMealToHealth', () => {
     });
 
     await Promise.all([
-      pushMealToHealth(bridge, { ...meal, id: 'm3', kcal: 400 }),
-      pushMealToHealth(bridge, { ...meal, id: 'm3', kcal: 500 }),
-      pushMealToHealth(bridge, { ...meal, id: 'm3', kcal: 600 }),
+      pushMealToHealth(bridge, { ...meal, id: "m3", kcal: 400 }),
+      pushMealToHealth(bridge, { ...meal, id: "m3", kcal: 500 }),
+      pushMealToHealth(bridge, { ...meal, id: "m3", kcal: 600 }),
     ]);
 
     // Never two writes at once; whatever was queued behind collapses to the latest.
@@ -208,47 +225,56 @@ describe('pushMealToHealth', () => {
       expect(steps[index]).toMatch(/^start/);
       expect(steps[index + 1]).toMatch(/^end/);
     }
-    expect(steps[steps.length - 1]).toBe('end 600');
+    expect(steps[steps.length - 1]).toBe("end 600");
   });
 
-  it('lets a forget wait for the write before it', async () => {
+  it("lets a forget wait for the write before it", async () => {
     const steps: string[] = [];
     const bridge = bridgeStub({
       writeMeal: async () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
-        steps.push('write');
+        steps.push("write");
       },
       forgetMeal: async () => {
-        steps.push('forget');
+        steps.push("forget");
       },
     });
 
-    await Promise.all([pushMealToHealth(bridge, { ...meal, id: 'm4' }), forgetMealInHealth(bridge, 'm4')]);
+    await Promise.all([
+      pushMealToHealth(bridge, { ...meal, id: "m4" }),
+      forgetMealInHealth(bridge, "m4"),
+    ]);
 
-    expect(steps[steps.length - 1]).toBe('forget');
+    expect(steps[steps.length - 1]).toBe("forget");
   });
 });
 
-describe('connectHealth', () => {
-  it('remembers a yes, so the background sync may read', async () => {
-    await AsyncStorage.removeMany(['gloups.health.connected', 'gloups.health.lastSync']);
+describe("connectHealth", () => {
+  it("remembers a yes, so the background sync may read", async () => {
+    await AsyncStorage.removeMany([
+      "gloups.health.connected",
+      "gloups.health.lastSync",
+    ]);
     expect(await healthConnected()).toBe(false);
 
     expect(await connectHealth(bridgeStub())).toBe(true);
     expect(await healthConnected()).toBe(true);
   });
 
-  it('remembers nothing on a no', async () => {
-    await AsyncStorage.removeMany(['gloups.health.connected', 'gloups.health.lastSync']);
+  it("remembers nothing on a no", async () => {
+    await AsyncStorage.removeMany([
+      "gloups.health.connected",
+      "gloups.health.lastSync",
+    ]);
     await connectHealth(bridgeStub({ requestPermissions: async () => false }));
     expect(await healthConnected()).toBe(false);
   });
 });
 
-describe('pushWeightToHealth', () => {
-  const reading = { measuredAt: '2026-09-29T07:12:40.000Z', kg: 71.4 };
+describe("pushWeightToHealth", () => {
+  const reading = { measuredAt: "2026-09-29T07:12:40.000Z", kg: 71.4 };
 
-  it('writes the weigh-in at the instant the server keeps', async () => {
+  it("writes the weigh-in at the instant the server keeps", async () => {
     let written: unknown = null;
     const ok = await pushWeightToHealth(
       bridgeStub({
@@ -256,21 +282,21 @@ describe('pushWeightToHealth', () => {
           written = payload;
         },
       }),
-      reading,
+      reading
     );
 
     expect(ok).toBe(true);
     expect(written).toEqual(reading);
   });
 
-  it('swallows a write failure so the weigh-in still counts', async () => {
+  it("swallows a write failure so the weigh-in still counts", async () => {
     const ok = await pushWeightToHealth(
       bridgeStub({
         writeWeight: async () => {
-          throw new Error('denied');
+          throw new Error("denied");
         },
       }),
-      reading,
+      reading
     );
 
     expect(ok).toBe(false);

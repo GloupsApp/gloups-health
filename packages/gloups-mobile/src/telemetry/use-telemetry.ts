@@ -1,8 +1,9 @@
-import { useSegments } from 'expo-router';
-import { useEffect } from 'react';
-import { AppState } from 'react-native';
-import { screenOf } from './events';
-import { countUncaughtErrors, enabled, telemetry } from './index';
+import { useSegments } from "expo-router";
+import { useEffect } from "react";
+import { AppState } from "react-native";
+
+import { screenOf } from "./events";
+import { countUncaughtErrors, enabled, telemetry } from "./index";
 
 const FLUSH_EVERY_MS = 30_000;
 const startedAt = Date.now();
@@ -14,11 +15,14 @@ export function useTelemetry() {
 
   useEffect(() => {
     if (!enabled) return;
-    telemetry.track({ name: 'startup', operation: 'app_start', outcome: 'success' }, Date.now() - startedAt);
+    telemetry.track(
+      { name: "startup", operation: "app_start", outcome: "success" },
+      Date.now() - startedAt
+    );
     countUncaughtErrors();
     const timer = setInterval(() => void telemetry.flush(), FLUSH_EVERY_MS);
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') void telemetry.flush();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") void telemetry.flush();
     });
     return () => {
       clearInterval(timer);
@@ -27,6 +31,11 @@ export function useTelemetry() {
   }, []);
 
   useEffect(() => {
-    if (enabled) telemetry.track({ name: 'screen', operation: screen, outcome: 'success' });
+    if (enabled)
+      telemetry.track({
+        name: "screen",
+        operation: screen,
+        outcome: "success",
+      });
   }, [screen]);
 }

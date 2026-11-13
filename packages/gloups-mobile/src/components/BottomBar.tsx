@@ -1,7 +1,8 @@
-import { StyleSheet, View, type ViewProps } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Glass } from '@/components/Glass';
-import { useTheme } from '@/theme/useTheme';
+import { StyleSheet, View, type ViewProps } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Glass } from "@/components/Glass";
+import { useTheme } from "@/theme/useTheme";
 
 /**
  * The edge-to-edge bar holding a screen's closing actions, with a top hairline.
@@ -27,7 +28,16 @@ export function BottomBar({ style, children, ...props }: ViewProps) {
         style,
       ]}
     >
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.line }} />
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: StyleSheet.hairlineWidth,
+          backgroundColor: theme.color.line,
+        }}
+      />
       {children}
     </Glass>
   );

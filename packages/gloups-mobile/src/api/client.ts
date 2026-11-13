@@ -1,10 +1,13 @@
-import Constants from 'expo-constants';
-import { currentLanguage } from '@/i18n';
-import { trackHttp } from '@/telemetry';
-import { forgetSession, readSession } from './session';
+import Constants from "expo-constants";
+
+import { currentLanguage } from "@/i18n";
+import { trackHttp } from "@/telemetry";
+
+import { forgetSession, readSession } from "./session";
 
 export const BASE_URL =
-  (Constants.expoConfig?.extra?.apiUrl as string | undefined) ?? 'http://localhost:3000';
+  (Constants.expoConfig?.extra?.apiUrl as string | undefined) ??
+  "http://localhost:3000";
 
 let onSignedOut: (() => void) | null = null;
 let told = false;
@@ -35,7 +38,7 @@ function signedOut(): Error {
     told = true;
     onSignedOut?.();
   }
-  return new Error('signed_out');
+  return new Error("signed_out");
 }
 
 /**
@@ -68,11 +71,14 @@ export function streamPath(path: string): string {
  * change in the settings applies to the next one.
  */
 export function languageHeaders(): Record<string, string> {
-  return { 'accept-language': currentLanguage() };
+  return { "accept-language": currentLanguage() };
 }
 
 export async function authHeaders(): Promise<Record<string, string>> {
-  return { authorization: `Bearer ${await ensureSession()}`, ...languageHeaders() };
+  return {
+    authorization: `Bearer ${await ensureSession()}`,
+    ...languageHeaders(),
+  };
 }
 
 /**
@@ -80,7 +86,7 @@ export async function authHeaders(): Promise<Record<string, string>> {
  * is short lived, so this is resolved at render rather than cached.
  */
 export async function authedImageSource(
-  path: string,
+  path: string
 ): Promise<{ uri: string; headers: Record<string, string> }> {
   return { uri: `${BASE_URL}${path}`, headers: await authHeaders() };
 }
@@ -89,28 +95,40 @@ export async function authedImageSource(
  * The answer's raw text, for a caller that can skip parsing when nothing
  * changed. Throws network_error or api_error_<status> like apiFetch.
  */
-export async function apiText(path: string, init: RequestInit = {}): Promise<string> {
+export async function apiText(
+  path: string,
+  init: RequestInit = {}
+): Promise<string> {
   const token = await ensureSession();
   // Every body the app sends is JSON. React Native labels a bare string
   // text/plain, which the server reads as no body at all: the health consent
   // was refused that way.
   const given = (init.headers ?? {}) as Record<string, string>;
-  const named = Object.keys(given).some((header) => header.toLowerCase() === 'content-type');
+  const named = Object.keys(given).some(
+    (header) => header.toLowerCase() === "content-type"
+  );
   const json: Record<string, string> =
-    typeof init.body === 'string' && !named ? { 'content-type': 'application/json' } : {};
+    typeof init.body === "string" && !named
+      ? { "content-type": "application/json" }
+      : {};
   const call = async (accessToken: string) => {
     const startedAt = Date.now();
     try {
       const response = await fetch(`${BASE_URL}${path}`, {
         ...init,
-        headers: { ...languageHeaders(), ...json, ...given, authorization: `Bearer ${accessToken}` },
+        headers: {
+          ...languageHeaders(),
+          ...json,
+          ...given,
+          authorization: `Bearer ${accessToken}`,
+        },
       });
       trackHttp(response.status, Date.now() - startedAt);
       return response;
     } catch {
       // fetch only throws when the request never reached anyone.
-      trackHttp('network_error', Date.now() - startedAt);
-      throw new Error('network_error');
+      trackHttp("network_error", Date.now() - startedAt);
+      throw new Error("network_error");
     }
   };
 
@@ -122,11 +140,14 @@ export async function apiText(path: string, init: RequestInit = {}): Promise<str
 
   // A 204 carries no body, and parsing one as JSON throws: a successful delete
   // was being reported to the user as a failure.
-  if (response.status === 204) return '';
+  if (response.status === 204) return "";
   return response.text();
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  init: RequestInit = {}
+): Promise<T> {
   const text = await apiText(path, init);
   return (text.length === 0 ? undefined : JSON.parse(text)) as T;
 }
@@ -145,5 +166,8 @@ export async function currentUserId(): Promise<string> {
  */
 export function newRequestId(): string {
   const uuid = globalThis.crypto?.randomUUID?.();
-  return uuid ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  return (
+    uuid ??
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+  );
 }

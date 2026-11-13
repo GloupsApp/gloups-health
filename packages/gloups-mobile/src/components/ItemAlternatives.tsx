@@ -1,8 +1,9 @@
-import { Tap } from '@/components/Tap';
-import { Text, View } from 'react-native';
-import type { MealItem } from '@gloups/contracts';
-import { useTranslation } from 'react-i18next';
-import { useTheme } from '@/theme/useTheme';
+import type { MealItem } from "@gloups/contracts";
+import { useTranslation } from "react-i18next";
+import { Text, View } from "react-native";
+
+import { Tap } from "@/components/Tap";
+import { useTheme } from "@/theme/useTheme";
 
 /**
  * A photo cannot always tell an apple from a nectarine. Rather than pick one
@@ -25,34 +26,59 @@ export function ItemAlternatives({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  if (item.alternatives.length === 0 && onRemove === undefined && onConfirm === undefined) {
+  if (
+    item.alternatives.length === 0 &&
+    onRemove === undefined &&
+    onConfirm === undefined
+  ) {
     return null;
   }
 
   // 32 pt chips keep a 44 pt target through their hit slop.
   const chip = {
     minHeight: 32,
-    justifyContent: 'center' as const,
+    justifyContent: "center" as const,
     paddingHorizontal: 12,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.color.surface,
   };
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: 6,
+      }}
+    >
       {onConfirm !== undefined ? (
-        <Tap onPress={onConfirm} hitSlop={6} accessibilityLabel={t('logging.itemAlternatives.confirmLabel', { name: item.name })} style={chip}>
-          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{t('logging.itemAlternatives.confirm')}</Text>
+        <Tap
+          onPress={onConfirm}
+          hitSlop={6}
+          accessibilityLabel={t("logging.itemAlternatives.confirmLabel", {
+            name: item.name,
+          })}
+          style={chip}
+        >
+          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+            {t("logging.itemAlternatives.confirm")}
+          </Text>
         </Tap>
       ) : (
-        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{t('logging.itemAlternatives.orRather')}</Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {t("logging.itemAlternatives.orRather")}
+        </Text>
       )}
       {item.alternatives.map((alternative) => (
         <Tap
           key={alternative.name}
           onPress={() => onPick(alternative.name)}
           hitSlop={6}
-          accessibilityLabel={t('logging.itemAlternatives.swapLabel', { name: item.name, alternative: alternative.name })}
+          accessibilityLabel={t("logging.itemAlternatives.swapLabel", {
+            name: item.name,
+            alternative: alternative.name,
+          })}
           style={chip}
         >
           <Text style={[theme.text.meta, { color: theme.color.inkOnSurface }]}>
@@ -61,8 +87,17 @@ export function ItemAlternatives({
         </Tap>
       ))}
       {onRemove !== undefined && (
-        <Tap onPress={onRemove} hitSlop={6} accessibilityLabel={t('logging.itemAlternatives.removeLabel', { name: item.name })} style={chip}>
-          <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>{t('logging.itemAlternatives.remove')}</Text>
+        <Tap
+          onPress={onRemove}
+          hitSlop={6}
+          accessibilityLabel={t("logging.itemAlternatives.removeLabel", {
+            name: item.name,
+          })}
+          style={chip}
+        >
+          <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>
+            {t("logging.itemAlternatives.remove")}
+          </Text>
         </Tap>
       )}
     </View>

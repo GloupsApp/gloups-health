@@ -8,23 +8,25 @@ export interface SseMessage {
  * trailing fragment has not been terminated yet.
  */
 export class SseDecoder {
-  private pending = '';
+  private pending = "";
 
   push(chunk: string): SseMessage[] {
     this.pending += chunk;
-    const blocks = this.pending.split('\n\n');
-    this.pending = blocks.pop() ?? '';
+    const blocks = this.pending.split("\n\n");
+    this.pending = blocks.pop() ?? "";
 
     return blocks.flatMap((block) => {
-      let event = 'message';
+      let event = "message";
       const data: string[] = [];
 
-      for (const line of block.split('\n')) {
-        if (line.startsWith('event:')) event = line.slice('event:'.length).trim();
-        else if (line.startsWith('data:')) data.push(line.slice('data:'.length).trim());
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:"))
+          event = line.slice("event:".length).trim();
+        else if (line.startsWith("data:"))
+          data.push(line.slice("data:".length).trim());
       }
 
-      return data.length > 0 ? [{ event, data: data.join('\n') }] : [];
+      return data.length > 0 ? [{ event, data: data.join("\n") }] : [];
     });
   }
 }
@@ -58,18 +60,18 @@ export function streamSse(options: StreamOptions): Promise<void> {
         }
         return true;
       } catch (error) {
-        reject(error instanceof Error ? error : new Error('stream_error'));
+        reject(error instanceof Error ? error : new Error("stream_error"));
         request.abort();
         return false;
       }
     };
 
-    request.open('POST', options.url);
+    request.open("POST", options.url);
     for (const [name, value] of Object.entries(options.headers)) {
       request.setRequestHeader(name, value);
     }
-    request.setRequestHeader('content-type', 'application/json');
-    request.setRequestHeader('accept', 'text/event-stream');
+    request.setRequestHeader("content-type", "application/json");
+    request.setRequestHeader("accept", "text/event-stream");
 
     request.onprogress = () => {
       drain();
@@ -78,11 +80,12 @@ export function streamSse(options: StreamOptions): Promise<void> {
       if (!drain()) return;
       // A status at all means the server answered: that is not a network
       // problem, whatever the status says.
-      if (request.status >= 400) reject(new Error(`api_error_${request.status}`));
+      if (request.status >= 400)
+        reject(new Error(`api_error_${request.status}`));
       else resolve();
     };
-    request.onerror = () => reject(new Error('network_error'));
-    request.ontimeout = () => reject(new Error('network_error'));
+    request.onerror = () => reject(new Error("network_error"));
+    request.ontimeout = () => reject(new Error("network_error"));
     request.onabort = () => resolve();
 
     if (options.signal?.aborted) {

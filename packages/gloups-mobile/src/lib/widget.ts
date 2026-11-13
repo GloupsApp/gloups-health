@@ -1,21 +1,23 @@
-import { Platform } from 'react-native';
-import type { DaySummary } from '@gloups/contracts';
+import type { DaySummary } from "@gloups/contracts";
+import { Platform } from "react-native";
 
 /** Shared with the widget target, see targets/widget. */
-const APP_GROUP = 'group.app.gloups.health';
-const KIND = 'GloupsWidget';
+const APP_GROUP = "group.app.gloups.health";
+const KIND = "GloupsWidget";
 
 /** What the widget holds, so an unchanged day costs neither a write nor a redraw. */
 let shared: string | null = null;
 
-type Storage = typeof import('@bacons/apple-targets').ExtensionStorage;
+type Storage = typeof import("@bacons/apple-targets").ExtensionStorage;
 
 function extensionStorage(): Storage | null {
-  if (Platform.OS !== 'ios') return null;
+  if (Platform.OS !== "ios") return null;
   try {
     // Resolved lazily: the native module only exists in a device build, not in the tests.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return (require('@bacons/apple-targets') as typeof import('@bacons/apple-targets')).ExtensionStorage;
+    return (
+      require("@bacons/apple-targets") as typeof import("@bacons/apple-targets")
+    ).ExtensionStorage;
   } catch {
     return null;
   }
@@ -33,15 +35,21 @@ export function shareDay(summary: DaySummary, date: string): void {
     budget: summary.budgetKcal,
     eaten: summary.consumedKcal,
     moved: summary.activeDoneKcal,
-    usual: summary.usualSource === 'watch' || summary.activeDoneKcal > 0 ? summary.usualMovingKcal : 0,
-    bonus: summary.objectiveSource === 'measured' ? Math.max(0, summary.movingKcal - summary.usualMovingKcal) : 0,
+    usual:
+      summary.usualSource === "watch" || summary.activeDoneKcal > 0
+        ? summary.usualMovingKcal
+        : 0,
+    bonus:
+      summary.objectiveSource === "measured"
+        ? Math.max(0, summary.movingKcal - summary.usualMovingKcal)
+        : 0,
   });
   if (payload === shared) return;
 
   const ExtensionStorage = extensionStorage();
   if (ExtensionStorage === null) return;
   try {
-    new ExtensionStorage(APP_GROUP).set('day', payload);
+    new ExtensionStorage(APP_GROUP).set("day", payload);
     ExtensionStorage.reloadWidget(KIND);
     shared = payload;
   } catch {
@@ -55,7 +63,7 @@ export function clearWidget(): void {
   const ExtensionStorage = extensionStorage();
   if (ExtensionStorage === null) return;
   try {
-    new ExtensionStorage(APP_GROUP).remove('day');
+    new ExtensionStorage(APP_GROUP).remove("day");
     ExtensionStorage.reloadWidget(KIND);
   } catch {
     // Nothing shared, nothing to clear.
@@ -67,7 +75,7 @@ export function shareLanguage(language: string): void {
   const ExtensionStorage = extensionStorage();
   if (ExtensionStorage === null) return;
   try {
-    new ExtensionStorage(APP_GROUP).set('language', language);
+    new ExtensionStorage(APP_GROUP).set("language", language);
     ExtensionStorage.reloadWidget(KIND);
   } catch {
     // The widget keeps the phone's language until the next launch.

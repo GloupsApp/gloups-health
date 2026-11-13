@@ -1,4 +1,3 @@
-import { create } from 'zustand';
 import {
   mealSchema,
   plannedListSchema,
@@ -8,9 +7,11 @@ import {
   type PlannedMeal,
   type PlannedMealInput,
   parse,
-} from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
-import { mirrorMealToHealth } from '@/health/sync';
+} from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch } from "@/api/client";
+import { mirrorMealToHealth } from "@/health/sync";
 
 interface PlannedState {
   /** What is planned over the days asked for, oldest first. */
@@ -18,7 +19,11 @@ interface PlannedState {
   load: (from: string, to: string) => Promise<void>;
   plan: (input: PlannedMealInput) => Promise<PlannedMeal | null>;
   /** The same, from a meal already eaten: its figures come with it. */
-  planFromMeal: (date: string, mealType: MealType, mealId: string) => Promise<PlannedMeal | null>;
+  planFromMeal: (
+    date: string,
+    mealType: MealType,
+    mealId: string
+  ) => Promise<PlannedMeal | null>;
   remove: (id: string) => Promise<void>;
   /** The days back to empty, save what is already eaten. */
   clear: (from: string, to: string) => Promise<void>;
@@ -34,7 +39,8 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
       const body = await apiFetch(`/planned?from=${from}&to=${to}`);
       const { planned } = parse(plannedListSchema, body);
       // The same week keeps the same array, so the days drawn from it stay still.
-      if (JSON.stringify(planned) !== JSON.stringify(get().planned)) set({ planned });
+      if (JSON.stringify(planned) !== JSON.stringify(get().planned))
+        set({ planned });
     } catch {
       // The week on screen stays as it was.
     }
@@ -42,9 +48,9 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
 
   plan: async (input) => {
     try {
-      const body = await apiFetch('/planned', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
+      const body = await apiFetch("/planned", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify(input),
       });
       const saved = parse(plannedMealSchema, body);
@@ -52,7 +58,8 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
       set((state) => ({
         planned: [
           ...state.planned.filter(
-            (meal) => meal.date !== saved.date || meal.mealType !== saved.mealType,
+            (meal) =>
+              meal.date !== saved.date || meal.mealType !== saved.mealType
           ),
           saved,
         ],
@@ -65,16 +72,17 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
 
   planFromMeal: async (date, mealType, mealId) => {
     try {
-      const body = await apiFetch('/planned', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
+      const body = await apiFetch("/planned", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ date, mealType, mealId }),
       });
       const saved = parse(plannedMealSchema, body);
       set((state) => ({
         planned: [
           ...state.planned.filter(
-            (meal) => meal.date !== saved.date || meal.mealType !== saved.mealType,
+            (meal) =>
+              meal.date !== saved.date || meal.mealType !== saved.mealType
           ),
           saved,
         ],
@@ -86,9 +94,11 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
   },
 
   remove: async (id) => {
-    set((state) => ({ planned: state.planned.filter((meal) => meal.id !== id) }));
+    set((state) => ({
+      planned: state.planned.filter((meal) => meal.id !== id),
+    }));
     try {
-      await apiFetch(`/planned/${id}`, { method: 'DELETE' });
+      await apiFetch(`/planned/${id}`, { method: "DELETE" });
     } catch {
       // The next read brings it back, which is the right failure.
     }
@@ -96,10 +106,12 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
 
   clear: async (from, to) => {
     set((state) => ({
-      planned: state.planned.filter((meal) => meal.doneMealId !== null || meal.date < from || meal.date > to),
+      planned: state.planned.filter(
+        (meal) => meal.doneMealId !== null || meal.date < from || meal.date > to
+      ),
     }));
     try {
-      await apiFetch(`/planned?from=${from}&to=${to}`, { method: 'DELETE' });
+      await apiFetch(`/planned?from=${from}&to=${to}`, { method: "DELETE" });
     } catch {
       // The next read brings them back, which is the right failure.
     }
@@ -107,8 +119,13 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
 
   eaten: async (id) => {
     try {
-      const meal = parse(mealSchema, await apiFetch(`/planned/${id}/eaten`, { method: 'POST' }));
-      set((state) => ({ planned: state.planned.filter((one) => one.id !== id) }));
+      const meal = parse(
+        mealSchema,
+        await apiFetch(`/planned/${id}/eaten`, { method: "POST" })
+      );
+      set((state) => ({
+        planned: state.planned.filter((one) => one.id !== id),
+      }));
       mirrorMealToHealth(meal);
       return meal;
     } catch {

@@ -1,5 +1,6 @@
-import { normalise, type ShoppingItem } from '@gloups/contracts';
-import { formatDecimal } from '@/i18n/format';
+import { normalise, type ShoppingItem } from "@gloups/contracts";
+
+import { formatDecimal } from "@/i18n/format";
 
 /** One line on the list, standing for every item of the same thing. */
 export interface ShoppingLine {
@@ -18,21 +19,21 @@ export interface ShoppingLine {
 const QUANTITY =
   /^(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|kilos?|grams?|g|l|cl|ml|millilit(?:er|re)s?|lit(?:er|re)s?)?\b\s*(.*)$/i;
 const TO_BASE: Record<string, [string, number]> = {
-  kg: ['g', 1000],
-  g: ['g', 1],
-  l: ['ml', 1000],
-  cl: ['ml', 10],
-  ml: ['ml', 1],
+  kg: ["g", 1000],
+  g: ["g", 1],
+  l: ["ml", 1000],
+  cl: ["ml", 10],
+  ml: ["ml", 1],
 };
 
 /** "Grams", "kilos" and "litres" are the short units written out, in English. */
 function unitCode(unit: string | undefined): string | undefined {
   if (unit === undefined) return undefined;
   const lower = unit.toLowerCase();
-  if (lower.startsWith('kilo')) return 'kg';
-  if (lower.startsWith('gram')) return 'g';
-  if (lower.startsWith('milli')) return 'ml';
-  if (lower.startsWith('lit')) return 'l';
+  if (lower.startsWith("kilo")) return "kg";
+  if (lower.startsWith("gram")) return "g";
+  if (lower.startsWith("milli")) return "ml";
+  if (lower.startsWith("lit")) return "l";
   return lower;
 }
 
@@ -44,9 +45,9 @@ function unitCode(unit: string | undefined): string | undefined {
  */
 function singular(word: string, ending: RegExp): string {
   return word
-    .replace(ending, '')
-    .replace(/(ch|sh|o)e$/, '$1')
-    .replace(/ie$/, 'y');
+    .replace(ending, "")
+    .replace(/(ch|sh|o)e$/, "$1")
+    .replace(/ie$/, "y");
 }
 
 function format(value: number): string {
@@ -68,37 +69,41 @@ function addQuantities(quantities: string[]): string | null {
       return unit === undefined
         ? normalise(match![3])
             .trim()
-            .split(' ')
+            .split(" ")
             .map((word) => singular(word, /s$/))
-            .join(' ')
+            .join(" ")
         : TO_BASE[unit][0];
     });
     if (units.every((unit) => unit === units[0])) {
       const total = parsed.reduce((sum, match) => {
         const unit = unitCode(match![2]);
-        const value = Number(match![1].replace(',', '.'));
+        const value = Number(match![1].replace(",", "."));
         return sum + (unit === undefined ? value : value * TO_BASE[unit][1]);
       }, 0);
       const first = parsed[0]!;
       if (first[2] === undefined) return `${format(total)} ${first[3]}`.trim();
       const base = units[0];
-      if (total >= 1000) return `${format(total / 1000)} ${base === 'g' ? 'kg' : 'l'}`;
+      if (total >= 1000)
+        return `${format(total / 1000)} ${base === "g" ? "kg" : "l"}`;
       return `${format(total)} ${base}`;
     }
   }
-  return quantities.join(' + ');
+  return quantities.join(" + ");
 }
 
 /** Singular and plural, case and accents aside: "Oignons" and "oignon", "tomatoes" and "tomato" are one line. */
 function keyOf(name: string): string {
   return normalise(name)
     .trim()
-    .split(' ')
+    .split(" ")
     .map((word) => singular(word, /[sx]$/))
-    .join(' ');
+    .join(" ");
 }
 
-export function mergeLines(items: ShoppingItem[], today: string): ShoppingLine[] {
+export function mergeLines(
+  items: ShoppingItem[],
+  today: string
+): ShoppingLine[] {
   const groups = new Map<string, ShoppingItem[]>();
   for (const item of items) {
     const key = keyOf(item.name);
@@ -110,13 +115,24 @@ export function mergeLines(items: ShoppingItem[], today: string): ShoppingLine[]
   return [...groups].map(([key, group]) => {
     const waiting = group.filter((item) => !item.checked);
     const counted = waiting.length > 0 ? waiting : group;
-    const uses = [...new Set(group.flatMap((item) => (item.usedFor === null ? [] : item.usedFor.split(', '))))];
+    const uses = [
+      ...new Set(
+        group.flatMap((item) =>
+          item.usedFor === null ? [] : item.usedFor.split(", ")
+        )
+      ),
+    ];
     return {
       key,
       name: group[0].name,
-      quantity: addQuantities(counted.flatMap((item) => (item.quantity === null ? [] : [item.quantity]))),
-      usedFor: uses.length === 0 ? null : uses.join(', '),
-      alternative: group.find((item) => item.alternative !== null)?.alternative ?? null,
+      quantity: addQuantities(
+        counted.flatMap((item) =>
+          item.quantity === null ? [] : [item.quantity]
+        )
+      ),
+      usedFor: uses.length === 0 ? null : uses.join(", "),
+      alternative:
+        group.find((item) => item.alternative !== null)?.alternative ?? null,
       checked: waiting.length === 0,
       tonight: group.some((item) => item.plannedDate === today),
       ids: group.map((item) => item.id),

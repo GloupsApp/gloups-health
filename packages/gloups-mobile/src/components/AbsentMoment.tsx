@@ -1,15 +1,20 @@
-import { Tap } from '@/components/Tap';
-import { memo } from 'react';
-import { Text, View } from 'react-native';
-import { router } from 'expo-router';
-import type { MealType } from '@gloups/contracts';
-import { useTranslation } from 'react-i18next';
-import { useTheme } from '@/theme/useTheme';
-import { formatMealType } from '@/lib/format';
-import { Icon } from '@/components/Icon';
+import type { MealType } from "@gloups/contracts";
+import { router } from "expo-router";
+import { memo } from "react";
+import { useTranslation } from "react-i18next";
+import { Text, View } from "react-native";
+
+import { Icon } from "@/components/Icon";
+import { Tap } from "@/components/Tap";
+import { formatMealType } from "@/lib/format";
+import { useTheme } from "@/theme/useTheme";
 
 /** When a meal still missing reads as skipped rather than not yet eaten. */
-export const DUE_HOUR: Partial<Record<MealType, number>> = { breakfast: 11, lunch: 15, dinner: 22 };
+export const DUE_HOUR: Partial<Record<MealType, number>> = {
+  breakfast: 11,
+  lunch: 15,
+  dinner: 22,
+};
 
 /**
  * A meal that did not happen, as a row in its own place in the journal: one
@@ -31,42 +36,57 @@ export const AbsentMoment = memo(function AbsentMoment({
   const theme = useTheme();
   const { t } = useTranslation();
   // Collation is feminine: "Collation sautée", "Noter la collation".
-  const context = moment === 'snack' ? 'snack' : undefined;
+  const context = moment === "snack" ? "snack" : undefined;
   const label = fasted
-    ? t('logging.absentMoment.skipped', { moment: formatMealType(moment), context })
+    ? t("logging.absentMoment.skipped", {
+        moment: formatMealType(moment),
+        context,
+      })
     : date === undefined
-      ? t('logging.absentMoment.notLogged', { moment: formatMealType(moment).toLowerCase(), context })
-      : t('logging.absentMoment.nothingLogged');
-  const action = fasted ? t('logging.absentMoment.undo') : t('logging.absentMoment.didNotEat');
+      ? t("logging.absentMoment.notLogged", {
+          moment: formatMealType(moment).toLowerCase(),
+          context,
+        })
+      : t("logging.absentMoment.nothingLogged");
+  const action = fasted
+    ? t("logging.absentMoment.undo")
+    : t("logging.absentMoment.didNotEat");
 
   return (
     <View
       style={{
         minHeight: 64,
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: "row",
+        alignItems: "center",
         gap: 12,
         backgroundColor: theme.color.card,
         paddingLeft: theme.space.lg,
         paddingRight: theme.space.xs,
       }}
     >
-      <View style={{ width: 44, alignItems: 'center' }}>
+      <View style={{ width: 44, alignItems: "center" }}>
         <View
           style={{
             width: 30,
             height: 30,
             borderRadius: 15,
             backgroundColor: fasted ? theme.color.surface : theme.color.accent,
-            alignItems: 'center',
-            justifyContent: 'center',
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
-          <Icon name={fasted ? 'minus' : 'plus'} size={15} weight="bold" color={fasted ? theme.color.inkSecondary : theme.color.onPrimary} />
+          <Icon
+            name={fasted ? "minus" : "plus"}
+            size={15}
+            weight="bold"
+            color={fasted ? theme.color.inkSecondary : theme.color.onPrimary}
+          />
         </View>
       </View>
-      <View style={{ flex: 1, alignItems: 'flex-start' }}>
-        <Text style={[theme.text.body, { color: theme.color.ink }]}>{label}</Text>
+      <View style={{ flex: 1, alignItems: "flex-start" }}>
+        <Text style={[theme.text.body, { color: theme.color.ink }]}>
+          {label}
+        </Text>
         {/* Skipping is the quieter answer: under the label, where "Noter" stays the obvious one. */}
         {!fasted && onFasted !== undefined && (
           <Tap
@@ -74,7 +94,9 @@ export const AbsentMoment = memo(function AbsentMoment({
             accessibilityLabel={action}
             hitSlop={{ top: 6, bottom: 12, right: 12 }}
           >
-            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>{action}</Text>
+            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+              {action}
+            </Text>
           </Tap>
         )}
       </View>
@@ -83,19 +105,34 @@ export const AbsentMoment = memo(function AbsentMoment({
           <Tap
             onPress={() => onFasted(moment, false)}
             accessibilityLabel={`${action}, ${label.toLowerCase()}`}
-            style={{ minHeight: 44, paddingHorizontal: theme.space.md, justifyContent: 'center' }}
+            style={{
+              minHeight: 44,
+              paddingHorizontal: theme.space.md,
+              justifyContent: "center",
+            }}
           >
-            <Text style={[theme.text.label, { color: theme.color.accentText }]}>{action}</Text>
+            <Text style={[theme.text.label, { color: theme.color.accentText }]}>
+              {action}
+            </Text>
           </Tap>
         )
       ) : (
         // The moment is read from what the photo shows, not passed along.
         <Tap
-          onPress={() => router.push({ pathname: '/camera', params: { date } })}
-          accessibilityLabel={t('logging.absentMoment.logLabel', { moment: formatMealType(moment).toLowerCase(), context })}
-          style={{ minHeight: 44, paddingHorizontal: theme.space.md, justifyContent: 'center' }}
+          onPress={() => router.push({ pathname: "/camera", params: { date } })}
+          accessibilityLabel={t("logging.absentMoment.logLabel", {
+            moment: formatMealType(moment).toLowerCase(),
+            context,
+          })}
+          style={{
+            minHeight: 44,
+            paddingHorizontal: theme.space.md,
+            justifyContent: "center",
+          }}
         >
-          <Text style={[theme.text.label, { color: theme.color.accentText }]}>{t('logging.absentMoment.log')}</Text>
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>
+            {t("logging.absentMoment.log")}
+          </Text>
         </Tap>
       )}
     </View>

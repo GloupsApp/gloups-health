@@ -1,7 +1,17 @@
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
-import { press, settle } from '@/theme/motion';
+import * as Haptics from "expo-haptics";
+import {
+  Pressable,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+
+import { press, settle } from "@/theme/motion";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const DISABLED = { opacity: 0.4 };
@@ -19,9 +29,15 @@ export function Tap({
   onPressOut,
   style,
   ...props
-}: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; haptic?: boolean; dim?: boolean }) {
+}: Omit<PressableProps, "style"> & {
+  style?: StyleProp<ViewStyle>;
+  haptic?: boolean;
+  dim?: boolean;
+}) {
   const scale = useSharedValue(1);
-  const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const pressed = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
 
   return (
     <AnimatedPressable
@@ -37,7 +53,10 @@ export function Tap({
         onPressOut?.(event);
       }}
       onPress={(event) => {
-        if (haptic) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+        if (haptic)
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+            () => undefined
+          );
         onPress?.(event);
       }}
       style={[style, pressed, dim && props.disabled === true && DISABLED]}

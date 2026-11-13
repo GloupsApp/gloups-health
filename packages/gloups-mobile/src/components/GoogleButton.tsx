@@ -1,24 +1,31 @@
-import { ActivityIndicator, Text, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
-import Svg, { Path } from 'react-native-svg';
-import { Tap } from '@/components/Tap';
-import { useTheme } from '@/theme/useTheme';
+import { useTranslation } from "react-i18next";
+import { ActivityIndicator, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
+
+import { Tap } from "@/components/Tap";
+import { useTheme } from "@/theme/useTheme";
 // Sets up the i18next instance useTranslation reads, even where this button renders alone.
-import '@/i18n';
+import "@/i18n";
 
 /**
  * Google's colours for its sign-in button, as its branding guidelines set
  * them: a white button on a light screen, a near-black one on a dark screen.
  */
 const GOOGLE = {
-  light: { fill: '#FFFFFF', stroke: '#747775', ink: '#1F1F1F' },
-  dark: { fill: '#131314', stroke: '#8E918F', ink: '#E3E3E3' },
+  light: { fill: "#FFFFFF", stroke: "#747775", ink: "#1F1F1F" },
+  dark: { fill: "#131314", stroke: "#8E918F", ink: "#E3E3E3" },
 } as const;
 
 /** Google's "G", in its four colours. It is never redrawn, recoloured or put on its own background. */
 export function GoogleMark({ size }: { size: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48" accessibilityElementsHidden importantForAccessibility="no">
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
       <Path
         fill="#EA4335"
         d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -55,14 +62,14 @@ export function GoogleButton({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const colors = GOOGLE[theme.mode === 'dark' ? 'dark' : 'light'];
+  const colors = GOOGLE[theme.mode === "dark" ? "dark" : "light"];
 
   return (
     <Tap
       onPress={onPress}
       disabled={disabled || loading}
       dim={!loading}
-      accessibilityLabel={t('account.google.continue')}
+      accessibilityLabel={t("account.google.continue")}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={{
         height: 50,
@@ -70,20 +77,25 @@ export function GoogleButton({
         borderWidth: 1,
         borderColor: colors.stroke,
         backgroundColor: colors.fill,
-        alignItems: 'center',
-        justifyContent: 'center',
+        alignItems: "center",
+        justifyContent: "center",
       }}
     >
       {loading ? (
         <ActivityIndicator color={colors.ink} />
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <GoogleMark size={20} />
           <Text
             maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 17, lineHeight: 22, fontWeight: '500', color: colors.ink }}
+            style={{
+              fontSize: 17,
+              lineHeight: 22,
+              fontWeight: "500",
+              color: colors.ink,
+            }}
           >
-            {t('account.google.continue')}
+            {t("account.google.continue")}
           </Text>
         </View>
       )}

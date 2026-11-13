@@ -1,8 +1,9 @@
-import { create } from 'zustand';
-import { progressSchema, type Progress, parse } from '@gloups/contracts';
-import { apiText } from '@/api/client';
+import { progressSchema, type Progress, parse } from "@gloups/contracts";
+import { create } from "zustand";
 
-type Status = 'idle' | 'loading' | 'ready' | 'error' | 'offline';
+import { apiText } from "@/api/client";
+
+type Status = "idle" | "loading" | "ready" | "error" | "offline";
 
 interface ProgressStore {
   status: Status;
@@ -14,28 +15,30 @@ interface ProgressStore {
 let shownRaw: string | null = null;
 
 export const useProgressStore = create<ProgressStore>((set, get) => ({
-  status: 'idle',
+  status: "idle",
   progress: null,
 
   load: async () => {
     // A refresh behind progress already shown stays silent: 'loading' spins the
     // pull-to-refresh, which pushes the whole screen down and back.
-    if (get().progress === null) set({ status: 'loading' });
+    if (get().progress === null) set({ status: "loading" });
     try {
-      const raw = await apiText('/progress');
+      const raw = await apiText("/progress");
       if (raw === shownRaw && get().progress !== null) {
-        if (get().status !== 'ready') set({ status: 'ready' });
+        if (get().status !== "ready") set({ status: "ready" });
         return;
       }
       const progress = parse(progressSchema, JSON.parse(raw));
       shownRaw = raw;
-      set({ status: 'ready', progress });
+      set({ status: "ready", progress });
     } catch (error) {
       // Told apart on purpose: "no network" and "something broke" ask for
       // different things from the person reading the screen.
       set({
         status:
-          error instanceof Error && error.message === 'network_error' ? 'offline' : 'error',
+          error instanceof Error && error.message === "network_error"
+            ? "offline"
+            : "error",
       });
     }
   },
@@ -45,9 +48,11 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
 export function barHeights(
   days: { consumedKcal: number; budgetKcal: number; logged: boolean }[],
   targetHeight: number,
-  targetKcal: number,
+  targetKcal: number
 ): number[] {
   if (targetKcal <= 0) return days.map(() => 0);
   const scale = targetHeight / targetKcal;
-  return days.map((day) => (day.logged ? Math.round(day.consumedKcal * scale) : 0));
+  return days.map((day) =>
+    day.logged ? Math.round(day.consumedKcal * scale) : 0
+  );
 }

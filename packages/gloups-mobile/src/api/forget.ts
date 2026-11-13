@@ -1,38 +1,46 @@
-import { router } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { t } from '@/i18n';
-import { signOutOfServer } from './auth';
-import { apiFetch, signedOutOnPurpose } from './client';
-import { forgetGoogleAccount } from './native-sign-in';
-import { forgetSession } from './session';
-import { purchasesChangeHands } from '@/billing/purchases';
-import { forgetAllMealsInHealth } from '@/health/sync';
-import { clearWidget } from '@/lib/widget';
-import { clearReminders } from '@/notify/reminders';
-import { clear as clearQueue, pending } from '@/queue/pending';
-import { asyncStorageQueue, removePhotos } from '@/queue/store';
-import { useAnalysisStore } from '@/store/analysis';
-import { useBatchStore } from '@/store/batch';
-import { useCoachStore } from '@/store/coach';
-import { useDayStore } from '@/store/day';
-import { useFavoritesStore } from '@/store/favorites';
-import { useHabitsStore } from '@/store/habits';
-import { useHistoryStore, useMealSearchStore } from '@/store/history';
-import { useIdeasStore } from '@/store/ideas';
-import { useMealStore } from '@/store/meal';
-import { useMeStore } from '@/store/me';
-import { usePlannedStore } from '@/store/planned';
-import { useProductStore } from '@/store/product';
-import { useProductSearchStore } from '@/store/productSearch';
-import { useProgressStore } from '@/store/progress';
-import { useScanSessionStore } from '@/store/scanSession';
-import { useShoppingStore } from '@/store/shopping';
-import { useWeekStore } from '@/store/week';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
+
+import { purchasesChangeHands } from "@/billing/purchases";
+import { forgetAllMealsInHealth } from "@/health/sync";
+import { t } from "@/i18n";
+import { clearWidget } from "@/lib/widget";
+import { clearReminders } from "@/notify/reminders";
+import { clear as clearQueue, pending } from "@/queue/pending";
+import { asyncStorageQueue, removePhotos } from "@/queue/store";
+import { useAnalysisStore } from "@/store/analysis";
+import { useBatchStore } from "@/store/batch";
+import { useCoachStore } from "@/store/coach";
+import { useDayStore } from "@/store/day";
+import { useFavoritesStore } from "@/store/favorites";
+import { useHabitsStore } from "@/store/habits";
+import { useHistoryStore, useMealSearchStore } from "@/store/history";
+import { useIdeasStore } from "@/store/ideas";
+import { useMeStore } from "@/store/me";
+import { useMealStore } from "@/store/meal";
+import { usePlannedStore } from "@/store/planned";
+import { useProductStore } from "@/store/product";
+import { useProductSearchStore } from "@/store/productSearch";
+import { useProgressStore } from "@/store/progress";
+import { useScanSessionStore } from "@/store/scanSession";
+import { useShoppingStore } from "@/store/shopping";
+import { useWeekStore } from "@/store/week";
+
+import { signOutOfServer } from "./auth";
+import { apiFetch, signedOutOnPurpose } from "./client";
+import { forgetGoogleAccount } from "./native-sign-in";
+import { forgetSession } from "./session";
 
 /** The erase never reached the server: nothing was deleted, here or there. */
 export class ForgetError extends Error {
-  constructor(readonly trouble: 'network' | 'server') {
-    super(t(trouble === 'network' ? 'account.forget.network' : 'account.forget.server'));
+  constructor(readonly trouble: "network" | "server") {
+    super(
+      t(
+        trouble === "network"
+          ? "account.forget.network"
+          : "account.forget.server"
+      )
+    );
   }
 }
 
@@ -65,7 +73,8 @@ const STORES: Resettable[] = [
 
 /** Another account takes over this phone: nothing of the previous one may show. */
 export function resetStores(): void {
-  for (const store of STORES) store.setState(store.getInitialState() as never, true);
+  for (const store of STORES)
+    store.setState(store.getInitialState() as never, true);
 }
 
 /** Meals logged offline that the server has not seen yet, which signing out would lose. */
@@ -88,7 +97,7 @@ export async function signOut(): Promise<void> {
   clearWidget();
   await AsyncStorage.clear();
   resetStores();
-  router.replace('/welcome');
+  router.replace("/welcome");
 }
 
 /**
@@ -99,9 +108,13 @@ export async function signOut(): Promise<void> {
  */
 export async function forgetEverything(): Promise<void> {
   try {
-    await apiFetch('/me', { method: 'DELETE' });
+    await apiFetch("/me", { method: "DELETE" });
   } catch (error) {
-    throw new ForgetError(error instanceof Error && error.message === 'network_error' ? 'network' : 'server');
+    throw new ForgetError(
+      error instanceof Error && error.message === "network_error"
+        ? "network"
+        : "server"
+    );
   }
 
   await forgetAllMealsInHealth();
@@ -115,5 +128,5 @@ export async function forgetEverything(): Promise<void> {
   await forgetSession();
   await AsyncStorage.clear();
   resetStores();
-  router.replace('/welcome');
+  router.replace("/welcome");
 }

@@ -1,13 +1,14 @@
-import { Tap } from '@/components/Tap';
-import { Text, View } from 'react-native';
-import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import { formatDecimal } from '@/i18n/format';
-import type { DaySummary } from '@gloups/contracts';
-import { useTheme } from '@/theme/useTheme';
-import { formatCalories } from '@/lib/format';
-import { formatKg } from '@/lib/progress-format';
-import { Icon } from '@/components/Icon';
+import type { DaySummary } from "@gloups/contracts";
+import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { Text, View } from "react-native";
+
+import { Icon } from "@/components/Icon";
+import { Tap } from "@/components/Tap";
+import { formatDecimal } from "@/i18n/format";
+import { formatCalories } from "@/lib/format";
+import { formatKg } from "@/lib/progress-format";
+import { useTheme } from "@/theme/useTheme";
 
 /**
  * What the fortnight review did, said once on the day screen. The objective
@@ -20,7 +21,7 @@ export function BudgetNotice({
   onSeen,
   onUndo,
 }: {
-  adjustment: NonNullable<DaySummary['adjustment']>;
+  adjustment: NonNullable<DaySummary["adjustment"]>;
   onSeen: () => void;
   onUndo: () => void;
 }) {
@@ -36,40 +37,51 @@ export function BudgetNotice({
   // did not, strained the one where the rate itself is what has to give, and
   // under_floor the one where the days eaten are too thin, not the objective.
   const said =
-    adjustment.verdict === 'adjusted'
+    adjustment.verdict === "adjusted"
       ? {
-          title: t('home.budget.adjustedTitle', { kcal: formatCalories(adjustment.budgetKcal) }),
+          title: t("home.budget.adjustedTitle", {
+            kcal: formatCalories(adjustment.budgetKcal),
+          }),
           body:
             adjustment.askedKgPerWeek === 0
-              ? t('home.budget.adjustedMaintain', { kg: observed })
+              ? t("home.budget.adjustedMaintain", { kg: observed })
               : adjustment.observedKgPerWeek < 0
-                ? t('home.budget.adjustedLosing', { kg: observed, asked })
-                : t('home.budget.adjustedGaining', { kg: observed, asked }),
+                ? t("home.budget.adjustedLosing", { kg: observed, asked })
+                : t("home.budget.adjustedGaining", { kg: observed, asked }),
         }
-      : adjustment.verdict === 'under_floor'
+      : adjustment.verdict === "under_floor"
         ? {
-            title: t('home.budget.underFloorTitle', { kcal: formatCalories(adjustment.budgetKcal) }),
-            body: t('home.budget.underFloorBody', { kg: observed }),
+            title: t("home.budget.underFloorTitle", {
+              kcal: formatCalories(adjustment.budgetKcal),
+            }),
+            body: t("home.budget.underFloorBody", { kg: observed }),
           }
-        : adjustment.verdict === 'held'
+        : adjustment.verdict === "held"
           ? {
-              title: t('home.budget.unchangedTitle', { kcal: formatCalories(adjustment.budgetKcal) }),
-              body: t('home.budget.heldBody', { hungry }),
+              title: t("home.budget.unchangedTitle", {
+                kcal: formatCalories(adjustment.budgetKcal),
+              }),
+              body: t("home.budget.heldBody", { hungry }),
             }
           : {
-              title: t('home.budget.unchangedTitle', { kcal: formatCalories(adjustment.budgetKcal) }),
-              body: t('home.budget.strainedBody', { hungry }),
+              title: t("home.budget.unchangedTitle", {
+                kcal: formatCalories(adjustment.budgetKcal),
+              }),
+              body: t("home.budget.strainedBody", { hungry }),
             };
 
-  const tint = adjustment.verdict === 'adjusted' ? theme.color.positiveText : theme.color.accentText;
+  const tint =
+    adjustment.verdict === "adjusted"
+      ? theme.color.positiveText
+      : theme.color.accentText;
   const button = {
     flex: 1,
     minHeight: 44,
     paddingHorizontal: theme.space.sm,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.color.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   } as const;
 
   return (
@@ -82,61 +94,108 @@ export function BudgetNotice({
         padding: theme.space.lg,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.space.md }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-start",
+          gap: theme.space.md,
+        }}
+      >
         <View
           style={{
             width: 32,
             height: 32,
             borderRadius: 16,
-            backgroundColor: adjustment.verdict === 'adjusted' ? theme.color.positiveSoft : theme.color.surface,
-            alignItems: 'center',
-            justifyContent: 'center',
+            backgroundColor:
+              adjustment.verdict === "adjusted"
+                ? theme.color.positiveSoft
+                : theme.color.surface,
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
           <Icon
-            name={adjustment.verdict !== 'adjusted' ? 'exclamation' : removed ? 'minus' : 'plus'}
+            name={
+              adjustment.verdict !== "adjusted"
+                ? "exclamation"
+                : removed
+                  ? "minus"
+                  : "plus"
+            }
             size={15}
             weight="bold"
             color={tint}
           />
         </View>
         <View style={{ flex: 1, gap: 3 }}>
-          <Text style={[theme.text.label, { color: theme.color.ink }]}>{said.title}</Text>
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>{said.body}</Text>
+          <Text style={[theme.text.label, { color: theme.color.ink }]}>
+            {said.title}
+          </Text>
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {said.body}
+          </Text>
         </View>
       </View>
 
-      <View style={{ flexDirection: 'row', gap: theme.space.sm, marginTop: theme.space.md }}>
+      <View
+        style={{
+          flexDirection: "row",
+          gap: theme.space.sm,
+          marginTop: theme.space.md,
+        }}
+      >
         <Tap onPress={onSeen} style={button}>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: theme.color.ink }]}>
-            {t('home.budget.gotIt')}
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[theme.text.meta, { color: theme.color.ink }]}
+          >
+            {t("home.budget.gotIt")}
           </Text>
         </Tap>
-        {adjustment.verdict === 'adjusted' ? (
-          <Tap onPress={onUndo} accessibilityHint={t('home.budget.undoHint')} style={button}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: theme.color.ink }]}>
-              {t('home.budget.keepOld')}
-            </Text>
-          </Tap>
-        ) : adjustment.verdict === 'under_floor' ? null : (
-          /* Nothing to undo: what this fortnight suggests is a gentler rate. */
+        {adjustment.verdict === "adjusted" ? (
           <Tap
-            onPress={() => router.push('/settings/profile')}
-            accessibilityHint={t('home.budget.slowHint')}
+            onPress={onUndo}
+            accessibilityHint={t("home.budget.undoHint")}
             style={button}
           >
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: theme.color.ink }]}>
-              {t('home.budget.slow')}
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[theme.text.meta, { color: theme.color.ink }]}
+            >
+              {t("home.budget.keepOld")}
+            </Text>
+          </Tap>
+        ) : adjustment.verdict === "under_floor" ? null : (
+          /* Nothing to undo: what this fortnight suggests is a gentler rate. */
+          <Tap
+            onPress={() => router.push("/settings/profile")}
+            accessibilityHint={t("home.budget.slowHint")}
+            style={button}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[theme.text.meta, { color: theme.color.ink }]}
+            >
+              {t("home.budget.slow")}
             </Text>
           </Tap>
         )}
         <Tap
-          onPress={() => router.push('/activity')}
-          accessibilityHint={t('home.budget.whyHint')}
+          onPress={() => router.push("/activity")}
+          accessibilityHint={t("home.budget.whyHint")}
           style={button}
         >
-          <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.text.meta, { color: theme.color.accentText }]}>
-            {t('home.budget.why')}
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[theme.text.meta, { color: theme.color.accentText }]}
+          >
+            {t("home.budget.why")}
           </Text>
         </Tap>
       </View>

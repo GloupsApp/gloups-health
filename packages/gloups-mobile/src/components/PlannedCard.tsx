@@ -1,12 +1,13 @@
-import { Tap } from '@/components/Tap';
-import { Text, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
-import type { PlannedMeal } from '@gloups/contracts';
-import { useTheme } from '@/theme/useTheme';
-import { formatKcal, formatMealType } from '@/lib/format';
-import { plannedLabel } from '@/lib/planned';
-import { DishArt } from '@/components/DishArt';
-import { Icon } from '@/components/Icon';
+import type { PlannedMeal } from "@gloups/contracts";
+import { useTranslation } from "react-i18next";
+import { Text, View } from "react-native";
+
+import { DishArt } from "@/components/DishArt";
+import { Icon } from "@/components/Icon";
+import { Tap } from "@/components/Tap";
+import { formatKcal, formatMealType } from "@/lib/format";
+import { plannedLabel } from "@/lib/planned";
+import { useTheme } from "@/theme/useTheme";
 
 /**
  * A meal decided but not eaten, as a row of a grouped list. Its drawing is
@@ -19,7 +20,9 @@ export function PlannedCard({
   usual = false,
   onPress,
 }: {
-  meal: Pick<PlannedMeal, 'title' | 'mealType' | 'totalKcal'> & { batchId?: string | null };
+  meal: Pick<PlannedMeal, "title" | "mealType" | "totalKcal"> & {
+    batchId?: string | null;
+  };
   /** When it is usually eaten, so the row sits in the day like the others. */
   hour?: string;
   /** The meal eaten every day at this moment, which one tap adds as it is. */
@@ -30,7 +33,7 @@ export function PlannedCard({
   const { t } = useTranslation();
   const mealName = formatMealType(meal.mealType);
   const kcal = formatKcal(meal.totalKcal);
-  const snack = meal.mealType === 'snack';
+  const snack = meal.mealType === "snack";
   const planned = plannedLabel(meal.mealType);
 
   return (
@@ -41,17 +44,26 @@ export function PlannedCard({
       dim={false}
       accessibilityLabel={
         usual
-          ? t(snack ? 'planning.plannedCard.usualA11y.snack' : 'planning.plannedCard.usualA11y.meal', {
+          ? t(
+              snack
+                ? "planning.plannedCard.usualA11y.snack"
+                : "planning.plannedCard.usualA11y.meal",
+              {
+                title: meal.title,
+                kcal,
+                mealLower: mealName.toLowerCase(),
+              }
+            )
+          : t("planning.plannedCard.plannedA11y", {
+              planned,
               title: meal.title,
               kcal,
-              mealLower: mealName.toLowerCase(),
             })
-          : t('planning.plannedCard.plannedA11y', { planned, title: meal.title, kcal })
       }
       style={{
         minHeight: 64,
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: "row",
+        alignItems: "center",
         gap: 12,
         backgroundColor: theme.color.card,
         paddingVertical: 10,
@@ -60,32 +72,69 @@ export function PlannedCard({
       }}
     >
       <View style={{ opacity: 0.55 }}>
-        <DishArt title={meal.title} mealType={meal.mealType} size={44} radius={10} />
+        <DishArt
+          title={meal.title}
+          mealType={meal.mealType}
+          size={44}
+          radius={10}
+        />
       </View>
 
       <View style={{ flex: 1, gap: 1 }}>
-        <Text numberOfLines={2} style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
+        <Text
+          numberOfLines={2}
+          style={[theme.text.bodyStrong, { color: theme.color.ink }]}
+        >
           {meal.title}
         </Text>
-        <Text numberOfLines={2} style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+        <Text
+          numberOfLines={2}
+          style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+        >
           {usual
             ? // A usual snack is only offered after dinner, where it is the dessert.
-              t(snack ? 'planning.plannedCard.usual.snack' : 'planning.plannedCard.usual.meal', { meal: mealName, mealLower: mealName.toLowerCase() })
-            : [planned, meal.batchId ? t('planning.plannedCard.batchBox') : null, hour === undefined ? null : t('planning.plannedCard.around', { hour })]
+              t(
+                snack
+                  ? "planning.plannedCard.usual.snack"
+                  : "planning.plannedCard.usual.meal",
+                { meal: mealName, mealLower: mealName.toLowerCase() }
+              )
+            : [
+                planned,
+                meal.batchId ? t("planning.plannedCard.batchBox") : null,
+                hour === undefined
+                  ? null
+                  : t("planning.plannedCard.around", { hour }),
+              ]
                 .filter((part) => part !== null)
-                .join(' · ')}
+                .join(" · ")}
         </Text>
       </View>
 
-      <Text style={[theme.text.body, { fontSize: 15, color: theme.color.inkSecondary }]}>
+      <Text
+        style={[
+          theme.text.body,
+          { fontSize: 15, color: theme.color.inkSecondary },
+        ]}
+      >
         {`${kcal}\u00a0cal`}
       </Text>
 
       {onPress !== undefined &&
         (usual ? (
-          <Icon name="plus" size={15} weight="bold" color={theme.color.accentText} />
+          <Icon
+            name="plus"
+            size={15}
+            weight="bold"
+            color={theme.color.accentText}
+          />
         ) : (
-          <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
+          <Icon
+            name="chevron"
+            size={13}
+            weight="bold"
+            color={theme.color.inkTertiary}
+          />
         ))}
     </Tap>
   );

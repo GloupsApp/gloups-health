@@ -1,5 +1,5 @@
-import { Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /**
  * The top padding of a screen presented as a sheet. On iOS the sheet already
@@ -9,5 +9,5 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  */
 export function useSheetTop(): number {
   const insets = useSafeAreaInsets();
-  return Platform.OS === 'ios' ? 14 : insets.top + 12;
+  return Platform.OS === "ios" ? 14 : insets.top + 12;
 }

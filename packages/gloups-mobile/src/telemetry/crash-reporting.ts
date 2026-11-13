@@ -1,17 +1,18 @@
-import * as Sentry from '@sentry/react-native';
-import Constants from 'expo-constants';
-import { sanitizeCrashEvent } from './crash-privacy';
+import * as Sentry from "@sentry/react-native";
+import Constants from "expo-constants";
+
+import { sanitizeCrashEvent } from "./crash-privacy";
 
 const KEPT_INTEGRATIONS = new Set([
-  'DebugMeta',
-  'Dedupe',
-  'EventOrigin',
-  'InboundFilters',
-  'NativeLinkedErrors',
-  'ReactNativeErrorHandlers',
-  'Release',
-  'RewriteFrames',
-  'SdkInfo',
+  "DebugMeta",
+  "Dedupe",
+  "EventOrigin",
+  "InboundFilters",
+  "NativeLinkedErrors",
+  "ReactNativeErrorHandlers",
+  "Release",
+  "RewriteFrames",
+  "SdkInfo",
 ]);
 
 /**
@@ -33,12 +34,13 @@ export function startCrashReporting() {
     enableCaptureFailedRequests: false,
     enableLogs: false,
     enableNativeNagger: false,
-    environment: 'production',
-    integrations: (defaults) => defaults.filter((integration) => KEPT_INTEGRATIONS.has(integration.name)),
+    environment: "production",
+    integrations: (defaults) =>
+      defaults.filter((integration) => KEPT_INTEGRATIONS.has(integration.name)),
     maxBreadcrumbs: 0,
     maxCacheItems: 20,
     maxQueueSize: 10,
-    release: `gloups-mobile.${Constants.expoConfig?.version ?? 'unknown'}`,
+    release: `gloups-mobile.${Constants.expoConfig?.version ?? "unknown"}`,
     sendClientReports: false,
     sendDefaultPii: false,
   });

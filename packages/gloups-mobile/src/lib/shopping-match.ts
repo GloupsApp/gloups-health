@@ -1,27 +1,27 @@
-import type { ShoppingItem } from '@gloups/contracts';
+import type { ShoppingItem } from "@gloups/contracts";
 
 /** Common words that match everything and therefore mean nothing here. */
 const NOISE = new Set([
-  'de',
-  'du',
-  'des',
-  'le',
-  'la',
-  'les',
-  'un',
-  'une',
-  'au',
-  'aux',
-  'et',
-  'en',
-  'bio',
-  'frais',
-  'fraiche',
-  'nature',
-  'filet',
-  'filets',
-  'tranche',
-  'tranches',
+  "de",
+  "du",
+  "des",
+  "le",
+  "la",
+  "les",
+  "un",
+  "une",
+  "au",
+  "aux",
+  "et",
+  "en",
+  "bio",
+  "frais",
+  "fraiche",
+  "nature",
+  "filet",
+  "filets",
+  "tranche",
+  "tranches",
 ]);
 
 /**
@@ -29,17 +29,17 @@ const NOISE = new Set([
  * "thé" is tea.
  */
 const ENGLISH_NOISE = new Set([
-  'the',
-  'and',
-  'with',
-  'fresh',
-  'organic',
-  'plain',
-  'fillet',
-  'fillets',
-  'slice',
-  'slices',
-  'sliced',
+  "the",
+  "and",
+  "with",
+  "fresh",
+  "organic",
+  "plain",
+  "fillet",
+  "fillets",
+  "slice",
+  "slices",
+  "sliced",
 ]);
 
 function words(text: string): string[] {
@@ -47,7 +47,12 @@ function words(text: string): string[] {
     .toLowerCase()
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter((word) => !ENGLISH_NOISE.has(word))
-    .flatMap((word) => word.normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/))
+    .flatMap((word) =>
+      word
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .split(/[^a-z0-9]+/)
+    )
     .filter((word) => word.length > 2 && !NOISE.has(word));
 }
 
@@ -56,7 +61,10 @@ function words(text: string): string[] {
  * MSC 2x130g" where the list says "Cabillaud", so one meaningful word in common
  * is the match, and the shortest line wins when several fit.
  */
-export function matchingItem(productName: string, items: ShoppingItem[]): ShoppingItem | null {
+export function matchingItem(
+  productName: string,
+  items: ShoppingItem[]
+): ShoppingItem | null {
   const inProduct = new Set(words(productName));
   if (inProduct.size === 0) return null;
 
@@ -64,5 +72,7 @@ export function matchingItem(productName: string, items: ShoppingItem[]): Shoppi
     .filter((item) => !item.checked)
     .filter((item) => words(item.name).some((word) => inProduct.has(word)));
 
-  return hits.sort((left, right) => left.name.length - right.name.length)[0] ?? null;
+  return (
+    hits.sort((left, right) => left.name.length - right.name.length)[0] ?? null
+  );
 }

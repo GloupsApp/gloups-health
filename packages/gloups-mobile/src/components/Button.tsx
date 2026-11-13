@@ -1,7 +1,13 @@
-import { ActivityIndicator, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { Tap } from '@/components/Tap';
-import { Icon, type IconName } from '@/components/Icon';
-import { useTheme } from '@/theme/useTheme';
+import {
+  ActivityIndicator,
+  Text,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
+
+import { Icon, type IconName } from "@/components/Icon";
+import { Tap } from "@/components/Tap";
+import { useTheme } from "@/theme/useTheme";
 
 /**
  * The one button, an iOS capsule. Large closes a screen or a sheet; compact sits
@@ -11,8 +17,8 @@ import { useTheme } from '@/theme/useTheme';
 export function Button({
   label,
   onPress,
-  variant = 'primary',
-  size = 'large',
+  variant = "primary",
+  size = "large",
   icon,
   loading = false,
   disabled = false,
@@ -24,8 +30,8 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
-  size?: 'large' | 'compact';
+  variant?: "primary" | "secondary" | "ghost" | "danger";
+  size?: "large" | "compact";
   icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
@@ -36,13 +42,13 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
-  const large = size === 'large';
+  const large = size === "large";
   const ink =
-    variant === 'primary'
+    variant === "primary"
       ? theme.color.onPrimary
-      : variant === 'secondary'
+      : variant === "secondary"
         ? theme.color.inkOnSurface
-        : variant === 'danger'
+        : variant === "danger"
           ? theme.color.danger
           : theme.color.accentText;
 
@@ -63,10 +69,14 @@ export function Button({
           paddingHorizontal: large ? 20 : 14,
           borderRadius: theme.radius.pill,
           backgroundColor:
-            variant === 'primary' ? theme.color.primaryFill : variant === 'ghost' ? 'transparent' : theme.color.surface,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
+            variant === "primary"
+              ? theme.color.primaryFill
+              : variant === "ghost"
+                ? "transparent"
+                : theme.color.surface,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
           gap: theme.space.sm,
         },
         style,
@@ -75,11 +85,16 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={ink} />
       ) : (
-        icon !== undefined && <Icon name={icon} color={ink} size={large ? 19 : 15} weight="bold" />
+        icon !== undefined && (
+          <Icon name={icon} color={ink} size={large ? 19 : 15} weight="bold" />
+        )
       )}
       <Text
         maxFontSizeMultiplier={maxFontSizeMultiplier}
-        style={[large ? theme.text.button : theme.text.label, { color: ink, flexShrink: 1, textAlign: 'center' }]}
+        style={[
+          large ? theme.text.button : theme.text.label,
+          { color: ink, flexShrink: 1, textAlign: "center" },
+        ]}
       >
         {label}
       </Text>

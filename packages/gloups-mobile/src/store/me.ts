@@ -1,7 +1,8 @@
-import { create } from 'zustand';
-import { DEFAULT_KITCHEN, type Kitchen } from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
-import { t } from '@/i18n';
+import { DEFAULT_KITCHEN, type Kitchen } from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch } from "@/api/client";
+import { t } from "@/i18n";
 
 export interface Quota {
   used: number;
@@ -11,12 +12,12 @@ export interface Quota {
 }
 
 export interface Profile {
-  sex: 'male' | 'female';
+  sex: "male" | "female";
   birthYear: number;
   heightCm: number;
   weightKg: number;
-  activityLevel: 'sedentary' | 'light' | 'moderate' | 'active' | 'athlete';
-  goal: 'lose' | 'maintain' | 'gain';
+  activityLevel: "sedentary" | "light" | "moderate" | "active" | "athlete";
+  goal: "lose" | "maintain" | "gain";
   rateKgPerWeek: number;
   /** Null when the goal is to maintain: there is nothing to head towards. */
   targetWeightKg: number | null;
@@ -24,7 +25,7 @@ export interface Profile {
   /** Pregnant or breastfeeding: no deficit is ever computed. */
   expecting: boolean;
   /** The meals usually gone without, a fasted morning for one. */
-  skippedMoments: ('breakfast' | 'lunch' | 'dinner')[];
+  skippedMoments: ("breakfast" | "lunch" | "dinner")[];
   baseBudgetKcal: number;
   proteinTargetG: number;
   carbTargetG: number;
@@ -42,16 +43,16 @@ export interface Profile {
 /** What a person can actually change; everything else is derived on read. */
 export type ProfileDraft = Omit<
   Profile,
-  | 'baseBudgetKcal'
-  | 'proteinTargetG'
-  | 'carbTargetG'
-  | 'fatTargetG'
-  | 'fiberTargetG'
-  | 'maintenanceKcal'
-  | 'safeRateKgPerWeek'
-  | 'usualMovingKcal'
-  | 'adjustKcal'
-  | 'timeZone'
+  | "baseBudgetKcal"
+  | "proteinTargetG"
+  | "carbTargetG"
+  | "fatTargetG"
+  | "fiberTargetG"
+  | "maintenanceKcal"
+  | "safeRateKgPerWeek"
+  | "usualMovingKcal"
+  | "adjustKcal"
+  | "timeZone"
 >;
 
 /** The part of a profile the person edits; the server works out the rest. */
@@ -72,8 +73,8 @@ export function toProfileDraft({
 }
 
 interface MeStore {
-  status: 'idle' | 'loading' | 'ready' | 'error';
-  tier: 'free' | 'paid';
+  status: "idle" | "loading" | "ready" | "error";
+  tier: "free" | "paid";
   profile: Profile | null;
   analyses: Quota | null;
   coach: Quota | null;
@@ -90,7 +91,7 @@ interface MeStore {
 }
 
 interface MePayload {
-  tier: 'free' | 'paid';
+  tier: "free" | "paid";
   profile: Profile | null;
   analyses: Quota;
   coach: Quota;
@@ -114,8 +115,8 @@ function sameOr<T>(previous: T, next: T): T {
 }
 
 export const useMeStore = create<MeStore>((set, get) => ({
-  status: 'idle',
-  tier: 'free',
+  status: "idle",
+  tier: "free",
   profile: null,
   analyses: null,
   coach: null,
@@ -124,26 +125,29 @@ export const useMeStore = create<MeStore>((set, get) => ({
 
   load: () => {
     if (loadInFlight !== null) return loadInFlight;
-    if (get().status !== 'ready') set({ status: 'loading' });
+    if (get().status !== "ready") set({ status: "loading" });
 
     loadInFlight = (async () => {
       try {
-        const payload = await apiFetch<MePayload>('/me');
+        const payload = await apiFetch<MePayload>("/me");
         const state = get();
         savedKitchen = payload.kitchen;
         set({
-          status: 'ready',
+          status: "ready",
           tier: payload.tier,
           healthConsentVersion: payload.healthConsent?.version ?? null,
           profile: sameOr(state.profile, payload.profile),
           analyses: sameOr(state.analyses, payload.analyses),
           coach: sameOr(state.coach, payload.coach),
           // A change still on its way is newer than what this read saw.
-          kitchen: latestKitchen === 0 ? sameOr(state.kitchen, payload.kitchen) : state.kitchen,
+          kitchen:
+            latestKitchen === 0
+              ? sameOr(state.kitchen, payload.kitchen)
+              : state.kitchen,
         });
       } catch {
         // A profile already on screen stays usable; only a first read fails visibly.
-        if (get().status !== 'ready') set({ status: 'error' });
+        if (get().status !== "ready") set({ status: "error" });
       } finally {
         loadInFlight = null;
       }
@@ -154,9 +158,10 @@ export const useMeStore = create<MeStore>((set, get) => ({
   waitForPaid: async () => {
     for (let poll = 0; poll < PAID_POLLS; poll += 1) {
       // The store tells the server through a webhook, which takes a moment.
-      if (poll > 0) await new Promise((resolve) => setTimeout(resolve, PAID_POLL_MS));
+      if (poll > 0)
+        await new Promise((resolve) => setTimeout(resolve, PAID_POLL_MS));
       await get().load();
-      if (get().tier === 'paid') return true;
+      if (get().tier === "paid") return true;
     }
     return false;
   },
@@ -171,16 +176,17 @@ export const useMeStore = create<MeStore>((set, get) => ({
     const sent = kitchenChain.then(async () => {
       const kitchen = get().kitchen;
       try {
-        await apiFetch('/kitchen', {
-          method: 'PUT',
-          headers: { 'content-type': 'application/json' },
+        await apiFetch("/kitchen", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
           body: JSON.stringify(kitchen),
         });
         savedKitchen = kitchen;
       } catch {
         // Only the latest change decides what is shown: an older failure must
         // not erase a newer choice.
-        if (mine === latestKitchen && savedKitchen !== null) set({ kitchen: savedKitchen });
+        if (mine === latestKitchen && savedKitchen !== null)
+          set({ kitchen: savedKitchen });
       }
       if (mine === latestKitchen) latestKitchen = 0;
     });
@@ -190,9 +196,9 @@ export const useMeStore = create<MeStore>((set, get) => ({
 
   saveProfile: async (input) => {
     try {
-      const profile = await apiFetch<Profile>('/profile', {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
+      const profile = await apiFetch<Profile>("/profile", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
         // The zone travels with the profile: a day has to start at the
         // person's midnight, not at the server's.
         body: JSON.stringify({
@@ -208,8 +214,12 @@ export const useMeStore = create<MeStore>((set, get) => ({
   },
 }));
 
-export function quotaLabel(quota: Pick<Quota, 'remaining'> | null): string | null {
+export function quotaLabel(
+  quota: Pick<Quota, "remaining"> | null
+): string | null {
   if (!quota || quota.remaining === null) return null;
-  if (quota.remaining === 0) return t('home.quota.noneLeft');
-  return quota.remaining === 1 ? t('home.quota.leftOne', { n: quota.remaining }) : t('home.quota.leftMany', { n: quota.remaining });
+  if (quota.remaining === 0) return t("home.quota.noneLeft");
+  return quota.remaining === 1
+    ? t("home.quota.leftOne", { n: quota.remaining })
+    : t("home.quota.leftMany", { n: quota.remaining });
 }

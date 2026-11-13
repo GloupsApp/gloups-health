@@ -1,6 +1,8 @@
-import type { AgentScope } from '@gloups/contracts';
-import { t } from '@/i18n';
-import { apiFetch, BASE_URL } from './client';
+import type { AgentScope } from "@gloups/contracts";
+
+import { t } from "@/i18n";
+
+import { apiFetch, BASE_URL } from "./client";
 
 /** An assistant this person connected to their account, as the server lists it. */
 export interface ConnectedAgent {
@@ -14,12 +16,12 @@ export interface ConnectedAgent {
 
 /** Where each permission's words live; a scope's colon would read as a namespace. */
 const SCOPE_KEYS = {
-  'meals:read': 'mealsRead',
-  'meals:write': 'mealsWrite',
-  'body:read': 'bodyRead',
-  'body:write': 'bodyWrite',
-  'plan:read': 'planRead',
-  'plan:write': 'planWrite',
+  "meals:read": "mealsRead",
+  "meals:write": "mealsWrite",
+  "body:read": "bodyRead",
+  "body:write": "bodyWrite",
+  "plan:read": "planRead",
+  "plan:write": "planWrite",
 } as const satisfies Record<AgentScope, string>;
 
 /** What a permission lets an assistant do, in the app's words. */
@@ -31,12 +33,14 @@ export function scopeLabel(scope: AgentScope): string {
 export const MCP_URL = `${BASE_URL}/mcp`;
 
 export async function connectedAgents(): Promise<readonly ConnectedAgent[]> {
-  return (await apiFetch<{ agents: ConnectedAgent[] }>('/me/agents')).agents;
+  return (await apiFetch<{ agents: ConnectedAgent[] }>("/me/agents")).agents;
 }
 
 /** Ends this assistant's access at once: its grant and every token it holds. */
 export async function disconnectAgent(clientId: string): Promise<void> {
-  await apiFetch(`/me/agents/${encodeURIComponent(clientId)}`, { method: 'DELETE' });
+  await apiFetch(`/me/agents/${encodeURIComponent(clientId)}`, {
+    method: "DELETE",
+  });
 }
 
 /** Where an assistant says it lives, as a host, so a look-alike name cannot hide it. */

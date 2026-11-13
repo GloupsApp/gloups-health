@@ -1,47 +1,99 @@
-import { Tap } from '@/components/Tap';
-import { memo, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import { useTheme } from '@/theme/useTheme';
-import { useSheetTop } from '@/lib/sheet';
-import { useProductSearchStore } from '@/store/productSearch';
-import type { Product } from '@/store/product';
-import { SearchField } from '@/components/SearchField';
-import { Eyebrow } from '@/components/Eyebrow';
-import { Icon } from '@/components/Icon';
-import { fetchManifest, offlineState } from '@/catalog/offline';
-import { bandColor, productImage } from '@/lib/product';
+import { router } from "expo-router";
+import { memo, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { fetchManifest, offlineState } from "@/catalog/offline";
+import { Eyebrow } from "@/components/Eyebrow";
+import { Icon } from "@/components/Icon";
+import { SearchField } from "@/components/SearchField";
+import { Tap } from "@/components/Tap";
+import { bandColor, productImage } from "@/lib/product";
+import { useSheetTop } from "@/lib/sheet";
+import type { Product } from "@/store/product";
+import { useProductSearchStore } from "@/store/productSearch";
+import { useTheme } from "@/theme/useTheme";
 
 /** Long enough not to search on the first letter, short enough for "riz". */
 const MIN_LENGTH = 2;
 
-const ProductRow = memo(function ProductRow({ product, last }: { product: Product; last: boolean }) {
+const ProductRow = memo(function ProductRow({
+  product,
+  last,
+}: {
+  product: Product;
+  last: boolean;
+}) {
   const theme = useTheme();
   const { t } = useTranslation();
   const image = productImage(product);
 
   return (
     <Tap
-      onPress={() => router.replace({ pathname: '/product', params: { barcode: product.barcode } })}
-      accessibilityLabel={t('logging.productVerdict.view', { name: product.name })}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, paddingLeft: theme.space.lg }}
+      onPress={() =>
+        router.replace({
+          pathname: "/product",
+          params: { barcode: product.barcode },
+        })
+      }
+      accessibilityLabel={t("logging.productVerdict.view", {
+        name: product.name,
+      })}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.space.md,
+        paddingLeft: theme.space.lg,
+      }}
     >
       {/* The packaging first: it is how a product is recognised on a shelf. */}
       {image === null ? (
-        <View style={{ width: 44, height: 44, borderRadius: 10, borderCurve: 'continuous', backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="package" size={20} weight="light" color={theme.color.inkTertiary} />
+        <View
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 10,
+            borderCurve: "continuous",
+            backgroundColor: theme.color.surface,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon
+            name="package"
+            size={20}
+            weight="light"
+            color={theme.color.inkTertiary}
+          />
         </View>
       ) : (
-        <Image source={{ uri: image }} resizeMode="contain" style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: '#FFFFFF' }} />
+        <Image
+          source={{ uri: image }}
+          resizeMode="contain"
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 10,
+            backgroundColor: "#FFFFFF",
+          }}
+        />
       )}
       <View
         style={{
           flex: 1,
           minHeight: 64,
-          flexDirection: 'row',
-          alignItems: 'center',
+          flexDirection: "row",
+          alignItems: "center",
           gap: theme.space.md,
           paddingVertical: 10,
           paddingRight: theme.space.lg,
@@ -50,16 +102,39 @@ const ProductRow = memo(function ProductRow({ product, last }: { product: Produc
         }}
       >
         <View style={{ flex: 1, gap: 1 }}>
-          <Text numberOfLines={2} style={[theme.text.body, { color: theme.color.ink }]}>
+          <Text
+            numberOfLines={2}
+            style={[theme.text.body, { color: theme.color.ink }]}
+          >
             {product.name}
           </Text>
-          <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-            {`${product.brand === null ? '' : `${product.brand} · `}${t('logging.products.per100', { kcal: Math.round(product.kcalPer100) })}`}
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {`${product.brand === null ? "" : `${product.brand} · `}${t("logging.products.per100", { kcal: Math.round(product.kcalPer100) })}`}
           </Text>
         </View>
         {product.score !== null && (
-          <View style={{ minWidth: 34, borderRadius: theme.radius.pill, paddingHorizontal: 8, paddingVertical: 3, alignItems: 'center', backgroundColor: bandColor(product.score.band, theme) }}>
-            <Text style={{ ...theme.font.rounded, fontSize: 13, lineHeight: 18, color: theme.color.onBand }}>{product.score.value}</Text>
+          <View
+            style={{
+              minWidth: 34,
+              borderRadius: theme.radius.pill,
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+              alignItems: "center",
+              backgroundColor: bandColor(product.score.band, theme),
+            }}
+          >
+            <Text
+              style={{
+                ...theme.font.rounded,
+                fontSize: 13,
+                lineHeight: 18,
+                color: theme.color.onBand,
+              }}
+            >
+              {product.score.value}
+            </Text>
           </View>
         )}
       </View>
@@ -80,7 +155,7 @@ export default function ProductsScreen() {
   const status = useProductSearchStore((state) => state.status);
   const search = useProductSearchStore((state) => state.search);
   const reset = useProductSearchStore((state) => state.reset);
-  const [text, setText] = useState('');
+  const [text, setText] = useState("");
   const [stale, setStale] = useState(false);
 
   // A catalogue downloaded before today has no pictures in it, and answers
@@ -100,65 +175,161 @@ export default function ProductsScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1, backgroundColor: theme.color.background }}
     >
-      <View style={{ paddingTop: sheetTop + theme.space.sm, paddingHorizontal: theme.space.screen, gap: theme.space.sm }}>
-        <Text accessibilityRole="header" style={[theme.text.title, { color: theme.color.ink }]}>
-          {t('logging.products.title')}
+      <View
+        style={{
+          paddingTop: sheetTop + theme.space.sm,
+          paddingHorizontal: theme.space.screen,
+          gap: theme.space.sm,
+        }}
+      >
+        <Text
+          accessibilityRole="header"
+          style={[theme.text.title, { color: theme.color.ink }]}
+        >
+          {t("logging.products.title")}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: theme.space.md,
+          }}
+        >
           <View style={{ flex: 1 }}>
-            <SearchField placeholder={t('logging.products.searchPlaceholder')} onSearch={setText} autoFocus />
+            <SearchField
+              placeholder={t("logging.products.searchPlaceholder")}
+              onSearch={setText}
+              autoFocus
+            />
           </View>
-          <Tap onPress={() => router.back()} accessibilityLabel={t('common.close')} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={[theme.text.body, { color: theme.color.accentText }]}>{t('common.cancel')}</Text>
+          <Tap
+            onPress={() => router.back()}
+            accessibilityLabel={t("common.close")}
+            style={{ minHeight: 44, justifyContent: "center" }}
+          >
+            <Text style={[theme.text.body, { color: theme.color.accentText }]}>
+              {t("common.cancel")}
+            </Text>
           </Tap>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: theme.space.screen, paddingTop: theme.space.lg, paddingBottom: insets.bottom + 20, gap: 6 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: theme.space.screen,
+          paddingTop: theme.space.lg,
+          paddingBottom: insets.bottom + 20,
+          gap: 6,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
         {stale && (
           <Tap
-            onPress={() => router.replace('/settings/offline')}
-            accessibilityLabel={t('logging.products.staleLabel')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md, backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', padding: theme.space.md, paddingLeft: theme.space.lg, marginBottom: theme.space.lg }}
+            onPress={() => router.replace("/settings/offline")}
+            accessibilityLabel={t("logging.products.staleLabel")}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: theme.space.md,
+              backgroundColor: theme.color.card,
+              borderRadius: theme.radius.card,
+              borderCurve: "continuous",
+              padding: theme.space.md,
+              paddingLeft: theme.space.lg,
+              marginBottom: theme.space.lg,
+            }}
           >
-            <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: theme.color.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <View
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 8,
+                backgroundColor: theme.color.accent,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
               <Icon name="package" size={17} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1, gap: 1 }}>
-              <Text style={[theme.text.label, { color: theme.color.ink }]}>{t('logging.products.staleTitle')}</Text>
-              <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-                {t('logging.products.staleBody')}
+              <Text style={[theme.text.label, { color: theme.color.ink }]}>
+                {t("logging.products.staleTitle")}
+              </Text>
+              <Text
+                style={[
+                  theme.text.caption,
+                  { color: theme.color.inkSecondary },
+                ]}
+              >
+                {t("logging.products.staleBody")}
               </Text>
             </View>
-            <Icon name="chevron" size={13} weight="bold" color={theme.color.inkTertiary} />
+            <Icon
+              name="chevron"
+              size={13}
+              weight="bold"
+              color={theme.color.inkTertiary}
+            />
           </Tap>
         )}
 
-        {status === 'loading' && <ActivityIndicator color={theme.color.accent} style={{ marginTop: 20 }} />}
+        {status === "loading" && (
+          <ActivityIndicator
+            color={theme.color.accent}
+            style={{ marginTop: 20 }}
+          />
+        )}
 
-        {status === 'empty' && (
-          <Text style={[theme.text.body, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-            {t('logging.products.empty')}
+        {status === "empty" && (
+          <Text
+            style={[
+              theme.text.body,
+              {
+                paddingHorizontal: theme.space.lg,
+                color: theme.color.inkSecondary,
+              },
+            ]}
+          >
+            {t("logging.products.empty")}
           </Text>
         )}
 
-        {status === 'error' && (
-          <Text style={[theme.text.body, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }]}>
-            {t('logging.products.error')}
+        {status === "error" && (
+          <Text
+            style={[
+              theme.text.body,
+              {
+                paddingHorizontal: theme.space.lg,
+                color: theme.color.inkSecondary,
+              },
+            ]}
+          >
+            {t("logging.products.error")}
           </Text>
         )}
 
         {products.length > 0 && (
           <>
             <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>
-              {t('logging.products.results', { count: products.length })}
+              {t("logging.products.results", { count: products.length })}
             </Eyebrow>
-            <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', overflow: 'hidden' }}>
+            <View
+              style={{
+                backgroundColor: theme.color.card,
+                borderRadius: theme.radius.card,
+                borderCurve: "continuous",
+                overflow: "hidden",
+              }}
+            >
               {products.map((product, index) => (
-                <ProductRow key={product.barcode} product={product} last={index === products.length - 1} />
+                <ProductRow
+                  key={product.barcode}
+                  product={product}
+                  last={index === products.length - 1}
+                />
               ))}
             </View>
           </>
