@@ -1,6 +1,7 @@
 import { Tap } from '@/components/Tap';
 import { memo, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { ActivityIndicator, Image, Keyboard, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { openAppSettings } from '@/lib/links';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCameraPermissions } from 'expo-camera';
 import { PlateCamera, type DepthShot, type PlateCameraRef } from '@/camera/PlateCamera';
@@ -433,7 +434,7 @@ export default function CameraScreen() {
           {permission.canAskAgain ? (
             <Button label={t('logging.scanner.allow')} onPress={() => void requestPermission()} />
           ) : (
-            <Button label={t('common.openSettings')} onPress={() => void Linking.openSettings()} />
+            <Button label={t('common.openSettings')} onPress={openAppSettings} />
           )}
           <Button
             label={t('logging.camera.writeInstead')}

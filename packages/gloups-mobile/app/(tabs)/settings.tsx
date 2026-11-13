@@ -1,6 +1,6 @@
 import { Tap } from '@/components/Tap';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
 import { router } from 'expo-router';
@@ -13,7 +13,7 @@ import { ForgetError, forgetEverything, signOut, unsentMeals } from '@/api/forge
 import { apiText } from '@/api/client';
 import { readSession } from '@/api/session';
 import { todayKey } from '@/store/day';
-import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL } from '@/lib/links';
+import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL, openAppSettings, openLink, writeTo } from '@/lib/links';
 import { getPurchasesBridge } from '@/billing/purchases';
 import { healthStoreOffered } from '@/health/offered';
 import { remindersBlocked, remindersOn, setReminders } from '@/notify/reminders';
@@ -80,7 +80,7 @@ export default function SettingsScreen() {
         t('home.settings.notificationsOff.message'),
         [
           { text: t('common.later'), style: 'cancel' },
-          { text: t('common.openSettings'), onPress: () => void Linking.openSettings().catch(() => undefined) },
+          { text: t('common.openSettings'), onPress: openAppSettings },
         ],
       );
     }
@@ -107,7 +107,7 @@ export default function SettingsScreen() {
       return;
     }
     const url = (await getPurchasesBridge()?.managementUrl()) ?? null;
-    if (url !== null) void Linking.openURL(url);
+    if (url !== null) openLink(url, () => router.push({ pathname: '/paywall', params: { reason: 'settings' } }));
     else router.push({ pathname: '/paywall', params: { reason: 'settings' } });
   };
 
@@ -316,9 +316,9 @@ export default function SettingsScreen() {
       <View style={{ marginTop: 20, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: theme.space.lg }}>
           {[
-            { label: t('home.settings.links.contact'), handlePress: () => void Linking.openURL(`mailto:${CONTACT_EMAIL}`) },
-            { label: t('home.settings.links.privacy'), handlePress: () => void Linking.openURL(PRIVACY_URL) },
-            { label: t('home.settings.links.terms'), handlePress: () => void Linking.openURL(TERMS_URL) },
+            { label: t('home.settings.links.contact'), handlePress: () => writeTo(CONTACT_EMAIL, t('home.settings.links.contact')) },
+            { label: t('home.settings.links.privacy'), handlePress: () => openLink(PRIVACY_URL) },
+            { label: t('home.settings.links.terms'), handlePress: () => openLink(TERMS_URL) },
             { label: busy === 'restore' ? t('home.settings.links.restoring') : t('home.settings.links.restore'), handlePress: () => void restore() },
           ].map((link) => (
             <Tap key={link.label} onPress={link.handlePress} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
