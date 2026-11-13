@@ -56,75 +56,90 @@ export interface StreamOptions {
   request?: SseRequest;
 }
 
+/** Opens the request and settles through `resolve` and `reject`. */
+const openStream = (
+  options: StreamOptions,
+  resolve: () => void,
+  reject: (error: Error) => void
+): void => {
+  const decoder = new SseDecoder();
+  const request = options.request ?? new XMLHttpRequest();
+  let consumed = 0;
+
+  // A handler that throws, on a body it cannot parse, ends the stream as a
+  // failure: left alone, the promise would never settle.
+  const drain = (): boolean => {
+    try {
+      const chunk = request.responseText.slice(consumed);
+      consumed = request.responseText.length;
+
+      for (const message of decoder.push(chunk)) {
+        options.onMessage(message);
+      }
+
+      return true;
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error("stream_error"));
+      request.abort();
+
+      return false;
+    }
+  };
+
+  request.open("POST", options.url);
+
+  for (const [name, value] of Object.entries(options.headers)) {
+    request.setRequestHeader(name, value);
+  }
+
+  request.setRequestHeader("content-type", "application/json");
+  request.setRequestHeader("accept", "text/event-stream");
+
+  request.addEventListener("progress", () => {
+    drain();
+  });
+
+  request.addEventListener("load", () => {
+    if (!drain()) {
+      return;
+    }
+
+    // A status at all means the server answered: that is not a network
+    // problem, whatever the status says.
+    if (request.status >= 400) {
+      reject(new Error(`api_error_${request.status}`));
+    } else {
+      resolve();
+    }
+  });
+
+  request.addEventListener("error", () => reject(new Error("network_error")));
+  request.addEventListener("timeout", () => reject(new Error("network_error")));
+  request.addEventListener("abort", () => resolve());
+
+  if (options.signal?.aborted) {
+    resolve();
+
+    return;
+  }
+
+  options.signal?.onAbort(() => request.abort());
+  request.send(JSON.stringify(options.body));
+};
+
 /**
  * React Native has no streaming fetch, but XMLHttpRequest exposes the response
  * as it grows, which is enough to read events one by one.
  */
-export const streamSse = (options: StreamOptions): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const decoder = new SseDecoder();
-    const request = options.request ?? new XMLHttpRequest();
-    let consumed = 0;
+export const streamSse = (options: StreamOptions): Promise<void> => {
+  const { promise, reject, resolve } = Promise.withResolvers<undefined>();
 
-    // A handler that throws, on a body it cannot parse, ends the stream as a
-    // failure: left alone, the promise would never settle.
-    const drain = (): boolean => {
-      try {
-        const chunk = request.responseText.slice(consumed);
-        consumed = request.responseText.length;
+  // A request that fails to open rejects, as it did inside a promise executor.
+  try {
+    openStream(options, () => resolve(undefined), reject);
+  } catch (error) {
+    reject(error instanceof Error ? error : new Error("stream_error"));
+  }
 
-        for (const message of decoder.push(chunk)) {
-          options.onMessage(message);
-        }
-
-        return true;
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error("stream_error"));
-        request.abort();
-
-        return false;
-      }
-    };
-
-    request.open("POST", options.url);
-
-    for (const [name, value] of Object.entries(options.headers)) {
-      request.setRequestHeader(name, value);
-    }
-
-    request.setRequestHeader("content-type", "application/json");
-    request.setRequestHeader("accept", "text/event-stream");
-
-    request.addEventListener("progress", () => {
-      drain();
-    });
-
-    request.addEventListener("load", () => {
-      if (!drain()) {
-        return;
-      }
-
-      // A status at all means the server answered: that is not a network
-      // problem, whatever the status says.
-      if (request.status >= 400) {
-        reject(new Error(`api_error_${request.status}`));
-      } else {
-        resolve();
-      }
-    });
-
-    request.addEventListener("error", () => reject(new Error("network_error")));
-    request.addEventListener("timeout", () =>
-      reject(new Error("network_error"))
-    );
-    request.addEventListener("abort", () => resolve());
-
-    if (options.signal?.aborted) {
-      resolve();
-
-      return;
-    }
-
-    options.signal?.onAbort(() => request.abort());
-    request.send(JSON.stringify(options.body));
-  });
+  return promise;
+};

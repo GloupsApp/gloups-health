@@ -4,6 +4,7 @@ import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
 import { t as translate } from "@/i18n";
+import { sorted } from "@/lib/sorted";
 
 import { todayKey } from "./day";
 
@@ -145,11 +146,10 @@ const mealList = () =>
 
         // Latest first, as the server sends it: an hour moved can change the order.
         set({
-          meals: meals
-            .map((one) => (one.id === meal.id ? meal : one))
-            .toSorted(
-              (left, right) => right.eatenAt.getTime() - left.eatenAt.getTime()
-            ),
+          meals: sorted(
+            meals.map((one) => (one.id === meal.id ? meal : one)),
+            (left, right) => right.eatenAt.getTime() - left.eatenAt.getTime()
+          ),
         });
       },
       query: "",

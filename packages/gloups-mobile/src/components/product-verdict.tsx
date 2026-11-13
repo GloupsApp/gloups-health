@@ -451,7 +451,7 @@ export const ProductVerdict = ({ product }: { product: Product }) => {
             </View>
           </View>
 
-          {product.score.cappedBy !== null && (
+          {Boolean(product.score.cappedBy) && (
             <Text
               style={[
                 theme.text.caption,
@@ -462,7 +462,7 @@ export const ProductVerdict = ({ product }: { product: Product }) => {
               ]}
             >
               {t("logging.productVerdict.capped", {
-                additive: product.score.cappedBy.toUpperCase(),
+                additive: product.score.cappedBy?.toUpperCase(),
               })}
             </Text>
           )}

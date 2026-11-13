@@ -9,3 +9,7 @@ jest.mock("react-native-reanimated/src/initializers", () => ({
     // Nothing to initialize without the native module.
   },
 }));
+
+// The Hermes build the app ships has no Array.prototype.toSorted; Node does.
+// Removing it here makes a test fail where the phone would.
+delete Array.prototype.toSorted;

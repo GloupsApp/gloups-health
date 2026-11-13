@@ -35,7 +35,8 @@ const useFreshLine = (progress: Progress) => {
     fresh === undefined ||
     fresh.reachedOn === null ||
     today === undefined ||
-    time(today) - time(fresh.reachedOn) > FRESH_MILESTONE_DAYS * DAY_MS
+    // Written as "not within the week", so a date that fails to parse hides the line.
+    !(time(today) - time(fresh.reachedOn) <= FRESH_MILESTONE_DAYS * DAY_MS)
   ) {
     return null;
   }

@@ -2,6 +2,7 @@ import { assessNutrients, scoreProduct } from "@gloups/contracts";
 import type { AdditiveRisk } from "@gloups/contracts";
 
 import { inTurn } from "@/lib/in-turn";
+import { sorted } from "@/lib/sorted";
 import type { Product } from "@/store/product";
 
 export interface OfflineManifest {
@@ -215,8 +216,7 @@ const portionsFor = (row: Row): { label: string; grams: number }[] => {
     (value): value is number => value !== null && value > 0
   );
 
-  return [...new Set(grams)]
-    .toSorted((a, b) => a - b)
+  return sorted(new Set(grams), (a, b) => a - b)
     .slice(0, 4)
     .map((value) => ({ grams: value, label: `${Math.round(value)} g` }));
 };

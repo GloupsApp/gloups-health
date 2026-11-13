@@ -26,6 +26,7 @@ import { useLocale } from "@/i18n/format";
 import { formatMealType } from "@/lib/format";
 import { APPLIANCE_LABEL } from "@/lib/kitchen";
 import { dayName } from "@/lib/planned";
+import { sorted } from "@/lib/sorted";
 import { useBatchStore } from "@/store/batch";
 import { useShoppingStore } from "@/store/shopping";
 import { useTheme } from "@/theme/use-theme";
@@ -73,10 +74,12 @@ const TimerCapsule = ({
   // A timer leaves once its step is ticked off.
   const running = useMemo(
     () =>
-      Object.entries(timers)
-        .map(([index, endsAt]) => ({ endsAt, index: Number(index) }))
-        .filter((timer) => !checked.includes(timer.index))
-        .toSorted((one, other) => one.endsAt - other.endsAt),
+      sorted(
+        Object.entries(timers)
+          .map(([index, endsAt]) => ({ endsAt, index: Number(index) }))
+          .filter((timer) => !checked.includes(timer.index)),
+        (one, other) => one.endsAt - other.endsAt
+      ),
     [timers, checked]
   );
 

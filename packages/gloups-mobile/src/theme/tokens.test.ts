@@ -1,3 +1,5 @@
+import { sorted } from "@/lib/sorted";
+
 import { lightTheme, darkTheme } from "./tokens";
 
 const luminance = (hex: string): number => {
@@ -13,15 +15,15 @@ const luminance = (hex: string): number => {
 };
 
 const contrast = (a: string, b: string): number => {
-  const [light, dark] = [luminance(a), luminance(b)].toSorted((x, y) => y - x);
+  const [light, dark] = sorted([luminance(a), luminance(b)], (x, y) => y - x);
 
   return (light + 0.05) / (dark + 0.05);
 };
 
 describe("themes", () => {
   it("carries the same token names in both modes", () => {
-    expect(Object.keys(darkTheme.color).toSorted()).toEqual(
-      Object.keys(lightTheme.color).toSorted()
+    expect(sorted(Object.keys(darkTheme.color))).toEqual(
+      sorted(Object.keys(lightTheme.color))
     );
   });
 

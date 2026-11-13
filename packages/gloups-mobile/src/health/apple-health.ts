@@ -14,6 +14,7 @@ import {
 } from "@kingstinct/react-native-healthkit";
 import type { AnyMap } from "react-native-nitro-modules";
 
+import { sorted } from "@/lib/sorted";
 import { inTurn } from "@/queue/in-turn";
 import { todayKey } from "@/store/day";
 
@@ -145,7 +146,7 @@ export const appleHealthBridge: HealthBridge = {
 
     const days = new Set([...energy.keys(), ...steps.keys()]);
 
-    return [...days].toSorted().flatMap((date) => {
+    return sorted(days).flatMap((date) => {
       const day = {
         activeKcal: Math.round(energy.get(date) ?? 0),
         date,
@@ -199,7 +200,7 @@ export const appleHealthBridge: HealthBridge = {
       });
     }
 
-    return [...byDay.values()].toSorted((a, b) =>
+    return sorted(byDay.values(), (a, b) =>
       a.measuredAt.localeCompare(b.measuredAt)
     );
   },

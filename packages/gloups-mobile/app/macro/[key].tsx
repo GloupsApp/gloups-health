@@ -12,6 +12,7 @@ import { SheetHeader } from "@/components/sheet-header";
 import { Tap } from "@/components/tap";
 import { formatKcal, formatMealType } from "@/lib/format";
 import { MACROS } from "@/lib/macros";
+import { sorted } from "@/lib/sorted";
 import { useDayStore } from "@/store/day";
 import { useTheme } from "@/theme/use-theme";
 
@@ -84,9 +85,12 @@ const MacroScreen = () => {
   // The fill is too light to read as text on a card; its darker twin is not.
   const ink = theme.color[`${macro.key}Text`];
 
-  const contributors = summary.meals
-    .filter((meal) => meal.status === "analyzed" && meal[`${macro.key}G`] > 0)
-    .toSorted((a, b) => b[`${macro.key}G`] - a[`${macro.key}G`]);
+  const contributors = sorted(
+    summary.meals.filter(
+      (meal) => meal.status === "analyzed" && meal[`${macro.key}G`] > 0
+    ),
+    (a, b) => b[`${macro.key}G`] - a[`${macro.key}G`]
+  );
 
   const rowSeparator = {
     borderTopColor: theme.color.line,

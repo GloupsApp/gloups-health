@@ -50,14 +50,11 @@ export default defineConfig({
         ],
         rules: { "node/global-require": "off", "unicorn/prefer-module": "off" },
       },
-      // XMLHttpRequest and setTimeout only take callbacks, and Hermes is not known
-      // to ship Promise.withResolvers.
+      // The Hermes build the app ships has no Array.prototype.toSorted, so the
+      // one helper that sorts a copy does it in place.
       {
-        files: [
-          "packages/gloups-mobile/src/api/sse.ts",
-          "packages/gloups-mobile/src/lib/pause.ts",
-        ],
-        rules: { "promise/avoid-new": "off" },
+        files: ["packages/gloups-mobile/src/lib/sorted.ts"],
+        rules: { "unicorn/no-array-sort": "off" },
       },
       // Reanimated loads its native initializer by a relative path, which the
       // Jest module mapper cannot replace with a test build.

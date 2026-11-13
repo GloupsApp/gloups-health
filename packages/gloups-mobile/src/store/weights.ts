@@ -3,6 +3,7 @@ import type { WeightEntry } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
+import { sorted } from "@/lib/sorted";
 import { useMeStore } from "@/store/me";
 import { useProgressStore } from "@/store/progress";
 
@@ -93,7 +94,7 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
 
   restore: async (weight) => {
     set({
-      weights: [...get().weights, weight].toSorted((a, b) =>
+      weights: sorted([...get().weights, weight], (a, b) =>
         b.measuredAt.localeCompare(a.measuredAt)
       ),
     });

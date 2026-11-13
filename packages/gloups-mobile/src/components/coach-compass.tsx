@@ -118,7 +118,7 @@ const factsOf = (progress: Progress | null, today: string, t: TFunction) => {
   if (progress.trend !== null) {
     tiles.push({
       label: t("home.compass.perWeek"),
-      value: `${formatKg(progress.trend.ratePerWeekKg, true)} kg`,
+      value: `${formatKg(progress.trend.ratePerWeekKg, true)}\u00A0kg`,
     });
   }
 

@@ -3,6 +3,7 @@ import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
 import { lookupOffline } from "@/catalog/offline";
+import { sorted } from "@/lib/sorted";
 
 import type { Product } from "./product";
 
@@ -102,4 +103,4 @@ export const useScanSessionStore = create<ScanSessionStore>((set, get) => ({
 
 /** Worst first: the pile is read to decide what not to buy. */
 export const byScore = (products: ScannedProduct[]): ScannedProduct[] =>
-  products.toSorted((a, b) => (b.score?.value ?? -1) - (a.score?.value ?? -1));
+  sorted(products, (a, b) => (b.score?.value ?? -1) - (a.score?.value ?? -1));

@@ -26,6 +26,7 @@ import { useLocale } from "@/i18n/format";
 import { formatMealType } from "@/lib/format";
 import { DAY_MOMENTS, plannedLabel, weekDays } from "@/lib/planned";
 import { formatDay } from "@/lib/progress-format";
+import { sorted } from "@/lib/sorted";
 import { useBatchStore } from "@/store/batch";
 import { useDayStore, todayKey } from "@/store/day";
 import { usePlannedStore } from "@/store/planned";
@@ -372,13 +373,12 @@ const CuisineScreen = () => {
         return {
           ...day,
           letter: t(`planning.cuisine.letters.${WEEKDAYS[at.getDay()]}`),
-          meals: planned
-            .filter((meal) => meal.date === day.date)
-            .toSorted(
-              (left, right) =>
-                DAY_MOMENTS.indexOf(left.mealType) -
-                DAY_MOMENTS.indexOf(right.mealType)
-            ),
+          meals: sorted(
+            planned.filter((meal) => meal.date === day.date),
+            (left, right) =>
+              DAY_MOMENTS.indexOf(left.mealType) -
+              DAY_MOMENTS.indexOf(right.mealType)
+          ),
           number: at.getDate(),
           short: t(`planning.cuisine.shortDays.${WEEKDAYS[at.getDay()]}`),
         };

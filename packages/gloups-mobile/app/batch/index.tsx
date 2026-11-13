@@ -26,6 +26,7 @@ import { formatKcal } from "@/lib/format";
 import { APPLIANCE_LABEL } from "@/lib/kitchen";
 import { MACROS } from "@/lib/macros";
 import { dayName } from "@/lib/planned";
+import { sorted } from "@/lib/sorted";
 import { useBatchStore } from "@/store/batch";
 import { useTheme } from "@/theme/use-theme";
 
@@ -552,7 +553,7 @@ const BatchScreen = () => {
       (box.storage === "freezer" ? freezer : fridge).add(box.date);
     }
 
-    return { freezer: [...freezer].toSorted(), fridge: [...fridge].toSorted() };
+    return { freezer: sorted(freezer), fridge: sorted(fridge) };
   }, [draft]);
 
   const setup = status === "idle" || status === "error" || status === "quota";

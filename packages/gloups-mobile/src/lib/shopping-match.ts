@@ -1,5 +1,7 @@
 import type { ShoppingItem } from "@gloups/contracts";
 
+import { sorted } from "./sorted";
+
 /** Common words that match everything and therefore mean nothing here. */
 const NOISE = new Set([
   "de",
@@ -75,7 +77,7 @@ export const matchingItem = (
     .filter((item) => words(item.name).some((word) => inProduct.has(word)));
 
   return (
-    hits.toSorted((left, right) => left.name.length - right.name.length)[0] ??
+    sorted(hits, (left, right) => left.name.length - right.name.length)[0] ??
     null
   );
 };
