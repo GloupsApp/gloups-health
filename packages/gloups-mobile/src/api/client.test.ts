@@ -1,28 +1,20 @@
-jest.mock("./session", () => ({
-  forgetSession: jest.fn(async () => undefined),
-  readSession: jest.fn(async () => ({
-    token: "token-1",
-    userId: "user-1",
-    email: "",
-  })),
-}));
-
 import { useLanguageStore } from "@/i18n";
 
 import { apiFetch, authHeaders } from "./client";
+import { fakeFetch, unreachable } from "./fake-fetch";
+import type { FetchCall } from "./fake-fetch";
+import { writeSession } from "./session";
 
 const originalFetch = globalThis.fetch;
 
-function reply(status: number, body?: string): void {
-  globalThis.fetch = jest.fn(async () => ({
-    json: async () => JSON.parse(body ?? ""),
-    ok: status < 400,
-    status,
-    text: async () => body ?? "",
-  })) as unknown as typeof fetch;
-}
+const reply = (status: number, body?: string): FetchCall[] =>
+  fakeFetch(() => Promise.resolve(new Response(body ?? null, { status })));
 
 describe("apiFetch", () => {
+  beforeEach(async () => {
+    await writeSession({ email: "", token: "token-1", userId: "user-1" });
+  });
+
   afterAll(() => {
     globalThis.fetch = originalFetch;
   });
@@ -50,15 +42,13 @@ describe("apiFetch", () => {
   });
 
   it("tells the server the language the app speaks", async () => {
-    reply(200, "{}");
+    const calls = reply(200, "{}");
+
     await apiFetch("/whatever", { headers: { "x-extra": "1" } });
 
-    const [, init] = (globalThis.fetch as jest.Mock).mock.calls[0] as [
-      string,
-      RequestInit,
-    ];
+    const [call] = calls;
 
-    expect(init.headers).toMatchObject({
+    expect(call.init.headers).toMatchObject({
       "accept-language": "fr",
       authorization: "Bearer token-1",
       "x-extra": "1",
@@ -79,9 +69,7 @@ describe("apiFetch", () => {
   });
 
   it("tells a network failure apart from a refusal", async () => {
-    globalThis.fetch = jest.fn(async () => {
-      throw new TypeError("Network request failed");
-    }) as unknown as typeof fetch;
+    fakeFetch(unreachable);
 
     await expect(apiFetch("/whatever")).rejects.toThrow("network_error");
   });

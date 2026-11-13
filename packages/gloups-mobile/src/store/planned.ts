@@ -40,6 +40,7 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
         (meal) => meal.doneMealId !== null || meal.date < from || meal.date > to
       ),
     }));
+
     try {
       await apiFetch(`/planned?from=${from}&to=${to}`, { method: "DELETE" });
     } catch {
@@ -53,10 +54,12 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
         mealSchema,
         await apiFetch(`/planned/${id}/eaten`, { method: "POST" })
       );
+
       set((state) => ({
         planned: state.planned.filter((one) => one.id !== id),
       }));
       mirrorMealToHealth(meal);
+
       return meal;
     } catch {
       return null;
@@ -67,9 +70,11 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
     try {
       const body = await apiFetch(`/planned?from=${from}&to=${to}`);
       const { planned } = parse(plannedListSchema, body);
+
       // The same week keeps the same array, so the days drawn from it stay still.
-      if (JSON.stringify(planned) !== JSON.stringify(get().planned))
+      if (JSON.stringify(planned) !== JSON.stringify(get().planned)) {
         set({ planned });
+      }
     } catch {
       // The week on screen stays as it was.
     }
@@ -78,10 +83,11 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
   plan: async (input) => {
     try {
       const body = await apiFetch("/planned", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
         body: JSON.stringify(input),
+        headers: { "content-type": "application/json" },
+        method: "POST",
       });
+
       const saved = parse(plannedMealSchema, body);
       // One meal per slot, here as on the server.
       set((state) => ({
@@ -93,6 +99,7 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
           saved,
         ],
       }));
+
       return saved;
     } catch {
       return null;
@@ -102,10 +109,11 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
   planFromMeal: async (date, mealType, mealId) => {
     try {
       const body = await apiFetch("/planned", {
-        method: "POST",
+        body: JSON.stringify({ date, mealId, mealType }),
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ date, mealType, mealId }),
+        method: "POST",
       });
+
       const saved = parse(plannedMealSchema, body);
       set((state) => ({
         planned: [
@@ -116,6 +124,7 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
           saved,
         ],
       }));
+
       return saved;
     } catch {
       return null;
@@ -128,6 +137,7 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
     set((state) => ({
       planned: state.planned.filter((meal) => meal.id !== id),
     }));
+
     try {
       await apiFetch(`/planned/${id}`, { method: "DELETE" });
     } catch {

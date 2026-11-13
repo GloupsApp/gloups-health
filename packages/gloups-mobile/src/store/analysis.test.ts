@@ -1,51 +1,22 @@
-import { asyncStorageQueue } from "@/queue/store";
+import { readSession } from "@/api/session";
+import { setHealthBridge } from "@/health/bridge";
+import { asyncStorageQueue, setPhotoFiles } from "@/queue/store";
 
+import { memoryFiles } from "../../test/fakes/file-system";
 import { sendOrQueue, useAnalysisStore } from "./analysis";
+import { fakeServer, settled } from "./testing/fake-server";
+import type { StreamCall } from "./testing/fake-server";
 
-jest.mock("@/api/client", () => ({
-  apiFetch: jest.fn(),
-  authHeaders: jest.fn(async () => ({ authorization: "Bearer token" })),
-  ensureSession: jest.fn(async () => "token"),
-  languageHeaders: () => ({ "accept-language": "fr" }),
-  newRequestId: () => "request-under-test",
-  sessionRefused: jest.fn(async () => new Error("signed_out")),
-  streamPath: (path: string) => `https://api.test${path}`,
-}));
+// The phone's files stay in memory, for the whole file as they would on the phone.
+setPhotoFiles(memoryFiles());
 
-jest.mock("@/api/sse", () => ({ streamSse: jest.fn() }));
+const { api: mockedFetch, stream: mockedStream } = fakeServer();
 
-jest.mock("@/health/sync", () => ({ mirrorMealToHealth: jest.fn() }));
+/** The request id a call sent, read from its body. */
+const requestIdOf = (body: BodyInit | null | undefined): string =>
+  JSON.parse(String(body)).requestId;
 
-jest.mock("@/store/me", () => ({
-  useMeStore: { getState: () => ({ load: jest.fn(async () => {}) }) },
-}));
-
-jest.mock("expo-file-system/legacy", () => {
-  const files: Record<string, string> = {};
-
-  return {
-    EncodingType: { Base64: "base64" },
-    deleteAsync: jest.fn(async (uri: string) => {
-      delete files[uri];
-    }),
-    documentDirectory: "file:///docs/",
-    makeDirectoryAsync: jest.fn(async () => undefined),
-    readAsStringAsync: jest.fn(async (uri: string) => files[uri]),
-    writeAsStringAsync: jest.fn(async (uri: string, data: string) => {
-      files[uri] = data;
-    }),
-  };
-});
-
-import { apiFetch, sessionRefused } from "@/api/client";
-import { streamSse } from "@/api/sse";
-
-const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
-const mockedStream = streamSse as jest.MockedFunction<typeof streamSse>;
-
-const mockedRefused = sessionRefused as jest.MockedFunction<
-  typeof sessionRefused
->;
+beforeAll(() => setHealthBridge(null));
 
 const meal = {
   carbG: 56,
@@ -61,6 +32,16 @@ const meal = {
   status: "analyzed",
   title: "Poulet curry, riz basmati",
   totalKcal: 566,
+};
+
+/** A photo stream that answers with the plate at once. */
+const plateStream = ({ emit }: StreamCall): Promise<void> => {
+  emit({
+    data: JSON.stringify({ meal, quota: { limit: 3, remaining: 2 } }),
+    event: "done",
+  });
+
+  return Promise.resolve();
 };
 
 describe("useAnalysisStore", () => {
@@ -101,6 +82,7 @@ describe("useAnalysisStore", () => {
     await asyncStorageQueue.write([]);
     mockedFetch.mockRejectedValue(new Error("network_error"));
     await useAnalysisStore.getState().analyseText("une poire", "text");
+    const sent = requestIdOf(mockedFetch.mock.calls[0][1].body);
 
     mockedFetch.mockReset();
     mockedFetch.mockResolvedValue({
@@ -110,11 +92,7 @@ describe("useAnalysisStore", () => {
     });
     await useAnalysisStore.getState().flushQueue();
 
-    const body = JSON.parse(String(mockedFetch.mock.calls[0][1]?.body)) as {
-      requestId: string;
-    };
-
-    expect(body.requestId).toBe("request-under-test");
+    expect(requestIdOf(mockedFetch.mock.calls[0][1].body)).toBe(sent);
   });
 
   it("sends a waiting meal once when two flushes overlap", async () => {
@@ -168,7 +146,6 @@ describe("photo analysis", () => {
   beforeEach(() => {
     useAnalysisStore.setState({ meal: null, phase: "idle", quota: null });
     mockedStream.mockReset();
-    mockedRefused.mockClear();
   });
 
   it("treats a session refused before the stream as signed out, and does not send the photo again", async () => {
@@ -176,7 +153,7 @@ describe("photo analysis", () => {
 
     await useAnalysisStore.getState().analysePhoto("aGVsbG8=");
 
-    expect(mockedRefused).toHaveBeenCalledWith("token");
+    expect(await readSession()).toBeNull();
     expect(mockedStream).toHaveBeenCalledTimes(1);
     expect(useAnalysisStore.getState().phase).toBe("error");
   });
@@ -193,18 +170,14 @@ describe("photo analysis", () => {
     mockedFetch.mockResolvedValueOnce({
       tips: [tip, { ...tip, action: { itemId: "i2", kind: "remove" } }],
     });
-    mockedStream.mockImplementationOnce(async ({ onMessage }) => {
-      onMessage({
-        data: JSON.stringify({ meal, quota: { remaining: 2, limit: 3 } }),
-        event: "done",
-      });
-    });
+    mockedStream.mockImplementationOnce(plateStream);
 
     await useAnalysisStore.getState().analysePhoto("aGVsbG8=");
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(mockedFetch).toHaveBeenCalledWith("/meals/m1/tips", {
-      method: "POST",
-    });
+    await settled();
+    expect(mockedFetch).toHaveBeenCalledWith(
+      "/meals/m1/tips",
+      expect.objectContaining({ method: "POST" })
+    );
     expect(useAnalysisStore.getState().tips).toHaveLength(2);
 
     mockedFetch.mockResolvedValueOnce({ ...meal, totalKcal: 386 });
@@ -212,38 +185,38 @@ describe("photo analysis", () => {
       .getState()
       .applyTip(useAnalysisStore.getState().tips[0]);
 
-    expect(JSON.parse(String(mockedFetch.mock.calls[1][1]?.body))).toEqual(
-      tip.action
+    const applied = mockedFetch.mock.calls.find(
+      ([path]) => path === "/meals/m1/tips/apply"
     );
+
+    expect(JSON.parse(String(applied?.[1].body))).toEqual(tip.action);
     expect(useAnalysisStore.getState().meal?.totalKcal).toBe(386);
     expect(useAnalysisStore.getState().tips).toEqual([]);
   });
 
   it("keeps the photo of a screen closed mid-analysis, and writes nothing to the next one", async () => {
     await asyncStorageQueue.write([]);
-    let late = (): void => undefined;
-    mockedStream.mockImplementationOnce(
-      ({ onMessage, signal }) =>
-        new Promise<void>((resolve) => {
-          signal?.onAbort(() => resolve());
-          late = () =>
-            onMessage({
-              data: JSON.stringify({ item: { name: "riz" } }),
-              event: "item",
-            });
-        })
-    );
+    const opened = Promise.withResolvers<StreamCall>();
+    // The stream stays open until the screen closes and cuts it.
+    mockedStream.mockImplementationOnce((call) => {
+      opened.resolve(call);
+
+      return Promise.withResolvers<undefined>().promise;
+    });
 
     const analysis = useAnalysisStore.getState().analysePhoto("aGVsbG8=");
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    const late = await opened.promise;
     useAnalysisStore.getState().reset();
-    late();
+    late.emit({
+      data: JSON.stringify({ item: { name: "riz" } }),
+      event: "item",
+    });
     await analysis;
 
     expect(useAnalysisStore.getState().phase).toBe("idle");
     expect(useAnalysisStore.getState().streamedItems).toEqual([]);
     const [entry] = await asyncStorageQueue.read();
-    expect(entry.id).toBe("request-under-test");
+    expect(entry.id).toBe(requestIdOf(mockedStream.mock.calls[0][0].body));
     // The photo waits in a file, the list only names it.
     expect(entry.payload.startsWith("file:")).toBe(true);
   });
@@ -251,12 +224,7 @@ describe("photo analysis", () => {
   it("retries the same photo under the same name after an error", async () => {
     mockedStream
       .mockRejectedValueOnce(new Error("api_error_500"))
-      .mockImplementationOnce(async ({ onMessage }) => {
-        onMessage({
-          data: JSON.stringify({ meal, quota: { remaining: 2, limit: 3 } }),
-          event: "done",
-        });
-      });
+      .mockImplementationOnce(plateStream);
 
     await useAnalysisStore.getState().analysePhoto("aGVsbG8=");
     expect(useAnalysisStore.getState().phase).toBe("error");
@@ -265,8 +233,8 @@ describe("photo analysis", () => {
 
     expect(useAnalysisStore.getState().phase).toBe("done");
 
-    const [first, second] = mockedStream.mock.calls.map(
-      ([options]) => options.body as { requestId: string; image: string }
+    const [first, second] = mockedStream.mock.calls.map(([call]) =>
+      JSON.parse(call.body)
     );
 
     expect(second).toMatchObject({
@@ -276,16 +244,11 @@ describe("photo analysis", () => {
   });
 
   it("sends the photo with the language the app speaks", async () => {
-    mockedStream.mockImplementationOnce(async ({ onMessage }) => {
-      onMessage({
-        data: JSON.stringify({ meal, quota: { remaining: 2, limit: 3 } }),
-        event: "done",
-      });
-    });
+    mockedStream.mockImplementationOnce(plateStream);
 
     await useAnalysisStore.getState().analysePhoto("aGVsbG8=");
 
-    expect(mockedStream.mock.calls.at(-1)?.[0].headers).toEqual({
+    expect(mockedStream.mock.calls.at(-1)?.[0].headers).toMatchObject({
       "accept-language": "fr",
       authorization: "Bearer token",
     });
@@ -298,8 +261,9 @@ describe("photo analysis", () => {
     await useAnalysisStore.getState().analysePhoto("aGVsbG8=");
 
     expect(useAnalysisStore.getState().phase).toBe("queued");
-    expect((await asyncStorageQueue.read()).map((entry) => entry.id)).toEqual([
-      "request-under-test",
+    const entries = await asyncStorageQueue.read();
+    expect(entries.map((entry) => entry.id)).toEqual([
+      requestIdOf(mockedStream.mock.calls[0][0].body),
     ]);
   });
 });
@@ -321,12 +285,12 @@ describe("sendOrQueue", () => {
 
     mockedFetch.mockResolvedValueOnce({ meal });
     expect(await useAnalysisStore.getState().flushQueue()).toBe(1);
-    const [path, init] = mockedFetch.mock.calls[1];
+    const [[, sent], [path, init]] = mockedFetch.mock.calls;
     expect(path).toBe("/catalog/log");
-    expect(JSON.parse(String(init?.body))).toEqual({
+    expect(JSON.parse(String(init.body))).toEqual({
       barcode: "3017620422003",
       grams: 15,
-      requestId: "request-under-test",
+      requestId: requestIdOf(sent.body),
     });
   });
 

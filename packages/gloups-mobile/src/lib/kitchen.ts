@@ -6,18 +6,16 @@ import { t } from "@/i18n";
  * The words are read through getters, in the language of the moment: these
  * lists are built once, at import, and the language can change after.
  */
-function appliance(key: Appliance, path: string) {
-  return {
-    get detail(): string {
-      return t(`planning.kitchen.appliances.${key}.detail`);
-    },
-    key,
-    get label(): string {
-      return t(`planning.kitchen.appliances.${key}.label`);
-    },
-    path,
-  };
-}
+const appliance = (key: Appliance, path: string) => ({
+  get detail(): string {
+    return t(`planning.kitchen.appliances.${key}.detail`);
+  },
+  key,
+  get label(): string {
+    return t(`planning.kitchen.appliances.${key}.label`);
+  },
+  path,
+});
 
 /** In the order a French kitchen would list them, the everyday ones first. */
 export const APPLIANCES = [
@@ -53,6 +51,8 @@ export const APPLIANCES = [
   ),
 ];
 
+// SAFETY: APPLIANCES lists every Appliance once, and each one gets a getter
+// here, so every key of the record is defined.
 export const APPLIANCE_LABEL = Object.defineProperties(
   {},
   Object.fromEntries(
@@ -63,29 +63,25 @@ export const APPLIANCE_LABEL = Object.defineProperties(
   )
 ) as Record<Appliance, string>;
 
-function level(key: CookingLevel) {
-  return {
-    get detail(): string {
-      return t(`planning.kitchen.cookingLevels.${key}.detail`);
-    },
-    key,
-    get label(): string {
-      return t(`planning.kitchen.cookingLevels.${key}.label`);
-    },
-  };
-}
+const level = (key: CookingLevel) => ({
+  get detail(): string {
+    return t(`planning.kitchen.cookingLevels.${key}.detail`);
+  },
+  key,
+  get label(): string {
+    return t(`planning.kitchen.cookingLevels.${key}.label`);
+  },
+});
 
 /** How much cooking a recipe may ask for, as the person would say it. */
 export const COOKING_LEVELS = [level("express"), level("easy"), level("keen")];
 
-function diet(key: Diet) {
-  return {
-    key,
-    get label(): string {
-      return t(`planning.kitchen.diets.${key}`);
-    },
-  };
-}
+const diet = (key: Diet) => ({
+  key,
+  get label(): string {
+    return t(`planning.kitchen.diets.${key}`);
+  },
+});
 
 export const DIETS = [
   diet("omnivore"),
@@ -96,14 +92,12 @@ export const DIETS = [
   diet("halal"),
 ];
 
-function allergy(key: Allergy) {
-  return {
-    key,
-    get label(): string {
-      return t(`planning.kitchen.allergies.${key}`);
-    },
-  };
-}
+const allergy = (key: Allergy) => ({
+  key,
+  get label(): string {
+    return t(`planning.kitchen.allergies.${key}`);
+  },
+});
 
 /** The most common first: gluten and lactose are what most people tick. */
 export const ALLERGIES = [

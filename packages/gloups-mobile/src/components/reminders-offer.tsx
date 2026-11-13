@@ -23,66 +23,88 @@ const SETTING_KEY = "gloups.reminders";
  * Reminders offered once, after the first meal, in the person's words before
  * the system's: a refused system prompt cannot be asked again.
  */
-export const RemindersOffer = memo(() => {
+const RemindersOfferCard = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    AsyncStorage.getMany([OFFERED_KEY, SETTING_KEY])
-      .then((stored) => {
-        if (alive && stored[OFFERED_KEY] == null && stored[SETTING_KEY] == null)
-          setOpen(true);
-      })
-      .catch(() => undefined);
+
+    const load = async () => {
+      const stored = await AsyncStorage.getMany([OFFERED_KEY, SETTING_KEY]);
+
+      if (
+        alive &&
+        (stored[OFFERED_KEY] ?? null) === null &&
+        (stored[SETTING_KEY] ?? null) === null
+      ) {
+        setOpen(true);
+      }
+    };
+
+    load().catch(() => null);
+
     return () => {
       alive = false;
     };
   }, []);
 
-  if (!open) return null;
+  if (!open) {
+    return null;
+  }
 
   const decide = async (yes: boolean) => {
     setOpen(false);
     await AsyncStorage.setItem(OFFERED_KEY, yes ? "yes" : "later").catch(
-      () => undefined
+      () => null
     );
-    if (!yes) return;
-    if (await remindersBlocked()) {
-      void Linking.openSettings().catch(() => undefined);
+
+    if (!yes) {
       return;
     }
-    if (!(await setReminders(true))) return;
+
+    if (await remindersBlocked()) {
+      void Linking.openSettings().catch(() => null);
+
+      return;
+    }
+
+    if (!(await setReminders(true))) {
+      return;
+    }
+
     const { summary } = useDayStore.getState();
-    if (summary !== null)
+
+    if (summary !== null) {
       void syncReminders(
         summary,
         useShoppingStore.getState().items,
         todayKey()
       );
+    }
   };
 
   return (
     <View
       style={{
-        marginTop: theme.space.lg,
-        marginHorizontal: theme.space.screen,
         backgroundColor: theme.color.card,
         borderRadius: theme.radius.card,
-        padding: theme.space.lg,
         gap: theme.space.xs,
+        marginHorizontal: theme.space.screen,
+        marginTop: theme.space.lg,
+        padding: theme.space.lg,
       }}
     >
       <View
         style={{
-          flexDirection: "row",
           alignItems: "center",
+          flexDirection: "row",
           gap: theme.space.sm,
         }}
       >
         <Icon name="bell" size={17} color={theme.color.accentText} />
-        <Text style={[theme.text.label, { flex: 1, color: theme.color.ink }]}>
+        <Text style={[theme.text.label, { color: theme.color.ink, flex: 1 }]}>
           {t("planning.reminders.offer.title")}
         </Text>
       </View>
@@ -99,17 +121,23 @@ export const RemindersOffer = memo(() => {
         <Button
           label={t("planning.reminders.offer.yes")}
           size="compact"
-          onPress={() => void decide(true)}
+          onPress={async () => {
+            await decide(true);
+          }}
           style={{ flex: 1, minHeight: 40 }}
         />
         <Button
           label={t("common.later")}
           size="compact"
           variant="secondary"
-          onPress={() => void decide(false)}
+          onPress={async () => {
+            await decide(false);
+          }}
           style={{ flex: 1, minHeight: 40 }}
         />
       </View>
     </View>
   );
-});
+};
+
+export const RemindersOffer = memo(RemindersOfferCard);

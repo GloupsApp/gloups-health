@@ -40,15 +40,43 @@ const READ_ROWS = [
   { key: "steps", path: "M8 20c-1.5-2 0-4 0-6a3 3 0 1 1 6 0c0 2 1.5 4 0 6z" },
 ] as const satisfies readonly { key: keyof HealthPreferences; path: string }[];
 
-/** Only iOS has a store to connect; a link that lands here elsewhere goes home. */
-export default function HealthSettingsRoute() {
-  if (!healthStoreOffered()) {
-    return <Redirect href="/" />;
+const describe = (outcome: SyncOutcome | null): string => {
+  if (outcome === null) {
+    return translate("account.health.status.notConnected");
   }
-  return <HealthSettingsScreen />;
-}
 
-function HealthSettingsScreen() {
+  switch (outcome.status) {
+    case "synced": {
+      if (outcome.daysWritten === 0) {
+        return translate("account.health.status.upToDate");
+      }
+
+      return outcome.daysWritten === 1
+        ? translate("account.health.status.daysOne", {
+            count: outcome.daysWritten,
+          })
+        : translate("account.health.status.daysOther", {
+            count: outcome.daysWritten,
+          });
+    }
+
+    case "denied": {
+      return translate("account.health.status.denied", { store: storeName() });
+    }
+
+    case "unavailable": {
+      return translate("account.health.status.unavailable", {
+        store: storeName(),
+      });
+    }
+
+    default: {
+      return translate("account.health.status.failed");
+    }
+  }
+};
+
+const HealthSettingsScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -67,60 +95,65 @@ function HealthSettingsScreen() {
     await writePreferences(next);
   };
 
+  const pullWith = async (stored: HealthPreferences, ask: boolean) => {
+    const bridge = getHealthBridge();
+    setPreferences(stored);
+    const present = bridge !== null && (await bridge.isAvailable());
+    setAvailable(present);
+
+    if (!present) {
+      setOutcome({
+        daysWritten: 0,
+        status: "unavailable",
+        weightsWritten: 0,
+      });
+
+      return;
+    }
+
+    if (ask ? !(await connectHealth(bridge)) : !(await healthConnected())) {
+      setOutcome(
+        ask ? { daysWritten: 0, status: "denied", weightsWritten: 0 } : null
+      );
+
+      return;
+    }
+
+    const result = await pullFromHealth(
+      bridge,
+      {
+        sync: (payload) =>
+          apiFetch("/health/sync", {
+            body: JSON.stringify(payload),
+            headers: { "content-type": "application/json" },
+            method: "POST",
+          }),
+      },
+      new Date(),
+      stored
+    );
+
+    setOutcome(result);
+
+    if (result.status === "synced") {
+      await useDayStore.getState().load(todayKey());
+    }
+  };
+
   /** Reads Health; `ask` raises the permission sheet first, which only a tap may do. */
   const runSync = (ask: boolean) =>
     readPreferences()
-      .then(async (stored) => {
-        const bridge = getHealthBridge();
-        setPreferences(stored);
-        const present = bridge !== null && (await bridge.isAvailable());
-        setAvailable(present);
-
-        if (!present) {
-          setOutcome({
-            daysWritten: 0,
-            status: "unavailable",
-            weightsWritten: 0,
-          });
-
-          return;
-        }
-
-        if (ask ? !(await connectHealth(bridge)) : !(await healthConnected())) {
-          setOutcome(
-            ask ? { daysWritten: 0, status: "denied", weightsWritten: 0 } : null
-          );
-
-          return;
-        }
-
-        const result = await pullFromHealth(
-          bridge,
-          {
-            sync: (payload) =>
-              apiFetch("/health/sync", {
-                body: JSON.stringify(payload),
-                headers: { "content-type": "application/json" },
-                method: "POST",
-              }),
-          },
-          new Date(),
-          stored
-        );
-
-        setOutcome(result);
-
-        if (result.status === "synced") {
-          await useDayStore.getState().load(todayKey());
-        }
-      })
+      .then((stored) => pullWith(stored, ask))
       .catch(() =>
         setOutcome({ daysWritten: 0, status: "failed", weightsWritten: 0 })
       )
       .finally(() => setBusy(false));
 
   // Only on entry: the button below is how you ask for another pass.
-  const syncOnEntry = useEffectEvent(() => void runSync(false));
+  const syncOnEntry = useEffectEvent(() => {
+    void runSync(false);
+  });
+
   useEffect(() => {
     syncOnEntry();
   }, []);
@@ -319,7 +352,9 @@ function HealthSettingsScreen() {
                   <Switch
                     value={switchable && preferences[row.key]}
                     disabled={!switchable}
-                    onValueChange={() => void toggle(row.key)}
+                    onValueChange={() => {
+                      void toggle(row.key);
+                    }}
                     accessibilityLabel={t(`account.health.rows.${row.key}`)}
                     trackColor={{
                       false: theme.color.line,
@@ -345,35 +380,15 @@ function HealthSettingsScreen() {
       </ScrollView>
     </View>
   );
-}
+};
 
-function describe(outcome: SyncOutcome | null): string {
-  if (outcome === null) {
-    return translate("account.health.status.notConnected");
+/** Only iOS has a store to connect; a link that lands here elsewhere goes home. */
+const HealthSettingsRoute = () => {
+  if (!healthStoreOffered()) {
+    return <Redirect href="/" />;
   }
 
-  switch (outcome.status) {
-    case "synced": {
-      return outcome.daysWritten === 0
-        ? translate("account.health.status.upToDate")
-        : outcome.daysWritten === 1
-          ? translate("account.health.status.daysOne", {
-              count: outcome.daysWritten,
-            })
-          : translate("account.health.status.daysOther", {
-              count: outcome.daysWritten,
-            });
-    }
-    case "denied": {
-      return translate("account.health.status.denied", { store: storeName() });
-    }
-    case "unavailable": {
-      return translate("account.health.status.unavailable", {
-        store: storeName(),
-      });
-    }
-    default: {
-      return translate("account.health.status.failed");
-    }
-  }
-}
+  return <HealthSettingsScreen />;
+};
+
+export default HealthSettingsRoute;

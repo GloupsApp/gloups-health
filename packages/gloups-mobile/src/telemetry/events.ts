@@ -18,35 +18,38 @@ export interface TelemetryOptions {
 }
 
 /** A route group or `unknown`. Segments, not paths: a path can hold an id. */
-export function screenOf(segments: readonly string[]): Screen | "unknown" {
+export const screenOf = (segments: readonly string[]): Screen | "unknown" => {
   const [first = "index", second = "index"] = segments;
   const route = first === "(tabs)" ? second : first;
   const name = route === "index" ? "home" : route;
 
   return MOBILE_SCREENS.find((screen) => screen === name) ?? "unknown";
-}
+};
 
 /** The API sorts responses into these, so a status never leaves the phone. */
-export function httpOutcome(status: number): MobileEvent["outcome"] {
+export const httpOutcome = (status: number): MobileEvent["outcome"] => {
   if (status >= 500) {
     return "http_5xx";
   }
+
   if (status >= 400) {
     return "http_4xx";
   }
+
   if (status >= 300) {
     return "http_3xx";
   }
+
   return "http_2xx";
-}
+};
 
 /** Best effort: nothing here throws, and a full queue drops events and counts them. */
-export function createTelemetry({
+export const createTelemetry = ({
   platform,
   release,
   send,
   now = () => new Date(),
-}: TelemetryOptions) {
+}: TelemetryOptions) => {
   const queue: unknown[] = [];
   let dropped = 0;
   let sending = false;
@@ -62,7 +65,7 @@ export function createTelemetry({
     ...extra,
   });
 
-  function track(report: Report, durationMs?: number) {
+  const track = (report: Report, durationMs?: number) => {
     if (queue.length >= MAX_QUEUED) {
       dropped += 1;
 
@@ -77,12 +80,13 @@ export function createTelemetry({
     queue.push(
       entry(report, bounded === undefined ? {} : { durationMs: bounded })
     );
-  }
+  };
 
-  async function flush() {
+  const flush = async () => {
     if (sending) {
       return;
     }
+
     if (dropped > 0 && queue.length < MAX_QUEUED) {
       queue.push(
         entry(
@@ -96,6 +100,7 @@ export function createTelemetry({
     if (queue.length === 0) {
       return;
     }
+
     sending = true;
     const events = queue.slice(0, BATCH_SIZE);
 
@@ -108,7 +113,7 @@ export function createTelemetry({
     } finally {
       sending = false;
     }
-  }
+  };
 
   return { flush, queued: () => queue.length, track };
-}
+};

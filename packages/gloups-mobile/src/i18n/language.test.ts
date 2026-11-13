@@ -1,12 +1,11 @@
 import { formattingLocale, resolveLanguage, systemLanguage } from "./language";
 
 /** A phone reading these languages, in this order. */
-function phone(...tags: string[]) {
-  return tags.map((tag) => ({
+const phone = (...tags: string[]) =>
+  tags.map((tag) => ({
     languageCode: tag.split("-")[0] ?? null,
     languageTag: tag,
   }));
-}
 
 describe("systemLanguage", () => {
   it("speaks French to a French phone", () => {

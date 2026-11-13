@@ -23,49 +23,52 @@ import { Button } from "./button";
 import { QuantityEditor } from "./quantity-editor";
 import { SheetHeader } from "./sheet-header";
 
+const round = (value: number) => Math.round(value * 10) / 10;
+
 /** Keeps its own letters: typing the name redraws this field, not every line below. */
-const TitleField = memo(
-  ({
-    initial,
-    onChange,
-  }: {
-    initial: string;
-    onChange: (title: string) => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const [title, setTitle] = useState(initial);
-    return (
-      <TextInput
-        value={title}
-        onChangeText={(value) => {
-          setTitle(value);
-          onChange(value);
-        }}
-        placeholder={t("logging.favoriteEditor.name")}
-        placeholderTextColor={theme.color.inkTertiary}
-        accessibilityLabel={t("logging.favoriteEditor.name")}
-        style={{
-          minHeight: 52,
-          backgroundColor: theme.color.card,
-          borderRadius: theme.radius.card,
-          borderCurve: "continuous",
-          paddingHorizontal: theme.space.lg,
-          ...theme.font.bodyHeavy,
-          fontSize: 17,
-          color: theme.color.ink,
-        }}
-      />
-    );
-  }
-);
+const TitleFieldInput = ({
+  initial,
+  onChange,
+}: {
+  initial: string;
+  onChange: (title: string) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const [title, setTitle] = useState(initial);
+
+  return (
+    <TextInput
+      value={title}
+      onChangeText={(value) => {
+        setTitle(value);
+        onChange(value);
+      }}
+      placeholder={t("logging.favoriteEditor.name")}
+      placeholderTextColor={theme.color.inkTertiary}
+      accessibilityLabel={t("logging.favoriteEditor.name")}
+      style={{
+        backgroundColor: theme.color.card,
+        borderCurve: "continuous",
+        borderRadius: theme.radius.card,
+        minHeight: 52,
+        paddingHorizontal: theme.space.lg,
+        ...theme.font.bodyHeavy,
+        color: theme.color.ink,
+        fontSize: 17,
+      }}
+    />
+  );
+};
+
+const TitleField = memo(TitleFieldInput);
 
 /**
  * A favourite is a snapshot, and a snapshot can be retouched: a better name,
  * a line that was never part of it, a portion that has settled since. Each
  * line scales by the rule of three, like a meal's, so no model is involved.
  */
-export function FavoriteEditor({
+export const FavoriteEditor = ({
   favorite,
   onSave,
   onClose,
@@ -73,7 +76,7 @@ export function FavoriteEditor({
   favorite: Favorite;
   onSave: (patch: { title: string; items: FavoriteLine[] }) => void;
   onClose: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const language = useLanguageStore((state) => state.language);
@@ -90,21 +93,20 @@ export function FavoriteEditor({
     const factor =
       unit !== undefined && unit !== line.unit ? 1 : quantity / line.quantity;
 
-    const round = (value: number) => Math.round(value * 10) / 10;
     setItems(
       items.map((one, index) =>
         index === at
           ? {
               ...one,
-              quantity,
-              unit: unit ?? one.unit,
-              grams: one.grams === null ? null : round(one.grams * factor),
-              kcal: Math.round(one.kcal * factor),
-              proteinG: round(one.proteinG * factor),
+              alcoholG: round(one.alcoholG * factor),
               carbG: round(one.carbG * factor),
               fatG: round(one.fatG * factor),
               fiberG: round(one.fiberG * factor),
-              alcoholG: round(one.alcoholG * factor),
+              grams: one.grams === null ? null : round(one.grams * factor),
+              kcal: Math.round(one.kcal * factor),
+              proteinG: round(one.proteinG * factor),
+              quantity,
+              unit: unit ?? one.unit,
             }
           : one
       )
@@ -242,4 +244,4 @@ export function FavoriteEditor({
       </KeyboardAvoidingView>
     </Modal>
   );
-}
+};

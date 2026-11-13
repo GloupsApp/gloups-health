@@ -43,7 +43,7 @@ const isToday = (date: Date) =>
 
 const HERO = 250;
 
-export default function MealScreen() {
+const MealScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const sheetTop = useSheetTop();
@@ -165,23 +165,30 @@ export default function MealScreen() {
 
   // Stable, so a row that did not change is not redrawn when another one does.
   const onSwap = useCallback(
-    (itemId: string, name: string) => void swapItem(itemId, name),
+    (itemId: string, name: string) => {
+      void swapItem(itemId, name);
+    },
     [swapItem]
   );
 
   const onConfirm = useCallback(
-    (itemId: string) => void confirmItem(itemId),
+    (itemId: string) => {
+      void confirmItem(itemId);
+    },
     [confirmItem]
   );
 
   const onResize = useCallback(
-    (itemId: string, quantity: number, unit?: string) =>
-      void resizeItem(itemId, quantity, unit),
+    (itemId: string, quantity: number, unit?: string) => {
+      void resizeItem(itemId, quantity, unit);
+    },
     [resizeItem]
   );
 
   const onDetach = useCallback(
-    (itemId: string) => void detachItem(itemId),
+    (itemId: string) => {
+      void detachItem(itemId);
+    },
     [detachItem]
   );
 
@@ -198,17 +205,23 @@ export default function MealScreen() {
   );
 
   const onTime = useCallback(
-    (eatenAt: Date) => void setTime(eatenAt),
+    (eatenAt: Date) => {
+      void setTime(eatenAt);
+    },
     [setTime]
   );
 
   const onMealType = useCallback(
-    (type: MealType) => void setMealType(type),
+    (type: MealType) => {
+      void setMealType(type);
+    },
     [setMealType]
   );
 
   const onCooking = useCallback(
-    (fat: boolean) => void answerCooking(fat),
+    (fat: boolean) => {
+      void answerCooking(fat);
+    },
     [answerCooking]
   );
 
@@ -222,6 +235,7 @@ export default function MealScreen() {
     if (meal === null || repeating) {
       return;
     }
+
     setRepeating(true);
 
     const result = await sendOrQueue(`/meals/${meal.id}/repeat`, {
@@ -248,9 +262,50 @@ export default function MealScreen() {
     if (meal === null) {
       return;
     }
+
     // Kept whole: the screen closes first and clears the store, and the undo
     // rebuilds the meal from it.
     const gone = meal;
+
+    // No restore on the server: the undo logs the same foods at the same
+    // moment again, without the photo.
+    const restore = async () => {
+      const result = await sendOrQueue("/meals", {
+        eatenAt: gone.eatenAt,
+        items: gone.items,
+        mealType: gone.mealType,
+        title: gone.title,
+      });
+
+      if (result.status === "error") {
+        showToast(t("logging.meal.restoreFailed"));
+      }
+
+      useDayStore.getState().invalidate();
+      void loadDay(todayKey());
+      void useHistoryStore.getState().load();
+    };
+
+    const removeThenOfferUndo = async () => {
+      const done = await remove(gone.id);
+      void loadDay(todayKey());
+
+      if (!done) {
+        Alert.alert(
+          t("logging.meal.deleteFailedTitle"),
+          t("logging.meal.deleteFailedBody")
+        );
+
+        return;
+      }
+
+      showToast(t("logging.meal.deleted"), {
+        label: t("logging.logged.undo"),
+        onPress: () => {
+          void restore();
+        },
+      });
+    };
 
     Alert.alert(t("logging.meal.deleteTitle"), t("logging.meal.deleteBody"), [
       { style: "cancel", text: t("common.cancel") },
@@ -262,34 +317,7 @@ export default function MealScreen() {
           // Close first: an alert that lingers while a request runs reads as a
           // button that did nothing.
           close();
-          void remove(gone.id).then((done) => {
-            void loadDay(todayKey());
-            if (!done) {
-              Alert.alert(
-                t("logging.meal.deleteFailedTitle"),
-                t("logging.meal.deleteFailedBody")
-              );
-              return;
-            }
-            // No restore on the server: the undo logs the same foods at the same
-            // moment again, without the photo.
-            showToast(t("logging.meal.deleted"), {
-              label: t("logging.logged.undo"),
-              onPress: () =>
-                void sendOrQueue("/meals", {
-                  title: gone.title,
-                  eatenAt: gone.eatenAt,
-                  mealType: gone.mealType,
-                  items: gone.items,
-                }).then((result) => {
-                  if (result.status === "error")
-                    showToast(t("logging.meal.restoreFailed"));
-                  useDayStore.getState().invalidate();
-                  void loadDay(todayKey());
-                  void useHistoryStore.getState().load();
-                }),
-            });
-          });
+          void removeThenOfferUndo();
         },
         style: "destructive",
         text: t("common.delete"),
@@ -302,6 +330,7 @@ export default function MealScreen() {
     if (meal === null) {
       return;
     }
+
     const actions: { id: MenuAction; label: string }[] = [
       {
         id: "pin",
@@ -332,19 +361,22 @@ export default function MealScreen() {
         if (picked === "pin") {
           togglePin();
         }
+
         if (picked === "again") {
           void repeat();
         }
+
         if (picked === "correct") {
           setCorrecting(true);
         }
+
         // The question is written, not sent: a question is spent only on send.
         if (picked === "coach") {
           router.navigate({
             params: {
               ask: t("logging.meal.coachQuestion", {
-                title: meal.title,
                 calories: formatCalories(meal.totalKcal),
+                title: meal.title,
               }),
             },
             pathname: "/coach",
@@ -611,7 +643,9 @@ export default function MealScreen() {
             <Button
               label={t(`logging.meal.repeat.${meal.mealType}`)}
               loading={repeating}
-              onPress={() => void repeat()}
+              onPress={() => {
+                void repeat();
+              }}
             />
           )}
         </BottomBar>
@@ -620,9 +654,15 @@ export default function MealScreen() {
       <AddFoodSheet
         visible={adding}
         onClose={() => setAdding(false)}
-        onPick={(line) => void add({ items: [line] })}
-        onDescribe={(described) => void add({ text: described })}
+        onPick={(line) => {
+          void add({ items: [line] });
+        }}
+        onDescribe={(described) => {
+          void add({ text: described });
+        }}
       />
     </View>
   );
-}
+};
+
+export default MealScreen;

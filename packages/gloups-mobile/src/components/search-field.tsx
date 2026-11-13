@@ -9,7 +9,7 @@ import { useTheme } from "@/theme/use-theme";
  * the letters itself redraws its whole list on every key, which is what makes
  * a search feel heavy on a phone.
  */
-export function SearchField({
+export const SearchField = ({
   placeholder,
   onSearch,
   autoFocus = false,
@@ -19,7 +19,7 @@ export function SearchField({
   onSearch: (query: string) => void;
   autoFocus?: boolean;
   delayMs?: number;
-}) {
+}) => {
   const theme = useTheme();
   const [text, setText] = useState("");
   const search = useEffectEvent(onSearch);
@@ -58,11 +58,11 @@ export function SearchField({
         style={{
           flex: 1,
           ...theme.font.body,
+          color: theme.color.ink,
           fontSize: 17,
           paddingVertical: 10,
-          color: theme.color.ink,
         }}
       />
     </View>
   );
-}
+};

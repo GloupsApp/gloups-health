@@ -3,12 +3,9 @@ import { mealSchema, parse } from "@gloups/contracts";
 import { useDayStore } from "./day";
 import { useHistoryStore } from "./history";
 import { useMealStore } from "./meal";
+import { fakeServer } from "./testing/fake-server";
 
-jest.mock("@/api/client", () => ({ apiFetch: jest.fn() }));
-
-import { apiFetch } from "@/api/client";
-
-const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
+const { api: mockedFetch } = fakeServer();
 
 const meal = {
   carbG: 56,
@@ -95,16 +92,21 @@ describe("useMealStore", () => {
     useMealStore.getState().reset();
 
     await expect(useMealStore.getState().remove("m1")).resolves.toBe(true);
-    expect(mockedFetch).toHaveBeenCalledWith("/meals/m1", { method: "DELETE" });
+    expect(mockedFetch).toHaveBeenCalledWith(
+      "/meals/m1",
+      expect.objectContaining({ method: "DELETE" })
+    );
   });
 
   it("takes the meal out of the journal before the server has answered", async () => {
     const kept = parse(mealSchema, { ...meal, id: "m2" });
     const gone = parse(mealSchema, meal);
+    // SAFETY: a removal reads nothing of the day but its meals.
     useDayStore.setState({ summary: { meals: [gone, kept] } as never });
     useHistoryStore.setState({ meals: [gone, kept] });
-    let answer: (value: unknown) => void = () => {};
-    mockedFetch.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const answer = Promise.withResolvers<unknown>();
+
+    mockedFetch.mockReturnValue(answer.promise);
 
     const removal = useMealStore.getState().remove("m1");
 
@@ -114,7 +116,7 @@ describe("useMealStore", () => {
     expect(useHistoryStore.getState().meals.map((entry) => entry.id)).toEqual([
       "m2",
     ]);
-    answer(undefined);
+    answer.resolve(undefined);
     await removal;
   });
 });

@@ -5,7 +5,7 @@ import { GloupMark } from "@/components/gloup-mark";
 import { useTheme } from "@/theme/use-theme";
 
 /** An empty day: the coach, a title, a sentence. Noting a meal is the floating "Ajouter un repas" below. */
-export function EmptyJournal() {
+export const EmptyJournal = () => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -47,4 +47,4 @@ export function EmptyJournal() {
       </Text>
     </View>
   );
-}
+};

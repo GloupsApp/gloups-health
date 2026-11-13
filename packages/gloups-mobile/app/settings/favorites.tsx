@@ -28,314 +28,314 @@ import { useTheme } from "@/theme/use-theme";
  * figures on every row is four figures nobody reads. Swiping left offers
  * Retoucher and Retirer, as the open row does.
  */
-const FavoriteRow = memo(
-  ({
-    favorite,
-    detail,
-    first,
-    onEdit,
-    onRemove,
-    onLog,
-  }: {
-    favorite: Favorite;
-    detail: string;
-    first: boolean;
-    onEdit: (favorite: Favorite) => void;
-    onRemove: (favorite: Favorite) => void;
-    onLog: (favorite: Favorite) => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const [open, setOpen] = useState(false);
-    const meal = favorite.kind === "meal";
-    const rowActions = useMemo(
-      () => [
-        { name: "edit", label: t("account.favorites.edit") },
-        { name: "remove", label: t("account.favorites.remove") },
-      ],
-      [t]
-    );
+const FavoriteRowComponent = ({
+  favorite,
+  detail,
+  first,
+  onEdit,
+  onRemove,
+  onLog,
+}: {
+  favorite: Favorite;
+  detail: string;
+  first: boolean;
+  onEdit: (favorite: Favorite) => void;
+  onRemove: (favorite: Favorite) => void;
+  onLog: (favorite: Favorite) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const meal = favorite.kind === "meal";
 
-    return (
-      <ReanimatedSwipeable
-        friction={2}
-        rightThreshold={40}
-        overshootRight={false}
-        renderRightActions={(_progress, _translation, swipeable) => (
-          <View style={{ flexDirection: "row" }}>
-            <Tap
-              onPress={() => {
-                swipeable.close();
-                onEdit(favorite);
-              }}
-              accessibilityLabel={t("account.favorites.editName", {
-                title: favorite.title,
-              })}
-              style={{
-                minWidth: 92,
-                paddingHorizontal: theme.space.md,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: theme.color.surface,
-              }}
+  const rowActions = useMemo(
+    () => [
+      { label: t("account.favorites.edit"), name: "edit" },
+      { label: t("account.favorites.remove"), name: "remove" },
+    ],
+    [t]
+  );
+
+  return (
+    <ReanimatedSwipeable
+      friction={2}
+      rightThreshold={40}
+      overshootRight={false}
+      renderRightActions={(_progress, _translation, swipeable) => (
+        <View style={{ flexDirection: "row" }}>
+          <Tap
+            onPress={() => {
+              swipeable.close();
+              onEdit(favorite);
+            }}
+            accessibilityLabel={t("account.favorites.editName", {
+              title: favorite.title,
+            })}
+            style={{
+              alignItems: "center",
+              backgroundColor: theme.color.surface,
+              justifyContent: "center",
+              minWidth: 92,
+              paddingHorizontal: theme.space.md,
+            }}
+          >
+            <Text
+              style={[theme.text.meta, { color: theme.color.inkOnSurface }]}
             >
-              <Text
-                style={[theme.text.meta, { color: theme.color.inkOnSurface }]}
-              >
-                {t("account.favorites.edit")}
-              </Text>
-            </Tap>
-            <Tap
-              onPress={() => {
-                swipeable.close();
-                onRemove(favorite);
-              }}
-              accessibilityLabel={t("account.favorites.removeName", {
-                title: favorite.title,
-              })}
-              style={{
-                minWidth: 92,
-                paddingHorizontal: theme.space.md,
-                flexDirection: "row",
-                gap: theme.space.xs,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: theme.color.danger,
-              }}
-            >
-              <Icon name="trash" size={15} color={theme.color.onPrimary} />
-              <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>
-                {t("account.favorites.remove")}
-              </Text>
-            </Tap>
-          </View>
-        )}
+              {t("account.favorites.edit")}
+            </Text>
+          </Tap>
+          <Tap
+            onPress={() => {
+              swipeable.close();
+              onRemove(favorite);
+            }}
+            accessibilityLabel={t("account.favorites.removeName", {
+              title: favorite.title,
+            })}
+            style={{
+              alignItems: "center",
+              backgroundColor: theme.color.danger,
+              flexDirection: "row",
+              gap: theme.space.xs,
+              justifyContent: "center",
+              minWidth: 92,
+              paddingHorizontal: theme.space.md,
+            }}
+          >
+            <Icon name="trash" size={15} color={theme.color.onPrimary} />
+            <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>
+              {t("account.favorites.remove")}
+            </Text>
+          </Tap>
+        </View>
+      )}
+    >
+      <View
+        style={{
+          backgroundColor: theme.color.card,
+          paddingLeft: theme.space.md,
+        }}
       >
         <View
           style={{
-            backgroundColor: theme.color.card,
-            paddingLeft: theme.space.md,
+            borderTopColor: theme.color.line,
+            borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+            paddingRight: theme.space.md,
+            paddingVertical: 10,
           }}
         >
           <View
             style={{
-              paddingRight: theme.space.md,
-              paddingVertical: 10,
-              borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-              borderTopColor: theme.color.line,
+              alignItems: "center",
+              flexDirection: "row",
+              gap: theme.space.sm,
             }}
           >
-            <View
+            <Tap
+              onPress={() => setOpen((shown) => !shown)}
+              accessibilityLabel={t(
+                open
+                  ? "account.favorites.rowHide"
+                  : "account.favorites.rowShow",
+                {
+                  kcal: formatKcal(favorite.totalKcal),
+                  title: favorite.title,
+                }
+              )}
+              accessibilityState={{ expanded: open }}
+              accessibilityActions={rowActions}
+              onAccessibilityAction={(event) => {
+                if (event.nativeEvent.actionName === "edit") {
+                  onEdit(favorite);
+                } else if (event.nativeEvent.actionName === "remove") {
+                  onRemove(favorite);
+                }
+              }}
               style={{
-                flexDirection: "row",
                 alignItems: "center",
-                gap: theme.space.sm,
+                flex: 1,
+                flexDirection: "row",
+                gap: 10,
+                minHeight: 44,
               }}
             >
+              {meal && (
+                <DishArt
+                  title={favorite.title}
+                  size={44}
+                  radius={theme.radius.tile}
+                />
+              )}
+              <View style={{ flex: 1 }}>
+                <Text
+                  numberOfLines={2}
+                  style={[theme.text.bodyStrong, { color: theme.color.ink }]}
+                >
+                  {favorite.title}
+                </Text>
+                <Text
+                  style={[
+                    theme.text.caption,
+                    { color: theme.color.inkSecondary },
+                  ]}
+                >
+                  {detail === ""
+                    ? `${formatKcal(favorite.totalKcal)}\u00A0cal`
+                    : `${formatKcal(favorite.totalKcal)}\u00A0cal · ${detail}`}
+                </Text>
+              </View>
+              <View
+                style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}
+              >
+                <Icon
+                  name="chevronDown"
+                  size={13}
+                  weight="bold"
+                  color={theme.color.inkSecondary}
+                />
+              </View>
+            </Tap>
+            {!open && (
               <Tap
-                onPress={() => setOpen((shown) => !shown)}
-                accessibilityLabel={t(
-                  open
-                    ? "account.favorites.rowHide"
-                    : "account.favorites.rowShow",
-                  {
-                    title: favorite.title,
-                    kcal: formatKcal(favorite.totalKcal),
-                  }
-                )}
-                accessibilityState={{ expanded: open }}
-                accessibilityActions={rowActions}
-                onAccessibilityAction={(event) => {
-                  if (event.nativeEvent.actionName === "edit") onEdit(favorite);
-                  else if (event.nativeEvent.actionName === "remove")
-                    onRemove(favorite);
-                }}
+                onPress={() => onLog(favorite)}
+                accessibilityLabel={t("account.favorites.logName", {
+                  title: favorite.title,
+                })}
+                hitSlop={6}
                 style={{
-                  flex: 1,
+                  justifyContent: "center",
                   minHeight: 44,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
+                  paddingHorizontal: theme.space.xs,
                 }}
               >
-                {meal && (
-                  <DishArt
-                    title={favorite.title}
-                    size={44}
-                    radius={theme.radius.tile}
-                  />
-                )}
-                <View style={{ flex: 1 }}>
-                  <Text
-                    numberOfLines={2}
-                    style={[theme.text.bodyStrong, { color: theme.color.ink }]}
-                  >
-                    {favorite.title}
-                  </Text>
-                  <Text
-                    style={[
-                      theme.text.caption,
-                      { color: theme.color.inkSecondary },
-                    ]}
-                  >
-                    {detail === ""
-                      ? `${formatKcal(favorite.totalKcal)}\u00a0cal`
-                      : `${formatKcal(favorite.totalKcal)}\u00a0cal · ${detail}`}
-                  </Text>
-                </View>
-                <View
-                  style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}
+                <Text
+                  style={[theme.text.label, { color: theme.color.accentText }]}
                 >
-                  <Icon
-                    name="chevronDown"
-                    size={13}
-                    weight="bold"
-                    color={theme.color.inkSecondary}
-                  />
-                </View>
+                  {t("account.favorites.log")}
+                </Text>
               </Tap>
-              {!open && (
-                <Tap
-                  onPress={() => onLog(favorite)}
-                  accessibilityLabel={t("account.favorites.logName", {
-                    title: favorite.title,
-                  })}
-                  hitSlop={6}
-                  style={{
-                    minHeight: 44,
-                    paddingHorizontal: theme.space.xs,
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={[
-                      theme.text.label,
-                      { color: theme.color.accentText },
-                    ]}
-                  >
-                    {t("account.favorites.log")}
-                  </Text>
-                </Tap>
-              )}
-            </View>
-
-            {open && (
-              <View style={{ marginTop: theme.space.sm, gap: theme.space.sm }}>
-                {meal && (
-                  <View style={{ gap: 3 }}>
-                    {favorite.items
-                      .filter((line) => !line.hidden)
-                      .map((line, index) => (
-                        <View
-                          key={`${line.name}-${index}`}
-                          style={{ flexDirection: "row", gap: theme.space.sm }}
-                        >
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              theme.text.caption,
-                              { flex: 1, color: theme.color.inkSecondary },
-                            ]}
-                          >
-                            {line.name}
-                          </Text>
-                          <Text
-                            style={[
-                              theme.text.caption,
-                              { color: theme.color.inkSecondary },
-                            ]}
-                          >{`${formatKcal(line.kcal)}\u00a0cal`}</Text>
-                        </View>
-                      ))}
-                  </View>
-                )}
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    columnGap: theme.space.md,
-                    rowGap: theme.space.xs,
-                  }}
-                >
-                  {MACROS.map((macro) => (
-                    <View
-                      key={macro.key}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 5,
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 6,
-                          height: 12,
-                          borderRadius: 3,
-                          backgroundColor: theme.color[macro.key],
-                        }}
-                      />
-                      <Text
-                        style={[
-                          theme.text.caption,
-                          { color: theme.color.inkSecondary },
-                        ]}
-                      >
-                        {`${macro.label} `}
-                        <Text
-                          style={{ color: theme.color.ink, fontWeight: "600" }}
-                        >
-                          {`${Math.round(favorite.items.reduce((total, line) => total + line[`${macro.key}G`], 0))}\u00a0g`}
-                        </Text>
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-                <Button
-                  label={t("account.favorites.logToday")}
-                  size="compact"
-                  onPress={() => onLog(favorite)}
-                  accessibilityLabel={t("account.favorites.logName", {
-                    title: favorite.title,
-                  })}
-                  style={{ marginTop: theme.space.xs }}
-                />
-                <View style={{ flexDirection: "row", gap: 6 }}>
-                  <Button
-                    label={t("account.favorites.edit")}
-                    variant="secondary"
-                    size="compact"
-                    onPress={() => onEdit(favorite)}
-                    accessibilityLabel={t("account.favorites.editName", {
-                      title: favorite.title,
-                    })}
-                    style={{ flex: 1 }}
-                  />
-                  <Button
-                    label={t("account.favorites.remove")}
-                    variant="danger"
-                    size="compact"
-                    onPress={() => onRemove(favorite)}
-                    accessibilityLabel={t("account.favorites.removeName", {
-                      title: favorite.title,
-                    })}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-              </View>
             )}
           </View>
+
+          {open && (
+            <View style={{ gap: theme.space.sm, marginTop: theme.space.sm }}>
+              {meal && (
+                <View style={{ gap: 3 }}>
+                  {favorite.items
+                    .filter((line) => !line.hidden)
+                    .map((line, index) => (
+                      <View
+                        key={`${line.name}-${index}`}
+                        style={{ flexDirection: "row", gap: theme.space.sm }}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            theme.text.caption,
+                            { color: theme.color.inkSecondary, flex: 1 },
+                          ]}
+                        >
+                          {line.name}
+                        </Text>
+                        <Text
+                          style={[
+                            theme.text.caption,
+                            { color: theme.color.inkSecondary },
+                          ]}
+                        >{`${formatKcal(line.kcal)}\u00A0cal`}</Text>
+                      </View>
+                    ))}
+                </View>
+              )}
+              <View
+                style={{
+                  columnGap: theme.space.md,
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  rowGap: theme.space.xs,
+                }}
+              >
+                {MACROS.map((macro) => (
+                  <View
+                    key={macro.key}
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: 5,
+                    }}
+                  >
+                    <View
+                      style={{
+                        backgroundColor: theme.color[macro.key],
+                        borderRadius: 3,
+                        height: 12,
+                        width: 6,
+                      }}
+                    />
+                    <Text
+                      style={[
+                        theme.text.caption,
+                        { color: theme.color.inkSecondary },
+                      ]}
+                    >
+                      {`${macro.label} `}
+                      <Text
+                        style={{ color: theme.color.ink, fontWeight: "600" }}
+                      >
+                        {`${Math.round(favorite.items.reduce((total, line) => total + line[`${macro.key}G`], 0))}\u00A0g`}
+                      </Text>
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              <Button
+                label={t("account.favorites.logToday")}
+                size="compact"
+                onPress={() => onLog(favorite)}
+                accessibilityLabel={t("account.favorites.logName", {
+                  title: favorite.title,
+                })}
+                style={{ marginTop: theme.space.xs }}
+              />
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                <Button
+                  label={t("account.favorites.edit")}
+                  variant="secondary"
+                  size="compact"
+                  onPress={() => onEdit(favorite)}
+                  accessibilityLabel={t("account.favorites.editName", {
+                    title: favorite.title,
+                  })}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  label={t("account.favorites.remove")}
+                  variant="danger"
+                  size="compact"
+                  onPress={() => onRemove(favorite)}
+                  accessibilityLabel={t("account.favorites.removeName", {
+                    title: favorite.title,
+                  })}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </View>
+          )}
         </View>
-      </ReanimatedSwipeable>
-    );
-  }
-);
+      </View>
+    </ReanimatedSwipeable>
+  );
+};
+
+const FavoriteRow = memo(FavoriteRowComponent);
 
 /**
  * Where a favourite can be found again. Pinning happens on a meal, but the
  * meal can be deleted afterwards, and the favourite would have nowhere left
  * to be reached from.
  */
-export default function FavoritesScreen() {
+const FavoritesScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const language = useLanguageStore((state) => state.language);
@@ -364,7 +364,9 @@ export default function FavoritesScreen() {
         [
           { style: "cancel", text: t("common.cancel") },
           {
-            onPress: () => void useFavoritesStore.getState().unpin(favorite.id),
+            onPress: () => {
+              void useFavoritesStore.getState().unpin(favorite.id);
+            },
             style: "destructive",
             text: t("account.favorites.remove"),
           },
@@ -380,6 +382,7 @@ export default function FavoritesScreen() {
       if (useHabitsStore.getState().logging !== null) {
         return;
       }
+
       if (
         !useHabitsStore
           .getState()
@@ -387,6 +390,7 @@ export default function FavoritesScreen() {
       ) {
         await useHabitsStore.getState().load();
       }
+
       const result = await useHabitsStore.getState().log(favorite.id);
 
       if (result.status === "error") {
@@ -546,4 +550,6 @@ export default function FavoritesScreen() {
       )}
     </View>
   );
-}
+};
+
+export default FavoritesScreen;

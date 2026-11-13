@@ -42,29 +42,28 @@ const ENGLISH_NOISE = new Set([
   "sliced",
 ]);
 
-function words(text: string): string[] {
-  return text
+const words = (text: string): string[] =>
+  text
     .toLowerCase()
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter((word) => !ENGLISH_NOISE.has(word))
     .flatMap((word) =>
       word
         .normalize("NFD")
-        .replaceAll(/[̀-ͯ]/g, "")
-        .split(/[^a-z0-9]+/)
+        .replaceAll(/[̀-ͯ]/gu, "")
+        .split(/[^a-z0-9]+/u)
     )
     .filter((word) => word.length > 2 && !NOISE.has(word));
-}
 
 /**
  * The line of the list this product answers. A barcode says "Filet de cabillaud
  * MSC 2x130g" where the list says "Cabillaud", so one meaningful word in common
  * is the match, and the shortest line wins when several fit.
  */
-export function matchingItem(
+export const matchingItem = (
   productName: string,
   items: ShoppingItem[]
-): ShoppingItem | null {
+): ShoppingItem | null => {
   const inProduct = new Set(words(productName));
 
   if (inProduct.size === 0) {
@@ -76,6 +75,7 @@ export function matchingItem(
     .filter((item) => words(item.name).some((word) => inProduct.has(word)));
 
   return (
-    hits.sort((left, right) => left.name.length - right.name.length)[0] ?? null
+    hits.toSorted((left, right) => left.name.length - right.name.length)[0] ??
+    null
   );
-}
+};

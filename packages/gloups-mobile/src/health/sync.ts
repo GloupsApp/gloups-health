@@ -43,26 +43,32 @@ const LAST_SYNC_KEY = "gloups.health.lastSync";
  * Shows the Health sheet, from a tap that asked for it (onboarding, settings),
  * and remembers the answer: a background sync must never raise the sheet.
  */
-export async function connectHealth(
+export const connectHealth = async (
   bridge: HealthBridge | null
-): Promise<boolean> {
+): Promise<boolean> => {
   if (!bridge || !(await bridge.isAvailable())) {
     return false;
   }
+
   const granted = await bridge.requestPermissions();
 
   if (granted) {
     await AsyncStorage.setItem(CONNECTED_KEY, "true");
   }
+
   return granted;
-}
+};
+
+/** A stored key, whichever way the store says it holds nothing. */
+const isStored = (value: string | null | undefined): boolean =>
+  value !== null && value !== undefined;
 
 /** Whether the person ever said yes; a sync from earlier versions counts as one. */
-export async function healthConnected(): Promise<boolean> {
+export const healthConnected = async (): Promise<boolean> => {
   const stored = await AsyncStorage.getMany([CONNECTED_KEY, LAST_SYNC_KEY]);
 
-  return stored[CONNECTED_KEY] != null || stored[LAST_SYNC_KEY] != null;
-}
+  return isStored(stored[CONNECTED_KEY]) || isStored(stored[LAST_SYNC_KEY]);
+};
 
 /**
  * Reads the last two weeks and pushes them up. Short window on purpose: the
@@ -70,13 +76,13 @@ export async function healthConnected(): Promise<boolean> {
  * Weights alone go back two years when `backfill` asks for it, once. Reads
  * only what was granted: asking is connectHealth's job.
  */
-export async function pullFromHealth(
+export const pullFromHealth = async (
   bridge: HealthBridge | null,
   api: HealthApi,
   now: Date = new Date(),
   preferences: HealthPreferences = DEFAULT_PREFERENCES,
   backfill = false
-): Promise<SyncOutcome> {
+): Promise<SyncOutcome> => {
   if (!bridge || !(await bridge.isAvailable())) {
     return { status: "unavailable", ...EMPTY };
   }
@@ -117,20 +123,18 @@ export async function pullFromHealth(
   } catch {
     return { status: "failed", ...EMPTY };
   }
-}
+};
 
 /** What Health is told about a meal: the totals, under the meal's own id. */
-export function exportOf(meal: Meal): MealExport {
-  return {
-    carbG: meal.carbG,
-    eatenAt: new Date(meal.eatenAt).toISOString(),
-    fatG: meal.fatG,
-    id: meal.id,
-    kcal: meal.totalKcal,
-    proteinG: meal.proteinG,
-    title: meal.title,
-  };
-}
+export const exportOf = (meal: Meal): MealExport => ({
+  carbG: meal.carbG,
+  eatenAt: new Date(meal.eatenAt).toISOString(),
+  fatG: meal.fatG,
+  id: meal.id,
+  kcal: meal.totalKcal,
+  proteinG: meal.proteinG,
+  title: meal.title,
+});
 
 /**
  * Writes to one meal run one after the other: a rewrite deletes then saves,
@@ -143,10 +147,10 @@ const latestExport = new Map<string, MealExport | null>();
 /** What Health holds for each meal written this session, to skip a rewrite of the same. */
 const written = new Map<string, string>();
 
-function onMealChain(
+const onMealChain = (
   mealId: string,
   step: () => Promise<boolean>
-): Promise<boolean> {
+): Promise<boolean> => {
   // A step that throws counts as a failed write, so the chain never rejects.
   const guarded = () => step().catch(() => false);
 
@@ -163,42 +167,47 @@ function onMealChain(
   });
 
   return run;
-}
+};
 
 /**
  * Whether Health takes this kind of write. HealthKit and storage can reject
  * from native code with no stack; a write nobody awaits must not leak that.
  */
-async function writesWanted(
+const writesWanted = async (
   bridge: HealthBridge | null,
   kind: "writeMeals" | "writeWeights"
-): Promise<HealthBridge | null> {
+): Promise<HealthBridge | null> => {
   try {
     if (!bridge || !(await bridge.isAvailable())) {
       return null;
     }
-    return (await readPreferences())[kind] ? bridge : null;
+
+    const preferences = await readPreferences();
+
+    return preferences[kind] ? bridge : null;
   } catch {
     return null;
   }
-}
+};
 
 /** A meal that is gone must not keep counting in Health. */
-export async function forgetMealInHealth(
+export const forgetMealInHealth = async (
   target: HealthBridge | null,
   mealId: string
-): Promise<void> {
+): Promise<void> => {
   const bridge = await writesWanted(target, "writeMeals");
 
   if (!bridge) {
     return;
   }
+
   latestExport.set(mealId, null);
   await onMealChain(mealId, async () => {
     // A write asked after this forget stays asked.
     if (latestExport.get(mealId) === null) {
       latestExport.delete(mealId);
     }
+
     written.delete(mealId);
 
     try {
@@ -209,13 +218,13 @@ export async function forgetMealInHealth(
 
     return true;
   });
-}
+};
 
 /** Writing back is best effort: a failure must never block adding a meal. */
-export async function pushMealToHealth(
+export const pushMealToHealth = async (
   target: HealthBridge | null,
   meal: MealExport
-): Promise<boolean> {
+): Promise<boolean> => {
   const bridge = await writesWanted(target, "writeMeals");
 
   if (!bridge) {
@@ -231,6 +240,7 @@ export async function pushMealToHealth(
     if (latest === undefined || latest === null) {
       return latest === undefined;
     }
+
     latestExport.delete(meal.id);
 
     const signature = JSON.stringify(latest);
@@ -238,6 +248,7 @@ export async function pushMealToHealth(
     if (written.get(latest.id) === signature) {
       return true;
     }
+
     try {
       await bridge.writeMeal(latest);
       written.set(latest.id, signature);
@@ -249,15 +260,15 @@ export async function pushMealToHealth(
       return false;
     }
   });
-}
+};
 
 /** Every path that makes or changes a meal hands it here, so Health hears of all of them. */
-export function mirrorMealToHealth(meal: Meal): void {
+export const mirrorMealToHealth = (meal: Meal): void => {
   void pushMealToHealth(getHealthBridge(), exportOf(meal));
-}
+};
 
 /** Everything Gloups ever wrote, for an account being erased. */
-export async function forgetAllMealsInHealth(): Promise<void> {
+export const forgetAllMealsInHealth = async (): Promise<void> => {
   const bridge = getHealthBridge();
   written.clear();
 
@@ -265,20 +276,21 @@ export async function forgetAllMealsInHealth(): Promise<void> {
     if (!bridge || !(await bridge.isAvailable())) {
       return;
     }
+
     await bridge.forgetAllMeals();
   } catch {
     // Not granted, or nothing there: nothing to undo.
   }
-}
+};
 
 /**
  * Best effort too. The reading comes back on the next sync under the same
  * instant, where the server keeps the typed value rather than adding a second.
  */
-export async function pushWeightToHealth(
+export const pushWeightToHealth = async (
   target: HealthBridge | null,
   reading: WeightReading
-): Promise<boolean> {
+): Promise<boolean> => {
   const bridge = await writesWanted(target, "writeWeights");
 
   if (!bridge) {
@@ -292,4 +304,4 @@ export async function pushWeightToHealth(
   } catch {
     return false;
   }
-}
+};

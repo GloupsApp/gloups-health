@@ -4,11 +4,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { showToast, ToastHost } from "./toast";
 
-jest.mock("expo-haptics", () => ({
-  ImpactFeedbackStyle: { Light: "light" },
-  impactAsync: jest.fn(),
-}));
-
 const metrics = {
   frame: { height: 844, width: 390, x: 0, y: 0 },
   insets: { bottom: 34, left: 0, right: 0, top: 47 },

@@ -13,7 +13,7 @@ import { useTheme } from "@/theme/use-theme";
  * app keeps its player there: it follows you across the app without taking a
  * tab, and clears in one tap. The container draws the background.
  */
-export function ScanSessionBar({ inline = false }: { inline?: boolean }) {
+export const ScanSessionBar = ({ inline = false }: { inline?: boolean }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const products = useScanSessionStore((state) => state.products);
@@ -92,4 +92,4 @@ export function ScanSessionBar({ inline = false }: { inline?: boolean }) {
       </Tap>
     </Tap>
   );
-}
+};

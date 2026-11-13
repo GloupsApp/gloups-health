@@ -32,22 +32,38 @@ export class SseDecoder {
   }
 }
 
+/** The part of XMLHttpRequest a stream uses, so a test can stand in for it. */
+export interface SseRequest {
+  readonly responseText: string;
+  readonly status: number;
+  open: (method: "POST", url: string) => void;
+  setRequestHeader: (name: string, value: string) => void;
+  addEventListener: (
+    type: "progress" | "load" | "error" | "timeout" | "abort",
+    listener: () => void
+  ) => void;
+  abort: () => void;
+  send: (body: string) => void;
+}
+
 export interface StreamOptions {
   url: string;
   body: unknown;
   headers: Record<string, string>;
   onMessage: (message: SseMessage) => void;
   signal?: { aborted: boolean; onAbort: (cancel: () => void) => void };
+  /** The request to read through; a real XMLHttpRequest unless a test passes one. */
+  request?: SseRequest;
 }
 
 /**
  * React Native has no streaming fetch, but XMLHttpRequest exposes the response
  * as it grows, which is enough to read events one by one.
  */
-export function streamSse(options: StreamOptions): Promise<void> {
-  return new Promise((resolve, reject) => {
+export const streamSse = (options: StreamOptions): Promise<void> =>
+  new Promise((resolve, reject) => {
     const decoder = new SseDecoder();
-    const request = new XMLHttpRequest();
+    const request = options.request ?? new XMLHttpRequest();
     let consumed = 0;
 
     // A handler that throws, on a body it cannot parse, ends the stream as a
@@ -79,14 +95,15 @@ export function streamSse(options: StreamOptions): Promise<void> {
     request.setRequestHeader("content-type", "application/json");
     request.setRequestHeader("accept", "text/event-stream");
 
-    request.onprogress = () => {
+    request.addEventListener("progress", () => {
       drain();
-    };
+    });
 
-    request.onload = () => {
+    request.addEventListener("load", () => {
       if (!drain()) {
         return;
       }
+
       // A status at all means the server answered: that is not a network
       // problem, whatever the status says.
       if (request.status >= 400) {
@@ -94,11 +111,13 @@ export function streamSse(options: StreamOptions): Promise<void> {
       } else {
         resolve();
       }
-    };
+    });
 
-    request.onerror = () => reject(new Error("network_error"));
-    request.ontimeout = () => reject(new Error("network_error"));
-    request.onabort = () => resolve();
+    request.addEventListener("error", () => reject(new Error("network_error")));
+    request.addEventListener("timeout", () =>
+      reject(new Error("network_error"))
+    );
+    request.addEventListener("abort", () => resolve());
 
     if (options.signal?.aborted) {
       resolve();
@@ -109,4 +128,3 @@ export function streamSse(options: StreamOptions): Promise<void> {
     options.signal?.onAbort(() => request.abort());
     request.send(JSON.stringify(options.body));
   });
-}

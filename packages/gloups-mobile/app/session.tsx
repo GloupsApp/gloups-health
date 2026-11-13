@@ -14,110 +14,110 @@ import { byScore, useScanSessionStore } from "@/store/scan-session";
 import type { ScannedProduct } from "@/store/scan-session";
 import { useTheme } from "@/theme/use-theme";
 
-const RankRow = memo(
-  ({
-    product,
-    rank,
-    last,
-  }: {
-    product: ScannedProduct;
-    rank: number;
-    last: boolean;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
+const RankRowView = ({
+  product,
+  rank,
+  last,
+}: {
+  product: ScannedProduct;
+  rank: number;
+  last: boolean;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
 
-    return (
-      <Tap
-        onPress={() =>
-          router.push({
-            pathname: "/product",
-            params: { barcode: product.barcode },
-          })
-        }
-        accessibilityLabel={t("logging.productVerdict.view", {
-          name: product.name,
-        })}
+  return (
+    <Tap
+      onPress={() =>
+        router.push({
+          params: { barcode: product.barcode },
+          pathname: "/product",
+        })
+      }
+      accessibilityLabel={t("logging.productVerdict.view", {
+        name: product.name,
+      })}
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: theme.space.md,
+        paddingLeft: theme.space.lg,
+      }}
+    >
+      <Text
+        style={[
+          theme.text.meta,
+          { color: theme.color.inkSecondary, minWidth: 16 },
+        ]}
+      >
+        {rank}
+      </Text>
+      <View
         style={{
-          flexDirection: "row",
           alignItems: "center",
+          borderBottomColor: theme.color.line,
+          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+          flex: 1,
+          flexDirection: "row",
           gap: theme.space.md,
-          paddingLeft: theme.space.lg,
+          minHeight: 56,
+          paddingRight: theme.space.lg,
+          paddingVertical: theme.space.sm,
         }}
       >
-        <Text
-          style={[
-            theme.text.meta,
-            { minWidth: 16, color: theme.color.inkSecondary },
-          ]}
-        >
-          {rank}
-        </Text>
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text
+            numberOfLines={2}
+            style={[theme.text.body, { color: theme.color.ink }]}
+          >
+            {product.name}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {`${product.brand ?? t("logging.productVerdict.noBrand")} · ${Math.round(product.kcalPer100)}\u00A0cal / 100\u00A0g`}
+          </Text>
+        </View>
         <View
           style={{
-            flex: 1,
-            minHeight: 56,
-            flexDirection: "row",
             alignItems: "center",
-            gap: theme.space.md,
-            paddingVertical: theme.space.sm,
-            paddingRight: theme.space.lg,
-            borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-            borderBottomColor: theme.color.line,
+            backgroundColor:
+              product.score === null
+                ? theme.color.surface
+                : bandColor(product.score.band, theme),
+            borderRadius: theme.radius.pill,
+            minWidth: 34,
+            paddingHorizontal: 8,
+            paddingVertical: 3,
           }}
         >
-          <View style={{ flex: 1, gap: 1 }}>
-            <Text
-              numberOfLines={2}
-              style={[theme.text.body, { color: theme.color.ink }]}
-            >
-              {product.name}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-            >
-              {`${product.brand ?? t("logging.productVerdict.noBrand")} · ${Math.round(product.kcalPer100)}\u00a0cal / 100\u00a0g`}
-            </Text>
-          </View>
-          <View
+          <Text
             style={{
-              minWidth: 34,
-              borderRadius: theme.radius.pill,
-              paddingHorizontal: 8,
-              paddingVertical: 3,
-              alignItems: "center",
-              backgroundColor:
+              ...theme.font.rounded,
+              color:
                 product.score === null
-                  ? theme.color.surface
-                  : bandColor(product.score.band, theme),
+                  ? theme.color.inkSecondary
+                  : theme.color.onBand,
+              fontSize: 13,
+              lineHeight: 18,
             }}
           >
-            <Text
-              style={{
-                ...theme.font.rounded,
-                fontSize: 13,
-                lineHeight: 18,
-                color:
-                  product.score === null
-                    ? theme.color.inkSecondary
-                    : theme.color.onBand,
-              }}
-            >
-              {product.score?.value ?? "?"}
-            </Text>
-          </View>
+            {product.score?.value ?? "?"}
+          </Text>
         </View>
-      </Tap>
-    );
-  }
-);
+      </View>
+    </Tap>
+  );
+};
+
+const RankRow = memo(RankRowView);
 
 /**
  * The products of a scanning session, best first. This is where two jars off
  * the same shelf get settled.
  */
-export default function SessionScreen() {
+const SessionScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -125,7 +125,7 @@ export default function SessionScreen() {
   const products = useScanSessionStore((state) => state.products);
   const clear = useScanSessionStore((state) => state.clear);
   const sorted = useMemo(() => byScore(products), [products]);
-  const best = sorted[0];
+  const [best] = sorted;
 
   return (
     <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
@@ -262,4 +262,6 @@ export default function SessionScreen() {
       </View>
     </View>
   );
-}
+};
+
+export default SessionScreen;

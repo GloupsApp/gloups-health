@@ -13,7 +13,7 @@ import { useTheme } from "@/theme/use-theme";
  * The top row of a screen presented as a sheet: a glass close button on the left, the title centred, then whatever sits right.
  * A screen that saves as it goes passes `done`: its one way out is the OK on the right, and the close button goes.
  */
-export function SheetHeader({
+export const SheetHeader = ({
   onClose,
   title,
   right,
@@ -23,7 +23,7 @@ export function SheetHeader({
   title?: string;
   right?: ReactNode;
   done?: boolean;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const sheetTop = useSheetTop();
@@ -85,4 +85,4 @@ export function SheetHeader({
       {done ? <OkButton compact onPress={onClose} /> : right}
     </View>
   );
-}
+};

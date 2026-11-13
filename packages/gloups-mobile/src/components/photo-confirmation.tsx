@@ -21,14 +21,70 @@ import { Glass } from "./glass";
 import { Icon } from "./icon";
 import { Tap } from "./tap";
 
-export function PhotoConfirmation({
+/** The picture as rendered: what can be measured, then saved again compressed. */
+export interface RenderedPhoto {
+  width: number;
+  height: number;
+  saveAsync: (options: ImageManipulator.SaveOptions) => Promise<{
+    base64?: string;
+  }>;
+}
+
+/** The part of the image manipulator that preparing a photo uses. */
+export interface PhotoManipulator<Image extends RenderedPhoto> {
+  manipulate: (source: string | Image) => {
+    resize: (size: { width: number }) => void;
+    renderAsync: () => Promise<Image>;
+  };
+}
+
+/** Shrinks the shot to about a megapixel and returns it as a base64 JPEG. */
+export const preparePhoto = async <Image extends RenderedPhoto>(
+  manipulator: PhotoManipulator<Image>,
+  uri: string
+): Promise<string> => {
+  const original = await manipulator.manipulate(uri).renderAsync();
+
+  const scale = Math.min(
+    1,
+    Math.sqrt(1_150_000 / (original.width * original.height))
+  );
+
+  const context = manipulator.manipulate(original);
+
+  if (scale < 1) {
+    context.resize({ width: Math.round(original.width * scale) });
+  }
+
+  const rendered = await context.renderAsync();
+
+  const compressed = await rendered.saveAsync({
+    base64: true,
+    compress: 0.8,
+    format: ImageManipulator.SaveFormat.JPEG,
+  });
+
+  if (!compressed.base64) {
+    throw new Error("photo_preparation_failed");
+  }
+
+  return compressed.base64;
+};
+
+const prepareOnDevice = (uri: string) =>
+  preparePhoto(ImageManipulator.ImageManipulator, uri);
+
+export const PhotoConfirmation = ({
   shot,
   onAnalyse,
   onRetake,
   onClose,
   remaining = null,
+  prepare = prepareOnDevice,
 }: {
   shot: DepthShot;
+  /** Compresses the shot on the device; replaced only in tests. */
+  prepare?: (uri: string) => Promise<string>;
   /** Analyses left today, read in the button itself; null when unlimited or unknown. */
   remaining?: number | null;
   onAnalyse: (
@@ -38,7 +94,7 @@ export function PhotoConfirmation({
   ) => void;
   onRetake: () => void;
   onClose: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -60,43 +116,25 @@ export function PhotoConfirmation({
 
     // Preparation is local; only explicit confirmation may spend an analysis.
     if (prepared.current === null) {
-      prepared.current = (async () => {
-        try {
-          const original = await ImageManipulator.ImageManipulator.manipulate(
-            shot.uri
-          ).renderAsync();
-          const scale = Math.min(
-            1,
-            Math.sqrt(1_150_000 / (original.width * original.height))
-          );
-          const context =
-            ImageManipulator.ImageManipulator.manipulate(original);
-          if (scale < 1)
-            context.resize({ width: Math.round(original.width * scale) });
-          const compressed = await (
-            await context.renderAsync()
-          ).saveAsync({
-            compress: 0.8,
-            format: ImageManipulator.SaveFormat.JPEG,
-            base64: true,
-          });
-          if (!compressed.base64) throw new Error("photo_preparation_failed");
-          return compressed.base64;
-        } catch {
-          if (active.current) setFailed(true);
-          return null;
+      prepared.current = prepare(shot.uri).catch(() => {
+        if (active.current) {
+          setFailed(true);
         }
-      })();
+
+        return null;
+      });
     }
+
     return () => {
       active.current = false;
     };
-  }, [shot.uri]);
+  }, [prepare, shot.uri]);
 
   const confirm = async () => {
     if (sending.current || !active.current || failed) {
       return;
     }
+
     sending.current = true;
     setWaiting(true);
     const written = note.current.trim();
@@ -106,6 +144,7 @@ export function PhotoConfirmation({
     if (!active.current) {
       return;
     }
+
     if (!base64) {
       sending.current = false;
       setWaiting(false);
@@ -227,14 +266,14 @@ export function PhotoConfirmation({
               placeholderTextColor={theme.overlay.onGlassDim}
               keyboardAppearance="dark"
               style={{
-                minHeight: 46,
                 maxHeight: 110,
+                minHeight: 46,
+                paddingBottom: 12,
                 paddingHorizontal: theme.space.lg,
                 paddingTop: 12,
-                paddingBottom: 12,
                 ...theme.text.label,
-                fontWeight: "400",
                 color: theme.overlay.onGlass,
+                fontWeight: "400",
                 textAlignVertical: "top",
               }}
             />
@@ -260,7 +299,7 @@ export function PhotoConfirmation({
             accessibilityLabel={t("logging.photoConfirmation.analyseLabel")}
             accessibilityHint={remaining === null ? undefined : remainingLabel}
             disabled={waiting || failed}
-            onPress={() => void confirm()}
+            onPress={confirm}
             style={{
               alignItems: "center",
               backgroundColor: theme.color.primaryFill,
@@ -290,4 +329,4 @@ export function PhotoConfirmation({
       </KeyboardAvoidingView>
     </View>
   );
-}
+};

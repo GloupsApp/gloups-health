@@ -25,32 +25,34 @@ const SCOPE_KEYS = {
 } as const satisfies Record<AgentScope, string>;
 
 /** What a permission lets an assistant do, in the app's words. */
-export function scopeLabel(scope: AgentScope): string {
-  return t(`account.agents.scopes.${SCOPE_KEYS[scope]}`);
-}
+export const scopeLabel = (scope: AgentScope): string =>
+  t(`account.agents.scopes.${SCOPE_KEYS[scope]}`);
 
 /** The address an assistant adds Gloups with. */
 export const MCP_URL = `${BASE_URL}/mcp`;
 
-export async function connectedAgents(): Promise<readonly ConnectedAgent[]> {
-  return (await apiFetch<{ agents: ConnectedAgent[] }>("/me/agents")).agents;
-}
+export const connectedAgents = async (): Promise<readonly ConnectedAgent[]> => {
+  const { agents } = await apiFetch<{ agents: ConnectedAgent[] }>("/me/agents");
+
+  return agents;
+};
 
 /** Ends this assistant's access at once: its grant and every token it holds. */
-export async function disconnectAgent(clientId: string): Promise<void> {
+export const disconnectAgent = async (clientId: string): Promise<void> => {
   await apiFetch(`/me/agents/${encodeURIComponent(clientId)}`, {
     method: "DELETE",
   });
-}
+};
 
 /** Where an assistant says it lives, as a host, so a look-alike name cannot hide it. */
-export function hostOf(uri: string | null): string | null {
+export const hostOf = (uri: string | null): string | null => {
   if (uri === null) {
     return null;
   }
+
   try {
     return new URL(uri).host;
   } catch {
     return null;
   }
-}
+};

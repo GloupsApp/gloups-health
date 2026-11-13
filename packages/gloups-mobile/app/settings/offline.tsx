@@ -37,7 +37,7 @@ const MEGABYTE = 1024 * 1024;
 
 const DAY_MONTH = { day: "numeric", month: "long" } as const;
 
-export default function OfflineSettingsScreen() {
+const OfflineSettingsScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -56,15 +56,20 @@ export default function OfflineSettingsScreen() {
   const countryName = (one: OfflineCountry) =>
     t(`account.offline.countries.${one}`);
 
+  const showHeld = useCallback(
+    async (held: OfflineState, picked?: OfflineCountry) => {
+      const shown = held.country ?? picked ?? suggestedCountry();
+      setState(held);
+      setCountry(shown);
+      setManifest(await fetchManifest(shown));
+    },
+    []
+  );
+
   const refresh = useCallback(
     (picked?: OfflineCountry) =>
-      offlineState().then(async (held) => {
-        const shown = held.country ?? picked ?? suggestedCountry();
-        setState(held);
-        setCountry(shown);
-        setManifest(await fetchManifest(shown));
-      }),
-    []
+      offlineState().then((held) => showHeld(held, picked)),
+    [showHeld]
   );
 
   useEffect(() => {
@@ -97,6 +102,7 @@ export default function OfflineSettingsScreen() {
     if (!done) {
       setFailed(true);
     }
+
     await refresh();
   };
 
@@ -108,6 +114,7 @@ export default function OfflineSettingsScreen() {
     if (next === country) {
       return;
     }
+
     if (state === null || state.country === null) {
       setCountry(next);
       setManifest(null);
@@ -154,7 +161,9 @@ export default function OfflineSettingsScreen() {
       [
         { style: "cancel", text: t("common.cancel") },
         {
-          onPress: () => void removeCatalog().then(() => refresh(country)),
+          onPress: () => {
+            void removeCatalog().then(() => refresh(country));
+          },
           style: "destructive",
           text: t("common.delete"),
         },
@@ -168,6 +177,31 @@ export default function OfflineSettingsScreen() {
     installed && manifest !== null && manifest.version !== state.version;
 
   const busy = downloading;
+
+  /** Where the catalogue stands: on its way, on the phone, or ready to fetch. */
+  const statusLine = () => {
+    if (busy) {
+      return progress === null
+        ? t("account.offline.downloading")
+        : t("account.offline.downloadingPercent", {
+            percent: Math.round(progress * 100),
+          });
+    }
+
+    if (installed) {
+      return t("account.offline.installed", {
+        date: dateFormat(DAY_MONTH).format(new Date(state.version ?? "")),
+        products: formatNumber(state.products),
+      });
+    }
+
+    return manifest === null
+      ? t("account.offline.unavailable")
+      : t("account.offline.available", {
+          megabytes: Math.round(manifest.bytes / MEGABYTE),
+          products: formatNumber(manifest.products),
+        });
+  };
 
   return (
     <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
@@ -244,31 +278,19 @@ export default function OfflineSettingsScreen() {
                     { color: theme.color.inkSecondary },
                   ]}
                 >
-                  {busy
-                    ? progress === null
-                      ? t("account.offline.downloading")
-                      : t("account.offline.downloadingPercent", {
-                          percent: Math.round(progress * 100),
-                        })
-                    : installed
-                      ? t("account.offline.installed", {
-                          date: dateFormat(DAY_MONTH).format(
-                            new Date(state.version ?? "")
-                          ),
-                          products: formatNumber(state.products),
-                        })
-                      : manifest === null
-                        ? t("account.offline.unavailable")
-                        : t("account.offline.available", {
-                            megabytes: Math.round(manifest.bytes / MEGABYTE),
-                            products: formatNumber(manifest.products),
-                          })}
+                  {statusLine()}
                 </Text>
               </View>
               <Switch
                 value={installed || busy}
                 disabled={busy || manifest === null}
-                onValueChange={(next) => (next ? void download() : forget())}
+                onValueChange={(next) => {
+                  if (next) {
+                    void download();
+                  } else {
+                    forget();
+                  }
+                }}
                 accessibilityLabel={t("account.offline.switchLabel", {
                   country: countryName(country),
                 })}
@@ -313,7 +335,9 @@ export default function OfflineSettingsScreen() {
             {stale && !busy && (
               <View style={{ paddingLeft: theme.space.lg }}>
                 <Tap
-                  onPress={() => void download()}
+                  onPress={() => {
+                    void download();
+                  }}
                   style={{
                     borderTopColor: theme.color.line,
                     borderTopWidth: StyleSheet.hairlineWidth,
@@ -406,4 +430,6 @@ export default function OfflineSettingsScreen() {
       </ScrollView>
     </View>
   );
-}
+};
+
+export default OfflineSettingsScreen;

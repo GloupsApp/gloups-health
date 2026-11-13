@@ -1,7 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { Pressable } from "react-native";
 import type { PressableProps, StyleProp, ViewStyle } from "react-native";
-import Animated, {
+import {
+  createAnimatedComponent,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -9,7 +10,7 @@ import Animated, {
 
 import { press, settle } from "@/theme/motion";
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const AnimatedPressable = createAnimatedComponent(Pressable);
 const DISABLED = { opacity: 0.4 };
 
 /**
@@ -17,7 +18,7 @@ const DISABLED = { opacity: 0.4 };
  * Disabled, it fades like every other disabled control; `dim={false}` keeps the
  * look of a tap that is only inert here, or that shows its own busy state.
  */
-export function Tap({
+export const Tap = ({
   haptic = false,
   dim = true,
   onPress,
@@ -29,7 +30,7 @@ export function Tap({
   style?: StyleProp<ViewStyle>;
   haptic?: boolean;
   dim?: boolean;
-}) {
+}) => {
   const scale = useSharedValue(1);
 
   const pressed = useAnimatedStyle(() => ({
@@ -52,12 +53,13 @@ export function Tap({
       onPress={(event) => {
         if (haptic) {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-            () => undefined
+            () => null
           );
         }
+
         onPress?.(event);
       }}
       style={[style, pressed, dim && props.disabled === true && DISABLED]}
     />
   );
-}
+};

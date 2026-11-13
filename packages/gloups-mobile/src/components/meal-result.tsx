@@ -17,11 +17,118 @@ import { MealHeadline } from "./meal-headline";
 import { MealItemRow } from "./meal-item-row";
 
 /**
+ * The one thing a photo cannot tell: how it was cooked. The estimate counted
+ * some fat it never saw; the first answer keeps it, the second takes it out.
+ */
+const CookingLine = ({
+  assumed,
+  divider,
+  onAnswer,
+}: {
+  assumed: MealItem[];
+  divider: boolean;
+  onAnswer?: (fat: boolean) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  const grams = Math.round(
+    assumed.reduce((total, item) => total + (item.grams ?? item.quantity), 0)
+  );
+
+  const kcal = assumed.reduce((total, item) => total + item.kcal, 0);
+
+  const chip = {
+    backgroundColor: theme.color.surface,
+    borderRadius: theme.radius.pill,
+    justifyContent: "center" as const,
+    minHeight: 32,
+    paddingHorizontal: 12,
+  };
+
+  return (
+    <View
+      style={{
+        borderTopColor: theme.color.line,
+        borderTopWidth: divider ? StyleSheet.hairlineWidth : 0,
+        gap: 10,
+        paddingRight: theme.space.lg,
+        paddingVertical: 11,
+      }}
+    >
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: theme.space.sm,
+          minHeight: 26,
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: theme.color.accent,
+            borderRadius: 999,
+            height: 7,
+            width: 7,
+          }}
+        />
+        <View style={{ flex: 1, gap: 1, minWidth: 0 }}>
+          <Text style={[theme.text.body, { color: theme.color.ink }]}>
+            {t("logging.mealResult.cooking.title")}
+          </Text>
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {t("logging.mealResult.cooking.grams", { grams })}
+          </Text>
+        </View>
+        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
+          {formatCalories(kcal)}
+        </Text>
+      </View>
+      {onAnswer !== undefined && (
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: 6,
+            marginLeft: 15,
+          }}
+        >
+          <Tap
+            onPress={() => onAnswer(true)}
+            hitSlop={6}
+            accessibilityLabel={t("logging.mealResult.cooking.yesLabel")}
+            style={chip}
+          >
+            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+              {t("logging.mealResult.cooking.yes")}
+            </Text>
+          </Tap>
+          <Tap
+            onPress={() => onAnswer(false)}
+            hitSlop={6}
+            accessibilityLabel={t("logging.mealResult.cooking.noLabel")}
+            style={chip}
+          >
+            <Text
+              style={[theme.text.meta, { color: theme.color.inkOnSurface }]}
+            >
+              {t("logging.mealResult.cooking.no")}
+            </Text>
+          </Tap>
+        </View>
+      )}
+    </View>
+  );
+};
+
+/**
  * A meal as one sheet, the same after an analysis and in the journal: the
  * headline, then the plate with the lines still to check on top, each with
  * its one-tap answer, so checking the plate is reading it top down.
  */
-export function MealResult({
+export const MealResult = ({
   meal,
   thumbnail,
   onSwap,
@@ -61,7 +168,7 @@ export function MealResult({
   /** The one way to lighten the plate worth showing; it arrives after the plate, when at all. */
   tip?: MealTip;
   onTip?: (tip: MealTip) => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -245,111 +352,4 @@ export function MealResult({
       </Animated.View>
     </View>
   );
-}
-
-/**
- * The one thing a photo cannot tell: how it was cooked. The estimate counted
- * some fat it never saw; the first answer keeps it, the second takes it out.
- */
-function CookingLine({
-  assumed,
-  divider,
-  onAnswer,
-}: {
-  assumed: MealItem[];
-  divider: boolean;
-  onAnswer?: (fat: boolean) => void;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-
-  const grams = Math.round(
-    assumed.reduce((total, item) => total + (item.grams ?? item.quantity), 0)
-  );
-
-  const kcal = assumed.reduce((total, item) => total + item.kcal, 0);
-
-  const chip = {
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.pill,
-    justifyContent: "center" as const,
-    minHeight: 32,
-    paddingHorizontal: 12,
-  };
-
-  return (
-    <View
-      style={{
-        borderTopColor: theme.color.line,
-        borderTopWidth: divider ? StyleSheet.hairlineWidth : 0,
-        gap: 10,
-        paddingRight: theme.space.lg,
-        paddingVertical: 11,
-      }}
-    >
-      <View
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: theme.space.sm,
-          minHeight: 26,
-        }}
-      >
-        <View
-          style={{
-            backgroundColor: theme.color.accent,
-            borderRadius: 999,
-            height: 7,
-            width: 7,
-          }}
-        />
-        <View style={{ flex: 1, gap: 1, minWidth: 0 }}>
-          <Text style={[theme.text.body, { color: theme.color.ink }]}>
-            {t("logging.mealResult.cooking.title")}
-          </Text>
-          <Text
-            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-          >
-            {t("logging.mealResult.cooking.grams", { grams })}
-          </Text>
-        </View>
-        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-          {formatCalories(kcal)}
-        </Text>
-      </View>
-      {onAnswer !== undefined && (
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap: 6,
-            marginLeft: 15,
-          }}
-        >
-          <Tap
-            onPress={() => onAnswer(true)}
-            hitSlop={6}
-            accessibilityLabel={t("logging.mealResult.cooking.yesLabel")}
-            style={chip}
-          >
-            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
-              {t("logging.mealResult.cooking.yes")}
-            </Text>
-          </Tap>
-          <Tap
-            onPress={() => onAnswer(false)}
-            hitSlop={6}
-            accessibilityLabel={t("logging.mealResult.cooking.noLabel")}
-            style={chip}
-          >
-            <Text
-              style={[theme.text.meta, { color: theme.color.inkOnSurface }]}
-            >
-              {t("logging.mealResult.cooking.no")}
-            </Text>
-          </Tap>
-        </View>
-      )}
-    </View>
-  );
-}
+};

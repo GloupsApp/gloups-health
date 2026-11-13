@@ -41,6 +41,30 @@ export default defineConfig({
         ...next,
         files: ["packages/gloups-web/**"],
       },
+      // Native modules that exist only in a device build load lazily, so tests
+      // and the other platform never touch them.
+      {
+        files: [
+          "packages/gloups-mobile/src/billing/purchases.ts",
+          "packages/gloups-mobile/src/health/bridge.ts",
+        ],
+        rules: { "node/global-require": "off", "unicorn/prefer-module": "off" },
+      },
+      // XMLHttpRequest and setTimeout only take callbacks, and Hermes is not known
+      // to ship Promise.withResolvers.
+      {
+        files: [
+          "packages/gloups-mobile/src/api/sse.ts",
+          "packages/gloups-mobile/src/lib/pause.ts",
+        ],
+        rules: { "promise/avoid-new": "off" },
+      },
+      // Reanimated loads its native initializer by a relative path, which the
+      // Jest module mapper cannot replace with a test build.
+      {
+        files: ["packages/gloups-mobile/jest.setup.js"],
+        rules: { "anti-slop/no-module-mocking": "off" },
+      },
     ],
     settings: base.settings,
   },

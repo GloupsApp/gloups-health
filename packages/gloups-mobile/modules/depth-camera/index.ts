@@ -13,7 +13,7 @@ export interface DepthShot {
 }
 
 export interface DepthCameraRef {
-  takePicture(): Promise<DepthShot>;
+  takePicture: () => Promise<DepthShot>;
 }
 
 export interface DepthCameraProps extends ViewProps {

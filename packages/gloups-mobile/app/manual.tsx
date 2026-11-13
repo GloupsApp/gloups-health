@@ -22,104 +22,119 @@ import { announceLogged } from "@/lib/logged";
 import { sendOrQueue } from "@/store/analysis";
 import { useTheme } from "@/theme/use-theme";
 
-const LineRow = memo(
-  ({
-    line,
-    at,
-    onRemove,
-  }: {
-    line: FavoriteLine;
-    at: number;
-    onRemove: (line: FavoriteLine, at: number) => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const language = useLanguageStore((state) => state.language);
-    const rowActions = useMemo(
-      () => [{ name: "delete", label: t("logging.mealItemRow.remove") }],
-      [t]
-    );
+const LineRowView = ({
+  line,
+  at,
+  onRemove,
+}: {
+  line: FavoriteLine;
+  at: number;
+  onRemove: (line: FavoriteLine, at: number) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const language = useLanguageStore((state) => state.language);
 
-    return (
-      <ReanimatedSwipeable
-        friction={2}
-        rightThreshold={40}
-        overshootRight={false}
-        renderRightActions={(_progress, _translation, swipeable) => (
-          <Tap
-            onPress={() => {
-              swipeable.close();
-              onRemove(line, at);
-            }}
-            accessibilityLabel={t("logging.manual.removeLabel", {
-              name: line.name,
-            })}
-            style={{
-              minWidth: 88,
-              paddingHorizontal: theme.space.md,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: theme.color.danger,
-            }}
-          >
-            <Icon name="trash" size={18} color="#FFFFFF" />
-          </Tap>
-        )}
-      >
-        {/* The swipe is for the finger; VoiceOver gets the same removal as a row action. */}
-        <View
-          accessible
-          accessibilityLabel={`${line.name}, ${formatQuantity(line.quantity, line.unit, language)}, ${formatCalories(line.kcal)}`}
-          accessibilityActions={rowActions}
-          onAccessibilityAction={() => onRemove(line, at)}
+  const rowActions = useMemo(
+    () => [{ label: t("logging.mealItemRow.remove"), name: "delete" }],
+    [t]
+  );
+
+  return (
+    <ReanimatedSwipeable
+      friction={2}
+      rightThreshold={40}
+      overshootRight={false}
+      renderRightActions={(_progress, _translation, swipeable) => (
+        <Tap
+          onPress={() => {
+            swipeable.close();
+            onRemove(line, at);
+          }}
+          accessibilityLabel={t("logging.manual.removeLabel", {
+            name: line.name,
+          })}
           style={{
-            paddingLeft: theme.space.lg,
-            backgroundColor: theme.color.card,
+            alignItems: "center",
+            backgroundColor: theme.color.danger,
+            justifyContent: "center",
+            minWidth: 88,
+            paddingHorizontal: theme.space.md,
           }}
         >
-          <View
-            style={{
-              minHeight: 48,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: theme.space.md,
-              paddingRight: theme.space.lg,
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderBottomColor: theme.color.line,
-            }}
+          <Icon name="trash" size={18} color="#FFFFFF" />
+        </Tap>
+      )}
+    >
+      {/* The swipe is for the finger; VoiceOver gets the same removal as a row action. */}
+      <View
+        accessible
+        accessibilityLabel={`${line.name}, ${formatQuantity(line.quantity, line.unit, language)}, ${formatCalories(line.kcal)}`}
+        accessibilityActions={rowActions}
+        onAccessibilityAction={() => onRemove(line, at)}
+        style={{
+          backgroundColor: theme.color.card,
+          paddingLeft: theme.space.lg,
+        }}
+      >
+        <View
+          style={{
+            alignItems: "center",
+            borderBottomColor: theme.color.line,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            flexDirection: "row",
+            gap: theme.space.md,
+            minHeight: 48,
+            paddingRight: theme.space.lg,
+          }}
+        >
+          <Text
+            numberOfLines={2}
+            style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}
           >
-            <Text
-              numberOfLines={2}
-              style={[theme.text.body, { flex: 1, color: theme.color.ink }]}
-            >
-              {line.name}
-            </Text>
-            <Text
-              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-            >
-              {formatQuantity(line.quantity, line.unit, language)}
-            </Text>
-            <Text
-              style={[
-                theme.text.bodyStrong,
-                { minWidth: 64, textAlign: "right", color: theme.color.ink },
-              ]}
-            >
-              {formatCalories(line.kcal)}
-            </Text>
-          </View>
+            {line.name}
+          </Text>
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {formatQuantity(line.quantity, line.unit, language)}
+          </Text>
+          <Text
+            style={[
+              theme.text.bodyStrong,
+              { color: theme.color.ink, minWidth: 64, textAlign: "right" },
+            ]}
+          >
+            {formatCalories(line.kcal)}
+          </Text>
         </View>
-      </ReanimatedSwipeable>
-    );
+      </View>
+    </ReanimatedSwipeable>
+  );
+};
+
+const LineRow = memo(LineRowView);
+
+/** What the lines add up to, in calories and grams of each macro. */
+const sumLines = (lines: FavoriteLine[]) => {
+  const sum = { carb: 0, fat: 0, kcal: 0, protein: 0 };
+
+  for (const line of lines) {
+    sum.carb += line.carbG;
+    sum.fat += line.fatG;
+    sum.kcal += line.kcal;
+    sum.protein += line.proteinG;
   }
-);
+
+  return sum;
+};
 
 /**
  * A meal logged without the model: picked from what this person already eats,
  * or typed in. This is what the day's last analysis leaves behind, and the
  * only way in when there is no network worth waiting for.
  */
-export default function ManualScreen() {
+const ManualScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -136,19 +151,7 @@ export default function ManualScreen() {
     at: number;
   } | null>(null);
 
-  const total = useMemo(
-    () =>
-      lines.reduce(
-        (sum, line) => ({
-          carb: sum.carb + line.carbG,
-          fat: sum.fat + line.fatG,
-          kcal: sum.kcal + line.kcal,
-          protein: sum.protein + line.proteinG,
-        }),
-        { carb: 0, fat: 0, kcal: 0, protein: 0 }
-      ),
-    [lines]
-  );
+  const total = useMemo(() => sumLines(lines), [lines]);
 
   const remove = useCallback((line: FavoriteLine, at: number) => {
     setRemoved({ at, line });
@@ -394,7 +397,9 @@ export default function ManualScreen() {
           label={t("logging.manual.save")}
           disabled={lines.length === 0}
           loading={saving}
-          onPress={() => void save()}
+          onPress={() => {
+            void save();
+          }}
         />
       </View>
 
@@ -406,4 +411,6 @@ export default function ManualScreen() {
       />
     </View>
   );
-}
+};
+
+export default ManualScreen;

@@ -12,13 +12,13 @@ const product = (barcode: string, value: number | null): ScannedProduct => ({
     value === null
       ? null
       : {
-          value,
-          band: "good",
-          nutrition: 0,
           additives: 0,
-          processing: 0,
-          organic: 0,
+          band: "good",
           cappedBy: null,
+          nutrition: 0,
+          organic: 0,
+          processing: 0,
+          value,
         },
 });
 

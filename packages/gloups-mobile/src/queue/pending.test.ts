@@ -1,44 +1,65 @@
 import { enqueue, flush, forget, makeEntry } from "./pending";
 import type { PendingEntry, QueueStore, Sender } from "./pending";
 
-function memoryStore(
+const memoryStore = (
   initial: PendingEntry[] = []
-): QueueStore & { entries: PendingEntry[]; released: string[] } {
-  const state = { entries: [...initial], released: [] as string[] };
+): QueueStore & { entries: PendingEntry[]; released: string[] } => {
+  const released: string[] = [];
+  const state = { entries: [...initial], released };
 
   return {
     get entries() {
       return state.entries;
     },
-    read: async () => state.entries,
-    release: async (entry) => {
+    read: () => Promise.resolve(state.entries),
+    release: (entry) => {
       state.released.push(entry.id);
+
+      return Promise.resolve();
     },
     get released() {
       return state.released;
     },
-    write: async (entries) => {
+    write: (entries) => {
       state.entries = entries;
+
+      return Promise.resolve();
     },
   };
-}
+};
 
 const textEntry = (payload: string, attempts = 0): PendingEntry => ({
   ...makeEntry("text", payload),
   attempts,
 });
 
-function sender(overrides: Partial<Sender> = {}): Sender {
-  return {
-    sendPhoto: async () => undefined,
-    sendPost: async () => undefined,
-    sendText: async () => undefined,
-    ...overrides,
-  };
-}
+/** What the fake server answers: a meal named after the entry, or nothing. */
+type Answer = { meal: string } | null;
 
-const failing = (message: string) => async () => {
-  throw new Error(message);
+const nothing = (): Promise<Answer> => Promise.resolve(null);
+
+const sender = (overrides: Partial<Sender<Answer>> = {}): Sender<Answer> => ({
+  sendPhoto: nothing,
+  sendPost: nothing,
+  sendText: nothing,
+  ...overrides,
+});
+
+const failing = (message: string) => (): Promise<Answer> =>
+  Promise.reject(new Error(message));
+
+/** Replays the same store several times over, one replay after the other. */
+const flushRounds = async (
+  store: QueueStore,
+  message: string,
+  rounds: number
+): Promise<void> => {
+  if (rounds === 0) {
+    return;
+  }
+
+  await flush(store, sender({ sendText: failing(message) }));
+  await flushRounds(store, message, rounds - 1);
 };
 
 describe("enqueue", () => {
@@ -71,10 +92,10 @@ describe("flush", () => {
     const result = await flush(
       store,
       sender({
-        sendText: async (entry) => {
+        sendText: (entry) => {
           seen.push(entry.payload);
 
-          return { meal: entry.payload };
+          return Promise.resolve({ meal: entry.payload });
         },
       })
     );
@@ -101,12 +122,14 @@ describe("flush", () => {
     const result = await flush(
       store,
       sender({
-        sendText: async () => {
+        sendText: () => {
           calls += 1;
 
           if (calls === 2) {
-            throw new Error("network_error");
+            return Promise.reject(new Error("network_error"));
           }
+
+          return nothing();
         },
       })
     );
@@ -123,7 +146,7 @@ describe("flush", () => {
       makeEntry("text", "une pomme"),
     ]);
 
-    const sendText = jest.fn(async () => {});
+    const sendText = jest.fn(nothing);
 
     const result = await flush(
       store,
@@ -146,11 +169,14 @@ describe("flush", () => {
     const result = await flush(
       store,
       sender({
-        sendText: async (entry) => {
+        sendText: (entry) => {
           if (entry.payload === "un plat maudit") {
-            throw new Error("api_error_500");
+            return Promise.reject(new Error("api_error_500"));
           }
+
           seen.push(entry.payload);
+
+          return nothing();
         },
       })
     );
@@ -179,9 +205,7 @@ describe("flush", () => {
     async (message) => {
       const store = memoryStore([textEntry("un yaourt", 4)]);
 
-      for (let round = 0; round < 8; round += 1) {
-        await flush(store, sender({ sendText: failing(message) }));
-      }
+      await flushRounds(store, message, 8);
 
       expect(store.entries).toEqual([
         expect.objectContaining({ attempts: 4, payload: "un yaourt" }),
@@ -200,11 +224,14 @@ describe("flush", () => {
     const result = await flush(
       store,
       sender({
-        sendText: async (entry) => {
+        sendText: (entry) => {
           if (entry.payload === "un yaourt scanné") {
-            throw new Error("api_error_503");
+            return Promise.reject(new Error("api_error_503"));
           }
+
           seen.push(entry.payload);
+
+          return nothing();
         },
       })
     );
@@ -221,7 +248,7 @@ describe("flush", () => {
     );
 
     const store = memoryStore([old]);
-    const sendText = jest.fn(async () => {});
+    const sendText = jest.fn(nothing);
 
     const result = await flush(
       store,
@@ -249,11 +276,15 @@ describe("flush", () => {
     await flush(
       store,
       sender({
-        sendPhoto: async (entry) => {
+        sendPhoto: (entry) => {
           seen.push(entry.payload);
+
+          return nothing();
         },
-        sendPost: async (entry) => {
+        sendPost: (entry) => {
           seen.push(entry.path ?? "");
+
+          return nothing();
         },
       })
     );
@@ -279,6 +310,8 @@ describe("flush", () => {
       sender({
         sendText: async () => {
           await enqueue(store, late);
+
+          return null;
         },
       })
     );
@@ -300,6 +333,8 @@ describe("flush", () => {
           if (entry.id === kept.id) {
             throw new Error("network_error");
           }
+
+          return null;
         },
       })
     );

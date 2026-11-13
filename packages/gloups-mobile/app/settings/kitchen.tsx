@@ -30,124 +30,57 @@ const NOVELTY = [
   { key: "new", novelty: true },
 ] as const;
 
-const ApplianceRow = memo(
-  ({
-    appliance,
-    on,
-    first,
-    onToggle,
-  }: {
-    appliance: (typeof APPLIANCES)[number];
-    on: boolean;
-    first: boolean;
-    onToggle: (key: Appliance) => void;
-  }) => {
-    const theme = useTheme();
-
-    return (
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          paddingLeft: theme.space.lg,
-        }}
-      >
-        <View
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: 8,
-            backgroundColor: theme.color.surface,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Svg
-            width={19}
-            height={19}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke={theme.color.inkOnSurface}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <Path d={appliance.path} />
-          </Svg>
-        </View>
-        <Line first={first}>
-          <View style={{ flex: 1 }}>
-            <Text style={[theme.text.body, { color: theme.color.ink }]}>
-              {appliance.label}
-            </Text>
-            {appliance.detail !== "" && (
-              <Text
-                style={[
-                  theme.text.caption,
-                  { color: theme.color.inkSecondary },
-                ]}
-              >
-                {appliance.detail}
-              </Text>
-            )}
-          </View>
-          <Switch
-            value={on}
-            onValueChange={() => onToggle(appliance.key)}
-            accessibilityLabel={appliance.label}
-            trackColor={{
-              true: theme.color.primaryFill,
-              false: theme.color.line,
-            }}
-          />
-        </Line>
-      </View>
-    );
-  }
-);
-
 /** Keeps its own letters and saves once the field is left, not on every key. */
-const Dislikes = memo(
-  ({ saved, onSave }: { saved: string; onSave: (text: string) => void }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const [text, setText] = useState(saved);
+const DislikesComponent = ({
+  saved,
+  onSave,
+}: {
+  saved: string;
+  onSave: (text: string) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const [text, setText] = useState(saved);
 
-    const [seen, setSeen] = useState(saved);
-    if (saved !== seen) {
-      setSeen(saved);
-      setText(saved);
-    }
+  const [seen, setSeen] = useState(saved);
 
-    return (
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        onEndEditing={() => {
-          if (text.trim() !== saved) onSave(text.trim());
-        }}
-        maxLength={200}
-        accessibilityLabel={t("account.kitchen.dislikes")}
-        placeholder={t("account.kitchen.dislikesPlaceholder")}
-        placeholderTextColor={theme.color.inkTertiary}
-        style={[
-          theme.text.body,
-          {
-            minHeight: 48,
-            paddingHorizontal: theme.space.lg,
-            paddingVertical: theme.space.sm,
-            borderRadius: theme.radius.card,
-            backgroundColor: theme.color.card,
-            color: theme.color.ink,
-          },
-        ]}
-      />
-    );
+  if (saved !== seen) {
+    setSeen(saved);
+    setText(saved);
   }
-);
+
+  return (
+    <TextInput
+      value={text}
+      onChangeText={setText}
+      onEndEditing={() => {
+        if (text.trim() !== saved) {
+          onSave(text.trim());
+        }
+      }}
+      maxLength={200}
+      accessibilityLabel={t("account.kitchen.dislikes")}
+      placeholder={t("account.kitchen.dislikesPlaceholder")}
+      placeholderTextColor={theme.color.inkTertiary}
+      style={[
+        theme.text.body,
+        {
+          backgroundColor: theme.color.card,
+          borderRadius: theme.radius.card,
+          color: theme.color.ink,
+          minHeight: 48,
+          paddingHorizontal: theme.space.lg,
+          paddingVertical: theme.space.sm,
+        },
+      ]}
+    />
+  );
+};
+
+const Dislikes = memo(DislikesComponent);
 
 /** The content of a grouped row past its leading inset, where the hairline above starts. */
-function Line({ first, children }: { first: boolean; children: ReactNode }) {
+const Line = ({ first, children }: { first: boolean; children: ReactNode }) => {
   const theme = useTheme();
 
   return (
@@ -168,10 +101,83 @@ function Line({ first, children }: { first: boolean; children: ReactNode }) {
       {children}
     </View>
   );
-}
+};
+
+const ApplianceRowComponent = ({
+  appliance,
+  on,
+  first,
+  onToggle,
+}: {
+  appliance: (typeof APPLIANCES)[number];
+  on: boolean;
+  first: boolean;
+  onToggle: (key: Appliance) => void;
+}) => {
+  const theme = useTheme();
+
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        paddingLeft: theme.space.lg,
+      }}
+    >
+      <View
+        style={{
+          alignItems: "center",
+          backgroundColor: theme.color.surface,
+          borderRadius: 8,
+          height: 30,
+          justifyContent: "center",
+          width: 30,
+        }}
+      >
+        <Svg
+          width={19}
+          height={19}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={theme.color.inkOnSurface}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <Path d={appliance.path} />
+        </Svg>
+      </View>
+      <Line first={first}>
+        <View style={{ flex: 1 }}>
+          <Text style={[theme.text.body, { color: theme.color.ink }]}>
+            {appliance.label}
+          </Text>
+          {appliance.detail !== "" && (
+            <Text
+              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+            >
+              {appliance.detail}
+            </Text>
+          )}
+        </View>
+        <Switch
+          value={on}
+          onValueChange={() => onToggle(appliance.key)}
+          accessibilityLabel={appliance.label}
+          trackColor={{
+            false: theme.color.line,
+            true: theme.color.primaryFill,
+          }}
+        />
+      </Line>
+    </View>
+  );
+};
+
+const ApplianceRow = memo(ApplianceRowComponent);
 
 /** An iOS settings section: the header, the content, and what it means underneath. */
-function Section({
+const Section = ({
   title,
   footer,
   children,
@@ -179,7 +185,7 @@ function Section({
   title: string;
   footer?: string;
   children: ReactNode;
-}) {
+}) => {
   const theme = useTheme();
 
   return (
@@ -201,13 +207,13 @@ function Section({
       )}
     </View>
   );
-}
+};
 
 /**
  * Everything a recipe has to respect, in one place: who eats, what they do not
  * eat, and what the kitchen cooks with. Each choice saves as it is made.
  */
-export default function KitchenScreen() {
+const KitchenScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -240,7 +246,9 @@ export default function KitchenScreen() {
   };
 
   const saveDislikes = useCallback(
-    (dislikes: string) => void saveKitchen({ dislikes }),
+    (dislikes: string) => {
+      void saveKitchen({ dislikes });
+    },
     [saveKitchen]
   );
 
@@ -362,9 +370,9 @@ export default function KitchenScreen() {
                     kitchen.household + delta < 1 ||
                     kitchen.household + delta > 8
                   }
-                  onPress={() =>
-                    void saveKitchen({ household: kitchen.household + delta })
-                  }
+                  onPress={() => {
+                    void saveKitchen({ household: kitchen.household + delta });
+                  }}
                   accessibilityLabel={
                     delta < 0
                       ? t("account.kitchen.fewer")
@@ -403,7 +411,9 @@ export default function KitchenScreen() {
                 level.detail,
                 kitchen.cookingLevel === level.key,
                 index === 0,
-                () => void saveKitchen({ cookingLevel: level.key })
+                () => {
+                  void saveKitchen({ cookingLevel: level.key });
+                }
               )
             )}
           </View>
@@ -418,7 +428,9 @@ export default function KitchenScreen() {
                 t(`account.kitchen.novelty.${option.key}.detail`),
                 kitchen.novelty === option.novelty,
                 index === 0,
-                () => void saveKitchen({ novelty: option.novelty })
+                () => {
+                  void saveKitchen({ novelty: option.novelty });
+                }
               )
             )}
           </View>
@@ -438,7 +450,9 @@ export default function KitchenScreen() {
                 key={diet.key}
                 label={diet.label}
                 on={kitchen.diet === diet.key}
-                onPress={() => void saveKitchen({ diet: diet.key })}
+                onPress={() => {
+                  void saveKitchen({ diet: diet.key });
+                }}
               />
             ))}
           </View>
@@ -489,11 +503,11 @@ export default function KitchenScreen() {
                   multiple
                   label={entry}
                   on
-                  onPress={() =>
+                  onPress={() => {
                     void saveKitchen({
                       pantry: kitchen.pantry.filter((one) => one !== entry),
-                    })
-                  }
+                    });
+                  }}
                 />
               ))}
             </View>
@@ -519,4 +533,6 @@ export default function KitchenScreen() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
+};
+
+export default KitchenScreen;

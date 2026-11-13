@@ -11,9 +11,9 @@ export interface Alternative {
 }
 
 /** Never throws: a fiche without suggestions is still a fiche. */
-export async function fetchAlternatives(
+export const fetchAlternatives = async (
   barcode: string
-): Promise<Alternative[]> {
+): Promise<Alternative[]> => {
   try {
     return await apiFetch<Alternative[]>(
       `/catalog/barcode/${barcode}/alternatives`
@@ -21,4 +21,4 @@ export async function fetchAlternatives(
   } catch {
     return [];
   }
-}
+};

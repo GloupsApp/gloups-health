@@ -4,13 +4,13 @@ import { Text } from "react-native";
 
 import { Tap } from "./tap";
 
-jest.mock("expo-haptics", () => ({
-  ImpactFeedbackStyle: { Light: "light" },
-  impactAsync: jest.fn(() => Promise.resolve()),
-}));
-
 describe("Tap", () => {
-  beforeEach(() => jest.clearAllMocks());
+  const impact = jest.spyOn(Haptics, "impactAsync");
+
+  beforeEach(() => {
+    impact.mockReset();
+    impact.mockResolvedValue();
+  });
 
   it("presses through to its handler, without a buzz by default", async () => {
     const onPress = jest.fn();
@@ -21,7 +21,7 @@ describe("Tap", () => {
     );
     await fireEvent.press(screen.getByLabelText("Ajouter"));
     expect(onPress).toHaveBeenCalledTimes(1);
-    expect(Haptics.impactAsync).not.toHaveBeenCalled();
+    expect(impact).not.toHaveBeenCalled();
   });
 
   it("buzzes when the action goes, if asked to", async () => {
@@ -31,7 +31,7 @@ describe("Tap", () => {
       </Tap>
     );
     await fireEvent.press(screen.getByLabelText("Ajouter"));
-    expect(Haptics.impactAsync).toHaveBeenCalledWith("light");
+    expect(impact).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
   });
 
   it("does nothing while disabled", async () => {

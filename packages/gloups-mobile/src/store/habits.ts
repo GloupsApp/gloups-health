@@ -46,7 +46,23 @@ interface HabitsStore {
 }
 
 const key = (title: string) =>
-  title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "");
+  title.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "");
+
+/** A food reads as its portion, a meal as how many foods it holds. */
+const detailOf = (favorite: Favorite): string => {
+  if (favorite.kind === "food") {
+    return formatPortion(
+      favorite.items[0]?.quantity ?? 1,
+      favorite.items[0]?.unit ?? "portion",
+      favorite.items[0]?.grams ?? null,
+      currentLanguage()
+    );
+  }
+
+  return favorite.items.length === 1
+    ? t("home.habits.foodsOne", { n: favorite.items.length })
+    : t("home.habits.foodsMany", { n: favorite.items.length });
+};
 
 export const useHabitsStore = create<HabitsStore>((set, get) => {
   let pinned: Favorite[] = [];
@@ -66,32 +82,26 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
         pinned = parse(list(favoriteSchema), favorites);
 
         const habits: Habit[] = pinned.map((favorite) => ({
-          id: favorite.id,
+          detail: detailOf(favorite),
           favorite: true,
+          id: favorite.id,
           title: favorite.title,
           totalKcal: favorite.totalKcal,
-          detail:
-            favorite.kind === "food"
-              ? formatPortion(
-                  favorite.items[0]?.quantity ?? 1,
-                  favorite.items[0]?.unit ?? "portion",
-                  favorite.items[0]?.grams ?? null,
-                  currentLanguage()
-                )
-              : favorite.items.length === 1
-                ? t("home.habits.foodsOne", { n: favorite.items.length })
-                : t("home.habits.foodsMany", { n: favorite.items.length }),
         }));
 
         const seen = new Set(habits.map((habit) => key(habit.title)));
+
         for (const meal of frequent) {
-          if (seen.has(key(meal.title))) continue;
+          if (seen.has(key(meal.title))) {
+            continue;
+          }
+
           habits.push({
-            id: meal.id,
+            detail: t("home.habits.times", { count: meal.times }),
             favorite: false,
+            id: meal.id,
             title: meal.title,
             totalKcal: meal.totalKcal,
-            detail: t("home.habits.times", { count: meal.times }),
           });
         }
 
@@ -103,29 +113,37 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
     log: async (id) => {
       const habit = get().habits.find((candidate) => candidate.id === id);
       const favorite = pinned.find((candidate) => candidate.id === id);
-      if (habit === undefined || (habit.favorite && favorite === undefined))
+
+      if (habit === undefined || (habit.favorite && favorite === undefined)) {
         return { status: "error" };
+      }
 
       set({ logging: id });
       const now = new Date();
+
       try {
         // The moment is read now: a repeat replayed later must not land in the dinner.
-        if (!habit.favorite) {
+        // A starred habit always has its favourite here: the check above returned otherwise.
+        if (!habit.favorite || favorite === undefined) {
           return await sendOrQueue(`/meals/${id}/repeat`, {
             mealType: mealTypeForHour(now.getHours()),
           });
         }
 
         const result = await sendOrQueue("/meals", {
-          title: favorite!.title,
-          items: favorite!.items,
           eatenAt: now.toISOString(),
+          items: favorite.items,
+          title: favorite.title,
         });
+
         if (result.status === "logged") {
           void apiFetch<unknown>(`/favorites/${id}/used`, {
             method: "POST",
-          }).catch(() => undefined);
+          }).catch(() => {
+            // The meal is logged either way; a use left uncounted is no failure.
+          });
         }
+
         return result;
       } finally {
         set({ logging: null });

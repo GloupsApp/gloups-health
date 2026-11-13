@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Image, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
+import { authedImageSource } from "@/api/client";
 import { DishArt } from "@/components/dish-art";
 import { useTheme } from "@/theme/use-theme";
 
@@ -18,8 +19,6 @@ const GLYPH: Record<MealType, string> = {
   snack: "M12 4.5 14 9l5 .6-3.7 3.4 1 4.9L12 15.5 7.7 17.9l1-4.9L5 9.6 10 9z",
 };
 
-import { authedImageSource } from "@/api/client";
-
 interface Source {
   uri: string;
   headers: Record<string, string>;
@@ -30,7 +29,7 @@ interface Source {
  * authentication as the meal itself. Falls back to a plate outline: an empty
  * square reads as a bug.
  */
-export function MealPhoto({
+export const MealPhoto = ({
   mealId,
   hasPhoto,
   photoId,
@@ -52,7 +51,7 @@ export function MealPhoto({
   photoId?: string;
   size: number;
   radius: number;
-}) {
+}) => {
   const theme = useTheme();
   const [source, setSource] = useState<Source | null>(null);
   const [failed, setFailed] = useState(false);
@@ -61,6 +60,7 @@ export function MealPhoto({
     if (!hasPhoto) {
       return;
     }
+
     let alive = true;
     // The API keeps two resized copies; three device pixels per point cover the drawn size.
     const width = size * 3 <= 160 ? 160 : 480;
@@ -70,11 +70,15 @@ export function MealPhoto({
         ? `/meals/${mealId}/photo?w=${width}`
         : `/meals/${mealId}/photos/${photoId}?w=${width}`;
 
-    void authedImageSource(path).then((next) => {
+    const load = async () => {
+      const next = await authedImageSource(path);
+
       if (alive) {
         setSource(next);
       }
-    });
+    };
+
+    void load();
 
     return () => {
       alive = false;
@@ -130,4 +134,4 @@ export function MealPhoto({
       </Svg>
     </View>
   );
-}
+};

@@ -25,10 +25,9 @@ export const figure: WithSpringConfig = {
 /** Between two things that arrive together. */
 export const STAGGER_MS = 40;
 
-export function arrive(delay = 0) {
-  return FadeInDown.delay(delay)
+export const arrive = (delay = 0) =>
+  FadeInDown.delay(delay)
     .springify()
     .duration(520)
     .dampingRatio(0.8)
     .reduceMotion(ReduceMotion.System);
-}

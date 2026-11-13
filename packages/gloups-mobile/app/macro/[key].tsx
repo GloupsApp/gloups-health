@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -14,7 +15,27 @@ import { MACROS } from "@/lib/macros";
 import { useDayStore } from "@/store/day";
 import { useTheme } from "@/theme/use-theme";
 
-export default function MacroScreen() {
+/** What is left of the macro today, in grams and, where it has calories, in kcal. */
+const remainingLine = (
+  remaining: number,
+  kcalPerG: number | null,
+  t: TFunction
+): string => {
+  if (remaining > 0) {
+    return kcalPerG === null
+      ? t("details.macro.left", { grams: remaining })
+      : t("details.macro.leftKcal", {
+          grams: remaining,
+          kcal: formatKcal(remaining * kcalPerG),
+        });
+  }
+
+  return remaining === 0
+    ? t("details.macro.reached")
+    : t("details.macro.reachedOver", { grams: -remaining });
+};
+
+const MacroScreen = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -65,7 +86,7 @@ export default function MacroScreen() {
 
   const contributors = summary.meals
     .filter((meal) => meal.status === "analyzed" && meal[`${macro.key}G`] > 0)
-    .sort((a, b) => b[`${macro.key}G`] - a[`${macro.key}G`]);
+    .toSorted((a, b) => b[`${macro.key}G`] - a[`${macro.key}G`]);
 
   const rowSeparator = {
     borderTopColor: theme.color.line,
@@ -145,16 +166,7 @@ export default function MacroScreen() {
             },
           ]}
         >
-          {remaining > 0
-            ? macro.kcalPerG === null
-              ? t("details.macro.left", { grams: remaining })
-              : t("details.macro.leftKcal", {
-                  grams: remaining,
-                  kcal: formatKcal(remaining * macro.kcalPerG),
-                })
-            : remaining === 0
-              ? t("details.macro.reached")
-              : t("details.macro.reachedOver", { grams: -remaining })}
+          {remainingLine(remaining, macro.kcalPerG, t)}
         </Text>
 
         <View
@@ -309,4 +321,6 @@ export default function MacroScreen() {
       </ScrollView>
     </View>
   );
-}
+};
+
+export default MacroScreen;

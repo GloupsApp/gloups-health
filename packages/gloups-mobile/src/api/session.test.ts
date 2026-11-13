@@ -1,28 +1,34 @@
-import * as SecureStore from "expo-secure-store";
+import { sessionStore } from "./session";
+import type { Keychain, SessionStore } from "./session";
 
-/** Each test reads the keychain afresh, as a cold start does. */
-function freshSession(): typeof import("./session") {
-  let module: typeof import("./session") | undefined;
-  jest.isolateModules(() => {
-    module = require("./session") as typeof import("./session");
-  });
+/** A keychain that outlives every launch of the test, as the real one does. */
+const memoryKeychain = (): Keychain & { entries: Map<string, string> } => {
+  const entries = new Map<string, string>();
 
-  if (module === undefined) {
-    throw new Error("session module did not load");
-  }
-  return module;
-}
+  return {
+    deleteItemAsync: (key) => {
+      entries.delete(key);
+
+      return Promise.resolve();
+    },
+    entries,
+    getItemAsync: (key) => Promise.resolve(entries.get(key) ?? null),
+    setItemAsync: (key, value) => {
+      entries.set(key, value);
+
+      return Promise.resolve();
+    },
+  };
+};
 
 describe("the session kept on the phone", () => {
-  beforeEach(async () => {
-    for (const key of [
-      "gloups.session",
-      "gloups.installationId",
-      "gloups.accessToken",
-      "gloups.refreshToken",
-    ]) {
-      await SecureStore.deleteItemAsync(key);
-    }
+  let keychain = memoryKeychain();
+
+  /** Each test reads the keychain afresh, as a cold start does. */
+  const freshSession = (): SessionStore => sessionStore(keychain);
+
+  beforeEach(() => {
+    keychain = memoryKeychain();
   });
 
   it("finds no session on a phone that never signed in", async () => {
@@ -44,7 +50,7 @@ describe("the session kept on the phone", () => {
   });
 
   it("forgets the session, and whatever the anonymous sign-in left behind", async () => {
-    await SecureStore.setItemAsync("gloups.refreshToken", "old-refresh");
+    await keychain.setItemAsync("gloups.refreshToken", "old-refresh");
     const session = freshSession();
     await session.writeSession({
       email: "",
@@ -56,13 +62,11 @@ describe("the session kept on the phone", () => {
 
     await expect(session.readSession()).resolves.toBeNull();
     await expect(freshSession().readSession()).resolves.toBeNull();
-    await expect(
-      SecureStore.getItemAsync("gloups.refreshToken")
-    ).resolves.toBeNull();
+    expect(keychain.entries.has("gloups.refreshToken")).toBe(false);
   });
 
   it("reads a damaged entry as no session rather than failing", async () => {
-    await SecureStore.setItemAsync("gloups.session", "{not json");
+    await keychain.setItemAsync("gloups.session", "{not json");
 
     await expect(freshSession().readSession()).resolves.toBeNull();
   });

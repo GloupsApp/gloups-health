@@ -2,11 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { Button } from "./button";
 
-jest.mock("expo-haptics", () => ({
-  ImpactFeedbackStyle: { Light: "light" },
-  impactAsync: jest.fn(),
-}));
-
 describe("Button", () => {
   it("presses through and reads as a button", async () => {
     const onPress = jest.fn();

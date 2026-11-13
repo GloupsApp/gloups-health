@@ -1,30 +1,32 @@
+import { setHealthBridge } from "@/health/bridge";
+
 import { useCoachStore } from "./coach";
+import { fakeServer } from "./testing/fake-server";
+import type { StreamCall } from "./testing/fake-server";
 
-jest.mock("@/api/client", () => ({
-  apiFetch: jest.fn(),
-  authHeaders: jest.fn(async () => ({})),
-  streamPath: (path: string) => `https://example.test${path}`,
-}));
+const { api: apiFetch, stream: mockedStream } = fakeServer();
 
-jest.mock("@/api/sse", () => ({ streamSse: jest.fn() }));
+/** The next streams send these events, then end. */
+const streams = (script: (emit: StreamCall["emit"]) => void): void => {
+  mockedStream.mockImplementation((call) => {
+    script(call.emit);
 
-jest.mock("@/health/bridge", () => ({ getHealthBridge: () => null }));
-
-import { apiFetch } from "@/api/client";
-import { streamSse } from "@/api/sse";
-
-const mockedStream = streamSse as jest.MockedFunction<typeof streamSse>;
+    return Promise.resolve();
+  });
+};
 
 /** Answers the way the server does: the pieces, then the finished turn. */
-function answers(deltas: string[], done: unknown): void {
-  mockedStream.mockImplementation(async (options) => {
+const answers = <Done>(deltas: string[], done: Done): void => {
+  streams((emit) => {
     for (const text of deltas) {
-      options.onMessage({ data: JSON.stringify({ text }), event: "delta" });
+      emit({ data: JSON.stringify({ text }), event: "delta" });
     }
 
-    options.onMessage({ data: JSON.stringify(done), event: "done" });
+    emit({ data: JSON.stringify(done), event: "done" });
   });
-}
+};
+
+beforeAll(() => setHealthBridge(null));
 
 describe("useCoachStore", () => {
   beforeEach(() => {
@@ -41,22 +43,22 @@ describe("useCoachStore", () => {
 
   it("shows the answer being written, then the answer", async () => {
     const seen: string[] = [];
-    mockedStream.mockImplementation(async (options) => {
-      options.onMessage({
+    streams((emit) => {
+      emit({
         data: JSON.stringify({ text: "Il te reste " }),
         event: "delta",
       });
       seen.push(useCoachStore.getState().writing);
-      options.onMessage({
+      emit({
         data: JSON.stringify({ text: "950 kcal." }),
         event: "delta",
       });
       seen.push(useCoachStore.getState().writing);
-      options.onMessage({
+      emit({
         data: JSON.stringify({
-          text: "Il te reste 950 kcal.",
           meals: [],
           quota: { remaining: 9 },
+          text: "Il te reste 950 kcal.",
         }),
         event: "done",
       });
@@ -74,31 +76,31 @@ describe("useCoachStore", () => {
 
   it("drops what was said on the way to a tool, and keeps every meal the turn touched", async () => {
     const seen: string[] = [];
-    mockedStream.mockImplementation(async (options) => {
-      options.onMessage({
+    streams((emit) => {
+      emit({
         data: JSON.stringify({ text: "Je regarde ça. " }),
         event: "delta",
       });
-      options.onMessage({ data: "{}", event: "reset" });
+      emit({ data: "{}", event: "reset" });
       seen.push(useCoachStore.getState().writing);
-      options.onMessage({
+      emit({
         data: JSON.stringify({ text: "C'est noté." }),
         event: "delta",
       });
       seen.push(useCoachStore.getState().writing);
-      options.onMessage({
+      emit({
         data: JSON.stringify({
-          text: "C'est noté.",
           meals: [
             {
+              action: "logged",
               id: "m1",
               title: "Café au lait",
               totalKcal: 90,
-              action: "logged",
             },
-            { id: "m2", title: "Croissant", totalKcal: 230, action: "logged" },
+            { action: "logged", id: "m2", title: "Croissant", totalKcal: 230 },
           ],
           quota: { remaining: 8 },
+          text: "C'est noté.",
         }),
         event: "done",
       });
@@ -115,7 +117,7 @@ describe("useCoachStore", () => {
   });
 
   it("takes back one meal of a turn and leaves the other", async () => {
-    (apiFetch as jest.Mock).mockResolvedValueOnce(undefined);
+    apiFetch.mockResolvedValueOnce(undefined);
     useCoachStore.setState({
       messages: [
         {
@@ -123,12 +125,12 @@ describe("useCoachStore", () => {
           createdAt: "2026-10-03T08:00:00.000Z",
           meals: [
             {
+              action: "logged",
               id: "m1",
               title: "Café au lait",
               totalKcal: 90,
-              action: "logged",
             },
-            { id: "m2", title: "Croissant", totalKcal: 230, action: "logged" },
+            { action: "logged", id: "m2", title: "Croissant", totalKcal: 230 },
           ],
           role: "assistant",
         },
@@ -136,7 +138,7 @@ describe("useCoachStore", () => {
     });
 
     expect(await useCoachStore.getState().undo("m2")).toBe(true);
-    const { meals } = useCoachStore.getState().messages[0];
+    const [{ meals }] = useCoachStore.getState().messages;
     expect(meals[0].undone).toBeUndefined();
     expect(meals[1].undone).toBe(true);
   });
@@ -169,7 +171,7 @@ describe("useCoachStore", () => {
   });
 
   it("notes the plate of an answer and shows it noted", async () => {
-    (apiFetch as jest.Mock).mockResolvedValueOnce({
+    apiFetch.mockResolvedValueOnce({
       meal: {
         action: "logged",
         id: "m9",
@@ -199,36 +201,37 @@ describe("useCoachStore", () => {
     });
 
     expect(await useCoachStore.getState().notePlate("a1")).toBe("noted");
-    expect(apiFetch).toHaveBeenCalledWith("/coach/messages/a1/plate", {
-      method: "POST",
-    });
-    const message = useCoachStore.getState().messages[0];
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/coach/messages/a1/plate",
+      expect.objectContaining({ method: "POST" })
+    );
+    const [message] = useCoachStore.getState().messages;
     expect(message.plate?.mealId).toBe("m9");
     expect(message.meals.map((meal) => meal.id)).toEqual(["m9"]);
   });
 
   it("says when the plate cannot be noted for want of analyses", async () => {
-    (apiFetch as jest.Mock).mockRejectedValueOnce(new Error("api_error_403"));
+    apiFetch.mockRejectedValueOnce(new Error("api_error_403"));
     expect(await useCoachStore.getState().notePlate("a1")).toBe("quota");
   });
 
   it("names the step the coach is on while it works, and forgets it once answered", async () => {
     const seen: (string | null)[] = [];
-    mockedStream.mockImplementation(async (options) => {
+    streams((emit) => {
       seen.push(useCoachStore.getState().step);
-      options.onMessage({
+      emit({
         data: JSON.stringify({ tool: "show_plate" }),
         event: "status",
       });
       seen.push(useCoachStore.getState().step);
-      options.onMessage({
+      emit({
         data: JSON.stringify({
-          text: "Voilà.",
-          meals: [],
           lever: null,
-          plate: null,
+          meals: [],
           messageId: "a2",
+          plate: null,
           quota: { remaining: 5 },
+          text: "Voilà.",
         }),
         event: "done",
       });
@@ -252,8 +255,8 @@ describe("useCoachStore", () => {
   });
 
   it("treats a stream that stops before the end as a failure", async () => {
-    mockedStream.mockImplementation(async (options) => {
-      options.onMessage({
+    streams((emit) => {
+      emit({
         data: JSON.stringify({ text: "Il te" }),
         event: "delta",
       });
@@ -274,14 +277,13 @@ describe("starting over", () => {
     await useCoachStore.getState().ask("et le pain ?");
     expect(useCoachStore.getState().messages).toHaveLength(2);
 
-    (apiFetch as jest.MockedFunction<typeof apiFetch>).mockResolvedValue(
-      undefined
-    );
+    apiFetch.mockResolvedValue(undefined);
     await useCoachStore.getState().clear();
 
     expect(useCoachStore.getState().messages).toHaveLength(0);
-    expect(apiFetch).toHaveBeenCalledWith("/coach/messages", {
-      method: "DELETE",
-    });
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/coach/messages",
+      expect.objectContaining({ method: "DELETE" })
+    );
   });
 });

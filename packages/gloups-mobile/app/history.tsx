@@ -34,7 +34,86 @@ import { useTheme } from "@/theme/use-theme";
 const openMeal = (id: string) =>
   router.push({ params: { id }, pathname: "/meal/[id]" });
 
-export default function HistoryScreen() {
+/** The packaging shot, or an empty tile when the product has none. */
+const ProductThumb = ({ uri }: { uri: string | null }) => {
+  const theme = useTheme();
+
+  if (uri === null) {
+    return (
+      <View
+        style={{
+          backgroundColor: theme.color.surface,
+          borderRadius: 10,
+          height: 44,
+          width: 44,
+        }}
+      />
+    );
+  }
+
+  return (
+    <Image
+      source={{ uri }}
+      resizeMode="contain"
+      style={{
+        backgroundColor: "#FFFFFF",
+        borderRadius: 10,
+        height: 44,
+        width: 44,
+      }}
+    />
+  );
+};
+
+/** Nothing logged yet, or nothing matching the search. */
+const EmptyHistory = ({ query }: { query: string }) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        gap: theme.space.xs,
+        paddingHorizontal: theme.space.xxl,
+        paddingTop: 40,
+      }}
+    >
+      <GloupMark size={56} />
+      <Text
+        style={[
+          theme.text.heading,
+          {
+            color: theme.color.ink,
+            marginTop: theme.space.sm,
+            textAlign: "center",
+          },
+        ]}
+      >
+        {query === ""
+          ? t("logging.history.emptyTitle")
+          : t("logging.history.notFoundTitle")}
+      </Text>
+      <Text
+        style={[
+          theme.text.body,
+          {
+            color: theme.color.inkSecondary,
+            fontSize: 15,
+            lineHeight: 20,
+            textAlign: "center",
+          },
+        ]}
+      >
+        {query === ""
+          ? t("logging.history.emptyBody")
+          : t("logging.history.notFoundBody", { query })}
+      </Text>
+    </View>
+  );
+};
+
+const HistoryScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -221,27 +300,7 @@ export default function HistoryScreen() {
                   paddingVertical: 10,
                 }}
               >
-                {productImage(product) === null ? (
-                  <View
-                    style={{
-                      backgroundColor: theme.color.surface,
-                      borderRadius: 10,
-                      height: 44,
-                      width: 44,
-                    }}
-                  />
-                ) : (
-                  <Image
-                    source={{ uri: productImage(product) as string }}
-                    resizeMode="contain"
-                    style={{
-                      backgroundColor: "#FFFFFF",
-                      borderRadius: 10,
-                      height: 44,
-                      width: 44,
-                    }}
-                  />
-                )}
+                <ProductThumb uri={productImage(product)} />
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text
                     numberOfLines={2}
@@ -289,6 +348,25 @@ export default function HistoryScreen() {
       </View>
     );
   }, [products, theme, t]);
+
+  const loading = status === "loading" || status === "idle";
+  const empty = groups.length === 0 && products.length === 0;
+
+  const endOfList =
+    nextBefore === null && groups.length > 2 ? (
+      <Text
+        style={[
+          theme.text.caption,
+          {
+            color: theme.color.inkSecondary,
+            marginBottom: 20,
+            textAlign: "center",
+          },
+        ]}
+      >
+        {t("logging.history.end")}
+      </Text>
+    ) : undefined;
 
   return (
     <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
@@ -344,51 +422,13 @@ export default function HistoryScreen() {
         />
       </View>
 
-      {status === "loading" || status === "idle" ? (
+      {loading && (
         <View style={{ alignItems: "center", paddingTop: 40 }}>
           <ActivityIndicator color={theme.color.accent} />
         </View>
-      ) : groups.length === 0 && products.length === 0 ? (
-        <View
-          style={{
-            alignItems: "center",
-            gap: theme.space.xs,
-            paddingHorizontal: theme.space.xxl,
-            paddingTop: 40,
-          }}
-        >
-          <GloupMark size={56} />
-          <Text
-            style={[
-              theme.text.heading,
-              {
-                color: theme.color.ink,
-                marginTop: theme.space.sm,
-                textAlign: "center",
-              },
-            ]}
-          >
-            {query === ""
-              ? t("logging.history.emptyTitle")
-              : t("logging.history.notFoundTitle")}
-          </Text>
-          <Text
-            style={[
-              theme.text.body,
-              {
-                color: theme.color.inkSecondary,
-                fontSize: 15,
-                lineHeight: 20,
-                textAlign: "center",
-              },
-            ]}
-          >
-            {query === ""
-              ? t("logging.history.emptyBody")
-              : t("logging.history.notFoundBody", { query })}
-          </Text>
-        </View>
-      ) : (
+      )}
+      {!loading && empty && <EmptyHistory query={query} />}
+      {!loading && !empty && (
         <FlatList
           data={groups}
           keyExtractor={(group) => group.date}
@@ -400,12 +440,16 @@ export default function HistoryScreen() {
             paddingHorizontal: theme.space.screen,
             paddingTop: theme.space.xs,
           }}
-          onEndReached={() => void useMealSearchStore.getState().loadMore()}
+          onEndReached={() => {
+            void useMealSearchStore.getState().loadMore();
+          }}
           onEndReachedThreshold={0.4}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => void refresh()}
+              onRefresh={() => {
+                void refresh();
+              }}
               tintColor={theme.color.accent}
             />
           }
@@ -415,20 +459,9 @@ export default function HistoryScreen() {
                 color={theme.color.accent}
                 style={{ marginBottom: 20 }}
               />
-            ) : nextBefore === null && groups.length > 2 ? (
-              <Text
-                style={[
-                  theme.text.caption,
-                  {
-                    color: theme.color.inkSecondary,
-                    marginBottom: 20,
-                    textAlign: "center",
-                  },
-                ]}
-              >
-                {t("logging.history.end")}
-              </Text>
-            ) : undefined
+            ) : (
+              endOfList
+            )
           }
         />
       )}
@@ -468,10 +501,14 @@ export default function HistoryScreen() {
           <Button
             label={t("common.retry")}
             variant="secondary"
-            onPress={() => void useMealSearchStore.getState().load(query)}
+            onPress={() => {
+              void useMealSearchStore.getState().load(query);
+            }}
           />
         </View>
       )}
     </View>
   );
-}
+};
+
+export default HistoryScreen;

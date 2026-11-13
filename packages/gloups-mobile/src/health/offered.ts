@@ -5,6 +5,4 @@ import { Platform } from "react-native";
  * without Health Connect for now, so nothing there may offer to connect one:
  * no settings entry, no onboarding card, no "read again" button.
  */
-export function healthStoreOffered(): boolean {
-  return Platform.OS === "ios";
-}
+export const healthStoreOffered = (): boolean => Platform.OS === "ios";

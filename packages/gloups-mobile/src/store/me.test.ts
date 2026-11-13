@@ -1,4 +1,9 @@
+import { DEFAULT_KITCHEN } from "@gloups/contracts";
+
 import { quotaLabel, useMeStore } from "./me";
+import { fakeServer } from "./testing/fake-server";
+
+const { api: mockedFetch } = fakeServer();
 
 describe("quotaLabel", () => {
   it("says nothing at all when the plan is unlimited", () => {
@@ -23,27 +28,19 @@ describe("quotaLabel", () => {
   });
 });
 
-jest.mock("@/api/client", () => ({ apiFetch: jest.fn() }));
-
-import { DEFAULT_KITCHEN } from "@gloups/contracts";
-
-import { apiFetch } from "@/api/client";
-
-const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
+const me = {
+  analyses: { limit: 3, remaining: 2, used: 1 },
+  coach: { limit: 5, remaining: 5, used: 0 },
+  kitchen: DEFAULT_KITCHEN,
+  profile: { weightKg: 70 },
+  tier: "free",
+};
 
 describe("useMeStore", () => {
-  const me = () => ({
-    analyses: { limit: 3, remaining: 2, used: 1 },
-    coach: { limit: 5, remaining: 5, used: 0 },
-    kitchen: DEFAULT_KITCHEN,
-    profile: { weightKg: 70 },
-    tier: "free",
-  });
-
   beforeEach(() => mockedFetch.mockReset());
 
   it("reads once for the screens asking together, and keeps the same objects for the same figures", async () => {
-    mockedFetch.mockImplementation(async () => me() as never);
+    mockedFetch.mockResolvedValue(me);
 
     await Promise.all([
       useMeStore.getState().load(),
@@ -58,26 +55,18 @@ describe("useMeStore", () => {
   });
 
   it("does not let an older failed save undo a newer choice", async () => {
-    let failFirst: (error: Error) => void = () => {};
-    const firstAnswer = new Promise((_, reject) => (failFirst = reject));
+    const firstAnswer = Promise.withResolvers<unknown>();
     mockedFetch
-      .mockImplementationOnce(() => firstAnswer as never)
-      .mockResolvedValueOnce(undefined as never);
+      .mockReturnValueOnce(firstAnswer.promise)
+      .mockResolvedValueOnce(undefined);
 
-    const first = useMeStore
-      .getState()
-      .saveKitchen({ diet: "vegetarian" } as never);
+    const first = useMeStore.getState().saveKitchen({ diet: "vegetarian" });
+    const second = useMeStore.getState().saveKitchen({ diet: "vegan" });
 
-    const second = useMeStore
-      .getState()
-      .saveKitchen({ diet: "vegan" } as never);
-
-    failFirst(new Error("network_error"));
+    firstAnswer.reject(new Error("network_error"));
     await Promise.all([first, second]);
 
-    expect((useMeStore.getState().kitchen as { diet: string }).diet).toBe(
-      "vegan"
-    );
+    expect(useMeStore.getState().kitchen.diet).toBe("vegan");
     // Sent after the first, carrying the latest choice.
     expect(JSON.parse(String(mockedFetch.mock.calls[1][1]?.body)).diet).toBe(
       "vegan"

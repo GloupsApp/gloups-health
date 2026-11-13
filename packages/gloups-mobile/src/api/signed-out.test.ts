@@ -1,24 +1,18 @@
-jest.mock("expo-constants", () => ({
-  __esModule: true,
-  default: { expoConfig: { extra: { apiUrl: "http://api" } } },
-}));
-
 import { signOutOfServer } from "./auth";
 import { apiFetch, currentUserId, signedIn, whenSignedOut } from "./client";
+import { fakeFetch, unreachable } from "./fake-fetch";
+import type { FetchCall } from "./fake-fetch";
 import { readSession, writeSession } from "./session";
 
-function answer(status: number, body = ""): void {
-  globalThis.fetch = jest.fn(
-    async () => new Response(body, { status })
-  ) as unknown as typeof fetch;
-}
+const answer = (status: number, body = ""): FetchCall[] =>
+  fakeFetch(() => Promise.resolve(new Response(body, { status })));
 
 /** Nothing signs in on its own: without a session, the phone goes back to the welcome screen. */
 describe("a phone without a session", () => {
   const told = jest.fn();
   let stop: () => void;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     told.mockClear();
     stop = whenSignedOut(told);
     signedIn();
@@ -41,13 +35,14 @@ describe("a phone without a session", () => {
     answer(401);
     await expect(apiFetch("/me")).rejects.toThrow("signed_out");
 
-    globalThis.fetch = jest.fn() as unknown as typeof fetch;
+    const calls = fakeFetch(unreachable);
+
     await expect(
       Promise.all([apiFetch("/me"), apiFetch("/days/today")])
     ).rejects.toThrow("signed_out");
     await expect(currentUserId()).rejects.toThrow("signed_out");
 
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
     expect(told).toHaveBeenCalledTimes(1);
   });
 
@@ -63,11 +58,11 @@ describe("a phone without a session", () => {
 
   it("keeps a newer session that replaced the refused one meanwhile", async () => {
     await writeSession({ email: "", token: "old", userId: "u1" });
-    globalThis.fetch = jest.fn(async () => {
+    fakeFetch(async () => {
       await writeSession({ email: "", token: "new", userId: "u2" });
 
       return new Response("", { status: 401 });
-    }) as unknown as typeof fetch;
+    });
 
     await expect(apiFetch("/me")).rejects.toThrow("signed_out");
 
@@ -76,7 +71,8 @@ describe("a phone without a session", () => {
 
   it("labels a body as JSON when the caller did not, and keeps a label it chose", async () => {
     await writeSession({ email: "", token: "signed.token", userId: "u1" });
-    answer(200, "{}");
+
+    const calls = answer(200, "{}");
 
     await apiFetch("/me/health-consent", {
       body: '{"version":1}',
@@ -89,9 +85,7 @@ describe("a phone without a session", () => {
     });
     await apiFetch("/me");
 
-    const sent = (globalThis.fetch as jest.Mock).mock.calls.map(
-      ([, init]) => (init as RequestInit).headers
-    );
+    const sent = calls.map((call) => call.init.headers);
 
     expect(sent[0]).toMatchObject({ "content-type": "application/json" });
     expect(sent[1]).toEqual({
@@ -107,16 +101,14 @@ describe("a phone without a session", () => {
 
   it("sends the session as a bearer", async () => {
     await writeSession({ email: "", token: "signed.token", userId: "u1" });
-    answer(200, '{"ok":true}');
+
+    const calls = answer(200, '{"ok":true}');
 
     await expect(apiFetch("/me")).resolves.toEqual({ ok: true });
 
-    const [, init] = (globalThis.fetch as jest.Mock).mock.calls[0] as [
-      string,
-      RequestInit,
-    ];
+    const [call] = calls;
 
-    expect(init.headers).toMatchObject({
+    expect(call.init.headers).toMatchObject({
       authorization: "Bearer signed.token",
     });
   });

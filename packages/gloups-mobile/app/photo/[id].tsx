@@ -24,7 +24,7 @@ import { useTheme } from "@/theme/use-theme";
 const photoIds = (photos: string | undefined) =>
   photos === undefined || photos.length === 0 ? [] : photos.split(",");
 
-export default function PhotoScreen() {
+const PhotoScreen = () => {
   // The ids travel with the route: the meal screen already has them, and
   // fetching the meal again here would fight with the store that holds it.
   const { id, photos, kind } = useLocalSearchParams<{
@@ -54,6 +54,7 @@ export default function PhotoScreen() {
     if (!id || kind === "product") {
       return;
     }
+
     let alive = true;
 
     const ids = photoIds(photos);
@@ -63,13 +64,17 @@ export default function PhotoScreen() {
         ? [`/meals/${id}/photo`]
         : ids.map((one) => `/meals/${id}/photos/${one}`);
 
-    void Promise.all(paths.map((path) => authedImageSource(path))).then(
-      (next) => {
-        if (alive) {
-          setFetched(next);
-        }
+    const load = async () => {
+      const next = await Promise.all(
+        paths.map((path) => authedImageSource(path))
+      );
+
+      if (alive) {
+        setFetched(next);
       }
-    );
+    };
+
+    void load();
 
     return () => {
       alive = false;
@@ -181,4 +186,6 @@ export default function PhotoScreen() {
       )}
     </Tap>
   );
-}
+};
+
+export default PhotoScreen;

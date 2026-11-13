@@ -8,7 +8,9 @@ const report = {
   outcome: "success",
 } as const;
 
-function setup(send: (body: string) => Promise<boolean> = async () => true) {
+const setup = (
+  send: (body: string) => Promise<boolean> = () => Promise.resolve(true)
+) => {
   const sent: string[] = [];
 
   const telemetry = createTelemetry({
@@ -17,12 +19,26 @@ function setup(send: (body: string) => Promise<boolean> = async () => true) {
     release: "0.1.0",
     send: (body) => {
       sent.push(body);
+
       return send(body);
     },
   });
 
   return { sent, telemetry };
-}
+};
+
+/** Flushes again and again, each once the one before has settled. */
+const flushInTurn = async (
+  telemetry: ReturnType<typeof createTelemetry>,
+  times: number
+): Promise<void> => {
+  if (times === 0) {
+    return;
+  }
+
+  await telemetry.flush();
+  await flushInTurn(telemetry, times - 1);
+};
 
 describe("screenOf", () => {
   it("names a tab by its route", () => {
@@ -81,6 +97,7 @@ describe("createTelemetry", () => {
     for (let index = 0; index < 25; index += 1) {
       telemetry.track(report);
     }
+
     await telemetry.flush();
 
     expect(JSON.parse(sent[0] ?? "{}").events).toHaveLength(20);
@@ -101,17 +118,18 @@ describe("createTelemetry", () => {
     for (let index = 0; index < 103; index += 1) {
       telemetry.track(report);
     }
+
     expect(telemetry.queued()).toBe(100);
 
     await telemetry.flush();
+    await flushInTurn(telemetry, 5);
 
-    for (let index = 0; index < 5; index += 1) {
-      await telemetry.flush();
-    }
+    const events = sent.flatMap((body) => {
+      const batch: { events: { name: string; count?: number }[] } =
+        JSON.parse(body);
 
-    const events = sent.flatMap(
-      (body) => JSON.parse(body).events as { name: string; count?: number }[]
-    );
+      return batch.events;
+    });
 
     expect(events.find((event) => event.name === "queue_dropped")?.count).toBe(
       3

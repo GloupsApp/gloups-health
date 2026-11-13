@@ -1,4 +1,38 @@
 import { SseDecoder, streamSse } from "./sse";
+import type { SseRequest } from "./sse";
+
+/** Answers with one body once sent, the way XMLHttpRequest calls its listeners. */
+class FakeRequest implements SseRequest {
+  readonly responseText: string;
+  readonly status = 200;
+  readonly sentHeaders = new Map<string, string>();
+  opened: string | null = null;
+  private readonly listeners = new Map<string, () => void>();
+
+  constructor(responseText: string) {
+    this.responseText = responseText;
+  }
+
+  open(method: "POST", url: string) {
+    this.opened = `${method} ${url}`;
+  }
+
+  setRequestHeader(name: string, value: string) {
+    this.sentHeaders.set(name, value);
+  }
+
+  addEventListener(type: string, listener: () => void) {
+    this.listeners.set(type, listener);
+  }
+
+  abort() {
+    this.listeners.get("abort")?.();
+  }
+
+  send() {
+    setTimeout(() => this.listeners.get("load")?.(), 0);
+  }
+}
 
 describe("SseDecoder", () => {
   it("reads a complete message", () => {
@@ -50,36 +84,18 @@ describe("SseDecoder", () => {
 });
 
 describe("streamSse", () => {
-  const original = globalThis.XMLHttpRequest;
-  afterEach(() => {
-    globalThis.XMLHttpRequest = original;
-  });
-
   it("fails, rather than hanging, when a handler throws on what arrived", async () => {
-    class FakeRequest {
-      responseText = "event: done\ndata: {not json\n\n";
-      status = 200;
-      onload: (() => void) | null = null;
-      onabort: (() => void) | null = null;
-      open() {}
-      setRequestHeader() {}
-      abort() {
-        this.onabort?.();
-      }
-      send() {
-        setTimeout(() => this.onload?.(), 0);
-      }
-    }
-
-    globalThis.XMLHttpRequest = FakeRequest as unknown as typeof XMLHttpRequest;
+    const request = new FakeRequest("event: done\ndata: {not json\n\n");
 
     await expect(
       streamSse({
         body: {},
         headers: {},
         onMessage: (message) => JSON.parse(message.data),
+        request,
         url: "http://api/stream",
       })
     ).rejects.toThrow(SyntaxError);
+    expect(request.opened).toBe("POST http://api/stream");
   });
 });

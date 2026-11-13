@@ -29,33 +29,51 @@ export const useProductSearchStore = create<ProductSearchState>((set) => {
       set({ products: [], status: "idle" });
     },
     search: async (query) => {
-      const mine = ++latest;
+      latest += 1;
+      const mine = latest;
       set({ status: "loading" });
 
       // The catalogue on the phone answers first and offline; the server is
       // asked as well when the phone found only a few, which is where a
       // product missing from the download hides.
       const local = await searchOffline(query);
-      if (mine !== latest) return;
-      if (local.length >= ENOUGH) {
-        set({ products: local, status: "ready" });
+
+      if (mine !== latest) {
         return;
       }
-      if (local.length > 0) set({ products: local, status: "ready" });
+
+      if (local.length >= ENOUGH) {
+        set({ products: local, status: "ready" });
+
+        return;
+      }
+
+      if (local.length > 0) {
+        set({ products: local, status: "ready" });
+      }
 
       try {
         const body = await apiFetch<{ products: Product[] }>(
           `/catalog/search?q=${encodeURIComponent(query)}`
         );
-        if (mine !== latest) return;
+
+        if (mine !== latest) {
+          return;
+        }
+
         const known = new Set(local.map((product) => product.barcode));
+
         const products = [
           ...local,
           ...body.products.filter((product) => !known.has(product.barcode)),
         ];
+
         set({ products, status: products.length === 0 ? "empty" : "ready" });
       } catch {
-        if (mine !== latest) return;
+        if (mine !== latest) {
+          return;
+        }
+
         set(
           local.length > 0
             ? { products: local, status: "ready" }

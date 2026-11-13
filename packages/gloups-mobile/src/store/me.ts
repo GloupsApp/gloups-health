@@ -4,6 +4,7 @@ import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
 import { t } from "@/i18n";
+import { pause } from "@/lib/pause";
 
 export interface Quota {
   used: number;
@@ -57,7 +58,7 @@ export type ProfileDraft = Omit<
 >;
 
 /** The part of a profile the person edits; the server works out the rest. */
-export function toProfileDraft({
+export const toProfileDraft = ({
   baseBudgetKcal: _budget,
   proteinTargetG: _protein,
   carbTargetG: _carb,
@@ -69,9 +70,7 @@ export function toProfileDraft({
   adjustKcal: _adjust,
   timeZone: _timeZone,
   ...draft
-}: Profile): ProfileDraft {
-  return draft;
-}
+}: Profile): ProfileDraft => draft;
 
 interface MeStore {
   status: "idle" | "loading" | "ready" | "error";
@@ -113,9 +112,28 @@ const PAID_POLLS = 8;
 const PAID_POLL_MS = 1500;
 
 /** The same figures keep the same objects, so nothing drawn from them redraws. */
-function sameOr<T>(previous: T, next: T): T {
-  return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
-}
+const sameOr = <T>(previous: T, next: T): T =>
+  JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+
+/** Reads the profile again, a moment apart, until it says paid or the polls run out. */
+const pollPaid = async (get: () => MeStore, poll = 0): Promise<boolean> => {
+  if (poll >= PAID_POLLS) {
+    return false;
+  }
+
+  // The store tells the server through a webhook, which takes a moment.
+  if (poll > 0) {
+    await pause(PAID_POLL_MS);
+  }
+
+  await get().load();
+
+  if (get().tier === "paid") {
+    return true;
+  }
+
+  return pollPaid(get, poll + 1);
+};
 
 export const useMeStore = create<MeStore>((set, get) => ({
   analyses: null,
@@ -123,8 +141,13 @@ export const useMeStore = create<MeStore>((set, get) => ({
   healthConsentVersion: null,
   kitchen: DEFAULT_KITCHEN,
   load: () => {
-    if (loadInFlight !== null) return loadInFlight;
-    if (get().status !== "ready") set({ status: "loading" });
+    if (loadInFlight !== null) {
+      return loadInFlight;
+    }
+
+    if (get().status !== "ready") {
+      set({ status: "loading" });
+    }
 
     loadInFlight = (async () => {
       try {
@@ -132,25 +155,28 @@ export const useMeStore = create<MeStore>((set, get) => ({
         const state = get();
         savedKitchen = payload.kitchen;
         set({
-          status: "ready",
-          tier: payload.tier,
-          healthConsentVersion: payload.healthConsent?.version ?? null,
-          profile: sameOr(state.profile, payload.profile),
           analyses: sameOr(state.analyses, payload.analyses),
           coach: sameOr(state.coach, payload.coach),
+          healthConsentVersion: payload.healthConsent?.version ?? null,
           // A change still on its way is newer than what this read saw.
           kitchen:
             latestKitchen === 0
               ? sameOr(state.kitchen, payload.kitchen)
               : state.kitchen,
+          profile: sameOr(state.profile, payload.profile),
+          status: "ready",
+          tier: payload.tier,
         });
       } catch {
         // A profile already on screen stays usable; only a first read fails visibly.
-        if (get().status !== "ready") set({ status: "error" });
+        if (get().status !== "ready") {
+          set({ status: "error" });
+        }
       } finally {
         loadInFlight = null;
       }
     })();
+
     return loadInFlight;
   },
   profile: null,
@@ -159,41 +185,52 @@ export const useMeStore = create<MeStore>((set, get) => ({
     // reads as a tap that missed.
     savedKitchen ??= get().kitchen;
     set({ kitchen: { ...get().kitchen, ...change } });
-    const mine = ++latestKitchen;
+    latestKitchen += 1;
+    const mine = latestKitchen;
+    const previous = kitchenChain;
 
-    const sent = kitchenChain.then(async () => {
-      const kitchen = get().kitchen;
+    const sent = (async () => {
+      await previous;
+      const { kitchen } = get();
+
       try {
         await apiFetch("/kitchen", {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
           body: JSON.stringify(kitchen),
+          headers: { "content-type": "application/json" },
+          method: "PUT",
         });
         savedKitchen = kitchen;
       } catch {
         // Only the latest change decides what is shown: an older failure must
         // not erase a newer choice.
-        if (mine === latestKitchen && savedKitchen !== null)
+        if (mine === latestKitchen && savedKitchen !== null) {
           set({ kitchen: savedKitchen });
+        }
       }
-      if (mine === latestKitchen) latestKitchen = 0;
-    });
+
+      if (mine === latestKitchen) {
+        latestKitchen = 0;
+      }
+    })();
+
     kitchenChain = sent;
     await sent;
   },
   saveProfile: async (input) => {
     try {
       const profile = await apiFetch<Profile>("/profile", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
         // The zone travels with the profile: a day has to start at the
         // person's midnight, not at the server's.
         body: JSON.stringify({
           ...input,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
+        headers: { "content-type": "application/json" },
+        method: "PUT",
       });
+
       set({ profile });
+
       return profile.baseBudgetKcal;
     } catch {
       return null;
@@ -201,28 +238,21 @@ export const useMeStore = create<MeStore>((set, get) => ({
   },
   status: "idle",
   tier: "free",
-  waitForPaid: async () => {
-    for (let poll = 0; poll < PAID_POLLS; poll += 1) {
-      // The store tells the server through a webhook, which takes a moment.
-      if (poll > 0)
-        await new Promise((resolve) => setTimeout(resolve, PAID_POLL_MS));
-      await get().load();
-      if (get().tier === "paid") return true;
-    }
-    return false;
-  },
+  waitForPaid: () => pollPaid(get),
 }));
 
-export function quotaLabel(
+export const quotaLabel = (
   quota: Pick<Quota, "remaining"> | null
-): string | null {
+): string | null => {
   if (!quota || quota.remaining === null) {
     return null;
   }
+
   if (quota.remaining === 0) {
     return t("home.quota.noneLeft");
   }
+
   return quota.remaining === 1
     ? t("home.quota.leftOne", { n: quota.remaining })
     : t("home.quota.leftMany", { n: quota.remaining });
-}
+};

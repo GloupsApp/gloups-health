@@ -10,7 +10,7 @@ import { useTheme } from "@/theme/use-theme";
  * A food just taken off, with the way back while it is fresh. It sits in the
  * screen rather than in a toast, since toasts are hidden behind a modal.
  */
-export function UndoRemove({
+export const UndoRemove = ({
   line,
   onUndo,
   onExpire,
@@ -18,7 +18,7 @@ export function UndoRemove({
   line: FavoriteLine;
   onUndo: (line: FavoriteLine) => void;
   onExpire: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const expire = useEffectEvent(onExpire);
@@ -95,4 +95,4 @@ export function UndoRemove({
       </Tap>
     </View>
   );
-}
+};

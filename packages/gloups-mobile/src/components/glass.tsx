@@ -12,7 +12,7 @@ const useReduceTransparency = create(() => false);
 if (GLASS) {
   void AccessibilityInfo.isReduceTransparencyEnabled()
     .then((reduced) => useReduceTransparency.setState(reduced, true))
-    .catch(() => {});
+    .catch(() => null);
   AccessibilityInfo.addEventListener("reduceTransparencyChanged", (reduced) =>
     useReduceTransparency.setState(reduced, true)
   );
@@ -25,7 +25,7 @@ if (GLASS) {
  * The glass does not render under an ancestor that mounts at opacity 0: animate
  * its arrival with a transform, not a fade.
  */
-export function Glass({
+export const Glass = ({
   tint,
   fallback,
   dark = false,
@@ -39,7 +39,7 @@ export function Glass({
   /** Over a camera or a photo: dark glass, or a dark translucent fill, for white content. */
   dark?: boolean;
   interactive?: boolean;
-}) {
+}) => {
   const theme = useTheme();
   const reduced = useReduceTransparency();
 
@@ -73,4 +73,4 @@ export function Glass({
       style={style}
     />
   );
-}
+};

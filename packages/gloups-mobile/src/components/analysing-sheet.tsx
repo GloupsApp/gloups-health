@@ -23,7 +23,7 @@ import { useTheme } from "@/theme/use-theme";
 /** How many lines are sketched before anything has come back. */
 const SKETCHED = 3;
 
-function Dot({ delay }: { delay: number }) {
+const Dot = ({ delay }: { delay: number }) => {
   const theme = useTheme();
   const lift = useSharedValue(0);
 
@@ -62,26 +62,24 @@ function Dot({ delay }: { delay: number }) {
       ]}
     />
   );
-}
+};
 
 /** Fades whatever it holds in, once, on the way in. */
-function Arriving({
+const Arriving = ({
   delay = 0,
   children,
 }: {
   delay?: number;
   children: React.ReactNode;
-}) {
-  return <Animated.View entering={arrive(delay)}>{children}</Animated.View>;
-}
+}) => <Animated.View entering={arrive(delay)}>{children}</Animated.View>;
 
-function Breathing({
+const Breathing = ({
   delay,
   children,
 }: {
   delay: number;
   children: React.ReactNode;
-}) {
+}) => {
   const breath = useSharedValue(0);
 
   useEffect(() => {
@@ -106,15 +104,15 @@ function Breathing({
   }));
 
   return <Animated.View style={style}>{children}</Animated.View>;
-}
+};
 
-function ItemRow({
+const ItemRow = ({
   item,
   divider,
 }: {
   item: EstimationItem;
   divider: boolean;
-}) {
+}) => {
   const theme = useTheme();
   const language = useLanguageStore((state) => state.language);
 
@@ -144,13 +142,13 @@ function ItemRow({
       </View>
     </Arriving>
   );
-}
+};
 
 /**
  * A line not written yet, drawn at the size it will have. The shape of the
  * meal shows up before its figures do, which is what makes the wait short.
  */
-function Sketch({ index, divider }: { index: number; divider: boolean }) {
+const Sketch = ({ index, divider }: { index: number; divider: boolean }) => {
   const theme = useTheme();
   const widths: `${number}%`[] = ["72%", "54%", "63%"];
 
@@ -188,7 +186,7 @@ function Sketch({ index, divider }: { index: number; divider: boolean }) {
       </View>
     </Breathing>
   );
-}
+};
 
 /** Scattered without ever moving: the same food keeps the same spot. */
 const PINS: { top: `${number}%`; side: "left" | "right" }[] = [
@@ -212,13 +210,13 @@ const PIN_IN = ZoomIn.springify()
  * climbs in the capsule below. It also says what was recognised, which is the
  * fastest way to notice what was missed.
  */
-function OnThePhoto({
+const OnThePhoto = ({
   photo,
   items,
 }: {
   photo: string;
   items: EstimationItem[];
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const runningTotal = items.reduce((total, item) => total + item.kcal, 0);
@@ -331,9 +329,9 @@ function OnThePhoto({
       </View>
     </View>
   );
-}
+};
 
-export function AnalysingSheet({
+export const AnalysingSheet = ({
   what,
   photo,
   items,
@@ -342,7 +340,7 @@ export function AnalysingSheet({
   /** The shot being read, as base64: the wait happens on top of it. */
   photo?: string | null;
   items: EstimationItem[];
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const runningTotal = items.reduce((total, item) => total + item.kcal, 0);
@@ -479,4 +477,4 @@ export function AnalysingSheet({
       </View>
     </View>
   );
-}
+};

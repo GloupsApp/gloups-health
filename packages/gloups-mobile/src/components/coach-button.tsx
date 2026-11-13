@@ -7,7 +7,7 @@ import { Tap } from "@/components/tap";
 import { useTheme } from "@/theme/use-theme";
 
 /** The coach, its face in a glass circle in the same corner of every tab. */
-export function CoachButton() {
+export const CoachButton = () => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -32,4 +32,4 @@ export function CoachButton() {
       </Glass>
     </Tap>
   );
-}
+};

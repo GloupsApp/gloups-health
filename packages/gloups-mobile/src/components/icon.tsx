@@ -202,86 +202,89 @@ const STROKE = { bold: 2.5, light: 1.6, regular: 2, semibold: 2.2 };
 
 export type IconName = keyof typeof GLYPHS;
 
-export const Icon = memo(
-  ({
-    name,
-    size = 22,
-    weight = "regular",
-    color,
-    fill = "none",
-  }: {
-    name: IconName;
-    size?: number;
-    weight?: keyof typeof STROKE;
-    /** Defaults to the theme ink. */
-    color?: string;
-    /** A colour draws the solid variant in it. */
-    fill?: string;
-  }) => {
-    const theme = useTheme();
-    const { d, area, cut }: { d: string; area?: string; cut?: string } =
-      GLYPHS[name];
-    const solid = fill !== "none";
-    const ink = solid ? fill : (color ?? theme.color.ink);
-    const stroke = STROKE[weight];
-    const shape = (
-      <>
-        {area && (
-          <Path
-            d={area}
-            fill={ink}
-            fillOpacity={solid ? 1 : 0.22}
-            stroke="none"
-          />
-        )}
-        <Path d={d} />
-      </>
-    );
+const IconGlyph = ({
+  name,
+  size = 22,
+  weight = "regular",
+  color,
+  fill = "none",
+}: {
+  name: IconName;
+  size?: number;
+  weight?: keyof typeof STROKE;
+  /** Defaults to the theme ink. */
+  color?: string;
+  /** A colour draws the solid variant in it. */
+  fill?: string;
+}) => {
+  const theme = useTheme();
 
-    return (
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={ink}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        {solid && cut ? (
-          <>
-            {/* Mask ids are scoped to their own Svg on native. */}
-            <Defs>
-              <Mask
-                id="cut"
-                maskUnits="userSpaceOnUse"
-                x={0}
-                y={0}
-                width={24}
-                height={24}
-              >
-                <Rect width={24} height={24} fill="#fff" stroke="none" />
-                <Path
-                  d={cut}
-                  stroke="#000"
-                  strokeWidth={stroke}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Mask>
-            </Defs>
-            <G mask="url(#cut)">{shape}</G>
-          </>
-        ) : (
-          <>
-            {shape}
-            {cut && <Path d={cut} />}
-          </>
-        )}
-      </Svg>
-    );
-  }
-);
+  const { d, area, cut }: { d: string; area?: string; cut?: string } =
+    GLYPHS[name];
+
+  const solid = fill !== "none";
+  const ink = solid ? fill : (color ?? theme.color.ink);
+  const stroke = STROKE[weight];
+
+  const glyph = (
+    <>
+      {area && (
+        <Path
+          d={area}
+          fill={ink}
+          fillOpacity={solid ? 1 : 0.22}
+          stroke="none"
+        />
+      )}
+      <Path d={d} />
+    </>
+  );
+
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={ink}
+      strokeWidth={stroke}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {solid && cut ? (
+        <>
+          {/* Mask ids are scoped to their own Svg on native. */}
+          <Defs>
+            <Mask
+              id="cut"
+              maskUnits="userSpaceOnUse"
+              x={0}
+              y={0}
+              width={24}
+              height={24}
+            >
+              <Rect width={24} height={24} fill="#fff" stroke="none" />
+              <Path
+                d={cut}
+                stroke="#000"
+                strokeWidth={stroke}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Mask>
+          </Defs>
+          <G mask="url(#cut)">{glyph}</G>
+        </>
+      ) : (
+        <>
+          {glyph}
+          {cut && <Path d={cut} />}
+        </>
+      )}
+    </Svg>
+  );
+};
+
+export const Icon = memo(IconGlyph);

@@ -55,14 +55,15 @@ export interface HealthBridge {
 let override: HealthBridge | null | undefined;
 
 /** Lets the tests, and a future native module, swap the implementation in. */
-export function setHealthBridge(bridge: HealthBridge | null): void {
+export const setHealthBridge = (bridge: HealthBridge | null): void => {
   override = bridge;
-}
+};
 
-export function getHealthBridge(): HealthBridge | null {
+export const getHealthBridge = (): HealthBridge | null => {
   if (override !== undefined) {
     return override;
   }
+
   if (Platform.OS !== "ios") {
     return null;
   }
@@ -71,10 +72,10 @@ export function getHealthBridge(): HealthBridge | null {
     // Resolved lazily: the native module only exists in a device build, and the
     // tests run without one. The file is deliberately not named `.ios.ts`,
     // which would collide with Metro's platform resolution.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    // SAFETY: require is untyped; ./apple-health exports appleHealthBridge as a HealthBridge.
     return (require("./apple-health") as { appleHealthBridge: HealthBridge })
       .appleHealthBridge;
   } catch {
     return null;
   }
-}
+};

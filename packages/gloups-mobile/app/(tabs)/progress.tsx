@@ -29,11 +29,87 @@ import { useTheme } from "@/theme/use-theme";
 
 type Section = "week" | "why" | "weighIns";
 
+/** One row of the group under the summary; it opens its content in place, one at a time. */
+const Fold = ({
+  section,
+  icon,
+  label,
+  value,
+  open,
+  first = false,
+  onToggle,
+  children,
+}: {
+  section: Section;
+  icon: IconName;
+  label: string;
+  value: string;
+  open: boolean;
+  first?: boolean;
+  onToggle: (section: Section) => void;
+  children: ReactNode;
+}) => {
+  const theme = useTheme();
+
+  return (
+    <View>
+      {!first && (
+        <View
+          style={{
+            backgroundColor: theme.color.line,
+            height: StyleSheet.hairlineWidth,
+            marginLeft: 46,
+          }}
+        />
+      )}
+      <Pressable
+        onPress={() => onToggle(section)}
+        accessibilityRole="button"
+        accessibilityLabel={value === "" ? label : `${label}, ${value}`}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [
+          {
+            alignItems: "center",
+            flexDirection: "row",
+            gap: 10,
+            minHeight: 48,
+            paddingLeft: theme.space.lg,
+            paddingRight: 14,
+          },
+          pressed && { backgroundColor: theme.color.surface },
+        ]}
+      >
+        <Icon name={icon} size={20} color={theme.color.inkSecondary} />
+        <Text
+          numberOfLines={1}
+          style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}
+        >
+          {label}
+        </Text>
+        {value !== "" && (
+          <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
+            {value}
+          </Text>
+        )}
+        <View style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}>
+          <Icon
+            name="chevron"
+            size={14}
+            weight="bold"
+            color={theme.color.inkTertiary}
+          />
+        </View>
+      </Pressable>
+      {open && children}
+    </View>
+  );
+};
+
 /**
  * Answers one question first, whether it works and when the goal is reached,
  * with the weigh-in at hand; the week, the why and the readings wait one tap below.
  */
-export default function ProgressScreen() {
+const ProgressScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const { status, progress, load } = useProgressStore();
@@ -124,7 +200,9 @@ export default function ProgressScreen() {
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
-          onRefresh={() => void pull()}
+          onRefresh={() => {
+            void pull();
+          }}
           tintColor={theme.color.accent}
         />
       }
@@ -227,80 +305,6 @@ export default function ProgressScreen() {
       </View>
     </ScrollView>
   );
-}
+};
 
-/** One row of the group under the summary; it opens its content in place, one at a time. */
-function Fold({
-  section,
-  icon,
-  label,
-  value,
-  open,
-  first = false,
-  onToggle,
-  children,
-}: {
-  section: Section;
-  icon: IconName;
-  label: string;
-  value: string;
-  open: boolean;
-  first?: boolean;
-  onToggle: (section: Section) => void;
-  children: ReactNode;
-}) {
-  const theme = useTheme();
-
-  return (
-    <View>
-      {!first && (
-        <View
-          style={{
-            backgroundColor: theme.color.line,
-            height: StyleSheet.hairlineWidth,
-            marginLeft: 46,
-          }}
-        />
-      )}
-      <Pressable
-        onPress={() => onToggle(section)}
-        accessibilityRole="button"
-        accessibilityLabel={value === "" ? label : `${label}, ${value}`}
-        accessibilityState={{ expanded: open }}
-        style={({ pressed }) => [
-          {
-            alignItems: "center",
-            flexDirection: "row",
-            gap: 10,
-            minHeight: 48,
-            paddingLeft: theme.space.lg,
-            paddingRight: 14,
-          },
-          pressed && { backgroundColor: theme.color.surface },
-        ]}
-      >
-        <Icon name={icon} size={20} color={theme.color.inkSecondary} />
-        <Text
-          numberOfLines={1}
-          style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}
-        >
-          {label}
-        </Text>
-        {value !== "" && (
-          <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-            {value}
-          </Text>
-        )}
-        <View style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}>
-          <Icon
-            name="chevron"
-            size={14}
-            weight="bold"
-            color={theme.color.inkTertiary}
-          />
-        </View>
-      </Pressable>
-      {open && children}
-    </View>
-  );
-}
+export default ProgressScreen;

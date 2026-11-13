@@ -57,7 +57,7 @@ describe("under a heading that already names the moment", () => {
   it("says the hour alone", async () => {
     await render(<MealCard meal={meal} moment={false} />);
 
-    expect(screen.queryByText(/Déjeuner/)).toBeNull();
+    expect(screen.queryByText(/Déjeuner/u)).toBeNull();
     expect(screen.getByText("12\u00A0h\u00A045")).toBeTruthy();
   });
 });

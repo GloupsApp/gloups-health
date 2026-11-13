@@ -83,16 +83,22 @@ const CODE = /^-?[A-Za-z0-9_.:-]{1,64}$/u;
  * its code is the only clue to where it came from. It is kept only when it
  * looks like an identifier; the message never is.
  */
-const errorCode = (original: unknown): string | undefined => {
-  if (typeof original !== "object" || original === null) {
+const hasCode = (original: unknown): original is { code: string | number } =>
+  typeof original === "object" &&
+  original !== null &&
+  "code" in original &&
+  (typeof original.code === "string" || typeof original.code === "number");
+
+const errorCode = (hint: CrashHint | undefined): string | undefined => {
+  const original = hint?.originalException;
+
+  if (!hasCode(original)) {
     return;
   }
-  const { code } = original as { code?: unknown };
 
-  return (typeof code === "string" || typeof code === "number") &&
-    CODE.test(String(code))
-    ? String(code)
-    : undefined;
+  const code = String(original.code);
+
+  return CODE.test(code) ? code : undefined;
 };
 
 /** Rebuild the event from diagnostic fields; arbitrary context never survives. */
@@ -101,7 +107,7 @@ export const sanitizeCrashEvent = (
   hint?: CrashHint
 ): ErrorEvent => {
   const exceptions = (event.exception?.values ?? []).slice(-5);
-  const code = errorCode(hint?.originalException);
+  const code = errorCode(hint);
 
   const clean: ErrorEvent = {
     environment: "production",

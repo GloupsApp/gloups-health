@@ -9,7 +9,7 @@ const FLUSH_EVERY_MS = 30_000;
 const startedAt = Date.now();
 
 /** Mounted once, at the root: reports the start, each screen, and sends the queue. */
-export function useTelemetry() {
+export const useTelemetry = () => {
   const segments = useSegments();
   const screen = screenOf(segments);
 
@@ -17,12 +17,16 @@ export function useTelemetry() {
     if (!enabled) {
       return;
     }
+
     telemetry.track(
       { name: "startup", operation: "app_start", outcome: "success" },
       Date.now() - startedAt
     );
     countUncaughtErrors();
-    const timer = setInterval(() => void telemetry.flush(), FLUSH_EVERY_MS);
+
+    const timer = setInterval(() => {
+      void telemetry.flush();
+    }, FLUSH_EVERY_MS);
 
     const subscription = AppState.addEventListener("change", (state) => {
       if (state !== "active") {
@@ -45,4 +49,4 @@ export function useTelemetry() {
       });
     }
   }, [screen]);
-}
+};

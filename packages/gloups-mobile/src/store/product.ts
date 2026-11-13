@@ -78,59 +78,80 @@ export const useProductStore = create<ProductStore>((set, get) => ({
   grams: 100,
   log: async () => {
     const { product, grams } = get();
-    if (!product) return;
+
+    if (!product) {
+      return;
+    }
 
     set({ saveError: false });
+
     const result = await sendOrQueue("/catalog/log", {
       barcode: product.barcode,
-      grams,
       eatenAt: new Date().toISOString(),
+      grams,
     });
-    if (get().product !== product) return;
-    if (result.status === "error") set({ saveError: true });
-    else
+
+    if (get().product !== product) {
+      return;
+    }
+
+    if (result.status === "error") {
+      set({ saveError: true });
+    } else {
       set({
-        status: "logged",
         meal: result.status === "logged" ? result.meal : null,
         queued: result.status === "queued",
+        status: "logged",
       });
+    }
   },
   lookup: async (barcode) => {
-    const mine = ++latestLookup;
+    latestLookup += 1;
+    const mine = latestLookup;
     set({
-      status: "loading",
-      product: null,
       meal: null,
+      product: null,
       queued: false,
       saveError: false,
+      status: "loading",
     });
 
     // Start on the declared serving when there is one: that is what people eat.
     const show = (product: Product) =>
       set({
-        status: "ready",
-        product,
         grams:
           product.portions.find((portion) => portion.grams !== 100)?.grams ??
           100,
+        product,
+        status: "ready",
       });
 
     // The downloaded catalogue answers first: in an aisle the network is the
     // slow part when it is there at all.
     const local = await lookupOffline(barcode);
-    if (mine !== latestLookup) return;
+
+    if (mine !== latestLookup) {
+      return;
+    }
+
     if (local !== null) {
       show(local);
+
       return;
     }
 
     try {
       const product = await apiFetch<Product>(`/catalog/barcode/${barcode}`);
-      if (mine === latestLookup) show(product);
+
+      if (mine === latestLookup) {
+        show(product);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      if (mine === latestLookup)
+
+      if (mine === latestLookup) {
         set({ status: message === "api_error_404" ? "unknown" : "error" });
+      }
     }
   },
   meal: null,
@@ -139,12 +160,12 @@ export const useProductStore = create<ProductStore>((set, get) => ({
   reset: () => {
     latestLookup += 1;
     set({
-      status: "idle",
-      product: null,
       grams: 100,
       meal: null,
+      product: null,
       queued: false,
       saveError: false,
+      status: "idle",
     });
   },
   saveError: false,
@@ -153,6 +174,5 @@ export const useProductStore = create<ProductStore>((set, get) => ({
 }));
 
 /** A number to the tenth; the screen writes it with a French decimal comma. */
-export function scaleToGrams(per100: number, grams: number): number {
-  return Math.round(per100 * (grams / 100) * 10) / 10;
-}
+export const scaleToGrams = (per100: number, grams: number): number =>
+  Math.round(per100 * (grams / 100) * 10) / 10;

@@ -568,39 +568,37 @@ const ART: Record<DishVisual, ReactNode> = {
  * A dish drawn when it has no photo, chosen from its title: an idea, a plan,
  * a box, or a meal written down in words.
  */
-export const DishArt = memo(
-  ({
-    title,
-    mealType,
-    size,
-    radius,
-  }: {
-    title: string;
-    mealType?: MealType;
-    size: number;
-    radius: number;
-  }) => {
-    const theme = useTheme();
-    const visual = useMemo(
-      () => dishVisual(title, mealType),
-      [title, mealType]
-    );
+const DishArtDrawing = ({
+  title,
+  mealType,
+  size,
+  radius,
+}: {
+  title: string;
+  mealType?: MealType;
+  size: number;
+  radius: number;
+}) => {
+  const theme = useTheme();
 
-    return (
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: radius,
-          backgroundColor: theme.color.surface,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Svg width={size * 0.92} height={size * 0.92} viewBox="4 8 56 56">
-          {ART[visual]}
-        </Svg>
-      </View>
-    );
-  }
-);
+  const visual = useMemo(() => dishVisual(title, mealType), [title, mealType]);
+
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        backgroundColor: theme.color.surface,
+        borderRadius: radius,
+        height: size,
+        justifyContent: "center",
+        width: size,
+      }}
+    >
+      <Svg width={size * 0.92} height={size * 0.92} viewBox="4 8 56 56">
+        {ART[visual]}
+      </Svg>
+    </View>
+  );
+};
+
+export const DishArt = memo(DishArtDrawing);

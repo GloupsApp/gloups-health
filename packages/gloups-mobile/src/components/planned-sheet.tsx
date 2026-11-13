@@ -19,7 +19,7 @@ import { useTheme } from "@/theme/use-theme";
  * What a planned meal can become: eaten, or nothing. Cooking it logs the
  * figures it was planned on, which is the whole point of having decided.
  */
-export function PlannedSheet({
+export const PlannedSheet = ({
   meal,
   onClose,
   onEaten,
@@ -37,7 +37,7 @@ export function PlannedSheet({
   onDismiss?: () => void;
   /** Puts what it needs on the shopping list. */
   onShop?: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const locale = useLocale();
@@ -382,4 +382,4 @@ export function PlannedSheet({
       )}
     </BottomSheet>
   );
-}
+};

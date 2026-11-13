@@ -131,12 +131,13 @@ test("a stackless native rejection carries its identifier-shaped code in the typ
   expect(JSON.stringify(clean)).not.toMatch(/secret/u);
 });
 
-test("codes that are not identifiers never leave the phone", () => {
-  const event = (): ErrorEvent => ({
-    exception: { values: [{ type: "Error", value: "secret" }] },
-    type: undefined,
-  });
+/** A bare error whose type would carry a code, were one kept. */
+const uncodedEvent = (): ErrorEvent => ({
+  exception: { values: [{ type: "Error", value: "secret" }] },
+  type: undefined,
+});
 
+test("codes that are not identifiers never leave the phone", () => {
   const originals = [
     { code: "synthetic@example.test" },
     { code: "has spaces in it" },
@@ -147,13 +148,13 @@ test("codes that are not identifiers never leave the phone", () => {
 
   for (const originalException of originals) {
     expect(
-      sanitizeCrashEvent(event(), { originalException }).exception?.values?.[0]
-        ?.type
+      sanitizeCrashEvent(uncodedEvent(), { originalException }).exception
+        ?.values?.[0]?.type
     ).toEqual("Error");
   }
 
   expect(
-    sanitizeCrashEvent(event(), { originalException: { code: -1009 } })
+    sanitizeCrashEvent(uncodedEvent(), { originalException: { code: -1009 } })
       .exception?.values?.[0]?.type
   ).toEqual("Error(-1009)");
 });

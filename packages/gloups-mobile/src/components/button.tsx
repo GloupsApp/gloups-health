@@ -6,12 +6,30 @@ import type { IconName } from "@/components/icon";
 import { Tap } from "@/components/tap";
 import { useTheme } from "@/theme/use-theme";
 
+type Theme = ReturnType<typeof useTheme>;
+
+type Variant = "primary" | "secondary" | "ghost" | "danger";
+
+const INK: Record<Variant, (theme: Theme) => string> = {
+  danger: (theme) => theme.color.danger,
+  ghost: (theme) => theme.color.accentText,
+  primary: (theme) => theme.color.onPrimary,
+  secondary: (theme) => theme.color.inkOnSurface,
+};
+
+const FILL: Record<Variant, (theme: Theme) => string> = {
+  danger: (theme) => theme.color.surface,
+  ghost: () => "transparent",
+  primary: (theme) => theme.color.primaryFill,
+  secondary: (theme) => theme.color.surface,
+};
+
 /**
  * The one button, an iOS capsule. Large closes a screen or a sheet; compact sits
  * in a row and keeps a 44 pt target through its hit slop.
  * Loading keeps the label in place and refuses a second tap.
  */
-export function Button({
+export const Button = ({
   label,
   onPress,
   variant = "primary",
@@ -27,7 +45,7 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: Variant;
   size?: "large" | "compact";
   icon?: IconName;
   loading?: boolean;
@@ -37,18 +55,11 @@ export function Button({
   accessibilityHint?: string;
   maxFontSizeMultiplier?: number;
   style?: StyleProp<ViewStyle>;
-}) {
+}) => {
   const theme = useTheme();
   const large = size === "large";
 
-  const ink =
-    variant === "primary"
-      ? theme.color.onPrimary
-      : variant === "secondary"
-        ? theme.color.inkOnSurface
-        : variant === "danger"
-          ? theme.color.danger
-          : theme.color.accentText;
+  const ink = INK[variant](theme);
 
   return (
     <Tap
@@ -64,12 +75,7 @@ export function Button({
       style={[
         {
           alignItems: "center",
-          backgroundColor:
-            variant === "primary"
-              ? theme.color.primaryFill
-              : variant === "ghost"
-                ? "transparent"
-                : theme.color.surface,
+          backgroundColor: FILL[variant](theme),
           borderRadius: theme.radius.pill,
           flexDirection: "row",
           gap: theme.space.sm,
@@ -98,4 +104,4 @@ export function Button({
       </Text>
     </Tap>
   );
-}
+};

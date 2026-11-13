@@ -14,48 +14,48 @@ const meal: Meal = {
   id: "m1",
   items: [
     {
-      id: "i1",
-      name: "Riz basmati",
-      quantity: 180,
-      unit: "g",
-      grams: 180,
-      hidden: false,
-      kcal: 240,
-      proteinG: 5,
-      carbG: 52,
-      fatG: 0.5,
-      fiberG: 0.6,
       alcoholG: 0,
       alternatives: [
         {
-          name: "Riz complet",
-          kcal: 215,
-          proteinG: 5,
+          alcoholG: 0,
           carbG: 45,
           fatG: 1.7,
           fiberG: 3.2,
-          alcoholG: 0,
+          kcal: 215,
+          name: "Riz complet",
+          proteinG: 5,
         },
       ],
+      carbG: 52,
       confidence: 0.7,
+      fatG: 0.5,
+      fiberG: 0.6,
+      grams: 180,
+      hidden: false,
+      id: "i1",
+      kcal: 240,
+      name: "Riz basmati",
       photoId: null,
+      proteinG: 5,
+      quantity: 180,
+      unit: "g",
     },
     {
-      id: "i2",
-      name: "Poulet grillé",
-      quantity: 120,
-      unit: "g",
-      grams: 120,
-      hidden: false,
-      kcal: 198,
-      proteinG: 36,
-      carbG: 0,
-      fatG: 4.5,
-      fiberG: 0,
       alcoholG: 0,
       alternatives: [],
+      carbG: 0,
       confidence: 0.8,
+      fatG: 4.5,
+      fiberG: 0,
+      grams: 120,
+      hidden: false,
+      id: "i2",
+      kcal: 198,
+      name: "Poulet grillé",
       photoId: null,
+      proteinG: 36,
+      quantity: 120,
+      unit: "g",
     },
   ],
   kcalHigh: 628,
@@ -84,7 +84,7 @@ describe("MealResult", () => {
     expect(screen.getByText("42\u00A0g prot.")).toBeTruthy();
     expect(screen.getByText("56\u00A0g gluc.")).toBeTruthy();
     expect(screen.getByText("17\u00A0g lip.")).toBeTruthy();
-    expect(screen.queryByText(/fibres/i)).toBeNull();
+    expect(screen.queryByText(/fibres/iu)).toBeNull();
   });
 
   it("claims no estimate on declared values", async () => {
@@ -277,13 +277,13 @@ describe("MealResult", () => {
         alcoholG: 0,
         alternatives: [
           {
-            name: "Thé non sucré",
-            kcal: 0,
-            proteinG: 0,
+            alcoholG: 0,
             carbG: 0,
             fatG: 0,
             fiberG: 0,
-            alcoholG: 0,
+            kcal: 0,
+            name: "Thé non sucré",
+            proteinG: 0,
           },
         ],
         carbG: 30,
@@ -333,7 +333,8 @@ describe("MealResult", () => {
     expect(screen.getByText("691")).toBeTruthy();
     expect(screen.getByText("125 cal")).toBeTruthy();
     expect(
-      screen.getAllByLabelText(/^Voir le détail de/)[0].props.accessibilityLabel
+      screen.getAllByLabelText(/^Voir le détail de/u)[0].props
+        .accessibilityLabel
     ).toBe("Voir le détail de Jus de pomme");
   });
 

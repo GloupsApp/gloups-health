@@ -10,7 +10,7 @@ import { useTheme } from "@/theme/use-theme";
  * Lay it out after the scroll view, not over it: the content ends at its edge,
  * and its tint keeps whatever sits behind the glass from being read through.
  */
-export function BottomBar({ style, children, ...props }: ViewProps) {
+export const BottomBar = ({ style, children, ...props }: ViewProps) => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -42,4 +42,4 @@ export function BottomBar({ style, children, ...props }: ViewProps) {
       {children}
     </Glass>
   );
-}
+};

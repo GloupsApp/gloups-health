@@ -1,6 +1,7 @@
 import { useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
+import type { TFunction } from "i18next";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -39,6 +40,7 @@ import { useMeStore, quotaLabel } from "@/store/me";
 import { useProductStore } from "@/store/product";
 import type { Product } from "@/store/product";
 import { arrive } from "@/theme/motion";
+import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 const SETTLE = LinearTransition.springify()
@@ -55,52 +57,142 @@ const FILL = { flex: 1 };
  */
 type Band = "none" | "far" | "near" | "ok";
 
-const Distance = memo(({ band }: { band: Band }) => {
+const bandOf = (cm: number): Band => {
+  if (cm > 60) {
+    return "far";
+  }
+
+  return cm < 20 ? "near" : "ok";
+};
+
+const bandColor = (theme: Theme, band: Band) => {
+  if (band === "none") {
+    return theme.overlay.onGlassDim;
+  }
+
+  return band === "ok" ? theme.color.positive : theme.color.accent;
+};
+
+const bandLabel = (t: TFunction, band: Band) => {
+  if (band === "none") {
+    return t("logging.camera.distance.none");
+  }
+
+  if (band === "far") {
+    return t("logging.camera.distance.far");
+  }
+
+  return band === "near"
+    ? t("logging.camera.distance.near")
+    : t("logging.camera.distance.ok");
+};
+
+const DistanceComponent = ({ band }: { band: Band }) => {
   const theme = useTheme();
   const { t } = useTranslation();
+
   return (
     <Glass
       dark
       style={{
-        minHeight: 36,
-        flexDirection: "row",
         alignItems: "center",
-        gap: 7,
         borderRadius: theme.radius.pill,
+        flexDirection: "row",
+        gap: 7,
+        minHeight: 36,
         paddingHorizontal: 14,
       }}
     >
       <View
         style={{
-          width: 8,
-          height: 8,
+          backgroundColor: bandColor(theme, band),
           borderRadius: theme.radius.pill,
-          backgroundColor:
-            band === "none"
-              ? theme.overlay.onGlassDim
-              : band === "ok"
-                ? theme.color.positive
-                : theme.color.accent,
+          height: 8,
+          width: 8,
         }}
       />
       <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>
-        {band === "none"
-          ? t("logging.camera.distance.none")
-          : band === "far"
-            ? t("logging.camera.distance.far")
-            : band === "near"
-              ? t("logging.camera.distance.near")
-              : t("logging.camera.distance.ok")}
+        {bandLabel(t, band)}
       </Text>
     </Glass>
   );
-});
+};
+
+const Distance = memo(DistanceComponent);
+
+type FoundStatus =
+  | "idle"
+  | "loading"
+  | "ready"
+  | "unknown"
+  | "error"
+  | "logged";
+
+/** The name of a product the base could not give. */
+const foundFallback = (t: TFunction, status: FoundStatus) => {
+  if (status === "unknown") {
+    return t("logging.scanner.unknown");
+  }
+
+  return status === "error"
+    ? t("logging.camera.found.unavailable")
+    : t("logging.camera.found.detected");
+};
+
+/** The line under the name: the brand and energy, or what can be done without them. */
+const foundDetail = (
+  t: TFunction,
+  product: Product | null,
+  missing: boolean,
+  status: FoundStatus
+) => {
+  if (product !== null) {
+    return `${product.brand === null ? "" : `${product.brand} · `}${Math.round(product.kcalPer100)}\u00A0cal / 100\u00A0g`;
+  }
+
+  if (!missing) {
+    return t("logging.camera.found.looking");
+  }
+
+  return status === "error"
+    ? t("logging.camera.found.retryLater")
+    : t("logging.camera.found.photoOrDescribe");
+};
+
+/** The fiche the card shows, only once it is the one for the code on screen. */
+const productFor = (product: Product | null, barcode: string) =>
+  product !== null && product.barcode === barcode ? product : null;
+
+/** Where a meal goes: the past day it was opened for, or now. */
+const dateParams = (date: string | undefined) =>
+  date === undefined ? {} : { date };
+
+/** Takes the picture, and keeps the shutter busy until it is in. */
+const takeShot = async (
+  camera: PlateCameraRef,
+  setBusy: (busy: boolean) => void,
+  setShot: (shot: DepthShot) => void
+) => {
+  setBusy(true);
+
+  try {
+    const taken = await camera.takePicture();
+
+    if (!taken) {
+      return;
+    }
+
+    setShot(taken);
+  } finally {
+    setBusy(false);
+  }
+};
 
 /**
  * What the camera just read, named. The card carries the fiche rather than the
  * meal: a packet says nothing about how much of it is on the plate.
  */
-function Found({
+const Found = ({
   barcode,
   product,
   status,
@@ -108,9 +200,9 @@ function Found({
 }: {
   barcode: string;
   product: Product | null;
-  status: "idle" | "loading" | "ready" | "unknown" | "error" | "logged";
+  status: FoundStatus;
   onDismiss: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const image = product === null ? null : productImage(product);
@@ -175,24 +267,13 @@ function Found({
             style={[theme.text.label, { color: theme.overlay.onGlass }]}
           >
             {/* Only a 404 means the base does not have it: an error is a fiche that could not be read. */}
-            {product?.name ??
-              (status === "unknown"
-                ? t("logging.scanner.unknown")
-                : status === "error"
-                  ? t("logging.camera.found.unavailable")
-                  : t("logging.camera.found.detected"))}
+            {product?.name ?? foundFallback(t, status)}
           </Text>
           <Text
             numberOfLines={1}
             style={[theme.text.caption, { color: theme.overlay.onGlassDim }]}
           >
-            {product === null
-              ? missing
-                ? status === "error"
-                  ? t("logging.camera.found.retryLater")
-                  : t("logging.camera.found.photoOrDescribe")
-                : t("logging.camera.found.looking")
-              : `${product.brand === null ? "" : `${product.brand} · `}${Math.round(product.kcalPer100)}\u00A0cal / 100\u00A0g`}
+            {foundDetail(t, product, missing, status)}
           </Text>
         </View>
       </Tap>
@@ -239,139 +320,142 @@ function Found({
       </View>
     </Glass>
   );
-}
+};
 
 /**
  * The sentence, kept here so typing redraws this drawer and not the camera.
  * The letters also live in `draft`, so closing the drawer loses none of them.
  */
-const Writing = memo(
-  ({
-    draft,
-    date,
-    onDraft,
-    onCancel,
-  }: {
-    draft: RefObject<string>;
-    date?: string;
-    onDraft: (value: string) => void;
-    onCancel: () => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const [text, setText] = useState(draft.current);
-    const written = text.trim();
+const WritingComponent = ({
+  draft,
+  date,
+  onDraft,
+  onCancel,
+}: {
+  draft: RefObject<string>;
+  date?: string;
+  onDraft: (value: string) => void;
+  onCancel: () => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const [text, setText] = useState(draft.current);
+  const written = text.trim();
 
-    /**
-     * The sentence leaves from this screen. The result sheet is the same one a
-     * photo lands on, which is why the text travels with it: the sheet says
-     * what it is chewing on.
-     */
-    const describe = () => {
-      if (written.length < 2) return;
-      Keyboard.dismiss();
-      router.back();
-      router.push({
-        pathname: "/log",
-        params: date === undefined ? { q: written } : { q: written, date },
-      });
-    };
+  /**
+   * The sentence leaves from this screen. The result sheet is the same one a
+   * photo lands on, which is why the text travels with it: the sheet says
+   * what it is chewing on.
+   */
+  const describe = () => {
+    if (written.length < 2) {
+      return;
+    }
 
-    return (
-      <>
-        <View
-          style={{ minHeight: 44, flexDirection: "row", alignItems: "center" }}
+    Keyboard.dismiss();
+    router.back();
+    router.push({
+      params: date === undefined ? { q: written } : { date, q: written },
+      pathname: "/log",
+    });
+  };
+
+  return (
+    <>
+      <View
+        style={{ alignItems: "center", flexDirection: "row", minHeight: 44 }}
+      >
+        <Text
+          accessibilityRole="header"
+          style={[
+            theme.text.bodyStrong,
+            {
+              color: theme.color.ink,
+              left: 0,
+              position: "absolute",
+              right: 0,
+              textAlign: "center",
+            },
+          ]}
         >
-          <Text
-            accessibilityRole="header"
-            style={[
-              theme.text.bodyStrong,
-              {
-                position: "absolute",
-                left: 0,
-                right: 0,
-                textAlign: "center",
-                color: theme.color.ink,
-              },
-            ]}
-          >
-            {t("logging.log.title")}
+          {t("logging.log.title")}
+        </Text>
+        <Tap
+          onPress={onCancel}
+          accessibilityLabel={t("logging.camera.backToPhoto")}
+          hitSlop={8}
+          style={{ justifyContent: "center", minHeight: 44 }}
+        >
+          <Text style={[theme.text.body, { color: theme.color.accentText }]}>
+            {t("common.cancel")}
           </Text>
-          <Tap
-            onPress={onCancel}
-            accessibilityLabel={t("logging.camera.backToPhoto")}
-            hitSlop={8}
-            style={{ minHeight: 44, justifyContent: "center" }}
-          >
-            <Text style={[theme.text.body, { color: theme.color.accentText }]}>
-              {t("common.cancel")}
-            </Text>
-          </Tap>
-        </View>
-        <TextInput
-          value={text}
-          onChangeText={(value) => {
-            onDraft(value);
-            setText(value);
+        </Tap>
+      </View>
+      <TextInput
+        value={text}
+        onChangeText={(value) => {
+          onDraft(value);
+          setText(value);
+        }}
+        autoFocus
+        multiline
+        returnKeyType="send"
+        placeholder={t("logging.log.placeholder")}
+        placeholderTextColor={theme.color.inkSecondary}
+        accessibilityLabel={t("logging.log.inputLabel")}
+        style={{
+          backgroundColor: theme.color.surface,
+          borderCurve: "continuous",
+          borderRadius: 18,
+          minHeight: 72,
+          paddingBottom: 12,
+          paddingHorizontal: 14,
+          paddingTop: 12,
+          ...theme.text.body,
+          color: theme.color.ink,
+          textAlignVertical: "top",
+        }}
+      />
+      <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+        <Tap
+          onPress={() => {
+            router.back();
+            router.push({
+              params: {
+                ...(written.length > 0 && { q: written }),
+                ...(date !== undefined && { date }),
+              },
+              pathname: "/manual",
+            });
           }}
-          autoFocus
-          multiline
-          returnKeyType="send"
-          placeholder={t("logging.log.placeholder")}
-          placeholderTextColor={theme.color.inkSecondary}
-          accessibilityLabel={t("logging.log.inputLabel")}
           style={{
-            minHeight: 72,
-            backgroundColor: theme.color.surface,
-            borderRadius: 18,
-            borderCurve: "continuous",
-            paddingHorizontal: 14,
-            paddingTop: 12,
-            paddingBottom: 12,
-            ...theme.text.body,
-            color: theme.color.ink,
-            textAlignVertical: "top",
+            alignItems: "center",
+            flex: 1,
+            flexDirection: "row",
+            gap: 6,
+            minHeight: 44,
           }}
+        >
+          <Icon name="pencil" size={15} color={theme.color.accentText} />
+          <Text style={[theme.text.label, { color: theme.color.accentText }]}>
+            {t("logging.log.manualShort")}
+          </Text>
+        </Tap>
+        <Button
+          label={t("logging.photoConfirmation.analyse")}
+          disabled={written.length < 2}
+          onPress={describe}
+          accessibilityLabel={t("logging.camera.analyseMeal")}
         />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Tap
-            onPress={() => {
-              router.back();
-              router.push({
-                pathname: "/manual",
-                params: {
-                  ...(written.length > 0 && { q: written }),
-                  ...(date !== undefined && { date }),
-                },
-              });
-            }}
-            style={{
-              flex: 1,
-              minHeight: 44,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-            }}
-          >
-            <Icon name="pencil" size={15} color={theme.color.accentText} />
-            <Text style={[theme.text.label, { color: theme.color.accentText }]}>
-              {t("logging.log.manualShort")}
-            </Text>
-          </Tap>
-          <Button
-            label={t("logging.photoConfirmation.analyse")}
-            disabled={written.length < 2}
-            onPress={describe}
-            accessibilityLabel={t("logging.camera.analyseMeal")}
-          />
-        </View>
-      </>
-    );
-  }
-);
+      </View>
+    </>
+  );
+};
+
+const Writing = memo(WritingComponent);
 
 /** One tap, no model: the cheapest way in must not be the deepest. */
-const HabitList = memo(() => {
+const HabitListComponent = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const habits = useHabitsStore((state) => state.habits);
@@ -380,13 +464,19 @@ const HabitList = memo(() => {
 
   const again = async (id: string) => {
     // Two taps in one frame both arrive before the rows grey out.
-    if (useHabitsStore.getState().logging !== null) return;
-    setFailed(false);
-    const result = await useHabitsStore.getState().log(id);
-    if (result.status === "error") {
-      setFailed(true);
+    if (useHabitsStore.getState().logging !== null) {
       return;
     }
+
+    setFailed(false);
+    const result = await useHabitsStore.getState().log(id);
+
+    if (result.status === "error") {
+      setFailed(true);
+
+      return;
+    }
+
     router.back();
     announceLogged(result);
   };
@@ -397,9 +487,9 @@ const HabitList = memo(() => {
         style={[
           theme.text.caption,
           {
-            paddingVertical: theme.space.md,
-            paddingRight: theme.space.lg,
             color: theme.color.inkSecondary,
+            paddingRight: theme.space.lg,
+            paddingVertical: theme.space.md,
           },
         ]}
       >
@@ -416,9 +506,9 @@ const HabitList = memo(() => {
           style={[
             theme.text.caption,
             {
-              paddingTop: 10,
-              paddingRight: theme.space.lg,
               color: theme.color.danger,
+              paddingRight: theme.space.lg,
+              paddingTop: 10,
             },
           ]}
         >
@@ -430,21 +520,23 @@ const HabitList = memo(() => {
           key={habit.id}
           disabled={logging !== null}
           dim={logging !== habit.id}
-          onPress={() => void again(habit.id)}
+          onPress={() => {
+            void again(habit.id);
+          }}
           accessibilityLabel={t("logging.log.again", { title: habit.title })}
           accessibilityState={{
-            disabled: logging !== null,
             busy: logging === habit.id,
+            disabled: logging !== null,
           }}
           style={{
-            minHeight: 56,
-            flexDirection: "row",
             alignItems: "center",
+            borderTopColor: theme.color.line,
+            borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+            flexDirection: "row",
             gap: 10,
+            minHeight: 56,
             paddingRight: theme.space.md,
             paddingVertical: 9,
-            borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-            borderTopColor: theme.color.line,
           }}
         >
           {habit.favorite && (
@@ -461,7 +553,7 @@ const HabitList = memo(() => {
               numberOfLines={2}
               style={[
                 theme.text.label,
-                { fontWeight: "400", color: theme.color.ink },
+                { color: theme.color.ink, fontWeight: "400" },
               ]}
             >
               {habit.title}
@@ -479,12 +571,12 @@ const HabitList = memo(() => {
           </Text>
           <View
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              backgroundColor: theme.color.surface,
               alignItems: "center",
+              backgroundColor: theme.color.surface,
+              borderRadius: 15,
+              height: 30,
               justifyContent: "center",
+              width: 30,
             }}
           >
             {logging === habit.id ? (
@@ -502,9 +594,11 @@ const HabitList = memo(() => {
       ))}
     </ScrollView>
   );
-});
+};
 
-export default function CameraScreen() {
+const HabitList = memo(HabitListComponent);
+
+const CameraScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -578,10 +672,7 @@ export default function CameraScreen() {
     [date]
   );
 
-  const onDistance = useCallback(
-    (cm: number) => setBand(cm > 60 ? "far" : cm < 20 ? "near" : "ok"),
-    []
-  );
+  const onDistance = useCallback((cm: number) => setBand(bandOf(cm)), []);
 
   const send = (
     base64: string,
@@ -592,7 +683,7 @@ export default function CameraScreen() {
     // A full-screen modal cannot be replaced by a sheet: it closes, and the sheet opens.
     router.back();
     router.push({
-      params: date === undefined ? {} : { date },
+      params: dateParams(date),
       pathname: "/log",
     });
     void analysePhoto(
@@ -612,6 +703,7 @@ export default function CameraScreen() {
     if (chosen.canceled || !chosen.assets[0]) {
       return;
     }
+
     setShot({ depth: null, uri: chosen.assets[0].uri });
   };
 
@@ -619,18 +711,8 @@ export default function CameraScreen() {
     if (busy || !camera.current) {
       return;
     }
-    setBusy(true);
 
-    try {
-      const shot = await camera.current.takePicture();
-
-      if (!shot) {
-        return;
-      }
-      setShot(shot);
-    } finally {
-      setBusy(false);
-    }
+    await takeShot(camera.current, setBusy, setShot);
   };
 
   if (shot !== null) {
@@ -723,12 +805,16 @@ export default function CameraScreen() {
           {permission.canAskAgain ? (
             <Button
               label={t("logging.scanner.allow")}
-              onPress={() => void requestPermission()}
+              onPress={() => {
+                void requestPermission();
+              }}
             />
           ) : (
             <Button
               label={t("common.openSettings")}
-              onPress={() => void Linking.openSettings()}
+              onPress={() => {
+                void Linking.openSettings();
+              }}
             />
           )}
           <Button
@@ -738,7 +824,7 @@ export default function CameraScreen() {
             onPress={() => {
               router.back();
               router.push({
-                params: date === undefined ? {} : { date },
+                params: dateParams(date),
                 pathname: "/log",
               });
             }}
@@ -839,7 +925,9 @@ export default function CameraScreen() {
             </Glass>
           </Tap>
           <Tap
-            onPress={() => void pickFromGallery()}
+            onPress={() => {
+              void pickFromGallery();
+            }}
             accessibilityLabel={t("logging.camera.pickPhoto")}
           >
             <Glass
@@ -869,11 +957,7 @@ export default function CameraScreen() {
             ) : (
               <Found
                 barcode={barcode}
-                product={
-                  product !== null && product.barcode === barcode
-                    ? product
-                    : null
-                }
+                product={productFor(product, barcode)}
                 status={productStatus}
                 onDismiss={() => {
                   ignored.current = barcode;
@@ -964,7 +1048,9 @@ export default function CameraScreen() {
                 </Text>
               )}
               <Tap
-                onPress={() => void shoot()}
+                onPress={() => {
+                  void shoot();
+                }}
                 accessibilityLabel={t("logging.camera.shoot")}
                 accessibilityState={{ busy }}
                 style={{
@@ -1103,4 +1189,6 @@ export default function CameraScreen() {
       </View>
     </View>
   );
-}
+};
+
+export default CameraScreen;

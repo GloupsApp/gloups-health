@@ -11,10 +11,34 @@ import { KG_RANGE } from "@/store/weights";
 import { useTheme } from "@/theme/use-theme";
 
 /**
+ * Sends the reading, then copies it to Santé without waiting on it. False when
+ * the API refused it or `onRecorded` failed, as the form then says it failed.
+ */
+const recordWeight = async (
+  kg: number,
+  measuredAt: string,
+  onRecorded: () => void
+): Promise<boolean> => {
+  try {
+    await apiFetch("/health/weight", {
+      body: JSON.stringify({ kg, measuredAt }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    void pushWeightToHealth(getHealthBridge(), { kg, measuredAt });
+    onRecorded();
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Weighing yourself is a daily gesture; going through the profile form for it
  * is not. The budget follows the scale, so this is not only a curve.
  */
-export function WeighIn({ onSaved }: { onSaved: () => void }) {
+export const WeighIn = ({ onSaved }: { onSaved: () => void }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -35,21 +59,17 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
       Math.floor(Date.now() / 1000) * 1000
     ).toISOString();
 
-    try {
-      await apiFetch("/health/weight", {
-        body: JSON.stringify({ kg, measuredAt }),
-        headers: { "content-type": "application/json" },
-        method: "POST",
-      });
-      void pushWeightToHealth(getHealthBridge(), { kg, measuredAt });
+    const recorded = await recordWeight(kg, measuredAt, () => {
       setOpen(false);
       setTyped("");
       onSaved();
-    } catch {
+    });
+
+    if (!recorded) {
       setFailed(true);
-    } finally {
-      setSaving(false);
     }
+
+    setSaving(false);
   };
 
   if (!open) {
@@ -101,14 +121,14 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
           placeholderTextColor={theme.color.inkTertiary}
           accessibilityLabel={t("home.progress.weighIn.kgLabel")}
           style={{
+            backgroundColor: theme.color.surface,
+            borderRadius: theme.radius.pill,
             flex: 1,
             minHeight: 44,
-            borderRadius: theme.radius.pill,
             paddingHorizontal: 16,
-            backgroundColor: theme.color.surface,
             ...theme.text.bodyStrong,
-            lineHeight: undefined,
             color: theme.color.ink,
+            lineHeight: undefined,
           }}
         />
         <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
@@ -119,7 +139,7 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
           size="compact"
           disabled={!ready}
           loading={saving}
-          onPress={() => void save()}
+          onPress={save}
         />
       </View>
       {failed && (
@@ -129,4 +149,4 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
       )}
     </View>
   );
-}
+};

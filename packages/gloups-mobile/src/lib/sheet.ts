@@ -7,8 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
  * them again leaves an empty band above the header. Elsewhere the sheet fills
  * the window and the inset is real.
  */
-export function useSheetTop(): number {
+export const useSheetTop = (): number => {
   const insets = useSafeAreaInsets();
 
   return Platform.OS === "ios" ? 14 : insets.top + 12;
-}
+};

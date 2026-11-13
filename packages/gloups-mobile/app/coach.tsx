@@ -52,13 +52,24 @@ const BUBBLE_RADIUS = 20;
 const NO_CHIPS: Suggestion[] = [];
 
 /** A meal the coach touched, opened from the thread, and an addition taken back where it was made. */
-function MealCard({
+/** What the coach did to a meal, said in the row. */
+const mealLine = (gone: boolean, action: string) => {
+  if (gone) {
+    return "planning.coach.meal.removed";
+  }
+
+  return action === "fixed"
+    ? "planning.coach.meal.fixed"
+    : "planning.coach.meal.added";
+};
+
+const MealCard = ({
   meal,
   onUndo,
 }: {
   meal: CoachMeal;
   onUndo: (mealId: string) => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const gone = meal.undone === true || meal.action === "removed";
@@ -120,14 +131,7 @@ function MealCard({
               },
             ]}
           >
-            {t(
-              gone
-                ? "planning.coach.meal.removed"
-                : meal.action === "fixed"
-                  ? "planning.coach.meal.fixed"
-                  : "planning.coach.meal.added",
-              { title: meal.title }
-            )}
+            {t(mealLine(gone, meal.action), { title: meal.title })}
           </Text>
           {!gone && (
             <Text
@@ -156,10 +160,10 @@ function MealCard({
       )}
     </View>
   );
-}
+};
 
 /** The portions an answer gives, read as a list rather than a sentence, and noted in one tap. */
-function PlateCard({
+const PlateCard = ({
   plate,
   noted,
   onNote,
@@ -167,7 +171,7 @@ function PlateCard({
   plate: CoachPlate;
   noted: boolean;
   onNote: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
@@ -296,35 +300,33 @@ function PlateCard({
       )}
     </View>
   );
-}
-
-/** What the coach is doing, named after the tool it reached for. */
-const STEP_KEY: Partial<
-  Record<
-    string,
-    | "logMeal"
-    | "fixMeal"
-    | "removeMeal"
-    | "readDays"
-    | "readWeights"
-    | "setLever"
-    | "showPlate"
-  >
-> = {
-  fix_meal: "fixMeal",
-  log_meal: "logMeal",
-  read_days: "readDays",
-  read_weights: "readWeights",
-  remove_meal: "removeMeal",
-  set_lever: "setLever",
-  show_plate: "showPlate",
 };
 
+/** What the coach is doing, named after the tool it reached for. */
+const STEP_KEY = new Map<
+  string,
+  | "logMeal"
+  | "fixMeal"
+  | "removeMeal"
+  | "readDays"
+  | "readWeights"
+  | "setLever"
+  | "showPlate"
+>([
+  ["fix_meal", "fixMeal"],
+  ["log_meal", "logMeal"],
+  ["read_days", "readDays"],
+  ["read_weights", "readWeights"],
+  ["remove_meal", "removeMeal"],
+  ["set_lever", "setLever"],
+  ["show_plate", "showPlate"],
+]);
+
 /** The wait, said truthfully: the sparkle at work and the step it is on. */
-function Thinking({ step }: { step: string | null }) {
+const Thinking = ({ step }: { step: string | null }) => {
   const theme = useTheme();
   const { t } = useTranslation();
-  const key = step === null ? undefined : STEP_KEY[step];
+  const key = step === null ? undefined : STEP_KEY.get(step);
   const label = t(`planning.coach.steps.${key ?? "thinking"}`);
   const thinking = t("planning.coach.steps.thinking");
 
@@ -366,10 +368,10 @@ function Thinking({ step }: { step: string | null }) {
       </Animated.Text>
     </View>
   );
-}
+};
 
 /** The plate card while the coach is still filling it in. */
-function PlateSkeleton() {
+const PlateSkeleton = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const pulse = useSharedValue(0.45);
@@ -417,7 +419,7 @@ function PlateSkeleton() {
           {t("planning.coach.plate.yours")}
         </Text>
       </View>
-      {["100%", "78%", "90%"].map((width) => (
+      {(["100%", "78%", "90%"] as const).map((width) => (
         <Animated.View
           key={width}
           style={[
@@ -425,7 +427,7 @@ function PlateSkeleton() {
               backgroundColor: theme.color.track,
               borderRadius: 5,
               height: 10,
-              width: width as `${number}%`,
+              width,
             },
             breathe,
           ]}
@@ -433,13 +435,13 @@ function PlateSkeleton() {
       ))}
     </View>
   );
-}
+};
 
 /**
  * The answer while it is written: the only part of the screen that follows
  * the stream, so a chunk redraws this bubble and not the thread.
  */
-function Answer() {
+const Answer = () => {
   const theme = useTheme();
 
   const { writing, step } = useCoachStore(
@@ -469,334 +471,344 @@ function Answer() {
       {step === "show_plate" && <PlateSkeleton />}
     </>
   );
-}
+};
 
 /** "Aujourd'hui 18 h 52", "Hier 9 h 05", "12 octobre 18 h 52". */
-function stampOf(createdAt: string, now: Date, t: TFunction): string {
+const stampOf = (createdAt: string, now: Date, t: TFunction): string => {
   const at = new Date(createdAt);
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);
 
-  const day =
-    at >= midnight
-      ? t("planning.coach.stamp.today")
-      : at.getTime() >= midnight.getTime() - 86_400_000
-        ? t("planning.coach.stamp.yesterday")
-        : dateFormat({ day: "numeric", month: "long" }).format(at);
+  const time = formatTime(at);
 
-  return `${day} ${formatTime(at)}`;
-}
+  if (at >= midnight) {
+    return `${t("planning.coach.stamp.today")} ${time}`;
+  }
 
-const Bubble = memo(
-  ({
-    message,
-    stamp,
-    onUndo,
-    onNotePlate,
-  }: {
-    message: CoachMessage;
-    stamp: string | null;
-    onUndo: (mealId: string) => void;
-    onNotePlate: (messageId: string) => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const mine = message.role === "user";
-    const plate = message.plate;
-    const noted =
-      plate?.mealId !== undefined &&
-      message.meals.some(
-        (meal) => meal.id === plate.mealId && meal.undone !== true
-      );
+  if (at.getTime() >= midnight.getTime() - 86_400_000) {
+    return `${t("planning.coach.stamp.yesterday")} ${time}`;
+  }
 
-    return (
-      <>
-        {stamp !== null && (
-          <Text
-            style={[
-              theme.text.caption,
-              {
-                fontSize: 12,
-                textAlign: "center",
-                color: theme.color.inkSecondary,
-                marginTop: 4,
-              },
-            ]}
-          >
-            {stamp}
-          </Text>
-        )}
+  return `${dateFormat({ day: "numeric", month: "long" }).format(at)} ${time}`;
+};
+
+const BubbleComponent = ({
+  message,
+  stamp,
+  onUndo,
+  onNotePlate,
+}: {
+  message: CoachMessage;
+  stamp: string | null;
+  onUndo: (mealId: string) => void;
+  onNotePlate: (messageId: string) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const mine = message.role === "user";
+  const { id: messageId, plate } = message;
+
+  const noted =
+    plate?.mealId !== undefined &&
+    message.meals.some(
+      (meal) => meal.id === plate.mealId && meal.undone !== true
+    );
+
+  return (
+    <>
+      {stamp !== null && (
+        <Text
+          style={[
+            theme.text.caption,
+            {
+              color: theme.color.inkSecondary,
+              fontSize: 12,
+              marginTop: 4,
+              textAlign: "center",
+            },
+          ]}
+        >
+          {stamp}
+        </Text>
+      )}
+      <View
+        style={{
+          alignSelf: mine ? "flex-end" : "flex-start",
+          gap: 6,
+          maxWidth: mine ? "78%" : "84%",
+        }}
+      >
         <View
           style={{
+            alignItems: "flex-end",
             alignSelf: mine ? "flex-end" : "flex-start",
-            maxWidth: mine ? "78%" : "84%",
+            flexDirection: "row",
             gap: 6,
           }}
         >
+          {!mine && <GloupMark size={26} />}
           <View
+            accessible
+            accessibilityLabel={t(
+              mine
+                ? "planning.coach.bubble.you"
+                : "planning.coach.bubble.coach",
+              { content: message.content }
+            )}
             style={{
-              alignSelf: mine ? "flex-end" : "flex-start",
-              flexDirection: "row",
-              alignItems: "flex-end",
-              gap: 6,
+              backgroundColor: mine
+                ? theme.color.primaryFill
+                : theme.color.card,
+              borderRadius: BUBBLE_RADIUS,
+              flexShrink: 1,
+              paddingHorizontal: 14,
+              paddingVertical: 9,
             }}
           >
-            {!mine && <GloupMark size={26} />}
-            <View
-              accessible
-              accessibilityLabel={t(
-                mine
-                  ? "planning.coach.bubble.you"
-                  : "planning.coach.bubble.coach",
-                { content: message.content }
-              )}
-              style={{
-                flexShrink: 1,
-                backgroundColor: mine
-                  ? theme.color.primaryFill
-                  : theme.color.card,
-                borderRadius: BUBBLE_RADIUS,
-                paddingHorizontal: 14,
-                paddingVertical: 9,
-              }}
+            <Text
+              style={[
+                theme.text.body,
+                { color: mine ? theme.color.onPrimary : theme.color.ink },
+              ]}
             >
-              <Text
-                style={[
-                  theme.text.body,
-                  { color: mine ? theme.color.onPrimary : theme.color.ink },
-                ]}
-              >
-                {message.content}
-              </Text>
-            </View>
+              {message.content}
+            </Text>
           </View>
-
-          {plate !== undefined &&
-            plate !== null &&
-            message.id !== undefined && (
-              <PlateCard
-                key={noted ? "noted" : "open"}
-                plate={plate}
-                noted={noted}
-                onNote={() => onNotePlate(message.id!)}
-              />
-            )}
-
-          {message.meals.map((meal) => (
-            <MealCard
-              key={`${meal.id}-${meal.action}`}
-              meal={meal}
-              onUndo={onUndo}
-            />
-          ))}
         </View>
-      </>
-    );
-  }
-);
+
+        {plate !== undefined && plate !== null && messageId !== undefined && (
+          <PlateCard
+            key={noted ? "noted" : "open"}
+            plate={plate}
+            noted={noted}
+            onNote={() => onNotePlate(messageId)}
+          />
+        )}
+
+        {message.meals.map((meal) => (
+          <MealCard
+            key={`${meal.id}-${meal.action}`}
+            meal={meal}
+            onUndo={onUndo}
+          />
+        ))}
+      </View>
+    </>
+  );
+};
+
+const Bubble = memo(BubbleComponent);
 
 /** Next questions, one tap each, in a row above the field. */
-const Chips = memo(
-  ({
-    chips,
-    onPick,
-  }: {
-    chips: Suggestion[];
-    onPick: (chip: Suggestion) => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    return (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        style={{ marginHorizontal: -12 }}
-        contentContainerStyle={{
-          paddingHorizontal: 12,
-          paddingVertical: 4,
-          gap: 6,
-        }}
-      >
-        {chips.map((chip) => (
-          <Tap
-            key={chip.label}
-            onPress={() => onPick(chip)}
-            accessibilityHint={
-              chip.draft !== undefined
-                ? t("planning.coach.chips.draftHint")
-                : t("planning.coach.chips.sendHint")
-            }
-            style={{
-              minHeight: 36,
-              justifyContent: "center",
-              paddingHorizontal: 13,
-              borderRadius: theme.radius.pill,
-              backgroundColor: theme.color.card,
-            }}
-            hitSlop={4}
-          >
-            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
-              {chip.label}
-            </Text>
-          </Tap>
-        ))}
-      </ScrollView>
-    );
-  }
-);
+const ChipsComponent = ({
+  chips,
+  onPick,
+}: {
+  chips: Suggestion[];
+  onPick: (chip: Suggestion) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ marginHorizontal: -12 }}
+      contentContainerStyle={{
+        gap: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 4,
+      }}
+    >
+      {chips.map((chip) => (
+        <Tap
+          key={chip.label}
+          onPress={() => onPick(chip)}
+          accessibilityHint={
+            chip.draft === undefined
+              ? t("planning.coach.chips.sendHint")
+              : t("planning.coach.chips.draftHint")
+          }
+          style={{
+            backgroundColor: theme.color.card,
+            borderRadius: theme.radius.pill,
+            justifyContent: "center",
+            minHeight: 36,
+            paddingHorizontal: 13,
+          }}
+          hitSlop={4}
+        >
+          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+            {chip.label}
+          </Text>
+        </Tap>
+      ))}
+    </ScrollView>
+  );
+};
+
+const Chips = memo(ChipsComponent);
 
 /**
  * Keeps its own letters, so typing redraws this bar and not the thread. A
  * chip that starts a sentence hands its words in through seed.
  */
-const Composer = memo(
-  ({
-    busy,
-    seed,
-    chips,
-    onPick,
-    onSend,
-  }: {
-    busy: boolean;
-    seed: { text: string } | null;
-    chips: Suggestion[];
-    onPick: (chip: Suggestion) => void;
-    onSend: (text: string) => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const insets = useSafeAreaInsets();
-    const input = useRef<TextInputInstance>(null);
-    // A question that went unanswered comes back here, ready to send again.
-    const failed = useCoachStore((state) => state.failed);
-    const [draft, setDraft] = useState(() => failed ?? seed?.text ?? "");
-    // A new seed or a new failure replaces the letters, the failure last.
-    const [seenSeed, setSeenSeed] = useState(seed);
-    const [seenFailed, setSeenFailed] = useState(failed);
-    if (seed !== seenSeed || failed !== seenFailed) {
-      setSeenSeed(seed);
-      setSeenFailed(failed);
-      if (failed !== seenFailed && failed !== null) setDraft(failed);
-      else if (seed !== seenSeed && seed !== null) setDraft(seed.text);
+const ComposerComponent = ({
+  busy,
+  seed,
+  chips,
+  onPick,
+  onSend,
+}: {
+  busy: boolean;
+  seed: { text: string } | null;
+  chips: Suggestion[];
+  onPick: (chip: Suggestion) => void;
+  onSend: (text: string) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const input = useRef<TextInputInstance>(null);
+  // A question that went unanswered comes back here, ready to send again.
+  const failed = useCoachStore((state) => state.failed);
+  const [draft, setDraft] = useState(() => failed ?? seed?.text ?? "");
+  // A new seed or a new failure replaces the letters, the failure last.
+  const [seenSeed, setSeenSeed] = useState(seed);
+  const [seenFailed, setSeenFailed] = useState(failed);
+
+  if (seed !== seenSeed || failed !== seenFailed) {
+    setSeenSeed(seed);
+    setSeenFailed(failed);
+
+    if (failed !== seenFailed && failed !== null) {
+      setDraft(failed);
+    } else if (seed !== seenSeed && seed !== null) {
+      setDraft(seed.text);
     }
-    const remaining = useCoachStore((state) => state.remaining);
-    // A sheet starts below the top of the screen, which throws KeyboardAvoidingView's
-    // arithmetic off; the bar rides the keyboard's own height instead, frame by frame.
-    const keyboard = useAnimatedKeyboard();
-    const lift = useAnimatedStyle(() => ({
-      paddingBottom: Math.max(keyboard.height.value + 8, insets.bottom, 8),
-    }));
+  }
 
-    useEffect(() => {
-      if (seed !== null) input.current?.focus();
-    }, [seed]);
+  const remaining = useCoachStore((state) => state.remaining);
+  // A sheet starts below the top of the screen, which throws KeyboardAvoidingView's
+  // arithmetic off; the bar rides the keyboard's own height instead, frame by frame.
+  const keyboard = useAnimatedKeyboard();
 
-    const blocked = draft.trim().length < 2 || busy;
+  const lift = useAnimatedStyle(() => ({
+    paddingBottom: Math.max(keyboard.height.value + 8, insets.bottom, 8),
+  }));
 
-    return (
-      <Animated.View
-        style={[
-          {
-            paddingHorizontal: 12,
-            paddingTop: theme.space.sm,
-            gap: 4,
-            backgroundColor: theme.color.background,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: theme.color.line,
-          },
-          lift,
-        ]}
+  useEffect(() => {
+    if (seed !== null) {
+      input.current?.focus();
+    }
+  }, [seed]);
+
+  const blocked = draft.trim().length < 2 || busy;
+
+  return (
+    <Animated.View
+      style={[
+        {
+          backgroundColor: theme.color.background,
+          borderTopColor: theme.color.line,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          gap: 4,
+          paddingHorizontal: 12,
+          paddingTop: theme.space.sm,
+        },
+        lift,
+      ]}
+    >
+      {chips.length > 0 && <Chips chips={chips} onPick={onPick} />}
+      <View
+        style={{
+          alignItems: "flex-end",
+          backgroundColor: theme.color.card,
+          borderRadius: 24,
+          flexDirection: "row",
+          gap: 8,
+          paddingLeft: 16,
+          paddingRight: 5,
+          paddingVertical: 5,
+        }}
       >
-        {chips.length > 0 && <Chips chips={chips} onPick={onPick} />}
-        <View
+        <TextInput
+          ref={input}
+          value={draft}
+          onChangeText={setDraft}
+          placeholder={t("planning.coach.composer.placeholder")}
+          accessibilityLabel={t("planning.coach.composer.a11y")}
+          placeholderTextColor={theme.color.inkSecondary}
+          multiline
           style={{
-            backgroundColor: theme.color.card,
-            flexDirection: "row",
-            alignItems: "flex-end",
-            gap: 8,
-            borderRadius: 24,
-            paddingLeft: 16,
-            paddingRight: 5,
-            paddingVertical: 5,
+            flex: 1,
+            maxHeight: 120,
+            minHeight: 38,
+            paddingBottom: 9,
+            paddingTop: 9,
+            ...theme.text.body,
+            color: theme.color.ink,
+          }}
+        />
+        <Tap
+          disabled={blocked}
+          dim={false}
+          onPress={() => {
+            const text = draft.trim();
+            setDraft("");
+            onSend(text);
+          }}
+          accessibilityLabel={t("planning.coach.composer.send")}
+          hitSlop={4}
+          style={{
+            alignItems: "center",
+            backgroundColor: blocked
+              ? theme.color.track
+              : theme.color.primaryFill,
+            borderRadius: 999,
+            height: 38,
+            justifyContent: "center",
+            width: 38,
           }}
         >
-          <TextInput
-            ref={input}
-            value={draft}
-            onChangeText={setDraft}
-            placeholder={t("planning.coach.composer.placeholder")}
-            accessibilityLabel={t("planning.coach.composer.a11y")}
-            placeholderTextColor={theme.color.inkSecondary}
-            multiline
-            style={{
-              flex: 1,
-              minHeight: 38,
-              maxHeight: 120,
-              paddingTop: 9,
-              paddingBottom: 9,
-              ...theme.text.body,
-              color: theme.color.ink,
-            }}
-          />
-          <Tap
-            disabled={blocked}
-            dim={false}
-            onPress={() => {
-              const text = draft.trim();
-              setDraft("");
-              onSend(text);
-            }}
-            accessibilityLabel={t("planning.coach.composer.send")}
-            hitSlop={4}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 999,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: blocked
-                ? theme.color.track
-                : theme.color.primaryFill,
-            }}
+          <Svg
+            width={19}
+            height={19}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={blocked ? theme.color.inkSecondary : theme.color.onPrimary}
+            strokeWidth={2.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
-            <Svg
-              width={19}
-              height={19}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke={
-                blocked ? theme.color.inkSecondary : theme.color.onPrimary
-              }
-              strokeWidth={2.6}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <Path d="M12 19V5M6 11l6-6 6 6" />
-            </Svg>
-          </Tap>
-        </View>
-        {/* The full count lives in the menu; the field only warns when it runs low. */}
-        {remaining !== null && remaining <= 2 && (
-          <Text
-            style={[
-              theme.text.caption,
-              {
-                fontSize: 12,
-                textAlign: "center",
-                color: theme.color.inkSecondary,
-              },
-            ]}
-          >
-            {t("planning.coach.composer.remaining", { count: remaining })}
-          </Text>
-        )}
-      </Animated.View>
-    );
-  }
-);
+            <Path d="M12 19V5M6 11l6-6 6 6" />
+          </Svg>
+        </Tap>
+      </View>
+      {/* The full count lives in the menu; the field only warns when it runs low. */}
+      {remaining !== null && remaining <= 2 && (
+        <Text
+          style={[
+            theme.text.caption,
+            {
+              color: theme.color.inkSecondary,
+              fontSize: 12,
+              textAlign: "center",
+            },
+          ]}
+        >
+          {t("planning.coach.composer.remaining", { count: remaining })}
+        </Text>
+      )}
+    </Animated.View>
+  );
+};
 
-export default function CoachScreen() {
+const Composer = memo(ComposerComponent);
+
+const CoachScreen = () => {
   const theme = useTheme();
   const { t, i18n } = useTranslation();
   const sheetTop = useSheetTop();
@@ -822,6 +834,7 @@ export default function CoachScreen() {
     if (handed === undefined || handed === "") {
       return;
     }
+
     router.setParams({ ask: "" });
   }, [handed]);
 
@@ -859,11 +872,13 @@ export default function CoachScreen() {
                     t("planning.coach.menu.confirmTitle"),
                     t("planning.coach.menu.confirmMessage"),
                     [
-                      { text: t("common.cancel"), style: "cancel" },
+                      { style: "cancel", text: t("common.cancel") },
                       {
-                        text: t("planning.coach.menu.erase"),
+                        onPress: () => {
+                          void clear();
+                        },
                         style: "destructive",
-                        onPress: () => void clear(),
+                        text: t("planning.coach.menu.erase"),
                       },
                     ]
                   ),
@@ -890,6 +905,7 @@ export default function CoachScreen() {
       if (useCoachStore.getState().status === "sending") {
         return;
       }
+
       const lastLever = useCoachStore.getState().lever;
       await ask(text);
       const after = useCoachStore.getState();
@@ -898,6 +914,7 @@ export default function CoachScreen() {
       if (answer?.role === "assistant") {
         AccessibilityInfo.announceForAccessibility(answer.content);
       }
+
       if ((after.messages.at(-1)?.meals.length ?? 0) > 0) {
         await Promise.all([loadDay(todayKey()), loadProgress()]);
       } else if (after.lever !== lastLever) {
@@ -907,7 +924,12 @@ export default function CoachScreen() {
     [ask, loadDay, loadProgress]
   );
 
-  const askFromCompass = useCallback((text: string) => void send(text), [send]);
+  const askFromCompass = useCallback(
+    (text: string) => {
+      void send(text);
+    },
+    [send]
+  );
 
   const pick = useCallback(
     (chip: Suggestion) => {
@@ -922,34 +944,37 @@ export default function CoachScreen() {
 
   const takeBack = useCallback(
     (mealId: string) => {
-      void undo(mealId).then((done) => {
-        if (done) {
+      const takeBackMeal = async () => {
+        if (await undo(mealId)) {
           void loadDay(todayKey());
         }
-      });
+      };
+
+      void takeBackMeal();
     },
     [undo, loadDay]
   );
 
   const notePlate = useCallback(
     (messageId: string) => {
-      void useCoachStore
-        .getState()
-        .notePlate(messageId)
-        .then((outcome) => {
-          if (outcome === "noted") {
-            void Promise.all([loadDay(todayKey()), loadProgress()]);
-          } else {
-            Alert.alert(
-              outcome === "quota"
-                ? t("planning.coach.notePlate.quotaTitle")
-                : t("planning.coach.notePlate.errorTitle"),
-              outcome === "quota"
-                ? t("planning.coach.notePlate.quotaMessage")
-                : t("planning.coach.notePlate.errorMessage")
-            );
-          }
-        });
+      const note = async () => {
+        const outcome = await useCoachStore.getState().notePlate(messageId);
+
+        if (outcome === "noted") {
+          void Promise.all([loadDay(todayKey()), loadProgress()]);
+        } else {
+          Alert.alert(
+            outcome === "quota"
+              ? t("planning.coach.notePlate.quotaTitle")
+              : t("planning.coach.notePlate.errorTitle"),
+            outcome === "quota"
+              ? t("planning.coach.notePlate.quotaMessage")
+              : t("planning.coach.notePlate.errorMessage")
+          );
+        }
+      };
+
+      void note();
     },
     [loadDay, loadProgress, t]
   );
@@ -963,6 +988,7 @@ export default function CoachScreen() {
     if (follow.current !== null) {
       return;
     }
+
     follow.current = setTimeout(() => {
       follow.current = null;
       scroll.current?.scrollToEnd({ animated: true });
@@ -1020,6 +1046,7 @@ export default function CoachScreen() {
     if (empty) {
       return status !== "loading" && status !== "error" ? chips : NO_CHIPS;
     }
+
     return status === "ready" || status === "idle" ? followUps : NO_CHIPS;
   }, [empty, status, chips, followUps]);
 
@@ -1190,7 +1217,9 @@ export default function CoachScreen() {
               variant="secondary"
               size="compact"
               style={{ alignSelf: "flex-start", marginTop: 6 }}
-              onPress={() => void load()}
+              onPress={() => {
+                void load();
+              }}
             />
           </View>
         )}
@@ -1240,4 +1269,6 @@ export default function CoachScreen() {
       />
     </View>
   );
-}
+};
+
+export default CoachScreen;

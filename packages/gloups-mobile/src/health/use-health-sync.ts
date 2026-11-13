@@ -12,28 +12,33 @@ const LIVE_THROTTLE_MS = 60 * 1000;
  * the app opens, each time it comes back to the front, and as movement lands
  * in Health while it is open. Returns when Health was last read.
  */
-export function useHealthSync(onSynced: () => void): Date | null {
+export const useHealthSync = (onSynced: () => void): Date | null => {
   const [readAt, setReadAt] = useState<Date | null>(null);
 
   useEffect(() => {
     let lastLive = 0;
 
+    const read = async (force: boolean) => {
+      const outcome = await syncHealth({ force });
+
+      if (
+        outcome?.status === "synced" &&
+        (outcome.daysWritten > 0 || outcome.weightsWritten > 0)
+      ) {
+        onSynced();
+      }
+
+      const at = await lastSyncedAt();
+
+      setReadAt((previous) =>
+        previous?.getTime() === at?.getTime() ? previous : at
+      );
+    };
+
     const run = (force: boolean) => {
-      void syncHealth({ force })
-        .then(async (outcome) => {
-          if (
-            outcome?.status === "synced" &&
-            (outcome.daysWritten > 0 || outcome.weightsWritten > 0)
-          ) {
-            onSynced();
-          }
-          const at = await lastSyncedAt();
-          setReadAt((previous) =>
-            previous?.getTime() === at?.getTime() ? previous : at
-          );
-        })
+      read(force).catch(() => {
         // The next foreground or Health change tries again.
-        .catch(() => {});
+      });
     };
 
     const bridge = getHealthBridge();
@@ -55,6 +60,7 @@ export function useHealthSync(onSynced: () => void): Date | null {
           if (Date.now() - lastLive < LIVE_THROTTLE_MS) {
             return;
           }
+
           lastLive = Date.now();
           run(true);
         }) ?? null;
@@ -80,4 +86,4 @@ export function useHealthSync(onSynced: () => void): Date | null {
   }, [onSynced]);
 
   return readAt;
-}
+};

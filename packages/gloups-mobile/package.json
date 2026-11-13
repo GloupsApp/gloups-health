@@ -82,6 +82,14 @@
     "typescript": "6.0.3"
   },
   "jest": {
+    "moduleNameMapper": {
+      "^@react-native-async-storage/async-storage$": "<rootDir>/test/fakes/async-storage.ts",
+      "^expo-localization$": "<rootDir>/test/fakes/localization.ts",
+      "^expo-secure-store$": "<rootDir>/test/fakes/secure-store.ts",
+      "^react-native-reanimated$": "<rootDir>/test/fakes/reanimated.js",
+      "^react-native-safe-area-context$": "<rootDir>/test/fakes/safe-area-context.js",
+      "^react-native-worklets$": "<rootDir>/test/fakes/worklets.js"
+    },
     "preset": "jest-expo",
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.js"

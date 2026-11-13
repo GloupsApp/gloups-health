@@ -1,14 +1,75 @@
 import type { DaySummary } from "@gloups/contracts";
 import { router } from "expo-router";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
 import { Icon } from "@/components/icon";
+import type { IconName } from "@/components/icon";
 import { Tap } from "@/components/tap";
 import { formatDecimal } from "@/i18n/format";
 import { formatCalories } from "@/lib/format";
 import { formatKg } from "@/lib/progress-format";
 import { useTheme } from "@/theme/use-theme";
+
+type Adjustment = NonNullable<DaySummary["adjustment"]>;
+
+const adjustedBody = (adjustment: Adjustment, t: TFunction): string => {
+  // The pace chosen, as the profile offers it; the pace measured, as Progrès shows it.
+  const asked = formatDecimal(Math.abs(adjustment.askedKgPerWeek));
+  const observed = formatKg(Math.abs(adjustment.observedKgPerWeek));
+
+  if (adjustment.askedKgPerWeek === 0) {
+    return t("home.budget.adjustedMaintain", { kg: observed });
+  }
+
+  return adjustment.observedKgPerWeek < 0
+    ? t("home.budget.adjustedLosing", { asked, kg: observed })
+    : t("home.budget.adjustedGaining", { asked, kg: observed });
+};
+
+/** What the notice says: its heading, then why. */
+interface Said {
+  body: string;
+  title: string;
+}
+
+const saidOf = (adjustment: Adjustment, t: TFunction): Said => {
+  const kcal = formatCalories(adjustment.budgetKcal);
+  const hungry = adjustment.hungryDays;
+
+  if (adjustment.verdict === "adjusted") {
+    return {
+      body: adjustedBody(adjustment, t),
+      title: t("home.budget.adjustedTitle", { kcal }),
+    };
+  }
+
+  if (adjustment.verdict === "under_floor") {
+    return {
+      body: t("home.budget.underFloorBody", {
+        kg: formatKg(Math.abs(adjustment.observedKgPerWeek)),
+      }),
+      title: t("home.budget.underFloorTitle", { kcal }),
+    };
+  }
+
+  return {
+    body:
+      adjustment.verdict === "held"
+        ? t("home.budget.heldBody", { hungry })
+        : t("home.budget.strainedBody", { hungry }),
+    title: t("home.budget.unchangedTitle", { kcal }),
+  };
+};
+
+const iconOf = (adjustment: Adjustment): IconName => {
+  if (adjustment.verdict !== "adjusted") {
+    return "exclamation";
+  }
+
+  return adjustment.deltaKcal < 0 ? "minus" : "plus";
+};
 
 /**
  * What the fortnight review did, said once on the day screen. The objective
@@ -16,59 +77,22 @@ import { useTheme } from "@/theme/use-theme";
  * wrong, but it never moves quietly: this says what changed, why, and puts the
  * calories back on one tap.
  */
-export function BudgetNotice({
+export const BudgetNotice = ({
   adjustment,
   onSeen,
   onUndo,
 }: {
-  adjustment: NonNullable<DaySummary["adjustment"]>;
+  adjustment: Adjustment;
   onSeen: () => void;
   onUndo: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
-  const removed = adjustment.deltaKcal < 0;
-  // The pace chosen, as the profile offers it; the pace measured, as Progrès shows it.
-  const asked = formatDecimal(Math.abs(adjustment.askedKgPerWeek));
-  const observed = formatKg(Math.abs(adjustment.observedKgPerWeek));
-  const hungry = adjustment.hungryDays;
 
   // held is the review where the weight allowed a deeper cut and the evenings
   // did not, strained the one where the rate itself is what has to give, and
   // under_floor the one where the days eaten are too thin, not the objective.
-  const said =
-    adjustment.verdict === "adjusted"
-      ? {
-          body:
-            adjustment.askedKgPerWeek === 0
-              ? t("home.budget.adjustedMaintain", { kg: observed })
-              : adjustment.observedKgPerWeek < 0
-                ? t("home.budget.adjustedLosing", { kg: observed, asked })
-                : t("home.budget.adjustedGaining", { kg: observed, asked }),
-          title: t("home.budget.adjustedTitle", {
-            kcal: formatCalories(adjustment.budgetKcal),
-          }),
-        }
-      : adjustment.verdict === "under_floor"
-        ? {
-            body: t("home.budget.underFloorBody", { kg: observed }),
-            title: t("home.budget.underFloorTitle", {
-              kcal: formatCalories(adjustment.budgetKcal),
-            }),
-          }
-        : adjustment.verdict === "held"
-          ? {
-              body: t("home.budget.heldBody", { hungry }),
-              title: t("home.budget.unchangedTitle", {
-                kcal: formatCalories(adjustment.budgetKcal),
-              }),
-            }
-          : {
-              body: t("home.budget.strainedBody", { hungry }),
-              title: t("home.budget.unchangedTitle", {
-                kcal: formatCalories(adjustment.budgetKcal),
-              }),
-            };
+  const said = saidOf(adjustment, t);
 
   const tint =
     adjustment.verdict === "adjusted"
@@ -116,13 +140,7 @@ export function BudgetNotice({
           }}
         >
           <Icon
-            name={
-              adjustment.verdict === "adjusted"
-                ? removed
-                  ? "minus"
-                  : "plus"
-                : "exclamation"
-            }
+            name={iconOf(adjustment)}
             size={15}
             weight="bold"
             color={tint}
@@ -170,21 +188,23 @@ export function BudgetNotice({
               {t("home.budget.keepOld")}
             </Text>
           </Tap>
-        ) : adjustment.verdict === "under_floor" ? null : (
-          /* Nothing to undo: what this fortnight suggests is a gentler rate. */
-          <Tap
-            onPress={() => router.push("/settings/profile")}
-            accessibilityHint={t("home.budget.slowHint")}
-            style={button}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[theme.text.meta, { color: theme.color.ink }]}
+        ) : (
+          adjustment.verdict !== "under_floor" && (
+            /* Nothing to undo: what this fortnight suggests is a gentler rate. */
+            <Tap
+              onPress={() => router.push("/settings/profile")}
+              accessibilityHint={t("home.budget.slowHint")}
+              style={button}
             >
-              {t("home.budget.slow")}
-            </Text>
-          </Tap>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[theme.text.meta, { color: theme.color.ink }]}
+              >
+                {t("home.budget.slow")}
+              </Text>
+            </Tap>
+          )
         )}
         <Tap
           onPress={() => router.push("/activity")}
@@ -202,4 +222,4 @@ export function BudgetNotice({
       </View>
     </View>
   );
-}
+};

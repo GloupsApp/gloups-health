@@ -2,11 +2,11 @@ import { getPurchasesBridge, setPurchasesBridge } from "./purchases";
 import type { PurchasesBridge } from "./purchases";
 
 const stub: PurchasesBridge = {
-  configure: async () => undefined,
-  managementUrl: async () => null,
-  monthlyPrice: async () => "4,99 €",
-  purchaseMonthly: async () => ({ status: "purchased" }),
-  restore: async () => true,
+  configure: () => Promise.resolve(),
+  managementUrl: () => Promise.resolve(null),
+  monthlyPrice: () => Promise.resolve("4,99 €"),
+  purchaseMonthly: () => Promise.resolve({ status: "purchased" }),
+  restore: () => Promise.resolve(true),
 };
 
 describe("getPurchasesBridge", () => {

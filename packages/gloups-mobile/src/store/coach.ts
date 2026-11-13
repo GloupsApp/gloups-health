@@ -99,72 +99,125 @@ interface AskResponse {
   quota: { remaining: number };
 }
 
+/** What the coach's stream sends: a piece of the answer, the tool at work, or the answer whole. */
+interface StreamPayload extends Partial<AskResponse> {
+  tool?: unknown;
+}
+
+const isCount = <Value>(value: Value): value is Value & number =>
+  typeof value === "number";
+
+const mirrorOne = async (meal: CoachMeal): Promise<void> => {
+  if (meal.action === "removed") {
+    void forgetMealInHealth(getHealthBridge(), meal.id);
+
+    return;
+  }
+
+  try {
+    const parsed = safeParse(
+      mealSchema,
+      await apiFetch<unknown>(`/meals/${meal.id}`)
+    );
+
+    if (parsed.success) {
+      mirrorMealToHealth(parsed.data);
+    }
+  } catch {
+    // Best effort, like every write to Health.
+  }
+};
+
+/** One meal after the other, in the order the coach named them. */
+const mirrorInTurn = async ([meal, ...rest]: CoachMeal[]): Promise<void> => {
+  if (meal === undefined) {
+    return;
+  }
+
+  await mirrorOne(meal);
+  await mirrorInTurn(rest);
+};
+
+/**
+ * The coach's additions and fixes reach Health like any other meal. Its answer
+ * names them without their macros, so each is read back whole.
+ */
+const mirrorCoachMeals = async (meals: CoachMeal[]): Promise<void> => {
+  if (meals.length === 0 || getHealthBridge() === null) {
+    return;
+  }
+
+  const { writeMeals } = await readPreferences();
+
+  if (!writeMeals) {
+    return;
+  }
+
+  await mirrorInTurn(meals);
+};
+
 export const useCoachStore = create<CoachStore>((set, get) => ({
   ask: async (text) => {
     // Show what was typed straight away: waiting on the round trip to echo the
     // question makes the conversation feel broken.
     set((state) => ({
-      status: "sending",
-      writing: "",
-      step: null,
       failed: null,
       messages: [
         ...state.messages,
         {
-          role: "user",
           content: text,
           createdAt: new Date().toISOString(),
           meals: [],
+          role: "user",
         },
       ],
+      status: "sending",
+      step: null,
+      writing: "",
     }));
+
     // The optimistic question goes again, and its text waits for the composer.
     const unanswered = (status: Status) =>
       set((state) => ({
-        status,
-        writing: "",
-        step: null,
         failed: text,
         messages: state.messages.slice(0, -1),
+        status,
+        step: null,
+        writing: "",
       }));
 
     try {
       await streamSse({
-        url: streamPath("/coach/messages"),
         body: { text },
         headers: await authHeaders(),
         onMessage: (message) => {
-          const payload = JSON.parse(message.data) as Record<string, unknown>;
+          const payload: StreamPayload = JSON.parse(message.data);
 
           // Only the answer being written changes: the thread above keeps its objects.
           if (message.event === "delta") {
             set((state) => ({ writing: state.writing + String(payload.text) }));
+
             return;
           }
 
           // What was said on the way to a tool is not part of the answer.
           if (message.event === "reset") {
             set({ writing: "" });
+
             return;
           }
 
           if (message.event === "status") {
             set({ step: String(payload.tool) });
+
             return;
           }
 
           if (message.event === "done") {
-            const answer = payload as Partial<AskResponse>;
+            const answer = payload;
             const meals = Array.isArray(answer.meals) ? answer.meals : [];
             void mirrorCoachMeals(meals);
             set((state) => ({
-              status: "ready",
-              writing: "",
-              step: null,
-              remaining:
-                typeof answer.quota?.remaining === "number"
-                  ? answer.quota.remaining
-                  : state.remaining,
               lever:
                 parse(
                   orElse(nullable(leverSchema), null),
@@ -173,23 +226,33 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
               messages: [
                 ...state.messages,
                 {
-                  role: "assistant",
-                  id: answer.messageId,
                   content: String(answer.text ?? ""),
                   createdAt: new Date().toISOString(),
+                  id: answer.messageId,
                   meals,
                   plate: parse(
                     orElse(nullable(coachPlateSchema), null),
                     answer.plate ?? null
                   ),
+                  role: "assistant",
                 },
               ],
+              remaining: isCount(answer.quota?.remaining)
+                ? answer.quota.remaining
+                : state.remaining,
+              status: "ready",
+              step: null,
+              writing: "",
             }));
+
             return;
           }
 
-          if (message.event === "error") unanswered("error");
+          if (message.event === "error") {
+            unanswered("error");
+          }
         },
+        url: streamPath("/coach/messages"),
       });
     } catch (error) {
       unanswered(
@@ -197,17 +260,21 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
           ? "quota"
           : "error"
       );
+
       return;
     }
 
     // A stream that ends without a done event answered nothing, however it
     // looked on the way.
-    if (get().status === "sending") unanswered("error");
+    if (get().status === "sending") {
+      unanswered("error");
+    }
   },
   clear: async () => {
     // Emptied here first: a thread that lingers while the request travels
     // reads as a button that did nothing.
     set({ messages: [], writing: "" });
+
     try {
       await apiFetch("/coach/messages", { method: "DELETE" });
     } catch {
@@ -218,27 +285,30 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
   lever: null,
   load: async () => {
     // A thread already on screen refreshes behind it: 'loading' would take its chips away and back.
-    if (get().status !== "ready") set({ status: "loading" });
+    if (get().status !== "ready") {
+      set({ status: "loading" });
+    }
+
     try {
       const payload = await apiFetch<HistoryResponse>("/coach/messages");
       set({
-        status: "ready",
+        lever: parse(
+          orElse(nullable(leverSchema), null),
+          payload.lever ?? null
+        ),
         messages: payload.messages.map((message) => ({
+          content: message.content,
+          createdAt: message.createdAt,
           id: message.id,
+          meals: message.meals ?? [],
           plate: parse(
             orElse(nullable(coachPlateSchema), null),
             message.plate ?? null
           ),
           role: message.role === "user" ? "user" : "assistant",
-          content: message.content,
-          createdAt: message.createdAt,
-          meals: message.meals ?? [],
         })),
         remaining: payload.quota.remaining,
-        lever: parse(
-          orElse(nullable(leverSchema), null),
-          payload.lever ?? null
-        ),
+        status: "ready",
       });
     } catch (error) {
       set({
@@ -252,6 +322,7 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
   messages: [],
   notePlate: async (messageId) => {
     let meal: CoachMeal;
+
     try {
       ({ meal } = await apiFetch<{ meal: CoachMeal }>(
         `/coach/messages/${messageId}/plate`,
@@ -262,6 +333,7 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
         ? "quota"
         : "error";
     }
+
     void mirrorCoachMeals([meal]);
     set((state) => ({
       messages: state.messages.map((message) =>
@@ -279,6 +351,7 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
           : message
       ),
     }));
+
     return "noted";
   },
   remaining: null,
@@ -290,6 +363,7 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
     } catch {
       return false;
     }
+
     useDayStore.getState().invalidate();
     void forgetMealInHealth(getHealthBridge(), mealId);
     set((state) => ({
@@ -304,43 +378,11 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
           : message
       ),
     }));
+
     return true;
   },
   writing: "",
 }));
-
-/**
- * The coach's additions and fixes reach Health like any other meal. Its answer
- * names them without their macros, so each is read back whole.
- */
-async function mirrorCoachMeals(meals: CoachMeal[]): Promise<void> {
-  if (
-    meals.length === 0 ||
-    getHealthBridge() === null ||
-    !(await readPreferences()).writeMeals
-  ) {
-    return;
-  }
-  for (const meal of meals) {
-    if (meal.action === "removed") {
-      void forgetMealInHealth(getHealthBridge(), meal.id);
-      continue;
-    }
-
-    try {
-      const parsed = safeParse(
-        mealSchema,
-        await apiFetch<unknown>(`/meals/${meal.id}`)
-      );
-
-      if (parsed.success) {
-        mirrorMealToHealth(parsed.data);
-      }
-    } catch {
-      // Best effort, like every write to Health.
-    }
-  }
-}
 
 export interface Suggestion {
   label: string;
@@ -354,12 +396,12 @@ export interface Suggestion {
  * where most of the coaching lies. Figures are the day screen's own, so the
  * question and the answer never disagree.
  */
-export function suggestionsFor(
+export const suggestionsFor = (
   summary: DaySummary | null,
   now: Date,
   /** Meals usually gone without: a fasted morning is not offered a breakfast. */
   skipped: MealType[] = []
-): Suggestion[] {
+): Suggestion[] => {
   const hour = now.getHours() + now.getMinutes() / 60;
   const chips: Suggestion[] = [];
 
@@ -396,14 +438,13 @@ export function suggestionsFor(
 
   chips.push(
     { label: t("planning.coach.suggestions.onTrack") },
-    { label: t("planning.coach.suggestions.improve") }
-  );
-  chips.push(
+    { label: t("planning.coach.suggestions.improve") },
     {
       draft: t("planning.coach.suggestions.logDraft"),
       label: t("planning.coach.suggestions.log"),
     },
     { label: t("planning.coach.suggestions.lastWeeks") }
   );
+
   return chips;
-}
+};

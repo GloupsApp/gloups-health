@@ -26,7 +26,7 @@ const STORE = Platform.OS === "android" ? "Google Play" : "App Store";
 
 type Reason = "quota" | "low" | "settings" | "coach";
 
-export default function PaywallScreen() {
+const PaywallScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const { reason: asked } = useLocalSearchParams<{ reason?: string }>();
@@ -56,6 +56,7 @@ export default function PaywallScreen() {
     if (purchases === null) {
       return;
     }
+
     // The store's own figure, in the person's currency; nothing is shown until it says.
     void purchases.monthlyPrice().then(setPrice);
     void purchases.managementUrl().then(setManageUrl);
@@ -83,9 +84,35 @@ export default function PaywallScreen() {
           ? t("account.paywall.unreachable.googlePlay")
           : t("account.paywall.unreachable.appStore")
       );
-    } finally {
-      setBusy(false);
     }
+
+    setBusy(false);
+  };
+
+  const purchase = async (bridge: NonNullable<typeof purchases>) => {
+    const outcome = await bridge.purchaseMonthly();
+
+    if (outcome.status === "purchased") {
+      if (await useMeStore.getState().waitForPaid()) {
+        router.back();
+
+        return;
+      }
+
+      setNote(t("account.paywall.purchasePending"));
+
+      return;
+    }
+
+    if (outcome.status === "cancelled") {
+      return;
+    }
+
+    setNote(
+      outcome.status === "unavailable"
+        ? t("account.paywall.offerUnavailable")
+        : t("account.paywall.purchaseFailed")
+    );
   };
 
   const buy = async () => {
@@ -96,33 +123,7 @@ export default function PaywallScreen() {
     }
 
     setBusy(true);
-
-    try {
-      const outcome = await purchases.purchaseMonthly();
-
-      if (outcome.status === "purchased") {
-        if (await useMeStore.getState().waitForPaid()) {
-          router.back();
-
-          return;
-        }
-
-        setNote(t("account.paywall.purchasePending"));
-
-        return;
-      }
-
-      if (outcome.status === "cancelled") {
-        return;
-      }
-      setNote(
-        outcome.status === "unavailable"
-          ? t("account.paywall.offerUnavailable")
-          : t("account.paywall.purchaseFailed")
-      );
-    } finally {
-      setBusy(false);
-    }
+    await purchase(purchases).finally(() => setBusy(false));
   };
 
   const link = (label: string, onPress: () => void) => (
@@ -190,7 +191,9 @@ export default function PaywallScreen() {
             <Button
               label={t("account.paywall.paid.manage")}
               icon="external"
-              onPress={() => void Linking.openURL(manageUrl)}
+              onPress={() => {
+                void Linking.openURL(manageUrl);
+              }}
             />
           </BottomBar>
         )}
@@ -330,7 +333,13 @@ export default function PaywallScreen() {
               : t("account.paywall.subscribe")
           }
           loading={busy}
-          onPress={() => (purchases === null ? router.back() : void buy())}
+          onPress={() => {
+            if (purchases === null) {
+              router.back();
+            } else {
+              void buy();
+            }
+          }}
         />
         {purchases !== null && (
           <Button
@@ -365,19 +374,21 @@ export default function PaywallScreen() {
                 justifyContent: "center",
               }}
             >
-              {link(
-                t("account.paywall.links.terms"),
-                () => void Linking.openURL(TERMS_URL)
-              )}
-              {link(
-                t("account.paywall.links.privacy"),
-                () => void Linking.openURL(PRIVACY_URL)
-              )}
-              {link(t("account.paywall.links.restore"), () => void restore())}
+              {link(t("account.paywall.links.terms"), () => {
+                void Linking.openURL(TERMS_URL);
+              })}
+              {link(t("account.paywall.links.privacy"), () => {
+                void Linking.openURL(PRIVACY_URL);
+              })}
+              {link(t("account.paywall.links.restore"), () => {
+                void restore();
+              })}
             </View>
           </>
         )}
       </BottomBar>
     </View>
   );
-}
+};
+
+export default PaywallScreen;

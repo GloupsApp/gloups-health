@@ -1,34 +1,28 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { todayKey, useDayStore } from "./day";
+import { fakeServer, settled } from "./testing/fake-server";
 
-jest.mock("@/api/client", () => ({ apiFetch: jest.fn(), apiText: jest.fn() }));
-
-jest.mock("@/lib/widget", () => ({ shareDay: jest.fn() }));
-
-import { apiText } from "@/api/client";
-
-const mockedText = apiText as jest.MockedFunction<typeof apiText>;
+const { api: mockedText } = fakeServer();
 
 const macro = { consumedG: 0, targetG: 100 };
 
-const summary = (remainingKcal: number) =>
-  JSON.stringify({
-    activeKcal: 0,
-    alcoholG: 0,
-    baseBudgetKcal: 1800,
-    budgetKcal: 1800,
-    carb: macro,
-    consumedKcal: 1800 - remainingKcal,
-    fat: macro,
-    fiber: macro,
-    meals: [],
-    objectiveSource: "estimated",
-    pendingCount: 0,
-    protein: macro,
-    remainingKcal,
-    steps: 0,
-  });
+const summary = (remainingKcal: number) => ({
+  activeKcal: 0,
+  alcoholG: 0,
+  baseBudgetKcal: 1800,
+  budgetKcal: 1800,
+  carb: macro,
+  consumedKcal: 1800 - remainingKcal,
+  fat: macro,
+  fiber: macro,
+  meals: [],
+  objectiveSource: "estimated",
+  pendingCount: 0,
+  protein: macro,
+  remainingKcal,
+  steps: 0,
+});
 
 describe("todayKey", () => {
   it("formats a local date as YYYY-MM-DD", () => {
@@ -73,16 +67,15 @@ describe("useDayStore.load", () => {
   });
 
   it("drops an answer sent before a local change, so a deleted meal stays deleted", async () => {
-    let answerOld: (raw: string) => void = () => {};
-    const oldAnswer = new Promise<string>((resolve) => (answerOld = resolve));
+    const oldAnswer = Promise.withResolvers<unknown>();
     mockedText
-      .mockImplementationOnce(() => oldAnswer)
+      .mockReturnValueOnce(oldAnswer.promise)
       .mockResolvedValueOnce(summary(700));
 
     const old = useDayStore.getState().load("2026-09-10");
     useDayStore.getState().invalidate();
     await useDayStore.getState().load("2026-09-10");
-    answerOld(summary(100));
+    oldAnswer.resolve(summary(100));
     await old;
 
     expect(useDayStore.getState().summary?.remainingKcal).toBe(700);
@@ -107,12 +100,13 @@ describe("useDayStore.load", () => {
     const today = todayKey();
     await AsyncStorage.setItem(
       "gloups.day",
-      JSON.stringify({ date: today, raw: summary(321) })
+      JSON.stringify({ date: today, raw: JSON.stringify(summary(321)) })
     );
-    mockedText.mockReturnValueOnce(new Promise(() => {}));
+    // The network never answers here.
+    mockedText.mockReturnValueOnce(Promise.withResolvers<unknown>().promise);
 
     void useDayStore.getState().load(today);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await settled();
 
     expect(useDayStore.getState()).toMatchObject({
       date: today,

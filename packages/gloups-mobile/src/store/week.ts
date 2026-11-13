@@ -20,15 +20,23 @@ interface WeekState {
   reset: () => void;
 }
 
+/** Why no meal came, read from the client's api_error_<status>. */
+const refusal = (code: string): Status => {
+  if (code === "api_error_403") {
+    return "quota";
+  }
+
+  return code === "api_error_422" ? "full" : "error";
+};
+
 export const useWeekStore = create<WeekState>((set) => ({
   asked: [],
   meals: [],
   prepare: async (slots) => {
-    set({ status: "writing", meals: [], asked: slots });
+    set({ asked: slots, meals: [], status: "writing" });
 
     try {
       await streamSse({
-        url: streamPath("/week"),
         body: { slots },
         headers: await authHeaders(),
         onMessage: (message) => {
@@ -36,15 +44,21 @@ export const useWeekStore = create<WeekState>((set) => ({
             set((state) => ({
               status: state.meals.length > 0 ? "done" : "error",
             }));
+
             return;
           }
-          if (message.event !== "meal") return;
 
-          const parsed = safeParse(
-            plannedMealSchema,
-            (JSON.parse(message.data) as { meal: unknown }).meal
-          );
-          if (!parsed.success) return;
+          if (message.event !== "meal") {
+            return;
+          }
+
+          const payload: { meal?: unknown } = JSON.parse(message.data);
+          const parsed = safeParse(plannedMealSchema, payload.meal);
+
+          if (!parsed.success) {
+            return;
+          }
+
           const meal = parsed.data;
           set((state) => ({ meals: [...state.meals, meal] }));
           // The week on the cuisine tab fills in behind the screen, slot by slot.
@@ -58,23 +72,17 @@ export const useWeekStore = create<WeekState>((set) => ({
             ],
           }));
         },
+        url: streamPath("/week"),
       });
       set((state) => ({ status: state.meals.length > 0 ? "done" : "error" }));
     } catch (error) {
       // The client throws api_error_<status>: 403 is the weekly quota, 422 a week already full.
       const code = error instanceof Error ? error.message : "";
       set((state) => ({
-        status:
-          state.meals.length > 0
-            ? "done"
-            : code === "api_error_403"
-              ? "quota"
-              : code === "api_error_422"
-                ? "full"
-                : "error",
+        status: state.meals.length > 0 ? "done" : refusal(code),
       }));
     }
   },
-  reset: () => set({ status: "idle", meals: [], asked: [] }),
+  reset: () => set({ asked: [], meals: [], status: "idle" }),
   status: "idle",
 }));

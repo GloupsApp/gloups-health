@@ -7,6 +7,7 @@ import {
   safeRateKgPerWeek,
 } from "@gloups/contracts";
 import { router } from "expo-router";
+import type { TFunction } from "i18next";
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -42,7 +43,454 @@ const GOALS: { value: Draft["goal"]; rate: number; icon: IconName }[] = [
   { icon: "trendUp", rate: 0.25, value: "gain" },
 ];
 
-export default function OnboardingScreen() {
+/** A first guess the person can move: five kilos is a season's worth of work, never below a healthy weight. */
+const suggestTarget = (
+  weightKg: number,
+  heightCm: number,
+  goal: Draft["goal"]
+): number | null => {
+  if (goal === "lose") {
+    return Math.max(lowestHealthyKg(heightCm), Math.round(weightKg - 5));
+  }
+
+  if (goal === "gain") {
+    return Math.round(weightKg + 5);
+  }
+
+  return null;
+};
+
+const Question = ({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint: string;
+  children: ReactNode;
+}) => {
+  const theme = useTheme();
+
+  return (
+    <View style={{ gap: theme.space.xl }}>
+      <View style={{ gap: theme.space.xs, paddingHorizontal: theme.space.xs }}>
+        <Text
+          accessibilityRole="header"
+          style={[theme.text.title, { color: theme.color.ink }]}
+        >
+          {title}
+        </Text>
+        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
+          {hint}
+        </Text>
+      </View>
+      <View style={{ gap: theme.space.xl }}>{children}</View>
+    </View>
+  );
+};
+
+/** A grouped section, and under it what is wrong with its figures: a greyed button alone says nothing. */
+const Group = ({
+  hints,
+  children,
+}: {
+  hints: (string | null)[];
+  children: ReactNode;
+}) => {
+  const theme = useTheme();
+
+  return (
+    <View style={{ gap: 6 }}>
+      <View
+        style={{
+          backgroundColor: theme.color.card,
+          borderRadius: theme.radius.card,
+          overflow: "hidden",
+        }}
+      >
+        {children}
+      </View>
+      {hints.map(
+        (hint) =>
+          hint !== null && (
+            <Text
+              key={hint}
+              accessibilityLiveRegion="polite"
+              style={[
+                theme.text.caption,
+                {
+                  color: theme.color.danger,
+                  paddingHorizontal: theme.space.lg,
+                },
+              ]}
+            >
+              {hint}
+            </Text>
+          )
+      )}
+    </View>
+  );
+};
+
+/** The iOS segmented control: a sunken track, the chosen segment raised on it. */
+const Segmented = <Value extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: Value; label: string }[];
+  value: Value;
+  onChange: (value: Value) => void;
+}) => {
+  const theme = useTheme();
+
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={{
+        backgroundColor: theme.color.track,
+        borderRadius: theme.radius.pill,
+        flexDirection: "row",
+        padding: 2,
+      }}
+    >
+      {options.map((option) => {
+        const active = option.value === value;
+
+        return (
+          <Tap
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active, selected: active }}
+            hitSlop={{ bottom: 4, top: 4 }}
+            style={[
+              {
+                alignItems: "center",
+                borderRadius: theme.radius.pill,
+                flex: 1,
+                justifyContent: "center",
+                minHeight: 36,
+                paddingHorizontal: theme.space.sm,
+              },
+              active && {
+                backgroundColor:
+                  theme.mode === "dark"
+                    ? theme.color.surface
+                    : theme.color.card,
+                shadowColor: "#000000",
+                shadowOffset: { height: 1, width: 0 },
+                shadowOpacity: 0.12,
+                shadowRadius: 3,
+              },
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={[theme.text.label, { color: theme.color.ink }]}
+            >
+              {option.label}
+            </Text>
+          </Tap>
+        );
+      })}
+    </View>
+  );
+};
+
+/** What VoiceOver reads for a figure: its label, and its unit when it has one. */
+const measureLabel = (
+  t: TFunction,
+  label: string,
+  suffix: string | undefined
+) => {
+  if (suffix === undefined) {
+    return label;
+  }
+
+  return suffix === "cm"
+    ? t("account.onboarding.inCentimeters", { label })
+    : t("account.onboarding.inKilos", { label });
+};
+
+/** A form row: the label, then the figure typed in on the trailing side. */
+const Measure = ({
+  label,
+  value,
+  onChange,
+  suffix,
+  wrong,
+  first = false,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  suffix?: string;
+  wrong: boolean;
+  first?: boolean;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  return (
+    <View style={{ paddingLeft: theme.space.lg }}>
+      <View
+        style={{
+          alignItems: "center",
+          borderTopColor: theme.color.line,
+          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+          flexDirection: "row",
+          gap: theme.space.sm,
+          minHeight: 52,
+          paddingRight: theme.space.lg,
+        }}
+      >
+        <Text style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}>
+          {label}
+        </Text>
+        <View
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            gap: theme.space.xs,
+          }}
+        >
+          <NumberField
+            value={value}
+            onChange={onChange}
+            accessibilityLabel={measureLabel(t, label, suffix)}
+            style={[
+              theme.text.body,
+              {
+                color: wrong ? theme.color.danger : theme.color.ink,
+                minHeight: 44,
+                minWidth: 44,
+                padding: 0,
+                textAlign: "right",
+              },
+            ]}
+          />
+          {suffix !== undefined && (
+            <Text
+              style={[theme.text.body, { color: theme.color.inkSecondary }]}
+            >
+              {suffix}
+            </Text>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+};
+
+/** The same bounds as the server on the birth year: a real one, and an adult's. */
+const yearHintFor = (t: TFunction, birthYear: number, youngest: number) => {
+  if (birthYear < 1920) {
+    return t("account.onboarding.hints.year");
+  }
+
+  return birthYear > youngest
+    ? t("account.onboarding.hints.adultsOnly", { age: ADULT_AGE })
+    : null;
+};
+
+/** What the figures typed so far give, and what is wrong with them. */
+const checkDraft = (draft: Draft, thisYear: number, t: TFunction) => {
+  const body = {
+    ageYears: ageFromBirthYear(draft.birthYear),
+    heightCm: draft.heightCm,
+    sex: draft.sex,
+    weightKg: draft.weightKg,
+  };
+
+  const preview = computeDailyBudget({
+    activityLevel: draft.activityLevel,
+    body,
+    goal: draft.goal,
+    rateKgPerWeek: draft.rateKgPerWeek,
+    targetWeightKg: draft.targetWeightKg,
+  });
+
+  const deficit = (draft.rateKgPerWeek * KCAL_PER_KG) / 7;
+  // Nobody should leave onboarding on a pace their body cannot hold.
+  const tenable = safeRateKgPerWeek(preview.maintenanceKcal);
+
+  const tooFast =
+    draft.goal === "lose" && deficit > preview.maintenanceKcal * 0.25;
+
+  const floor = lowestHealthyKg(draft.heightCm);
+
+  // The same bounds as the server, so "Terminer" never sends what it refuses.
+  const youngest = thisYear - ADULT_AGE;
+
+  const yearHint = yearHintFor(t, draft.birthYear, youngest);
+
+  const heightHint =
+    draft.heightCm < 100 || draft.heightCm > 250
+      ? t("account.onboarding.hints.height")
+      : null;
+
+  const weightHint =
+    draft.weightKg < 30 || draft.weightKg > 400
+      ? t("account.onboarding.hints.weight")
+      : null;
+
+  const targetHint =
+    draft.targetWeightKg !== null &&
+    (draft.targetWeightKg < 30 || draft.targetWeightKg > 400)
+      ? t("account.onboarding.hints.weight")
+      : null;
+
+  const underFloor =
+    draft.goal === "lose" &&
+    !draft.expecting &&
+    (draft.weightKg < floor || (draft.targetWeightKg ?? floor) < floor);
+
+  return {
+    floor,
+    heightHint,
+    preview,
+    targetHint,
+    tenable,
+    tooFast,
+    underFloor,
+    weightHint,
+    yearHint,
+  };
+};
+
+/** Whether the step on screen can be left: each one asks for its own figures. */
+const readyAt = (
+  step: number,
+  draft: Draft,
+  {
+    yearHint,
+    heightHint,
+    weightHint,
+    targetHint,
+    underFloor,
+  }: {
+    yearHint: string | null;
+    heightHint: string | null;
+    weightHint: string | null;
+    targetHint: string | null;
+    underFloor: boolean;
+  }
+) =>
+  [
+    yearHint === null,
+    heightHint === null && weightHint === null,
+    yearHint === null &&
+      heightHint === null &&
+      weightHint === null &&
+      targetHint === null &&
+      !(draft.goal === "lose" && draft.expecting) &&
+      !underFloor,
+  ][step];
+
+/** Health, offered once: what it fills in, and the button that asks for it. */
+const HealthCard = ({
+  asking,
+  onConnect,
+  onLater,
+}: {
+  asking: boolean;
+  onConnect: () => void;
+  onLater: () => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  return (
+    <View
+      style={{
+        backgroundColor: theme.color.card,
+        borderRadius: theme.radius.card,
+        gap: theme.space.md,
+        padding: theme.space.lg,
+      }}
+    >
+      <View style={{ flexDirection: "row", gap: theme.space.md }}>
+        <View
+          style={{
+            alignItems: "center",
+            backgroundColor: theme.color.surface,
+            borderRadius: 8,
+            height: 30,
+            justifyContent: "center",
+            width: 30,
+          }}
+        >
+          <Icon name="heart" fill={theme.color.danger} size={17} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
+            {t("account.onboarding.healthCard.title", {
+              store: t("account.healthStore.ios"),
+            })}
+          </Text>
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {t("account.onboarding.healthCard.body")}
+          </Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: "row", gap: theme.space.sm }}>
+        <Button
+          label={t("account.onboarding.healthCard.connect")}
+          size="compact"
+          loading={asking}
+          onPress={onConnect}
+        />
+        <Button
+          label={t("common.later")}
+          size="compact"
+          variant="ghost"
+          disabled={asking}
+          onPress={onLater}
+        />
+      </View>
+    </View>
+  );
+};
+
+/** The figure the three questions were for, before committing to it. */
+const BudgetPreview = ({
+  budget,
+  baseKcal,
+}: {
+  budget: number | null;
+  baseKcal: number;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  return (
+    <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
+      <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+        {budget === null
+          ? t("account.onboarding.dailyGoalWouldBe")
+          : t("account.dailyGoal")}
+      </Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
+        style={[theme.text.figure, { color: theme.color.ink }]}
+      >
+        {formatKcal(budget ?? baseKcal)}
+        <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>
+          {"\u00A0cal"}
+        </Text>
+      </Text>
+    </View>
+  );
+};
+
+const OnboardingScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -51,17 +499,17 @@ export default function OnboardingScreen() {
   const thisYear = useNow().getFullYear();
 
   const [draft, setDraft] = useState<Draft>({
-    sex: "male",
-    birthYear: thisYear - 30,
-    heightCm: 175,
-    weightKg: 75,
     // Stands in only until Health has a week of watch: a quiet guess costs nobody a meal.
     activityLevel: "light",
-    goal: "lose",
-    rateKgPerWeek: 0.5,
-    targetWeightKg: 70,
+    birthYear: thisYear - 30,
     expecting: false,
+    goal: "lose",
+    heightCm: 175,
+    rateKgPerWeek: 0.5,
+    sex: "male",
     skippedMoments: [],
+    targetWeightKg: 70,
+    weightKg: 75,
   });
 
   const [budget, setBudget] = useState<number | null>(null);
@@ -78,6 +526,7 @@ export default function OnboardingScreen() {
     if (known === null || known === undefined) {
       return;
     }
+
     setDraft((current) => ({
       ...current,
       birthYear: known.birthYear ?? current.birthYear,
@@ -95,10 +544,12 @@ export default function OnboardingScreen() {
     if (bridge === null) {
       return;
     }
+
     void (async () => {
       if (!(await bridge.isAvailable())) {
         return;
       }
+
       if (await healthConnected()) {
         await readBody();
       } else {
@@ -135,73 +586,34 @@ export default function OnboardingScreen() {
     setTimeout(() => router.replace("/(tabs)"), 900);
   };
 
-  const body = {
-    ageYears: ageFromBirthYear(draft.birthYear),
-    heightCm: draft.heightCm,
-    sex: draft.sex,
-    weightKg: draft.weightKg,
-  };
+  const {
+    floor,
+    heightHint,
+    preview,
+    targetHint,
+    tenable,
+    tooFast,
+    underFloor,
+    weightHint,
+    yearHint,
+  } = checkDraft(draft, thisYear, t);
 
-  const preview = computeDailyBudget({
-    activityLevel: draft.activityLevel,
-    body,
-    goal: draft.goal,
-    rateKgPerWeek: draft.rateKgPerWeek,
-    targetWeightKg: draft.targetWeightKg,
+  const ready = readyAt(step, draft, {
+    heightHint,
+    targetHint,
+    underFloor,
+    weightHint,
+    yearHint,
   });
 
-  const deficit = (draft.rateKgPerWeek * KCAL_PER_KG) / 7;
-  // Nobody should leave onboarding on a pace their body cannot hold.
-  const tenable = safeRateKgPerWeek(preview.maintenanceKcal);
+  const next = () => {
+    if (step === STEPS - 1) {
+      void finish();
+    } else {
+      setStep(step + 1);
+    }
+  };
 
-  const tooFast =
-    draft.goal === "lose" && deficit > preview.maintenanceKcal * 0.25;
-
-  const floor = lowestHealthyKg(draft.heightCm);
-
-  // The same bounds as the server, so "Terminer" never sends what it refuses.
-  const youngest = thisYear - ADULT_AGE;
-
-  const yearHint =
-    draft.birthYear < 1920
-      ? t("account.onboarding.hints.year")
-      : draft.birthYear > youngest
-        ? t("account.onboarding.hints.adultsOnly", { age: ADULT_AGE })
-        : null;
-
-  const heightHint =
-    draft.heightCm < 100 || draft.heightCm > 250
-      ? t("account.onboarding.hints.height")
-      : null;
-
-  const weightHint =
-    draft.weightKg < 30 || draft.weightKg > 400
-      ? t("account.onboarding.hints.weight")
-      : null;
-
-  const targetHint =
-    draft.targetWeightKg !== null &&
-    (draft.targetWeightKg < 30 || draft.targetWeightKg > 400)
-      ? t("account.onboarding.hints.weight")
-      : null;
-
-  const underFloor =
-    draft.goal === "lose" &&
-    !draft.expecting &&
-    (draft.weightKg < floor || (draft.targetWeightKg ?? floor) < floor);
-
-  const ready = [
-    yearHint === null,
-    heightHint === null && weightHint === null,
-    yearHint === null &&
-      heightHint === null &&
-      weightHint === null &&
-      targetHint === null &&
-      !(draft.goal === "lose" && draft.expecting) &&
-      !underFloor,
-  ][step];
-
-  const next = () => (step === STEPS - 1 ? void finish() : setStep(step + 1));
   const last = step === STEPS - 1;
 
   const warning = [
@@ -227,9 +639,13 @@ export default function OnboardingScreen() {
       >
         {/* Nothing sits behind step 0: consent replaced this screen. */}
         <Tap
-          onPress={() =>
-            step === 0 ? router.replace("/welcome") : setStep(step - 1)
-          }
+          onPress={() => {
+            if (step === 0) {
+              router.replace("/welcome");
+            } else {
+              setStep(step - 1);
+            }
+          }}
           accessibilityLabel={t("common.back")}
           style={{
             alignItems: "center",
@@ -308,7 +724,7 @@ export default function OnboardingScreen() {
                 setDraft((current) => ({
                   ...current,
                   expecting: false,
-                  sex: sex as Draft["sex"],
+                  sex,
                 }))
               }
             />
@@ -359,61 +775,13 @@ export default function OnboardingScreen() {
         )}
 
         {step === 0 && health !== "hidden" && (
-          <View
-            style={{
-              backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
-              gap: theme.space.md,
-              padding: theme.space.lg,
+          <HealthCard
+            asking={health === "asking"}
+            onConnect={() => {
+              void connect();
             }}
-          >
-            <View style={{ flexDirection: "row", gap: theme.space.md }}>
-              <View
-                style={{
-                  alignItems: "center",
-                  backgroundColor: theme.color.surface,
-                  borderRadius: 8,
-                  height: 30,
-                  justifyContent: "center",
-                  width: 30,
-                }}
-              >
-                <Icon name="heart" fill={theme.color.danger} size={17} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text
-                  style={[theme.text.bodyStrong, { color: theme.color.ink }]}
-                >
-                  {t("account.onboarding.healthCard.title", {
-                    store: t("account.healthStore.ios"),
-                  })}
-                </Text>
-                <Text
-                  style={[
-                    theme.text.caption,
-                    { color: theme.color.inkSecondary },
-                  ]}
-                >
-                  {t("account.onboarding.healthCard.body")}
-                </Text>
-              </View>
-            </View>
-            <View style={{ flexDirection: "row", gap: theme.space.sm }}>
-              <Button
-                label={t("account.onboarding.healthCard.connect")}
-                size="compact"
-                loading={health === "asking"}
-                onPress={() => void connect()}
-              />
-              <Button
-                label={t("common.later")}
-                size="compact"
-                variant="ghost"
-                disabled={health === "asking"}
-                onPress={() => setHealth("hidden")}
-              />
-            </View>
-          </View>
+            onLater={() => setHealth("hidden")}
+          />
         )}
 
         {step === 1 && (
@@ -726,31 +1094,7 @@ export default function OnboardingScreen() {
         >
           {/* The figure the three questions were for, before committing to it. */}
           {last && (
-            <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
-              <Text
-                style={[
-                  theme.text.caption,
-                  { color: theme.color.inkSecondary },
-                ]}
-              >
-                {budget === null
-                  ? t("account.onboarding.dailyGoalWouldBe")
-                  : t("account.dailyGoal")}
-              </Text>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.6}
-                style={[theme.text.figure, { color: theme.color.ink }]}
-              >
-                {formatKcal(budget ?? preview.baseKcal)}
-                <Text
-                  style={[theme.text.meta, { color: theme.color.inkSecondary }]}
-                >
-                  {"\u00A0cal"}
-                </Text>
-              </Text>
-            </View>
+            <BudgetPreview budget={budget} baseKcal={preview.baseKcal} />
           )}
           <Button
             label={last ? t("account.onboarding.finish") : t("common.continue")}
@@ -763,235 +1107,6 @@ export default function OnboardingScreen() {
       </View>
     </View>
   );
-}
+};
 
-/** A first guess the person can move: five kilos is a season's worth of work, never below a healthy weight. */
-function suggestTarget(
-  weightKg: number,
-  heightCm: number,
-  goal: Draft["goal"]
-): number | null {
-  if (goal === "lose") {
-    return Math.max(lowestHealthyKg(heightCm), Math.round(weightKg - 5));
-  }
-  if (goal === "gain") {
-    return Math.round(weightKg + 5);
-  }
-  return null;
-}
-
-function Question({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint: string;
-  children: ReactNode;
-}) {
-  const theme = useTheme();
-
-  return (
-    <View style={{ gap: theme.space.xl }}>
-      <View style={{ gap: theme.space.xs, paddingHorizontal: theme.space.xs }}>
-        <Text
-          accessibilityRole="header"
-          style={[theme.text.title, { color: theme.color.ink }]}
-        >
-          {title}
-        </Text>
-        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-          {hint}
-        </Text>
-      </View>
-      <View style={{ gap: theme.space.xl }}>{children}</View>
-    </View>
-  );
-}
-
-/** A grouped section, and under it what is wrong with its figures: a greyed button alone says nothing. */
-function Group({
-  hints,
-  children,
-}: {
-  hints: (string | null)[];
-  children: ReactNode;
-}) {
-  const theme = useTheme();
-
-  return (
-    <View style={{ gap: 6 }}>
-      <View
-        style={{
-          backgroundColor: theme.color.card,
-          borderRadius: theme.radius.card,
-          overflow: "hidden",
-        }}
-      >
-        {children}
-      </View>
-      {hints.map(
-        (hint) =>
-          hint !== null && (
-            <Text
-              key={hint}
-              accessibilityLiveRegion="polite"
-              style={[
-                theme.text.caption,
-                {
-                  color: theme.color.danger,
-                  paddingHorizontal: theme.space.lg,
-                },
-              ]}
-            >
-              {hint}
-            </Text>
-          )
-      )}
-    </View>
-  );
-}
-
-/** The iOS segmented control: a sunken track, the chosen segment raised on it. */
-function Segmented({
-  options,
-  value,
-  onChange,
-}: {
-  options: { value: string; label: string }[];
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const theme = useTheme();
-
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      style={{
-        backgroundColor: theme.color.track,
-        borderRadius: theme.radius.pill,
-        flexDirection: "row",
-        padding: 2,
-      }}
-    >
-      {options.map((option) => {
-        const active = option.value === value;
-
-        return (
-          <Tap
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: active, selected: active }}
-            hitSlop={{ bottom: 4, top: 4 }}
-            style={[
-              {
-                alignItems: "center",
-                borderRadius: theme.radius.pill,
-                flex: 1,
-                justifyContent: "center",
-                minHeight: 36,
-                paddingHorizontal: theme.space.sm,
-              },
-              active && {
-                backgroundColor:
-                  theme.mode === "dark"
-                    ? theme.color.surface
-                    : theme.color.card,
-                shadowColor: "#000000",
-                shadowOffset: { height: 1, width: 0 },
-                shadowOpacity: 0.12,
-                shadowRadius: 3,
-              },
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-              style={[theme.text.label, { color: theme.color.ink }]}
-            >
-              {option.label}
-            </Text>
-          </Tap>
-        );
-      })}
-    </View>
-  );
-}
-
-/** A form row: the label, then the figure typed in on the trailing side. */
-function Measure({
-  label,
-  value,
-  onChange,
-  suffix,
-  wrong,
-  first = false,
-}: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-  suffix?: string;
-  wrong: boolean;
-  first?: boolean;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-
-  return (
-    <View style={{ paddingLeft: theme.space.lg }}>
-      <View
-        style={{
-          alignItems: "center",
-          borderTopColor: theme.color.line,
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          flexDirection: "row",
-          gap: theme.space.sm,
-          minHeight: 52,
-          paddingRight: theme.space.lg,
-        }}
-      >
-        <Text style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}>
-          {label}
-        </Text>
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: theme.space.xs,
-          }}
-        >
-          <NumberField
-            value={value}
-            onChange={onChange}
-            accessibilityLabel={
-              suffix === undefined
-                ? label
-                : suffix === "cm"
-                  ? t("account.onboarding.inCentimeters", { label })
-                  : t("account.onboarding.inKilos", { label })
-            }
-            style={[
-              theme.text.body,
-              {
-                color: wrong ? theme.color.danger : theme.color.ink,
-                minHeight: 44,
-                minWidth: 44,
-                padding: 0,
-                textAlign: "right",
-              },
-            ]}
-          />
-          {suffix !== undefined && (
-            <Text
-              style={[theme.text.body, { color: theme.color.inkSecondary }]}
-            >
-              {suffix}
-            </Text>
-          )}
-        </View>
-      </View>
-    </View>
-  );
-}
+export default OnboardingScreen;

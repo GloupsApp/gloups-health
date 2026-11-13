@@ -18,7 +18,7 @@ import { useTheme } from "@/theme/use-theme";
  * covers the exact figure, and the unit covers saying the same portion in
  * other words: 30 g of chocolate is 3 squares, and the calories do not move.
  */
-export function QuantityEditor({
+export const QuantityEditor = ({
   quantity,
   unit,
   grams,
@@ -29,7 +29,7 @@ export function QuantityEditor({
   /** What that portion weighs, so another unit can say the same plate. */
   grams: number | null;
   onChange: (quantity: number, unit?: string) => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   // French writes 1,5 where English writes 1.5; the field reads either.
@@ -77,16 +77,16 @@ export function QuantityEditor({
           selectTextOnFocus
           accessibilityLabel={t("logging.quantityEditor.quantity")}
           style={{
-            minWidth: 64,
-            minHeight: 44,
-            paddingHorizontal: 10,
-            borderRadius: theme.radius.tile,
             backgroundColor: theme.color.surface,
+            borderRadius: theme.radius.tile,
+            minHeight: 44,
+            minWidth: 64,
+            paddingHorizontal: 10,
             textAlign: "center",
             ...theme.font.rounded,
-            fontWeight: "600",
-            fontSize: 17,
             color: theme.color.ink,
+            fontSize: 17,
+            fontWeight: "600",
           }}
         />
 
@@ -211,4 +211,4 @@ export function QuantityEditor({
       )}
     </View>
   );
-}
+};

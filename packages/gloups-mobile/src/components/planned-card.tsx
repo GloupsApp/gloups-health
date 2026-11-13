@@ -14,7 +14,7 @@ import { useTheme } from "@/theme/use-theme";
  * faded and its figure grey, because the day it describes has not happened:
  * the figure is a promise, not a measure.
  */
-export function PlannedCard({
+export const PlannedCard = ({
   meal,
   hour,
   usual = false,
@@ -28,7 +28,7 @@ export function PlannedCard({
   /** The meal eaten every day at this moment, which one tap adds as it is. */
   usual?: boolean;
   onPress?: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const mealName = formatMealType(meal.mealType);
@@ -91,9 +91,9 @@ export function PlannedCard({
           numberOfLines={2}
           style={[theme.text.caption, { color: theme.color.inkSecondary }]}
         >
+          {/* A usual snack is only offered after dinner, where it is the dessert. */}
           {usual
-            ? // A usual snack is only offered after dinner, where it is the dessert.
-              t(
+            ? t(
                 snack
                   ? "planning.plannedCard.usual.snack"
                   : "planning.plannedCard.usual.meal",
@@ -138,4 +138,4 @@ export function PlannedCard({
         ))}
     </Tap>
   );
-}
+};

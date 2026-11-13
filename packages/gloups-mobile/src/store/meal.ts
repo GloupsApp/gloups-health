@@ -63,31 +63,40 @@ interface MealStore {
  * Health and the journal hear about every edit: a portion or an hour put right
  * here would otherwise stay wrong in Santé and in the days listed below today.
  */
-function mirrored(meal: Meal): Meal {
+const mirrored = (meal: Meal): Meal => {
   mirrorMealToHealth(meal);
   useHistoryStore.getState().put(meal);
 
   return meal;
-}
+};
 
 export const useMealStore = create<MealStore>((set, get) => ({
   addItems: async (input) => {
     const current = get().meal;
-    if (!current) return false;
+
+    if (!current) {
+      return false;
+    }
 
     set({ status: "saving" });
+
     try {
       const { meal } = await addMealItems(current.id, input);
-      set({ status: "ready", meal: mirrored(meal) });
+      set({ meal: mirrored(meal), status: "ready" });
+
       return true;
     } catch {
-      set({ status: "error", meal: current });
+      set({ meal: current, status: "error" });
+
       return false;
     }
   },
   answerCooking: async (fat) => {
     const current = get().meal;
-    if (!current) return;
+
+    if (!current) {
+      return;
+    }
 
     try {
       set({ meal: mirrored(await confirmCooking(current.id, fat)) });
@@ -97,7 +106,10 @@ export const useMealStore = create<MealStore>((set, get) => ({
   },
   confirmItem: async (itemId) => {
     const current = get().meal;
-    if (!current) return;
+
+    if (!current) {
+      return;
+    }
 
     try {
       set({ meal: mirrored(await confirmMealItem(current.id, itemId)) });
@@ -107,26 +119,34 @@ export const useMealStore = create<MealStore>((set, get) => ({
   },
   correct: async (text) => {
     const current = get().meal;
-    if (!current) return;
+
+    if (!current) {
+      return;
+    }
 
     set({ status: "saving" });
+
     try {
       const payload = await apiFetch<{ meal: unknown }>(
         `/meals/${current.id}/correct`,
         {
-          method: "POST",
-          headers: { "content-type": "application/json" },
           body: JSON.stringify({ text }),
+          headers: { "content-type": "application/json" },
+          method: "POST",
         }
       );
-      set({ status: "ready", meal: mirrored(parse(mealSchema, payload.meal)) });
+
+      set({ meal: mirrored(parse(mealSchema, payload.meal)), status: "ready" });
     } catch {
-      set({ status: "error", meal: current });
+      set({ meal: current, status: "error" });
     }
   },
   detachItem: async (itemId) => {
     const current = get().meal;
-    if (!current || current.items.length < 2) return;
+
+    if (!current || current.items.length < 2) {
+      return;
+    }
 
     try {
       const { left, taken } = await splitMeal(current.id, [itemId]);
@@ -138,12 +158,14 @@ export const useMealStore = create<MealStore>((set, get) => ({
   },
   detachStep: async (itemIds) => {
     const current = get().meal;
+
     if (
       !current ||
       itemIds.length === 0 ||
       itemIds.length >= current.items.length
-    )
+    ) {
       return;
+    }
 
     try {
       const { left, taken } = await splitMeal(current.id, itemIds);
@@ -154,11 +176,12 @@ export const useMealStore = create<MealStore>((set, get) => ({
     }
   },
   load: async (id) => {
-    set({ status: "loading", meal: null });
+    set({ meal: null, status: "loading" });
+
     try {
       set({
-        status: "ready",
         meal: parse(mealSchema, await apiFetch<unknown>(`/meals/${id}`)),
+        status: "ready",
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
@@ -187,18 +210,24 @@ export const useMealStore = create<MealStore>((set, get) => ({
     useHistoryStore.setState((state) => ({
       meals: state.meals.filter((meal) => meal.id !== id),
     }));
+
     try {
       await apiFetch<unknown>(`/meals/${id}`, { method: "DELETE" });
       void forgetMealInHealth(getHealthBridge(), id);
+
       return true;
     } catch {
       void useHistoryStore.getState().load();
+
       return false;
     }
   },
   removeItem: async (itemId) => {
     const current = get().meal;
-    if (!current) return;
+
+    if (!current) {
+      return;
+    }
 
     try {
       set({ meal: mirrored(await removeMealItem(current.id, itemId)) });
@@ -208,7 +237,10 @@ export const useMealStore = create<MealStore>((set, get) => ({
   },
   rescale: async (size) => {
     const current = get().meal;
-    if (!current) return;
+
+    if (!current) {
+      return;
+    }
 
     try {
       set({ meal: mirrored(await rescaleMeal(current.id, size)) });
@@ -216,10 +248,13 @@ export const useMealStore = create<MealStore>((set, get) => ({
       // The meal keeps the portions it had.
     }
   },
-  reset: () => set({ status: "idle", meal: null }),
+  reset: () => set({ meal: null, status: "idle" }),
   resizeItem: async (itemId, quantity, unit) => {
     const current = get().meal;
-    if (!current || quantity <= 0) return;
+
+    if (!current || quantity <= 0) {
+      return;
+    }
 
     try {
       set({
@@ -233,11 +268,15 @@ export const useMealStore = create<MealStore>((set, get) => ({
   },
   setMealType: async (mealType) => {
     const current = get().meal;
-    if (!current || current.mealType === mealType) return;
+
+    if (!current || current.mealType === mealType) {
+      return;
+    }
 
     // Shown straight away: moving a meal between slots is a plain database
     // write and never fails on its own.
     set({ meal: { ...current, mealType } });
+
     try {
       set({ meal: mirrored(await setMealMoment(current.id, mealType)) });
     } catch {
@@ -246,10 +285,14 @@ export const useMealStore = create<MealStore>((set, get) => ({
   },
   setTime: async (eatenAt) => {
     const current = get().meal;
-    if (!current) return;
+
+    if (!current) {
+      return;
+    }
 
     try {
       set({ meal: mirrored(await setMealTime(current.id, eatenAt)) });
+
       // The journal groups by day: a meal moved to another one has to change group.
       if (new Date(current.eatenAt).toDateString() !== eatenAt.toDateString()) {
         void useHistoryStore.getState().load();
@@ -261,7 +304,10 @@ export const useMealStore = create<MealStore>((set, get) => ({
   status: "idle",
   swapItem: async (itemId, name) => {
     const current = get().meal;
-    if (!current) return;
+
+    if (!current) {
+      return;
+    }
 
     try {
       set({ meal: mirrored(await swapMealItem(current.id, itemId, name)) });

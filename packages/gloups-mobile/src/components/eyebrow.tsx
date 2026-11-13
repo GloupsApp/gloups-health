@@ -5,7 +5,7 @@ import type { StyleProp, TextStyle } from "react-native";
 import { useTheme } from "@/theme/use-theme";
 
 /** An iOS section header: small grey capitals above a group, read by VoiceOver as a heading. */
-export function Eyebrow({
+export const Eyebrow = ({
   children,
   color,
   style,
@@ -13,7 +13,7 @@ export function Eyebrow({
   children: ReactNode;
   color?: string;
   style?: StyleProp<TextStyle>;
-}) {
+}) => {
   const theme = useTheme();
 
   return (
@@ -28,4 +28,4 @@ export function Eyebrow({
       {children}
     </Text>
   );
-}
+};

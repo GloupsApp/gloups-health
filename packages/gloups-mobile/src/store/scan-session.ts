@@ -38,7 +38,7 @@ const lastSeen = new Map<string, number>();
 export const useScanSessionStore = create<ScanSessionStore>((set, get) => ({
   clear: () => {
     lastSeen.clear();
-    set({ products: [], pending: null });
+    set({ pending: null, products: [] });
   },
   pending: null,
   products: [],
@@ -49,37 +49,49 @@ export const useScanSessionStore = create<ScanSessionStore>((set, get) => ({
   scan: async (barcode) => {
     const now = Date.now();
     const seen = lastSeen.get(barcode);
-    if (seen !== undefined && now - seen < REPEAT_WINDOW_MS) return "repeat";
+
+    if (seen !== undefined && now - seen < REPEAT_WINDOW_MS) {
+      return "repeat";
+    }
+
     lastSeen.set(barcode, now);
 
-    if (get().products.some((product) => product.barcode === barcode))
+    if (get().products.some((product) => product.barcode === barcode)) {
       return "repeat";
-    if (get().pending === barcode) return "repeat";
+    }
+
+    if (get().pending === barcode) {
+      return "repeat";
+    }
 
     set({ pending: barcode });
+
     try {
       const product =
         (await lookupOffline(barcode)) ??
         (await apiFetch<Product>(`/catalog/barcode/${barcode}`));
+
       set((state) => ({
         pending: null,
         // Newest first: the pile reads like a stack of things just picked up.
         products: [
           {
             barcode: product.barcode,
-            name: product.name,
             brand: product.brand,
-            kcalPer100: product.kcalPer100,
             imageUrl: product.imageUrl,
-            score: product.score,
+            kcalPer100: product.kcalPer100,
+            name: product.name,
             nutriscoreGrade: product.nutriscoreGrade,
+            score: product.score,
           },
           ...state.products,
         ],
       }));
+
       return "added";
     } catch (error) {
       set({ pending: null });
+
       // A code the base has never heard of must not be retried on every frame.
       return error instanceof Error && error.message === "api_error_404"
         ? "unknown"
@@ -89,8 +101,5 @@ export const useScanSessionStore = create<ScanSessionStore>((set, get) => ({
 }));
 
 /** Worst first: the pile is read to decide what not to buy. */
-export function byScore(products: ScannedProduct[]): ScannedProduct[] {
-  return [...products].sort(
-    (a, b) => (b.score?.value ?? -1) - (a.score?.value ?? -1)
-  );
-}
+export const byScore = (products: ScannedProduct[]): ScannedProduct[] =>
+  products.toSorted((a, b) => (b.score?.value ?? -1) - (a.score?.value ?? -1));

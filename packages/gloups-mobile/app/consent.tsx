@@ -14,7 +14,7 @@ import { useTheme } from "@/theme/use-theme";
 const POINTS = ["storage", "ai", "neverSold", "withdraw"] as const;
 
 /** Comes before any health data is saved: GDPR asks for explicit consent to it. */
-export default function ConsentScreen() {
+const ConsentScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -50,13 +50,14 @@ export default function ConsentScreen() {
       [
         { style: "cancel", text: t("common.cancel") },
         {
-          onPress: () =>
+          onPress: () => {
             void forgetEverything().catch(() =>
               Alert.alert(
                 t("account.consent.eraseFailed.title"),
                 t("account.consent.eraseFailed.body")
               )
-            ),
+            );
+          },
           style: "destructive",
           text: t("account.consent.refuse.erase"),
         },
@@ -107,12 +108,16 @@ export default function ConsentScreen() {
           label={t("account.consent.accept")}
           loading={saving}
           haptic
-          onPress={() => void accept()}
+          onPress={() => {
+            void accept();
+          }}
         />
         <Button
           label={t("account.consent.privacy")}
           variant="ghost"
-          onPress={() => void Linking.openURL(PRIVACY_URL)}
+          onPress={() => {
+            void Linking.openURL(PRIVACY_URL);
+          }}
         />
         <Button
           label={t("account.consent.decline")}
@@ -122,4 +127,6 @@ export default function ConsentScreen() {
       </View>
     </View>
   );
-}
+};
+
+export default ConsentScreen;

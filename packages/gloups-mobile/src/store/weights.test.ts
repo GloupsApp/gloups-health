@@ -1,20 +1,7 @@
+import { fakeServer, settled } from "./testing/fake-server";
 import { useWeightsStore } from "./weights";
 
-jest.mock("@/api/client", () => ({ apiFetch: jest.fn() }));
-
-jest.mock("./progress", () => ({
-  useProgressStore: { getState: () => ({ load: jest.fn() }) },
-}));
-
-const mockLoadMe = jest.fn();
-
-jest.mock("./me", () => ({
-  useMeStore: { getState: () => ({ load: mockLoadMe }) },
-}));
-
-import { apiFetch } from "@/api/client";
-
-const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
+const { api: mockedFetch } = fakeServer();
 
 const typed = {
   id: "w2",
@@ -34,23 +21,24 @@ describe("useWeightsStore", () => {
   beforeEach(() => {
     useWeightsStore.setState({ weights: [typed, synced] });
     mockedFetch.mockReset();
-    mockLoadMe.mockReset();
   });
 
   it("takes a weigh-in off at once and writes it back at its own instant", async () => {
-    mockedFetch.mockResolvedValue(undefined as never);
+    mockedFetch.mockResolvedValue(undefined);
     const gone = useWeightsStore.getState().remove(typed);
     expect(useWeightsStore.getState().weights).toEqual([synced]);
     expect(await gone).toBe(true);
-    expect(mockedFetch).toHaveBeenCalledWith("/health/weight/w2", {
-      method: "DELETE",
-    });
+    expect(mockedFetch).toHaveBeenCalledWith(
+      "/health/weight/w2",
+      expect.objectContaining({ method: "DELETE" })
+    );
 
-    mockedFetch.mockImplementation(
-      async (path, init) =>
-        (init?.method === "POST"
+    mockedFetch.mockImplementation((_path, init) =>
+      Promise.resolve(
+        init.method === "POST"
           ? { ok: true }
-          : { weights: [{ ...typed, id: "w3" }, synced] }) as never
+          : { weights: [{ ...typed, id: "w3" }, synced] }
+      )
     );
     expect(await useWeightsStore.getState().restore(typed)).toBe(true);
     expect(mockedFetch).toHaveBeenCalledWith(
@@ -63,15 +51,20 @@ describe("useWeightsStore", () => {
         method: "POST",
       })
     );
+    // The list is read again behind the answer, which gives the entry its new id.
+    await settled();
     expect(
       useWeightsStore.getState().weights.map((weight) => weight.id)
     ).toEqual(["w3", "w1"]);
   });
 
   it("reads the profile again once a correction lands, its weight follows the scale", async () => {
-    mockedFetch.mockResolvedValue(undefined as never);
+    mockedFetch.mockResolvedValue(undefined);
     expect(await useWeightsStore.getState().correct("w2", 81.5)).toBe(true);
-    expect(mockLoadMe).toHaveBeenCalledTimes(1);
+    await settled();
+    expect(
+      mockedFetch.mock.calls.filter(([path]) => path === "/me")
+    ).toHaveLength(1);
   });
 
   it("puts the old figure back when a correction is refused", async () => {

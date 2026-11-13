@@ -44,7 +44,7 @@ const readAgents = async (): Promise<Load> => {
   }
 };
 
-export default function AgentsSettingsScreen() {
+const AgentsSettingsScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -68,6 +68,7 @@ export default function AgentsSettingsScreen() {
         {
           onPress: async () => {
             setLeaving(agent.clientId);
+
             try {
               await disconnectAgent(agent.clientId);
             } catch {
@@ -76,6 +77,7 @@ export default function AgentsSettingsScreen() {
                 t("account.agents.failedBody", { name: agent.name })
               );
             }
+
             setLeaving(null);
             await refresh();
           },
@@ -137,7 +139,9 @@ export default function AgentsSettingsScreen() {
               {t("account.agents.loadFailed")}
             </Text>
             <Tap
-              onPress={() => void refresh()}
+              onPress={() => {
+                void refresh();
+              }}
               style={{
                 justifyContent: "center",
                 minHeight: 44,
@@ -286,4 +290,6 @@ export default function AgentsSettingsScreen() {
       </ScrollView>
     </View>
   );
-}
+};
+
+export default AgentsSettingsScreen;

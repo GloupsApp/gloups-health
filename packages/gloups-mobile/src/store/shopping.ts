@@ -23,10 +23,11 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   add: async (name, quantity) => {
     try {
       const body = await apiFetch("/shopping", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
         body: JSON.stringify({ name, quantity }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
       });
+
       set((state) => ({
         items: [...state.items, parse(shoppingItemSchema, body)],
       }));
@@ -40,6 +41,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
       const body = await apiFetch(`/shopping/planned/${plannedMealId}`, {
         method: "POST",
       });
+
       set({ items: parse(shoppingListSchema, body).items });
     } catch {
       // The list stays as it was.
@@ -53,11 +55,12 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
         item.id === id ? { ...item, checked } : item
       ),
     }));
+
     try {
       await apiFetch(`/shopping/${id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
         body: JSON.stringify({ checked }),
+        headers: { "content-type": "application/json" },
+        method: "PATCH",
       });
     } catch {
       await get().load();
@@ -68,6 +71,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
     set((state) => ({
       items: onlyChecked ? state.items.filter((item) => !item.checked) : [],
     }));
+
     try {
       await apiFetch(onlyChecked ? "/shopping?only=checked" : "/shopping", {
         method: "DELETE",
@@ -83,8 +87,11 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
     try {
       const body = await apiFetch("/shopping");
       const { items } = parse(shoppingListSchema, body);
+
       // The same list keeps the same array, so nothing drawn from it redraws.
-      if (JSON.stringify(items) !== JSON.stringify(get().items)) set({ items });
+      if (JSON.stringify(items) !== JSON.stringify(get().items)) {
+        set({ items });
+      }
     } catch {
       // The list on screen stays as it was.
     }
@@ -92,6 +99,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
 
   remove: async (id) => {
     set((state) => ({ items: state.items.filter((item) => item.id !== id) }));
+
     try {
       await apiFetch(`/shopping/${id}`, { method: "DELETE" });
     } catch {

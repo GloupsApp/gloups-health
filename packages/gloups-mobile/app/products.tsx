@@ -27,122 +27,128 @@ import { useTheme } from "@/theme/use-theme";
 /** Long enough not to search on the first letter, short enough for "riz". */
 const MIN_LENGTH = 2;
 
-const ProductRow = memo(
-  ({ product, last }: { product: Product; last: boolean }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const image = productImage(product);
+const ProductRowView = ({
+  product,
+  last,
+}: {
+  product: Product;
+  last: boolean;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const image = productImage(product);
 
-    return (
-      <Tap
-        onPress={() =>
-          router.replace({
-            pathname: "/product",
-            params: { barcode: product.barcode },
-          })
-        }
-        accessibilityLabel={t("logging.productVerdict.view", {
-          name: product.name,
-        })}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.space.md,
-          paddingLeft: theme.space.lg,
-        }}
-      >
-        {/* The packaging first: it is how a product is recognised on a shelf. */}
-        {image === null ? (
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 10,
-              borderCurve: "continuous",
-              backgroundColor: theme.color.surface,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon
-              name="package"
-              size={20}
-              weight="light"
-              color={theme.color.inkTertiary}
-            />
-          </View>
-        ) : (
-          <Image
-            source={{ uri: image }}
-            resizeMode="contain"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 10,
-              backgroundColor: "#FFFFFF",
-            }}
-          />
-        )}
+  return (
+    <Tap
+      onPress={() =>
+        router.replace({
+          params: { barcode: product.barcode },
+          pathname: "/product",
+        })
+      }
+      accessibilityLabel={t("logging.productVerdict.view", {
+        name: product.name,
+      })}
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: theme.space.md,
+        paddingLeft: theme.space.lg,
+      }}
+    >
+      {/* The packaging first: it is how a product is recognised on a shelf. */}
+      {image === null ? (
         <View
           style={{
-            flex: 1,
-            minHeight: 64,
-            flexDirection: "row",
             alignItems: "center",
-            gap: theme.space.md,
-            paddingVertical: 10,
-            paddingRight: theme.space.lg,
-            borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-            borderBottomColor: theme.color.line,
+            backgroundColor: theme.color.surface,
+            borderCurve: "continuous",
+            borderRadius: 10,
+            height: 44,
+            justifyContent: "center",
+            width: 44,
           }}
         >
-          <View style={{ flex: 1, gap: 1 }}>
+          <Icon
+            name="package"
+            size={20}
+            weight="light"
+            color={theme.color.inkTertiary}
+          />
+        </View>
+      ) : (
+        <Image
+          source={{ uri: image }}
+          resizeMode="contain"
+          style={{
+            backgroundColor: "#FFFFFF",
+            borderRadius: 10,
+            height: 44,
+            width: 44,
+          }}
+        />
+      )}
+      <View
+        style={{
+          alignItems: "center",
+          borderBottomColor: theme.color.line,
+          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+          flex: 1,
+          flexDirection: "row",
+          gap: theme.space.md,
+          minHeight: 64,
+          paddingRight: theme.space.lg,
+          paddingVertical: 10,
+        }}
+      >
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text
+            numberOfLines={2}
+            style={[theme.text.body, { color: theme.color.ink }]}
+          >
+            {product.name}
+          </Text>
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {`${product.brand === null ? "" : `${product.brand} · `}${t("logging.products.per100", { kcal: Math.round(product.kcalPer100) })}`}
+          </Text>
+        </View>
+        {product.score !== null && (
+          <View
+            style={{
+              alignItems: "center",
+              backgroundColor: bandColor(product.score.band, theme),
+              borderRadius: theme.radius.pill,
+              minWidth: 34,
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+            }}
+          >
             <Text
-              numberOfLines={2}
-              style={[theme.text.body, { color: theme.color.ink }]}
-            >
-              {product.name}
-            </Text>
-            <Text
-              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-            >
-              {`${product.brand === null ? "" : `${product.brand} · `}${t("logging.products.per100", { kcal: Math.round(product.kcalPer100) })}`}
-            </Text>
-          </View>
-          {product.score !== null && (
-            <View
               style={{
-                minWidth: 34,
-                borderRadius: theme.radius.pill,
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                alignItems: "center",
-                backgroundColor: bandColor(product.score.band, theme),
+                ...theme.font.rounded,
+                color: theme.color.onBand,
+                fontSize: 13,
+                lineHeight: 18,
               }}
             >
-              <Text
-                style={{
-                  ...theme.font.rounded,
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: theme.color.onBand,
-                }}
-              >
-                {product.score.value}
-              </Text>
-            </View>
-          )}
-        </View>
-      </Tap>
-    );
-  }
-);
+              {product.score.value}
+            </Text>
+          </View>
+        )}
+      </View>
+    </Tap>
+  );
+};
+
+const ProductRow = memo(ProductRowView);
 
 /**
  * A product by its name, for the times the barcode is unreachable: the jar is
  * at home, the packaging is gone, or the code will not read.
  */
-export default function ProductsScreen() {
+const ProductsScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -157,13 +163,18 @@ export default function ProductsScreen() {
   // A catalogue downloaded before today has no pictures in it, and answers
   // before the server does: better to say so than to show grey squares.
   useEffect(() => {
-    void offlineState().then(async (local) => {
+    const check = async () => {
+      const local = await offlineState();
+
       if (local.country === null) {
         return;
       }
+
       const manifest = await fetchManifest(local.country);
       setStale(manifest !== null && local.version !== manifest.version);
-    });
+    };
+
+    void check();
   }, []);
 
   useEffect(() => {
@@ -338,4 +349,6 @@ export default function ProductsScreen() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
+};
+
+export default ProductsScreen;

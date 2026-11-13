@@ -7,41 +7,36 @@ const NARROW_NO_BREAK_SPACE = "\u202F";
 const MINUS_SIGN = "−";
 
 /** French groups thousands with a narrow no-break space, English with a comma. */
-function groupSeparator(): string {
-  return currentLanguage() === "fr" ? NARROW_NO_BREAK_SPACE : ",";
-}
+const groupSeparator = (): string =>
+  currentLanguage() === "fr" ? NARROW_NO_BREAK_SPACE : ",";
 
-export function formatKcal(value: number): string {
+export const formatKcal = (value: number): string => {
   const grouped = String(Math.abs(Math.round(value))).replaceAll(
-    /\B(?=(\d{3})+(?!\d))/g,
+    /\B(?=(?:\d{3})+(?!\d))/gu,
     groupSeparator()
   );
 
   return value < 0 ? `${MINUS_SIGN}${grouped}` : grouped;
-}
+};
 
-export function formatGrams(value: number): string {
-  return `${Math.round(value)} g`;
-}
+export const formatGrams = (value: number): string => `${Math.round(value)} g`;
 
-export function formatCalories(value: number): string {
-  return `${formatKcal(value)} cal`;
-}
+export const formatCalories = (value: number): string =>
+  `${formatKcal(value)} cal`;
 
-export function formatMealType(type: MealType): string {
-  return t(`common.mealType.${type}`);
-}
+export const formatMealType = (type: MealType): string =>
+  t(`common.mealType.${type}`);
 
 /**
  * "8 h 10" in French, "8:10 AM" in American English, with no-break spaces so
  * the hour never wraps away from its minutes.
  */
-export function formatTime(date: Date): string {
+export const formatTime = (date: Date): string => {
   if (currentLanguage() === "fr") {
     return `${date.getHours()} h ${String(date.getMinutes()).padStart(2, "0")}`;
   }
 
   return dateFormat({ hour: "numeric", minute: "2-digit" })
     .format(date)
-    .replaceAll(/\s/g, " ");
-}
+    .replaceAll(/\s/gu, " ");
+};

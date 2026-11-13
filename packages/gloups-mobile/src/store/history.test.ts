@@ -1,12 +1,9 @@
 import type { Meal } from "@gloups/contracts";
 
 import { groupByDay, useHistoryStore, useMealSearchStore } from "./history";
+import { fakeServer } from "./testing/fake-server";
 
-jest.mock("@/api/client", () => ({ apiFetch: jest.fn() }));
-
-import { apiFetch } from "@/api/client";
-
-const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
+const { api: mockedFetch } = fakeServer();
 
 const meal = (iso: string, kcal: number): Meal => ({
   alcoholG: 0,
@@ -83,25 +80,24 @@ describe("groupByDay", () => {
   });
 });
 
-describe("the search", () => {
-  const page = (...meals: Meal[]) => ({
-    meals: meals.map((one) => ({ ...one, eatenAt: one.eatenAt.toISOString() })),
-    nextBefore: "cursor",
-    objectives: {},
-  });
+const page = (...meals: Meal[]) => ({
+  meals: meals.map((one) => ({ ...one, eatenAt: one.eatenAt.toISOString() })),
+  nextBefore: "cursor",
+  objectives: {},
+});
 
+describe("the search", () => {
   beforeEach(() => mockedFetch.mockReset());
 
   it("shows the newest query whichever answer comes back last", async () => {
-    let answerOld: (value: unknown) => void = () => {};
-    const oldAnswer = new Promise((resolve) => (answerOld = resolve));
+    const oldAnswer = Promise.withResolvers<unknown>();
     mockedFetch
-      .mockImplementationOnce(() => oldAnswer as never)
-      .mockResolvedValueOnce(page(meal("2026-09-10T08:00:00", 200)) as never);
+      .mockReturnValueOnce(oldAnswer.promise)
+      .mockResolvedValueOnce(page(meal("2026-09-10T08:00:00", 200)));
 
     const old = useMealSearchStore.getState().load("po");
     await useMealSearchStore.getState().load("pomme");
-    answerOld(page(meal("2026-09-09T08:00:00", 999)));
+    oldAnswer.resolve(page(meal("2026-09-09T08:00:00", 999)));
     await old;
 
     expect(
@@ -110,19 +106,16 @@ describe("the search", () => {
   });
 
   it("drops a page asked for a query since replaced", async () => {
-    mockedFetch.mockResolvedValueOnce(
-      page(meal("2026-09-10T08:00:00", 100)) as never
-    );
+    mockedFetch.mockResolvedValueOnce(page(meal("2026-09-10T08:00:00", 100)));
     await useMealSearchStore.getState().load("riz");
 
-    let answerMore: (value: unknown) => void = () => {};
-    const moreAnswer = new Promise((resolve) => (answerMore = resolve));
+    const moreAnswer = Promise.withResolvers<unknown>();
     mockedFetch
-      .mockImplementationOnce(() => moreAnswer as never)
-      .mockResolvedValueOnce(page(meal("2026-09-10T09:00:00", 200)) as never);
+      .mockReturnValueOnce(moreAnswer.promise)
+      .mockResolvedValueOnce(page(meal("2026-09-10T09:00:00", 200)));
     const more = useMealSearchStore.getState().loadMore();
     await useMealSearchStore.getState().load("pâtes");
-    answerMore(page(meal("2026-09-01T08:00:00", 300)));
+    moreAnswer.resolve(page(meal("2026-09-01T08:00:00", 300)));
     await more;
 
     expect(
@@ -135,7 +128,7 @@ describe("the search", () => {
       meals: [meal("2026-09-10T08:00:00", 5)],
       query: "",
     });
-    mockedFetch.mockResolvedValueOnce(page() as never);
+    mockedFetch.mockResolvedValueOnce(page());
 
     await useMealSearchStore.getState().load("café");
 

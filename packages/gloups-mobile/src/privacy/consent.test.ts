@@ -1,19 +1,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { apiFetch } from "@/api/client";
-
 import {
   CONSENT_VERSION,
   hasHealthConsent,
   recordHealthConsent,
 } from "./consent";
+import type { SendConsent } from "./consent";
 
-jest.mock("@/api/client", () => ({ apiFetch: jest.fn(async () => ({})) }));
+const refuse: SendConsent = () => Promise.reject(new Error("network_error"));
 
 describe("health consent", () => {
   beforeEach(async () => {
     await AsyncStorage.removeMany(["gloups.consent.health"]);
-    (apiFetch as jest.Mock).mockClear();
   });
 
   it("starts without consent", async () => {
@@ -21,8 +19,12 @@ describe("health consent", () => {
   });
 
   it("sends consent to the server and remembers it", async () => {
-    await recordHealthConsent();
-    expect(apiFetch).toHaveBeenCalledWith("/me/health-consent", {
+    const send = jest.fn<ReturnType<SendConsent>, Parameters<SendConsent>>(() =>
+      Promise.resolve()
+    );
+
+    await recordHealthConsent(send);
+    expect(send).toHaveBeenCalledWith("/me/health-consent", {
       body: JSON.stringify({ version: CONSENT_VERSION }),
       method: "PUT",
     });
@@ -30,8 +32,7 @@ describe("health consent", () => {
   });
 
   it("remembers nothing when the server refuses", async () => {
-    (apiFetch as jest.Mock).mockRejectedValueOnce(new Error("network_error"));
-    await expect(recordHealthConsent()).rejects.toThrow("network_error");
+    await expect(recordHealthConsent(refuse)).rejects.toThrow("network_error");
     expect(await hasHealthConsent()).toBe(false);
   });
 

@@ -94,7 +94,7 @@ describe("mergeLines, in English", () => {
     expect(
       mergeLines([item("Rice", "500 grams"), item("Rice", "1 kilo")], "")[0]
         .quantity
-    ).toMatch(/^1[.,]5 kg$/);
+    ).toMatch(/^1[.,]5 kg$/u);
     expect(
       mergeLines([item("Milk", "1 liter"), item("Milk", "1 litre")], "")[0]
         .quantity

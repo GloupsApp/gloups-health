@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
+import type { StoreApi } from "zustand";
 
 import { purchasesChangeHands } from "@/billing/purchases";
 import { forgetAllMealsInHealth } from "@/health/sync";
@@ -33,7 +34,9 @@ import { forgetSession } from "./session";
 
 /** The erase never reached the server: nothing was deleted, here or there. */
 export class ForgetError extends Error {
-  constructor(readonly trouble: "network" | "server") {
+  readonly trouble: "network" | "server";
+
+  constructor(trouble: "network" | "server") {
     super(
       t(
         trouble === "network"
@@ -41,65 +44,72 @@ export class ForgetError extends Error {
           : "account.forget.server"
       )
     );
+    this.name = "ForgetError";
+    this.trouble = trouble;
   }
 }
 
-interface Resettable {
-  getInitialState: () => unknown;
-  setState: (state: never, replace: true) => void;
-}
+/** One store back to the state it had at launch. */
+const reset = <State>(store: StoreApi<State>): void => {
+  store.setState(store.getInitialState(), true);
+};
 
 /** Every store back to the state it had at launch, so no screen shows the old account. */
-const STORES: Resettable[] = [
-  useAnalysisStore,
-  useBatchStore,
-  useCoachStore,
-  useDayStore,
-  useFavoritesStore,
-  useHabitsStore,
-  useHistoryStore,
-  useMealSearchStore,
-  useIdeasStore,
-  useMealStore,
-  useMeStore,
-  usePlannedStore,
-  useProductStore,
-  useProductSearchStore,
-  useProgressStore,
-  useScanSessionStore,
-  useShoppingStore,
-  useWeekStore,
+const STORES: readonly (() => void)[] = [
+  () => reset(useAnalysisStore),
+  () => reset(useBatchStore),
+  () => reset(useCoachStore),
+  () => reset(useDayStore),
+  () => reset(useFavoritesStore),
+  () => reset(useHabitsStore),
+  () => reset(useHistoryStore),
+  () => reset(useMealSearchStore),
+  () => reset(useIdeasStore),
+  () => reset(useMealStore),
+  () => reset(useMeStore),
+  () => reset(usePlannedStore),
+  () => reset(useProductStore),
+  () => reset(useProductSearchStore),
+  () => reset(useProgressStore),
+  () => reset(useScanSessionStore),
+  () => reset(useShoppingStore),
+  () => reset(useWeekStore),
 ];
 
 /** Another account takes over this phone: nothing of the previous one may show. */
-export function resetStores(): void {
-  for (const store of STORES) {
-    store.setState(store.getInitialState() as never, true);
+export const resetStores = (): void => {
+  for (const resetStore of STORES) {
+    resetStore();
   }
-}
+};
+
+/** A clean-up step whose failure must not stop the ones after it. */
+const bestEffort = async (step: Promise<void>): Promise<void> => {
+  await step.catch(() => {
+    // Whatever this step leaves behind, the next account never reads it.
+  });
+};
 
 /** Meals logged offline that the server has not seen yet, which signing out would lose. */
-export function unsentMeals(): Promise<number> {
-  return pending(asyncStorageQueue);
-}
+export const unsentMeals = (): Promise<number> => pending(asyncStorageQueue);
 
 /**
  * Signs this phone out. The account keeps everything; this phone keeps nothing
  * of it, so whoever signs in next starts clean. Meals already written to Health
  * stay there: they are the person's own, and signing out is not erasing.
  */
-export async function signOut(): Promise<void> {
+export const signOut = async (): Promise<void> => {
   await signOutOfServer();
   purchasesChangeHands();
   await forgetGoogleAccount();
-  await clearQueue(asyncStorageQueue).catch(() => {});
-  await removePhotos().catch(() => {});
-  await clearReminders().catch(() => {});
+  await bestEffort(clearQueue(asyncStorageQueue));
+  await bestEffort(removePhotos());
+  await bestEffort(clearReminders());
   clearWidget();
   await AsyncStorage.clear();
   resetStores();
   router.replace("/welcome");
-}
+};
 
 /**
  * Erases the account server side, then everything this phone kept. Throws a
@@ -107,7 +117,7 @@ export async function signOut(): Promise<void> {
  * phone wiped while the account lives on would leave the data out of reach
  * of the person who asked for it gone.
  */
-export async function forgetEverything(): Promise<void> {
+export const forgetEverything = async (): Promise<void> => {
   try {
     await apiFetch("/me", { method: "DELETE" });
   } catch (error) {
@@ -119,9 +129,9 @@ export async function forgetEverything(): Promise<void> {
   }
 
   await forgetAllMealsInHealth();
-  await clearQueue(asyncStorageQueue).catch(() => {});
-  await removePhotos().catch(() => {});
-  await clearReminders().catch(() => {});
+  await bestEffort(clearQueue(asyncStorageQueue));
+  await bestEffort(removePhotos());
+  await bestEffort(clearReminders());
   clearWidget();
   purchasesChangeHands();
   await forgetGoogleAccount();
@@ -130,4 +140,4 @@ export async function forgetEverything(): Promise<void> {
   await AsyncStorage.clear();
   resetStores();
   router.replace("/welcome");
-}
+};

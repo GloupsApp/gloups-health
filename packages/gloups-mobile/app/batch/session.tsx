@@ -32,17 +32,23 @@ import { useTheme } from "@/theme/use-theme";
 
 const RING = 2 * Math.PI * 11;
 
-function clock(ms: number): string {
+/** A run of steps; `during` when they fill a cooking that runs on its own. */
+interface Run {
+  data: number[];
+  during: boolean;
+}
+
+const clock = (ms: number): string => {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
 
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
+};
 
 /**
  * The timer that ends first, floating over the list whatever step is in view.
  * It counts down on its own, so a ticking second redraws this capsule and nothing else.
  */
-function TimerCapsule({
+const TimerCapsule = ({
   steps,
   titles,
   bottom,
@@ -50,7 +56,7 @@ function TimerCapsule({
   steps: BatchStep[];
   titles: (string | null)[];
   bottom: number;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -70,7 +76,7 @@ function TimerCapsule({
       Object.entries(timers)
         .map(([index, endsAt]) => ({ endsAt, index: Number(index) }))
         .filter((timer) => !checked.includes(timer.index))
-        .sort((one, other) => one.endsAt - other.endsAt),
+        .toSorted((one, other) => one.endsAt - other.endsAt),
     [timers, checked]
   );
 
@@ -78,20 +84,21 @@ function TimerCapsule({
     if (running.length === 0) {
       return;
     }
-    const clock = { last: Date.now() };
+
+    const seen = { last: Date.now() };
 
     const tick = setInterval(() => {
       const at = Date.now();
 
       if (
-        running.some((timer) => timer.endsAt > clock.last && timer.endsAt <= at)
+        running.some((timer) => timer.endsAt > seen.last && timer.endsAt <= at)
       ) {
         void Haptics.notificationAsync(
           Haptics.NotificationFeedbackType.Success
         );
       }
 
-      clock.last = at;
+      seen.last = at;
       setNow(at);
 
       if (running.every((timer) => timer.endsAt <= at)) {
@@ -105,7 +112,8 @@ function TimerCapsule({
   if (running.length === 0) {
     return null;
   }
-  const { index, endsAt } = running[0];
+
+  const [{ index, endsAt }] = running;
   const step = steps[index];
   const total = step.minutes * 60_000;
   const left = Math.max(0, endsAt - now);
@@ -217,158 +225,159 @@ function TimerCapsule({
       </Glass>
     </View>
   );
-}
+};
 
-const StepRow = memo(
-  ({
-    step,
-    index,
+const StepRowView = ({
+  step,
+  index,
+  recipeTitle,
+  done,
+  current,
+  running,
+  first,
+  last,
+  onToggle,
+  onTimer,
+}: {
+  step: BatchStep;
+  index: number;
+  recipeTitle: string | null;
+  done: boolean;
+  current: boolean;
+  /** Its timer is counting, in the capsule. */
+  running: boolean;
+  first: boolean;
+  last: boolean;
+  onToggle: (index: number) => void;
+  onTimer: (index: number, minutes: number) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  const tags = [
     recipeTitle,
-    done,
-    current,
-    running,
-    first,
-    last,
-    onToggle,
-    onTimer,
-  }: {
-    step: BatchStep;
-    index: number;
-    recipeTitle: string | null;
-    done: boolean;
-    current: boolean;
-    /** Its timer is counting, in the capsule. */
-    running: boolean;
-    first: boolean;
-    last: boolean;
-    onToggle: (index: number) => void;
-    onTimer: (index: number, minutes: number) => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const tags = [
-      recipeTitle,
-      step.appliance === null ? null : APPLIANCE_LABEL[step.appliance],
-      `${step.minutes}\u00a0min`,
-    ]
-      .filter((tag) => tag !== null)
-      .join(" · ");
+    step.appliance === null ? null : APPLIANCE_LABEL[step.appliance],
+    `${step.minutes}\u00A0min`,
+  ]
+    .filter((tag) => tag !== null)
+    .join(" · ");
 
-    return (
-      <View
+  return (
+    <View
+      style={{
+        alignItems: "flex-start",
+        backgroundColor: theme.color.card,
+        borderBottomLeftRadius: last ? theme.radius.card : 0,
+        borderBottomRightRadius: last ? theme.radius.card : 0,
+        borderCurve: "continuous",
+        borderTopLeftRadius: first ? theme.radius.card : 0,
+        borderTopRightRadius: first ? theme.radius.card : 0,
+        flexDirection: "row",
+        gap: theme.space.md,
+        paddingLeft: theme.space.lg,
+      }}
+    >
+      <Tap
+        onPress={() => onToggle(index)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: done }}
+        accessibilityLabel={step.text}
+        hitSlop={10}
         style={{
-          backgroundColor: theme.color.card,
-          borderTopLeftRadius: first ? theme.radius.card : 0,
-          borderTopRightRadius: first ? theme.radius.card : 0,
-          borderBottomLeftRadius: last ? theme.radius.card : 0,
-          borderBottomRightRadius: last ? theme.radius.card : 0,
-          borderCurve: "continuous",
-          flexDirection: "row",
-          alignItems: "flex-start",
-          gap: theme.space.md,
-          paddingLeft: theme.space.lg,
+          alignItems: "center",
+          backgroundColor: done ? theme.color.primaryFill : "transparent",
+          borderColor: theme.color.line,
+          borderRadius: 12,
+          borderWidth: done ? 0 : 1.5,
+          height: 24,
+          justifyContent: "center",
+          marginTop: 12,
+          width: 24,
         }}
       >
-        <Tap
-          onPress={() => onToggle(index)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: done }}
-          accessibilityLabel={step.text}
-          hitSlop={10}
-          style={{
-            width: 24,
-            height: 24,
-            marginTop: 12,
-            borderRadius: 12,
-            borderWidth: done ? 0 : 1.5,
-            borderColor: theme.color.line,
-            backgroundColor: done ? theme.color.primaryFill : "transparent",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          {done && (
-            <Icon
-              name="check"
-              size={13}
-              weight="bold"
-              color={theme.color.onPrimary}
-            />
-          )}
-        </Tap>
+        {done && (
+          <Icon
+            name="check"
+            size={13}
+            weight="bold"
+            color={theme.color.onPrimary}
+          />
+        )}
+      </Tap>
 
-        <View
-          style={{
-            flex: 1,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: theme.space.sm,
-            paddingVertical: 10,
-            paddingRight: theme.space.lg,
-            borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-            borderTopColor: theme.color.line,
-          }}
-        >
-          <View style={{ flex: 1 }}>
-            <Text
-              style={[
-                current ? theme.text.bodyStrong : theme.text.body,
-                {
-                  color: done ? theme.color.inkSecondary : theme.color.ink,
-                  textDecorationLine: done ? "line-through" : "none",
-                },
-              ]}
-            >
-              {step.text}
-            </Text>
-            <Text
-              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-            >
-              {tags}
-            </Text>
-          </View>
-
-          {step.passive &&
-            !done &&
-            (running ? (
-              <Icon name="timer" size={18} color={theme.color.accentText} />
-            ) : (
-              <Tap
-                onPress={() => onTimer(index, step.minutes)}
-                accessibilityLabel={t("planning.session.timerA11y", {
-                  minutes: step.minutes,
-                })}
-                hitSlop={8}
-                style={{
-                  minHeight: 30,
-                  paddingHorizontal: 10,
-                  borderRadius: theme.radius.pill,
-                  borderWidth: StyleSheet.hairlineWidth * 2,
-                  borderColor: theme.color.line,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 5,
-                }}
-              >
-                <Icon name="timer" size={14} color={theme.color.accentText} />
-                <Text
-                  maxFontSizeMultiplier={1.3}
-                  style={[theme.text.meta, { color: theme.color.accentText }]}
-                >{`${step.minutes}\u00a0min`}</Text>
-              </Tap>
-            ))}
+      <View
+        style={{
+          alignItems: "center",
+          borderTopColor: theme.color.line,
+          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+          flex: 1,
+          flexDirection: "row",
+          gap: theme.space.sm,
+          paddingRight: theme.space.lg,
+          paddingVertical: 10,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text
+            style={[
+              current ? theme.text.bodyStrong : theme.text.body,
+              {
+                color: done ? theme.color.inkSecondary : theme.color.ink,
+                textDecorationLine: done ? "line-through" : "none",
+              },
+            ]}
+          >
+            {step.text}
+          </Text>
+          <Text
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {tags}
+          </Text>
         </View>
+
+        {step.passive &&
+          !done &&
+          (running ? (
+            <Icon name="timer" size={18} color={theme.color.accentText} />
+          ) : (
+            <Tap
+              onPress={() => onTimer(index, step.minutes)}
+              accessibilityLabel={t("planning.session.timerA11y", {
+                minutes: step.minutes,
+              })}
+              hitSlop={8}
+              style={{
+                alignItems: "center",
+                borderColor: theme.color.line,
+                borderRadius: theme.radius.pill,
+                borderWidth: StyleSheet.hairlineWidth * 2,
+                flexDirection: "row",
+                gap: 5,
+                minHeight: 30,
+                paddingHorizontal: 10,
+              }}
+            >
+              <Icon name="timer" size={14} color={theme.color.accentText} />
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={[theme.text.meta, { color: theme.color.accentText }]}
+              >{`${step.minutes}\u00A0min`}</Text>
+            </Tap>
+          ))}
       </View>
-    );
-  }
-);
+    </View>
+  );
+};
+
+const StepRow = memo(StepRowView);
 
 /**
  * The session as one thread across every dish, in the order the hands do it:
  * the long cooking goes in first, the chopping fills its time, the boxes last.
  * The screen stays lit while it is open, since the hands are rarely clean.
  */
-export default function BatchSessionScreen() {
+const BatchSessionScreen = () => {
   useKeepAwake();
   const theme = useTheme();
   const { t } = useTranslation();
@@ -423,16 +432,16 @@ export default function BatchSessionScreen() {
   // The steps in runs, in order: those that fill a cooking running on its own
   // make their own group. Also when the whole thing is likely to end.
   const timeline = useMemo(() => {
+    const sections: Run[] = [];
+
     if (current === null) {
-      return {
-        sections: [] as { during: boolean; data: number[] }[],
-        total: 0,
-        titles: [] as (string | null)[],
-      };
+      const none: (string | null)[] = [];
+
+      return { sections, titles: none, total: 0 };
     }
+
     let elapsed = 0;
     let until = 0;
-    const sections: { during: boolean; data: number[] }[] = [];
 
     for (const [index, step] of current.steps.entries()) {
       let during = false;
@@ -449,7 +458,7 @@ export default function BatchSessionScreen() {
       if (run !== undefined && run.during === during) {
         run.data.push(index);
       } else {
-        sections.push({ during, data: [index] });
+        sections.push({ data: [index], during });
       }
     }
 
@@ -471,6 +480,7 @@ export default function BatchSessionScreen() {
     if (current === null) {
       return;
     }
+
     Alert.alert(
       t("planning.session.cancelAlert.title"),
       t("planning.session.cancelAlert.message"),
@@ -588,7 +598,9 @@ export default function BatchSessionScreen() {
             {toBuy.map((item, index) => (
               <Tap
                 key={item.id}
-                onPress={() => void check(item.id, !item.checked)}
+                onPress={() => {
+                  void check(item.id, !item.checked);
+                }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: item.checked }}
                 accessibilityLabel={item.name}
@@ -699,7 +711,7 @@ export default function BatchSessionScreen() {
     <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SectionList
         sections={timeline.sections}
-        keyExtractor={(index) => String(index)}
+        keyExtractor={String}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{
           paddingBottom: insets.bottom + 110,
@@ -916,4 +928,6 @@ export default function BatchSessionScreen() {
       />
     </View>
   );
-}
+};
+
+export default BatchSessionScreen;

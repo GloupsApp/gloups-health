@@ -7,7 +7,6 @@ import {
 } from "@expo-google-fonts/baloo-2";
 import * as Notifications from "expo-notifications";
 import { router, Stack } from "expo-router";
-import type { Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
@@ -18,6 +17,7 @@ import { whenSignedOut } from "@/api/client";
 import { resetStores } from "@/api/forget";
 import { initPurchases } from "@/billing/purchases";
 import { ToastHost } from "@/components/toast";
+import { REMINDER_ROUTES } from "@/notify/reminders";
 import { startCrashReporting } from "@/telemetry/crash-reporting";
 import { useTelemetry } from "@/telemetry/use-telemetry";
 import { useTheme } from "@/theme/use-theme";
@@ -28,19 +28,20 @@ void SplashScreen.preventAutoHideAsync();
 
 // Reminders nudge someone away from the app, so one arriving while it is open stays silent.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-    shouldShowBanner: false,
-    shouldShowList: false,
-  }),
+  handleNotification: () =>
+    Promise.resolve({
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+      shouldShowBanner: false,
+      shouldShowList: false,
+    }),
 });
 
 // A page sheet, not a formSheet with detents: react-native-screens lays a formSheet
 // out blank once it holds more than a ScrollView and one header, which every detail does.
 const DETAIL_SHEET = { presentation: "modal" as const };
 
-export default function RootLayout() {
+const RootLayout = () => {
   const theme = useTheme();
   useTelemetry();
 
@@ -79,21 +80,28 @@ export default function RootLayout() {
     if (!ready) {
       return;
     }
+
     let mounted = true;
 
     const open = (response: Notifications.NotificationResponse | null) => {
       const href = response?.notification.request.content.data?.href;
+      // Only our own reminders carry an href, and only to a route they may open.
+      const route = REMINDER_ROUTES.find((known) => known === href);
 
-      if (typeof href === "string") {
-        router.push(href as Href);
+      if (route !== undefined) {
+        router.push(route);
       }
     };
 
-    void Notifications.getLastNotificationResponseAsync().then((response) => {
+    const openLast = async () => {
+      const response = await Notifications.getLastNotificationResponseAsync();
+
       if (mounted) {
         open(response);
       }
-    });
+    };
+
+    void openLast();
 
     const subscription =
       Notifications.addNotificationResponseReceivedListener(open);
@@ -185,4 +193,6 @@ export default function RootLayout() {
       <ToastHost />
     </SafeAreaProvider>
   );
-}
+};
+
+export default RootLayout;

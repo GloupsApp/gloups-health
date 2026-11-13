@@ -157,11 +157,11 @@ export const logging = {
     habitFailed: "This meal didn’t go through. Try again in a moment.",
     habits: "Favorites and usuals",
     inputLabel: "What you ate",
-    left: "You have {{kcal}}\u00a0cal left today",
+    left: "You have {{kcal}}\u00A0cal left today",
     manual: "Log by hand, no analysis",
     manualShort: "Log by hand",
     options: "See the options",
-    over: "You’re {{kcal}}\u00a0cal over today",
+    over: "You’re {{kcal}}\u00A0cal over today",
     placeholder: "a bowl of spaghetti bolognese and a yogurt",
     question: "What did you eat?",
     restart: "Start over",
@@ -292,8 +292,8 @@ export const logging = {
     logAt: "Log this meal {{when}}",
     shortcuts: {
       now: "Now",
-      oneHour: "1\u00a0hr ago",
-      twoHours: "2\u00a0hr ago",
+      oneHour: "1\u00A0hr ago",
+      twoHours: "2\u00A0hr ago",
     },
     spoken: {
       breakfast: "Breakfast",
@@ -309,7 +309,7 @@ export const logging = {
   mealResult: {
     addFood: "Add a food",
     cooking: {
-      grams: "{{grams}}\u00a0g of oil or butter",
+      grams: "{{grams}}\u00A0g of oil or butter",
       no: "None",
       noLabel: "No fat",
       title: "Cooking fat",
@@ -365,7 +365,7 @@ export const logging = {
     errorTitle: "That didn’t work",
     exact: "Exact values",
     fat: "Fat",
-    forGrams: "For {{grams}}\u00a0g",
+    forGrams: "For {{grams}}\u00A0g",
     howMuch: "How much?",
     protein: "Protein",
     saveError:
@@ -400,7 +400,7 @@ export const logging = {
     empty:
       "Nothing by that name in the catalog. Try the brand, or scan the barcode.",
     error: "The search didn’t respond. Try again in a moment.",
-    per100: "{{kcal}}\u00a0cal per 100\u00a0g",
+    per100: "{{kcal}}\u00A0cal per 100\u00A0g",
     results_one: "{{count}} result",
     results_other: "{{count}} results",
     searchPlaceholder: "nutella, skyr, sandwich bread",

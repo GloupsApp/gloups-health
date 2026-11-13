@@ -12,7 +12,7 @@ const write = (value: number | null) =>
  * The typing lives here, and only a settled figure leaves: "72," on its way to
  * 72,5 stays on screen, and the screen is not redrawn at every key.
  */
-export function NumberField({
+export const NumberField = ({
   value,
   onChange,
   style,
@@ -25,7 +25,7 @@ export function NumberField({
   style: ComponentProps<typeof TextInput>["style"];
   accessibilityLabel: string;
   placeholder?: string;
-}) {
+}) => {
   const theme = useTheme();
   const [text, setText] = useState(write(value));
   const change = useEffectEvent(onChange);
@@ -48,6 +48,7 @@ export function NumberField({
     if (text === "" || !(figure > 0) || figure === value) {
       return;
     }
+
     const timer = setTimeout(() => change(figure), 500);
 
     return () => clearTimeout(timer);
@@ -75,4 +76,4 @@ export function NumberField({
       style={[style, { lineHeight: undefined }]}
     />
   );
-}
+};

@@ -1,4 +1,5 @@
 import { MIN_BUDGET_KCAL, WATCH_CREDIT } from "@gloups/contracts";
+import type { DaySummary } from "@gloups/contracts";
 import { router } from "expo-router";
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useState } from "react";
@@ -23,10 +24,12 @@ import { dateFormat, formatNumber } from "@/i18n/format";
 import { formatKcal } from "@/lib/format";
 import { useDayStore, todayKey } from "@/store/day";
 import { useMeStore } from "@/store/me";
+import type { Profile } from "@/store/me";
+import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 /** When the health store was last read, as a sentence: "Lu il y a 5 min." */
-function syncedLine(t: TFunction, date: Date, now: Date): string {
+const syncedLine = (t: TFunction, date: Date, now: Date): string => {
   const minutes = Math.round((now.getTime() - date.getTime()) / 60_000);
 
   if (minutes < 1) {
@@ -34,6 +37,7 @@ function syncedLine(t: TFunction, date: Date, now: Date): string {
       when: t("details.activity.ago.justNow"),
     });
   }
+
   if (minutes < 60) {
     return t("details.activity.syncedAgo", {
       when: t("details.activity.ago.minutes", { minutes }),
@@ -47,13 +51,14 @@ function syncedLine(t: TFunction, date: Date, now: Date): string {
       when: t("details.activity.ago.hours", { hours }),
     });
   }
+
   return t("details.activity.syncedOn", {
     when: dateFormat({ day: "numeric", month: "long" }).format(date),
   });
-}
+};
 
 /** One row of the addition, in a grouped list. */
-function Line({
+const Line = ({
   label,
   detail,
   value,
@@ -67,7 +72,7 @@ function Line({
   sign?: string;
   first?: boolean;
   children?: ReactNode;
-}) {
+}) => {
   const theme = useTheme();
 
   return (
@@ -109,15 +114,14 @@ function Line({
       {children}
     </View>
   );
-}
+};
 
 const CHART_HEIGHT = 64;
 
-function weekday(date: string): string {
-  return dateFormat({ timeZone: "UTC", weekday: "long" }).format(
+const weekday = (date: string): string =>
+  dateFormat({ timeZone: "UTC", weekday: "long" }).format(
     new Date(`${date}T12:00:00.000Z`)
   );
-}
 
 interface ChartDay {
   date: string;
@@ -129,7 +133,7 @@ interface ChartDay {
  * The fortnight the usual day comes from, its average dashed across it, and
  * today after it in the accent colour: the bar the average is compared with.
  */
-function Fortnight({
+const Fortnight = ({
   days,
   today,
   usual,
@@ -137,7 +141,7 @@ function Fortnight({
   days: ChartDay[];
   today: ChartDay;
   usual: number;
-}) {
+}) => {
   const { t } = useTranslation();
   const theme = useTheme();
   // Null is today, whatever length the fortnight arrives with.
@@ -246,10 +250,10 @@ function Fortnight({
       </View>
     </View>
   );
-}
+};
 
 /** Today's movement against the usual day, and the stretch past it where eating more begins. */
-function Road({ done, usual }: { done: number; usual: number }) {
+const Road = ({ done, usual }: { done: number; usual: number }) => {
   const theme = useTheme();
   const span = Math.max(usual * 1.5, done, 1);
   const usualShare = usual / span;
@@ -302,17 +306,365 @@ function Road({ done, usual }: { done: number; usual: number }) {
       />
     </View>
   );
-}
+};
+
+/** The figures of the day, at zero until the summary is read. */
+const figuresOf = (summary: DaySummary | null) => {
+  const moving = summary?.movingKcal ?? 0;
+  const usual = summary?.usualMovingKcal ?? 0;
+
+  return {
+    adjust: summary?.adjustKcal ?? 0,
+    bonus:
+      summary?.objectiveSource === "measured" ? Math.max(0, moving - usual) : 0,
+    delta: summary?.deltaKcal ?? 0,
+    done: summary?.activeDoneKcal ?? 0,
+    fromWatch: summary?.usualSource === "watch",
+    moving,
+    objective: summary?.budgetKcal ?? 0,
+    resting: summary?.restingKcal ?? 0,
+    until: summary?.untilRaiseKcal ?? 0,
+    usual,
+  };
+};
+
+type Figures = ReturnType<typeof figuresOf>;
+
+// What is left to move, said as a walk: a brisk one burns about 2.5 MET past rest,
+// 2.5 x 3.5 x kg / 200 kcal a minute, rounded to five minutes.
+const walkMinutesFor = (profile: Profile | null, until: number) =>
+  profile === null || until <= 0
+    ? null
+    : Math.max(
+        5,
+        Math.round(until / ((2.5 * 3.5 * profile.weightKg) / 200) / 5) * 5
+      );
+
+const walkLabel = (t: TFunction, walkMinutes: number | null) => {
+  if (walkMinutes === null) {
+    return null;
+  }
+
+  if (walkMinutes < 60) {
+    return t("details.activity.walk.minutes", { minutes: walkMinutes });
+  }
+
+  if (walkMinutes % 60 === 0) {
+    return t("details.activity.walk.hours", {
+      hours: Math.floor(walkMinutes / 60),
+    });
+  }
+
+  return t("details.activity.walk.hoursMinutes", {
+    hours: Math.floor(walkMinutes / 60),
+    minutes: walkMinutes % 60,
+    padded: String(walkMinutes % 60).padStart(2, "0"),
+  });
+};
+
+const burnKey = (fromWatch: boolean, offered: boolean) => {
+  if (fromWatch) {
+    return "details.activity.burnWatch";
+  }
+
+  return offered
+    ? "details.activity.burnProfile"
+    : "details.activity.burnTypicalDay";
+};
+
+const cardStyle = (theme: Theme) =>
+  ({
+    backgroundColor: theme.color.card,
+    borderRadius: theme.radius.card,
+    marginTop: theme.space.md,
+    overflow: "hidden",
+  }) as const;
+
+const linkRowStyle = (theme: Theme) =>
+  ({
+    alignItems: "center",
+    borderTopColor: theme.color.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    gap: 10,
+    marginLeft: theme.space.lg,
+    minHeight: 48,
+    paddingRight: theme.space.lg,
+    paddingVertical: 11,
+  }) as const;
+
+const paragraphStyle = (theme: Theme) => [
+  theme.text.label,
+  { ...theme.font.body, color: theme.color.inkSecondary },
+];
+
+/** Where the day stands against the usual movement: raised, how far to go, or past it. */
+const WatchHeadline = ({
+  bonus,
+  until,
+  usual,
+  walk,
+}: {
+  bonus: number;
+  until: number;
+  usual: number;
+  walk: string | null;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  if (bonus > 0) {
+    return (
+      <>
+        {t("details.activity.raised.before")}
+        <Text style={{ color: theme.color.positiveText }}>
+          {t("details.activity.raised.highlight", {
+            kcal: formatKcal(bonus),
+          })}
+        </Text>
+        {t("details.activity.raised.after")}
+      </>
+    );
+  }
+
+  if (until > 0) {
+    return (
+      <>
+        {t("details.activity.until.before")}
+        <Text style={{ color: theme.color.positiveText }}>
+          {walk === null
+            ? t("details.activity.until.kcal", {
+                kcal: formatKcal(until),
+              })
+            : t("details.activity.until.walk", { walk })}
+        </Text>
+        {t("details.activity.until.after")}
+      </>
+    );
+  }
+
+  return t("details.activity.beyond", { kcal: formatKcal(usual) });
+};
+
+/** The watch's part of the day, or why there is none when a store could give it. */
+const WatchCard = ({
+  fromWatch,
+  offered,
+  figures,
+  walk,
+}: {
+  fromWatch: boolean;
+  offered: boolean;
+  figures: Figures;
+  walk: string | null;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const card = cardStyle(theme);
+  const paragraph = paragraphStyle(theme);
+  const { bonus, done, until, usual } = figures;
+
+  if (fromWatch) {
+    return (
+      <View style={[card, { gap: 10, padding: theme.space.lg }]}>
+        <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
+          <WatchHeadline
+            bonus={bonus}
+            until={until}
+            usual={usual}
+            walk={walk}
+          />
+        </Text>
+        <Road done={done} usual={usual} />
+        <Text
+          style={[
+            theme.text.caption,
+            { color: theme.color.inkSecondary, marginTop: -4 },
+          ]}
+        >
+          {t("details.activity.movedOfUsual", {
+            done: formatKcal(done),
+            usual: formatKcal(usual),
+          })}
+        </Text>
+      </View>
+    );
+  }
+
+  if (!offered) {
+    return null;
+  }
+
+  return (
+    <View style={[card, { padding: theme.space.lg }]}>
+      <Text style={paragraph}>{t("details.activity.noWatch")}</Text>
+    </View>
+  );
+};
+
+/** The usual movement, and the two weeks it is the average of. */
+const FortnightCard = ({
+  summary,
+  done,
+  usual,
+}: {
+  summary: DaySummary;
+  done: number;
+  usual: number;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const card = cardStyle(theme);
+
+  return (
+    <View style={[card, { gap: 10, padding: theme.space.lg }]}>
+      <View
+        accessible
+        accessibilityLabel={t("details.activity.averageLabel", {
+          kcal: formatKcal(usual),
+        })}
+      >
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {t("details.activity.average")}
+        </Text>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          style={[theme.text.body, { color: theme.color.inkSecondary }]}
+        >
+          <Text style={[theme.text.figure, { color: theme.color.ink }]}>
+            {formatKcal(usual)}
+          </Text>
+          {t("details.activity.perDay")}
+        </Text>
+      </View>
+      <Fortnight
+        days={summary.recentActivity}
+        today={{ activeKcal: done, date: "today", worn: true }}
+        usual={usual}
+      />
+      {summary.recentActivity.some((day) => !day.worn) && (
+        <Text
+          style={[
+            theme.text.caption,
+            { color: theme.color.inkSecondary, fontSize: 12 },
+          ]}
+        >
+          {t("details.activity.unwornDays")}
+        </Text>
+      )}
+    </View>
+  );
+};
+
+/** How the objective is calculated, once asked. */
+const Explanation = ({
+  fromWatch,
+  offered,
+  figures,
+  profile,
+}: {
+  fromWatch: boolean;
+  offered: boolean;
+  figures: Figures;
+  profile: Profile | null;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const store = t("details.activity.store");
+  const paragraph = paragraphStyle(theme);
+  const { delta, resting, usual } = figures;
+
+  return (
+    <View
+      style={{
+        gap: 8,
+        marginLeft: theme.space.lg,
+        paddingBottom: 14,
+        paddingRight: theme.space.lg,
+      }}
+    >
+      <Text style={paragraph}>
+        {t(burnKey(fromWatch, offered), {
+          resting: formatKcal(resting),
+          store,
+          usual: formatKcal(usual),
+        })}
+      </Text>
+      {delta !== 0 && (
+        <Text style={paragraph}>
+          {t("details.activity.pace", {
+            kcal: formatKcal(Math.abs(delta)),
+          })}
+        </Text>
+      )}
+      {profile !== null && (
+        <Text style={paragraph}>
+          {t("details.activity.floorExplained", {
+            kcal: formatKcal(MIN_BUDGET_KCAL[profile.sex]),
+          })}
+        </Text>
+      )}
+      {fromWatch && (
+        <Text style={paragraph}>
+          {t("details.activity.watchCredit", {
+            kcal: formatKcal(100 * WATCH_CREDIT),
+          })}
+        </Text>
+      )}
+    </View>
+  );
+};
+
+/** Reads the health store now, and says when it was last read. */
+const SyncRow = ({
+  busy,
+  synced,
+  checkedAt,
+  onSync,
+}: {
+  busy: boolean;
+  synced: Date | null;
+  checkedAt: Date;
+  onSync: () => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const store = t("details.activity.store");
+  const linkRow = linkRowStyle(theme);
+
+  return (
+    <Tap
+      dim={false}
+      disabled={busy}
+      onPress={onSync}
+      accessibilityState={{ busy }}
+      style={linkRow}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={[theme.text.body, { color: theme.color.accentText }]}>
+          {t("details.activity.sync", { store })}
+        </Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {synced === null
+            ? t("details.activity.neverSynced", { store })
+            : syncedLine(t, synced, checkedAt)}
+        </Text>
+      </View>
+      {busy && <ActivityIndicator color={theme.color.inkSecondary} />}
+    </Tap>
+  );
+};
 
 /**
  * The one page where the objective is explained, as the addition it is. The
  * day screen shows a figure and this says where it comes from: a number nobody
  * can trace is a number nobody acts on.
  */
-export default function ActivityScreen() {
+const ActivityScreen = () => {
   const { t } = useTranslation();
   const theme = useTheme();
-  const store = t("details.activity.store");
   const insets = useSafeAreaInsets();
   const summary = useDayStore((state) => state.summary);
   const profile = useMeStore((state) => state.profile);
@@ -329,13 +681,19 @@ export default function ActivityScreen() {
 
   useEffect(() => {
     let live = true;
-    void lastSyncedAt().then((at) => {
+
+    const read = async () => {
+      const at = await lastSyncedAt();
+
       if (!live) {
         return;
       }
+
       setSynced(at);
       setCheckedAt(new Date());
-    });
+    };
+
+    void read();
 
     return () => {
       live = false;
@@ -350,20 +708,22 @@ export default function ActivityScreen() {
     setBusy(false);
   };
 
-  const objective = summary?.budgetKcal ?? 0;
-  const resting = summary?.restingKcal ?? 0;
-  const moving = summary?.movingKcal ?? 0;
-  const usual = summary?.usualMovingKcal ?? 0;
-  const delta = summary?.deltaKcal ?? 0;
-  const adjust = summary?.adjustKcal ?? 0;
-  const done = summary?.activeDoneKcal ?? 0;
-  const until = summary?.untilRaiseKcal ?? 0;
-  const fromWatch = summary?.usualSource === "watch";
+  const figures = figuresOf(summary);
+
+  const {
+    adjust,
+    bonus,
+    delta,
+    done,
+    fromWatch,
+    moving,
+    objective,
+    resting,
+    usual,
+  } = figures;
+
   // Without a store to connect, no line may promise what a watch would add.
   const offered = healthStoreOffered();
-
-  const bonus =
-    summary?.objectiveSource === "measured" ? Math.max(0, moving - usual) : 0;
 
   const rate =
     profile?.rateKgPerWeek === undefined
@@ -374,54 +734,8 @@ export default function ActivityScreen() {
   // addition would not reach the figure on the card.
   const lifted = Math.max(0, objective - (resting + moving + delta + adjust));
 
-  // What is left to move, said as a walk: a brisk one burns about 2.5 MET past rest,
-  // 2.5 x 3.5 x kg / 200 kcal a minute, rounded to five minutes.
-  const walkMinutes =
-    profile === null || until <= 0
-      ? null
-      : Math.max(
-          5,
-          Math.round(until / ((2.5 * 3.5 * profile.weightKg) / 200) / 5) * 5
-        );
-
-  const walk =
-    walkMinutes === null
-      ? null
-      : walkMinutes < 60
-        ? t("details.activity.walk.minutes", { minutes: walkMinutes })
-        : walkMinutes % 60 === 0
-          ? t("details.activity.walk.hours", {
-              hours: Math.floor(walkMinutes / 60),
-            })
-          : t("details.activity.walk.hoursMinutes", {
-              hours: Math.floor(walkMinutes / 60),
-              minutes: walkMinutes % 60,
-              padded: String(walkMinutes % 60).padStart(2, "0"),
-            });
-
-  const card = {
-    backgroundColor: theme.color.card,
-    borderRadius: theme.radius.card,
-    marginTop: theme.space.md,
-    overflow: "hidden",
-  } as const;
-
-  const linkRow = {
-    alignItems: "center",
-    borderTopColor: theme.color.line,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    gap: 10,
-    marginLeft: theme.space.lg,
-    minHeight: 48,
-    paddingRight: theme.space.lg,
-    paddingVertical: 11,
-  } as const;
-
-  const paragraph = [
-    theme.text.label,
-    { ...theme.font.body, color: theme.color.inkSecondary },
-  ];
+  const card = cardStyle(theme);
+  const linkRow = linkRowStyle(theme);
 
   return (
     <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
@@ -477,7 +791,9 @@ export default function ActivityScreen() {
               sign={adjust < 0 ? "− " : "+ "}
             >
               <Tap
-                onPress={() => void useDayStore.getState().undoAdjustment()}
+                onPress={() => {
+                  void useDayStore.getState().undoAdjustment();
+                }}
                 style={{
                   alignSelf: "flex-start",
                   justifyContent: "center",
@@ -538,100 +854,15 @@ export default function ActivityScreen() {
           </View>
         </View>
 
-        {fromWatch ? (
-          <View style={[card, { gap: 10, padding: theme.space.lg }]}>
-            <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
-              {bonus > 0 ? (
-                <>
-                  {t("details.activity.raised.before")}
-                  <Text style={{ color: theme.color.positiveText }}>
-                    {t("details.activity.raised.highlight", {
-                      kcal: formatKcal(bonus),
-                    })}
-                  </Text>
-                  {t("details.activity.raised.after")}
-                </>
-              ) : until > 0 ? (
-                <>
-                  {t("details.activity.until.before")}
-                  <Text style={{ color: theme.color.positiveText }}>
-                    {walk === null
-                      ? t("details.activity.until.kcal", {
-                          kcal: formatKcal(until),
-                        })
-                      : t("details.activity.until.walk", { walk })}
-                  </Text>
-                  {t("details.activity.until.after")}
-                </>
-              ) : (
-                t("details.activity.beyond", { kcal: formatKcal(usual) })
-              )}
-            </Text>
-            <Road done={done} usual={usual} />
-            <Text
-              style={[
-                theme.text.caption,
-                { color: theme.color.inkSecondary, marginTop: -4 },
-              ]}
-            >
-              {t("details.activity.movedOfUsual", {
-                done: formatKcal(done),
-                usual: formatKcal(usual),
-              })}
-            </Text>
-          </View>
-        ) : (
-          offered && (
-            <View style={[card, { padding: theme.space.lg }]}>
-              <Text style={paragraph}>{t("details.activity.noWatch")}</Text>
-            </View>
-          )
-        )}
+        <WatchCard
+          fromWatch={fromWatch}
+          offered={offered}
+          figures={figures}
+          walk={walkLabel(t, walkMinutesFor(profile, figures.until))}
+        />
 
         {fromWatch && summary !== null && (
-          <View style={[card, { gap: 10, padding: theme.space.lg }]}>
-            <View
-              accessible
-              accessibilityLabel={t("details.activity.averageLabel", {
-                kcal: formatKcal(usual),
-              })}
-            >
-              <Text
-                style={[
-                  theme.text.caption,
-                  { color: theme.color.inkSecondary },
-                ]}
-              >
-                {t("details.activity.average")}
-              </Text>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.6}
-                style={[theme.text.body, { color: theme.color.inkSecondary }]}
-              >
-                <Text style={[theme.text.figure, { color: theme.color.ink }]}>
-                  {formatKcal(usual)}
-                </Text>
-                {t("details.activity.perDay")}
-              </Text>
-            </View>
-            <Fortnight
-              days={summary.recentActivity}
-              today={{ activeKcal: done, date: "today", worn: true }}
-              usual={usual}
-            />
-            {summary.recentActivity.some((day) => !day.worn) && (
-              <Text
-                style={[
-                  theme.text.caption,
-                  { color: theme.color.inkSecondary, fontSize: 12 },
-                ]}
-              >
-                {t("details.activity.unwornDays")}
-              </Text>
-            )}
-          </View>
+          <FortnightCard summary={summary} done={done} usual={usual} />
         )}
 
         <View style={card}>
@@ -658,50 +889,12 @@ export default function ActivityScreen() {
             </View>
           </Tap>
           {explained && (
-            <View
-              style={{
-                gap: 8,
-                marginLeft: theme.space.lg,
-                paddingBottom: 14,
-                paddingRight: theme.space.lg,
-              }}
-            >
-              <Text style={paragraph}>
-                {t(
-                  fromWatch
-                    ? "details.activity.burnWatch"
-                    : offered
-                      ? "details.activity.burnProfile"
-                      : "details.activity.burnTypicalDay",
-                  {
-                    resting: formatKcal(resting),
-                    store,
-                    usual: formatKcal(usual),
-                  }
-                )}
-              </Text>
-              {delta !== 0 && (
-                <Text style={paragraph}>
-                  {t("details.activity.pace", {
-                    kcal: formatKcal(Math.abs(delta)),
-                  })}
-                </Text>
-              )}
-              {profile !== null && (
-                <Text style={paragraph}>
-                  {t("details.activity.floorExplained", {
-                    kcal: formatKcal(MIN_BUDGET_KCAL[profile.sex]),
-                  })}
-                </Text>
-              )}
-              {fromWatch && (
-                <Text style={paragraph}>
-                  {t("details.activity.watchCredit", {
-                    kcal: formatKcal(100 * WATCH_CREDIT),
-                  })}
-                </Text>
-              )}
-            </View>
+            <Explanation
+              fromWatch={fromWatch}
+              offered={offered}
+              figures={figures}
+              profile={profile}
+            />
           )}
           <Tap
             dim={false}
@@ -724,35 +917,19 @@ export default function ActivityScreen() {
             />
           </Tap>
           {offered && (
-            <Tap
-              dim={false}
-              disabled={busy}
-              onPress={() => void now()}
-              accessibilityState={{ busy }}
-              style={linkRow}
-            >
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={[theme.text.body, { color: theme.color.accentText }]}
-                >
-                  {t("details.activity.sync", { store })}
-                </Text>
-                <Text
-                  style={[
-                    theme.text.caption,
-                    { color: theme.color.inkSecondary },
-                  ]}
-                >
-                  {synced === null
-                    ? t("details.activity.neverSynced", { store })
-                    : syncedLine(t, synced, checkedAt)}
-                </Text>
-              </View>
-              {busy && <ActivityIndicator color={theme.color.inkSecondary} />}
-            </Tap>
+            <SyncRow
+              busy={busy}
+              synced={synced}
+              checkedAt={checkedAt}
+              onSync={() => {
+                void now();
+              }}
+            />
           )}
         </View>
       </ScrollView>
     </View>
   );
-}
+};
+
+export default ActivityScreen;

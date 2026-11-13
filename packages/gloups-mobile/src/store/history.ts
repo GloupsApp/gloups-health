@@ -30,48 +30,55 @@ interface Page {
   objectives: Record<string, number>;
 }
 
-function failure(error: unknown): Status {
-  return error instanceof Error && error.message === "network_error"
+const failure = (cause: unknown): Status =>
+  cause instanceof Error && cause.message === "network_error"
     ? "offline"
     : "error";
-}
 
 const PAGE = 30;
 
-function pagePath(query: string, before: string | null): string {
+const pagePath = (query: string, before: string | null): string => {
   const search =
     query.trim().length >= 2 ? `&q=${encodeURIComponent(query.trim())}` : "";
 
   const from = before === null ? "" : `&before=${encodeURIComponent(before)}`;
 
   return `/days?limit=${PAGE}${from}${search}`;
-}
+};
 
-function mealList() {
-  return create<HistoryStore>((set, get) => {
+const mealList = () =>
+  create<HistoryStore>((set, get) => {
     // Only the newest load may write, and a page asked for an older list never
     // lands on a newer one: typing fast would mix two searches.
     let latest = 0;
 
     return {
       load: async (query = "") => {
-        const mine = ++latest;
+        latest += 1;
+        const mine = latest;
+
         if (query !== get().query || get().meals.length === 0) {
           set({
-            status: "loading",
+            loadingMore: false,
             meals: [],
             nextBefore: null,
             query,
-            loadingMore: false,
+            status: "loading",
           });
         } else {
           set({ loadingMore: false });
         }
+
         try {
           const page = await apiFetch<Page>(pagePath(query, null));
-          if (mine !== latest) return;
+
+          if (mine !== latest) {
+            return;
+          }
+
           const meals = page.meals.map((meal) => parse(mealSchema, meal));
           const state = get();
+
           // The same page keeps the same objects: a refresh must not redraw every row of the journal.
           if (
             state.status === "ready" &&
@@ -81,35 +88,48 @@ function mealList() {
           ) {
             return;
           }
+
           set({
-            status: "ready",
             meals,
-            objectives: page.objectives,
             nextBefore: page.nextBefore,
+            objectives: page.objectives,
+            status: "ready",
           });
         } catch (error) {
-          if (mine === latest) set({ status: failure(error) });
+          if (mine === latest) {
+            set({ status: failure(error) });
+          }
         }
       },
       loadMore: async () => {
         const { nextBefore, loadingMore, query } = get();
+
         // Nothing left, or a page already on its way: asking twice duplicates rows.
-        if (nextBefore === null || loadingMore) return;
+        if (nextBefore === null || loadingMore) {
+          return;
+        }
 
         const mine = latest;
         set({ loadingMore: true });
+
         try {
           const page = await apiFetch<Page>(pagePath(query, nextBefore));
-          if (mine !== latest) return;
+
+          if (mine !== latest) {
+            return;
+          }
+
           const meals = page.meals.map((meal) => parse(mealSchema, meal));
           set((state) => ({
-            meals: [...state.meals, ...meals],
-            objectives: { ...state.objectives, ...page.objectives },
-            nextBefore: page.nextBefore,
             loadingMore: false,
+            meals: [...state.meals, ...meals],
+            nextBefore: page.nextBefore,
+            objectives: { ...state.objectives, ...page.objectives },
           }));
         } catch {
-          if (mine === latest) set({ loadingMore: false });
+          if (mine === latest) {
+            set({ loadingMore: false });
+          }
         }
       },
       loadingMore: false,
@@ -118,12 +138,16 @@ function mealList() {
       objectives: {},
       put: (meal) => {
         const { meals } = get();
-        if (!meals.some((one) => one.id === meal.id)) return;
+
+        if (!meals.some((one) => one.id === meal.id)) {
+          return;
+        }
+
         // Latest first, as the server sends it: an hour moved can change the order.
         set({
           meals: meals
             .map((one) => (one.id === meal.id ? meal : one))
-            .sort(
+            .toSorted(
               (left, right) => right.eatenAt.getTime() - left.eatenAt.getTime()
             ),
         });
@@ -132,7 +156,6 @@ function mealList() {
       status: "idle",
     };
   });
-}
 
 /** The journal under today, page after page. */
 export const useHistoryStore = mealList();
@@ -172,13 +195,31 @@ const MONTHS = [
   "december",
 ] as const;
 
+const labelFor = (date: string, now: Date, t: typeof translate): string => {
+  if (date === todayKey(now)) {
+    return t("logging.history.today");
+  }
+
+  if (date === todayKey(new Date(now.getTime() - 86_400_000))) {
+    return t("logging.history.yesterday");
+  }
+
+  const parsed = new Date(`${date}T12:00:00`);
+
+  return t("logging.history.day", {
+    day: parsed.getDate(),
+    month: t(`logging.history.months.${MONTHS[parsed.getMonth()]}`),
+    weekday: t(`logging.history.weekdays.${WEEKDAYS[parsed.getDay()]}`),
+  });
+};
+
 /** Grouped by day so the history reads as a journal rather than a flat list. */
 /** `t` is passed by screens so a change of language regroups with the new words. */
-export function groupByDay(
+export const groupByDay = (
   meals: Meal[],
   now: Date = new Date(),
   t: typeof translate = translate
-): DayGroup[] {
+): DayGroup[] => {
   const groups = new Map<string, Meal[]>();
 
   for (const meal of meals) {
@@ -198,21 +239,4 @@ export function groupByDay(
     meals: dayMeals,
     totalKcal: dayMeals.reduce((total, meal) => total + meal.totalKcal, 0),
   }));
-}
-
-function labelFor(date: string, now: Date, t: typeof translate): string {
-  if (date === todayKey(now)) {
-    return t("logging.history.today");
-  }
-  if (date === todayKey(new Date(now.getTime() - 86_400_000))) {
-    return t("logging.history.yesterday");
-  }
-
-  const parsed = new Date(`${date}T12:00:00`);
-
-  return t("logging.history.day", {
-    day: parsed.getDate(),
-    month: t(`logging.history.months.${MONTHS[parsed.getMonth()]}`),
-    weekday: t(`logging.history.weekdays.${WEEKDAYS[parsed.getDay()]}`),
-  });
-}
+};

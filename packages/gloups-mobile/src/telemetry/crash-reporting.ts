@@ -19,12 +19,13 @@ const KEPT_INTEGRATIONS = new Set([
  * Crash reports go to our own GlitchTip, and only in a release build with a key.
  * No screenshots, breadcrumbs, or sessions: on this app a screen is health data.
  */
-export function startCrashReporting() {
+export const startCrashReporting = () => {
   const dsn = process.env.EXPO_PUBLIC_CRASH_DSN;
 
   if (__DEV__ || !dsn) {
     return;
   }
+
   Sentry.init({
     attachScreenshot: false,
     attachViewHierarchy: false,
@@ -47,4 +48,4 @@ export function startCrashReporting() {
     sendClientReports: false,
     sendDefaultPii: false,
   });
-}
+};

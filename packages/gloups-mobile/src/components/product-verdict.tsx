@@ -14,100 +14,108 @@ import { productRows } from "@/lib/nutrients";
 import type { Row } from "@/lib/nutrients";
 import { bandColor, bandLabel, bandText } from "@/lib/product";
 import type { Product } from "@/store/product";
+import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 /** The score on its ring, the arc as long as the mark. The scanner, the sheet and the session all draw it. */
-export const ScoreRing = memo(
-  ({
-    score,
-    size,
-    stroke,
-    fontSize,
-  }: {
-    score: ProductScore | null;
-    size: number;
-    stroke: number;
-    fontSize: number;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const centre = size / 2;
-    const radius = (size - stroke) / 2;
-    const circumference = 2 * Math.PI * radius;
+const ScoreRingView = ({
+  score,
+  size,
+  stroke,
+  fontSize,
+}: {
+  score: ProductScore | null;
+  size: number;
+  stroke: number;
+  fontSize: number;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const centre = size / 2;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
 
-    return (
-      <View
-        accessible
-        accessibilityLabel={
-          score === null
-            ? t("logging.productVerdict.noScore")
-            : t("logging.productVerdict.scoreLabel", {
-                value: score.value,
-                band: bandLabel(score.band),
-              })
-        }
-        style={{
-          width: size,
-          height: size,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Svg width={size} height={size} style={{ position: "absolute" }}>
+  return (
+    <View
+      accessible
+      accessibilityLabel={
+        score === null
+          ? t("logging.productVerdict.noScore")
+          : t("logging.productVerdict.scoreLabel", {
+              band: bandLabel(score.band),
+              value: score.value,
+            })
+      }
+      style={{
+        alignItems: "center",
+        height: size,
+        justifyContent: "center",
+        width: size,
+      }}
+    >
+      <Svg width={size} height={size} style={{ position: "absolute" }}>
+        <Circle
+          cx={centre}
+          cy={centre}
+          r={radius}
+          fill="none"
+          stroke={theme.color.track}
+          strokeWidth={stroke}
+        />
+        {score !== null && score.value > 0 && (
           <Circle
             cx={centre}
             cy={centre}
             r={radius}
             fill="none"
-            stroke={theme.color.track}
+            stroke={bandColor(score.band, theme)}
             strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={`${(circumference * score.value) / 100} ${circumference}`}
+            transform={`rotate(-90 ${centre} ${centre})`}
           />
-          {score !== null && score.value > 0 && (
-            <Circle
-              cx={centre}
-              cy={centre}
-              r={radius}
-              fill="none"
-              stroke={bandColor(score.band, theme)}
-              strokeWidth={stroke}
-              strokeLinecap="round"
-              strokeDasharray={`${(circumference * score.value) / 100} ${circumference}`}
-              transform={`rotate(-90 ${centre} ${centre})`}
-            />
-          )}
-        </Svg>
-        <Text
-          maxFontSizeMultiplier={1}
-          style={{
-            ...theme.font.rounded,
-            fontSize,
-            color: score === null ? theme.color.inkSecondary : theme.color.ink,
-          }}
-        >
-          {score?.value ?? "?"}
-        </Text>
-      </View>
-    );
-  }
-);
+        )}
+      </Svg>
+      <Text
+        maxFontSizeMultiplier={1}
+        style={{
+          ...theme.font.rounded,
+          color: score === null ? theme.color.inkSecondary : theme.color.ink,
+          fontSize,
+        }}
+      >
+        {score?.value ?? "?"}
+      </Text>
+    </View>
+  );
+};
 
-function FindingRow({ row, last }: { row: Row; last: boolean }) {
+export const ScoreRing = memo(ScoreRingView);
+
+/** The colour a finding's words take: red against, amber to watch, green in favour. */
+const toneInk = (tone: Row["tone"], theme: Theme) => {
+  if (tone === "bad") {
+    return theme.color.danger;
+  }
+
+  return tone === "watch" ? theme.color.accentText : theme.color.positiveText;
+};
+
+/** The dot beside a finding, in the fill shade of the same three colours. */
+const toneDot = (tone: Row["tone"], theme: Theme) => {
+  if (tone === "bad") {
+    return theme.color.danger;
+  }
+
+  return tone === "watch" ? theme.color.accent : theme.color.positive;
+};
+
+const FindingRow = ({ row, last }: { row: Row; last: boolean }) => {
   const theme = useTheme();
   const { t } = useTranslation();
 
-  const ink =
-    row.tone === "bad"
-      ? theme.color.danger
-      : row.tone === "watch"
-        ? theme.color.accentText
-        : theme.color.positiveText;
-
-  const dot =
-    row.tone === "bad"
-      ? theme.color.danger
-      : row.tone === "watch"
-        ? theme.color.accent
-        : theme.color.positive;
+  const ink = toneInk(row.tone, theme);
+  const dot = toneDot(row.tone, theme);
 
   return (
     <Tap
@@ -179,9 +187,9 @@ function FindingRow({ row, last }: { row: Row; last: boolean }) {
       </View>
     </Tap>
   );
-}
+};
 
-function Group({ rows, title }: { rows: Row[]; title: string }) {
+const Group = ({ rows, title }: { rows: Row[]; title: string }) => {
   const theme = useTheme();
 
   if (rows.length === 0) {
@@ -209,21 +217,26 @@ function Group({ rows, title }: { rows: Row[]; title: string }) {
       </View>
     </View>
   );
-}
+};
 
-function Alternatives({ barcode }: { barcode: string }) {
+const Alternatives = ({ barcode }: { barcode: string }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const [better, setBetter] = useState<Alternative[] | null>(null);
 
   useEffect(() => {
     let live = true;
+
     // Fetched after the sheet is on screen: the verdict must not wait on a search.
-    void fetchAlternatives(barcode).then((found) => {
+    const load = async () => {
+      const found = await fetchAlternatives(barcode);
+
       if (live) {
         setBetter(found);
       }
-    });
+    };
+
+    void load();
 
     return () => {
       live = false;
@@ -354,14 +367,14 @@ function Alternatives({ barcode }: { barcode: string }) {
       </View>
     </View>
   );
-}
+};
 
 /**
  * What Gloups makes of a packaged product: the mark, then every reason for it,
  * faults first. A row that stands on a nutrient opens the scale it was judged
  * against, because a level nobody can check is a level nobody should trust.
  */
-export function ProductVerdict({ product }: { product: Product }) {
+export const ProductVerdict = ({ product }: { product: Product }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const rows = productRows(product);
@@ -438,7 +451,7 @@ export function ProductVerdict({ product }: { product: Product }) {
             </View>
           </View>
 
-          {product.score.cappedBy != null && (
+          {product.score.cappedBy !== null && (
             <Text
               style={[
                 theme.text.caption,
@@ -484,4 +497,4 @@ export function ProductVerdict({ product }: { product: Product }) {
       <Alternatives barcode={product.barcode} />
     </View>
   );
-}
+};

@@ -1,6 +1,6 @@
 import { lightTheme, darkTheme } from "./tokens";
 
-function luminance(hex: string): number {
+const luminance = (hex: string): number => {
   const [r, g, b] = [1, 3, 5].map((at) => {
     const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
 
@@ -10,18 +10,18 @@ function luminance(hex: string): number {
   });
 
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
+};
 
-function contrast(a: string, b: string): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+const contrast = (a: string, b: string): number => {
+  const [light, dark] = [luminance(a), luminance(b)].toSorted((x, y) => y - x);
 
   return (light + 0.05) / (dark + 0.05);
-}
+};
 
 describe("themes", () => {
   it("carries the same token names in both modes", () => {
-    expect(Object.keys(darkTheme.color).sort()).toEqual(
-      Object.keys(lightTheme.color).sort()
+    expect(Object.keys(darkTheme.color).toSorted()).toEqual(
+      Object.keys(lightTheme.color).toSorted()
     );
   });
 

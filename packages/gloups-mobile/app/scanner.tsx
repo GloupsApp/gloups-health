@@ -27,12 +27,18 @@ import { useTheme } from "@/theme/use-theme";
 
 const CODE_LENGTH = { max: 14, min: 8 };
 
+// A full-screen modal cannot be replaced by a sheet: it closes, then the fiche opens.
+const open = (barcode: string) => {
+  router.back();
+  router.push({ params: { barcode }, pathname: "/product" });
+};
+
 /**
  * Barcodes only, reached from the camera. Reading labels in a shop is a
  * different errand from logging a meal, but not one that earns a permanent
  * seat: this camera simply has no shutter to press by mistake.
  */
-export default function ScannerScreen() {
+const ScannerScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -73,6 +79,7 @@ export default function ScannerScreen() {
     if (noteTimer.current !== null) {
       clearTimeout(noteTimer.current);
     }
+
     noteTimer.current = setTimeout(() => setNote(null), 2500);
   };
 
@@ -101,13 +108,7 @@ export default function ScannerScreen() {
     );
   };
 
-  // A full-screen modal cannot be replaced by a sheet: it closes, then the fiche opens.
-  const open = (barcode: string) => {
-    router.back();
-    router.push({ params: { barcode }, pathname: "/product" });
-  };
-
-  const last = products[0];
+  const [last] = products;
   const onList = last === undefined ? null : matchingItem(last.name, items);
   const left = items.filter((item) => !item.checked).length;
 
@@ -172,12 +173,16 @@ export default function ScannerScreen() {
         {permission.canAskAgain ? (
           <Button
             label={t("logging.scanner.allow")}
-            onPress={() => void requestPermission()}
+            onPress={() => {
+              void requestPermission();
+            }}
           />
         ) : (
           <Button
             label={t("common.openSettings")}
-            onPress={() => void Linking.openSettings()}
+            onPress={() => {
+              void Linking.openSettings();
+            }}
           />
         )}
         <Button
@@ -252,7 +257,7 @@ export default function ScannerScreen() {
           <TextInput
             value={typed}
             onChangeText={(text) =>
-              setTyped(text.replaceAll(/\D/g, "").slice(0, CODE_LENGTH.max))
+              setTyped(text.replaceAll(/\D/gu, "").slice(0, CODE_LENGTH.max))
             }
             keyboardType="number-pad"
             accessibilityLabel={t("logging.scanner.barcode")}
@@ -260,15 +265,15 @@ export default function ScannerScreen() {
             placeholder="3017620422003"
             placeholderTextColor={theme.color.inkTertiary}
             style={{
-              minHeight: 60,
-              borderRadius: theme.radius.card,
-              borderCurve: "continuous",
-              paddingHorizontal: 18,
               backgroundColor: theme.color.card,
+              borderCurve: "continuous",
+              borderRadius: theme.radius.card,
+              minHeight: 60,
+              paddingHorizontal: 18,
               ...theme.font.rounded,
+              color: theme.color.ink,
               fontSize: 26,
               letterSpacing: 2,
-              color: theme.color.ink,
             }}
           />
         </View>
@@ -289,6 +294,10 @@ export default function ScannerScreen() {
     );
   }
 
+  const idleHint = shopping
+    ? t("logging.scanner.shopHint")
+    : t("logging.scanner.hint");
+
   return (
     <View style={{ backgroundColor: theme.overlay.camera, flex: 1 }}>
       {focused && (
@@ -298,7 +307,9 @@ export default function ScannerScreen() {
           barcodeScannerSettings={{
             barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"],
           }}
-          onBarcodeScanned={({ data }) => void take(data)}
+          onBarcodeScanned={({ data }) => {
+            void take(data);
+          }}
         />
       )}
 
@@ -339,11 +350,7 @@ export default function ScannerScreen() {
             style={[theme.text.meta, { color: "#FFFFFF" }]}
           >
             {note ??
-              (pending === null
-                ? shopping
-                  ? t("logging.scanner.shopHint")
-                  : t("logging.scanner.hint")
-                : t("logging.scanner.looking"))}
+              (pending === null ? idleHint : t("logging.scanner.looking"))}
           </Text>
         </Glass>
       </View>
@@ -508,6 +515,7 @@ export default function ScannerScreen() {
                   } else {
                     void check(onList.id, true);
                   }
+
                   void Haptics.notificationAsync(
                     Haptics.NotificationFeedbackType.Success
                   );
@@ -649,4 +657,6 @@ export default function ScannerScreen() {
       </View>
     </View>
   );
-}
+};
+
+export default ScannerScreen;

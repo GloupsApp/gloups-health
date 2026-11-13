@@ -17,7 +17,12 @@ const SAMPLE = [
   { kcal: 128, name: "sauce", tint: "fat" },
 ] as const;
 
-export default function WelcomeScreen() {
+/** Someone already signed in, who stepped back from consent, goes straight back to it. */
+const start = async () => {
+  router.replace((await readSession()) === null ? "/sign-in" : "/consent");
+};
+
+const WelcomeScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -172,7 +177,9 @@ export default function WelcomeScreen() {
       >
         <Tap
           haptic
-          onPress={() => void start()}
+          onPress={() => {
+            void start();
+          }}
           accessibilityLabel={t("account.welcome.start")}
         >
           <Glass
@@ -214,9 +221,6 @@ export default function WelcomeScreen() {
       </View>
     </View>
   );
-}
+};
 
-/** Someone already signed in, who stepped back from consent, goes straight back to it. */
-async function start() {
-  router.replace((await readSession()) === null ? "/sign-in" : "/consent");
-}
+export default WelcomeScreen;

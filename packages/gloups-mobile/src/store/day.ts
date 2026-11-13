@@ -11,20 +11,30 @@ type Status = "idle" | "loading" | "ready" | "error";
 /** What went wrong, since "impossible de charger" tells nobody anything. */
 export type Trouble = "network" | "session" | "server" | "unknown";
 
-export function troubleOf(error: unknown): Trouble {
-  const message = error instanceof Error ? error.message : "";
+export const troubleOf = (cause: unknown): Trouble => {
+  const message = cause instanceof Error ? cause.message : "";
 
   if (message === "network_error") {
     return "network";
   }
+
   if (message === "api_error_401" || message === "sign_in_failed") {
     return "session";
   }
-  if (/^api_error_5\d\d$/.test(message)) {
+
+  if (/^api_error_5\d\d$/u.test(message)) {
     return "server";
   }
+
   return "unknown";
-}
+};
+
+export const todayKey = (now: Date = new Date()): string => {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+
+  return `${now.getFullYear()}-${month}-${day}`;
+};
 
 interface DayState {
   /**
@@ -68,6 +78,87 @@ const inFlight = new Map<
 /** The raw answer behind the summary on screen: the same text needs no new objects. */
 let shownRaw: string | null = null;
 
+type SetDay = (partial: Partial<DayState>) => void;
+
+/** Today's last answer drawn from the phone, unless a fresher one got there first. */
+const drawCached = async (
+  date: string,
+  set: SetDay,
+  get: () => DayState,
+  current: () => boolean
+): Promise<void> => {
+  try {
+    const stored = await AsyncStorage.getItem(CACHE_KEY);
+
+    if (stored === null || !current() || get().summary !== null) {
+      return;
+    }
+
+    const cached: { date: string; raw: string } = JSON.parse(stored);
+
+    if (cached.date === date) {
+      set({
+        status: "ready",
+        summary: parse(daySummarySchema, JSON.parse(cached.raw)),
+      });
+    }
+  } catch {
+    // No cache, or one past reading: the network answer is on its way.
+  }
+};
+
+const read = async (
+  date: string,
+  set: SetDay,
+  get: () => DayState
+): Promise<void> => {
+  latestRead += 1;
+  const mine = latestRead;
+  const startedIn = generation;
+  const current = () => mine === latestRead && startedIn === generation;
+
+  // A refresh behind a screen already showing this day must not blank it: the
+  // spinner replaced the list, and the list came back at the top.
+  if (get().date !== date || get().summary === null) {
+    shownRaw = null;
+    set({ date, status: "loading", summary: null, trouble: null });
+    void drawCached(date, set, get, current);
+  }
+
+  try {
+    const raw = await apiText(`/days/${date}`);
+
+    if (!current()) {
+      return;
+    }
+
+    if (raw === shownRaw && get().date === date && get().summary !== null) {
+      if (get().status !== "ready") {
+        set({ status: "ready", trouble: null });
+      }
+
+      return;
+    }
+
+    const summary = parse(daySummarySchema, JSON.parse(raw));
+    shownRaw = raw;
+    set({ date, status: "ready", summary, trouble: null });
+
+    if (date === todayKey()) {
+      shareDay(summary, date);
+      void AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ date, raw })).catch(
+        () => {
+          // The cache only spares a blank cold start; the next read writes it.
+        }
+      );
+    }
+  } catch (error) {
+    if (current()) {
+      set({ status: "error", trouble: troubleOf(error) });
+    }
+  }
+};
+
 export const useDayStore = create<DayState>((set, get) => ({
   answerHunger: async (level) => {
     get().invalidate();
@@ -77,13 +168,14 @@ export const useDayStore = create<DayState>((set, get) => ({
       summary:
         state.summary === null
           ? null
-          : { ...state.summary, hunger: level, asksHunger: false },
+          : { ...state.summary, asksHunger: false, hunger: level },
     }));
+
     try {
       await apiFetch("/days/hunger", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
         body: JSON.stringify({ level }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
       });
     } catch {
       // The next read asks again, which is the right failure.
@@ -96,13 +188,19 @@ export const useDayStore = create<DayState>((set, get) => ({
   },
   load: (date) => {
     const joined = inFlight.get(date);
-    if (joined !== undefined && joined.generation === generation)
+
+    if (joined !== undefined && joined.generation === generation) {
       return joined.promise;
+    }
 
     const promise = read(date, set, get).finally(() => {
-      if (inFlight.get(date)?.promise === promise) inFlight.delete(date);
+      if (inFlight.get(date)?.promise === promise) {
+        inFlight.delete(date);
+      }
     });
+
     inFlight.set(date, { generation, promise });
+
     return promise;
   },
   seenAdjustment: async () => {
@@ -112,6 +210,7 @@ export const useDayStore = create<DayState>((set, get) => ({
       summary:
         state.summary === null ? null : { ...state.summary, adjustment: null },
     }));
+
     try {
       await apiFetch("/objective/seen", { method: "POST" });
     } catch {
@@ -131,11 +230,12 @@ export const useDayStore = create<DayState>((set, get) => ({
                 : state.summary.fasted.filter((one) => one !== mealType),
             },
     }));
+
     try {
       await apiFetch(`/days/${todayKey()}/fasted`, {
-        method: "POST",
+        body: JSON.stringify({ fasted, mealType }),
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mealType, fasted }),
+        method: "POST",
       });
     } catch {
       // The next read of the day says what was actually kept.
@@ -150,76 +250,7 @@ export const useDayStore = create<DayState>((set, get) => ({
     } catch {
       return;
     }
+
     await useDayStore.getState().load(todayKey());
   },
 }));
-
-type SetDay = (partial: Partial<DayState>) => void;
-
-async function read(
-  date: string,
-  set: SetDay,
-  get: () => DayState
-): Promise<void> {
-  const mine = ++latestRead;
-  const startedIn = generation;
-  const current = () => mine === latestRead && startedIn === generation;
-
-  // A refresh behind a screen already showing this day must not blank it: the
-  // spinner replaced the list, and the list came back at the top.
-  if (get().date !== date || get().summary === null) {
-    shownRaw = null;
-    set({ date, status: "loading", summary: null, trouble: null });
-    void AsyncStorage.getItem(CACHE_KEY)
-      .then((stored) => {
-        if (stored === null || !current() || get().summary !== null) {
-          return;
-        }
-        const cached = JSON.parse(stored) as { date: string; raw: string };
-
-        if (cached.date === date) {
-          set({
-            summary: parse(daySummarySchema, JSON.parse(cached.raw)),
-            status: "ready",
-          });
-        }
-      })
-      .catch(() => {});
-  }
-
-  try {
-    const raw = await apiText(`/days/${date}`);
-
-    if (!current()) {
-      return;
-    }
-    if (raw === shownRaw && get().date === date && get().summary !== null) {
-      if (get().status !== "ready") {
-        set({ status: "ready", trouble: null });
-      }
-      return;
-    }
-
-    const summary = parse(daySummarySchema, JSON.parse(raw));
-    shownRaw = raw;
-    set({ date, status: "ready", summary, trouble: null });
-
-    if (date === todayKey()) {
-      shareDay(summary, date);
-      void AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ date, raw })).catch(
-        () => {}
-      );
-    }
-  } catch (error) {
-    if (current()) {
-      set({ status: "error", trouble: troubleOf(error) });
-    }
-  }
-}
-
-export function todayKey(now: Date = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-
-  return `${now.getFullYear()}-${month}-${day}`;
-}

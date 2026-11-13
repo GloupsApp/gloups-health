@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { isValidElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import type { DimensionValue } from "react-native";
 import { initialWindowMetrics } from "react-native-safe-area-context";
@@ -15,7 +16,7 @@ const HOME_INDICATOR = initialWindowMetrics?.insets.bottom ?? 0;
  * VoiceOver escape gesture. The backdrop is a plain Pressable: it must not
  * give under the finger, and VoiceOver reaches the OK instead.
  */
-export function BottomSheet({
+export const BottomSheet = ({
   visible,
   onClose,
   onDismiss,
@@ -29,13 +30,13 @@ export function BottomSheet({
   onClose: () => void;
   onDismiss?: () => void;
   /** Heads the sheet on the OK's row: a string becomes the heading, anything else is laid out as given. */
-  title?: ReactNode;
+  title?: string | ReactElement | false | null;
   /** Defaults to the card colour; pass the background when the content is made of cards. */
   background?: string;
   maxHeight?: DimensionValue;
   gap?: number;
   children: ReactNode;
-}) {
+}) => {
   const theme = useTheme();
 
   return (
@@ -102,15 +103,18 @@ export function BottomSheet({
           }}
         >
           <View style={{ flex: 1 }}>
-            {typeof title === "string" ? (
+            {title === undefined ||
+            title === null ||
+            title === false ||
+            isValidElement(title) ? (
+              title
+            ) : (
               <Text
                 accessibilityRole="header"
                 style={[theme.text.heading, { color: theme.color.ink }]}
               >
                 {title}
               </Text>
-            ) : (
-              title
             )}
           </View>
           <OkButton compact onPress={onClose} />
@@ -119,4 +123,4 @@ export function BottomSheet({
       </View>
     </Modal>
   );
-}
+};

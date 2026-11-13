@@ -1,5 +1,6 @@
-import type { NutrientKey } from "@gloups/contracts";
+import type { NutrientFinding, NutrientKey } from "@gloups/contracts";
 import { router, useLocalSearchParams } from "expo-router";
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
@@ -13,6 +14,7 @@ import { Tap } from "@/components/tap";
 import { formatDecimal } from "@/i18n/format";
 import { NUTRIENT_SCALE } from "@/lib/nutrients";
 import { useProductStore } from "@/store/product";
+import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 const LEVEL_WORD = {
@@ -23,11 +25,79 @@ const LEVEL_WORD = {
 
 const THUMB = 22;
 
+/** Text colours: the bands keep the lighter fills. */
+const toneColour = (tone: NutrientFinding["tone"], theme: Theme) => {
+  if (tone === "bad") {
+    return theme.color.danger;
+  }
+
+  return tone === "watch" ? theme.color.accentText : theme.color.positiveText;
+};
+
+/** Fibre and protein are good to have: their upper levels read as a source and as rich. */
+const levelWord = (beneficial: boolean, level: NutrientFinding["level"]) => {
+  if (!beneficial || level === "low") {
+    return LEVEL_WORD[level];
+  }
+
+  return level === "high"
+    ? "details.nutrient.level.rich"
+    : "details.nutrient.level.source";
+};
+
+/** Where the thresholds come from, for this nutrient. */
+const thresholdsText = (beneficial: boolean, nutrient: NutrientKey) => {
+  if (beneficial) {
+    return "details.nutrient.thresholdsBeneficial";
+  }
+
+  return nutrient === "energy"
+    ? "details.nutrient.thresholdsEnergy"
+    : "details.nutrient.thresholdsFsa";
+};
+
+/** The three bands of the scale, below the low mark, between the marks, and past the high one. */
+const scaleBands = ({
+  beneficial,
+  scale,
+  span,
+  t,
+  theme,
+}: {
+  beneficial: boolean;
+  scale: { high: number; low: number };
+  span: number;
+  t: TFunction;
+  theme: Theme;
+}) => [
+  {
+    fill: beneficial ? theme.color.track : theme.color.positive,
+    share: scale.low / span,
+    word: beneficial ? "" : t("details.nutrient.level.low"),
+  },
+  {
+    fill: theme.color.accent,
+    share: (scale.high - scale.low) / span,
+    word: t(
+      beneficial
+        ? "details.nutrient.level.source"
+        : "details.nutrient.level.moderate"
+    ),
+  },
+  {
+    fill: beneficial ? theme.color.positive : theme.color.danger,
+    share: 1 - scale.high / span,
+    word: t(
+      beneficial ? "details.nutrient.level.rich" : "details.nutrient.level.high"
+    ),
+  },
+];
+
 /**
  * Why a nutrient was called high or low, with the two marks it was judged
  * against and where this product sits between them.
  */
-export default function NutrientScreen() {
+const NutrientScreen = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -67,25 +137,13 @@ export default function NutrientScreen() {
     );
   }
 
-  const nutrient = finding.key as NutrientKey;
+  const nutrient = finding.key;
   const scale = NUTRIENT_SCALE[nutrient];
   const beneficial = nutrient === "fiber" || nutrient === "protein";
 
-  // Text colours: the bands keep the lighter fills.
-  const colour =
-    finding.tone === "bad"
-      ? theme.color.danger
-      : finding.tone === "watch"
-        ? theme.color.accentText
-        : theme.color.positiveText;
+  const colour = toneColour(finding.tone, theme);
 
-  const word = t(
-    beneficial && finding.level !== "low"
-      ? finding.level === "high"
-        ? "details.nutrient.level.rich"
-        : "details.nutrient.level.source"
-      : LEVEL_WORD[finding.level]
-  );
+  const word = t(levelWord(beneficial, finding.level));
 
   const value = formatDecimal(Math.round(finding.value * 10) / 10);
   const unit = nutrient === "energy" ? "cal" : "g";
@@ -94,31 +152,7 @@ export default function NutrientScreen() {
   const span = scale.high * 1.5;
   const position = Math.min(1, finding.value / span);
 
-  const bands = [
-    {
-      fill: beneficial ? theme.color.track : theme.color.positive,
-      share: scale.low / span,
-      word: beneficial ? "" : t("details.nutrient.level.low"),
-    },
-    {
-      fill: theme.color.accent,
-      share: (scale.high - scale.low) / span,
-      word: t(
-        beneficial
-          ? "details.nutrient.level.source"
-          : "details.nutrient.level.moderate"
-      ),
-    },
-    {
-      fill: beneficial ? theme.color.positive : theme.color.danger,
-      share: 1 - scale.high / span,
-      word: t(
-        beneficial
-          ? "details.nutrient.level.rich"
-          : "details.nutrient.level.high"
-      ),
-    },
-  ];
+  const bands = scaleBands({ beneficial, scale, span, t, theme });
 
   const marks = [scale.low, scale.high];
 
@@ -370,17 +404,13 @@ export default function NutrientScreen() {
                 },
               ]}
             >
-              {t(
-                beneficial
-                  ? "details.nutrient.thresholdsBeneficial"
-                  : nutrient === "energy"
-                    ? "details.nutrient.thresholdsEnergy"
-                    : "details.nutrient.thresholdsFsa"
-              )}
+              {t(thresholdsText(beneficial, nutrient))}
             </Text>
           )}
         </View>
       </ScrollView>
     </View>
   );
-}
+};
+
+export default NutrientScreen;

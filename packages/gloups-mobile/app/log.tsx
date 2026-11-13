@@ -1,4 +1,9 @@
-import type { FavoriteLine, MealItem, MealType } from "@gloups/contracts";
+import type {
+  DaySummary,
+  FavoriteLine,
+  MealItem,
+  MealType,
+} from "@gloups/contracts";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,7 +35,7 @@ import { UndoRemove } from "@/components/undo-remove";
 import { formatCalories, formatKcal } from "@/lib/format";
 import { announceLogged } from "@/lib/logged";
 import { useAnalysisStore } from "@/store/analysis";
-import type { AnalysisPhase } from "@/store/analysis";
+import type { AnalysisPhase, QuotaState } from "@/store/analysis";
 import { useDayStore, todayKey } from "@/store/day";
 import { useHabitsStore } from "@/store/habits";
 import type { Habit } from "@/store/habits";
@@ -57,79 +62,76 @@ const TROUBLE: Record<Trouble, IconName> = {
   unreadable: "eyeSlash",
 };
 
-function isTrouble(phase: AnalysisPhase): phase is Trouble {
-  return phase in TROUBLE;
-}
+const isTrouble = (phase: AnalysisPhase): phase is Trouble => phase in TROUBLE;
 
-const QuickMeal = memo(
-  ({
-    habit,
-    divider,
-    busy,
-    mine,
-    onLog,
-  }: {
-    habit: Habit;
-    divider: boolean;
-    /** Some habit is on its way: one at a time. */
-    busy: boolean;
-    mine: boolean;
-    onLog: (id: string) => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    return (
-      <Tap
-        disabled={busy}
-        dim={!mine}
-        onPress={() => onLog(habit.id)}
-        accessibilityLabel={t("logging.log.again", { title: habit.title })}
-        accessibilityState={{ disabled: busy, busy: mine }}
-        style={{
-          minHeight: 52,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          paddingRight: theme.space.lg,
-          paddingVertical: 10,
-          borderTopWidth: divider ? StyleSheet.hairlineWidth : 0,
-          borderTopColor: theme.color.line,
-        }}
-      >
-        <Icon
-          name={habit.favorite ? "star" : "clock"}
-          size={16}
-          weight="light"
-          color={habit.favorite ? theme.color.accent : theme.color.inkSecondary}
-          fill={habit.favorite ? theme.color.accent : "none"}
-        />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[theme.text.body, { color: theme.color.ink }]}>
-            {habit.title}
-          </Text>
-          <Text
-            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-          >
-            {habit.detail}
-          </Text>
-        </View>
-        {mine ? (
-          <ActivityIndicator color={theme.color.accentText} />
-        ) : (
-          <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-            {formatCalories(habit.totalKcal)}
-          </Text>
-        )}
-      </Tap>
-    );
-  }
-);
+const QuickMealView = ({
+  habit,
+  divider,
+  busy,
+  mine,
+  onLog,
+}: {
+  habit: Habit;
+  divider: boolean;
+  /** Some habit is on its way: one at a time. */
+  busy: boolean;
+  mine: boolean;
+  onLog: (id: string) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  return (
+    <Tap
+      disabled={busy}
+      dim={!mine}
+      onPress={() => onLog(habit.id)}
+      accessibilityLabel={t("logging.log.again", { title: habit.title })}
+      accessibilityState={{ busy: mine, disabled: busy }}
+      style={{
+        alignItems: "center",
+        borderTopColor: theme.color.line,
+        borderTopWidth: divider ? StyleSheet.hairlineWidth : 0,
+        flexDirection: "row",
+        gap: 10,
+        minHeight: 52,
+        paddingRight: theme.space.lg,
+        paddingVertical: 10,
+      }}
+    >
+      <Icon
+        name={habit.favorite ? "star" : "clock"}
+        size={16}
+        weight="light"
+        color={habit.favorite ? theme.color.accent : theme.color.inkSecondary}
+        fill={habit.favorite ? theme.color.accent : "none"}
+      />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[theme.text.body, { color: theme.color.ink }]}>
+          {habit.title}
+        </Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {habit.detail}
+        </Text>
+      </View>
+      {mine ? (
+        <ActivityIndicator color={theme.color.accentText} />
+      ) : (
+        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
+          {formatCalories(habit.totalKcal)}
+        </Text>
+      )}
+    </Tap>
+  );
+};
+
+const QuickMeal = memo(QuickMealView);
 
 /**
  * The commonest entry, in one gesture. Logging is the first thing people
  * give up on, and a meal already agreed needs no model to be logged again.
  */
-const Habits = memo(() => {
+const HabitsView = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const habits = useHabitsStore((state) => state.habits);
@@ -138,18 +140,26 @@ const Habits = memo(() => {
 
   const again = useCallback(async (id: string) => {
     // Two taps in one frame both arrive before the rows grey out.
-    if (useHabitsStore.getState().logging !== null) return;
-    setFailed(false);
-    const result = await useHabitsStore.getState().log(id);
-    if (result.status === "error") {
-      setFailed(true);
+    if (useHabitsStore.getState().logging !== null) {
       return;
     }
+
+    setFailed(false);
+    const result = await useHabitsStore.getState().log(id);
+
+    if (result.status === "error") {
+      setFailed(true);
+
+      return;
+    }
+
     router.back();
     announceLogged(result);
   }, []);
 
-  if (habits.length === 0) return null;
+  if (habits.length === 0) {
+    return null;
+  }
 
   return (
     <View style={{ gap: theme.space.sm }}>
@@ -159,10 +169,10 @@ const Habits = memo(() => {
       <View
         style={{
           backgroundColor: theme.color.card,
-          borderRadius: theme.radius.card,
           borderCurve: "continuous",
-          paddingLeft: theme.space.lg,
+          borderRadius: theme.radius.card,
           overflow: "hidden",
+          paddingLeft: theme.space.lg,
         }}
       >
         {habits.map((habit, index) => (
@@ -181,7 +191,7 @@ const Habits = memo(() => {
           accessibilityRole="alert"
           style={[
             theme.text.caption,
-            { marginLeft: theme.space.lg, color: theme.color.danger },
+            { color: theme.color.danger, marginLeft: theme.space.lg },
           ]}
         >
           {t("logging.log.habitFailed")}
@@ -189,173 +199,342 @@ const Habits = memo(() => {
       )}
     </View>
   );
-});
+};
+
+const Habits = memo(HabitsView);
 
 /**
  * Keeps its own letters, so typing redraws this and not the sheet. A
  * suggestion fills the field the same way.
  */
-const Composer = memo(
-  ({
-    initial,
-    date,
-    onAnalyse,
-  }: {
-    initial: string;
-    /** A past day: its habits would log now, so they are left out. */
-    date?: string;
-    onAnalyse: (text: string) => Promise<void>;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const quota = quotaLabel(useMeStore((state) => state.analyses));
-    const [text, setText] = useState(initial);
-    const [sending, setSending] = useState(false);
-    const written = text.trim();
+const ComposerView = ({
+  initial,
+  date,
+  onAnalyse,
+}: {
+  initial: string;
+  /** A past day: its habits would log now, so they are left out. */
+  date?: string;
+  onAnalyse: (text: string) => Promise<void>;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const quota = quotaLabel(useMeStore((state) => state.analyses));
+  const [text, setText] = useState(initial);
+  const [sending, setSending] = useState(false);
+  const written = text.trim();
 
-    return (
-      <>
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: theme.space.screen,
-            paddingTop: theme.space.sm,
-            paddingBottom: 24,
-            gap: theme.space.xl,
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={{ gap: theme.space.md }}>
-            <Text
-              accessibilityRole="header"
-              style={[theme.text.heading, { color: theme.color.ink }]}
-            >
-              {t("logging.log.question")}
-            </Text>
-
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              autoFocus
-              multiline
-              placeholder={t("logging.log.placeholder")}
-              placeholderTextColor={theme.color.inkSecondary}
-              accessibilityLabel={t("logging.log.inputLabel")}
-              style={{
-                minHeight: 88,
-                backgroundColor: theme.color.card,
-                borderRadius: 18,
-                borderCurve: "continuous",
-                paddingHorizontal: theme.space.lg,
-                paddingTop: 14,
-                paddingBottom: 14,
-                ...theme.text.body,
-                color: theme.color.ink,
-                textAlignVertical: "top",
-              }}
-            />
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              style={{ marginHorizontal: -theme.space.screen }}
-              contentContainerStyle={{
-                paddingHorizontal: theme.space.screen,
-                gap: theme.space.sm,
-              }}
-            >
-              {SUGGESTIONS.map((id) => t(`logging.log.suggestions.${id}`)).map(
-                (suggestion) => (
-                  <Tap
-                    key={suggestion}
-                    onPress={() => setText(suggestion)}
-                    style={{
-                      minHeight: 36,
-                      justifyContent: "center",
-                      backgroundColor: theme.color.card,
-                      borderRadius: theme.radius.pill,
-                      paddingHorizontal: 14,
-                    }}
-                    hitSlop={4}
-                  >
-                    <Text
-                      style={[
-                        theme.text.label,
-                        { fontWeight: "400", color: theme.color.ink },
-                      ]}
-                    >
-                      {suggestion}
-                    </Text>
-                  </Tap>
-                )
-              )}
-            </ScrollView>
-          </View>
-
-          {date === undefined && <Habits />}
-
-          <Tap
-            onPress={() =>
-              router.push({
-                pathname: "/manual",
-                params: { q: written.length > 0 ? written : undefined, date },
-              })
-            }
-            style={{
-              minHeight: 48,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
-              backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
-              borderCurve: "continuous",
-              paddingHorizontal: theme.space.lg,
-            }}
-          >
-            <Icon name="pencil" size={17} color={theme.color.accentText} />
-            <Text
-              style={[theme.text.body, { flex: 1, color: theme.color.ink }]}
-            >
-              {t("logging.log.manual")}
-            </Text>
-            <Icon
-              name="chevron"
-              size={13}
-              weight="bold"
-              color={theme.color.inkTertiary}
-            />
-          </Tap>
-        </ScrollView>
-
-        {/* The accessory that rides on the keyboard: the quota beside the one action it spends. */}
-        <BottomBar style={{ flexDirection: "row", alignItems: "center" }}>
+  return (
+    <>
+      <ScrollView
+        contentContainerStyle={{
+          gap: theme.space.xl,
+          paddingBottom: 24,
+          paddingHorizontal: theme.space.screen,
+          paddingTop: theme.space.sm,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={{ gap: theme.space.md }}>
           <Text
-            style={[
-              theme.text.caption,
-              { flex: 1, color: theme.color.inkSecondary },
-            ]}
+            accessibilityRole="header"
+            style={[theme.text.heading, { color: theme.color.ink }]}
           >
-            {quota ?? ""}
+            {t("logging.log.question")}
           </Text>
-          <Button
-            label={t("logging.photoConfirmation.analyse")}
-            disabled={written.length < 2}
-            loading={sending}
-            onPress={() => {
-              // The phase turns to "analysing" a frame later, so two taps in
-              // one frame both sent the sentence, and two meals came back.
-              setSending(true);
-              void onAnalyse(written).finally(() => setSending(false));
-            }}
-            style={{ paddingHorizontal: 24 }}
-          />
-        </BottomBar>
-      </>
-    );
-  }
-);
 
-export default function LogScreen() {
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            autoFocus
+            multiline
+            placeholder={t("logging.log.placeholder")}
+            placeholderTextColor={theme.color.inkSecondary}
+            accessibilityLabel={t("logging.log.inputLabel")}
+            style={{
+              backgroundColor: theme.color.card,
+              borderCurve: "continuous",
+              borderRadius: 18,
+              minHeight: 88,
+              paddingBottom: 14,
+              paddingHorizontal: theme.space.lg,
+              paddingTop: 14,
+              ...theme.text.body,
+              color: theme.color.ink,
+              textAlignVertical: "top",
+            }}
+          />
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={{ marginHorizontal: -theme.space.screen }}
+            contentContainerStyle={{
+              gap: theme.space.sm,
+              paddingHorizontal: theme.space.screen,
+            }}
+          >
+            {SUGGESTIONS.map((id) => t(`logging.log.suggestions.${id}`)).map(
+              (suggestion) => (
+                <Tap
+                  key={suggestion}
+                  onPress={() => setText(suggestion)}
+                  style={{
+                    backgroundColor: theme.color.card,
+                    borderRadius: theme.radius.pill,
+                    justifyContent: "center",
+                    minHeight: 36,
+                    paddingHorizontal: 14,
+                  }}
+                  hitSlop={4}
+                >
+                  <Text
+                    style={[
+                      theme.text.label,
+                      { color: theme.color.ink, fontWeight: "400" },
+                    ]}
+                  >
+                    {suggestion}
+                  </Text>
+                </Tap>
+              )
+            )}
+          </ScrollView>
+        </View>
+
+        {date === undefined && <Habits />}
+
+        <Tap
+          onPress={() =>
+            router.push({
+              params: { date, q: written.length > 0 ? written : undefined },
+              pathname: "/manual",
+            })
+          }
+          style={{
+            alignItems: "center",
+            backgroundColor: theme.color.card,
+            borderCurve: "continuous",
+            borderRadius: theme.radius.card,
+            flexDirection: "row",
+            gap: 10,
+            minHeight: 48,
+            paddingHorizontal: theme.space.lg,
+          }}
+        >
+          <Icon name="pencil" size={17} color={theme.color.accentText} />
+          <Text style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}>
+            {t("logging.log.manual")}
+          </Text>
+          <Icon
+            name="chevron"
+            size={13}
+            weight="bold"
+            color={theme.color.inkTertiary}
+          />
+        </Tap>
+      </ScrollView>
+
+      {/* The accessory that rides on the keyboard: the quota beside the one action it spends. */}
+      <BottomBar style={{ alignItems: "center", flexDirection: "row" }}>
+        <Text
+          style={[
+            theme.text.caption,
+            { color: theme.color.inkSecondary, flex: 1 },
+          ]}
+        >
+          {quota ?? ""}
+        </Text>
+        <Button
+          label={t("logging.photoConfirmation.analyse")}
+          disabled={written.length < 2}
+          loading={sending}
+          onPress={() => {
+            // The phase turns to "analysing" a frame later, so two taps in
+            // one frame both sent the sentence, and two meals came back.
+            setSending(true);
+            void onAnalyse(written).finally(() => setSending(false));
+          }}
+          style={{ paddingHorizontal: 24 }}
+        />
+      </BottomBar>
+    </>
+  );
+};
+
+const Composer = memo(ComposerView);
+
+/** How an analysis ended without a plate, and the way on from there. */
+const TroublePanel = ({
+  phase,
+  date,
+  onClose,
+  onReset,
+  onRetry,
+}: {
+  phase: Trouble;
+  date?: string;
+  onClose: () => void;
+  onReset: () => void;
+  onRetry: () => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  const trouble = {
+    body: t(`logging.log.trouble.${phase}.body`),
+    icon: TROUBLE[phase],
+    title: t(`logging.log.trouble.${phase}.title`),
+  };
+
+  return (
+    <View style={{ alignItems: "center", paddingHorizontal: 32 }}>
+      <View
+        style={{
+          alignItems: "center",
+          backgroundColor: theme.color.surface,
+          borderRadius: 26,
+          height: 52,
+          justifyContent: "center",
+          width: 52,
+        }}
+      >
+        <Icon name={trouble.icon} size={24} color={theme.color.accentText} />
+      </View>
+      <Text
+        accessibilityRole="header"
+        style={[
+          theme.text.heading,
+          {
+            color: theme.color.ink,
+            marginTop: theme.space.md,
+            textAlign: "center",
+          },
+        ]}
+      >
+        {trouble.title}
+      </Text>
+      <Text
+        style={[
+          theme.text.body,
+          {
+            color: theme.color.inkSecondary,
+            marginTop: theme.space.sm,
+            textAlign: "center",
+          },
+        ]}
+      >
+        {trouble.body}
+      </Text>
+      <View
+        style={{
+          alignSelf: "stretch",
+          gap: theme.space.sm,
+          marginTop: theme.space.xl,
+        }}
+      >
+        {phase === "quota" && (
+          <>
+            <Button
+              label={t("logging.log.manualShort")}
+              icon="pencil"
+              onPress={() =>
+                router.replace({
+                  params: { date },
+                  pathname: "/manual",
+                })
+              }
+            />
+            <Button
+              label={t("logging.log.options")}
+              variant="secondary"
+              onPress={() => router.replace("/paywall")}
+            />
+          </>
+        )}
+        {phase === "unreadable" && (
+          <>
+            <Button
+              label={t("logging.photoConfirmation.retakeLabel")}
+              icon="camera"
+              onPress={() =>
+                router.replace({
+                  params: { date },
+                  pathname: "/camera",
+                })
+              }
+            />
+            <Button
+              label={t("logging.productScreen.describe")}
+              icon="keyboard"
+              variant="secondary"
+              onPress={() => onReset()}
+            />
+          </>
+        )}
+        {phase === "nofood" && (
+          <Button label={t("logging.log.restart")} onPress={onReset} />
+        )}
+        {/* The same sentence or the same photo, under the same name: nothing to redo. */}
+        {(phase === "error" || phase === "unavailable") && (
+          <Button label={t("common.retry")} onPress={onRetry} />
+        )}
+        {phase === "queued" && (
+          <Button label={t("common.close")} onPress={onClose} />
+        )}
+      </View>
+    </View>
+  );
+};
+
+/** Under a logged meal: the analyses nearly spent, and what the day has left. */
+const DoneNotes = ({
+  quota,
+  summary,
+  date,
+}: {
+  quota: QuotaState | null;
+  summary: DaySummary | null;
+  date?: string;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  return (
+    <>
+      {quota !== null && quota.remaining !== null && quota.remaining <= 1 && (
+        <Text
+          style={[
+            theme.text.caption,
+            { color: theme.color.inkSecondary, textAlign: "center" },
+          ]}
+        >
+          {quotaLabel(quota)}
+        </Text>
+      )}
+      {/* The meal is in the journal before this screen draws, so there is nothing to confirm: one button to leave. */}
+      {summary !== null && date === undefined && (
+        <Text
+          style={[
+            theme.text.caption,
+            { color: theme.color.inkSecondary, textAlign: "center" },
+          ]}
+        >
+          {summary.remainingKcal < 0
+            ? t("logging.log.over", {
+                kcal: formatKcal(-summary.remainingKcal),
+              })
+            : t("logging.log.left", {
+                kcal: formatKcal(summary.remainingKcal),
+              })}
+        </Text>
+      )}
+    </>
+  );
+};
+
+const LogScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   // A sentence written on the camera screen arrives with the route: the sheet
@@ -488,6 +667,7 @@ export default function LogScreen() {
     if (started.current || q === undefined || q.trim().length < 2) {
       return;
     }
+
     started.current = true;
     void analyseText(q.trim(), "text", eatenAt);
   }, [q, analyseText, eatenAt]);
@@ -506,18 +686,23 @@ export default function LogScreen() {
 
   // Stable, so a row that did not change is not redrawn when another one does.
   const onSwap = useCallback(
-    (itemId: string, name: string) => void swapItem(itemId, name),
+    (itemId: string, name: string) => {
+      void swapItem(itemId, name);
+    },
     [swapItem]
   );
 
   const onConfirm = useCallback(
-    (itemId: string) => void confirmItem(itemId),
+    (itemId: string) => {
+      void confirmItem(itemId);
+    },
     [confirmItem]
   );
 
   const onResize = useCallback(
-    (itemId: string, quantity: number, unit?: string) =>
-      void resizeItem(itemId, quantity, unit),
+    (itemId: string, quantity: number, unit?: string) => {
+      void resizeItem(itemId, quantity, unit);
+    },
     [resizeItem]
   );
 
@@ -533,25 +718,28 @@ export default function LogScreen() {
     [removeItem]
   );
 
-  const onTime = useCallback((at: Date) => void setTime(at), [setTime]);
+  const onTime = useCallback(
+    (at: Date) => {
+      void setTime(at);
+    },
+    [setTime]
+  );
 
   const onMealType = useCallback(
-    (type: MealType) => void setMoment(type),
+    (type: MealType) => {
+      void setMoment(type);
+    },
     [setMoment]
   );
 
   const onCooking = useCallback(
-    (fat: boolean) => void answerCooking(fat),
+    (fat: boolean) => {
+      void answerCooking(fat);
+    },
     [answerCooking]
   );
 
-  const trouble = isTrouble(phase)
-    ? {
-        body: t(`logging.log.trouble.${phase}.body`),
-        icon: TROUBLE[phase],
-        title: t(`logging.log.trouble.${phase}.title`),
-      }
-    : undefined;
+  const trouble = isTrouble(phase) ? phase : undefined;
 
   return (
     <KeyboardAvoidingView
@@ -597,121 +785,31 @@ export default function LogScreen() {
                 adding={addingFood}
                 onCorrect={startCorrection}
                 tip={tip}
-                onTip={(picked) => void applyTip(picked)}
+                onTip={(picked) => {
+                  void applyTip(picked);
+                }}
               />
             )}
 
             {phase === "correcting" && (
               <CorrectionSheet
-                onSubmit={(value) => void correct(value)}
+                onSubmit={(value) => {
+                  void correct(value);
+                }}
                 onCancel={() => useAnalysisStore.setState({ phase: "done" })}
               />
             )}
 
             {trouble !== undefined && (
-              <View style={{ alignItems: "center", paddingHorizontal: 32 }}>
-                <View
-                  style={{
-                    alignItems: "center",
-                    backgroundColor: theme.color.surface,
-                    borderRadius: 26,
-                    height: 52,
-                    justifyContent: "center",
-                    width: 52,
-                  }}
-                >
-                  <Icon
-                    name={trouble.icon}
-                    size={24}
-                    color={theme.color.accentText}
-                  />
-                </View>
-                <Text
-                  accessibilityRole="header"
-                  style={[
-                    theme.text.heading,
-                    {
-                      color: theme.color.ink,
-                      marginTop: theme.space.md,
-                      textAlign: "center",
-                    },
-                  ]}
-                >
-                  {trouble.title}
-                </Text>
-                <Text
-                  style={[
-                    theme.text.body,
-                    {
-                      color: theme.color.inkSecondary,
-                      marginTop: theme.space.sm,
-                      textAlign: "center",
-                    },
-                  ]}
-                >
-                  {trouble.body}
-                </Text>
-                <View
-                  style={{
-                    alignSelf: "stretch",
-                    gap: theme.space.sm,
-                    marginTop: theme.space.xl,
-                  }}
-                >
-                  {phase === "quota" && (
-                    <>
-                      <Button
-                        label={t("logging.log.manualShort")}
-                        icon="pencil"
-                        onPress={() =>
-                          router.replace({
-                            params: { date },
-                            pathname: "/manual",
-                          })
-                        }
-                      />
-                      <Button
-                        label={t("logging.log.options")}
-                        variant="secondary"
-                        onPress={() => router.replace("/paywall")}
-                      />
-                    </>
-                  )}
-                  {phase === "unreadable" && (
-                    <>
-                      <Button
-                        label={t("logging.photoConfirmation.retakeLabel")}
-                        icon="camera"
-                        onPress={() =>
-                          router.replace({
-                            params: { date },
-                            pathname: "/camera",
-                          })
-                        }
-                      />
-                      <Button
-                        label={t("logging.productScreen.describe")}
-                        icon="keyboard"
-                        variant="secondary"
-                        onPress={() => reset()}
-                      />
-                    </>
-                  )}
-                  {phase === "nofood" && (
-                    <Button label={t("logging.log.restart")} onPress={reset} />
-                  )}
-                  {/* The same sentence or the same photo, under the same name: nothing to redo. */}
-                  {(phase === "error" || phase === "unavailable") && (
-                    <Button
-                      label={t("common.retry")}
-                      onPress={() => void retry()}
-                    />
-                  )}
-                  {phase === "queued" && (
-                    <Button label={t("common.close")} onPress={close} />
-                  )}
-                </View>
-              </View>
+              <TroublePanel
+                phase={trouble}
+                date={date}
+                onClose={close}
+                onReset={reset}
+                onRetry={() => {
+                  void retry();
+                }}
+              />
             )}
           </ScrollView>
 
@@ -744,35 +842,7 @@ export default function LogScreen() {
                   }}
                 />
               )}
-              {quota !== null &&
-                quota.remaining !== null &&
-                quota.remaining <= 1 && (
-                  <Text
-                    style={[
-                      theme.text.caption,
-                      { color: theme.color.inkSecondary, textAlign: "center" },
-                    ]}
-                  >
-                    {quotaLabel(quota)}
-                  </Text>
-                )}
-              {/* The meal is in the journal before this screen draws, so there is nothing to confirm: one button to leave. */}
-              {summary !== null && date === undefined && (
-                <Text
-                  style={[
-                    theme.text.caption,
-                    { color: theme.color.inkSecondary, textAlign: "center" },
-                  ]}
-                >
-                  {summary.remainingKcal < 0
-                    ? t("logging.log.over", {
-                        kcal: formatKcal(-summary.remainingKcal),
-                      })
-                    : t("logging.log.left", {
-                        kcal: formatKcal(summary.remainingKcal),
-                      })}
-                </Text>
-              )}
+              <DoneNotes quota={quota} summary={summary} date={date} />
               <Button
                 label={t("common.done")}
                 icon="check"
@@ -787,9 +857,15 @@ export default function LogScreen() {
       <AddFoodSheet
         visible={adding}
         onClose={() => setAdding(false)}
-        onPick={(line) => void add({ items: [line] })}
-        onDescribe={(described) => void add({ text: described })}
+        onPick={(line) => {
+          void add({ items: [line] });
+        }}
+        onDescribe={(described) => {
+          void add({ text: described });
+        }}
       />
     </KeyboardAvoidingView>
   );
-}
+};
+
+export default LogScreen;

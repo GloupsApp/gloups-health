@@ -1,5 +1,6 @@
 import { groupByMoment } from "@gloups/contracts";
 import type {
+  DaySummary,
   Meal,
   MealType,
   MomentGroup,
@@ -65,15 +66,18 @@ import { announceLogged } from "@/lib/logged";
 import { useNow } from "@/lib/now";
 import { syncReminders } from "@/notify/reminders";
 import { CONSENT_VERSION, rememberHealthConsent } from "@/privacy/consent";
+import type { DroppedEntry } from "@/queue/pending";
 import { sendOrQueue, useAnalysisStore } from "@/store/analysis";
 import { useDayStore, todayKey } from "@/store/day";
 import type { Trouble } from "@/store/day";
 import { useHistoryStore, groupByDay } from "@/store/history";
 import type { DayGroup } from "@/store/history";
 import { quotaLabel, useMeStore } from "@/store/me";
+import type { Quota } from "@/store/me";
 import { usePlannedStore } from "@/store/planned";
 import { useShoppingStore } from "@/store/shopping";
 import { arrive, settle, STAGGER_MS } from "@/theme/motion";
+import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 const TITLE_DATE: Intl.DateTimeFormatOptions = {
@@ -121,7 +125,9 @@ const openMeal = (id: string) =>
 
 const openJournal = () => router.push("/history");
 
-const reloadToday = () => void useDayStore.getState().load(todayKey());
+const reloadToday = () => {
+  void useDayStore.getState().load(todayKey());
+};
 
 /** A reading from Santé moves the profile weight, and the objective with it. */
 const reloadAfterSync = () => {
@@ -129,11 +135,84 @@ const reloadAfterSync = () => {
   void useMeStore.getState().load();
 };
 
+/** A queue that sent something changed the day, so the day is read again. */
+const reloadIfSent = (sent: number) => {
+  if (sent > 0) {
+    reloadToday();
+  }
+};
+
+/** Sends the waiting queue, then reads the day again if anything landed. */
+const flushAndReload = async () => {
+  reloadIfSent(await useAnalysisStore.getState().flushQueue());
+};
+
+/**
+ * Logs a usual meal again, once at a time: a second tap while the first is on
+ * its way does nothing.
+ */
+const repeatUsual = async (
+  adding: { current: boolean },
+  meal: Meal,
+  repeatFailed: (title: string) => string
+) => {
+  if (adding.current) {
+    return;
+  }
+
+  adding.current = true;
+
+  try {
+    const result = await sendOrQueue(`/meals/${meal.id}/repeat`, {
+      mealType: meal.mealType,
+    });
+
+    if (result.status === "error") {
+      showToast(repeatFailed(meal.title));
+
+      return;
+    }
+
+    announceLogged(result);
+  } finally {
+    adding.current = false;
+  }
+};
+
+/** The free plan's counter, once one analysis or none is left. */
+const lowQuota = (tier: "free" | "paid", analyses: Quota | null) =>
+  tier === "free" && analyses !== null && (analyses.remaining ?? 3) <= 1
+    ? quotaLabel(analyses)
+    : null;
+
+/** Whether the evening is still a question: late enough, room left, and no dinner eaten or planned. */
+const eveningOpen = (summary: DaySummary, hour: number) =>
+  hour >= 16 &&
+  summary.meals.length > 0 &&
+  summary.remainingKcal >= 150 &&
+  !summary.planned.some((meal) => meal.mealType === "dinner") &&
+  summary.meals.every((meal) => meal.mealType !== "dinner");
+
+/** The style every banner above the ring shares. */
+const bannerStyle = (theme: Theme) =>
+  ({
+    alignItems: "center",
+    backgroundColor: theme.color.card,
+    borderRadius: theme.radius.card,
+    flexDirection: "row",
+    gap: theme.space.md,
+    marginHorizontal: theme.space.screen,
+    marginTop: theme.space.md,
+    paddingLeft: theme.space.lg,
+    paddingRight: theme.space.sm,
+    paddingVertical: theme.space.md,
+  }) as const;
+
 /** Whether the large title has scrolled away; only the compact bar listens, so the list never redraws for it. */
 const useCompact = create(() => false);
 
 /** The journal, as a glass circle beside the coach. */
-function JournalButton() {
+const JournalButton = () => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -158,140 +237,142 @@ function JournalButton() {
       </Glass>
     </Tap>
   );
-}
+};
 
 /**
  * Where the large title was, once it has scrolled away: the journal, what is
  * left of the day in a capsule that brings the top back, and the coach.
  */
-const CompactBar = memo(
-  ({
-    remaining,
-    ratio,
-    onTop,
-  }: {
-    remaining: number;
-    ratio: number;
-    onTop: () => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const insets = useSafeAreaInsets();
-    const compact = useCompact();
-    const kcal = formatKcal(Math.abs(remaining));
-    // Glass mounted at opacity 0 never draws, so the bar slides rather than fades.
-    const hidden = -(insets.top + BAR + 1);
-    const shift = useSharedValue(hidden);
-    useEffect(() => {
-      shift.value = withSpring(compact ? 0 : hidden, settle);
-    }, [compact, hidden, shift]);
-    const slide = useAnimatedStyle(() => ({
-      transform: [{ translateY: shift.value }],
-    }));
-    const size = 26;
-    const radius = (size - 5) / 2;
-    const circumference = 2 * Math.PI * radius;
+const CompactBarComponent = ({
+  remaining,
+  ratio,
+  onTop,
+}: {
+  remaining: number;
+  ratio: number;
+  onTop: () => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const compact = useCompact();
+  const kcal = formatKcal(Math.abs(remaining));
+  // Glass mounted at opacity 0 never draws, so the bar slides rather than fades.
+  const hidden = -(insets.top + BAR + 1);
+  const shift = useSharedValue(hidden);
+  useEffect(() => {
+    shift.value = withSpring(compact ? 0 : hidden, settle);
+  }, [compact, hidden, shift]);
 
-    return (
-      <Animated.View
-        pointerEvents={compact ? "box-none" : "none"}
-        accessibilityElementsHidden={!compact}
-        importantForAccessibility={compact ? "auto" : "no-hide-descendants"}
-        style={[
-          {
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: insets.top + BAR,
-            paddingTop: insets.top,
-            paddingHorizontal: theme.space.screen,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            // Opaque: glass controls over glass turn muddy, and the day must never read through.
-            backgroundColor: theme.color.background,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: theme.color.line,
-          },
-          slide,
-        ]}
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateY: shift.value }],
+  }));
+
+  const size = 26;
+  const radius = (size - 5) / 2;
+  const circumference = 2 * Math.PI * radius;
+
+  return (
+    <Animated.View
+      pointerEvents={compact ? "box-none" : "none"}
+      accessibilityElementsHidden={!compact}
+      importantForAccessibility={compact ? "auto" : "no-hide-descendants"}
+      style={[
+        {
+          alignItems: "center",
+          // Opaque: glass controls over glass turn muddy, and the day must never read through.
+          backgroundColor: theme.color.background,
+          borderBottomColor: theme.color.line,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          flexDirection: "row",
+          height: insets.top + BAR,
+          justifyContent: "space-between",
+          left: 0,
+          paddingHorizontal: theme.space.screen,
+          paddingTop: insets.top,
+          position: "absolute",
+          right: 0,
+          top: 0,
+        },
+        slide,
+      ]}
+    >
+      <JournalButton />
+      <Tap
+        style={{ flexShrink: 1 }}
+        onPress={onTop}
+        accessibilityLabel={
+          remaining < 0
+            ? t("home.today.compact.overLabel", { kcal })
+            : t("home.today.compact.leftLabel", { kcal })
+        }
+        accessibilityHint={t("home.today.compact.hint")}
       >
-        <JournalButton />
-        <Tap
-          style={{ flexShrink: 1 }}
-          onPress={onTop}
-          accessibilityLabel={
-            remaining < 0
-              ? t("home.today.compact.overLabel", { kcal })
-              : t("home.today.compact.leftLabel", { kcal })
-          }
-          accessibilityHint={t("home.today.compact.hint")}
+        <Glass
+          interactive
+          fallback={theme.color.card}
+          style={{
+            alignItems: "center",
+            borderRadius: 22,
+            flexDirection: "row",
+            flexShrink: 1,
+            gap: 8,
+            height: 44,
+            paddingLeft: 9,
+            paddingRight: 16,
+          }}
         >
-          <Glass
-            interactive
-            fallback={theme.color.card}
-            style={{
-              flexShrink: 1,
-              height: 44,
-              borderRadius: 22,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-              paddingLeft: 9,
-              paddingRight: 16,
-            }}
-          >
-            <Svg width={size} height={size}>
+          <Svg width={size} height={size}>
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              fill="none"
+              stroke={theme.color.accent}
+              strokeOpacity={0.18}
+              strokeWidth={5}
+            />
+            {ratio > 0 && (
               <Circle
                 cx={size / 2}
                 cy={size / 2}
                 r={radius}
                 fill="none"
                 stroke={theme.color.accent}
-                strokeOpacity={0.18}
                 strokeWidth={5}
+                strokeLinecap="round"
+                strokeDasharray={[circumference * ratio, circumference]}
+                originX={size / 2}
+                originY={size / 2}
+                rotation={-90}
               />
-              {ratio > 0 && (
-                <Circle
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={radius}
-                  fill="none"
-                  stroke={theme.color.accent}
-                  strokeWidth={5}
-                  strokeLinecap="round"
-                  strokeDasharray={[circumference * ratio, circumference]}
-                  originX={size / 2}
-                  originY={size / 2}
-                  rotation={-90}
-                />
-              )}
-            </Svg>
-            <Text
-              maxFontSizeMultiplier={1.3}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-              style={[
-                theme.text.label,
-                { flexShrink: 1, color: theme.color.ink },
-              ]}
-            >
-              {remaining < 0
-                ? t("home.today.compact.over", { kcal })
-                : t("home.today.compact.left", { kcal })}
-            </Text>
-          </Glass>
-        </Tap>
-        <CoachButton />
-      </Animated.View>
-    );
-  }
-);
+            )}
+          </Svg>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            style={[
+              theme.text.label,
+              { color: theme.color.ink, flexShrink: 1 },
+            ]}
+          >
+            {remaining < 0
+              ? t("home.today.compact.over", { kcal })
+              : t("home.today.compact.left", { kcal })}
+          </Text>
+        </Glass>
+      </Tap>
+      <CoachButton />
+    </Animated.View>
+  );
+};
+
+const CompactBar = memo(CompactBarComponent);
 
 /** Between two meals of a past day, inset past the thumbnails like the rows above. */
-function EarlierSeparator() {
+const EarlierSeparator = () => {
   const theme = useTheme();
 
   return (
@@ -310,10 +391,43 @@ function EarlierSeparator() {
       />
     </View>
   );
-}
+};
+
+/** The date, then the large title with the journal and the coach on its row, as on every tab. */
+const TodayTitle = () => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const now = useNow();
+
+  return (
+    <View style={{ paddingHorizontal: theme.space.screen }}>
+      <Eyebrow>{dateFormat(TITLE_DATE, locale).format(now)}</Eyebrow>
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: theme.space.sm,
+        }}
+      >
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          style={[theme.text.title, { color: theme.color.ink, flex: 1 }]}
+        >
+          {t("home.today.title")}
+        </Text>
+        <JournalButton />
+        <CoachButton />
+      </View>
+    </View>
+  );
+};
 
 /** The shape of the day while it is read for the first time: the title, the ring card, then a group of meals. */
-function TodaySkeleton() {
+const TodaySkeleton = () => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -353,43 +467,10 @@ function TodaySkeleton() {
       />
     </View>
   );
-}
-
-/** The date, then the large title with the journal and the coach on its row, as on every tab. */
-function TodayTitle() {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const locale = useLocale();
-  const now = useNow();
-
-  return (
-    <View style={{ paddingHorizontal: theme.space.screen }}>
-      <Eyebrow>{dateFormat(TITLE_DATE, locale).format(now)}</Eyebrow>
-      <View
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: theme.space.sm,
-        }}
-      >
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-          style={[theme.text.title, { color: theme.color.ink, flex: 1 }]}
-        >
-          {t("home.today.title")}
-        </Text>
-        <JournalButton />
-        <CoachButton />
-      </View>
-    </View>
-  );
-}
+};
 
 /** The day could not be read and nothing was kept of it: why, and a way to try again. */
-function TodayTrouble({ trouble }: { trouble: Trouble | null }) {
+const TodayTrouble = ({ trouble }: { trouble: Trouble | null }) => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -426,9 +507,275 @@ function TodayTrouble({ trouble }: { trouble: Trouble | null }) {
       />
     </View>
   );
-}
+};
 
-export default function TodayScreen() {
+/** The day on screen is the one kept from before: why it may be out of date. */
+const StaleBanner = ({ trouble }: { trouble: Trouble | null }) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  return (
+    <View style={bannerStyle(theme)}>
+      <Icon name="offline" size={20} color={theme.color.inkSecondary} />
+      <View style={{ flex: 1, gap: 1, paddingRight: theme.space.sm }}>
+        <Text style={[theme.text.label, { color: theme.color.ink }]}>
+          {trouble === "network"
+            ? t("home.today.stale.offlineTitle")
+            : t("home.today.stale.serverTitle")}
+        </Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {trouble === "network"
+            ? t("home.today.stale.offlineBody")
+            : t("home.today.stale.serverBody")}
+        </Text>
+      </View>
+    </View>
+  );
+};
+
+/** Meals still waiting in the queue, with a way to send them now or give up on them. */
+const PendingBanner = ({
+  count,
+  onSend,
+  onForget,
+}: {
+  count: number;
+  onSend: () => void;
+  onForget: () => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  if (count <= 0) {
+    return null;
+  }
+
+  return (
+    <View style={bannerStyle(theme)}>
+      <Icon name="clock" size={20} color={theme.color.inkSecondary} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={[theme.text.label, { color: theme.color.ink }]}>
+          {t("home.today.pending.title", { count })}
+        </Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {count === 1
+            ? t("home.today.pending.bodyOne")
+            : t("home.today.pending.bodyMany")}
+        </Text>
+      </View>
+      {/* A banner that only waits is a banner nobody can do anything
+          about: sending again, or giving up, are both a tap away. */}
+      <Tap
+        onPress={onSend}
+        accessibilityLabel={t("home.today.pending.sendNow")}
+        style={{
+          justifyContent: "center",
+          minHeight: 44,
+          paddingHorizontal: theme.space.sm,
+        }}
+      >
+        <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+          {t("home.today.pending.send")}
+        </Text>
+      </Tap>
+      <Tap
+        onPress={() =>
+          Alert.alert(
+            t("home.today.pending.forgetTitle"),
+            t("home.today.pending.forgetMessage"),
+            [
+              { style: "cancel", text: t("common.cancel") },
+              {
+                onPress: onForget,
+                style: "destructive",
+                text: t("home.today.pending.forget"),
+              },
+            ]
+          )
+        }
+        accessibilityLabel={t("home.today.pending.forgetLabel")}
+        style={{
+          justifyContent: "center",
+          minHeight: 44,
+          paddingHorizontal: theme.space.sm,
+        }}
+      >
+        <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>
+          {t("home.today.pending.forget")}
+        </Text>
+      </Tap>
+    </View>
+  );
+};
+
+/** Meals the queue had to drop, and why, until the person has seen it. */
+const DroppedBanner = ({
+  dropped,
+  onDismiss,
+}: {
+  dropped: DroppedEntry[];
+  onDismiss: () => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  if (dropped.length === 0) {
+    return null;
+  }
+
+  return (
+    <View style={bannerStyle(theme)}>
+      <Icon name="warning" size={20} color={theme.color.inkSecondary} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={[theme.text.label, { color: theme.color.ink }]}>
+          {dropped.length === 1
+            ? t("home.today.dropped.titleOne")
+            : t("home.today.dropped.titleMany", {
+                count: dropped.length,
+              })}
+        </Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {dropped.length === 1
+            ? t("home.today.dropped.bodyOne", {
+                reason:
+                  dropped[0].reason === "expired"
+                    ? t("home.today.dropped.expired")
+                    : t("home.today.dropped.refused"),
+              })
+            : t("home.today.dropped.bodyMany")}
+        </Text>
+      </View>
+      <Tap
+        onPress={onDismiss}
+        style={{
+          justifyContent: "center",
+          minHeight: 44,
+          paddingHorizontal: theme.space.sm,
+        }}
+      >
+        <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+          {t("home.today.dropped.gotIt")}
+        </Text>
+      </Tap>
+    </View>
+  );
+};
+
+/** One row toward the kitchen tab when the evening is still a question. */
+const EveningOffer = ({ summary }: { summary: DaySummary }) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  return (
+    <Tap
+      onPress={() => router.push("/cuisine")}
+      accessibilityLabel={t("home.today.evening.label")}
+      style={[bannerStyle(theme), { minHeight: 64 }]}
+    >
+      <View
+        style={{
+          alignItems: "center",
+          backgroundColor: theme.color.accent,
+          borderRadius: 8,
+          height: 30,
+          justifyContent: "center",
+          width: 30,
+        }}
+      >
+        <Icon name="forkKnife" size={16} color={theme.color.onPrimary} />
+      </View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={[theme.text.label, { color: theme.color.ink }]}>
+          {t("home.today.evening.title")}
+        </Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {t("home.today.evening.body", {
+            kcal: formatKcal(summary.remainingKcal),
+          })}
+        </Text>
+      </View>
+      <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+        {t("home.today.evening.see")}
+      </Text>
+      <Icon
+        name="chevron"
+        size={13}
+        weight="bold"
+        color={theme.color.inkTertiary}
+      />
+    </Tap>
+  );
+};
+
+/** A counter that talks every day is noise; it matters at the end. */
+const QuotaLink = ({ quota }: { quota: string | null }) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  if (quota === null) {
+    return null;
+  }
+
+  return (
+    <Tap
+      onPress={() =>
+        router.push({ params: { reason: "low" }, pathname: "/paywall" })
+      }
+      accessibilityLabel={t("home.today.quota.label", { quota })}
+      style={{
+        justifyContent: "center",
+        minHeight: 44,
+        paddingHorizontal: 2 * theme.space.screen,
+      }}
+    >
+      <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+        {`${quota}. `}
+        <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+          {t("home.today.quota.see")}
+        </Text>
+      </Text>
+    </Tap>
+  );
+};
+
+/** What the list shows while the day is first read: why it failed, or its shape. */
+const todayFallback = (status: string, trouble: Trouble | null) =>
+  status === "error" ? <TodayTrouble trouble={trouble} /> : <TodaySkeleton />;
+
+/** The end of the journal: a spinner while older days load, a last line once there are none. */
+const journalFooter = (
+  theme: Theme,
+  loadingMore: boolean,
+  ended: boolean,
+  endLabel: string
+) => {
+  if (loadingMore) {
+    return (
+      <ActivityIndicator
+        color={theme.color.accent}
+        style={{ marginTop: theme.space.xl }}
+      />
+    );
+  }
+
+  // No footer at all until the last of the days has come.
+  return ended ? (
+    <Text
+      style={[
+        theme.text.caption,
+        {
+          color: theme.color.inkSecondary,
+          marginTop: theme.space.xl,
+          textAlign: "center",
+        },
+      ]}
+    >
+      {endLabel}
+    </Text>
+  ) : undefined;
+};
+
+const TodayScreen = () => {
   const theme = useTheme();
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -454,6 +801,7 @@ export default function TodayScreen() {
   if (firstMeals === null && summary !== null && summary.meals.length > 0) {
     setFirstMeals(summary);
   }
+
   const arrived = firstMeals !== null && firstMeals !== summary;
   let order = 0;
 
@@ -486,6 +834,7 @@ export default function TodayScreen() {
     if (summary === null) {
       return [];
     }
+
     const dinners = summary.meals.filter((meal) => meal.mealType === "dinner");
     const dinnerAt = Math.min(...dinners.map((meal) => meal.eatenAt.getTime()));
 
@@ -520,27 +869,30 @@ export default function TodayScreen() {
       ) {
         continue;
       }
+
       if (meal.status !== "analyzed") {
         continue;
       }
+
       const day = todayKey(meal.eatenAt);
 
       if (day === today) {
         continue;
       }
-      const key = `${meal.mealType}:${meal.title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "")}`;
+
+      const key = `${meal.mealType}:${meal.title.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "")}`;
       const seen = byTitle.get(key);
 
       if (seen === undefined) {
-        byTitle.set(key, { meal, days: new Set([day]) });
+        byTitle.set(key, { days: new Set([day]), meal });
       } else {
         seen.days.add(day);
       }
     }
 
-    return [...byTitle.values()]
-      .filter((entry) => entry.days.size >= USUAL_DAYS)
-      .map((entry) => entry.meal);
+    return [...byTitle.values()].flatMap((entry) =>
+      entry.days.size >= USUAL_DAYS ? [entry.meal] : []
+    );
   }, [summary, past]);
 
   // Today comes from the summary, which carries its objective and its ring.
@@ -564,6 +916,7 @@ export default function TodayScreen() {
     if (summary === null) {
       return [];
     }
+
     type Group = MomentGroup & {
       planned: PlannedMeal[];
       usual: Meal[];
@@ -586,12 +939,12 @@ export default function TodayScreen() {
 
       if (group === undefined) {
         ahead.push({
+          absent: null,
           mealType: meal.mealType,
           meals: [],
-          totalKcal: 0,
           planned: [meal],
+          totalKcal: 0,
           usual: [],
-          absent: null,
         });
       } else {
         group.planned.push(meal);
@@ -606,12 +959,12 @@ export default function TodayScreen() {
 
       if (group === undefined) {
         ahead.push({
+          absent: null,
           mealType: meal.mealType,
           meals: [],
-          totalKcal: 0,
           planned: [],
+          totalKcal: 0,
           usual: [meal],
-          absent: null,
         });
       } else {
         group.usual.push(meal);
@@ -627,6 +980,7 @@ export default function TodayScreen() {
     // A meal that did not happen takes the place its moment has in the day,
     // under the ones that come after it, since the journal reads latest first.
     // Someone with no day before this one may not have had the app at breakfast.
+    // SAFETY: DUE_HOUR is a record keyed by meal type, so each of its keys is one.
     const missing = (Object.keys(DUE_HOUR) as MealType[]).filter(
       (moment) =>
         returning &&
@@ -637,8 +991,8 @@ export default function TodayScreen() {
     );
 
     for (const [moment, absent] of [
-      ...summary.fasted.map((moment) => [moment, "fasted"] as const),
-      ...missing.map((moment) => [moment, "missing"] as const),
+      ...summary.fasted.map((fasted) => [fasted, "fasted"] as const),
+      ...missing.map((late) => [late, "missing"] as const),
     ]) {
       const group = all.find(
         (candidate) =>
@@ -676,28 +1030,10 @@ export default function TodayScreen() {
   const adding = useRef(false);
 
   const addUsual = useCallback(
-    async (meal: Meal) => {
-      if (adding.current) {
-        return;
-      }
-      adding.current = true;
-
-      try {
-        const result = await sendOrQueue(`/meals/${meal.id}/repeat`, {
-          mealType: meal.mealType,
-        });
-
-        if (result.status === "error") {
-          showToast(t("home.today.repeatFailed", { title: meal.title }));
-
-          return;
-        }
-
-        announceLogged(result);
-      } finally {
-        adding.current = false;
-      }
-    },
+    (meal: Meal) =>
+      repeatUsual(adding, meal, (title) =>
+        t("home.today.repeatFailed", { title })
+      ),
     [t]
   );
 
@@ -726,14 +1062,7 @@ export default function TodayScreen() {
     // something actually landed. The count is read first, so a queue nobody
     // has flushed yet is still announced.
     void useAnalysisStore.getState().countPending();
-    void useAnalysisStore
-      .getState()
-      .flushQueue()
-      .then((sent) => {
-        if (sent > 0) {
-          reloadToday();
-        }
-      });
+    void flushAndReload();
   }, []);
 
   const refresh = async () => {
@@ -793,22 +1122,17 @@ export default function TodayScreen() {
       if (state !== "active") {
         return;
       }
+
       // A photo sent just before the app went to the background lost its stream
       // and waits in the queue, while the server often finished it: the replay
       // finds it by its request id and clears the waiting banner without a second analysis.
-      void useAnalysisStore
-        .getState()
-        .flushQueue()
-        .then((sent) => {
-          if (sent > 0) {
-            reloadToday();
-          }
-        });
+      void flushAndReload();
       const today = todayKey();
 
       if (today === loadedOn.current) {
         return;
       }
+
       loadedOn.current = today;
       void useDayStore.getState().load(today);
       void useHistoryStore.getState().load();
@@ -839,8 +1163,9 @@ export default function TodayScreen() {
     if (meStatus !== "ready" || profile === null) {
       return;
     }
+
     if (consentVersion === CONSENT_VERSION) {
-      void rememberHealthConsent().catch(() => undefined);
+      void rememberHealthConsent().catch(() => null);
     } else {
       router.replace("/consent");
     }
@@ -986,172 +1311,25 @@ export default function TodayScreen() {
     marginLeft: ROW_INSET,
   };
 
-  const banner = {
-    alignItems: "center",
-    backgroundColor: theme.color.card,
-    borderRadius: theme.radius.card,
-    flexDirection: "row",
-    gap: theme.space.md,
-    marginHorizontal: theme.space.screen,
-    marginTop: theme.space.md,
-    paddingLeft: theme.space.lg,
-    paddingRight: theme.space.sm,
-    paddingVertical: theme.space.md,
-  } as const;
-
-  const quota =
-    tier === "free" && analyses !== null && (analyses.remaining ?? 3) <= 1
-      ? quotaLabel(analyses)
-      : null;
-
   // One list from the first frame: the tab bar minimises on the scroll view it found first.
   const header =
     summary === null ? (
-      status === "error" ? (
-        <TodayTrouble trouble={trouble} />
-      ) : (
-        <TodaySkeleton />
-      )
+      todayFallback(status, trouble)
     ) : (
       <View style={{ paddingTop: theme.space.sm }}>
         <TodayTitle />
 
-        {status === "error" && (
-          <View style={banner}>
-            <Icon name="offline" size={20} color={theme.color.inkSecondary} />
-            <View style={{ flex: 1, gap: 1, paddingRight: theme.space.sm }}>
-              <Text style={[theme.text.label, { color: theme.color.ink }]}>
-                {trouble === "network"
-                  ? t("home.today.stale.offlineTitle")
-                  : t("home.today.stale.serverTitle")}
-              </Text>
-              <Text
-                style={[
-                  theme.text.caption,
-                  { color: theme.color.inkSecondary },
-                ]}
-              >
-                {trouble === "network"
-                  ? t("home.today.stale.offlineBody")
-                  : t("home.today.stale.serverBody")}
-              </Text>
-            </View>
-          </View>
-        )}
-        {pendingCount > 0 && (
-          <View style={banner}>
-            <Icon name="clock" size={20} color={theme.color.inkSecondary} />
-            <View style={{ flex: 1, gap: 1 }}>
-              <Text style={[theme.text.label, { color: theme.color.ink }]}>
-                {t("home.today.pending.title", { count: pendingCount })}
-              </Text>
-              <Text
-                style={[
-                  theme.text.caption,
-                  { color: theme.color.inkSecondary },
-                ]}
-              >
-                {pendingCount === 1
-                  ? t("home.today.pending.bodyOne")
-                  : t("home.today.pending.bodyMany")}
-              </Text>
-            </View>
-            {/* A banner that only waits is a banner nobody can do anything
-                about: sending again, or giving up, are both a tap away. */}
-            <Tap
-              onPress={() =>
-                void flushQueue().then((sent) => {
-                  if (sent > 0) {
-                    reloadToday();
-                  }
-                })
-              }
-              accessibilityLabel={t("home.today.pending.sendNow")}
-              style={{
-                justifyContent: "center",
-                minHeight: 44,
-                paddingHorizontal: theme.space.sm,
-              }}
-            >
-              <Text
-                style={[theme.text.meta, { color: theme.color.accentText }]}
-              >
-                {t("home.today.pending.send")}
-              </Text>
-            </Tap>
-            <Tap
-              onPress={() =>
-                Alert.alert(
-                  t("home.today.pending.forgetTitle"),
-                  t("home.today.pending.forgetMessage"),
-                  [
-                    { style: "cancel", text: t("common.cancel") },
-                    {
-                      onPress: () => void forgetPending(),
-                      style: "destructive",
-                      text: t("home.today.pending.forget"),
-                    },
-                  ]
-                )
-              }
-              accessibilityLabel={t("home.today.pending.forgetLabel")}
-              style={{
-                justifyContent: "center",
-                minHeight: 44,
-                paddingHorizontal: theme.space.sm,
-              }}
-            >
-              <Text
-                style={[theme.text.meta, { color: theme.color.inkSecondary }]}
-              >
-                {t("home.today.pending.forget")}
-              </Text>
-            </Tap>
-          </View>
-        )}
-        {dropped.length > 0 && (
-          <View style={banner}>
-            <Icon name="warning" size={20} color={theme.color.inkSecondary} />
-            <View style={{ flex: 1, gap: 1 }}>
-              <Text style={[theme.text.label, { color: theme.color.ink }]}>
-                {dropped.length === 1
-                  ? t("home.today.dropped.titleOne")
-                  : t("home.today.dropped.titleMany", {
-                      count: dropped.length,
-                    })}
-              </Text>
-              <Text
-                style={[
-                  theme.text.caption,
-                  { color: theme.color.inkSecondary },
-                ]}
-              >
-                {dropped.length === 1
-                  ? t("home.today.dropped.bodyOne", {
-                      reason:
-                        dropped[0].reason === "expired"
-                          ? t("home.today.dropped.expired")
-                          : t("home.today.dropped.refused"),
-                    })
-                  : t("home.today.dropped.bodyMany")}
-              </Text>
-            </View>
-            <Tap
-              onPress={dismissDropped}
-              style={{
-                justifyContent: "center",
-                minHeight: 44,
-                paddingHorizontal: theme.space.sm,
-              }}
-            >
-              <Text
-                style={[theme.text.meta, { color: theme.color.accentText }]}
-              >
-                {t("home.today.dropped.gotIt")}
-              </Text>
-            </Tap>
-          </View>
-        )}
+        {status === "error" && <StaleBanner trouble={trouble} />}
+        <PendingBanner
+          count={pendingCount}
+          onSend={() => {
+            void flushQueue().then(reloadIfSent);
+          }}
+          onForget={() => {
+            void forgetPending();
+          }}
+        />
+        <DroppedBanner dropped={dropped} onDismiss={dismissDropped} />
 
         <View style={{ marginTop: theme.space.md }}>
           <CalorieRing
@@ -1167,60 +1345,7 @@ export default function TodayScreen() {
           Late enough for the evening to be a question, with room left to
           answer it and nothing decided: one row, and only then.
         */}
-        {hour >= 16 &&
-          summary.meals.length > 0 &&
-          summary.remainingKcal >= 150 &&
-          !summary.planned.some((meal) => meal.mealType === "dinner") &&
-          summary.meals.every((meal) => meal.mealType !== "dinner") && (
-            <Tap
-              onPress={() => router.push("/cuisine")}
-              accessibilityLabel={t("home.today.evening.label")}
-              style={[banner, { minHeight: 64 }]}
-            >
-              <View
-                style={{
-                  alignItems: "center",
-                  backgroundColor: theme.color.accent,
-                  borderRadius: 8,
-                  height: 30,
-                  justifyContent: "center",
-                  width: 30,
-                }}
-              >
-                <Icon
-                  name="forkKnife"
-                  size={16}
-                  color={theme.color.onPrimary}
-                />
-              </View>
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text style={[theme.text.label, { color: theme.color.ink }]}>
-                  {t("home.today.evening.title")}
-                </Text>
-                <Text
-                  style={[
-                    theme.text.caption,
-                    { color: theme.color.inkSecondary },
-                  ]}
-                >
-                  {t("home.today.evening.body", {
-                    kcal: formatKcal(summary.remainingKcal),
-                  })}
-                </Text>
-              </View>
-              <Text
-                style={[theme.text.meta, { color: theme.color.accentText }]}
-              >
-                {t("home.today.evening.see")}
-              </Text>
-              <Icon
-                name="chevron"
-                size={13}
-                weight="bold"
-                color={theme.color.inkTertiary}
-              />
-            </Tap>
-          )}
+        {eveningOpen(summary, hour) && <EveningOffer summary={summary} />}
 
         <View
           onLayout={(event) => {
@@ -1246,7 +1371,9 @@ export default function TodayScreen() {
                   key={`usual-${meal.id}`}
                   meal={meal}
                   usual
-                  onPress={() => void addUsual(meal)}
+                  onPress={() => {
+                    void addUsual(meal);
+                  }}
                 />
               )),
               ...(group.absent === null
@@ -1322,30 +1449,7 @@ export default function TodayScreen() {
         )}
 
         {/* A counter that talks every day is noise; it matters at the end. */}
-        {quota !== null && (
-          <Tap
-            onPress={() =>
-              router.push({ params: { reason: "low" }, pathname: "/paywall" })
-            }
-            accessibilityLabel={t("home.today.quota.label", { quota })}
-            style={{
-              justifyContent: "center",
-              minHeight: 44,
-              paddingHorizontal: 2 * theme.space.screen,
-            }}
-          >
-            <Text
-              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-            >
-              {`${quota}. `}
-              <Text
-                style={[theme.text.meta, { color: theme.color.accentText }]}
-              >
-                {t("home.today.quota.see")}
-              </Text>
-            </Text>
-          </Tap>
-        )}
+        <QuotaLink quota={lowQuota(tier, analyses)} />
 
         {summary.meals.length > 0 && <RemindersOffer />}
 
@@ -1374,36 +1478,25 @@ export default function TodayScreen() {
         ItemSeparatorComponent={EarlierSeparator}
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={header}
-        ListFooterComponent={
-          loadingMore ? (
-            <ActivityIndicator
-              color={theme.color.accent}
-              style={{ marginTop: theme.space.xl }}
-            />
-          ) : summary !== null && nextBefore === null && earlier.length > 0 ? (
-            <Text
-              style={[
-                theme.text.caption,
-                {
-                  color: theme.color.inkSecondary,
-                  marginTop: theme.space.xl,
-                  textAlign: "center",
-                },
-              ]}
-            >
-              {t("home.today.end")}
-            </Text>
-          ) : undefined
-        }
+        ListFooterComponent={journalFooter(
+          theme,
+          loadingMore,
+          summary !== null && nextBefore === null && earlier.length > 0,
+          t("home.today.end")
+        )}
         contentContainerStyle={{ paddingBottom: theme.space.xl }}
         onScroll={onScroll}
         scrollEventThrottle={32}
-        onEndReached={() => void loadMore()}
+        onEndReached={() => {
+          void loadMore();
+        }}
         onEndReachedThreshold={1}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => {
+              void refresh();
+            }}
             tintColor={theme.color.accent}
           />
         }
@@ -1431,6 +1524,7 @@ export default function TodayScreen() {
           if (id === null) {
             return;
           }
+
           void usePlannedStore.getState().eaten(id).then(reloadToday);
         }}
         onRemove={() => {
@@ -1440,9 +1534,12 @@ export default function TodayScreen() {
           if (id === null) {
             return;
           }
+
           void usePlannedStore.getState().remove(id).then(reloadToday);
         }}
       />
     </View>
   );
-}
+};
+
+export default TodayScreen;

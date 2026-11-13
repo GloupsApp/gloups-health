@@ -23,13 +23,13 @@ const T = [0, 0.15, 0.4, 0.62, 0.75, 1];
  * The Gloup, the coach's face. With `enter` it hops once as it appears, never
  * again; everywhere else it holds still.
  */
-export function GloupMark({
+export const GloupMark = ({
   size,
   enter = false,
 }: {
   size: number;
   enter?: boolean;
-}) {
+}) => {
   const theme = useTheme();
   const k = size / 46;
   const hop = useSharedValue(0);
@@ -70,4 +70,4 @@ export function GloupMark({
       </Animated.View>
     </View>
   );
-}
+};

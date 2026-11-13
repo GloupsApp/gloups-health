@@ -33,13 +33,13 @@ const ARRIVE = new Keyframe({
   .reduceMotion(ReduceMotion.System);
 
 /** Says what just happened, with an optional way back: `showToast('Repas supprimé', { label: 'Annuler', onPress: undo })`. */
-export function showToast(message: string, action?: ToastAction) {
+export const showToast = (message: string, action?: ToastAction) => {
   lastId += 1;
   useToastStore.setState({ toast: { action, id: lastId, message } });
-}
+};
 
 /** Mounted once at the root. A toast with an action stays longer, to leave time to reach it. */
-export function ToastHost() {
+export const ToastHost = () => {
   const toast = useToastStore((state) => state.toast);
   const insets = useSafeAreaInsets();
   const { color, text, radius, space } = useTheme();
@@ -49,6 +49,7 @@ export function ToastHost() {
     if (toast === null) {
       return;
     }
+
     AccessibilityInfo.announceForAccessibility(
       toast.action === undefined
         ? toast.message
@@ -137,4 +138,4 @@ export function ToastHost() {
       )}
     </View>
   );
-}
+};

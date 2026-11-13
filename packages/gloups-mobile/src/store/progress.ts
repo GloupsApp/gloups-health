@@ -19,16 +19,24 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
   load: async () => {
     // A refresh behind progress already shown stays silent: 'loading' spins the
     // pull-to-refresh, which pushes the whole screen down and back.
-    if (get().progress === null) set({ status: "loading" });
+    if (get().progress === null) {
+      set({ status: "loading" });
+    }
+
     try {
       const raw = await apiText("/progress");
+
       if (raw === shownRaw && get().progress !== null) {
-        if (get().status !== "ready") set({ status: "ready" });
+        if (get().status !== "ready") {
+          set({ status: "ready" });
+        }
+
         return;
       }
+
       const progress = parse(progressSchema, JSON.parse(raw));
       shownRaw = raw;
-      set({ status: "ready", progress });
+      set({ progress, status: "ready" });
     } catch (error) {
       // Told apart on purpose: "no network" and "something broke" ask for
       // different things from the person reading the screen.
@@ -45,17 +53,18 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
 }));
 
 /** Bar heights against the target line, which sits at a fixed height. */
-export function barHeights(
+export const barHeights = (
   days: { consumedKcal: number; budgetKcal: number; logged: boolean }[],
   targetHeight: number,
   targetKcal: number
-): number[] {
+): number[] => {
   if (targetKcal <= 0) {
     return days.map(() => 0);
   }
+
   const scale = targetHeight / targetKcal;
 
   return days.map((day) =>
     day.logged ? Math.round(day.consumedKcal * scale) : 0
   );
-}
+};

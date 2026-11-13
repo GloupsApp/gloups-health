@@ -42,12 +42,14 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
       const created = parse(
         favoriteSchema,
         await apiFetch<unknown>("/favorites", {
-          method: "POST",
+          body: JSON.stringify({ itemId, mealId }),
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ mealId, itemId }),
+          method: "POST",
         })
       );
+
       set({ favorites: [created, ...get().favorites] });
+
       return true;
     } catch {
       return false;
@@ -59,16 +61,18 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
       const updated = parse(
         favoriteSchema,
         await apiFetch<unknown>(`/favorites/${id}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
           body: JSON.stringify(patch),
+          headers: { "content-type": "application/json" },
+          method: "PATCH",
         })
       );
+
       set({
         favorites: get().favorites.map((one) =>
           one.id === id ? updated : one
         ),
       });
+
       return true;
     } catch {
       return false;
@@ -81,6 +85,7 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
         query.trim().length < 2
           ? "/foods"
           : `/foods?q=${encodeURIComponent(query.trim())}`;
+
       return parse(list(foodSuggestionSchema), await apiFetch<unknown[]>(path));
     } catch {
       return [];
@@ -90,6 +95,7 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
   unpin: async (id) => {
     const kept = get().favorites.filter((favorite) => favorite.id !== id);
     set({ favorites: kept });
+
     try {
       await apiFetch<unknown>(`/favorites/${id}`, { method: "DELETE" });
     } catch {

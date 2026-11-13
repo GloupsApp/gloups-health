@@ -34,245 +34,253 @@ import { useMeStore } from "@/store/me";
 import { useShoppingStore } from "@/store/shopping";
 import { useTheme } from "@/theme/use-theme";
 
-const Row = memo(
-  ({
-    item,
-    onCheck,
-    onHold,
-    first,
-  }: {
-    item: ShoppingLine;
-    onCheck: (line: ShoppingLine) => void;
-    onHold: (line: ShoppingLine) => void;
-    first: boolean;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const detail = [
-      item.usedFor === null
-        ? null
-        : t("planning.shopping.usedFor", { dishes: item.usedFor }),
-      item.alternative === null
-        ? null
-        : t("planning.shopping.alternative", { alternative: item.alternative }),
-    ]
-      .filter((part) => part !== null)
-      .join(" · ");
+const RowComponent = ({
+  item,
+  onCheck,
+  onHold,
+  first,
+}: {
+  item: ShoppingLine;
+  onCheck: (line: ShoppingLine) => void;
+  onHold: (line: ShoppingLine) => void;
+  first: boolean;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
 
-    return (
-      <Tap
-        onPress={() => onCheck(item)}
-        onLongPress={() => onHold(item)}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: item.checked }}
-        accessibilityLabel={
-          item.tonight && !item.checked
-            ? t("planning.courses.row.tonightA11y", { name: item.name })
-            : item.name
-        }
-        accessibilityHint={t("planning.courses.row.hint")}
-        accessibilityActions={[
-          { name: "longpress", label: t("planning.courses.row.action") },
-        ]}
-        onAccessibilityAction={() => onHold(item)}
+  const detail = [
+    item.usedFor === null
+      ? null
+      : t("planning.shopping.usedFor", { dishes: item.usedFor }),
+    item.alternative === null
+      ? null
+      : t("planning.shopping.alternative", { alternative: item.alternative }),
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+
+  return (
+    <Tap
+      onPress={() => onCheck(item)}
+      onLongPress={() => onHold(item)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: item.checked }}
+      accessibilityLabel={
+        item.tonight && !item.checked
+          ? t("planning.courses.row.tonightA11y", { name: item.name })
+          : item.name
+      }
+      accessibilityHint={t("planning.courses.row.hint")}
+      accessibilityActions={[
+        { label: t("planning.courses.row.action"), name: "longpress" },
+      ]}
+      onAccessibilityAction={() => onHold(item)}
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: theme.space.md,
+        paddingLeft: theme.space.lg,
+      }}
+    >
+      <View
         style={{
-          flexDirection: "row",
           alignItems: "center",
-          gap: theme.space.md,
-          paddingLeft: theme.space.lg,
+          backgroundColor: item.checked
+            ? theme.color.primaryFill
+            : "transparent",
+          borderColor: theme.color.line,
+          borderRadius: 12,
+          borderWidth: item.checked ? 0 : 1.5,
+          height: 24,
+          justifyContent: "center",
+          width: 24,
         }}
       >
-        <View
-          style={{
-            width: 24,
-            height: 24,
-            borderRadius: 12,
-            borderWidth: item.checked ? 0 : 1.5,
-            borderColor: theme.color.line,
-            backgroundColor: item.checked
-              ? theme.color.primaryFill
-              : "transparent",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          {item.checked && (
-            <Icon
-              name="check"
-              size={13}
-              weight="bold"
-              color={theme.color.onPrimary}
-            />
-          )}
-        </View>
-
-        <View
-          style={{
-            flex: 1,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: theme.space.sm,
-            minHeight: 50,
-            paddingVertical: theme.space.sm,
-            paddingRight: theme.space.lg,
-            borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-            borderTopColor: theme.color.line,
-          }}
-        >
-          <View style={{ flex: 1 }}>
-            <Text
-              style={[
-                theme.text.body,
-                {
-                  color: item.checked
-                    ? theme.color.inkSecondary
-                    : theme.color.ink,
-                  textDecorationLine: item.checked ? "line-through" : "none",
-                },
-              ]}
-            >
-              {item.quantity === null
-                ? item.name
-                : `${item.name}, ${item.quantity}`}
-            </Text>
-            {!item.checked && detail !== "" && (
-              <Text
-                numberOfLines={2}
-                style={[
-                  theme.text.caption,
-                  { color: theme.color.inkSecondary },
-                ]}
-              >
-                {detail}
-              </Text>
-            )}
-          </View>
-          {item.tonight && !item.checked && (
-            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
-              {t("planning.courses.row.tonight")}
-            </Text>
-          )}
-        </View>
-      </Tap>
-    );
-  }
-);
-
-/** Keeps its own letters, so typing redraws this bar and not the list. */
-const AddField = memo(
-  ({ onAdd, shop }: { onAdd: (name: string) => void; shop: boolean }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const insets = useSafeAreaInsets();
-    const input = useRef<TextInputInstance>(null);
-    const [text, setText] = useState("");
-    // A sheet starts below the top of the screen, which throws KeyboardAvoidingView's
-    // arithmetic off; the bar rides the keyboard's own height instead, frame by frame.
-    const keyboard = useAnimatedKeyboard();
-    const lift = useAnimatedStyle(() => ({
-      paddingBottom: Math.max(
-        keyboard.height.value + theme.space.sm,
-        insets.bottom,
-        theme.space.md
-      ),
-    }));
-    const submit = () => {
-      if (text.trim().length === 0) {
-        input.current?.focus();
-        return;
-      }
-      onAdd(text.trim());
-      setText("");
-    };
-
-    return (
-      <Animated.View
-        style={[
-          {
-            flexDirection: "row",
-            alignItems: "center",
-            gap: theme.space.sm,
-            paddingHorizontal: theme.space.screen,
-            paddingTop: theme.space.sm,
-            backgroundColor: theme.color.background,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: theme.color.line,
-          },
-          lift,
-        ]}
-      >
-        <View
-          style={{
-            flex: 1,
-            minHeight: 44,
-            borderRadius: theme.radius.pill,
-            flexDirection: "row",
-            alignItems: "center",
-            paddingRight: theme.space.lg,
-            backgroundColor: theme.color.card,
-          }}
-        >
-          <Tap
-            onPress={submit}
-            accessibilityLabel={t("planning.courses.add.a11y")}
-            style={{
-              width: 44,
-              height: 44,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon
-              name="plus"
-              size={18}
-              weight="bold"
-              color={theme.color.accentText}
-            />
-          </Tap>
-          <TextInput
-            ref={input}
-            value={text}
-            onChangeText={setText}
-            placeholder={t("planning.courses.add.placeholder")}
-            placeholderTextColor={theme.color.inkSecondary}
-            returnKeyType="done"
-            submitBehavior="submit"
-            onSubmitEditing={submit}
-            accessibilityLabel={t("planning.courses.add.fieldA11y")}
-            // No line height: on iOS it pushes a single-line field's text off its centre.
-            style={{
-              ...theme.font.body,
-              fontSize: 17,
-              flex: 1,
-              minHeight: 44,
-              paddingVertical: 0,
-              color: theme.color.ink,
-            }}
-          />
-        </View>
-        {shop && (
-          <Button
-            label={t("planning.courses.add.shop")}
-            icon="barcode"
-            variant="secondary"
-            onPress={() =>
-              router.push({ pathname: "/scanner", params: { mode: "shop" } })
-            }
-            accessibilityLabel={t("planning.courses.add.shopA11y")}
-            accessibilityHint={t("planning.courses.add.shopHint")}
-            style={{ minHeight: 44 }}
+        {item.checked && (
+          <Icon
+            name="check"
+            size={13}
+            weight="bold"
+            color={theme.color.onPrimary}
           />
         )}
-      </Animated.View>
-    );
-  }
-);
+      </View>
+
+      <View
+        style={{
+          alignItems: "center",
+          borderTopColor: theme.color.line,
+          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+          flex: 1,
+          flexDirection: "row",
+          gap: theme.space.sm,
+          minHeight: 50,
+          paddingRight: theme.space.lg,
+          paddingVertical: theme.space.sm,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text
+            style={[
+              theme.text.body,
+              {
+                color: item.checked
+                  ? theme.color.inkSecondary
+                  : theme.color.ink,
+                textDecorationLine: item.checked ? "line-through" : "none",
+              },
+            ]}
+          >
+            {item.quantity === null
+              ? item.name
+              : `${item.name}, ${item.quantity}`}
+          </Text>
+          {!item.checked && detail !== "" && (
+            <Text
+              numberOfLines={2}
+              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+            >
+              {detail}
+            </Text>
+          )}
+        </View>
+        {item.tonight && !item.checked && (
+          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+            {t("planning.courses.row.tonight")}
+          </Text>
+        )}
+      </View>
+    </Tap>
+  );
+};
+
+const Row = memo(RowComponent);
+
+/** Keeps its own letters, so typing redraws this bar and not the list. */
+const AddFieldComponent = ({
+  onAdd,
+  shop,
+}: {
+  onAdd: (name: string) => void;
+  shop: boolean;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const input = useRef<TextInputInstance>(null);
+  const [text, setText] = useState("");
+  // A sheet starts below the top of the screen, which throws KeyboardAvoidingView's
+  // arithmetic off; the bar rides the keyboard's own height instead, frame by frame.
+  const keyboard = useAnimatedKeyboard();
+
+  const lift = useAnimatedStyle(() => ({
+    paddingBottom: Math.max(
+      keyboard.height.value + theme.space.sm,
+      insets.bottom,
+      theme.space.md
+    ),
+  }));
+
+  const submit = () => {
+    if (text.trim().length === 0) {
+      input.current?.focus();
+
+      return;
+    }
+
+    onAdd(text.trim());
+    setText("");
+  };
+
+  return (
+    <Animated.View
+      style={[
+        {
+          alignItems: "center",
+          backgroundColor: theme.color.background,
+          borderTopColor: theme.color.line,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          flexDirection: "row",
+          gap: theme.space.sm,
+          paddingHorizontal: theme.space.screen,
+          paddingTop: theme.space.sm,
+        },
+        lift,
+      ]}
+    >
+      <View
+        style={{
+          alignItems: "center",
+          backgroundColor: theme.color.card,
+          borderRadius: theme.radius.pill,
+          flex: 1,
+          flexDirection: "row",
+          minHeight: 44,
+          paddingRight: theme.space.lg,
+        }}
+      >
+        <Tap
+          onPress={submit}
+          accessibilityLabel={t("planning.courses.add.a11y")}
+          style={{
+            alignItems: "center",
+            height: 44,
+            justifyContent: "center",
+            width: 44,
+          }}
+        >
+          <Icon
+            name="plus"
+            size={18}
+            weight="bold"
+            color={theme.color.accentText}
+          />
+        </Tap>
+        <TextInput
+          ref={input}
+          value={text}
+          onChangeText={setText}
+          placeholder={t("planning.courses.add.placeholder")}
+          placeholderTextColor={theme.color.inkSecondary}
+          returnKeyType="done"
+          submitBehavior="submit"
+          onSubmitEditing={submit}
+          accessibilityLabel={t("planning.courses.add.fieldA11y")}
+          // No line height: on iOS it pushes a single-line field's text off its centre.
+          style={{
+            ...theme.font.body,
+            color: theme.color.ink,
+            flex: 1,
+            fontSize: 17,
+            minHeight: 44,
+            paddingVertical: 0,
+          }}
+        />
+      </View>
+      {shop && (
+        <Button
+          label={t("planning.courses.add.shop")}
+          icon="barcode"
+          variant="secondary"
+          onPress={() =>
+            router.push({ params: { mode: "shop" }, pathname: "/scanner" })
+          }
+          accessibilityLabel={t("planning.courses.add.shopA11y")}
+          accessibilityHint={t("planning.courses.add.shopHint")}
+          style={{ minHeight: 44 }}
+        />
+      )}
+    </Animated.View>
+  );
+};
+
+const AddField = memo(AddFieldComponent);
 
 /**
  * The list, aisle by aisle in the order a shop is walked, what tonight needs
  * tagged. Nothing empties itself: clearing is the person's own gesture.
  */
-export default function CoursesScreen() {
+const CoursesScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const language = useLanguageStore((state) => state.language);
@@ -328,8 +336,6 @@ export default function CoursesScreen() {
       const { remove } = useShoppingStore.getState();
       Alert.alert(line.name, undefined, [
         {
-          // Kept at home for good: off the list now, and never put back on.
-          text: t("planning.courses.hold.pantry"),
           onPress: () => {
             const { kitchen, saveKitchen } = useMeStore.getState();
             void saveKitchen({
@@ -340,9 +346,15 @@ export default function CoursesScreen() {
               void remove(id);
             }
           },
+          // Kept at home for good: off the list now, and never put back on.
+          text: t("planning.courses.hold.pantry"),
         },
         {
-          onPress: () => line.ids.forEach((id) => void remove(id)),
+          onPress: () => {
+            for (const id of line.ids) {
+              void remove(id);
+            }
+          },
           style: "destructive",
           text: t("planning.courses.hold.remove"),
         },
@@ -352,10 +364,9 @@ export default function CoursesScreen() {
     [t]
   );
 
-  const onAdd = useCallback(
-    (name: string) => void useShoppingStore.getState().add(name, null),
-    []
-  );
+  const onAdd = useCallback((name: string) => {
+    void useShoppingStore.getState().add(name, null);
+  }, []);
 
   const left = items.filter((item) => !item.checked).length;
 
@@ -382,7 +393,9 @@ export default function CoursesScreen() {
       [
         { style: "cancel", text: t("common.cancel") },
         {
-          onPress: () => void useShoppingStore.getState().clear(false),
+          onPress: () => {
+            void useShoppingStore.getState().clear(false);
+          },
           style: "destructive",
           text: t("planning.courses.clear.confirm"),
         },
@@ -544,4 +557,6 @@ export default function CoursesScreen() {
       <AddField onAdd={onAdd} shop={items.length > 0} />
     </View>
   );
-}
+};
+
+export default CoursesScreen;

@@ -1,8 +1,3 @@
-jest.mock("expo-constants", () => ({
-  __esModule: true,
-  default: { expoConfig: { extra: { apiUrl: "http://api" } } },
-}));
-
 import {
   SignInError,
   signInWithEmail,
@@ -10,42 +5,43 @@ import {
   signOutOfServer,
   signUpWithEmail,
 } from "./auth";
+import { BASE_URL } from "./client";
+import { fakeFetch, unreachable } from "./fake-fetch";
+import type { FetchCall } from "./fake-fetch";
+import type { Json } from "./json";
 import { readSession, writeSession } from "./session";
 
-function answer(
+const answer = (
   status: number,
-  body: unknown,
+  body: Json,
   headers: Record<string, string> = {}
-): jest.Mock {
-  const fetch = jest.fn(
-    async () => new Response(JSON.stringify(body), { headers, status })
-  );
-
-  globalThis.fetch = fetch as unknown as typeof globalThis.fetch;
-
-  return fetch;
-}
+): FetchCall[] =>
+  fakeFetch(() => Promise.resolve(Response.json(body, { headers, status })));
 
 const signedIn = {
   token: "bare-token",
   user: { email: "ada@example.test", id: "user-1" },
 };
 
-async function trouble(attempt: Promise<void>): Promise<string> {
-  const error = await attempt.then(
-    () => null,
-    (error_: unknown) => error_
-  );
+const trouble = async (attempt: Promise<void>): Promise<string> => {
+  try {
+    await attempt;
+  } catch (error) {
+    if (error instanceof SignInError) {
+      return error.trouble;
+    }
 
-  if (!(error instanceof SignInError)) {
-    throw new Error(`expected a SignInError, got ${String(error)}`);
+    throw new TypeError(`expected a SignInError, got ${String(error)}`, {
+      cause: error,
+    });
   }
-  return error.trouble;
-}
+
+  throw new TypeError("expected a SignInError, got a success");
+};
 
 describe("signing in", () => {
   it("keeps the signed token, not the bare one, with the account and its address", async () => {
-    const fetch = answer(200, signedIn, {
+    const calls = answer(200, signedIn, {
       "set-auth-token": "bare-token.signature",
     });
 
@@ -56,8 +52,10 @@ describe("signing in", () => {
       token: "bare-token.signature",
       userId: "user-1",
     });
-    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://api/api/auth/sign-up/email");
+
+    const [{ url, init }] = calls;
+
+    expect(url).toBe(`${BASE_URL}/api/auth/sign-up/email`);
     expect(JSON.parse(String(init.body))).toEqual({
       email: "ada@example.test",
       name: "",
@@ -66,14 +64,15 @@ describe("signing in", () => {
   });
 
   it("hands Apple’s token and its nonce to the server", async () => {
-    const fetch = answer(200, signedIn, {
+    const calls = answer(200, signedIn, {
       "set-auth-token": "apple.signature",
     });
 
     await signInWithIdToken("apple", "apple-identity-token", "raw-nonce");
 
-    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://api/api/auth/sign-in/social");
+    const [{ url, init }] = calls;
+
+    expect(url).toBe(`${BASE_URL}/api/auth/sign-in/social`);
     expect(JSON.parse(String(init.body))).toEqual({
       idToken: { nonce: "raw-nonce", token: "apple-identity-token" },
       provider: "apple",
@@ -113,9 +112,7 @@ describe("signing in", () => {
   });
 
   it("tells a network failure apart", async () => {
-    globalThis.fetch = jest.fn(async () => {
-      throw new TypeError("Network request failed");
-    }) as unknown as typeof fetch;
+    fakeFetch(unreachable);
 
     expect(
       await trouble(signInWithEmail("ada@example.test", "synthetic-password-1"))
@@ -136,12 +133,14 @@ describe("signing in", () => {
 describe("signing out", () => {
   it("ends the session on the server, then forgets it here", async () => {
     await writeSession({ email: "", token: "signed.token", userId: "u1" });
-    const fetch = answer(200, { success: true });
+
+    const calls = answer(200, { success: true });
 
     await signOutOfServer();
 
-    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://api/api/auth/sign-out");
+    const [{ url, init }] = calls;
+
+    expect(url).toBe(`${BASE_URL}/api/auth/sign-out`);
     expect(init.headers).toMatchObject({
       authorization: "Bearer signed.token",
     });
@@ -150,9 +149,7 @@ describe("signing out", () => {
 
   it("forgets the session even when the server cannot be reached", async () => {
     await writeSession({ email: "", token: "signed.token", userId: "u1" });
-    globalThis.fetch = jest.fn(async () => {
-      throw new TypeError("Network request failed");
-    }) as unknown as typeof fetch;
+    fakeFetch(unreachable);
 
     await signOutOfServer();
 

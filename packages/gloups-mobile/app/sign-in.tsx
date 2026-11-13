@@ -20,7 +20,7 @@ import { SignInError, signInWithEmail, signUpWithEmail } from "@/api/auth";
 import type { SignInTrouble } from "@/api/auth";
 import { resetStores } from "@/api/forget";
 import {
-  SignInCancelled,
+  SignInCancelledError,
   appleSignInAvailable,
   signInWithApple,
   signInWithGoogle,
@@ -37,18 +37,17 @@ type Mode = "sign-up" | "sign-in";
 type Way = "apple" | "google" | "email";
 
 /** What went wrong, in the person's words; the password bounds come from the contract. */
-function troubleText(t: TFunction, trouble: SignInTrouble): string {
-  return t(`account.signIn.troubles.${trouble}`, {
+const troubleText = (t: TFunction, trouble: SignInTrouble): string =>
+  t(`account.signIn.troubles.${trouble}`, {
     max: PASSWORD_MAX_LENGTH,
     min: PASSWORD_MIN_LENGTH,
   });
-}
 
 /**
  * A new account goes on to consent and onboarding; one that already has a
  * journal opens it. Whatever the last account left on screen is dropped first.
  */
-async function enter(): Promise<void> {
+const enter = async (): Promise<void> => {
   resetStores();
   purchasesChangeHands();
   void initPurchases();
@@ -57,9 +56,9 @@ async function enter(): Promise<void> {
   router.replace(
     status === "ready" && profile === null ? "/consent" : "/(tabs)"
   );
-}
+};
 
-export default function SignInScreen() {
+const SignInScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -84,6 +83,7 @@ export default function SignInScreen() {
     if (busy !== null) {
       return;
     }
+
     setBusy(way);
     setTrouble(null);
 
@@ -91,7 +91,7 @@ export default function SignInScreen() {
       await signIn();
       await enter();
     } catch (error) {
-      if (!(error instanceof SignInCancelled)) {
+      if (!(error instanceof SignInCancelledError)) {
         setTrouble(
           troubleText(
             t,
@@ -197,13 +197,17 @@ export default function SignInScreen() {
               height: 50,
               opacity: busy !== null && busy !== "apple" ? 0.5 : 1,
             }}
-            onPress={() => void attempt("apple", signInWithApple)}
+            onPress={() => {
+              void attempt("apple", signInWithApple);
+            }}
           />
         )}
         <GoogleButton
           loading={busy === "google"}
           disabled={busy !== null && busy !== "google"}
-          onPress={() => void attempt("google", signInWithGoogle)}
+          onPress={() => {
+            void attempt("google", signInWithGoogle);
+          }}
         />
 
         <View
@@ -320,4 +324,6 @@ export default function SignInScreen() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
+};
+
+export default SignInScreen;

@@ -11,7 +11,7 @@ import { useTheme } from "@/theme/use-theme";
  * one tap. While it is unsettled the line counts at its estimate and stays
  * flagged; the first chip is the one that settles it.
  */
-export function ItemAlternatives({
+export const ItemAlternatives = ({
   item,
   onPick,
   onConfirm,
@@ -23,7 +23,7 @@ export function ItemAlternatives({
   onConfirm?: () => void;
   /** Offered when the model was unsure: the plate may simply not have had it. */
   onRemove?: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -103,4 +103,4 @@ export function ItemAlternatives({
       )}
     </View>
   );
-}
+};

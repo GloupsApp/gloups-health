@@ -1,0 +1,11 @@
+{
+  "bundleIdentifier": ".widget",
+  "deploymentTarget": "17.0",
+  "displayName": "Gloups",
+  "entitlements": {
+    "com.apple.security.application-groups": ["group.app.gloups.health"]
+  },
+  "frameworks": ["SwiftUI", "WidgetKit"],
+  "name": "GloupsWidget",
+  "type": "widget"
+}

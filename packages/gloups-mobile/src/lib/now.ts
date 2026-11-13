@@ -7,7 +7,7 @@ import { AppState } from "react-native";
  * comes back into view, and whenever the app returns to the front, never in the
  * middle of a render.
  */
-export function useNow(): Date {
+export const useNow = (): Date => {
   const [now, setNow] = useState(() => new Date());
 
   useFocusEffect(
@@ -27,4 +27,4 @@ export function useNow(): Date {
   }, []);
 
   return now;
-}
+};

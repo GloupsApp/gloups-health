@@ -10,7 +10,7 @@ import { useTheme } from "@/theme/use-theme";
  * Opens the coach with the question already written, not sent: the person
  * reads it, changes a word if they like, and spends a question only on send.
  */
-export function AskCoach({ question }: { question: string }) {
+export const AskCoach = ({ question }: { question: string }) => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -35,4 +35,4 @@ export function AskCoach({ question }: { question: string }) {
       </Text>
     </Tap>
   );
-}
+};

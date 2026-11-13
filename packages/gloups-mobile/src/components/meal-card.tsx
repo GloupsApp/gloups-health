@@ -13,7 +13,7 @@ import { MealPhoto } from "./meal-photo";
 /** Where a hairline between two rows starts: past the thumbnail, as in an iOS list. */
 export const ROW_INSET = 72;
 
-function Row({
+const Row = ({
   meal,
   onOpen,
   moment = true,
@@ -23,7 +23,7 @@ function Row({
   onOpen?: (id: string) => void;
   /** Left out where a heading above already names it. */
   moment?: boolean;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const pending = meal.status === "pending";
@@ -123,7 +123,7 @@ function Row({
       )}
     </Tap>
   );
-}
+};
 
 /**
  * A meal as a row of a grouped list; the card around it and the hairlines

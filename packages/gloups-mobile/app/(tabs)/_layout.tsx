@@ -12,6 +12,15 @@ import { Tap } from "@/components/tap";
 import { useScanSessionStore } from "@/store/scan-session";
 import { useTheme } from "@/theme/use-theme";
 
+import bowlSelectedIcon from "../../assets/tabs/bowl-selected.png";
+import bowlIcon from "../../assets/tabs/bowl.png";
+import curveSelectedIcon from "../../assets/tabs/curve-selected.png";
+import curveIcon from "../../assets/tabs/curve.png";
+import panSelectedIcon from "../../assets/tabs/pan-selected.png";
+import panIcon from "../../assets/tabs/pan.png";
+import slidersSelectedIcon from "../../assets/tabs/sliders-selected.png";
+import slidersIcon from "../../assets/tabs/sliders.png";
+
 /** The tab bar's own accessory exists from iOS 26; before that the same controls float above the bar. */
 const ACCESSORY = Platform.OS === "ios" && isLiquidGlassAvailable();
 
@@ -19,7 +28,7 @@ const ACCESSORY = Platform.OS === "ios" && isLiquidGlassAvailable();
 const TAB_BAR = Platform.OS === "ios" ? 49 : 80;
 
 /** The most prominent control of the app: tinted glass, solid orange when glass is off. */
-function AddMeal({ inline = false }: { inline?: boolean }) {
+const AddMeal = ({ inline = false }: { inline?: boolean }) => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -60,9 +69,9 @@ function AddMeal({ inline = false }: { inline?: boolean }) {
       </Glass>
     </Tap>
   );
-}
+};
 
-function Accessory() {
+const Accessory = () => {
   const inline = NativeTabs.BottomAccessory.usePlacement() === "inline";
   const scanning = useScanSessionStore((state) => state.products.length > 0);
 
@@ -71,9 +80,9 @@ function Accessory() {
   ) : (
     <AddMeal inline={inline} />
   );
-}
+};
 
-function FloatingAccessory() {
+const FloatingAccessory = () => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const scanning = useScanSessionStore((state) => state.products.length > 0);
@@ -110,9 +119,9 @@ function FloatingAccessory() {
       )}
     </View>
   );
-}
+};
 
-export default function TabsLayout() {
+const TabsLayout = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -133,8 +142,8 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Icon
             renderingMode="original"
             src={{
-              default: require("../../assets/tabs/bowl.png"),
-              selected: require("../../assets/tabs/bowl-selected.png"),
+              default: bowlIcon,
+              selected: bowlSelectedIcon,
             }}
           />
           <NativeTabs.Trigger.Label>
@@ -145,8 +154,8 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Icon
             renderingMode="original"
             src={{
-              default: require("../../assets/tabs/pan.png"),
-              selected: require("../../assets/tabs/pan-selected.png"),
+              default: panIcon,
+              selected: panSelectedIcon,
             }}
           />
           <NativeTabs.Trigger.Label>
@@ -157,8 +166,8 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Icon
             renderingMode="original"
             src={{
-              default: require("../../assets/tabs/curve.png"),
-              selected: require("../../assets/tabs/curve-selected.png"),
+              default: curveIcon,
+              selected: curveSelectedIcon,
             }}
           />
           <NativeTabs.Trigger.Label>
@@ -169,8 +178,8 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Icon
             renderingMode="original"
             src={{
-              default: require("../../assets/tabs/sliders.png"),
-              selected: require("../../assets/tabs/sliders-selected.png"),
+              default: slidersIcon,
+              selected: slidersSelectedIcon,
             }}
           />
           <NativeTabs.Trigger.Label>
@@ -193,4 +202,6 @@ export default function TabsLayout() {
       {!ACCESSORY && <FloatingAccessory />}
     </View>
   );
-}
+};
+
+export default TabsLayout;

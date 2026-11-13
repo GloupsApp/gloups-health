@@ -46,6 +46,7 @@ interface Slot {
   label: string;
   mealType: MealType;
 }
+
 interface Day {
   date: string;
   label: string;
@@ -55,11 +56,245 @@ interface Day {
   meals: PlannedMeal[];
 }
 
+/** One of the week's tools, as a grouped-list row: a white symbol on a coloured square, two lines, a chevron. */
+const ToolRow = ({
+  icon,
+  tint,
+  label,
+  detail,
+  accessibilityLabel,
+  last,
+  onPress,
+}: {
+  icon: IconName;
+  tint: string;
+  label: string;
+  detail: string;
+  accessibilityLabel: string;
+  last: boolean;
+  onPress: () => void;
+}) => {
+  const theme = useTheme();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${accessibilityLabel}, ${detail}`}
+      style={({ pressed }) => [
+        {
+          alignItems: "center",
+          flexDirection: "row",
+          gap: theme.space.md,
+          paddingLeft: theme.space.lg,
+        },
+        pressed && { backgroundColor: theme.color.surface },
+      ]}
+    >
+      <View
+        style={{
+          alignItems: "center",
+          backgroundColor: tint,
+          borderCurve: "continuous",
+          borderRadius: 7,
+          height: 30,
+          justifyContent: "center",
+          width: 30,
+        }}
+      >
+        <Icon
+          name={icon}
+          size={17}
+          weight="semibold"
+          color={theme.color.onPrimary}
+          fill={theme.color.onPrimary}
+        />
+      </View>
+      <View
+        style={{
+          alignItems: "center",
+          borderBottomColor: theme.color.line,
+          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+          flex: 1,
+          flexDirection: "row",
+          gap: theme.space.sm,
+          minHeight: 58,
+          paddingRight: theme.space.lg,
+          paddingVertical: theme.space.sm,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[theme.text.body, { color: theme.color.ink }]}>
+            {label}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+          >
+            {detail}
+          </Text>
+        </View>
+        <Icon
+          name="chevron"
+          size={14}
+          weight="bold"
+          color={theme.color.inkTertiary}
+        />
+      </View>
+    </Pressable>
+  );
+};
+
+/** A day of the list: its planned meals, or an add row when it has none; a day with room left keeps a plus. */
+const DayRowsComponent = ({
+  day,
+  last,
+  onOpen,
+  onAdd,
+}: {
+  day: Day;
+  last: boolean;
+  onOpen: (meal: PlannedMeal) => void;
+  onAdd: (day: Day) => void;
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+
+  const dayLabel = (
+    <Text style={[theme.text.meta, { color: theme.color.ink, width: 56 }]}>
+      {day.short}
+      <Text
+        style={{ ...theme.font.body, color: theme.color.inkSecondary }}
+      >{`\u00A0${day.number}`}</Text>
+    </Text>
+  );
+
+  const line = (end: boolean) =>
+    ({
+      alignItems: "center",
+      borderBottomColor: theme.color.line,
+      borderBottomWidth: last && end ? 0 : StyleSheet.hairlineWidth,
+      flexDirection: "row",
+      marginLeft: theme.space.lg,
+      minHeight: 52,
+    }) as const;
+
+  const pressed = { backgroundColor: theme.color.surface };
+
+  if (day.meals.length === 0) {
+    return (
+      <Pressable
+        onPress={() => onAdd(day)}
+        accessibilityRole="button"
+        accessibilityLabel={t("planning.cuisine.planFor", { day: day.label })}
+        style={({ pressed: down }) => [line(true), down && pressed]}
+      >
+        {dayLabel}
+        <Icon
+          name="plus"
+          size={15}
+          weight="semibold"
+          color={theme.color.accentText}
+        />
+        <Text
+          style={[
+            theme.text.body,
+            { color: theme.color.inkSecondary, marginLeft: 6 },
+          ]}
+        >
+          {t("planning.cuisine.plan")}
+        </Text>
+      </Pressable>
+    );
+  }
+
+  const room = day.meals.length < DAY_MOMENTS.length;
+
+  return (
+    <>
+      {day.meals.map((meal, index) => {
+        const end = index === day.meals.length - 1;
+        const moment = `${formatMealType(meal.mealType)}${meal.batchId ? ` · ${t("planning.cuisine.batchTag")}` : ""}`;
+
+        return (
+          <View key={meal.id} style={line(end)}>
+            <Pressable
+              onPress={() => onOpen(meal)}
+              accessibilityRole="button"
+              accessibilityLabel={`${day.label}, ${plannedLabel(meal.mealType)}, ${meal.title}`}
+              style={({ pressed: down }) => [
+                {
+                  alignItems: "center",
+                  alignSelf: "stretch",
+                  flex: 1,
+                  flexDirection: "row",
+                  gap: 10,
+                  paddingRight: room && end ? 0 : theme.space.lg,
+                },
+                down && pressed,
+              ]}
+            >
+              {index === 0 ? dayLabel : <View style={{ width: 56 }} />}
+              <DishArt
+                title={meal.title}
+                mealType={meal.mealType}
+                size={30}
+                radius={7}
+              />
+              <View style={{ flex: 1 }}>
+                <Text
+                  numberOfLines={1}
+                  style={[theme.text.label, { color: theme.color.ink }]}
+                >
+                  {meal.title}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    theme.text.caption,
+                    { color: theme.color.inkSecondary },
+                  ]}
+                >
+                  {moment}
+                </Text>
+              </View>
+            </Pressable>
+            {room && end && (
+              <Tap
+                onPress={() => onAdd(day)}
+                accessibilityLabel={t("planning.cuisine.planFor", {
+                  day: day.label,
+                })}
+                style={{
+                  alignItems: "center",
+                  height: 44,
+                  justifyContent: "center",
+                  marginRight: 6,
+                  width: 44,
+                }}
+              >
+                <Icon
+                  name="plus"
+                  size={17}
+                  weight="bold"
+                  color={theme.color.accentText}
+                />
+              </Tap>
+            )}
+          </View>
+        );
+      })}
+    </>
+  );
+};
+
+const DayRows = memo(DayRowsComponent);
+
 /**
  * The week ahead, day by day. It fills all at once, day by day or in one
  * batch session, or slot by slot: every slot opens the same sheet.
  */
-export default function CuisineScreen() {
+const CuisineScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const locale = useLocale();
@@ -77,8 +312,8 @@ export default function CuisineScreen() {
     }))
   );
 
-  const toBuy = useShoppingStore((state) =>
-    state.items.reduce((total, item) => (item.checked ? total : total + 1), 0)
+  const toBuy = useShoppingStore(
+    (state) => state.items.filter((item) => !item.checked).length
   );
 
   const loadShopping = useShoppingStore((state) => state.load);
@@ -100,7 +335,8 @@ export default function CuisineScreen() {
     [first, locale]
   );
 
-  const last = days.at(-1).date;
+  // weekDays always gives the seven days, so the fallback never applies.
+  const last = days.at(-1)?.date ?? first;
 
   // When and for which week the four reads last went out.
   const fetched = useRef({ at: 0, first: "" });
@@ -123,6 +359,7 @@ export default function CuisineScreen() {
       ) {
         return;
       }
+
       refresh();
     }, [refresh, first])
   );
@@ -137,7 +374,7 @@ export default function CuisineScreen() {
           letter: t(`planning.cuisine.letters.${WEEKDAYS[at.getDay()]}`),
           meals: planned
             .filter((meal) => meal.date === day.date)
-            .sort(
+            .toSorted(
               (left, right) =>
                 DAY_MOMENTS.indexOf(left.mealType) -
                 DAY_MOMENTS.indexOf(right.mealType)
@@ -178,7 +415,9 @@ export default function CuisineScreen() {
       [
         { style: "cancel", text: t("planning.cuisine.startOverAlert.keep") },
         {
-          onPress: () => void clear(first, last).then(refresh),
+          onPress: () => {
+            void clear(first, last).then(refresh);
+          },
           style: "destructive",
           text: t("planning.cuisine.startOverAlert.clear"),
         },
@@ -189,9 +428,11 @@ export default function CuisineScreen() {
     if (saved === null) {
       return;
     }
+
     if (saved.date === first) {
       void loadDay(first);
     }
+
     if (withShopping) {
       void addFromPlanned(saved.id);
     }
@@ -399,6 +640,7 @@ export default function CuisineScreen() {
           if (target === null) {
             return;
           }
+
           void plan({
             carbG: idea.carbG,
             date: target.date,
@@ -421,6 +663,7 @@ export default function CuisineScreen() {
           if (target === null) {
             return;
           }
+
           void planFromMeal(target.date, mealType, mealId).then((saved) =>
             after(saved, false)
           );
@@ -445,6 +688,7 @@ export default function CuisineScreen() {
           if (meal === null) {
             return;
           }
+
           next.current = {
             date: meal.date,
             label: days.find((day) => day.date === meal.date)?.label ?? "",
@@ -455,6 +699,7 @@ export default function CuisineScreen() {
           if (next.current === null) {
             return;
           }
+
           setSlot(next.current);
           next.current = null;
         }}
@@ -465,6 +710,7 @@ export default function CuisineScreen() {
           if (meal === null) {
             return;
           }
+
           void eaten(meal.id).then(() => loadDay(first));
         }}
         onRemove={() => {
@@ -474,238 +720,12 @@ export default function CuisineScreen() {
           if (meal === null) {
             return;
           }
+
           void remove(meal.id).then(() => loadDay(first));
         }}
       />
     </View>
   );
-}
+};
 
-/** One of the week's tools, as a grouped-list row: a white symbol on a coloured square, two lines, a chevron. */
-function ToolRow({
-  icon,
-  tint,
-  label,
-  detail,
-  accessibilityLabel,
-  last,
-  onPress,
-}: {
-  icon: IconName;
-  tint: string;
-  label: string;
-  detail: string;
-  accessibilityLabel: string;
-  last: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${accessibilityLabel}, ${detail}`}
-      style={({ pressed }) => [
-        {
-          alignItems: "center",
-          flexDirection: "row",
-          gap: theme.space.md,
-          paddingLeft: theme.space.lg,
-        },
-        pressed && { backgroundColor: theme.color.surface },
-      ]}
-    >
-      <View
-        style={{
-          alignItems: "center",
-          backgroundColor: tint,
-          borderCurve: "continuous",
-          borderRadius: 7,
-          height: 30,
-          justifyContent: "center",
-          width: 30,
-        }}
-      >
-        <Icon
-          name={icon}
-          size={17}
-          weight="semibold"
-          color={theme.color.onPrimary}
-          fill={theme.color.onPrimary}
-        />
-      </View>
-      <View
-        style={{
-          alignItems: "center",
-          borderBottomColor: theme.color.line,
-          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-          flex: 1,
-          flexDirection: "row",
-          gap: theme.space.sm,
-          minHeight: 58,
-          paddingRight: theme.space.lg,
-          paddingVertical: theme.space.sm,
-        }}
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={[theme.text.body, { color: theme.color.ink }]}>
-            {label}
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-          >
-            {detail}
-          </Text>
-        </View>
-        <Icon
-          name="chevron"
-          size={14}
-          weight="bold"
-          color={theme.color.inkTertiary}
-        />
-      </View>
-    </Pressable>
-  );
-}
-
-/** A day of the list: its planned meals, or an add row when it has none; a day with room left keeps a plus. */
-const DayRows = memo(
-  ({
-    day,
-    last,
-    onOpen,
-    onAdd,
-  }: {
-    day: Day;
-    last: boolean;
-    onOpen: (meal: PlannedMeal) => void;
-    onAdd: (day: Day) => void;
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation();
-    const dayLabel = (
-      <Text style={[theme.text.meta, { width: 56, color: theme.color.ink }]}>
-        {day.short}
-        <Text
-          style={{ ...theme.font.body, color: theme.color.inkSecondary }}
-        >{`\u00a0${day.number}`}</Text>
-      </Text>
-    );
-    const line = (end: boolean) =>
-      ({
-        flexDirection: "row",
-        alignItems: "center",
-        minHeight: 52,
-        marginLeft: theme.space.lg,
-        borderBottomWidth: last && end ? 0 : StyleSheet.hairlineWidth,
-        borderBottomColor: theme.color.line,
-      }) as const;
-    const pressed = { backgroundColor: theme.color.surface };
-
-    if (day.meals.length === 0) {
-      return (
-        <Pressable
-          onPress={() => onAdd(day)}
-          accessibilityRole="button"
-          accessibilityLabel={t("planning.cuisine.planFor", { day: day.label })}
-          style={({ pressed: down }) => [line(true), down && pressed]}
-        >
-          {dayLabel}
-          <Icon
-            name="plus"
-            size={15}
-            weight="semibold"
-            color={theme.color.accentText}
-          />
-          <Text
-            style={[
-              theme.text.body,
-              { marginLeft: 6, color: theme.color.inkSecondary },
-            ]}
-          >
-            {t("planning.cuisine.plan")}
-          </Text>
-        </Pressable>
-      );
-    }
-
-    const room = day.meals.length < DAY_MOMENTS.length;
-    return (
-      <>
-        {day.meals.map((meal, index) => {
-          const end = index === day.meals.length - 1;
-          const moment = `${formatMealType(meal.mealType)}${meal.batchId ? ` · ${t("planning.cuisine.batchTag")}` : ""}`;
-          return (
-            <View key={meal.id} style={line(end)}>
-              <Pressable
-                onPress={() => onOpen(meal)}
-                accessibilityRole="button"
-                accessibilityLabel={`${day.label}, ${plannedLabel(meal.mealType)}, ${meal.title}`}
-                style={({ pressed: down }) => [
-                  {
-                    flex: 1,
-                    alignSelf: "stretch",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
-                    paddingRight: room && end ? 0 : theme.space.lg,
-                  },
-                  down && pressed,
-                ]}
-              >
-                {index === 0 ? dayLabel : <View style={{ width: 56 }} />}
-                <DishArt
-                  title={meal.title}
-                  mealType={meal.mealType}
-                  size={30}
-                  radius={7}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text
-                    numberOfLines={1}
-                    style={[theme.text.label, { color: theme.color.ink }]}
-                  >
-                    {meal.title}
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      theme.text.caption,
-                      { color: theme.color.inkSecondary },
-                    ]}
-                  >
-                    {moment}
-                  </Text>
-                </View>
-              </Pressable>
-              {room && end && (
-                <Tap
-                  onPress={() => onAdd(day)}
-                  accessibilityLabel={t("planning.cuisine.planFor", {
-                    day: day.label,
-                  })}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    marginRight: 6,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Icon
-                    name="plus"
-                    size={17}
-                    weight="bold"
-                    color={theme.color.accentText}
-                  />
-                </Tap>
-              )}
-            </View>
-          );
-        })}
-      </>
-    );
-  }
-);
+export default CuisineScreen;

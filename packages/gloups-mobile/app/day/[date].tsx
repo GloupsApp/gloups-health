@@ -51,6 +51,7 @@ const MOMENT_ORDER: Record<MealType, number> = {
   snack: 2,
 };
 
+// SAFETY: DUE_HOUR is a record keyed by MealType, so each of its keys is a meal type.
 const MAIN_MOMENTS = Object.keys(DUE_HOUR) as MealType[];
 
 const openMeal = (id: string) =>
@@ -69,15 +70,211 @@ interface Read {
   trouble: Trouble | null;
 }
 
+/** The day could not be read, and nothing of it was read before. */
+const DayFailed = ({
+  trouble,
+  onRetry,
+}: {
+  trouble: Trouble | null;
+  onRetry: () => void;
+}) => {
+  const { t } = useTranslation();
+  const theme = useTheme();
+
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flex: 1,
+        gap: 16,
+        justifyContent: "center",
+        padding: 30,
+      }}
+    >
+      <Text
+        accessibilityRole="alert"
+        style={[
+          theme.text.bodyStrong,
+          { color: theme.color.inkSecondary, textAlign: "center" },
+        ]}
+      >
+        {trouble === "network"
+          ? t("details.day.offline")
+          : t("details.day.failed")}
+      </Text>
+      <Button label={t("common.retry")} variant="secondary" onPress={onRetry} />
+    </View>
+  );
+};
+
+/** The shape of a day while it loads. */
+const DaySkeleton = () => {
+  const { t } = useTranslation();
+  const theme = useTheme();
+
+  return (
+    <View
+      accessibilityLabel={t("details.day.loading")}
+      style={{
+        paddingHorizontal: theme.space.screen,
+        paddingTop: theme.space.md,
+      }}
+    >
+      <View
+        style={{
+          backgroundColor: theme.color.card,
+          borderRadius: theme.radius.card,
+          height: 76,
+        }}
+      />
+      <View
+        style={{
+          backgroundColor: theme.color.track,
+          borderRadius: 6,
+          height: 12,
+          marginHorizontal: theme.space.screen,
+          marginTop: 28,
+          width: 90,
+        }}
+      />
+      <View
+        style={{
+          backgroundColor: theme.color.card,
+          borderRadius: theme.radius.card,
+          height: 64,
+          marginTop: theme.space.sm,
+        }}
+      />
+      <View
+        style={{
+          backgroundColor: theme.color.track,
+          borderRadius: 6,
+          height: 12,
+          marginHorizontal: theme.space.screen,
+          marginTop: 28,
+          width: 90,
+        }}
+      />
+      <View
+        style={{
+          backgroundColor: theme.color.card,
+          borderRadius: theme.radius.card,
+          height: 64,
+          marginTop: theme.space.sm,
+        }}
+      />
+    </View>
+  );
+};
+
+/** What the day added up to, against its objective, cut by macro. */
+const DayTotals = ({ summary }: { summary: DaySummary }) => {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const over = summary.remainingKcal < 0;
+
+  // The day's bar is cut by what each macro brought, against the objective or what was eaten past it.
+  const scale = Math.max(summary.budgetKcal, summary.consumedKcal);
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={
+        over
+          ? t("details.day.eatenLabelOver", {
+              budget: formatKcal(summary.budgetKcal),
+              eaten: formatKcal(summary.consumedKcal),
+              over: formatKcal(-summary.remainingKcal),
+            })
+          : t("details.day.eatenLabel", {
+              budget: formatKcal(summary.budgetKcal),
+              eaten: formatKcal(summary.consumedKcal),
+            })
+      }
+      style={{
+        backgroundColor: theme.color.card,
+        borderRadius: theme.radius.card,
+        gap: theme.space.sm,
+        marginHorizontal: theme.space.screen,
+        padding: theme.space.lg,
+      }}
+    >
+      <View
+        style={{
+          alignItems: "baseline",
+          flexDirection: "row",
+          gap: theme.space.sm,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          style={[
+            theme.text.figure,
+            {
+              color: theme.color.ink,
+              flexShrink: 1,
+              fontSize: 24,
+              lineHeight: 30,
+            },
+          ]}
+        >
+          {formatKcal(summary.consumedKcal)}
+        </Text>
+        <Text
+          style={[
+            theme.text.body,
+            { color: theme.color.inkSecondary, flex: 1 },
+          ]}
+        >
+          {t("details.day.eaten")}
+        </Text>
+        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
+          {over
+            ? t("details.day.ofOver", {
+                budget: formatKcal(summary.budgetKcal),
+                over: formatKcal(-summary.remainingKcal),
+              })
+            : t("details.day.of", {
+                budget: formatKcal(summary.budgetKcal),
+              })}
+        </Text>
+      </View>
+      <View
+        style={{
+          backgroundColor: theme.color.surface,
+          borderRadius: 4,
+          flexDirection: "row",
+          height: 8,
+          overflow: "hidden",
+        }}
+      >
+        {MACROS.map((macro) =>
+          macro.kcalPerG === null || scale === 0 ? null : (
+            <View
+              key={macro.key}
+              style={{
+                backgroundColor: theme.color[macro.key],
+                width: `${Math.min(100, ((summary[macro.key].consumedG * macro.kcalPerG) / scale) * 100)}%`,
+              }}
+            />
+          )
+        )}
+      </View>
+    </View>
+  );
+};
+
 /** Any day before today, read as the journal reads today: by moment, dinner on top. */
-export default function DayScreen() {
+const DayScreen = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { date } = useLocalSearchParams<{ date: string }>();
   const today = todayKey();
   // Only a day already lived: today is the Today tab, and the future is not a day yet.
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date < today;
+  const valid = /^\d{4}-\d{2}-\d{2}$/u.test(date) && date < today;
   const skipped = useMeStore((state) => state.profile?.skippedMoments);
 
   const [read, setRead] = useState<Read>({
@@ -95,7 +292,9 @@ export default function DayScreen() {
     if (!valid) {
       return;
     }
-    const mine = ++latest.current;
+
+    latest.current += 1;
+    const mine = latest.current;
 
     try {
       const raw = await apiText(`/days/${date}`);
@@ -103,6 +302,7 @@ export default function DayScreen() {
       if (mine !== latest.current) {
         return;
       }
+
       const before = shown.current;
 
       if (before !== null && before.date === date && before.raw === raw) {
@@ -127,6 +327,7 @@ export default function DayScreen() {
       if (mine !== latest.current) {
         return;
       }
+
       setRead((current) => ({
         date,
         status: "error",
@@ -156,6 +357,7 @@ export default function DayScreen() {
     if (summary === null) {
       return [];
     }
+
     const all: Moment[] = groupByMoment(summary.meals).map((group) => ({
       ...group,
       absent: null,
@@ -166,11 +368,13 @@ export default function DayScreen() {
       if (all.some((group) => group.mealType === moment)) {
         continue;
       }
+
       const fasted = summary.fasted.includes(moment);
 
       if (!fasted && (skipped ?? []).some((usually) => usually === moment)) {
         continue;
       }
+
       const made: Moment = {
         absent: fasted ? "fasted" : "missing",
         mealType: moment,
@@ -218,12 +422,6 @@ export default function DayScreen() {
   const daysAgo = Math.round(
     (new Date(`${today}T12:00:00`).getTime() - shownDate.getTime()) / 86_400_000
   );
-
-  const over = summary !== null && summary.remainingKcal < 0;
-
-  // The day's bar is cut by what each macro brought, against the objective or what was eaten past it.
-  const scale =
-    summary === null ? 0 : Math.max(summary.budgetKcal, summary.consumedKcal);
 
   const line = {
     backgroundColor: theme.color.line,
@@ -335,86 +533,16 @@ export default function DayScreen() {
         </Text>
       </View>
 
-      {summary === null && current?.status === "error" ? (
-        <View
-          style={{
-            alignItems: "center",
-            flex: 1,
-            gap: 16,
-            justifyContent: "center",
-            padding: 30,
+      {summary === null && current?.status === "error" && (
+        <DayFailed
+          trouble={current.trouble}
+          onRetry={() => {
+            void load();
           }}
-        >
-          <Text
-            accessibilityRole="alert"
-            style={[
-              theme.text.bodyStrong,
-              { color: theme.color.inkSecondary, textAlign: "center" },
-            ]}
-          >
-            {current.trouble === "network"
-              ? t("details.day.offline")
-              : t("details.day.failed")}
-          </Text>
-          <Button
-            label={t("common.retry")}
-            variant="secondary"
-            onPress={() => void load()}
-          />
-        </View>
-      ) : summary === null ? (
-        <View
-          accessibilityLabel={t("details.day.loading")}
-          style={{
-            paddingHorizontal: theme.space.screen,
-            paddingTop: theme.space.md,
-          }}
-        >
-          <View
-            style={{
-              backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
-              height: 76,
-            }}
-          />
-          <View
-            style={{
-              backgroundColor: theme.color.track,
-              borderRadius: 6,
-              height: 12,
-              marginHorizontal: theme.space.screen,
-              marginTop: 28,
-              width: 90,
-            }}
-          />
-          <View
-            style={{
-              backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
-              height: 64,
-              marginTop: theme.space.sm,
-            }}
-          />
-          <View
-            style={{
-              backgroundColor: theme.color.track,
-              borderRadius: 6,
-              height: 12,
-              marginHorizontal: theme.space.screen,
-              marginTop: 28,
-              width: 90,
-            }}
-          />
-          <View
-            style={{
-              backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
-              height: 64,
-              marginTop: theme.space.sm,
-            }}
-          />
-        </View>
-      ) : (
+        />
+      )}
+      {summary === null && current?.status !== "error" && <DaySkeleton />}
+      {summary !== null && (
         <ScrollView
           contentContainerStyle={{
             paddingBottom: insets.bottom + 96,
@@ -423,102 +551,14 @@ export default function DayScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => void refresh()}
+              onRefresh={() => {
+                void refresh();
+              }}
               tintColor={theme.color.accent}
             />
           }
         >
-          <View
-            accessible
-            accessibilityLabel={
-              over
-                ? t("details.day.eatenLabelOver", {
-                    budget: formatKcal(summary.budgetKcal),
-                    eaten: formatKcal(summary.consumedKcal),
-                    over: formatKcal(-summary.remainingKcal),
-                  })
-                : t("details.day.eatenLabel", {
-                    budget: formatKcal(summary.budgetKcal),
-                    eaten: formatKcal(summary.consumedKcal),
-                  })
-            }
-            style={{
-              backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
-              gap: theme.space.sm,
-              marginHorizontal: theme.space.screen,
-              padding: theme.space.lg,
-            }}
-          >
-            <View
-              style={{
-                alignItems: "baseline",
-                flexDirection: "row",
-                gap: theme.space.sm,
-              }}
-            >
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.6}
-                style={[
-                  theme.text.figure,
-                  {
-                    color: theme.color.ink,
-                    flexShrink: 1,
-                    fontSize: 24,
-                    lineHeight: 30,
-                  },
-                ]}
-              >
-                {formatKcal(summary.consumedKcal)}
-              </Text>
-              <Text
-                style={[
-                  theme.text.body,
-                  { color: theme.color.inkSecondary, flex: 1 },
-                ]}
-              >
-                {t("details.day.eaten")}
-              </Text>
-              <Text
-                style={[
-                  theme.text.caption,
-                  { color: theme.color.inkSecondary },
-                ]}
-              >
-                {over
-                  ? t("details.day.ofOver", {
-                      budget: formatKcal(summary.budgetKcal),
-                      over: formatKcal(-summary.remainingKcal),
-                    })
-                  : t("details.day.of", {
-                      budget: formatKcal(summary.budgetKcal),
-                    })}
-              </Text>
-            </View>
-            <View
-              style={{
-                backgroundColor: theme.color.surface,
-                borderRadius: 4,
-                flexDirection: "row",
-                height: 8,
-                overflow: "hidden",
-              }}
-            >
-              {MACROS.map((macro) =>
-                macro.kcalPerG === null || scale === 0 ? null : (
-                  <View
-                    key={macro.key}
-                    style={{
-                      backgroundColor: theme.color[macro.key],
-                      width: `${Math.min(100, ((summary[macro.key].consumedG * macro.kcalPerG) / scale) * 100)}%`,
-                    }}
-                  />
-                )
-              )}
-            </View>
-          </View>
+          <DayTotals summary={summary} />
           {current?.status === "error" && (
             <Text
               style={[
@@ -634,4 +674,6 @@ export default function DayScreen() {
       </View>
     </View>
   );
-}
+};
+
+export default DayScreen;

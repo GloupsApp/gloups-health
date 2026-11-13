@@ -22,26 +22,42 @@ interface IdeasState {
 /** The ask whose stream may still write; a slot asked since owns the list. */
 let latestAsk = 0;
 
+/** What the ideas stream sends: one idea at a time. */
+interface StreamPayload {
+  idea?: unknown;
+}
+
+/** Ideas on screen stand; without any, the stream's last word decides. */
+const settled = (state: IdeasState, otherwise: Status): Status =>
+  state.ideas.length > 0 ? "ready" : otherwise;
+
 export const useIdeasStore = create<IdeasState>((set, get) => ({
   ask: async (date, mealType, again = false) => {
     const key = `${date}:${mealType}`;
-    if (!again && get().asked === key && get().ideas.length > 0) return;
 
-    const mine = ++latestAsk;
+    if (!again && get().asked === key && get().ideas.length > 0) {
+      return;
+    }
+
+    latestAsk += 1;
+    const mine = latestAsk;
     const current = () => mine === latestAsk;
-    set({ status: "loading", ideas: [], writing: true, asked: key });
+    set({ asked: key, ideas: [], status: "loading", writing: true });
 
     try {
       await streamSse({
-        url: streamPath("/ideas"),
         body: { date, mealType },
         headers: await authHeaders(),
         onMessage: (message) => {
-          if (!current()) return;
-          const payload = JSON.parse(message.data) as Record<string, unknown>;
+          if (!current()) {
+            return;
+          }
+
+          const payload: StreamPayload = JSON.parse(message.data);
 
           if (message.event === "idea") {
             const parsed = safeParse(mealIdeaSchema, payload.idea);
+
             // The first one landing is what turns a spinner into an answer.
             if (parsed.success) {
               set((state) => ({
@@ -49,11 +65,13 @@ export const useIdeasStore = create<IdeasState>((set, get) => ({
                 status: "ready",
               }));
             }
+
             return;
           }
 
           if (message.event === "full") {
             set({ status: "full" });
+
             return;
           }
 
@@ -63,26 +81,29 @@ export const useIdeasStore = create<IdeasState>((set, get) => ({
             }));
           }
         },
+        url: streamPath("/ideas"),
       });
-      if (!current()) return;
+
+      if (!current()) {
+        return;
+      }
+
       set((state) => ({
+        status: settled(state, state.status === "full" ? "full" : "error"),
         writing: false,
-        status:
-          state.ideas.length > 0
-            ? "ready"
-            : state.status === "full"
-              ? "full"
-              : "error",
       }));
     } catch (error) {
-      if (!current()) return;
+      if (!current()) {
+        return;
+      }
+
       // The client throws api_error_<status>; 403 is the weekly quota.
       const exhausted =
         error instanceof Error && error.message === "api_error_403";
+
       set((state) => ({
+        status: settled(state, exhausted ? "quota" : "error"),
         writing: false,
-        status:
-          state.ideas.length > 0 ? "ready" : exhausted ? "quota" : "error",
       }));
     }
   },
@@ -90,7 +111,7 @@ export const useIdeasStore = create<IdeasState>((set, get) => ({
   ideas: [],
   reset: () => {
     latestAsk += 1;
-    set({ ideas: [], status: "idle", writing: false, asked: null });
+    set({ asked: null, ideas: [], status: "idle", writing: false });
   },
   status: "idle",
   writing: false,

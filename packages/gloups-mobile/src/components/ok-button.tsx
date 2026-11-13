@@ -7,13 +7,13 @@ import { Button } from "@/components/button";
  * without it, people hunt for a confirmation that already happened.
  * Compact sits in a sheet's top row; the full one closes a screen.
  */
-export function OkButton({
+export const OkButton = ({
   onPress,
   compact = false,
 }: {
   onPress: () => void;
   compact?: boolean;
-}) {
+}) => {
   const { t } = useTranslation();
 
   return compact ? (
@@ -27,4 +27,4 @@ export function OkButton({
   ) : (
     <Button label={t("common.ok")} onPress={onPress} />
   );
-}
+};

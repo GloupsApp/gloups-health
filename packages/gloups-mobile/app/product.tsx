@@ -30,7 +30,7 @@ import { useTheme } from "@/theme/use-theme";
 
 const STEP_G = 10;
 
-export default function ProductScreen() {
+const ProductScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   // French writes 1,5 g where English writes 1.5 g.
@@ -81,7 +81,7 @@ export default function ProductScreen() {
     if (queued) {
       announceLogged({ status: "queued" });
     } else if (meal !== null) {
-      announceLogged({ status: "logged", meal });
+      announceLogged({ meal, status: "logged" });
     }
   };
 
@@ -132,7 +132,9 @@ export default function ProductScreen() {
           {status === "error" && barcode && (
             <Button
               label={t("common.retry")}
-              onPress={() => void lookup(barcode)}
+              onPress={() => {
+                void lookup(barcode);
+              }}
             />
           )}
           <Button
@@ -340,12 +342,12 @@ export default function ProductScreen() {
                     paddingHorizontal: theme.space.sm,
                     textAlign: "center",
                     ...theme.font.rounded,
-                    fontSize: 17,
-                    lineHeight: 36,
-                    color: theme.color.ink,
+                    borderColor: theme.color.line,
                     borderLeftWidth: StyleSheet.hairlineWidth,
                     borderRightWidth: StyleSheet.hairlineWidth,
-                    borderColor: theme.color.line,
+                    color: theme.color.ink,
+                    fontSize: 17,
+                    lineHeight: 36,
                   }}
                 >
                   {`${grams}\u00A0g`}
@@ -559,9 +561,13 @@ export default function ProductScreen() {
         <Button
           label={saveError ? t("common.retry") : t("logging.addFoodSheet.add")}
           loading={saving}
-          onPress={() => void confirm()}
+          onPress={() => {
+            void confirm();
+          }}
         />
       </BottomBar>
     </View>
   );
-}
+};
+
+export default ProductScreen;

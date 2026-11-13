@@ -1,15 +1,17 @@
 import { scaleToGrams, useProductStore } from "./product";
+import { fakeServer, settled } from "./testing/fake-server";
 
-jest.mock("@/api/client", () => ({ apiFetch: jest.fn() }));
+const { api: mockedFetch } = fakeServer();
 
-jest.mock("./analysis", () => ({ sendOrQueue: jest.fn() }));
+/** Waits until the lookup has gone past the catalogue on the phone. */
+const reachNetwork = async (): Promise<void> => {
+  if (mockedFetch.mock.calls.length > 0) {
+    return;
+  }
 
-import { apiFetch } from "@/api/client";
-
-import { sendOrQueue } from "./analysis";
-
-const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
-const mockedSend = sendOrQueue as jest.MockedFunction<typeof sendOrQueue>;
+  await settled();
+  await reachNetwork();
+};
 
 const product = {
   barcode: "3033710065967",
@@ -19,8 +21,8 @@ const product = {
   kcalPer100: 64,
   name: "Skyr nature",
   portions: [
-    { label: "100 g", grams: 100 },
-    { label: "150 g", grams: 150 },
+    { grams: 100, label: "100 g" },
+    { grams: 150, label: "150 g" },
   ],
   proteinPer100: 11,
 };
@@ -72,20 +74,18 @@ describe("useProductStore", () => {
   });
 
   it("shows the last barcode read, whichever answer comes back last", async () => {
-    let answerFirst: (value: unknown) => void = () => {};
-    const firstAnswer = new Promise((resolve) => (answerFirst = resolve));
+    const firstAnswer = Promise.withResolvers<unknown>();
     mockedFetch
-      .mockImplementationOnce(() => firstAnswer as never)
+      .mockReturnValueOnce(firstAnswer.promise)
       .mockResolvedValueOnce({ ...product, barcode: "2" });
 
     const first = useProductStore.getState().lookup("1");
 
     // The first one is at the network, past the catalogue on the phone.
-    while (mockedFetch.mock.calls.length === 0) {
-      await new Promise<void>((resolve) => setImmediate(resolve));
-    }
+    await reachNetwork();
+
     await useProductStore.getState().lookup("2");
-    answerFirst({ ...product, barcode: "1" });
+    firstAnswer.resolve({ ...product, barcode: "1" });
     await first;
 
     expect(useProductStore.getState().product?.barcode).toBe("2");
@@ -94,7 +94,7 @@ describe("useProductStore", () => {
   it("keeps the product on screen when the save fails, and says so beside it", async () => {
     mockedFetch.mockResolvedValue(product);
     await useProductStore.getState().lookup("3033710065967");
-    mockedSend.mockResolvedValueOnce({ status: "error" });
+    mockedFetch.mockRejectedValueOnce(new Error("api_error_500"));
 
     await useProductStore.getState().log();
 
@@ -108,7 +108,7 @@ describe("useProductStore", () => {
   it("counts a save kept for later as done", async () => {
     mockedFetch.mockResolvedValue(product);
     await useProductStore.getState().lookup("3033710065967");
-    mockedSend.mockResolvedValueOnce({ status: "queued" });
+    mockedFetch.mockRejectedValueOnce(new Error("network_error"));
 
     await useProductStore.getState().log();
 

@@ -60,8 +60,8 @@ describe("CalorieRing", () => {
   it("keeps the arithmetic to its own page", async () => {
     await render(<CalorieRing now={new Date()} summary={summary} />);
 
-    expect(screen.queryByText(/prévues/)).toBeNull();
-    expect(screen.queryByText(/de base/)).toBeNull();
+    expect(screen.queryByText(/prévues/u)).toBeNull();
+    expect(screen.queryByText(/de base/u)).toBeNull();
     expect(screen.getByLabelText("Plus actif que d'habitude")).toBeTruthy();
   });
 
@@ -121,7 +121,7 @@ describe("CalorieRing", () => {
         }}
       />
     );
-    expect(screen.queryByLabelText(/calories bougées/)).toBeNull();
+    expect(screen.queryByLabelText(/calories bougées/u)).toBeNull();
     expect(screen.queryByText("Bougé")).toBeNull();
   });
 
@@ -220,7 +220,7 @@ describe("CalorieRing", () => {
     ).toBeTruthy();
     expect(
       screen.getByLabelText(
-        /^1 990 calories mangées, 120 calories au-dessus de l'objectif du jour, encore 430 calories avant l'équilibre/
+        /^1 990 calories mangées, 120 calories au-dessus de l'objectif du jour, encore 430 calories avant l'équilibre/u
       )
     ).toBeTruthy();
   });
@@ -248,7 +248,7 @@ describe("CalorieRing", () => {
     ).toBeTruthy();
     expect(
       screen.getByLabelText(
-        /^2 534 calories mangées, 664 calories au-dessus de l'objectif du jour, 114 calories au-dessus de l'équilibre/
+        /^2 534 calories mangées, 664 calories au-dessus de l'objectif du jour, 114 calories au-dessus de l'équilibre/u
       )
     ).toBeTruthy();
     expect(screen.queryByText("D'où vient ce chiffre\u202F?")).toBeNull();
@@ -270,7 +270,7 @@ describe("CalorieRing", () => {
 
     expect(
       screen.getByLabelText(
-        /290 calories bougées sur 410 habituelles\. Encore 120 calories et ton objectif du jour monte$/
+        /290 calories bougées sur 410 habituelles\. Encore 120 calories et ton objectif du jour monte$/u
       )
     ).toBeTruthy();
   });

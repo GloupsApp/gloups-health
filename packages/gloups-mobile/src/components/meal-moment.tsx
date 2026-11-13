@@ -30,7 +30,7 @@ const SHORTCUTS: { id: "now" | "oneHour" | "twoHours"; ago: number }[] = [
 ];
 
 /** An iOS segmented control; `chosen` is -1 when the segments are actions rather than a choice. */
-function Segments({
+const Segments = ({
   items,
   chosen,
   onPick,
@@ -38,7 +38,7 @@ function Segments({
   items: { label: string; accessibilityLabel: string }[];
   chosen: number;
   onPick: (index: number) => void;
-}) {
+}) => {
   const theme = useTheme();
 
   return (
@@ -96,14 +96,14 @@ function Segments({
       })}
     </View>
   );
-}
+};
 
 /**
  * Where the meal sits in the day: which moment, and at what hour. A link under
  * the title, since the moment is read from the food and is usually right;
  * everything that changes it lives in the sheet behind it.
  */
-export function MealMoment({
+export const MealMoment = ({
   meal,
   onMealType,
   onTime,
@@ -111,7 +111,7 @@ export function MealMoment({
   meal: Meal;
   onMealType?: (type: MealType) => void;
   onTime?: (eatenAt: Date) => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const locale = useLocale();
@@ -332,4 +332,4 @@ export function MealMoment({
       </BottomSheet>
     </View>
   );
-}
+};

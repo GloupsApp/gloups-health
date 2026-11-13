@@ -1,27 +1,28 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
-import { PhotoConfirmation } from "./photo-confirmation";
+import { PhotoConfirmation, preparePhoto } from "./photo-confirmation";
+import type { RenderedPhoto } from "./photo-confirmation";
 
-const mockSave = jest.fn();
-const mockResize = jest.fn();
+const save = jest.fn<ReturnType<RenderedPhoto["saveAsync"]>, []>();
 
-jest.mock("expo-image-manipulator", () => ({
-  ImageManipulator: {
-    manipulate: () => ({
-      renderAsync: async () => ({
-        width: 2000,
-        height: 1000,
-        saveAsync: mockSave,
-      }),
-      resize: mockResize,
-    }),
-  },
-  SaveFormat: { JPEG: "jpeg" },
-}));
+// A 2000 by 1000 picture, as the image manipulator would render it.
+const rendered: RenderedPhoto = { height: 1000, saveAsync: save, width: 2000 };
 
-jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ bottom: 10, left: 0, right: 0, top: 20 }),
-}));
+const manipulator = {
+  manipulate: () => ({
+    renderAsync: () => Promise.resolve(rendered),
+    resize: jest.fn(),
+  }),
+};
+
+const prepare = (uri: string) => preparePhoto(manipulator, uri);
+
+const pendingSave = () => {
+  const pending = Promise.withResolvers<{ base64?: string }>();
+  save.mockReturnValue(pending.promise);
+
+  return pending;
+};
 
 const shot = {
   depth: { distanceCm: 35, frameWidthCm: 42 },
@@ -30,7 +31,7 @@ const shot = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockSave.mockResolvedValue({ base64: "compressed-photo" });
+  save.mockResolvedValue({ base64: "compressed-photo" });
 });
 
 it("prepares the photo without analysing and exposes the optional field without focusing it", async () => {
@@ -38,6 +39,7 @@ it("prepares the photo without analysing and exposes the optional field without 
   await render(
     <PhotoConfirmation
       shot={shot}
+      prepare={prepare}
       onAnalyse={onAnalyse}
       onRetake={jest.fn()}
       onClose={jest.fn()}
@@ -45,7 +47,7 @@ it("prepares the photo without analysing and exposes the optional field without 
   );
   await act(async () => {});
 
-  expect(mockSave).toHaveBeenCalledWith({
+  expect(save).toHaveBeenCalledWith({
     base64: true,
     compress: 0.8,
     format: "jpeg",
@@ -64,6 +66,7 @@ it("shows a landscape picture whole rather than cropped", async () => {
   await render(
     <PhotoConfirmation
       shot={shot}
+      prepare={prepare}
       onAnalyse={jest.fn()}
       onRetake={jest.fn()}
       onClose={jest.fn()}
@@ -82,6 +85,7 @@ it("sends the settled note and the measurement only when confirmed", async () =>
   await render(
     <PhotoConfirmation
       shot={shot}
+      prepare={prepare}
       onAnalyse={onAnalyse}
       onRetake={jest.fn()}
       onClose={jest.fn()}
@@ -91,9 +95,7 @@ it("sends the settled note and the measurement only when confirmed", async () =>
     screen.getByLabelText("Détail facultatif"),
     "  sans sauce  "
   );
-  await act(async () =>
-    fireEvent.press(screen.getByLabelText("Analyser la photo"))
-  );
+  await act(() => fireEvent.press(screen.getByLabelText("Analyser la photo")));
   expect(onAnalyse).toHaveBeenCalledWith(
     "compressed-photo",
     "sans sauce",
@@ -102,16 +104,12 @@ it("sends the settled note and the measurement only when confirmed", async () =>
 });
 
 it("waits for compression and sends only once after repeated taps", async () => {
-  let finish!: (value: { base64: string }) => void;
-  mockSave.mockReturnValue(
-    new Promise((resolve) => {
-      finish = resolve;
-    })
-  );
+  const finish = pendingSave();
   const onAnalyse = jest.fn();
   await render(
     <PhotoConfirmation
       shot={shot}
+      prepare={prepare}
       onAnalyse={onAnalyse}
       onRetake={jest.fn()}
       onClose={jest.fn()}
@@ -121,23 +119,22 @@ it("waits for compression and sends only once after repeated taps", async () => 
   await fireEvent.press(screen.getByLabelText("Analyser la photo"));
   await fireEvent.press(screen.getByLabelText("Analyser la photo"));
   expect(onAnalyse).not.toHaveBeenCalled();
-  await act(async () => finish({ base64: "ready" }));
+  await act(async () => {
+    finish.resolve({ base64: "ready" });
+    await finish.promise;
+  });
   expect(onAnalyse).toHaveBeenCalledTimes(1);
   expect(onAnalyse).toHaveBeenCalledWith("ready", undefined, shot.depth);
 });
 
 it("does not send an abandoned photo when compression finishes", async () => {
-  let finish!: (value: { base64: string }) => void;
-  mockSave.mockReturnValue(
-    new Promise((resolve) => {
-      finish = resolve;
-    })
-  );
+  const finish = pendingSave();
   const onAnalyse = jest.fn();
   const onRetake = jest.fn();
   await render(
     <PhotoConfirmation
       shot={shot}
+      prepare={prepare}
       onAnalyse={onAnalyse}
       onRetake={onRetake}
       onClose={jest.fn()}
@@ -146,23 +143,22 @@ it("does not send an abandoned photo when compression finishes", async () => {
   await act(async () => {});
   await fireEvent.press(screen.getByLabelText("Analyser la photo"));
   await fireEvent.press(screen.getByLabelText("Reprendre la photo"));
-  await act(async () => finish({ base64: "discarded" }));
+  await act(async () => {
+    finish.resolve({ base64: "discarded" });
+    await finish.promise;
+  });
   expect(onRetake).toHaveBeenCalledTimes(1);
   expect(onAnalyse).not.toHaveBeenCalled();
 });
 
 it("does not send after leaving the screen", async () => {
-  let finish!: (value: { base64: string }) => void;
-  mockSave.mockReturnValue(
-    new Promise((resolve) => {
-      finish = resolve;
-    })
-  );
+  const finish = pendingSave();
   const onAnalyse = jest.fn();
 
   const view = await render(
     <PhotoConfirmation
       shot={shot}
+      prepare={prepare}
       onAnalyse={onAnalyse}
       onRetake={jest.fn()}
       onClose={jest.fn()}
@@ -172,7 +168,10 @@ it("does not send after leaving the screen", async () => {
   await act(async () => {});
   await fireEvent.press(screen.getByLabelText("Analyser la photo"));
   await view.unmount();
-  await act(async () => finish({ base64: "discarded" }));
+  await act(async () => {
+    finish.resolve({ base64: "discarded" });
+    await finish.promise;
+  });
   expect(onAnalyse).not.toHaveBeenCalled();
 });
 
@@ -180,14 +179,16 @@ it.each([undefined, new Error("compression_failed")])(
   "keeps a failed preparation on screen without sending: %s",
   async (failure) => {
     if (failure) {
-      mockSave.mockRejectedValue(failure);
+      save.mockRejectedValue(failure);
     } else {
-      mockSave.mockResolvedValue({});
+      save.mockResolvedValue({});
     }
+
     const onAnalyse = jest.fn();
     await render(
       <PhotoConfirmation
         shot={shot}
+        prepare={prepare}
         onAnalyse={onAnalyse}
         onRetake={jest.fn()}
         onClose={jest.fn()}

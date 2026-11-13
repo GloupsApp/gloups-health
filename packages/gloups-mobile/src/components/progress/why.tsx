@@ -12,32 +12,87 @@ import { useTheme } from "@/theme/use-theme";
 /** Under this gap between the arithmetic and the scale, they agree. */
 const AGREE_KG_PER_WEEK = 0.15;
 
+/** What the estimates get wrong, said the way a person would. */
+const describeBias = (
+  corrections: { bias: number; spread: number },
+  t: TFunction
+): string => {
+  const amount = Math.round(Math.abs(corrections.bias) * 100);
+
+  if (amount < 5) {
+    return t("home.progress.why.bias.accurate", {
+      spread: Math.round(corrections.spread * 100),
+    });
+  }
+
+  return corrections.bias > 0
+    ? t("home.progress.why.bias.over", { amount })
+    : t("home.progress.why.bias.under", { amount });
+};
+
+/** What the scale says of the arithmetic: nothing yet, that it agrees, or how far apart they are. */
+const scaleLine = (
+  expected: number,
+  observed: number | null,
+  disagrees: boolean,
+  kgPerWeek: (value: number) => string,
+  t: TFunction
+): string => {
+  if (observed === null) {
+    return t("home.progress.why.expected", { expected: kgPerWeek(expected) });
+  }
+
+  return disagrees
+    ? t("home.progress.why.disagrees", {
+        expected: kgPerWeek(expected),
+        observed: kgPerWeek(observed),
+      })
+    : t("home.progress.why.agrees", { expected: kgPerWeek(expected) });
+};
+
+/** How the hunger sentence ends: with what seems to cause it, or a plain full stop. */
+const hungerEnding = (
+  factor: Progress["hunger"]["factor"],
+  t: TFunction
+): string => {
+  if (factor === "snack") {
+    return t("home.progress.why.hungerSnack");
+  }
+
+  return factor === "protein" ? t("home.progress.why.hungerProtein") : ".";
+};
+
 /**
  * Why the weight moves the way it does: the addition the daily objective is built on,
  * then whether the scale agrees with it, then the evenings. Shown only with one of them to tell.
  */
-export const Why = memo(({ progress }: { progress: Progress }) => {
+const WhyView = ({ progress }: { progress: Progress }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const [why, setWhy] = useState(false);
+
   const kgPerWeek = (value: number) =>
     t("home.progress.kgPerWeek", { kg: formatKg(value, true) });
+
   const { balance, hunger, corrections } = progress;
 
   const gap = balance === null ? 0 : balance.spentKcal - balance.eatenKcal;
+
   const drift =
     balance === null || balance.observedKgPerWeek === null
       ? 0
       : balance.observedKgPerWeek - balance.expectedKgPerWeek;
+
   const disagrees = Math.abs(drift) >= AGREE_KG_PER_WEEK;
+
   const figure = (value: string, label: string, tint?: string) => (
     <View
       style={{
-        flex: 1,
         alignItems: "center",
-        borderRadius: 12,
-        paddingVertical: 6,
         backgroundColor: tint ?? "transparent",
+        borderRadius: 12,
+        flex: 1,
+        paddingVertical: 6,
       }}
     >
       <Text
@@ -54,35 +109,37 @@ export const Why = memo(({ progress }: { progress: Progress }) => {
         minimumFontScale={0.8}
         style={{
           ...theme.font.bodyBold,
+          color: theme.color.inkTertiary,
           fontSize: 14,
           lineHeight: 19,
-          color: theme.color.inkTertiary,
         }}
       >
         {label}
       </Text>
     </View>
   );
+
   const sign = (text: string) => (
     <Text
       style={{
         ...theme.font.bodyHeavy,
-        fontSize: 18,
         color: theme.color.inkTertiary,
+        fontSize: 18,
       }}
     >
       {text}
     </Text>
   );
+
   const line = { ...theme.text.body, color: theme.color.inkOnSurface };
 
   return (
     <View
       style={{
+        gap: 12,
+        paddingBottom: theme.space.lg,
         paddingHorizontal: theme.space.lg,
         paddingTop: theme.space.xs,
-        paddingBottom: theme.space.lg,
-        gap: 12,
       }}
     >
       {balance !== null && (
@@ -90,14 +147,14 @@ export const Why = memo(({ progress }: { progress: Progress }) => {
           <Text
             style={{
               ...theme.text.caption,
+              color: theme.color.inkTertiary,
               fontSize: 15,
               lineHeight: 20,
-              color: theme.color.inkTertiary,
             }}
           >
             {t("home.progress.why.perDay")}
           </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 4 }}>
             {figure(
               formatKcal(balance.spentKcal),
               t("home.progress.why.spent")
@@ -117,27 +174,22 @@ export const Why = memo(({ progress }: { progress: Progress }) => {
             )}
           </View>
           <Text style={line}>
-            {balance.observedKgPerWeek === null
-              ? t("home.progress.why.expected", {
-                  expected: kgPerWeek(balance.expectedKgPerWeek),
-                })
-              : disagrees
-                ? t("home.progress.why.disagrees", {
-                    expected: kgPerWeek(balance.expectedKgPerWeek),
-                    observed: kgPerWeek(balance.observedKgPerWeek),
-                  })
-                : t("home.progress.why.agrees", {
-                    expected: kgPerWeek(balance.expectedKgPerWeek),
-                  })}
+            {scaleLine(
+              balance.expectedKgPerWeek,
+              balance.observedKgPerWeek,
+              disagrees,
+              kgPerWeek,
+              t
+            )}
           </Text>
           {disagrees && (
             <Tap
               onPress={() => setWhy((was) => !was)}
               accessibilityState={{ expanded: why }}
               style={{
-                minHeight: 44,
-                justifyContent: "center",
                 alignSelf: "flex-start",
+                justifyContent: "center",
+                minHeight: 44,
               }}
             >
               <Text
@@ -161,13 +213,10 @@ export const Why = memo(({ progress }: { progress: Progress }) => {
 
       {hunger.answered > 0 && (
         <Text style={line}>
-          {`${t("home.progress.why.hunger", { count: hunger.hungry, answered: hunger.answered })}${
-            hunger.factor === "snack"
-              ? t("home.progress.why.hungerSnack")
-              : hunger.factor === "protein"
-                ? t("home.progress.why.hungerProtein")
-                : "."
-          }`}
+          {`${t("home.progress.why.hunger", { answered: hunger.answered, count: hunger.hungry })}${hungerEnding(
+            hunger.factor,
+            t
+          )}`}
         </Text>
       )}
 
@@ -175,9 +224,9 @@ export const Why = memo(({ progress }: { progress: Progress }) => {
         <Text
           style={{
             ...theme.text.body,
+            color: theme.color.inkTertiary,
             fontSize: 15,
             lineHeight: 20,
-            color: theme.color.inkTertiary,
           }}
         >
           {t("home.progress.why.corrections", {
@@ -187,21 +236,6 @@ export const Why = memo(({ progress }: { progress: Progress }) => {
       )}
     </View>
   );
-});
+};
 
-/** What the estimates get wrong, said the way a person would. */
-function describeBias(
-  corrections: { bias: number; spread: number },
-  t: TFunction
-): string {
-  const amount = Math.round(Math.abs(corrections.bias) * 100);
-
-  if (amount < 5) {
-    return t("home.progress.why.bias.accurate", {
-      spread: Math.round(corrections.spread * 100),
-    });
-  }
-  return corrections.bias > 0
-    ? t("home.progress.why.bias.over", { amount })
-    : t("home.progress.why.bias.under", { amount });
-}
+export const Why = memo(WhyView);

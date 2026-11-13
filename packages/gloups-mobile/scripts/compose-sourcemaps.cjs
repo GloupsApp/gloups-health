@@ -46,6 +46,7 @@ const compose = spawnSync(
 if (compose.error) {
   throw compose.error;
 }
+
 if (compose.status !== 0) {
   process.exit(compose.status ?? 1);
 }

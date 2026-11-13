@@ -11,7 +11,7 @@ const {
 /** Nothing happens without a key, so development builds carry no crash reporting. */
 const DSN_PATH = /^\/api\/telemetry\/crashes\/\d+$/u;
 
-function injectCrashPrivacy(source, language) {
+const injectCrashPrivacy = (source, language) => {
   const initialization = readFileSync(
     path.join(__dirname, "crash", `native-crash-privacy.${language}`),
     "utf-8"
@@ -43,9 +43,9 @@ function injectCrashPrivacy(source, language) {
   return language === "swift"
     ? `import Sentry\nimport RNSentry\n${updated}`
     : updated;
-}
+};
 
-function withNativeCrashPrivacy(config) {
+const withNativeCrashPrivacy = (config) => {
   const symbols = withAppBuildGradle(config, (gradle) => {
     const source = gradle.modResults.contents;
 
@@ -53,6 +53,7 @@ function withNativeCrashPrivacy(config) {
       if (!/release\s*\{/u.test(source)) {
         throw new Error("Review the Android release template");
       }
+
       gradle.modResults.contents = source.replace(
         /release\s*\{/u,
         "$&\n            ndk { debugSymbolLevel 'FULL' }"
@@ -66,6 +67,7 @@ function withNativeCrashPrivacy(config) {
     if (application.modResults.language !== "kt") {
       throw new Error("Crash privacy needs the Kotlin template");
     }
+
     application.modResults.contents = injectCrashPrivacy(
       application.modResults.contents,
       "kt"
@@ -78,6 +80,7 @@ function withNativeCrashPrivacy(config) {
     if (delegate.modResults.language !== "swift") {
       throw new Error("Crash privacy needs the Swift template");
     }
+
     delegate.modResults.contents = injectCrashPrivacy(
       delegate.modResults.contents,
       "swift"
@@ -85,9 +88,9 @@ function withNativeCrashPrivacy(config) {
 
     return delegate;
   });
-}
+};
 
-function validate(dsn) {
+const validate = (dsn) => {
   const parsed = new URL(dsn);
   const local = ["127.0.0.1", "localhost"].includes(parsed.hostname);
 
@@ -107,7 +110,7 @@ function validate(dsn) {
   if (!local && !DSN_PATH.test(parsed.pathname)) {
     throw new Error("The crash DSN must use the crash ingest path");
   }
-}
+};
 
 module.exports = function withCrashReporting(config) {
   const dsn = process.env.EXPO_PUBLIC_CRASH_DSN;
@@ -115,6 +118,7 @@ module.exports = function withCrashReporting(config) {
   if (!dsn) {
     return config;
   }
+
   validate(dsn);
 
   return withPlugins(config, [

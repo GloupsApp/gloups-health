@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { useTheme } from "@/theme/use-theme";
 
 /** An iOS segmented control: a sunk track, the picked segment raised on it. */
-export function Segmented<Key extends string | number | null>({
+export const Segmented = <Key extends string | number | null>({
   options,
   value,
   onChange,
@@ -11,7 +11,7 @@ export function Segmented<Key extends string | number | null>({
   options: { key: Key; label: string; accessibilityLabel: string }[];
   value: Key;
   onChange: (key: Key) => void;
-}) {
+}) => {
   const theme = useTheme();
 
   return (
@@ -71,4 +71,4 @@ export function Segmented<Key extends string | number | null>({
       })}
     </View>
   );
-}
+};

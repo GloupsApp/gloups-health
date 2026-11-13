@@ -14,13 +14,13 @@ const SHORTCUTS = ["bigger", "smaller", "noSauce", "twoServings"] as const;
  * screen's flow rather than in a modal so the keyboard pushes it up like any
  * other field.
  */
-export function CorrectionSheet({
+export const CorrectionSheet = ({
   onSubmit,
   onCancel,
 }: {
   onSubmit: (text: string) => void;
   onCancel?: () => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const [text, setText] = useState("");
@@ -123,13 +123,13 @@ export function CorrectionSheet({
         placeholderTextColor={theme.color.inkSecondary}
         accessibilityLabel={t("logging.correctionSheet.inputLabel")}
         style={{
-          minHeight: 88,
           backgroundColor: theme.color.surface,
-          borderRadius: theme.radius.tile,
           borderCurve: "continuous",
+          borderRadius: theme.radius.tile,
+          minHeight: 88,
+          paddingBottom: 12,
           paddingHorizontal: 14,
           paddingTop: 12,
-          paddingBottom: 12,
           ...theme.text.body,
           color: theme.color.ink,
           textAlignVertical: "top",
@@ -152,4 +152,4 @@ export function CorrectionSheet({
       </Text>
     </View>
   );
-}
+};

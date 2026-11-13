@@ -19,7 +19,7 @@ const LINE = MACROS.filter((macro) => macro.key !== "fiber");
  * The photo is a thumbnail that opens full screen, so the figure people came
  * for is on screen without scrolling.
  */
-export function MealHeadline({
+export const MealHeadline = ({
   meal,
   thumbnail = true,
   onMealType,
@@ -30,7 +30,7 @@ export function MealHeadline({
   thumbnail?: boolean;
   onMealType?: (type: MealType) => void;
   onTime?: (eatenAt: Date) => void;
-}) {
+}) => {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -193,4 +193,4 @@ export function MealHeadline({
       </View>
     </View>
   );
-}
+};

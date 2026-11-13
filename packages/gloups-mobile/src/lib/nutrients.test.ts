@@ -1,24 +1,23 @@
 import type { AdditiveRisk } from "@gloups/contracts";
 
-import type { Product } from "@/store/product";
-
 import { productRows } from "./nutrients";
 
-const withAdditives = (...risks: [string, AdditiveRisk][]) =>
-  ({
-    additiveFacts: risks.map(([code, risk]) => ({
-      code,
-      name: code,
-      risk,
-      adi: null,
-      sourceUrl: null,
-    })),
-    novaGroup: null,
-    nutrients: [],
-    organic: false,
-  }) as unknown as Product;
+type Rated = Parameters<typeof productRows>[0];
 
-const additives = (product: Product) =>
+const withAdditives = (...risks: [string, AdditiveRisk][]): Rated => ({
+  additiveFacts: risks.map(([code, risk]) => ({
+    adi: null,
+    code,
+    name: code,
+    risk,
+    sourceUrl: null,
+  })),
+  novaGroup: null,
+  nutrients: [],
+  organic: false,
+});
+
+const additives = (product: Rated) =>
   productRows(product).find((row) => row.key === "additives");
 
 describe("the additive row", () => {

@@ -16,39 +16,16 @@ const WEIGHTS_BACKFILLED_KEY = "gloups.health.weightsBackfilled";
 /** Reading HealthKit costs battery, so a foreground return does not re-read. */
 const QUIET_PERIOD_MS = 5 * 60 * 1000;
 
-export async function lastSyncedAt(): Promise<Date | null> {
+export const lastSyncedAt = async (): Promise<Date | null> => {
   const stored = await AsyncStorage.getItem(LAST_SYNC_KEY);
 
   return stored === null ? null : new Date(stored);
-}
+};
 
-/** The read in progress: launch, the foreground return and the observer often fire together. */
-let syncInFlight: Promise<SyncOutcome | null> | null = null;
-
-/**
- * Reads Apple Santé and pushes it up, without ever surfacing a failure: this
- * runs behind the day screen, and a watch that says nothing must not produce
- * an error the person did not ask for. A caller arriving mid-read joins it.
- */
-export async function syncHealth(
-  options: { force?: boolean } = {}
-): Promise<SyncOutcome | null> {
-  if (syncInFlight !== null) {
-    return syncInFlight;
-  }
-  syncInFlight = runSync(options.force === true);
-
-  try {
-    return await syncInFlight;
-  } finally {
-    syncInFlight = null;
-  }
-}
-
-async function runSync(force: boolean): Promise<SyncOutcome | null> {
+const runSync = async (force: boolean): Promise<SyncOutcome | null> => {
   // Never connected means never asked: the sheet only rises from a tap.
   if (!(await healthConnected())) {
-    return { status: "denied", daysWritten: 0, weightsWritten: 0 };
+    return { daysWritten: 0, status: "denied", weightsWritten: 0 };
   }
 
   if (!(await hasHealthConsent())) {
@@ -98,4 +75,28 @@ async function runSync(force: boolean): Promise<SyncOutcome | null> {
   }
 
   return outcome;
-}
+};
+
+/** The read in progress: launch, the foreground return and the observer often fire together. */
+let syncInFlight: Promise<SyncOutcome | null> | null = null;
+
+/**
+ * Reads Apple Santé and pushes it up, without ever surfacing a failure: this
+ * runs behind the day screen, and a watch that says nothing must not produce
+ * an error the person did not ask for. A caller arriving mid-read joins it.
+ */
+export const syncHealth = async (
+  options: { force?: boolean } = {}
+): Promise<SyncOutcome | null> => {
+  if (syncInFlight !== null) {
+    return syncInFlight;
+  }
+
+  syncInFlight = runSync(options.force === true);
+
+  try {
+    return await syncInFlight;
+  } finally {
+    syncInFlight = null;
+  }
+};

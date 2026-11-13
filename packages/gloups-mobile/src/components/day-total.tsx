@@ -4,13 +4,13 @@ import { formatKcal } from "@/lib/format";
 import { useTheme } from "@/theme/use-theme";
 
 /** A day's total means nothing alone: what it was measured against comes with it. */
-export function DayTotal({
+export const DayTotal = ({
   total,
   objective,
 }: {
   total: number;
   objective: number | undefined;
-}) {
+}) => {
   const theme = useTheme();
 
   if (objective === undefined) {
@@ -49,4 +49,4 @@ export function DayTotal({
       </Text>
     </View>
   );
-}
+};

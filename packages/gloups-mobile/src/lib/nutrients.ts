@@ -45,28 +45,75 @@ const LEVEL_WORD = {
   moderate: "details.nutrients.level.moderate",
 } as const;
 
+/** Fibre and protein are good to have, so their levels read as a source or rich in. */
+const levelKey = (finding: NutrientFinding) => {
+  if (finding.key === "fiber" || finding.key === "protein") {
+    return finding.level === "high"
+      ? "details.nutrients.level.rich"
+      : "details.nutrients.level.source";
+  }
+
+  return LEVEL_WORD[finding.level];
+};
+
+const novaTone = (group: number): Row["tone"] => {
+  if (group >= 4 || group === 3) {
+    return "watch";
+  }
+
+  return "good";
+};
+
+/** Flagged as soon as one additive is, unchecked while any is unread. */
+type AdditiveState = "flagged" | "unchecked" | "clear";
+
+const additiveState = (flagged: number, unread: number): AdditiveState => {
+  if (flagged > 0) {
+    return "flagged";
+  }
+
+  if (unread > 0) {
+    return "unchecked";
+  }
+
+  return "clear";
+};
+
+const ADDITIVE_LEVEL = {
+  clear: "details.nutrients.additives.levelClear",
+  flagged: "details.nutrients.additives.levelWatch",
+  unchecked: "details.nutrients.additives.levelUnchecked",
+} as const;
+
+const ADDITIVE_TONE = {
+  clear: "good",
+  flagged: "bad",
+  unchecked: "watch",
+} as const satisfies Record<AdditiveState, Row["tone"]>;
+
 /** NOVA groups 1 to 4, in plain words; anything else reads as processed. */
-function novaLabel(group: number): string {
+const novaLabel = (group: number): string => {
   if (group === 1 || group === 2 || group === 3 || group === 4) {
     return t(`details.nutrients.nova.group${group}`);
   }
+
   return t("details.nutrients.nova.group3");
-}
+};
 
 /** A decimal the way the language writes it, never grouped: "2,5" or "2.5". */
-function formatValue(finding: NutrientFinding): string {
+const formatValue = (finding: NutrientFinding): string => {
   const unit = finding.key === "energy" ? "kcal" : "g";
   const rounded = Math.round(finding.value * 10) / 10;
 
   return t("details.nutrients.value", { unit, value: formatDecimal(rounded) });
-}
+};
 
 /**
  * What the EFSA says of the additives. An additive whose verdict could not be
  * read is never counted as clear: until every one is read, the row only says
  * what is known and that the rest is unchecked.
  */
-function additiveRow(facts: Product["additiveFacts"]): Row {
+const additiveRow = (facts: Product["additiveFacts"]): Row => {
   const flagged = facts.filter(
     (one) => one.risk === "high" || one.risk === "moderate"
   );
@@ -96,42 +143,37 @@ function additiveRow(facts: Product["additiveFacts"]): Row {
     detail = `${noneFlagged}, ${unchecked}`;
   }
 
+  const state = additiveState(flagged.length, unread.length);
+
   return {
     detail,
     icon: "M7 7h10v10H7zM10 4v3M14 4v3M10 17v3M14 17v3",
     key: "additives",
-    level: t(
-      flagged.length > 0
-        ? "details.nutrients.additives.levelWatch"
-        : unread.length > 0
-          ? "details.nutrients.additives.levelUnchecked"
-          : "details.nutrients.additives.levelClear"
-    ),
+    level: t(ADDITIVE_LEVEL[state]),
     nutrient: null,
     title:
       facts.length === 1
         ? t("details.nutrients.additives.titleOne")
         : t("details.nutrients.additives.titleMany", { count: facts.length }),
-    tone: flagged.length > 0 ? "bad" : unread.length > 0 ? "watch" : "good",
+    tone: ADDITIVE_TONE[state],
   };
-}
+};
 
 /**
  * Every reason to like or avoid this product, in one list: the nutrients the
  * label declares, how far it is from the kitchen, its additives and its label.
  */
-export function productRows(product: Product): Row[] {
+export const productRows = (
+  product: Pick<
+    Product,
+    "additiveFacts" | "novaGroup" | "nutrients" | "organic"
+  >
+): Row[] => {
   const rows: Row[] = product.nutrients.map((finding) => ({
     detail: formatValue(finding),
     icon: NUTRIENT_ICON[finding.key],
     key: finding.key,
-    level: t(
-      finding.key === "fiber" || finding.key === "protein"
-        ? finding.level === "high"
-          ? "details.nutrients.level.rich"
-          : "details.nutrients.level.source"
-        : LEVEL_WORD[finding.level]
-    ),
+    level: t(levelKey(finding)),
     nutrient: finding.key,
     title: t(`details.nutrients.label.${finding.key}`),
     tone: finding.tone,
@@ -140,20 +182,15 @@ export function productRows(product: Product): Row[] {
   if (product.novaGroup !== null) {
     rows.push({
       detail: t("details.nutrients.nova.detail", {
-        label: novaLabel(product.novaGroup),
         group: product.novaGroup,
+        label: novaLabel(product.novaGroup),
       }),
       icon: "M4 7h16M4 12h16M4 17h16",
       key: "nova",
       level: `NOVA ${product.novaGroup}`,
       nutrient: null,
       title: t("details.nutrients.nova.title"),
-      tone:
-        product.novaGroup >= 4
-          ? "watch"
-          : product.novaGroup === 3
-            ? "watch"
-            : "good",
+      tone: novaTone(product.novaGroup),
     });
   }
 
@@ -174,4 +211,4 @@ export function productRows(product: Product): Row[] {
   }
 
   return rows;
-}
+};
