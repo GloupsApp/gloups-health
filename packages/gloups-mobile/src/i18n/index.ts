@@ -1,62 +1,51 @@
-import i18next from 'i18next';
-import { initReactI18next } from 'react-i18next';
-import { create } from 'zustand';
-import { shareLanguage } from '@/lib/widget';
-import { en } from './locales/en';
-import { fr } from './locales/fr';
+import { Storage } from "expo-sqlite/kv-store";
+import { createInstance } from "i18next";
+import { initReactI18next } from "react-i18next";
+import { create } from "zustand";
+
+import { shareLanguage } from "@/lib/widget";
+
 import {
   DEFAULT_LANGUAGE,
   LANGUAGES,
   formattingLocale,
   isLanguageChoice,
   resolveLanguage,
-  type Language,
-  type LanguageChoice,
-} from './language';
+} from "./language";
+import type { Language, LanguageChoice } from "./language";
+import { en } from "./locales/en";
+import { fr } from "./locales/fr";
 
-export { LANGUAGES, type Language, type LanguageChoice } from './language';
+export { LANGUAGES, type Language, type LanguageChoice } from "./language";
 
-const CHOICE_KEY = 'gloups.language';
-
-interface ChoiceStorage {
-  getItemSync(key: string): string | null;
-  setItemSync(key: string, value: string): void;
-}
+const CHOICE_KEY = "gloups.language";
 
 /**
  * Read synchronously, so the first screen is already in the right language.
- * Resolved lazily: the SQLite store only exists in a device build.
+ * The SQLite store only answers in a device build; elsewhere it throws.
  */
-function choiceStorage(): ChoiceStorage | null {
+const storedChoice = (): LanguageChoice => {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return (require('expo-sqlite/kv-store') as { Storage: ChoiceStorage }).Storage;
-  } catch {
-    return null;
-  }
-}
+    const stored = Storage.getItemSync(CHOICE_KEY);
 
-function storedChoice(): LanguageChoice {
-  try {
-    const stored = choiceStorage()?.getItemSync(CHOICE_KEY);
-    return isLanguageChoice(stored) ? stored : 'system';
+    return isLanguageChoice(stored) ? stored : "system";
   } catch {
-    return 'system';
+    return "system";
   }
-}
+};
 
 const initialChoice = storedChoice();
 
-export const i18n = i18next.createInstance();
+export const i18n = createInstance();
 
 void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, fr: { translation: fr } },
-  lng: resolveLanguage(initialChoice),
   fallbackLng: DEFAULT_LANGUAGE,
-  supportedLngs: [...LANGUAGES],
-  interpolation: { escapeValue: false },
-  returnNull: false,
   initAsync: false,
+  interpolation: { escapeValue: false },
+  lng: resolveLanguage(initialChoice),
+  resources: { en: { translation: en }, fr: { translation: fr } },
+  returnNull: false,
+  supportedLngs: [...LANGUAGES],
 });
 
 shareLanguage(resolveLanguage(initialChoice));
@@ -78,10 +67,11 @@ export const useLanguageStore = create<LanguageState>((set) => ({
   locale: formattingLocale(resolveLanguage(initialChoice)),
   setChoice: (choice) => {
     try {
-      choiceStorage()?.setItemSync(CHOICE_KEY, choice);
+      Storage.setItemSync(CHOICE_KEY, choice);
     } catch {
       // Not remembered: the choice still holds until the app closes.
     }
+
     const language = resolveLanguage(choice);
     void i18n.changeLanguage(language);
     shareLanguage(language);
@@ -90,11 +80,8 @@ export const useLanguageStore = create<LanguageState>((set) => ({
 }));
 
 /** The language the app speaks right now. */
-export function currentLanguage(): Language {
-  return useLanguageStore.getState().language;
-}
+export const currentLanguage = (): Language =>
+  useLanguageStore.getState().language;
 
 /** The tag Intl formats dates and numbers with right now. */
-export function currentLocale(): string {
-  return useLanguageStore.getState().locale;
-}
+export const currentLocale = (): string => useLanguageStore.getState().locale;

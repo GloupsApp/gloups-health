@@ -1,6 +1,6 @@
-import { requireNativeView } from 'expo';
-import type { ComponentType, RefObject } from 'react';
-import type { ViewProps } from 'react-native';
+import { requireNativeView } from "expo";
+import type { ComponentType, RefObject } from "react";
+import type { ViewProps } from "react-native";
 
 /**
  * What a shot comes back with. The depth is what the LiDAR measured at the
@@ -13,7 +13,7 @@ export interface DepthShot {
 }
 
 export interface DepthCameraRef {
-  takePicture(): Promise<DepthShot>;
+  takePicture: () => Promise<DepthShot>;
 }
 
 export interface DepthCameraProps extends ViewProps {
@@ -23,4 +23,5 @@ export interface DepthCameraProps extends ViewProps {
   onDistance?: (event: { nativeEvent: { distanceCm: number } }) => void;
 }
 
-export const DepthCameraView: ComponentType<DepthCameraProps> = requireNativeView('DepthCamera');
+export const DepthCameraView: ComponentType<DepthCameraProps> =
+  requireNativeView("DepthCamera");

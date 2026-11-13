@@ -1,34 +1,60 @@
-jest.mock('expo-file-system/legacy', () => ({
-  documentDirectory: '/tmp/',
-  deleteAsync: jest.fn(async () => undefined),
-  makeDirectoryAsync: jest.fn(async () => undefined),
-  moveAsync: jest.fn(async () => undefined),
-  createDownloadResumable: jest.fn(() => ({ downloadAsync: jest.fn(async () => ({ status: 200 })) })),
-}));
-jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
-/** What the phone stored, read and written as AsyncStorage would. */
-const mockStorage = new Map<string, string>();
-jest.mock('@react-native-async-storage/async-storage', () => ({
-  getMany: jest.fn(async (keys: string[]) =>
-    Object.fromEntries(keys.map((key) => [key, mockStorage.get(key) ?? null])),
-  ),
-  setMany: jest.fn(async (entries: Record<string, string>) => {
-    for (const [key, value] of Object.entries(entries)) mockStorage.set(key, value);
-  }),
-  removeMany: jest.fn(async (keys: string[]) => {
-    for (const key of keys) mockStorage.delete(key);
-  }),
-}));
-jest.mock('@/api/client', () => ({
-  apiFetch: jest.fn(),
-  authHeaders: jest.fn(async () => ({})),
-  streamPath: (path: string) => `http://api${path}`,
-}));
+import { createOfflineCatalog } from "./offline-catalog";
+import type {
+  BindValue,
+  CatalogDatabase,
+  CatalogFiles,
+  CatalogStorage,
+  Delta,
+  DownloadResult,
+  OfflineManifest,
+} from "./offline-catalog";
 
-import * as FileSystem from 'expo-file-system/legacy';
-import * as SQLite from 'expo-sqlite';
-import { apiFetch } from '@/api/client';
-import {
+/** What the phone stored, read and written as AsyncStorage would. */
+const stored = new Map<string, string>();
+
+const storage: CatalogStorage = {
+  getMany: (keys) =>
+    Promise.resolve(
+      Object.fromEntries(keys.map((key) => [key, stored.get(key) ?? null]))
+    ),
+  removeMany: (keys) => {
+    for (const key of keys) {
+      stored.delete(key);
+    }
+
+    return Promise.resolve();
+  },
+  setMany: (entries) => {
+    for (const [key, value] of Object.entries(entries)) {
+      stored.set(key, value);
+    }
+
+    return Promise.resolve();
+  },
+};
+
+type Download = ReturnType<CatalogFiles["createDownloadResumable"]>;
+
+const files = {
+  createDownloadResumable: jest.fn<
+    Download,
+    Parameters<CatalogFiles["createDownloadResumable"]>
+  >(() => ({ downloadAsync: () => Promise.resolve({ status: 200 }) })),
+  deleteAsync: jest.fn<Promise<void>, Parameters<CatalogFiles["deleteAsync"]>>(
+    () => Promise.resolve()
+  ),
+  documentDirectory: "/tmp/",
+  makeDirectoryAsync: jest.fn(() => Promise.resolve()),
+  moveAsync: jest.fn<Promise<void>, Parameters<CatalogFiles["moveAsync"]>>(() =>
+    Promise.resolve()
+  ),
+} satisfies CatalogFiles;
+
+const openDatabaseAsync = jest.fn<Promise<CatalogDatabase>, [string]>();
+const fetchManifestAt = jest.fn<Promise<OfflineManifest>, [string]>();
+const fetchDelta = jest.fn<Promise<Delta>, [string]>();
+
+const {
   applyDelta,
   downloadCatalog,
   fetchManifest,
@@ -37,125 +63,236 @@ import {
   removeCatalog,
   searchOffline,
   suggestedCountry,
-} from './offline';
+} = createOfflineCatalog({
+  authHeaders: () => Promise.resolve({}),
+  fetchDelta,
+  fetchManifest: fetchManifestAt,
+  files,
+  openDatabaseAsync,
+  // The test phone is set in France.
+  phoneRegion: () => "FR",
+  storage,
+  streamPath: (path) => `http://api${path}`,
+});
 
-const mockedOpen = SQLite.openDatabaseAsync as jest.Mock;
-const mockedFetch = apiFetch as jest.Mock;
-const mockedDelete = FileSystem.deleteAsync as jest.Mock;
-const mockedMove = FileSystem.moveAsync as jest.Mock;
-const mockedDownload = FileSystem.createDownloadResumable as jest.Mock;
+/** The verdict columns of the additives table. */
+interface VerdictRow {
+  adi: string | null;
+  code: string;
+  name: string;
+  risk: string;
+  source_url: string | null;
+}
+
+type FakeRows = typeof ham | VerdictRow[] | { found: number } | null;
+
+/**
+ * The rows a fake database answers with. SAFETY: each fake answers only the
+ * query its test sends, with rows holding the columns that query selects.
+ */
+const rowsAs = <T>(rows: FakeRows): T => rows as T;
+
+const noWrites = (): Promise<void> =>
+  Promise.reject(new Error("This test writes nothing"));
 
 /** A phone that downloaded the French catalogue before there was a choice of country. */
-function holdingFrenchFromBefore() {
-  mockStorage.clear();
-  mockStorage.set('gloups.catalog.version', '2026-09-10T18:07:22.651Z');
-  mockStorage.set('gloups.catalog.products', '869803');
-}
+const holdingFrenchFromBefore = () => {
+  stored.clear();
+  stored.set("gloups.catalog.version", "2026-09-10T18:07:22.651Z");
+  stored.set("gloups.catalog.products", "869803");
+};
 
 beforeEach(() => holdingFrenchFromBefore());
 
 const american = {
-  version: '2026-11-06T04:00:00.000Z',
-  products: 812000,
   bytes: 40 * 1024 * 1024,
-  country: 'us',
+  country: "us",
   delta: null,
+  products: 812_000,
+  version: "2026-11-06T04:00:00.000Z",
 };
 
-function emptyDatabase() {
-  return {
-    getFirstAsync: jest.fn(async () => null),
-    getAllAsync: jest.fn(async () => []),
-    closeAsync: jest.fn(async () => undefined),
+const emptyDatabase = (): CatalogDatabase => ({
+  closeAsync: () => Promise.resolve(),
+  getAllAsync: () => Promise.resolve([]),
+  getFirstAsync: () => Promise.resolve(null),
+  withExclusiveTransactionAsync: noWrites,
+});
+
+/** A file with or without the search index, which records each search sent. */
+const searchDatabase = (indexed: boolean) => {
+  const getAllAsync = jest.fn<Promise<never[]>, [string, ...BindValue[]]>(() =>
+    Promise.resolve([])
+  );
+
+  const database: CatalogDatabase = {
+    closeAsync: () => Promise.resolve(),
+    getAllAsync,
+    getFirstAsync: <T>() =>
+      Promise.resolve(rowsAs<T | null>(indexed ? { found: 1 } : null)),
+    withExclusiveTransactionAsync: noWrites,
   };
-}
 
-describe('the country of the catalogue', () => {
-  it('suggests the United States to a phone set there, and France to every other', () => {
-    // The test phone is set in France.
-    expect(suggestedCountry()).toBe('fr');
-    expect(suggestedCountry('US')).toBe('us');
-    expect(suggestedCountry('FR')).toBe('fr');
-    expect(suggestedCountry('CA')).toBe('fr');
-    expect(suggestedCountry(null)).toBe('fr');
+  return { database, getAllAsync };
+};
+
+const ham = {
+  additives: "e250,e301,e999",
+  allergens: null,
+  barcode: "3017620422003",
+  brand: null,
+  carb: 1,
+  fat: 3,
+  fiber: null,
+  grade: "d",
+  image: null,
+  kcal: 110,
+  name: "Jambon cuit",
+  nova: 4,
+  organic: 0,
+  package: null,
+  protein: 20,
+  salt: 1.8,
+  satfat: 1,
+  serving: null,
+  sugars: 1,
+};
+
+/** A file holding the ham, whose additive verdicts are read with `verdicts`. */
+const hamDatabase = (verdicts: () => Promise<VerdictRow[]>) => {
+  const getAllAsync = jest.fn(verdicts);
+
+  const database: CatalogDatabase = {
+    closeAsync: () => Promise.resolve(),
+    getAllAsync: async <T>() => rowsAs<T[]>(await getAllAsync()),
+    getFirstAsync: <T>() => Promise.resolve(rowsAs<T | null>(ham)),
+    withExclusiveTransactionAsync: noWrites,
+  };
+
+  return { database, getAllAsync };
+};
+
+describe("the country of the catalogue", () => {
+  it("suggests the United States to a phone set there, and France to every other", () => {
+    expect(suggestedCountry()).toBe("fr");
+    expect(suggestedCountry("US")).toBe("us");
+    expect(suggestedCountry("FR")).toBe("fr");
+    expect(suggestedCountry("CA")).toBe("fr");
+    expect(suggestedCountry(null)).toBe("fr");
   });
 
-  it('keeps a catalogue downloaded before the choice as French, in the file it always had', async () => {
+  it("keeps a catalogue downloaded before the choice as French, in the file it always had", async () => {
     await removeCatalog();
     holdingFrenchFromBefore();
-    mockedOpen.mockReset().mockResolvedValue(emptyDatabase());
+    openDatabaseAsync.mockReset().mockResolvedValue(emptyDatabase());
 
-    expect(await offlineState()).toEqual({ version: '2026-09-10T18:07:22.651Z', products: 869803, country: 'fr' });
-    await lookupOffline('3017620422003');
-    expect(mockedOpen).toHaveBeenCalledWith('catalog-fr.db');
-    expect(mockedDownload).not.toHaveBeenCalled();
+    expect(await offlineState()).toEqual({
+      country: "fr",
+      products: 869_803,
+      version: "2026-09-10T18:07:22.651Z",
+    });
+    await lookupOffline("3017620422003");
+    expect(openDatabaseAsync).toHaveBeenCalledWith("catalog-fr.db");
+    expect(files.createDownloadResumable).not.toHaveBeenCalled();
   });
 
-  it('holds no country once the catalogue is removed', async () => {
+  it("holds no country once the catalogue is removed", async () => {
     await removeCatalog();
 
-    expect(await offlineState()).toEqual({ version: null, products: 0, country: null });
+    expect(await offlineState()).toEqual({
+      country: null,
+      products: 0,
+      version: null,
+    });
   });
 
-  it('asks the server for the country wanted, and ignores one that answers another', async () => {
-    mockedFetch.mockReset().mockResolvedValueOnce(american).mockResolvedValueOnce({ ...american, country: 'fr' });
+  it("asks the server for the country wanted, and ignores one that answers another", async () => {
+    fetchManifestAt
+      .mockReset()
+      .mockResolvedValueOnce(american)
+      .mockResolvedValueOnce({ ...american, country: "fr" });
 
-    await expect(fetchManifest('us')).resolves.toEqual(american);
+    await expect(fetchManifest("us")).resolves.toEqual(american);
     // A server from before the choice answers France whatever is asked.
-    await expect(fetchManifest('us')).resolves.toBeNull();
-    expect(mockedFetch).toHaveBeenCalledWith('/catalog/offline/manifest?country=us');
+    await expect(fetchManifest("us")).resolves.toBeNull();
+    expect(fetchManifestAt).toHaveBeenCalledWith(
+      "/catalog/offline/manifest?country=us"
+    );
   });
 
-  it('replaces the French catalogue with the American one only once it is whole', async () => {
+  it("replaces the French catalogue with the American one only once it is whole", async () => {
     await removeCatalog();
     holdingFrenchFromBefore();
-    mockedDelete.mockClear();
-    mockedMove.mockClear();
-    mockedDownload.mockClear();
+    files.deleteAsync.mockClear();
+    files.moveAsync.mockClear();
+    files.createDownloadResumable.mockClear();
 
-    await expect(downloadCatalog(american, () => undefined)).resolves.toBe(true);
+    await expect(downloadCatalog(american, () => {})).resolves.toBe(true);
 
-    expect(mockedDownload.mock.calls[0]?.[0]).toBe('http://api/catalog/offline/catalog.sqlite?country=us');
-    expect(mockedMove).toHaveBeenCalledWith({ from: '/tmp/SQLite/catalog.part', to: '/tmp/SQLite/catalog-us.db' });
-    expect(mockedDelete).toHaveBeenLastCalledWith('/tmp/SQLite/catalog-fr.db', { idempotent: true });
-    expect(await offlineState()).toEqual({ version: american.version, products: 812000, country: 'us' });
-
-    mockedOpen.mockReset().mockResolvedValue(emptyDatabase());
-    await lookupOffline('0041196910759');
-    expect(mockedOpen).toHaveBeenCalledWith('catalog-us.db');
-  });
-
-  it('keeps the French catalogue when the American one does not arrive', async () => {
-    await removeCatalog();
-    holdingFrenchFromBefore();
-    mockedDownload.mockReturnValueOnce({ downloadAsync: jest.fn(async () => undefined) });
-
-    await expect(downloadCatalog(american, () => undefined)).resolves.toBe(false);
-
-    expect((await offlineState()).country).toBe('fr');
-  });
-
-  it('applies no delta built for another country', async () => {
-    mockedFetch.mockReset();
-
-    await expect(
-      applyDelta({ ...american, delta: { from: '2026-09-10T18:07:22.651Z', bytes: 120 } }),
-    ).resolves.toBe(false);
-    expect(mockedFetch).not.toHaveBeenCalled();
-  });
-
-  it('asks for the delta of the country held', async () => {
-    mockedFetch.mockReset().mockRejectedValue(new Error('offline'));
-
-    await applyDelta({
-      version: '2026-09-13T13:15:46.049Z',
-      products: 869803,
-      bytes: 42483996,
-      country: 'fr',
-      delta: { from: '2026-09-10T18:07:22.651Z', bytes: 120 },
+    expect(files.createDownloadResumable.mock.calls[0]?.[0]).toBe(
+      "http://api/catalog/offline/catalog.sqlite?country=us"
+    );
+    expect(files.moveAsync).toHaveBeenCalledWith({
+      from: "/tmp/SQLite/catalog.part",
+      to: "/tmp/SQLite/catalog-us.db",
+    });
+    expect(files.deleteAsync).toHaveBeenLastCalledWith(
+      "/tmp/SQLite/catalog-fr.db",
+      { idempotent: true }
+    );
+    expect(await offlineState()).toEqual({
+      country: "us",
+      products: 812_000,
+      version: american.version,
     });
 
-    expect(mockedFetch).toHaveBeenCalledWith('/catalog/offline/delta.json?country=fr');
+    openDatabaseAsync.mockReset().mockResolvedValue(emptyDatabase());
+    await lookupOffline("0041196910759");
+    expect(openDatabaseAsync).toHaveBeenCalledWith("catalog-us.db");
+  });
+
+  it("keeps the French catalogue when the American one does not arrive", async () => {
+    await removeCatalog();
+    holdingFrenchFromBefore();
+    files.createDownloadResumable.mockReturnValueOnce({
+      // A paused or cancelled download resolves with nothing.
+      downloadAsync: () =>
+        Promise.resolve<DownloadResult | undefined>(undefined),
+    });
+
+    await expect(downloadCatalog(american, () => {})).resolves.toBe(false);
+
+    const state = await offlineState();
+
+    expect(state.country).toBe("fr");
+  });
+
+  it("applies no delta built for another country", async () => {
+    fetchDelta.mockReset();
+
+    await expect(
+      applyDelta({
+        ...american,
+        delta: { bytes: 120, from: "2026-09-10T18:07:22.651Z" },
+      })
+    ).resolves.toBe(false);
+    expect(fetchDelta).not.toHaveBeenCalled();
+  });
+
+  it("asks for the delta of the country held", async () => {
+    fetchDelta.mockReset().mockRejectedValue(new Error("offline"));
+
+    await applyDelta({
+      bytes: 42_483_996,
+      country: "fr",
+      delta: { bytes: 120, from: "2026-09-10T18:07:22.651Z" },
+      products: 869_803,
+      version: "2026-09-13T13:15:46.049Z",
+    });
+
+    expect(fetchDelta).toHaveBeenCalledWith(
+      "/catalog/offline/delta.json?country=fr"
+    );
   });
 });
 
@@ -163,122 +300,115 @@ describe('the country of the catalogue', () => {
  * The server leaves the key out when there is nothing to send, and reading
  * through it threw: the update screen then sat at nought for ever.
  */
-describe('applyDelta without a delta', () => {
-  it('answers no when the manifest carries none', async () => {
+describe("applyDelta without a delta", () => {
+  it("answers no when the manifest carries none", async () => {
     await expect(
-      applyDelta({ version: '2026-09-13T13:15:46.049Z', products: 869803, bytes: 42483996, country: 'fr' }),
+      applyDelta({
+        bytes: 42_483_996,
+        country: "fr",
+        products: 869_803,
+        version: "2026-09-13T13:15:46.049Z",
+      })
     ).resolves.toBe(false);
   });
 
-  it('answers no when the delta starts from another build', async () => {
+  it("answers no when the delta starts from another build", async () => {
     await expect(
       applyDelta({
-        version: '2026-09-13T13:15:46.049Z',
-        products: 869803,
-        bytes: 42483996,
-        country: 'fr',
-        delta: { from: '2026-08-01T00:00:00.000Z', bytes: 120 },
-      }),
+        bytes: 42_483_996,
+        country: "fr",
+        delta: { bytes: 120, from: "2026-08-01T00:00:00.000Z" },
+        products: 869_803,
+        version: "2026-09-13T13:15:46.049Z",
+      })
     ).resolves.toBe(false);
   });
 });
 
-describe('searchOffline', () => {
-  function database(indexed: boolean) {
-    return {
-      getFirstAsync: jest.fn(async () => (indexed ? { found: 1 } : null)),
-      getAllAsync: jest.fn(async () => []),
-      closeAsync: jest.fn(async () => undefined),
-    };
-  }
+describe("searchOffline", () => {
+  it("opens the file once for searches racing to it, and matches every word whatever its accents", async () => {
+    const { database, getAllAsync } = searchDatabase(true);
+    openDatabaseAsync.mockReset().mockResolvedValue(database);
 
-  it('opens the file once for searches racing to it, and matches every word whatever its accents', async () => {
-    const db = database(true);
-    mockedOpen.mockReset().mockResolvedValue(db);
+    await Promise.all([
+      searchOffline("pâte à tartiner"),
+      searchOffline("pâte à tartiner"),
+    ]);
 
-    await Promise.all([searchOffline('pâte à tartiner'), searchOffline('pâte à tartiner')]);
+    expect(openDatabaseAsync).toHaveBeenCalledTimes(1);
 
-    expect(mockedOpen).toHaveBeenCalledTimes(1);
-    const [sql, match] = db.getAllAsync.mock.calls[0] as unknown as [string, string];
-    expect(sql).toContain('products_fts match ?');
+    const [sql, match] = getAllAsync.mock.calls[0] ?? [];
+
+    expect(sql).toContain("products_fts match ?");
     expect(match).toBe('"pâte"* "tartiner"*');
   });
 });
 
-describe('lookupOffline', () => {
-  const row = {
-    barcode: '3017620422003',
-    name: 'Jambon cuit',
-    brand: null,
-    kcal: 110,
-    protein: 20,
-    carb: 1,
-    fat: 3,
-    fiber: null,
-    sugars: 1,
-    satfat: 1,
-    salt: 1.8,
-    grade: 'd',
-    nova: 4,
-    additives: 'e250,e301,e999',
-    allergens: null,
-    organic: 0,
-    serving: null,
-    package: null,
-    image: null,
-  };
+const freshLookup = async (database: CatalogDatabase) => {
+  // Removing the file closes the database, so each test opens its own.
+  await removeCatalog();
+  holdingFrenchFromBefore();
+  openDatabaseAsync.mockReset().mockResolvedValue(database);
 
-  function database(verdicts: () => Promise<unknown[]>) {
-    return {
-      getFirstAsync: jest.fn(async () => row),
-      getAllAsync: jest.fn(verdicts),
-      closeAsync: jest.fn(async () => undefined),
-    };
-  }
+  return lookupOffline(ham.barcode);
+};
 
-  async function freshLookup(db: ReturnType<typeof database>) {
-    // Removing the file closes the database, so each test opens its own.
-    await removeCatalog();
-    holdingFrenchFromBefore();
-    mockedOpen.mockReset().mockResolvedValue(db);
-    return lookupOffline(row.barcode);
-  }
+describe("lookupOffline", () => {
+  it("shows the EFSA verdicts the file carries, and scores with them", async () => {
+    const { database } = hamDatabase(() =>
+      Promise.resolve([
+        {
+          adi: null,
+          code: "e250",
+          name: "Sodium nitrite",
+          risk: "high",
+          source_url: "https://efsa.example/e250",
+        },
+        {
+          adi: null,
+          code: "e301",
+          name: "Sodium ascorbate",
+          risk: "none",
+          source_url: null,
+        },
+      ])
+    );
 
-  it('shows the EFSA verdicts the file carries, and scores with them', async () => {
-    const db = database(async () => [
-      { code: 'e250', name: 'Sodium nitrite', risk: 'high', adi: null, source_url: 'https://efsa.example/e250' },
-      { code: 'e301', name: 'Sodium ascorbate', risk: 'none', adi: null, source_url: null },
-    ]);
+    const product = await freshLookup(database);
 
-    const product = await freshLookup(db);
-
-    expect(product?.additiveFacts.map(({ code, risk }) => [code, risk])).toEqual([
-      ['e250', 'high'],
-      ['e301', 'none'],
+    expect(
+      product?.additiveFacts.map(({ code, risk }) => [code, risk])
+    ).toEqual([
+      ["e250", "high"],
+      ["e301", "none"],
       // Missing from the taxonomy: no verdict, never "safe".
-      ['e999', 'unknown'],
+      ["e999", "unknown"],
     ]);
-    expect(product?.additiveFacts[0]?.sourceUrl).toBe('https://efsa.example/e250');
+    expect(product?.additiveFacts[0]?.sourceUrl).toBe(
+      "https://efsa.example/e250"
+    );
     // A high-risk additive takes every additive point away.
     expect(product?.score?.additives).toBe(0);
   });
 
-  it('marks every additive unread in a file built before the verdicts travelled', async () => {
-    const db = database(async () => {
-      throw new Error('no such table: additives');
-    });
+  it("marks every additive unread in a file built before the verdicts travelled", async () => {
+    const { database } = hamDatabase(() =>
+      Promise.reject(new Error("no such table: additives"))
+    );
 
-    const product = await freshLookup(db);
+    const product = await freshLookup(database);
 
-    expect(product?.additiveFacts.every(({ risk }) => risk === 'unread')).toBe(true);
+    expect(product?.additiveFacts.every(({ risk }) => risk === "unread")).toBe(
+      true
+    );
     expect(product?.score?.additives).toBeGreaterThan(0);
   });
 
-  it('reads the verdicts once per open file', async () => {
-    const db = database(async () => []);
-    await freshLookup(db);
-    await lookupOffline(row.barcode);
+  it("reads the verdicts once per open file", async () => {
+    const { database, getAllAsync } = hamDatabase(() => Promise.resolve([]));
+    await freshLookup(database);
+    await lookupOffline(ham.barcode);
 
-    expect(db.getAllAsync).toHaveBeenCalledTimes(1);
+    expect(getAllAsync).toHaveBeenCalledTimes(1);
   });
 });

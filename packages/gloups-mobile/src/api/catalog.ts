@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { apiFetch } from "./client";
 
 export interface Alternative {
   barcode: string;
@@ -11,10 +11,14 @@ export interface Alternative {
 }
 
 /** Never throws: a fiche without suggestions is still a fiche. */
-export async function fetchAlternatives(barcode: string): Promise<Alternative[]> {
+export const fetchAlternatives = async (
+  barcode: string
+): Promise<Alternative[]> => {
   try {
-    return await apiFetch<Alternative[]>(`/catalog/barcode/${barcode}/alternatives`);
+    return await apiFetch<Alternative[]>(
+      `/catalog/barcode/${barcode}/alternatives`
+    );
   } catch {
     return [];
   }
-}
+};

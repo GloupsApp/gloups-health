@@ -3,7 +3,10 @@
   "build": {
     "production": {
       "autoIncrement": true,
-      "buildArtifactPaths": ["observability-artifacts/**", "ios/build/*.dSYM.zip"],
+      "buildArtifactPaths": [
+        "observability-artifacts/**",
+        "ios/build/*.dSYM.zip"
+      ],
       "bun": "1.4.4",
       "node": "26.12.1",
       "credentialsSource": "remote",

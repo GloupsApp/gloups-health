@@ -1,11 +1,12 @@
-import { create } from 'zustand';
 import {
   shoppingItemSchema,
   shoppingListSchema,
-  type ShoppingItem,
   parse,
-} from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
+} from "@gloups/contracts";
+import type { ShoppingItem } from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch } from "@/api/client";
 
 interface ShoppingState {
   items: ShoppingItem[];
@@ -19,27 +20,17 @@ interface ShoppingState {
 }
 
 export const useShoppingStore = create<ShoppingState>((set, get) => ({
-  items: [],
-
-  load: async () => {
-    try {
-      const body = await apiFetch('/shopping');
-      const { items } = parse(shoppingListSchema, body);
-      // The same list keeps the same array, so nothing drawn from it redraws.
-      if (JSON.stringify(items) !== JSON.stringify(get().items)) set({ items });
-    } catch {
-      // The list on screen stays as it was.
-    }
-  },
-
   add: async (name, quantity) => {
     try {
-      const body = await apiFetch('/shopping', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
+      const body = await apiFetch("/shopping", {
         body: JSON.stringify({ name, quantity }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
       });
-      set((state) => ({ items: [...state.items, parse(shoppingItemSchema, body)] }));
+
+      set((state) => ({
+        items: [...state.items, parse(shoppingItemSchema, body)],
+      }));
     } catch {
       // Nothing added, nothing to undo.
     }
@@ -47,7 +38,10 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
 
   addFromPlanned: async (plannedMealId) => {
     try {
-      const body = await apiFetch(`/shopping/planned/${plannedMealId}`, { method: 'POST' });
+      const body = await apiFetch(`/shopping/planned/${plannedMealId}`, {
+        method: "POST",
+      });
+
       set({ items: parse(shoppingListSchema, body).items });
     } catch {
       // The list stays as it was.
@@ -57,32 +51,57 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   check: async (id, checked) => {
     // Ticking in a shop has to answer under the thumb, network or not.
     set((state) => ({
-      items: state.items.map((item) => (item.id === id ? { ...item, checked } : item)),
+      items: state.items.map((item) =>
+        item.id === id ? { ...item, checked } : item
+      ),
     }));
+
     try {
       await apiFetch(`/shopping/${id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ checked }),
+        headers: { "content-type": "application/json" },
+        method: "PATCH",
       });
     } catch {
       await get().load();
     }
   },
 
-  remove: async (id) => {
-    set((state) => ({ items: state.items.filter((item) => item.id !== id) }));
+  clear: async (onlyChecked) => {
+    set((state) => ({
+      items: onlyChecked ? state.items.filter((item) => !item.checked) : [],
+    }));
+
     try {
-      await apiFetch(`/shopping/${id}`, { method: 'DELETE' });
+      await apiFetch(onlyChecked ? "/shopping?only=checked" : "/shopping", {
+        method: "DELETE",
+      });
     } catch {
       await get().load();
     }
   },
 
-  clear: async (onlyChecked) => {
-    set((state) => ({ items: onlyChecked ? state.items.filter((item) => !item.checked) : [] }));
+  items: [],
+
+  load: async () => {
     try {
-      await apiFetch(onlyChecked ? '/shopping?only=checked' : '/shopping', { method: 'DELETE' });
+      const body = await apiFetch("/shopping");
+      const { items } = parse(shoppingListSchema, body);
+
+      // The same list keeps the same array, so nothing drawn from it redraws.
+      if (JSON.stringify(items) !== JSON.stringify(get().items)) {
+        set({ items });
+      }
+    } catch {
+      // The list on screen stays as it was.
+    }
+  },
+
+  remove: async (id) => {
+    set((state) => ({ items: state.items.filter((item) => item.id !== id) }));
+
+    try {
+      await apiFetch(`/shopping/${id}`, { method: "DELETE" });
     } catch {
       await get().load();
     }

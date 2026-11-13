@@ -1,54 +1,82 @@
-import { enqueue, flush, forget, makeEntry, type PendingEntry, type QueueStore, type Sender } from './pending';
+import { enqueue, flush, forget, makeEntry } from "./pending";
+import type { PendingEntry, QueueStore, Sender } from "./pending";
 
-function memoryStore(initial: PendingEntry[] = []): QueueStore & { entries: PendingEntry[]; released: string[] } {
-  const state = { entries: [...initial], released: [] as string[] };
+const memoryStore = (
+  initial: PendingEntry[] = []
+): QueueStore & { entries: PendingEntry[]; released: string[] } => {
+  const released: string[] = [];
+  const state = { entries: [...initial], released };
+
   return {
     get entries() {
       return state.entries;
     },
+    read: () => Promise.resolve(state.entries),
+    release: (entry) => {
+      state.released.push(entry.id);
+
+      return Promise.resolve();
+    },
     get released() {
       return state.released;
     },
-    read: async () => state.entries,
-    write: async (entries) => {
+    write: (entries) => {
       state.entries = entries;
-    },
-    release: async (entry) => {
-      state.released.push(entry.id);
+
+      return Promise.resolve();
     },
   };
-}
+};
 
 const textEntry = (payload: string, attempts = 0): PendingEntry => ({
-  ...makeEntry('text', payload),
+  ...makeEntry("text", payload),
   attempts,
 });
 
-function sender(overrides: Partial<Sender> = {}): Sender {
-  return {
-    sendText: async () => undefined,
-    sendPhoto: async () => undefined,
-    sendPost: async () => undefined,
-    ...overrides,
-  };
-}
+/** What the fake server answers: a meal named after the entry, or nothing. */
+type Answer = { meal: string } | null;
 
-const failing = (message: string) => async () => {
-  throw new Error(message);
+const nothing = (): Promise<Answer> => Promise.resolve(null);
+
+const sender = (overrides: Partial<Sender<Answer>> = {}): Sender<Answer> => ({
+  sendPhoto: nothing,
+  sendPost: nothing,
+  sendText: nothing,
+  ...overrides,
+});
+
+const failing = (message: string) => (): Promise<Answer> =>
+  Promise.reject(new Error(message));
+
+/** Replays the same store several times over, one replay after the other. */
+const flushRounds = async (
+  store: QueueStore,
+  message: string,
+  rounds: number
+): Promise<void> => {
+  if (rounds === 0) {
+    return;
+  }
+
+  await flush(store, sender({ sendText: failing(message) }));
+  await flushRounds(store, message, rounds - 1);
 };
 
-describe('enqueue', () => {
-  it('keeps entries in the order they were made', async () => {
+describe("enqueue", () => {
+  it("keeps entries in the order they were made", async () => {
     const store = memoryStore();
-    await enqueue(store, textEntry('une pomme'));
-    await enqueue(store, textEntry('un café'));
+    await enqueue(store, textEntry("une pomme"));
+    await enqueue(store, textEntry("un café"));
 
-    expect(store.entries.map((entry) => entry.payload)).toEqual(['une pomme', 'un café']);
+    expect(store.entries.map((entry) => entry.payload)).toEqual([
+      "une pomme",
+      "un café",
+    ]);
   });
 
-  it('keeps one entry per name', async () => {
+  it("keeps one entry per name", async () => {
     const store = memoryStore();
-    const entry = textEntry('une pomme');
+    const entry = textEntry("une pomme");
     await enqueue(store, entry);
     await enqueue(store, { ...entry });
 
@@ -56,38 +84,54 @@ describe('enqueue', () => {
   });
 });
 
-describe('flush', () => {
-  it('sends everything and empties the queue when the network is back', async () => {
-    const store = memoryStore([textEntry('une pomme'), textEntry('un café')]);
+describe("flush", () => {
+  it("sends everything and empties the queue when the network is back", async () => {
+    const store = memoryStore([textEntry("une pomme"), textEntry("un café")]);
     const seen: string[] = [];
 
     const result = await flush(
       store,
       sender({
-        sendText: async (entry) => {
+        sendText: (entry) => {
           seen.push(entry.payload);
-          return { meal: entry.payload };
+
+          return Promise.resolve({ meal: entry.payload });
         },
-      }),
+      })
     );
 
-    expect(result).toEqual({ sent: 2, kept: 0, dropped: [], answers: [{ meal: 'une pomme' }, { meal: 'un café' }] });
-    expect(seen).toEqual(['une pomme', 'un café']);
+    expect(result).toEqual({
+      answers: [{ meal: "une pomme" }, { meal: "un café" }],
+      dropped: [],
+      kept: 0,
+      sent: 2,
+    });
+    expect(seen).toEqual(["une pomme", "un café"]);
     expect(store.entries).toHaveLength(0);
   });
 
-  it('stops at a network that answers nothing, without counting it against the entry', async () => {
-    const store = memoryStore([textEntry('une pomme'), textEntry('un café'), textEntry('un thé')]);
+  it("stops at a network that answers nothing, without counting it against the entry", async () => {
+    const store = memoryStore([
+      textEntry("une pomme"),
+      textEntry("un café"),
+      textEntry("un thé"),
+    ]);
+
     let calls = 0;
 
     const result = await flush(
       store,
       sender({
-        sendText: async () => {
+        sendText: () => {
           calls += 1;
-          if (calls === 2) throw new Error('network_error');
+
+          if (calls === 2) {
+            return Promise.reject(new Error("network_error"));
+          }
+
+          return nothing();
         },
-      }),
+      })
     );
 
     expect(calls).toBe(2);
@@ -96,133 +140,188 @@ describe('flush', () => {
     expect(store.entries[0].attempts).toBe(0);
   });
 
-  it('stops at a spent quota and keeps the entry for another day', async () => {
-    const store = memoryStore([makeEntry('photo', 'file:///a.jpg'), makeEntry('text', 'une pomme')]);
-    const sendText = jest.fn(async () => undefined);
+  it("stops at a spent quota and keeps the entry for another day", async () => {
+    const store = memoryStore([
+      makeEntry("photo", "file:///a.jpg"),
+      makeEntry("text", "une pomme"),
+    ]);
 
-    const result = await flush(store, sender({ sendPhoto: failing('api_error_403'), sendText }));
+    const sendText = jest.fn(nothing);
+
+    const result = await flush(
+      store,
+      sender({ sendPhoto: failing("api_error_403"), sendText })
+    );
 
     expect(result.dropped).toEqual([]);
     expect(result.kept).toBe(2);
     expect(sendText).not.toHaveBeenCalled();
   });
 
-  it('moves past an entry the server failed on, and counts it', async () => {
-    const store = memoryStore([textEntry('un plat maudit'), textEntry('un café')]);
+  it("moves past an entry the server failed on, and counts it", async () => {
+    const store = memoryStore([
+      textEntry("un plat maudit"),
+      textEntry("un café"),
+    ]);
+
     const seen: string[] = [];
 
     const result = await flush(
       store,
       sender({
-        sendText: async (entry) => {
-          if (entry.payload === 'un plat maudit') throw new Error('api_error_500');
+        sendText: (entry) => {
+          if (entry.payload === "un plat maudit") {
+            return Promise.reject(new Error("api_error_500"));
+          }
+
           seen.push(entry.payload);
+
+          return nothing();
         },
-      }),
+      })
     );
 
-    expect(seen).toEqual(['un café']);
+    expect(seen).toEqual(["un café"]);
     expect(result.kept).toBe(1);
     expect(store.entries[0].attempts).toBe(1);
   });
 
-  it('gives up on an entry the server keeps failing on', async () => {
-    const store = memoryStore([textEntry('un plat maudit', 4)]);
+  it("gives up on an entry the server keeps failing on", async () => {
+    const store = memoryStore([textEntry("un plat maudit", 4)]);
 
-    const result = await flush(store, sender({ sendText: failing('api_error_500') }));
+    const result = await flush(
+      store,
+      sender({ sendText: failing("api_error_500") })
+    );
 
-    expect(result.dropped).toEqual([expect.objectContaining({ reason: 'refused' })]);
+    expect(result.dropped).toEqual([
+      expect.objectContaining({ reason: "refused" }),
+    ]);
     expect(store.entries).toHaveLength(0);
   });
 
-  it.each(['api_error_502', 'api_error_503', 'api_error_504'])(
-    'keeps an entry through any number of %s, without counting them',
+  it.each(["api_error_502", "api_error_503", "api_error_504"])(
+    "keeps an entry through any number of %s, without counting them",
     async (message) => {
-      const store = memoryStore([textEntry('un yaourt', 4)]);
+      const store = memoryStore([textEntry("un yaourt", 4)]);
 
-      for (let round = 0; round < 8; round += 1) {
-        await flush(store, sender({ sendText: failing(message) }));
-      }
+      await flushRounds(store, message, 8);
 
-      expect(store.entries).toEqual([expect.objectContaining({ payload: 'un yaourt', attempts: 4 })]);
-    },
+      expect(store.entries).toEqual([
+        expect.objectContaining({ attempts: 4, payload: "un yaourt" }),
+      ]);
+    }
   );
 
-  it('goes on past an entry that waits, so the rest still lands', async () => {
-    const store = memoryStore([textEntry('un yaourt scanné'), textEntry('un café')]);
+  it("goes on past an entry that waits, so the rest still lands", async () => {
+    const store = memoryStore([
+      textEntry("un yaourt scanné"),
+      textEntry("un café"),
+    ]);
+
     const seen: string[] = [];
 
     const result = await flush(
       store,
       sender({
-        sendText: async (entry) => {
-          if (entry.payload === 'un yaourt scanné') throw new Error('api_error_503');
+        sendText: (entry) => {
+          if (entry.payload === "un yaourt scanné") {
+            return Promise.reject(new Error("api_error_503"));
+          }
+
           seen.push(entry.payload);
+
+          return nothing();
         },
-      }),
+      })
     );
 
-    expect(seen).toEqual(['un café']);
+    expect(seen).toEqual(["un café"]);
     expect(result.kept).toBe(1);
   });
 
-  it('gives up on an entry a week old, without sending it', async () => {
-    const old = makeEntry('text', 'une pomme', new Date('2026-09-01T12:00:00.000Z'));
-    const store = memoryStore([old]);
-    const sendText = jest.fn(async () => undefined);
+  it("gives up on an entry a week old, without sending it", async () => {
+    const old = makeEntry(
+      "text",
+      "une pomme",
+      new Date("2026-09-01T12:00:00.000Z")
+    );
 
-    const result = await flush(store, sender({ sendText }), new Date('2026-09-09T12:00:00.000Z'));
+    const store = memoryStore([old]);
+    const sendText = jest.fn(nothing);
+
+    const result = await flush(
+      store,
+      sender({ sendText }),
+      new Date("2026-09-09T12:00:00.000Z")
+    );
 
     expect(sendText).not.toHaveBeenCalled();
-    expect(result.dropped).toEqual([expect.objectContaining({ id: old.id, reason: 'expired' })]);
+    expect(result.dropped).toEqual([
+      expect.objectContaining({ id: old.id, reason: "expired" }),
+    ]);
     expect(store.released).toEqual([old.id]);
   });
 
-  it('routes each kind to its sender', async () => {
+  it("routes each kind to its sender", async () => {
     const store = memoryStore([
-      makeEntry('photo', 'file:///a.jpg'),
-      makeEntry('post', '{"barcode":"3017620422003"}', new Date(), { path: '/catalog/log' }),
+      makeEntry("photo", "file:///a.jpg"),
+      makeEntry("post", '{"barcode":"3017620422003"}', new Date(), {
+        path: "/catalog/log",
+      }),
     ]);
+
     const seen: string[] = [];
 
     await flush(
       store,
       sender({
-        sendPhoto: async (entry) => {
+        sendPhoto: (entry) => {
           seen.push(entry.payload);
+
+          return nothing();
         },
-        sendPost: async (entry) => {
-          seen.push(entry.path ?? '');
+        sendPost: (entry) => {
+          seen.push(entry.path ?? "");
+
+          return nothing();
         },
-      }),
+      })
     );
 
-    expect(seen).toEqual(['file:///a.jpg', '/catalog/log']);
+    expect(seen).toEqual(["file:///a.jpg", "/catalog/log"]);
   });
 
-  it('does nothing on an empty queue', async () => {
-    expect(await flush(memoryStore(), sender())).toEqual({ sent: 0, kept: 0, dropped: [], answers: [] });
+  it("does nothing on an empty queue", async () => {
+    expect(await flush(memoryStore(), sender())).toEqual({
+      answers: [],
+      dropped: [],
+      kept: 0,
+      sent: 0,
+    });
   });
 
-  it('keeps an entry queued while the replay was running', async () => {
-    const store = memoryStore([textEntry('une pomme')]);
-    const late = textEntry('un café');
+  it("keeps an entry queued while the replay was running", async () => {
+    const store = memoryStore([textEntry("une pomme")]);
+    const late = textEntry("un café");
 
     await flush(
       store,
       sender({
         sendText: async () => {
           await enqueue(store, late);
+
+          return null;
         },
-      }),
+      })
     );
 
     expect(store.entries.map((entry) => entry.id)).toEqual([late.id]);
   });
 
-  it('does not bring back an entry forgotten while the replay was running', async () => {
-    const kept = textEntry('une pomme');
-    const forgotten = textEntry('un café');
+  it("does not bring back an entry forgotten while the replay was running", async () => {
+    const kept = textEntry("une pomme");
+    const forgotten = textEntry("un café");
     const store = memoryStore([kept, forgotten]);
 
     await flush(
@@ -230,9 +329,14 @@ describe('flush', () => {
       sender({
         sendText: async (entry) => {
           await forget(store, forgotten.id);
-          if (entry.id === kept.id) throw new Error('network_error');
+
+          if (entry.id === kept.id) {
+            throw new Error("network_error");
+          }
+
+          return null;
         },
-      }),
+      })
     );
 
     expect(store.entries.map((entry) => entry.id)).toEqual([kept.id]);
@@ -240,24 +344,36 @@ describe('flush', () => {
   });
 });
 
-describe('an entry the server refuses', () => {
-  it('drops it on the first refusal and frees what it kept', async () => {
-    const photo = makeEntry('photo', 'file:///trop-gros.jpg');
-    const store = memoryStore([photo, makeEntry('text', 'une pomme')]);
+describe("an entry the server refuses", () => {
+  it("drops it on the first refusal and frees what it kept", async () => {
+    const photo = makeEntry("photo", "file:///trop-gros.jpg");
+    const store = memoryStore([photo, makeEntry("text", "une pomme")]);
 
-    const result = await flush(store, sender({ sendPhoto: failing('api_error_413') }));
+    const result = await flush(
+      store,
+      sender({ sendPhoto: failing("api_error_413") })
+    );
 
-    expect(result.dropped).toEqual([expect.objectContaining({ id: photo.id, kind: 'photo', reason: 'refused' })]);
+    expect(result.dropped).toEqual([
+      expect.objectContaining({
+        id: photo.id,
+        kind: "photo",
+        reason: "refused",
+      }),
+    ]);
     // The rest of the queue is not held hostage by it.
     expect(result.sent).toBe(1);
     expect(store.entries).toHaveLength(0);
     expect(store.released).toContain(photo.id);
   });
 
-  it('keeps waiting when the server was only busy', async () => {
-    const store = memoryStore([makeEntry('text', 'une pomme')]);
+  it("keeps waiting when the server was only busy", async () => {
+    const store = memoryStore([makeEntry("text", "une pomme")]);
 
-    const result = await flush(store, sender({ sendText: failing('api_error_429') }));
+    const result = await flush(
+      store,
+      sender({ sendText: failing("api_error_429") })
+    );
 
     expect(result.dropped).toEqual([]);
     expect(result.kept).toBe(1);

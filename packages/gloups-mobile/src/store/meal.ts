@@ -1,17 +1,13 @@
-import { create } from 'zustand';
-import { useDayStore } from './day';
-import { useHistoryStore } from './history';
-import {
-  mealSchema,
-  type FavoriteLine,
-  type Meal,
-  type MealType,
-  type ScaleSize,
-  parse,
-} from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
-import { getHealthBridge } from '@/health/bridge';
-import { forgetMealInHealth, mirrorMealToHealth } from '@/health/sync';
+import { mealSchema, parse } from "@gloups/contracts";
+import type {
+  FavoriteLine,
+  Meal,
+  MealType,
+  ScaleSize,
+} from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch } from "@/api/client";
 import {
   addMealItems,
   removeMealItem,
@@ -23,9 +19,14 @@ import {
   splitMeal,
   confirmMealItem,
   swapMealItem,
-} from '@/api/meals';
+} from "@/api/meals";
+import { getHealthBridge } from "@/health/bridge";
+import { forgetMealInHealth, mirrorMealToHealth } from "@/health/sync";
 
-type Status = 'idle' | 'loading' | 'ready' | 'saving' | 'gone' | 'error';
+import { useDayStore } from "./day";
+import { useHistoryStore } from "./history";
+
+type Status = "idle" | "loading" | "ready" | "saving" | "gone" | "error";
 
 interface MealStore {
   status: Status;
@@ -36,8 +37,14 @@ interface MealStore {
   swapItem: (itemId: string, name: string) => Promise<void>;
   /** Vouches for a line the model could not name, so its calories count. */
   confirmItem: (itemId: string) => Promise<void>;
-  resizeItem: (itemId: string, quantity: number, unit?: string) => Promise<void>;
-  addItems: (input: { text: string } | { items: FavoriteLine[] }) => Promise<boolean>;
+  resizeItem: (
+    itemId: string,
+    quantity: number,
+    unit?: string
+  ) => Promise<void>;
+  addItems: (
+    input: { text: string } | { items: FavoriteLine[] }
+  ) => Promise<boolean>;
   removeItem: (itemId: string) => Promise<void>;
   /** Moves one food out into a meal of its own. */
   detachItem: (itemId: string) => Promise<void>;
@@ -56,128 +63,40 @@ interface MealStore {
  * Health and the journal hear about every edit: a portion or an hour put right
  * here would otherwise stay wrong in Santé and in the days listed below today.
  */
-function mirrored(meal: Meal): Meal {
+const mirrored = (meal: Meal): Meal => {
   mirrorMealToHealth(meal);
   useHistoryStore.getState().put(meal);
+
   return meal;
-}
+};
 
 export const useMealStore = create<MealStore>((set, get) => ({
-  status: 'idle',
-  meal: null,
-
-  load: async (id) => {
-    set({ status: 'loading', meal: null });
-    try {
-      set({ status: 'ready', meal: parse(mealSchema, await apiFetch<unknown>(`/meals/${id}`)) });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '';
-      set({ status: message === 'api_error_404' ? 'gone' : 'error' });
-    }
-  },
-
-  setMealType: async (mealType) => {
-    const current = get().meal;
-    if (!current || current.mealType === mealType) return;
-
-    // Shown straight away: moving a meal between slots is a plain database
-    // write and never fails on its own.
-    set({ meal: { ...current, mealType } });
-    try {
-      set({ meal: mirrored(await setMealMoment(current.id, mealType)) });
-    } catch {
-      set({ meal: current, status: 'error' });
-    }
-  },
-
-  resizeItem: async (itemId, quantity, unit) => {
-    const current = get().meal;
-    if (!current || quantity <= 0) return;
-
-    try {
-      set({ meal: mirrored(await resizeMealItem(current.id, itemId, quantity, unit)) });
-    } catch {
-      set({ status: 'error' });
-    }
-  },
-
   addItems: async (input) => {
     const current = get().meal;
-    if (!current) return false;
 
-    set({ status: 'saving' });
+    if (!current) {
+      return false;
+    }
+
+    set({ status: "saving" });
+
     try {
       const { meal } = await addMealItems(current.id, input);
-      set({ status: 'ready', meal: mirrored(meal) });
+      set({ meal: mirrored(meal), status: "ready" });
+
       return true;
     } catch {
-      set({ status: 'error', meal: current });
+      set({ meal: current, status: "error" });
+
       return false;
     }
   },
-
-  removeItem: async (itemId) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: mirrored(await removeMealItem(current.id, itemId)) });
-    } catch {
-      set({ status: 'error' });
-    }
-  },
-
-  swapItem: async (itemId, name) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: mirrored(await swapMealItem(current.id, itemId, name)) });
-    } catch {
-      set({ status: 'error' });
-    }
-  },
-
-  confirmItem: async (itemId) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: mirrored(await confirmMealItem(current.id, itemId)) });
-    } catch {
-      set({ status: 'error' });
-    }
-  },
-
-  detachItem: async (itemId) => {
-    const current = get().meal;
-    if (!current || current.items.length < 2) return;
-
-    try {
-      const { left, taken } = await splitMeal(current.id, [itemId]);
-      mirrored(taken);
-      set({ meal: mirrored(left) });
-    } catch {
-      set({ status: 'error' });
-    }
-  },
-
-  detachStep: async (itemIds) => {
-    const current = get().meal;
-    if (!current || itemIds.length === 0 || itemIds.length >= current.items.length) return;
-
-    try {
-      const { left, taken } = await splitMeal(current.id, itemIds);
-      mirrored(taken);
-      set({ meal: mirrored(left) });
-    } catch {
-      set({ status: 'error' });
-    }
-  },
-
   answerCooking: async (fat) => {
     const current = get().meal;
-    if (!current) return;
+
+    if (!current) {
+      return;
+    }
 
     try {
       set({ meal: mirrored(await confirmCooking(current.id, fat)) });
@@ -185,50 +104,91 @@ export const useMealStore = create<MealStore>((set, get) => ({
       // The question stays asked.
     }
   },
-
-  rescale: async (size) => {
+  confirmItem: async (itemId) => {
     const current = get().meal;
-    if (!current) return;
+
+    if (!current) {
+      return;
+    }
 
     try {
-      set({ meal: mirrored(await rescaleMeal(current.id, size)) });
+      set({ meal: mirrored(await confirmMealItem(current.id, itemId)) });
     } catch {
-      // The meal keeps the portions it had.
+      set({ status: "error" });
     }
   },
-
-  setTime: async (eatenAt) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: mirrored(await setMealTime(current.id, eatenAt)) });
-      // The journal groups by day: a meal moved to another one has to change group.
-      if (new Date(current.eatenAt).toDateString() !== eatenAt.toDateString()) {
-        void useHistoryStore.getState().load();
-      }
-    } catch {
-      set({ status: 'error' });
-    }
-  },
-
   correct: async (text) => {
     const current = get().meal;
-    if (!current) return;
 
-    set({ status: 'saving' });
+    if (!current) {
+      return;
+    }
+
+    set({ status: "saving" });
+
     try {
-      const payload = await apiFetch<{ meal: unknown }>(`/meals/${current.id}/correct`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text }),
-      });
-      set({ status: 'ready', meal: mirrored(parse(mealSchema, payload.meal)) });
+      const payload = await apiFetch<{ meal: unknown }>(
+        `/meals/${current.id}/correct`,
+        {
+          body: JSON.stringify({ text }),
+          headers: { "content-type": "application/json" },
+          method: "POST",
+        }
+      );
+
+      set({ meal: mirrored(parse(mealSchema, payload.meal)), status: "ready" });
     } catch {
-      set({ status: 'error', meal: current });
+      set({ meal: current, status: "error" });
     }
   },
+  detachItem: async (itemId) => {
+    const current = get().meal;
 
+    if (!current || current.items.length < 2) {
+      return;
+    }
+
+    try {
+      const { left, taken } = await splitMeal(current.id, [itemId]);
+      mirrored(taken);
+      set({ meal: mirrored(left) });
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  detachStep: async (itemIds) => {
+    const current = get().meal;
+
+    if (
+      !current ||
+      itemIds.length === 0 ||
+      itemIds.length >= current.items.length
+    ) {
+      return;
+    }
+
+    try {
+      const { left, taken } = await splitMeal(current.id, itemIds);
+      mirrored(taken);
+      set({ meal: mirrored(left) });
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  load: async (id) => {
+    set({ meal: null, status: "loading" });
+
+    try {
+      set({
+        meal: parse(mealSchema, await apiFetch<unknown>(`/meals/${id}`)),
+        status: "ready",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      set({ status: message === "api_error_404" ? "gone" : "error" });
+    }
+  },
+  meal: null,
   /**
    * Takes the id rather than reading state: the screen closes first, which
    * clears the store, and the deletion still has to know what to delete.
@@ -240,18 +200,119 @@ export const useMealStore = create<MealStore>((set, get) => ({
     useDayStore.setState((state) =>
       state.summary === null
         ? {}
-        : { summary: { ...state.summary, meals: state.summary.meals.filter((meal) => meal.id !== id) } },
+        : {
+            summary: {
+              ...state.summary,
+              meals: state.summary.meals.filter((meal) => meal.id !== id),
+            },
+          }
     );
-    useHistoryStore.setState((state) => ({ meals: state.meals.filter((meal) => meal.id !== id) }));
+    useHistoryStore.setState((state) => ({
+      meals: state.meals.filter((meal) => meal.id !== id),
+    }));
+
     try {
-      await apiFetch<unknown>(`/meals/${id}`, { method: 'DELETE' });
+      await apiFetch<unknown>(`/meals/${id}`, { method: "DELETE" });
       void forgetMealInHealth(getHealthBridge(), id);
+
       return true;
     } catch {
       void useHistoryStore.getState().load();
+
       return false;
     }
   },
+  removeItem: async (itemId) => {
+    const current = get().meal;
 
-  reset: () => set({ status: 'idle', meal: null }),
+    if (!current) {
+      return;
+    }
+
+    try {
+      set({ meal: mirrored(await removeMealItem(current.id, itemId)) });
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  rescale: async (size) => {
+    const current = get().meal;
+
+    if (!current) {
+      return;
+    }
+
+    try {
+      set({ meal: mirrored(await rescaleMeal(current.id, size)) });
+    } catch {
+      // The meal keeps the portions it had.
+    }
+  },
+  reset: () => set({ meal: null, status: "idle" }),
+  resizeItem: async (itemId, quantity, unit) => {
+    const current = get().meal;
+
+    if (!current || quantity <= 0) {
+      return;
+    }
+
+    try {
+      set({
+        meal: mirrored(
+          await resizeMealItem(current.id, itemId, quantity, unit)
+        ),
+      });
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  setMealType: async (mealType) => {
+    const current = get().meal;
+
+    if (!current || current.mealType === mealType) {
+      return;
+    }
+
+    // Shown straight away: moving a meal between slots is a plain database
+    // write and never fails on its own.
+    set({ meal: { ...current, mealType } });
+
+    try {
+      set({ meal: mirrored(await setMealMoment(current.id, mealType)) });
+    } catch {
+      set({ meal: current, status: "error" });
+    }
+  },
+  setTime: async (eatenAt) => {
+    const current = get().meal;
+
+    if (!current) {
+      return;
+    }
+
+    try {
+      set({ meal: mirrored(await setMealTime(current.id, eatenAt)) });
+
+      // The journal groups by day: a meal moved to another one has to change group.
+      if (new Date(current.eatenAt).toDateString() !== eatenAt.toDateString()) {
+        void useHistoryStore.getState().load();
+      }
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  status: "idle",
+  swapItem: async (itemId, name) => {
+    const current = get().meal;
+
+    if (!current) {
+      return;
+    }
+
+    try {
+      set({ meal: mirrored(await swapMealItem(current.id, itemId, name)) });
+    } catch {
+      set({ status: "error" });
+    }
+  },
 }));

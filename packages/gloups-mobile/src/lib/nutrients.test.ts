@@ -1,46 +1,62 @@
-import type { AdditiveRisk } from '@gloups/contracts';
-import type { Product } from '@/store/product';
-import { productRows } from './nutrients';
+import type { AdditiveRisk } from "@gloups/contracts";
 
-const withAdditives = (...risks: [string, AdditiveRisk][]) =>
-  ({
-    nutrients: [],
-    novaGroup: null,
-    organic: false,
-    additiveFacts: risks.map(([code, risk]) => ({ code, name: code, risk, adi: null, sourceUrl: null })),
-  }) as unknown as Product;
+import { productRows } from "./nutrients";
 
-const additives = (product: Product) => productRows(product).find((row) => row.key === 'additives');
+type Rated = Parameters<typeof productRows>[0];
 
-describe('the additive row', () => {
-  it('is clear only when every verdict was read and none is flagged', () => {
-    expect(additives(withAdditives(['e330', 'none'], ['e322', 'unknown']))).toMatchObject({
-      level: 'SANS ALERTE',
+const withAdditives = (...risks: [string, AdditiveRisk][]): Rated => ({
+  additiveFacts: risks.map(([code, risk]) => ({
+    adi: null,
+    code,
+    name: code,
+    risk,
+    sourceUrl: null,
+  })),
+  novaGroup: null,
+  nutrients: [],
+  organic: false,
+});
+
+const additives = (product: Rated) =>
+  productRows(product).find((row) => row.key === "additives");
+
+describe("the additive row", () => {
+  it("is clear only when every verdict was read and none is flagged", () => {
+    expect(
+      additives(withAdditives(["e330", "none"], ["e322", "unknown"]))
+    ).toMatchObject({
       detail: "Aucun signalé par l'EFSA",
-      tone: 'good',
+      level: "SANS ALERTE",
+      tone: "good",
     });
   });
 
-  it('says it is unchecked when no verdict could be read', () => {
-    expect(additives(withAdditives(['e471', 'unread']))).toMatchObject({
-      level: 'NON VÉRIFIÉ',
+  it("says it is unchecked when no verdict could be read", () => {
+    expect(additives(withAdditives(["e471", "unread"]))).toMatchObject({
       detail: "Non vérifié auprès de l'EFSA",
-      tone: 'watch',
+      level: "NON VÉRIFIÉ",
+      tone: "watch",
     });
   });
 
-  it('never calls the rest clear when only some were read', () => {
-    expect(additives(withAdditives(['e330', 'none'], ['e471', 'unread'], ['e472', 'unread']))).toMatchObject({
-      level: 'NON VÉRIFIÉ',
+  it("never calls the rest clear when only some were read", () => {
+    expect(
+      additives(
+        withAdditives(["e330", "none"], ["e471", "unread"], ["e472", "unread"])
+      )
+    ).toMatchObject({
       detail: "Aucun signalé par l'EFSA, 2 non vérifiés",
+      level: "NON VÉRIFIÉ",
     });
   });
 
-  it('still names a flagged additive, and counts the unchecked ones', () => {
-    expect(additives(withAdditives(['e250', 'high'], ['e471', 'unread']))).toMatchObject({
-      level: 'À SURVEILLER',
+  it("still names a flagged additive, and counts the unchecked ones", () => {
+    expect(
+      additives(withAdditives(["e250", "high"], ["e471", "unread"]))
+    ).toMatchObject({
       detail: "E250 signalé par l'EFSA, 1 non vérifié",
-      tone: 'bad',
+      level: "À SURVEILLER",
+      tone: "bad",
     });
   });
 });

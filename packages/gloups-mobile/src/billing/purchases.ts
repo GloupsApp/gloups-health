@@ -1,9 +1,11 @@
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
-import { currentUserId } from '@/api/client';
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+import type NativePurchases from "react-native-purchases";
+
+import { currentUserId } from "@/api/client";
 
 export interface PurchaseOutcome {
-  status: 'purchased' | 'cancelled' | 'unavailable' | 'failed';
+  status: "purchased" | "cancelled" | "unavailable" | "failed";
 }
 
 export interface PurchasesBridge {
@@ -18,126 +20,178 @@ export interface PurchasesBridge {
 
 let bridge: PurchasesBridge | null | undefined;
 
-export function setPurchasesBridge(next: PurchasesBridge | null): void {
+export const setPurchasesBridge = (next: PurchasesBridge | null): void => {
   bridge = next;
-}
+};
+
+export const apiKey = (): string | null => {
+  // The app config's `extra` holds any value; the app config sets both keys as text.
+  const { revenueCatKey, revenueCatAndroidKey } =
+    Constants.expoConfig?.extra ?? {};
+
+  const key: string | undefined =
+    Platform.OS === "android" ? revenueCatAndroidKey : revenueCatKey;
+
+  return key !== undefined && key.length > 0 ? key : null;
+};
+
+let configuring: Promise<boolean> | null = null;
+
+/** Configures this bridge once; a failure is retried on the next call. */
+const configureOnce = (purchases: PurchasesBridge | null): Promise<boolean> => {
+  if (configuring !== null) {
+    return configuring;
+  }
+
+  const key = apiKey();
+
+  if (purchases === null || key === null) {
+    return Promise.resolve(false);
+  }
+
+  configuring = (async () => {
+    try {
+      await purchases.configure(key, await currentUserId());
+
+      return true;
+    } catch {
+      configuring = null;
+
+      return false;
+    }
+  })();
+
+  return configuring;
+};
+
+const nativeBridge = (Purchases: typeof NativePurchases): PurchasesBridge => {
+  let configured = false;
+
+  const native: PurchasesBridge = {
+    // RevenueCat is configured once per launch; a later account logs in to it.
+    configure: async (key, appUserId) => {
+      if (configured) {
+        await Purchases.logIn(appUserId);
+
+        return;
+      }
+
+      Purchases.configure({ apiKey: key, appUserID: appUserId });
+      configured = true;
+    },
+    managementUrl: async () => {
+      if (!(await configureOnce(native))) {
+        return null;
+      }
+
+      try {
+        const info = await Purchases.getCustomerInfo();
+
+        return info.managementURL;
+      } catch {
+        return null;
+      }
+    },
+    monthlyPrice: async () => {
+      if (!(await configureOnce(native))) {
+        return null;
+      }
+
+      try {
+        const offerings = await Purchases.getOfferings();
+
+        return offerings.current?.monthly?.product.priceString ?? null;
+      } catch {
+        return null;
+      }
+    },
+    purchaseMonthly: async () => {
+      if (!(await configureOnce(native))) {
+        return { status: "unavailable" };
+      }
+
+      const offerings = await Purchases.getOfferings();
+      const monthly = offerings.current?.monthly;
+
+      if (!monthly) {
+        return { status: "unavailable" };
+      }
+
+      try {
+        await Purchases.purchasePackage(monthly);
+
+        return { status: "purchased" };
+      } catch (error) {
+        // RevenueCat rejects a purchase the person backed out of with this flag set.
+        const cancelled =
+          error instanceof Object &&
+          "userCancelled" in error &&
+          error.userCancelled === true;
+
+        return { status: cancelled ? "cancelled" : "failed" };
+      }
+    },
+    restore: async () => {
+      if (!(await configureOnce(native))) {
+        throw new Error("purchases_unavailable");
+      }
+
+      await Purchases.restorePurchases();
+
+      return true;
+    },
+  };
+
+  return native;
+};
+
+const loadNativeBridge = (): PurchasesBridge | null => {
+  try {
+    // Resolved lazily: the module only exists in a native build.
+    // SAFETY: require is untyped; react-native-purchases' default export is
+    // the Purchases class its own type declarations describe.
+    const loaded = require("react-native-purchases") as {
+      default: typeof NativePurchases;
+    };
+
+    bridge = nativeBridge(loaded.default);
+
+    return bridge;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * RevenueCat needs a native build and a key to do anything, so the bridge is
  * optional and the paywall degrades to an explanation rather than a button
  * that lies. Call initPurchases before using it.
  */
-export function getPurchasesBridge(): PurchasesBridge | null {
-  if (bridge !== undefined) return bridge;
+export const getPurchasesBridge = (): PurchasesBridge | null => {
+  if (bridge !== undefined) {
+    return bridge;
+  }
+
   return apiKey() === null ? null : loadNativeBridge();
-}
-
-export function apiKey(): string | null {
-  const { revenueCatKey, revenueCatAndroidKey } = Constants.expoConfig?.extra ?? {};
-  const key = (Platform.OS === 'android' ? revenueCatAndroidKey : revenueCatKey) as string | undefined;
-  return key !== undefined && key.length > 0 ? key : null;
-}
-
-let configuring: Promise<boolean> | null = null;
+};
 
 /**
  * Configures RevenueCat once, under the server's id for this person: the
  * webhook reads app_user_id to know whom a purchase unlocks. Needs a session,
  * so it waits for one; a failure is retried on the next call.
  */
-export function initPurchases(): Promise<boolean> {
-  if (configuring !== null) return configuring;
-  const purchases = getPurchasesBridge();
-  const key = apiKey();
-  if (purchases === null || key === null) return Promise.resolve(false);
+export const initPurchases = (): Promise<boolean> => {
+  if (configuring !== null) {
+    return configuring;
+  }
 
-  configuring = (async () => {
-    try {
-      await purchases.configure(key, await currentUserId());
-      return true;
-    } catch {
-      configuring = null;
-      return false;
-    }
-  })();
-  return configuring;
-}
+  return configureOnce(getPurchasesBridge());
+};
 
 /**
  * Another account on this phone: the next initPurchases names it to RevenueCat,
  * or a purchase would unlock the account that signed out.
  */
-export function purchasesChangeHands(): void {
+export const purchasesChangeHands = (): void => {
   configuring = null;
-}
-
-interface NativePackage {
-  product: { priceString: string };
-}
-
-interface NativePurchases {
-  configure: (options: { apiKey: string; appUserID: string }) => void;
-  logIn: (appUserID: string) => Promise<unknown>;
-  getOfferings: () => Promise<{ current?: { monthly?: NativePackage | null } | null }>;
-  purchasePackage: (pkg: NativePackage) => Promise<unknown>;
-  restorePurchases: () => Promise<unknown>;
-  getCustomerInfo: () => Promise<{ managementURL: string | null }>;
-}
-
-function loadNativeBridge(): PurchasesBridge | null {
-  try {
-    // Resolved lazily: the module only exists in a native build.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const Purchases = (require('react-native-purchases') as { default: NativePurchases }).default;
-
-    let configured = false;
-    bridge = {
-      // RevenueCat is configured once per launch; a later account logs in to it.
-      configure: async (key, appUserId) => {
-        if (configured) {
-          await Purchases.logIn(appUserId);
-          return;
-        }
-        Purchases.configure({ apiKey: key, appUserID: appUserId });
-        configured = true;
-      },
-      purchaseMonthly: async () => {
-        if (!(await initPurchases())) return { status: 'unavailable' };
-        const monthly = (await Purchases.getOfferings()).current?.monthly;
-        if (!monthly) return { status: 'unavailable' };
-
-        try {
-          await Purchases.purchasePackage(monthly);
-          return { status: 'purchased' };
-        } catch (error) {
-          const cancelled = (error as { userCancelled?: boolean }).userCancelled === true;
-          return { status: cancelled ? 'cancelled' : 'failed' };
-        }
-      },
-      restore: async () => {
-        if (!(await initPurchases())) throw new Error('purchases_unavailable');
-        await Purchases.restorePurchases();
-        return true;
-      },
-      monthlyPrice: async () => {
-        if (!(await initPurchases())) return null;
-        try {
-          return (await Purchases.getOfferings()).current?.monthly?.product.priceString ?? null;
-        } catch {
-          return null;
-        }
-      },
-      managementUrl: async () => {
-        if (!(await initPurchases())) return null;
-        try {
-          return (await Purchases.getCustomerInfo()).managementURL;
-        } catch {
-          return null;
-        }
-      },
-    };
-    return bridge;
-  } catch {
-    return null;
-  }
-}
+};

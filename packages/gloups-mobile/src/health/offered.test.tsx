@@ -1,52 +1,56 @@
-import { render, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
-import { healthStoreOffered } from './offered';
+import { renderRouter, screen } from "expo-router/testing-library";
+import { Platform, Text } from "react-native";
 
-jest.mock('expo-router', () => {
-  const { Text: RouteText } = jest.requireActual<typeof import('react-native')>('react-native');
-  return {
-    router: { back: jest.fn(), push: jest.fn() },
-    Redirect: ({ href }: { href: string }) => <RouteText>{`redirect ${href}`}</RouteText>,
-  };
+import HealthSettingsScreen from "../../app/settings/health";
+import { setHealthBridge } from "./bridge";
+import { healthStoreOffered } from "./offered";
+
+const Home = () => <Text>home</Text>;
+
+/** The settings screen inside a real router, with home one redirect away. */
+const openHealthSettings = () =>
+  renderRouter(
+    { index: Home, "settings/health": HealthSettingsScreen },
+    { initialUrl: "/settings/health" }
+  );
+
+beforeEach(() => {
+  setHealthBridge(null);
 });
-
-jest.mock('./bridge', () => ({ getHealthBridge: () => null }));
 
 afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('healthStoreOffered', () => {
-  it('offers Apple Health on iOS', () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
+describe("healthStoreOffered", () => {
+  it("offers Apple Health on iOS", () => {
+    jest.replaceProperty(Platform, "OS", "ios");
     expect(healthStoreOffered()).toBe(true);
   });
 
-  it('offers no health store on Android, which ships without Health Connect', () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
+  it("offers no health store on Android, which ships without Health Connect", () => {
+    jest.replaceProperty(Platform, "OS", "android");
     expect(healthStoreOffered()).toBe(false);
   });
 });
 
-describe('the health settings route', () => {
-  let HealthSettingsScreen: () => React.JSX.Element;
+describe("the health settings route", () => {
+  it("leaves for home on Android instead of offering a store that cannot work", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
 
-  // The screen pulls in the API client and the stores: loading it once is slow.
-  beforeAll(() => {
-    HealthSettingsScreen = (require('../../app/settings/health') as { default: () => React.JSX.Element }).default;
-  }, 30_000);
+    const router = await openHealthSettings();
 
-  it('leaves for home on Android instead of offering a store that cannot work', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-    await render(<HealthSettingsScreen />);
-    expect(screen.getByText('redirect /')).toBeTruthy();
-    expect(screen.queryByText('Health Connect')).toBeNull();
+    expect(await screen.findByText("home")).toBeTruthy();
+    expect(router.getPathname()).toBe("/");
+    expect(screen.queryByText("Health Connect")).toBeNull();
   });
 
-  it('still shows Apple Health on iOS', async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
-    await render(<HealthSettingsScreen />);
-    expect(await screen.findByText('Apple Santé')).toBeTruthy();
-    expect(screen.queryByText(/redirect/)).toBeNull();
+  it("still shows Apple Health on iOS", async () => {
+    jest.replaceProperty(Platform, "OS", "ios");
+
+    const router = await openHealthSettings();
+
+    expect(await screen.findByText("Apple Santé")).toBeTruthy();
+    expect(router.getPathname()).toBe("/settings/health");
   });
 });

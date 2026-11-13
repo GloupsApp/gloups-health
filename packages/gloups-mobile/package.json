@@ -10,7 +10,6 @@
     "release:android": "bunx eas-cli@27.5.0 build --platform android --profile production --non-interactive && bunx eas-cli@27.5.0 submit --platform android --profile production --latest --non-interactive",
     "symbols:upload": "bun scripts/upload-symbols.ts",
     "build": "tsc --noEmit",
-    "lint": "vp lint -c lint.config.ts --deny-warnings .",
     "typecheck": "tsc --noEmit && tsc --noEmit --project scripts",
     "bundle": "expo export --platform ios --platform android --output-dir dist --clear",
     "test": "jest --watchman=false",
@@ -80,11 +79,17 @@
     "jest": "30.5.2",
     "jest-expo": "58.0.14",
     "test-renderer": "1.3.0",
-    "typescript": "6.0.3",
-    "ultracite": "8.1.0",
-    "vite-plus": "1.5.0"
+    "typescript": "6.0.3"
   },
   "jest": {
+    "moduleNameMapper": {
+      "^@react-native-async-storage/async-storage$": "<rootDir>/test/fakes/async-storage.ts",
+      "^expo-localization$": "<rootDir>/test/fakes/localization.ts",
+      "^expo-secure-store$": "<rootDir>/test/fakes/secure-store.ts",
+      "^react-native-reanimated$": "<rootDir>/test/fakes/reanimated.js",
+      "^react-native-safe-area-context$": "<rootDir>/test/fakes/safe-area-context.js",
+      "^react-native-worklets$": "<rootDir>/test/fakes/worklets.js"
+    },
     "preset": "jest-expo",
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.js"

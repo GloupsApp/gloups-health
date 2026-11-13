@@ -5,9 +5,8 @@ import { defineConfig } from "vite-plus";
 import base from "./packages/gloups-shared/config/ultracite/base.ts";
 import fmt from "./packages/gloups-shared/config/ultracite/format.ts";
 
-// Keep the Gloups import in its upstream style.
+// Keep the Gloups imports in their upstream style.
 const importedPackages = [
-  "packages/gloups-mobile/**",
   "packages/gloups-server/**",
   "packages/gloups-shared/contracts/**",
 ];
@@ -32,11 +31,36 @@ export default defineConfig({
       {
         ...react,
         env: { browser: true, node: false },
-        files: ["packages/gloups-ui/**", "packages/gloups-web/**"],
+        files: [
+          "packages/gloups-mobile/**",
+          "packages/gloups-ui/**",
+          "packages/gloups-web/**",
+        ],
       },
       {
         ...next,
         files: ["packages/gloups-web/**"],
+      },
+      // Native modules that exist only in a device build load lazily, so tests
+      // and the other platform never touch them.
+      {
+        files: [
+          "packages/gloups-mobile/src/billing/purchases.ts",
+          "packages/gloups-mobile/src/health/bridge.ts",
+        ],
+        rules: { "node/global-require": "off", "unicorn/prefer-module": "off" },
+      },
+      // The Hermes build the app ships has no Array.prototype.toSorted, so the
+      // one helper that sorts a copy does it in place.
+      {
+        files: ["packages/gloups-mobile/src/lib/sorted.ts"],
+        rules: { "unicorn/no-array-sort": "off" },
+      },
+      // Reanimated loads its native initializer by a relative path, which the
+      // Jest module mapper cannot replace with a test build.
+      {
+        files: ["packages/gloups-mobile/jest.setup.js"],
+        rules: { "anti-slop/no-module-mocking": "off" },
       },
     ],
     settings: base.settings,

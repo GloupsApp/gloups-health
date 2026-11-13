@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform } from "react-native";
 
 export interface DailyActivity {
   date: string;
@@ -13,7 +13,7 @@ export interface WeightReading {
 
 /** What Health knows of the body; each part null when it was never filled in there. */
 export interface HealthBody {
-  sex: 'male' | 'female' | null;
+  sex: "male" | "female" | null;
   birthYear: number | null;
   heightCm: number | null;
   weightKg: number | null;
@@ -35,7 +35,7 @@ export interface MealExport {
  * and Oura all write into those two stores, so this one bridge covers them.
  */
 export interface HealthBridge {
-  readonly name: 'apple-health' | 'health-connect';
+  readonly name: "apple-health" | "health-connect";
   isAvailable: () => Promise<boolean>;
   requestPermissions: () => Promise<boolean>;
   readActivity: (sinceIso: string) => Promise<DailyActivity[]>;
@@ -55,21 +55,27 @@ export interface HealthBridge {
 let override: HealthBridge | null | undefined;
 
 /** Lets the tests, and a future native module, swap the implementation in. */
-export function setHealthBridge(bridge: HealthBridge | null): void {
+export const setHealthBridge = (bridge: HealthBridge | null): void => {
   override = bridge;
-}
+};
 
-export function getHealthBridge(): HealthBridge | null {
-  if (override !== undefined) return override;
-  if (Platform.OS !== 'ios') return null;
+export const getHealthBridge = (): HealthBridge | null => {
+  if (override !== undefined) {
+    return override;
+  }
+
+  if (Platform.OS !== "ios") {
+    return null;
+  }
 
   try {
     // Resolved lazily: the native module only exists in a device build, and the
     // tests run without one. The file is deliberately not named `.ios.ts`,
     // which would collide with Metro's platform resolution.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return (require('./apple-health') as { appleHealthBridge: HealthBridge }).appleHealthBridge;
+    // SAFETY: require is untyped; ./apple-health exports appleHealthBridge as a HealthBridge.
+    return (require("./apple-health") as { appleHealthBridge: HealthBridge })
+      .appleHealthBridge;
   } catch {
     return null;
   }
-}
+};

@@ -1,33 +1,46 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { apiFetch } from '@/api/client';
-import { CONSENT_VERSION, hasHealthConsent, recordHealthConsent } from './consent';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-jest.mock('@/api/client', () => ({ apiFetch: jest.fn(async () => ({})) }));
+import {
+  CONSENT_VERSION,
+  hasHealthConsent,
+  recordHealthConsent,
+} from "./consent";
+import type { SendConsent } from "./consent";
 
-describe('health consent', () => {
+const refuse: SendConsent = () => Promise.reject(new Error("network_error"));
+
+describe("health consent", () => {
   beforeEach(async () => {
-    await AsyncStorage.removeMany(['gloups.consent.health']);
-    (apiFetch as jest.Mock).mockClear();
+    await AsyncStorage.removeMany(["gloups.consent.health"]);
   });
 
-  it('starts without consent', async () => {
+  it("starts without consent", async () => {
     expect(await hasHealthConsent()).toBe(false);
   });
 
-  it('sends consent to the server and remembers it', async () => {
-    await recordHealthConsent();
-    expect(apiFetch).toHaveBeenCalledWith('/me/health-consent', { method: 'PUT', body: JSON.stringify({ version: CONSENT_VERSION }) });
+  it("sends consent to the server and remembers it", async () => {
+    const send = jest.fn<ReturnType<SendConsent>, Parameters<SendConsent>>(() =>
+      Promise.resolve()
+    );
+
+    await recordHealthConsent(send);
+    expect(send).toHaveBeenCalledWith("/me/health-consent", {
+      body: JSON.stringify({ version: CONSENT_VERSION }),
+      method: "PUT",
+    });
     expect(await hasHealthConsent()).toBe(true);
   });
 
-  it('remembers nothing when the server refuses', async () => {
-    (apiFetch as jest.Mock).mockRejectedValueOnce(new Error('network_error'));
-    await expect(recordHealthConsent()).rejects.toThrow('network_error');
+  it("remembers nothing when the server refuses", async () => {
+    await expect(recordHealthConsent(refuse)).rejects.toThrow("network_error");
     expect(await hasHealthConsent()).toBe(false);
   });
 
-  it('asks again after an older version', async () => {
-    await AsyncStorage.setItem('gloups.consent.health', String(CONSENT_VERSION - 1));
+  it("asks again after an older version", async () => {
+    await AsyncStorage.setItem(
+      "gloups.consent.health",
+      String(CONSENT_VERSION - 1)
+    );
     expect(await hasHealthConsent()).toBe(false);
   });
 });

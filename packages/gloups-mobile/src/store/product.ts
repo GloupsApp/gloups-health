@@ -1,13 +1,15 @@
-import { create } from 'zustand';
-import {
-  type AdditiveRisk,
-  type Meal,
-  type NutrientFinding,
-  type ProductScore,
-} from '@gloups/contracts';
-import { apiFetch } from '@/api/client';
-import { lookupOffline } from '@/catalog/offline';
-import { sendOrQueue } from './analysis';
+import type {
+  AdditiveRisk,
+  Meal,
+  NutrientFinding,
+  ProductScore,
+} from "@gloups/contracts";
+import { create } from "zustand";
+
+import { apiFetch } from "@/api/client";
+import { lookupOffline } from "@/catalog/offline";
+
+import { sendOrQueue } from "./analysis";
 
 export interface Portion {
   label: string;
@@ -49,7 +51,7 @@ export interface Product {
 }
 
 /** 'error' is a product that could not be read; a failed save keeps the product and sets saveError. */
-type Status = 'idle' | 'loading' | 'ready' | 'unknown' | 'error' | 'logged';
+type Status = "idle" | "loading" | "ready" | "unknown" | "error" | "logged";
 
 interface ProductStore {
   status: Status;
@@ -73,67 +75,104 @@ const GRAM_STEP = 10;
 let latestLookup = 0;
 
 export const useProductStore = create<ProductStore>((set, get) => ({
-  status: 'idle',
-  product: null,
   grams: 100,
-  meal: null,
-  queued: false,
-  saveError: false,
+  log: async () => {
+    const { product, grams } = get();
 
+    if (!product) {
+      return;
+    }
+
+    set({ saveError: false });
+
+    const result = await sendOrQueue("/catalog/log", {
+      barcode: product.barcode,
+      eatenAt: new Date().toISOString(),
+      grams,
+    });
+
+    if (get().product !== product) {
+      return;
+    }
+
+    if (result.status === "error") {
+      set({ saveError: true });
+    } else {
+      set({
+        meal: result.status === "logged" ? result.meal : null,
+        queued: result.status === "queued",
+        status: "logged",
+      });
+    }
+  },
   lookup: async (barcode) => {
-    const mine = ++latestLookup;
-    set({ status: 'loading', product: null, meal: null, queued: false, saveError: false });
+    latestLookup += 1;
+    const mine = latestLookup;
+    set({
+      meal: null,
+      product: null,
+      queued: false,
+      saveError: false,
+      status: "loading",
+    });
 
     // Start on the declared serving when there is one: that is what people eat.
     const show = (product: Product) =>
       set({
-        status: 'ready',
+        grams:
+          product.portions.find((portion) => portion.grams !== 100)?.grams ??
+          100,
         product,
-        grams: product.portions.find((portion) => portion.grams !== 100)?.grams ?? 100,
+        status: "ready",
       });
 
     // The downloaded catalogue answers first: in an aisle the network is the
     // slow part when it is there at all.
     const local = await lookupOffline(barcode);
-    if (mine !== latestLookup) return;
+
+    if (mine !== latestLookup) {
+      return;
+    }
+
     if (local !== null) {
       show(local);
+
       return;
     }
 
     try {
       const product = await apiFetch<Product>(`/catalog/barcode/${barcode}`);
-      if (mine === latestLookup) show(product);
+
+      if (mine === latestLookup) {
+        show(product);
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : '';
-      if (mine === latestLookup) set({ status: message === 'api_error_404' ? 'unknown' : 'error' });
+      const message = error instanceof Error ? error.message : "";
+
+      if (mine === latestLookup) {
+        set({ status: message === "api_error_404" ? "unknown" : "error" });
+      }
     }
   },
-
-  setGrams: (grams) => set({ grams: Math.max(GRAM_STEP, Math.round(grams)) }),
-
-  log: async () => {
-    const { product, grams } = get();
-    if (!product) return;
-
-    set({ saveError: false });
-    const result = await sendOrQueue('/catalog/log', {
-      barcode: product.barcode,
-      grams,
-      eatenAt: new Date().toISOString(),
-    });
-    if (get().product !== product) return;
-    if (result.status === 'error') set({ saveError: true });
-    else set({ status: 'logged', meal: result.status === 'logged' ? result.meal : null, queued: result.status === 'queued' });
-  },
-
+  meal: null,
+  product: null,
+  queued: false,
   reset: () => {
     latestLookup += 1;
-    set({ status: 'idle', product: null, grams: 100, meal: null, queued: false, saveError: false });
+    set({
+      grams: 100,
+      meal: null,
+      product: null,
+      queued: false,
+      saveError: false,
+      status: "idle",
+    });
   },
+  saveError: false,
+  setGrams: (grams) => set({ grams: Math.max(GRAM_STEP, Math.round(grams)) }),
+  status: "idle",
 }));
 
 /** A number to the tenth; the screen writes it with a French decimal comma. */
-export function scaleToGrams(per100: number, grams: number): number {
-  return Math.round(per100 * (grams / 100) * 10) / 10;
-}
+export const scaleToGrams = (per100: number, grams: number): number =>
+  Math.round(per100 * (grams / 100) * 10) / 10;
