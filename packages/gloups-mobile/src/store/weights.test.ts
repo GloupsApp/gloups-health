@@ -1,10 +1,13 @@
 import { useWeightsStore } from "./weights";
 
 jest.mock("@/api/client", () => ({ apiFetch: jest.fn() }));
+
 jest.mock("./progress", () => ({
   useProgressStore: { getState: () => ({ load: jest.fn() }) },
 }));
+
 const mockLoadMe = jest.fn();
+
 jest.mock("./me", () => ({
   useMeStore: { getState: () => ({ load: mockLoadMe }) },
 }));
@@ -15,14 +18,15 @@ const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
 
 const typed = {
   id: "w2",
-  measuredAt: "2026-10-06T06:30:00.000Z",
   kg: 82.1,
+  measuredAt: "2026-10-06T06:30:00.000Z",
   source: "MANUAL" as const,
 };
+
 const synced = {
   id: "w1",
-  measuredAt: "2026-10-05T06:30:00.000Z",
   kg: 82.4,
+  measuredAt: "2026-10-05T06:30:00.000Z",
   source: "HEALTH" as const,
 };
 
@@ -52,11 +56,11 @@ describe("useWeightsStore", () => {
     expect(mockedFetch).toHaveBeenCalledWith(
       "/health/weight",
       expect.objectContaining({
-        method: "POST",
         body: JSON.stringify({
           kg: 82.1,
           measuredAt: "2026-10-06T06:30:00.000Z",
         }),
+        method: "POST",
       })
     );
     expect(

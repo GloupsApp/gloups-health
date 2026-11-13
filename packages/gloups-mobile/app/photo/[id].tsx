@@ -12,10 +12,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { authedImageSource, streamPath } from "@/api/client";
-import { Glass } from "@/components/Glass";
-import { Icon } from "@/components/Icon";
-import { Tap } from "@/components/Tap";
-import { useTheme } from "@/theme/useTheme";
+import { Glass } from "@/components/glass";
+import { Icon } from "@/components/icon";
+import { Tap } from "@/components/tap";
+import { useTheme } from "@/theme/use-theme";
 
 /**
  * The plate, as large as the screen allows. A thumbnail is enough to tell two
@@ -32,32 +32,42 @@ export default function PhotoScreen() {
     photos?: string;
     kind?: "product";
   }>();
+
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+
   const [fetched, setFetched] = useState<
     { uri: string; headers: Record<string, string> }[]
   >([]);
+
   const [shown, setShown] = useState(0);
+
   // A product's packaging is public photography: served full size, without a token.
   const sources =
     kind === "product" && id
-      ? [{ uri: streamPath(`/catalog/image/${id}?size=full`), headers: {} }]
+      ? [{ headers: {}, uri: streamPath(`/catalog/image/${id}?size=full`) }]
       : fetched;
 
   useEffect(() => {
-    if (!id || kind === "product") return;
+    if (!id || kind === "product") {
+      return;
+    }
     let alive = true;
 
     const ids = photoIds(photos);
+
     const paths =
       ids.length === 0
         ? [`/meals/${id}/photo`]
         : ids.map((one) => `/meals/${id}/photos/${one}`);
+
     void Promise.all(paths.map((path) => authedImageSource(path))).then(
       (next) => {
-        if (alive) setFetched(next);
+        if (alive) {
+          setFetched(next);
+        }
       }
     );
 
@@ -70,11 +80,11 @@ export default function PhotoScreen() {
     <Tap
       onPress={() => router.back()}
       accessibilityLabel={t("logging.photo.close")}
-      style={{ flex: 1, backgroundColor: theme.overlay.camera }}
+      style={{ backgroundColor: theme.overlay.camera, flex: 1 }}
     >
       {sources.length === 0 ? (
         <View
-          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+          style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
         >
           <ActivityIndicator color="#FFF6EC" />
         </View>
@@ -92,7 +102,7 @@ export default function PhotoScreen() {
             <Image
               key={source.uri}
               source={source}
-              style={{ width, height: "100%" }}
+              style={{ height: "100%", width }}
               resizeMode="contain"
             />
           ))}
@@ -101,23 +111,23 @@ export default function PhotoScreen() {
 
       <View
         style={{
-          position: "absolute",
-          top: insets.top + theme.space.sm,
-          left: theme.space.lg,
-          right: theme.space.lg,
           flexDirection: "row",
           justifyContent: "space-between",
+          left: theme.space.lg,
+          position: "absolute",
+          right: theme.space.lg,
+          top: insets.top + theme.space.sm,
         }}
         pointerEvents="none"
       >
         <Glass
           dark
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
             alignItems: "center",
+            borderRadius: 22,
+            height: 44,
             justifyContent: "center",
+            width: 44,
           }}
         >
           <Icon name="close" size={17} weight="bold" color="#FFFFFF" />
@@ -126,10 +136,10 @@ export default function PhotoScreen() {
           <Glass
             dark
             style={{
-              minHeight: 44,
               borderRadius: theme.radius.pill,
-              paddingHorizontal: theme.space.lg,
               justifyContent: "center",
+              minHeight: 44,
+              paddingHorizontal: theme.space.lg,
             }}
           >
             <Text
@@ -144,26 +154,26 @@ export default function PhotoScreen() {
           pointerEvents="none"
           dark
           style={{
-            position: "absolute",
-            bottom: insets.bottom + 24,
-            alignSelf: "center",
-            height: 28,
-            borderRadius: theme.radius.pill,
-            paddingHorizontal: theme.space.md,
-            flexDirection: "row",
             alignItems: "center",
+            alignSelf: "center",
+            borderRadius: theme.radius.pill,
+            bottom: insets.bottom + 24,
+            flexDirection: "row",
             gap: 7,
+            height: 28,
+            paddingHorizontal: theme.space.md,
+            position: "absolute",
           }}
         >
           {sources.map((source, index) => (
             <View
               key={source.uri}
               style={{
-                width: index === shown ? 18 : 7,
-                height: 7,
-                borderRadius: 4,
                 backgroundColor:
                   index === shown ? "#FFFFFF" : "rgba(255, 255, 255, 0.5)",
+                borderRadius: 4,
+                height: 7,
+                width: index === shown ? 18 : 7,
               }}
             />
           ))}

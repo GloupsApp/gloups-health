@@ -9,27 +9,27 @@ import { apiFetch } from "@/api/client";
 const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
 
 const meal = (iso: string, kcal: number): Meal => ({
-  id: iso,
-  eatenAt: new Date(iso),
-  mealType: "lunch",
-  source: "text",
-  status: "analyzed",
-  hasPhoto: false,
-  photos: [],
-  title: "Repas",
-  totalKcal: kcal,
-  kcalLow: kcal - 40,
-  kcalHigh: kcal + 40,
-  proteinG: 10,
+  alcoholG: 0,
   carbG: 10,
+  eatenAt: new Date(iso),
+  eatenShare: 1,
   fatG: 10,
   fiberG: 3,
-  alcoholG: 0,
+  hasPhoto: false,
+  id: iso,
+  items: [],
+  kcalHigh: kcal + 40,
+  kcalLow: kcal - 40,
+  mealType: "lunch",
   model: "claude-opus-5",
+  photos: [],
+  proteinG: 10,
   scale: null,
   scaleFactor: 1,
-  eatenShare: 1,
-  items: [],
+  source: "text",
+  status: "analyzed",
+  title: "Repas",
+  totalKcal: kcal,
 });
 
 const now = new Date(2026, 8, 10, 18, 0);
@@ -93,7 +93,7 @@ describe("the search", () => {
   beforeEach(() => mockedFetch.mockReset());
 
   it("shows the newest query whichever answer comes back last", async () => {
-    let answerOld: (value: unknown) => void = () => undefined;
+    let answerOld: (value: unknown) => void = () => {};
     const oldAnswer = new Promise((resolve) => (answerOld = resolve));
     mockedFetch
       .mockImplementationOnce(() => oldAnswer as never)
@@ -115,7 +115,7 @@ describe("the search", () => {
     );
     await useMealSearchStore.getState().load("riz");
 
-    let answerMore: (value: unknown) => void = () => undefined;
+    let answerMore: (value: unknown) => void = () => {};
     const moreAnswer = new Promise((resolve) => (answerMore = resolve));
     mockedFetch
       .mockImplementationOnce(() => moreAnswer as never)

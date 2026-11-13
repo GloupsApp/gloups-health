@@ -6,7 +6,8 @@ import {
   Baloo2_800ExtraBold,
 } from "@expo-google-fonts/baloo-2";
 import * as Notifications from "expo-notifications";
-import { router, Stack, type Href } from "expo-router";
+import { router, Stack } from "expo-router";
+import type { Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
@@ -16,21 +17,22 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { whenSignedOut } from "@/api/client";
 import { resetStores } from "@/api/forget";
 import { initPurchases } from "@/billing/purchases";
-import { ToastHost } from "@/components/Toast";
+import { ToastHost } from "@/components/toast";
 import { startCrashReporting } from "@/telemetry/crash-reporting";
 import { useTelemetry } from "@/telemetry/use-telemetry";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 startCrashReporting();
+
 void SplashScreen.preventAutoHideAsync();
 
 // Reminders nudge someone away from the app, so one arriving while it is open stays silent.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowBanner: false,
-    shouldShowList: false,
     shouldPlaySound: false,
     shouldSetBadge: false,
+    shouldShowBanner: false,
+    shouldShowList: false,
   }),
 });
 
@@ -41,15 +43,19 @@ const DETAIL_SHEET = { presentation: "modal" as const };
 export default function RootLayout() {
   const theme = useTheme();
   useTelemetry();
+
   const [fontsLoaded, fontError] = useFonts({
     Baloo2_700Bold,
     Baloo2_800ExtraBold,
   });
+
   // A font that fails to load falls back to the system font rather than holding the splash.
   const ready = fontsLoaded || fontError !== null;
 
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
+    if (ready) {
+      void SplashScreen.hideAsync();
+    }
   }, [ready]);
 
   // Waits for the session itself: RevenueCat is configured under the server's id.
@@ -70,17 +76,28 @@ export default function RootLayout() {
 
   // A tapped reminder opens where it points, whether it woke the app or found it running.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      return;
+    }
     let mounted = true;
+
     const open = (response: Notifications.NotificationResponse | null) => {
       const href = response?.notification.request.content.data?.href;
-      if (typeof href === "string") router.push(href as Href);
+
+      if (typeof href === "string") {
+        router.push(href as Href);
+      }
     };
+
     void Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (mounted) open(response);
+      if (mounted) {
+        open(response);
+      }
     });
+
     const subscription =
       Notifications.addNotificationResponseReceivedListener(open);
+
     return () => {
       mounted = false;
       subscription.remove();
@@ -92,15 +109,17 @@ export default function RootLayout() {
     void SystemUI.setBackgroundColorAsync(theme.color.background);
   }, [theme]);
 
-  if (!ready) return null;
+  if (!ready) {
+    return null;
+  }
 
   return (
     <SafeAreaProvider>
       <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
-          headerShown: false,
           contentStyle: { backgroundColor: theme.color.background },
+          headerShown: false,
         }}
       >
         <Stack.Screen name="(tabs)" />
@@ -108,11 +127,11 @@ export default function RootLayout() {
         <Stack.Screen name="manual" options={{ presentation: "modal" }} />
         <Stack.Screen
           name="camera"
-          options={{ presentation: "fullScreenModal", animation: "fade" }}
+          options={{ animation: "fade", presentation: "fullScreenModal" }}
         />
         <Stack.Screen
           name="scanner"
-          options={{ presentation: "fullScreenModal", animation: "fade" }}
+          options={{ animation: "fade", presentation: "fullScreenModal" }}
         />
         <Stack.Screen name="session" options={{ presentation: "modal" }} />
         <Stack.Screen name="history" />
@@ -152,7 +171,7 @@ export default function RootLayout() {
         <Stack.Screen name="day/[date]" options={DETAIL_SHEET} />
         <Stack.Screen
           name="photo/[id]"
-          options={{ presentation: "fullScreenModal", animation: "fade" }}
+          options={{ animation: "fade", presentation: "fullScreenModal" }}
         />
         <Stack.Screen name="macro/[key]" options={DETAIL_SHEET} />
         <Stack.Screen name="nutrient/[key]" options={DETAIL_SHEET} />

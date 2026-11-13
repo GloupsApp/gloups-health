@@ -21,7 +21,10 @@ const KEPT_INTEGRATIONS = new Set([
  */
 export function startCrashReporting() {
   const dsn = process.env.EXPO_PUBLIC_CRASH_DSN;
-  if (__DEV__ || !dsn) return;
+
+  if (__DEV__ || !dsn) {
+    return;
+  }
   Sentry.init({
     attachScreenshot: false,
     attachViewHierarchy: false,

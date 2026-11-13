@@ -23,6 +23,6 @@ describe("formatMealType", () => {
 
 describe("formatTime", () => {
   it("uses the French hour format", () => {
-    expect(formatTime(new Date(2026, 8, 9, 8, 10))).toBe("8\u00a0h\u00a010");
+    expect(formatTime(new Date(2026, 8, 9, 8, 10))).toBe("8\u00A0h\u00A010");
   });
 });

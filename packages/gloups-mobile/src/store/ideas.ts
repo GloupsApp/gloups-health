@@ -1,9 +1,5 @@
-import {
-  mealIdeaSchema,
-  type MealIdea,
-  type MealType,
-  safeParse,
-} from "@gloups/contracts";
+import { mealIdeaSchema, safeParse } from "@gloups/contracts";
+import type { MealIdea, MealType } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { authHeaders, streamPath } from "@/api/client";
@@ -27,11 +23,6 @@ interface IdeasState {
 let latestAsk = 0;
 
 export const useIdeasStore = create<IdeasState>((set, get) => ({
-  ideas: [],
-  status: "idle",
-  writing: false,
-  asked: null,
-
   ask: async (date, mealType, again = false) => {
     const key = `${date}:${mealType}`;
     if (!again && get().asked === key && get().ideas.length > 0) return;
@@ -95,9 +86,12 @@ export const useIdeasStore = create<IdeasState>((set, get) => ({
       }));
     }
   },
-
+  asked: null,
+  ideas: [],
   reset: () => {
     latestAsk += 1;
     set({ ideas: [], status: "idle", writing: false, asked: null });
   },
+  status: "idle",
+  writing: false,
 }));

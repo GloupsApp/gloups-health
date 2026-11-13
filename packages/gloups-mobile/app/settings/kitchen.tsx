@@ -1,6 +1,7 @@
 import type { Allergy, Appliance } from "@gloups/contracts";
 import { router } from "expo-router";
-import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
@@ -15,151 +16,153 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { Chip } from "@/components/Choice";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Icon } from "@/components/Icon";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import { Chip } from "@/components/choice";
+import { Eyebrow } from "@/components/eyebrow";
+import { Icon } from "@/components/icon";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { ALLERGIES, APPLIANCES, COOKING_LEVELS, DIETS } from "@/lib/kitchen";
 import { useMeStore } from "@/store/me";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const NOVELTY = [
-  { novelty: false, key: "classics" },
-  { novelty: true, key: "new" },
+  { key: "classics", novelty: false },
+  { key: "new", novelty: true },
 ] as const;
 
-const ApplianceRow = memo(function ApplianceRow({
-  appliance,
-  on,
-  first,
-  onToggle,
-}: {
-  appliance: (typeof APPLIANCES)[number];
-  on: boolean;
-  first: boolean;
-  onToggle: (key: Appliance) => void;
-}) {
-  const theme = useTheme();
+const ApplianceRow = memo(
+  ({
+    appliance,
+    on,
+    first,
+    onToggle,
+  }: {
+    appliance: (typeof APPLIANCES)[number];
+    on: boolean;
+    first: boolean;
+    onToggle: (key: Appliance) => void;
+  }) => {
+    const theme = useTheme();
 
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        paddingLeft: theme.space.lg,
-      }}
-    >
+    return (
       <View
         style={{
-          width: 30,
-          height: 30,
-          borderRadius: 8,
-          backgroundColor: theme.color.surface,
+          flexDirection: "row",
           alignItems: "center",
-          justifyContent: "center",
+          paddingLeft: theme.space.lg,
         }}
       >
-        <Svg
-          width={19}
-          height={19}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={theme.color.inkOnSurface}
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <Path d={appliance.path} />
-        </Svg>
-      </View>
-      <Line first={first}>
-        <View style={{ flex: 1 }}>
-          <Text style={[theme.text.body, { color: theme.color.ink }]}>
-            {appliance.label}
-          </Text>
-          {appliance.detail !== "" && (
-            <Text
-              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-            >
-              {appliance.detail}
-            </Text>
-          )}
-        </View>
-        <Switch
-          value={on}
-          onValueChange={() => onToggle(appliance.key)}
-          accessibilityLabel={appliance.label}
-          trackColor={{
-            true: theme.color.primaryFill,
-            false: theme.color.line,
+        <View
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 8,
+            backgroundColor: theme.color.surface,
+            alignItems: "center",
+            justifyContent: "center",
           }}
-        />
-      </Line>
-    </View>
-  );
-});
+        >
+          <Svg
+            width={19}
+            height={19}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={theme.color.inkOnSurface}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <Path d={appliance.path} />
+          </Svg>
+        </View>
+        <Line first={first}>
+          <View style={{ flex: 1 }}>
+            <Text style={[theme.text.body, { color: theme.color.ink }]}>
+              {appliance.label}
+            </Text>
+            {appliance.detail !== "" && (
+              <Text
+                style={[
+                  theme.text.caption,
+                  { color: theme.color.inkSecondary },
+                ]}
+              >
+                {appliance.detail}
+              </Text>
+            )}
+          </View>
+          <Switch
+            value={on}
+            onValueChange={() => onToggle(appliance.key)}
+            accessibilityLabel={appliance.label}
+            trackColor={{
+              true: theme.color.primaryFill,
+              false: theme.color.line,
+            }}
+          />
+        </Line>
+      </View>
+    );
+  }
+);
 
 /** Keeps its own letters and saves once the field is left, not on every key. */
-const Dislikes = memo(function Dislikes({
-  saved,
-  onSave,
-}: {
-  saved: string;
-  onSave: (text: string) => void;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const [text, setText] = useState(saved);
+const Dislikes = memo(
+  ({ saved, onSave }: { saved: string; onSave: (text: string) => void }) => {
+    const theme = useTheme();
+    const { t } = useTranslation();
+    const [text, setText] = useState(saved);
 
-  const [seen, setSeen] = useState(saved);
-  if (saved !== seen) {
-    setSeen(saved);
-    setText(saved);
+    const [seen, setSeen] = useState(saved);
+    if (saved !== seen) {
+      setSeen(saved);
+      setText(saved);
+    }
+
+    return (
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        onEndEditing={() => {
+          if (text.trim() !== saved) onSave(text.trim());
+        }}
+        maxLength={200}
+        accessibilityLabel={t("account.kitchen.dislikes")}
+        placeholder={t("account.kitchen.dislikesPlaceholder")}
+        placeholderTextColor={theme.color.inkTertiary}
+        style={[
+          theme.text.body,
+          {
+            minHeight: 48,
+            paddingHorizontal: theme.space.lg,
+            paddingVertical: theme.space.sm,
+            borderRadius: theme.radius.card,
+            backgroundColor: theme.color.card,
+            color: theme.color.ink,
+          },
+        ]}
+      />
+    );
   }
-
-  return (
-    <TextInput
-      value={text}
-      onChangeText={setText}
-      onEndEditing={() => {
-        if (text.trim() !== saved) onSave(text.trim());
-      }}
-      maxLength={200}
-      accessibilityLabel={t("account.kitchen.dislikes")}
-      placeholder={t("account.kitchen.dislikesPlaceholder")}
-      placeholderTextColor={theme.color.inkTertiary}
-      style={[
-        theme.text.body,
-        {
-          minHeight: 48,
-          paddingHorizontal: theme.space.lg,
-          paddingVertical: theme.space.sm,
-          borderRadius: theme.radius.card,
-          backgroundColor: theme.color.card,
-          color: theme.color.ink,
-        },
-      ]}
-    />
-  );
-});
+);
 
 /** The content of a grouped row past its leading inset, where the hairline above starts. */
 function Line({ first, children }: { first: boolean; children: ReactNode }) {
   const theme = useTheme();
+
   return (
     <View
       style={{
-        flex: 1,
-        minHeight: 52,
-        marginLeft: theme.space.md,
-        paddingVertical: theme.space.sm,
-        paddingRight: theme.space.lg,
-        flexDirection: "row",
         alignItems: "center",
-        gap: theme.space.md,
-        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
         borderTopColor: theme.color.line,
+        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+        flex: 1,
+        flexDirection: "row",
+        gap: theme.space.md,
+        marginLeft: theme.space.md,
+        minHeight: 52,
+        paddingRight: theme.space.lg,
+        paddingVertical: theme.space.sm,
       }}
     >
       {children}
@@ -178,6 +181,7 @@ function Section({
   children: ReactNode;
 }) {
   const theme = useTheme();
+
   return (
     <View style={{ gap: 6 }}>
       <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{title}</Eyebrow>
@@ -187,8 +191,8 @@ function Section({
           style={[
             theme.text.caption,
             {
-              paddingHorizontal: theme.space.lg,
               color: theme.color.inkSecondary,
+              paddingHorizontal: theme.space.lg,
             },
           ]}
         >
@@ -225,6 +229,7 @@ export default function KitchenScreen() {
     },
     [saveKitchen]
   );
+
   const toggleAllergy = (key: Allergy) => {
     const current = kitchen.allergies;
     void saveKitchen({
@@ -233,6 +238,7 @@ export default function KitchenScreen() {
         : [...current, key],
     });
   };
+
   const saveDislikes = useCallback(
     (dislikes: string) => void saveKitchen({ dislikes }),
     [saveKitchen]
@@ -243,6 +249,7 @@ export default function KitchenScreen() {
     borderRadius: theme.radius.card,
     overflow: "hidden",
   } as const;
+
   const checkRow = (
     key: string,
     label: string,
@@ -255,7 +262,7 @@ export default function KitchenScreen() {
       key={key}
       onPress={onPress}
       accessibilityRole="radio"
-      accessibilityState={{ selected: on, checked: on }}
+      accessibilityState={{ checked: on, selected: on }}
       style={{ flexDirection: "row", paddingLeft: theme.space.xs }}
     >
       <Line first={first}>
@@ -269,7 +276,7 @@ export default function KitchenScreen() {
             {detail}
           </Text>
         </View>
-        <View style={{ width: 20, alignItems: "flex-end" }}>
+        <View style={{ alignItems: "flex-end", width: 20 }}>
           {on && (
             <Icon
               name="check"
@@ -286,16 +293,16 @@ export default function KitchenScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: theme.color.background }}
+      style={{ backgroundColor: theme.color.background, flex: 1 }}
     >
       <SheetHeader done onClose={() => router.back()} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingTop: theme.space.xs,
-          paddingHorizontal: theme.space.screen,
-          paddingBottom: insets.bottom + 24,
           gap: theme.space.xl,
+          paddingBottom: insets.bottom + 24,
+          paddingHorizontal: theme.space.screen,
+          paddingTop: theme.space.xs,
         }}
       >
         <View
@@ -320,9 +327,9 @@ export default function KitchenScreen() {
             style={[
               group,
               {
-                minHeight: 52,
-                flexDirection: "row",
                 alignItems: "center",
+                flexDirection: "row",
+                minHeight: 52,
                 paddingLeft: theme.space.lg,
                 paddingRight: theme.space.sm,
               },
@@ -330,7 +337,7 @@ export default function KitchenScreen() {
           >
             <Text
               accessibilityLiveRegion="polite"
-              style={[theme.text.body, { flex: 1, color: theme.color.ink }]}
+              style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}
             >
               {kitchen.household > 1
                 ? t("account.kitchen.householdOther", {
@@ -342,10 +349,10 @@ export default function KitchenScreen() {
             </Text>
             <View
               style={{
-                flexDirection: "row",
                 alignItems: "center",
                 backgroundColor: theme.color.surface,
                 borderRadius: theme.radius.pill,
+                flexDirection: "row",
               }}
             >
               {([-1, 1] as const).map((delta) => (
@@ -365,12 +372,12 @@ export default function KitchenScreen() {
                   }
                   hitSlop={4}
                   style={{
-                    width: 48,
-                    height: 36,
                     alignItems: "center",
-                    justifyContent: "center",
-                    borderLeftWidth: delta > 0 ? StyleSheet.hairlineWidth : 0,
                     borderLeftColor: theme.color.line,
+                    borderLeftWidth: delta > 0 ? StyleSheet.hairlineWidth : 0,
+                    height: 36,
+                    justifyContent: "center",
+                    width: 48,
                   }}
                 >
                   <Icon

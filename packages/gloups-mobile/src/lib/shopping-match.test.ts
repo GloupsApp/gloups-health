@@ -3,15 +3,15 @@ import type { ShoppingItem } from "@gloups/contracts";
 import { matchingItem } from "./shopping-match";
 
 const item = (name: string, checked = false): ShoppingItem => ({
+  alternative: null,
+  batchId: null,
+  checked,
   id: name,
   name,
-  quantity: null,
-  checked,
-  plannedMealId: null,
   plannedDate: null,
+  plannedMealId: null,
+  quantity: null,
   usedFor: null,
-  batchId: null,
-  alternative: null,
 });
 
 describe("matchingItem", () => {

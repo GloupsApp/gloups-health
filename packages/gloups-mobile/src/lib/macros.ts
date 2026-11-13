@@ -20,12 +20,13 @@ export interface Macro {
 /** The words are read when used, so they follow the language the app speaks then. */
 function macro(key: MacroKey, kcalPerG: number | null): Macro {
   return {
+    kcalPerG,
     key,
-    get short() {
-      return t(`details.macros.${key}.short`);
-    },
     get label() {
       return t(`details.macros.${key}.label`);
+    },
+    get short() {
+      return t(`details.macros.${key}.short`);
     },
     get what() {
       return t(`details.macros.${key}.what`);
@@ -33,7 +34,6 @@ function macro(key: MacroKey, kcalPerG: number | null): Macro {
     get where() {
       return t(`details.macros.${key}.where`);
     },
-    kcalPerG,
   };
 }
 

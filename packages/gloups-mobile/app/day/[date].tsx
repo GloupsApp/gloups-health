@@ -1,11 +1,5 @@
-import {
-  daySummarySchema,
-  groupByMoment,
-  type DaySummary,
-  type MealType,
-  type MomentGroup,
-  parse,
-} from "@gloups/contracts";
+import { daySummarySchema, groupByMoment, parse } from "@gloups/contracts";
+import type { DaySummary, MealType, MomentGroup } from "@gloups/contracts";
 import {
   Redirect,
   router,
@@ -24,40 +18,43 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { apiText } from "@/api/client";
-import { AbsentMoment, DUE_HOUR } from "@/components/AbsentMoment";
-import { Button } from "@/components/Button";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Glass } from "@/components/Glass";
-import { Icon } from "@/components/Icon";
-import { MealCard, ROW_INSET } from "@/components/MealCard";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import { AbsentMoment, DUE_HOUR } from "@/components/absent-moment";
+import { Button } from "@/components/button";
+import { Eyebrow } from "@/components/eyebrow";
+import { Glass } from "@/components/glass";
+import { Icon } from "@/components/icon";
+import { MealCard, ROW_INSET } from "@/components/meal-card";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { dateFormat } from "@/i18n/format";
 import { formatCalories, formatKcal, formatMealType } from "@/lib/format";
 import { MACROS } from "@/lib/macros";
-import { todayKey, troubleOf, type Trouble } from "@/store/day";
+import { todayKey, troubleOf } from "@/store/day";
+import type { Trouble } from "@/store/day";
 import { useHistoryStore } from "@/store/history";
 import { useMeStore } from "@/store/me";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
-const DAY_TITLE = { weekday: "long", day: "numeric", month: "long" } as const;
+const DAY_TITLE = { day: "numeric", month: "long", weekday: "long" } as const;
+
 const DAY_TITLE_YEAR = {
-  weekday: "long",
   day: "numeric",
   month: "long",
+  weekday: "long",
   year: "numeric",
 } as const;
 
 const MOMENT_ORDER: Record<MealType, number> = {
   breakfast: 0,
+  dinner: 3,
   lunch: 1,
   snack: 2,
-  dinner: 3,
 };
+
 const MAIN_MOMENTS = Object.keys(DUE_HOUR) as MealType[];
 
 const openMeal = (id: string) =>
-  router.push({ pathname: "/meal/[id]", params: { id } });
+  router.push({ params: { id }, pathname: "/meal/[id]" });
 
 type Moment = MomentGroup & { absent: "fasted" | "missing" | null };
 
@@ -82,43 +79,58 @@ export default function DayScreen() {
   // Only a day already lived: today is the Today tab, and the future is not a day yet.
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date < today;
   const skipped = useMeStore((state) => state.profile?.skippedMoments);
+
   const [read, setRead] = useState<Read>({
     date,
-    summary: null,
     status: "loading",
+    summary: null,
     trouble: null,
   });
+
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(0);
   const shown = useRef<{ date: string; raw: string } | null>(null);
 
   const load = useCallback(async () => {
-    if (!valid) return;
+    if (!valid) {
+      return;
+    }
     const mine = ++latest.current;
+
     try {
       const raw = await apiText(`/days/${date}`);
-      if (mine !== latest.current) return;
+
+      if (mine !== latest.current) {
+        return;
+      }
       const before = shown.current;
+
       if (before !== null && before.date === date && before.raw === raw) {
         setRead((current) =>
           current.status === "ready"
             ? current
             : { ...current, status: "ready", trouble: null }
         );
+
         return;
       }
+
       const summary = parse(daySummarySchema, JSON.parse(raw));
       shown.current = { date, raw };
-      setRead({ date, summary, status: "ready", trouble: null });
+      setRead({ date, status: "ready", summary, trouble: null });
+
       // A meal added or removed from here also changes that day in the journal on Today.
-      if (before !== null && before.date === date)
+      if (before !== null && before.date === date) {
         void useHistoryStore.getState().load();
+      }
     } catch (error) {
-      if (mine !== latest.current) return;
+      if (mine !== latest.current) {
+        return;
+      }
       setRead((current) => ({
         date,
-        summary: current.date === date ? current.summary : null,
         status: "error",
+        summary: current.date === date ? current.summary : null,
         trouble: troubleOf(error),
       }));
     }
@@ -141,64 +153,86 @@ export default function DayScreen() {
   const summary = current?.summary ?? null;
 
   const moments = useMemo(() => {
-    if (summary === null) return [];
+    if (summary === null) {
+      return [];
+    }
     const all: Moment[] = groupByMoment(summary.meals).map((group) => ({
       ...group,
       absent: null,
     }));
+
     // A main moment with nothing in it keeps its place in the day, under the ones after it.
     for (const moment of MAIN_MOMENTS) {
-      if (all.some((group) => group.mealType === moment)) continue;
-      const fasted = summary.fasted.includes(moment);
-      if (!fasted && (skipped ?? []).some((usually) => usually === moment))
+      if (all.some((group) => group.mealType === moment)) {
         continue;
+      }
+      const fasted = summary.fasted.includes(moment);
+
+      if (!fasted && (skipped ?? []).some((usually) => usually === moment)) {
+        continue;
+      }
       const made: Moment = {
+        absent: fasted ? "fasted" : "missing",
         mealType: moment,
         meals: [],
         totalKcal: 0,
-        absent: fasted ? "fasted" : "missing",
       };
+
       const at = all.findIndex(
         (group) => MOMENT_ORDER[group.mealType] < MOMENT_ORDER[moment]
       );
-      if (at === -1) all.push(made);
-      else all.splice(at, 0, made);
+
+      if (at === -1) {
+        all.push(made);
+      } else {
+        all.splice(at, 0, made);
+      }
     }
+
     return all;
   }, [summary, skipped]);
 
-  if (!valid) return <Redirect href="/" />;
+  if (!valid) {
+    return <Redirect href="/" />;
+  }
 
   const shift = (days: number) => {
     const day = new Date(`${date}T12:00:00`);
     day.setDate(day.getDate() + days);
+
     return todayKey(day);
   };
+
   const previous = shift(-1);
   const next = shift(1);
   const shownDate = new Date(`${date}T12:00:00`);
+
   const titled = dateFormat(
     shownDate.getFullYear() === Number(today.slice(0, 4))
       ? DAY_TITLE
       : DAY_TITLE_YEAR
   ).format(shownDate);
+
   const title = titled.charAt(0).toUpperCase() + titled.slice(1);
+
   const daysAgo = Math.round(
     (new Date(`${today}T12:00:00`).getTime() - shownDate.getTime()) / 86_400_000
   );
 
   const over = summary !== null && summary.remainingKcal < 0;
+
   // The day's bar is cut by what each macro brought, against the objective or what was eaten past it.
   const scale =
     summary === null ? 0 : Math.max(summary.budgetKcal, summary.consumedKcal);
+
   const line = {
-    marginLeft: ROW_INSET,
-    height: StyleSheet.hairlineWidth,
     backgroundColor: theme.color.line,
+    height: StyleSheet.hairlineWidth,
+    marginLeft: ROW_INSET,
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader
         onClose={() => router.back()}
         right={
@@ -206,10 +240,10 @@ export default function DayScreen() {
             interactive
             fallback={theme.color.surface}
             style={{
-              height: 44,
+              alignItems: "center",
               borderRadius: 22,
               flexDirection: "row",
-              alignItems: "center",
+              height: 44,
               paddingHorizontal: theme.space.xs,
             }}
           >
@@ -217,10 +251,10 @@ export default function DayScreen() {
               onPress={() => router.setParams({ date: previous })}
               accessibilityLabel={t("details.day.previous")}
               style={{
-                width: 40,
-                height: 44,
                 alignItems: "center",
+                height: 44,
                 justifyContent: "center",
+                width: 40,
               }}
             >
               <Icon
@@ -236,10 +270,10 @@ export default function DayScreen() {
                 onPress={() => router.dismissTo("/")}
                 accessibilityLabel={t("details.day.goToToday")}
                 style={{
-                  minHeight: 44,
-                  flexDirection: "row",
                   alignItems: "center",
+                  flexDirection: "row",
                   gap: 2,
+                  minHeight: 44,
                   paddingLeft: theme.space.xs,
                   paddingRight: theme.space.sm,
                 }}
@@ -261,10 +295,10 @@ export default function DayScreen() {
                 onPress={() => router.setParams({ date: next })}
                 accessibilityLabel={t("details.day.next")}
                 style={{
-                  width: 40,
-                  height: 44,
                   alignItems: "center",
+                  height: 44,
                   justifyContent: "center",
+                  width: 40,
                 }}
               >
                 <Icon
@@ -304,18 +338,18 @@ export default function DayScreen() {
       {summary === null && current?.status === "error" ? (
         <View
           style={{
-            flex: 1,
             alignItems: "center",
+            flex: 1,
+            gap: 16,
             justifyContent: "center",
             padding: 30,
-            gap: 16,
           }}
         >
           <Text
             accessibilityRole="alert"
             style={[
               theme.text.bodyStrong,
-              { textAlign: "center", color: theme.color.inkSecondary },
+              { color: theme.color.inkSecondary, textAlign: "center" },
             ]}
           >
             {current.trouble === "network"
@@ -338,53 +372,53 @@ export default function DayScreen() {
         >
           <View
             style={{
+              backgroundColor: theme.color.card,
+              borderRadius: theme.radius.card,
               height: 76,
-              borderRadius: theme.radius.card,
-              backgroundColor: theme.color.card,
             }}
           />
           <View
             style={{
-              marginTop: 28,
-              marginHorizontal: theme.space.screen,
-              width: 90,
-              height: 12,
-              borderRadius: 6,
               backgroundColor: theme.color.track,
-            }}
-          />
-          <View
-            style={{
-              marginTop: theme.space.sm,
-              height: 64,
-              borderRadius: theme.radius.card,
-              backgroundColor: theme.color.card,
-            }}
-          />
-          <View
-            style={{
-              marginTop: 28,
-              marginHorizontal: theme.space.screen,
-              width: 90,
-              height: 12,
               borderRadius: 6,
-              backgroundColor: theme.color.track,
+              height: 12,
+              marginHorizontal: theme.space.screen,
+              marginTop: 28,
+              width: 90,
             }}
           />
           <View
             style={{
-              marginTop: theme.space.sm,
-              height: 64,
-              borderRadius: theme.radius.card,
               backgroundColor: theme.color.card,
+              borderRadius: theme.radius.card,
+              height: 64,
+              marginTop: theme.space.sm,
+            }}
+          />
+          <View
+            style={{
+              backgroundColor: theme.color.track,
+              borderRadius: 6,
+              height: 12,
+              marginHorizontal: theme.space.screen,
+              marginTop: 28,
+              width: 90,
+            }}
+          />
+          <View
+            style={{
+              backgroundColor: theme.color.card,
+              borderRadius: theme.radius.card,
+              height: 64,
+              marginTop: theme.space.sm,
             }}
           />
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={{
-            paddingTop: theme.space.md,
             paddingBottom: insets.bottom + 96,
+            paddingTop: theme.space.md,
           }}
           refreshControl={
             <RefreshControl
@@ -399,27 +433,27 @@ export default function DayScreen() {
             accessibilityLabel={
               over
                 ? t("details.day.eatenLabelOver", {
-                    eaten: formatKcal(summary.consumedKcal),
                     budget: formatKcal(summary.budgetKcal),
+                    eaten: formatKcal(summary.consumedKcal),
                     over: formatKcal(-summary.remainingKcal),
                   })
                 : t("details.day.eatenLabel", {
-                    eaten: formatKcal(summary.consumedKcal),
                     budget: formatKcal(summary.budgetKcal),
+                    eaten: formatKcal(summary.consumedKcal),
                   })
             }
             style={{
-              marginHorizontal: theme.space.screen,
               backgroundColor: theme.color.card,
               borderRadius: theme.radius.card,
-              padding: theme.space.lg,
               gap: theme.space.sm,
+              marginHorizontal: theme.space.screen,
+              padding: theme.space.lg,
             }}
           >
             <View
               style={{
-                flexDirection: "row",
                 alignItems: "baseline",
+                flexDirection: "row",
                 gap: theme.space.sm,
               }}
             >
@@ -430,10 +464,10 @@ export default function DayScreen() {
                 style={[
                   theme.text.figure,
                   {
+                    color: theme.color.ink,
                     flexShrink: 1,
                     fontSize: 24,
                     lineHeight: 30,
-                    color: theme.color.ink,
                   },
                 ]}
               >
@@ -442,7 +476,7 @@ export default function DayScreen() {
               <Text
                 style={[
                   theme.text.body,
-                  { flex: 1, color: theme.color.inkSecondary },
+                  { color: theme.color.inkSecondary, flex: 1 },
                 ]}
               >
                 {t("details.day.eaten")}
@@ -465,10 +499,10 @@ export default function DayScreen() {
             </View>
             <View
               style={{
-                height: 8,
-                borderRadius: 4,
                 backgroundColor: theme.color.surface,
+                borderRadius: 4,
                 flexDirection: "row",
+                height: 8,
                 overflow: "hidden",
               }}
             >
@@ -477,8 +511,8 @@ export default function DayScreen() {
                   <View
                     key={macro.key}
                     style={{
-                      width: `${Math.min(100, ((summary[macro.key].consumedG * macro.kcalPerG) / scale) * 100)}%`,
                       backgroundColor: theme.color[macro.key],
+                      width: `${Math.min(100, ((summary[macro.key].consumedG * macro.kcalPerG) / scale) * 100)}%`,
                     }}
                   />
                 )
@@ -490,9 +524,9 @@ export default function DayScreen() {
               style={[
                 theme.text.caption,
                 {
+                  color: theme.color.inkSecondary,
                   marginTop: theme.space.sm,
                   paddingHorizontal: 2 * theme.space.screen,
-                  color: theme.color.inkSecondary,
                 },
               ]}
             >
@@ -509,11 +543,11 @@ export default function DayScreen() {
             >
               <View
                 style={{
-                  paddingHorizontal: 2 * theme.space.screen,
-                  paddingBottom: 6,
-                  flexDirection: "row",
                   alignItems: "baseline",
+                  flexDirection: "row",
                   justifyContent: "space-between",
+                  paddingBottom: 6,
+                  paddingHorizontal: 2 * theme.space.screen,
                 }}
               >
                 <Eyebrow>{formatMealType(group.mealType)}</Eyebrow>
@@ -530,10 +564,10 @@ export default function DayScreen() {
               </View>
               <View
                 style={{
-                  marginHorizontal: theme.space.screen,
-                  borderRadius: theme.radius.card,
-                  overflow: "hidden",
                   backgroundColor: theme.color.card,
+                  borderRadius: theme.radius.card,
+                  marginHorizontal: theme.space.screen,
+                  overflow: "hidden",
                 }}
               >
                 {group.absent !== null && (
@@ -559,27 +593,27 @@ export default function DayScreen() {
       <View
         pointerEvents="box-none"
         style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: insets.bottom + theme.space.lg,
           alignItems: "center",
+          bottom: insets.bottom + theme.space.lg,
+          left: 0,
+          position: "absolute",
+          right: 0,
         }}
       >
         <Tap
           haptic
-          onPress={() => router.push({ pathname: "/camera", params: { date } })}
+          onPress={() => router.push({ params: { date }, pathname: "/camera" })}
           accessibilityLabel={t("details.day.addLabel", { day: titled })}
         >
           <Glass
             interactive
             fallback={theme.color.card}
             style={{
-              minHeight: 48,
+              alignItems: "center",
               borderRadius: 24,
               flexDirection: "row",
-              alignItems: "center",
               gap: theme.space.sm,
+              minHeight: 48,
               paddingHorizontal: 20,
             }}
           >

@@ -1,12 +1,10 @@
 import {
   favoriteSchema,
   foodSuggestionSchema,
-  type Favorite,
-  type FavoriteLine,
-  type FoodSuggestion,
   parse,
   list,
 } from "@gloups/contracts";
+import type { Favorite, FavoriteLine, FoodSuggestion } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
@@ -56,16 +54,6 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
     }
   },
 
-  unpin: async (id) => {
-    const kept = get().favorites.filter((favorite) => favorite.id !== id);
-    set({ favorites: kept });
-    try {
-      await apiFetch<unknown>(`/favorites/${id}`, { method: "DELETE" });
-    } catch {
-      void get().load();
-    }
-  },
-
   retouch: async (id, patch) => {
     try {
       const updated = parse(
@@ -87,14 +75,6 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
     }
   },
 
-  used: async (id) => {
-    try {
-      await apiFetch<unknown>(`/favorites/${id}/used`, { method: "POST" });
-    } catch {
-      // The count is a sort order, not data worth a retry.
-    }
-  },
-
   search: async (query) => {
     try {
       const path =
@@ -104,6 +84,24 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
       return parse(list(foodSuggestionSchema), await apiFetch<unknown[]>(path));
     } catch {
       return [];
+    }
+  },
+
+  unpin: async (id) => {
+    const kept = get().favorites.filter((favorite) => favorite.id !== id);
+    set({ favorites: kept });
+    try {
+      await apiFetch<unknown>(`/favorites/${id}`, { method: "DELETE" });
+    } catch {
+      void get().load();
+    }
+  },
+
+  used: async (id) => {
+    try {
+      await apiFetch<unknown>(`/favorites/${id}/used`, { method: "POST" });
+    } catch {
+      // The count is a sort order, not data worth a retry.
     }
   },
 }));

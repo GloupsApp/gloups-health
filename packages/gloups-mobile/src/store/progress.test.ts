@@ -1,8 +1,8 @@
 import { barHeights } from "./progress";
 
 const day = (consumedKcal: number, logged = true) => ({
-  consumedKcal,
   budgetKcal: 2100,
+  consumedKcal,
   logged,
 });
 

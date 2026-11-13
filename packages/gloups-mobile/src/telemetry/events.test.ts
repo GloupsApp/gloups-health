@@ -10,16 +10,18 @@ const report = {
 
 function setup(send: (body: string) => Promise<boolean> = async () => true) {
   const sent: string[] = [];
+
   const telemetry = createTelemetry({
+    now: () => new Date("2026-11-06T10:00:00.000Z"),
     platform: "ios",
     release: "0.1.0",
-    now: () => new Date("2026-11-06T10:00:00.000Z"),
     send: (body) => {
       sent.push(body);
       return send(body);
     },
   });
-  return { telemetry, sent };
+
+  return { sent, telemetry };
 }
 
 describe("screenOf", () => {
@@ -75,7 +77,10 @@ describe("createTelemetry", () => {
 
   it("sends at most one batch at a time", async () => {
     const { telemetry, sent } = setup();
-    for (let index = 0; index < 25; index += 1) telemetry.track(report);
+
+    for (let index = 0; index < 25; index += 1) {
+      telemetry.track(report);
+    }
     await telemetry.flush();
 
     expect(JSON.parse(sent[0] ?? "{}").events).toHaveLength(20);
@@ -92,15 +97,22 @@ describe("createTelemetry", () => {
 
   it("caps the queue and reports what it lost", async () => {
     const { telemetry, sent } = setup();
-    for (let index = 0; index < 103; index += 1) telemetry.track(report);
+
+    for (let index = 0; index < 103; index += 1) {
+      telemetry.track(report);
+    }
     expect(telemetry.queued()).toBe(100);
 
     await telemetry.flush();
-    for (let index = 0; index < 5; index += 1) await telemetry.flush();
+
+    for (let index = 0; index < 5; index += 1) {
+      await telemetry.flush();
+    }
 
     const events = sent.flatMap(
       (body) => JSON.parse(body).events as { name: string; count?: number }[]
     );
+
     expect(events.find((event) => event.name === "queue_dropped")?.count).toBe(
       3
     );

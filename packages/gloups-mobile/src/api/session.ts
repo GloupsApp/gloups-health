@@ -21,14 +21,17 @@ export interface Session {
 let inMemory: Session | null | undefined;
 
 function parse(stored: string | null): Session | null {
-  if (stored === null) return null;
+  if (stored === null) {
+    return null;
+  }
   try {
     const value = JSON.parse(stored) as Partial<Session>;
+
     return typeof value.token === "string" && typeof value.userId === "string"
       ? {
+          email: typeof value.email === "string" ? value.email : "",
           token: value.token,
           userId: value.userId,
-          email: typeof value.email === "string" ? value.email : "",
         }
       : null;
   } catch {
@@ -38,8 +41,9 @@ function parse(stored: string | null): Session | null {
 
 /** The keychain is read on a cold start only; every later request uses memory. */
 export async function readSession(): Promise<Session | null> {
-  if (inMemory === undefined)
+  if (inMemory === undefined) {
     inMemory = parse(await SecureStore.getItemAsync(SESSION_KEY));
+  }
   return inMemory;
 }
 

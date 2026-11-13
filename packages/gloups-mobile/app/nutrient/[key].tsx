@@ -5,21 +5,22 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button } from "@/components/Button";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Icon } from "@/components/Icon";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import { Button } from "@/components/button";
+import { Eyebrow } from "@/components/eyebrow";
+import { Icon } from "@/components/icon";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { formatDecimal } from "@/i18n/format";
 import { NUTRIENT_SCALE } from "@/lib/nutrients";
 import { useProductStore } from "@/store/product";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const LEVEL_WORD = {
+  high: "details.nutrient.level.high",
   low: "details.nutrient.level.low",
   moderate: "details.nutrient.level.moderate",
-  high: "details.nutrient.level.high",
 } as const;
+
 const THUMB = 22;
 
 /**
@@ -40,18 +41,18 @@ export default function NutrientScreen() {
     return (
       <View
         style={{
-          flex: 1,
-          backgroundColor: theme.color.background,
           alignItems: "center",
+          backgroundColor: theme.color.background,
+          flex: 1,
+          gap: 16,
           justifyContent: "center",
           padding: 30,
-          gap: 16,
         }}
       >
         <Text
           style={[
             theme.text.body,
-            { textAlign: "center", color: theme.color.inkSecondary },
+            { color: theme.color.inkSecondary, textAlign: "center" },
           ]}
         >
           {t("details.nutrient.missing")}
@@ -69,6 +70,7 @@ export default function NutrientScreen() {
   const nutrient = finding.key as NutrientKey;
   const scale = NUTRIENT_SCALE[nutrient];
   const beneficial = nutrient === "fiber" || nutrient === "protein";
+
   // Text colours: the bands keep the lighter fills.
   const colour =
     finding.tone === "bad"
@@ -76,6 +78,7 @@ export default function NutrientScreen() {
       : finding.tone === "watch"
         ? theme.color.accentText
         : theme.color.positiveText;
+
   const word = t(
     beneficial && finding.level !== "low"
       ? finding.level === "high"
@@ -83,21 +86,23 @@ export default function NutrientScreen() {
         : "details.nutrient.level.source"
       : LEVEL_WORD[finding.level]
   );
+
   const value = formatDecimal(Math.round(finding.value * 10) / 10);
   const unit = nutrient === "energy" ? "cal" : "g";
 
   // The scale runs to half again the upper mark, so a product past it still shows.
   const span = scale.high * 1.5;
   const position = Math.min(1, finding.value / span);
+
   const bands = [
     {
-      share: scale.low / span,
       fill: beneficial ? theme.color.track : theme.color.positive,
+      share: scale.low / span,
       word: beneficial ? "" : t("details.nutrient.level.low"),
     },
     {
-      share: (scale.high - scale.low) / span,
       fill: theme.color.accent,
+      share: (scale.high - scale.low) / span,
       word: t(
         beneficial
           ? "details.nutrient.level.source"
@@ -105,8 +110,8 @@ export default function NutrientScreen() {
       ),
     },
     {
-      share: 1 - scale.high / span,
       fill: beneficial ? theme.color.positive : theme.color.danger,
+      share: 1 - scale.high / span,
       word: t(
         beneficial
           ? "details.nutrient.level.rich"
@@ -114,16 +119,17 @@ export default function NutrientScreen() {
       ),
     },
   ];
+
   const marks = [scale.low, scale.high];
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader onClose={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: theme.space.screen,
           paddingBottom: insets.bottom + 24,
+          paddingHorizontal: theme.space.screen,
         }}
       >
         <View style={{ paddingHorizontal: theme.space.xs }}>
@@ -144,33 +150,33 @@ export default function NutrientScreen() {
         <View
           accessible
           accessibilityLabel={t("details.nutrient.summaryLabel", {
-            value,
+            high: formatDecimal(scale.high),
+            level: word,
+            low: formatDecimal(scale.low),
+            scaleUnit:
+              scale.unit === "energyShare"
+                ? t("details.nutrient.energyShare")
+                : scale.unit,
             unit: t(
               unit === "cal"
                 ? "details.nutrient.calories"
                 : "details.nutrient.grams"
             ),
-            level: word,
-            low: formatDecimal(scale.low),
-            high: formatDecimal(scale.high),
-            scaleUnit:
-              scale.unit === "energyShare"
-                ? t("details.nutrient.energyShare")
-                : scale.unit,
+            value,
           })}
           style={{
-            marginTop: theme.space.md,
             backgroundColor: theme.color.card,
             borderRadius: theme.radius.card,
+            marginTop: theme.space.md,
             padding: theme.space.lg,
           }}
         >
           <View
             style={{
-              flexDirection: "row",
               alignItems: "flex-start",
-              justifyContent: "space-between",
+              flexDirection: "row",
               gap: 12,
+              justifyContent: "space-between",
             }}
           >
             <View style={{ flexShrink: 1 }}>
@@ -202,41 +208,41 @@ export default function NutrientScreen() {
           </View>
 
           <View
-            style={{ marginTop: 22, height: THUMB, justifyContent: "center" }}
+            style={{ height: THUMB, justifyContent: "center", marginTop: 22 }}
           >
             <View
               style={{
-                height: 8,
                 borderRadius: 4,
-                overflow: "hidden",
                 flexDirection: "row",
+                height: 8,
+                overflow: "hidden",
               }}
             >
               {bands.map((band, index) => (
                 <View
                   key={index}
                   style={{
-                    width: `${band.share * 100}%`,
                     backgroundColor: band.fill,
+                    width: `${band.share * 100}%`,
                   }}
                 />
               ))}
             </View>
             <View
               style={{
-                position: "absolute",
-                left: `${position * 100}%`,
-                width: THUMB,
-                height: THUMB,
-                marginLeft: -THUMB / 2,
-                borderRadius: THUMB / 2,
                 backgroundColor: theme.color.card,
-                borderWidth: 0.5,
                 borderColor: theme.color.line,
+                borderRadius: THUMB / 2,
+                borderWidth: 0.5,
+                height: THUMB,
+                left: `${position * 100}%`,
+                marginLeft: -THUMB / 2,
+                position: "absolute",
                 shadowColor: "#000000",
+                shadowOffset: { height: 1, width: 0 },
                 shadowOpacity: 0.25,
                 shadowRadius: 3,
-                shadowOffset: { width: 0, height: 1 },
+                width: THUMB,
               }}
             />
           </View>
@@ -248,15 +254,15 @@ export default function NutrientScreen() {
                 style={[
                   theme.text.caption,
                   {
-                    fontSize: 12,
-                    position: "absolute",
-                    left: `${(mark / span) * 100}%`,
-                    transform: [{ translateX: "-50%" }],
                     color: theme.color.inkSecondary,
+                    fontSize: 12,
+                    left: `${(mark / span) * 100}%`,
+                    position: "absolute",
+                    transform: [{ translateX: "-50%" }],
                   },
                 ]}
               >
-                {`${formatDecimal(mark)}\u00a0${scale.unit === "energyShare" ? "%" : scale.unit}`}
+                {`${formatDecimal(mark)}\u00A0${scale.unit === "energyShare" ? "%" : scale.unit}`}
               </Text>
             ))}
           </View>
@@ -267,10 +273,10 @@ export default function NutrientScreen() {
                 style={[
                   theme.text.caption,
                   {
-                    fontSize: 12,
-                    width: `${band.share * 100}%`,
-                    textAlign: "center",
                     color: theme.color.inkSecondary,
+                    fontSize: 12,
+                    textAlign: "center",
+                    width: `${band.share * 100}%`,
                   },
                 ]}
               >
@@ -284,9 +290,9 @@ export default function NutrientScreen() {
           style={[
             theme.text.caption,
             {
-              marginTop: 6,
-              marginHorizontal: theme.space.lg,
               color: theme.color.inkSecondary,
+              marginHorizontal: theme.space.lg,
+              marginTop: 6,
             },
           ]}
         >
@@ -295,9 +301,9 @@ export default function NutrientScreen() {
 
         <Eyebrow
           style={{
-            marginTop: theme.space.xl,
             marginBottom: 6,
             marginHorizontal: theme.space.lg,
+            marginTop: theme.space.xl,
           }}
         >
           {t("details.nutrient.why")}
@@ -316,9 +322,9 @@ export default function NutrientScreen() {
 
         <View
           style={{
-            marginTop: theme.space.md,
             backgroundColor: theme.color.card,
             borderRadius: theme.radius.card,
+            marginTop: theme.space.md,
             paddingHorizontal: theme.space.lg,
           }}
         >
@@ -327,14 +333,14 @@ export default function NutrientScreen() {
             onPress={() => setExplained((was) => !was)}
             accessibilityState={{ expanded: explained }}
             style={{
-              minHeight: 48,
-              flexDirection: "row",
               alignItems: "center",
+              flexDirection: "row",
               gap: 10,
+              minHeight: 48,
             }}
           >
             <Text
-              style={[theme.text.body, { flex: 1, color: theme.color.ink }]}
+              style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}
             >
               {t(
                 beneficial
@@ -359,8 +365,8 @@ export default function NutrientScreen() {
                 theme.text.label,
                 {
                   ...theme.font.body,
-                  paddingBottom: 14,
                   color: theme.color.inkSecondary,
+                  paddingBottom: 14,
                 },
               ]}
             >

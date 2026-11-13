@@ -21,6 +21,7 @@ describe("health preferences", () => {
     const AsyncStorage = jest.requireMock(
       "@react-native-async-storage/async-storage"
     );
+
     await AsyncStorage.setItem(
       "gloups.healthPreferences",
       JSON.stringify({ weight: false })

@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon } from "@/components/Icon";
-import { Trajectory } from "@/components/progress/Trajectory";
-import { SheetHeader } from "@/components/SheetHeader";
+import { Icon } from "@/components/icon";
+import { Trajectory } from "@/components/progress/trajectory";
+import { SheetHeader } from "@/components/sheet-header";
 import {
   formatArrival,
   formatDay,
@@ -14,9 +14,10 @@ import {
   formatTargetKg,
 } from "@/lib/progress-format";
 import { useProgressStore } from "@/store/progress";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const DAY_MS = 86_400_000;
+
 /** A step passed this recently is still worth a line. */
 const FRESH_MILESTONE_DAYS = 7;
 
@@ -30,20 +31,20 @@ export default function WeightScreen() {
   const progress = useProgressStore((state) => state.progress);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader onClose={() => router.back()} />
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: theme.space.screen,
-          paddingBottom: insets.bottom + 24,
           gap: 12,
+          paddingBottom: insets.bottom + 24,
+          paddingHorizontal: theme.space.screen,
         }}
       >
         <Text
           accessibilityRole="header"
           style={[
             theme.text.title,
-            { paddingHorizontal: theme.space.xs, color: theme.color.ink },
+            { color: theme.color.ink, paddingHorizontal: theme.space.xs },
           ]}
         >
           {t("details.weight.title")}
@@ -72,9 +73,11 @@ function Road({
   const current = progress.latestKg ?? trend?.kg ?? null;
   // The path to the target reads the smoothed weight, the same the arrival date is computed on.
   const smoothed = trend?.kg ?? current;
+
   // Rounded as it is shown: a delta that reads 0,0 kg is no progress at all.
   const moved =
     smoothed === null ? 0 : Math.round((smoothed - target.startKg) * 10) / 10;
+
   const share =
     smoothed === null
       ? 0
@@ -85,33 +88,39 @@ function Road({
             (target.startKg - smoothed) / (target.startKg - target.kg)
           )
         );
+
   const next = progress.milestones.find((step) => step.reachedOn === null);
+
   const fresh = progress.milestones
     .filter((step) => step.reachedOn !== null)
     .at(-1);
-  const today = progress.month[progress.month.length - 1].date;
+
+  const today = progress.month.at(-1).date;
+
   const freshLine =
     fresh !== undefined &&
     fresh.reachedOn !== null &&
     time(today) - time(fresh.reachedOn) <= FRESH_MILESTONE_DAYS * DAY_MS
       ? t("details.weight.milestonePassed", {
-          kg: fresh.kg,
           day: formatDay(fresh.reachedOn),
+          kg: fresh.kg,
         })
       : null;
+
   const arrival = projection === null ? null : formatArrival(projection);
+
   const separator = {
-    marginLeft: 16,
-    height: StyleSheet.hairlineWidth,
     backgroundColor: theme.color.line,
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 16,
   } as const;
 
   return (
     <View
       style={{
         backgroundColor: theme.color.card,
-        borderRadius: theme.radius.card,
         borderCurve: "continuous",
+        borderRadius: theme.radius.card,
         overflow: "hidden",
       }}
     >
@@ -119,10 +128,10 @@ function Road({
         <>
           <View
             style={{
+              gap: 8,
+              paddingBottom: 14,
               paddingHorizontal: 16,
               paddingTop: 12,
-              paddingBottom: 14,
-              gap: 8,
             }}
           >
             <View
@@ -143,10 +152,10 @@ function Road({
             >
               <View
                 style={{
-                  flexDirection: "row",
                   alignItems: "baseline",
-                  justifyContent: "space-between",
+                  flexDirection: "row",
                   gap: 12,
+                  justifyContent: "space-between",
                 }}
               >
                 <Text style={[theme.text.meta, { color: theme.color.ink }]}>
@@ -172,19 +181,19 @@ function Road({
               </View>
               <View
                 style={{
-                  height: 8,
-                  borderRadius: 4,
                   backgroundColor: theme.color.surface,
+                  borderRadius: 4,
+                  height: 8,
                   overflow: "hidden",
                 }}
               >
                 {share > 0 && (
                   <View
                     style={{
-                      width: `${share * 100}%`,
-                      height: "100%",
-                      borderRadius: 4,
                       backgroundColor: theme.color.accent,
+                      borderRadius: 4,
+                      height: "100%",
+                      width: `${share * 100}%`,
                     }}
                   />
                 )}
@@ -192,12 +201,12 @@ function Road({
                   <View
                     key={step.kg}
                     style={{
+                      backgroundColor: theme.color.card,
+                      bottom: 0,
+                      left: `${((target.startKg - step.kg) / (target.startKg - target.kg)) * 100}%`,
                       position: "absolute",
                       top: 0,
-                      bottom: 0,
                       width: 2,
-                      left: `${((target.startKg - step.kg) / (target.startKg - target.kg)) * 100}%`,
-                      backgroundColor: theme.color.card,
                     }}
                   />
                 ))}
@@ -246,21 +255,21 @@ function Road({
         accessibilityHint={t("details.weight.targetHint")}
         style={({ pressed }) => [
           {
+            alignItems: "center",
+            flexDirection: "row",
+            gap: 8,
             minHeight: 48,
             paddingHorizontal: 16,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
           },
           pressed && { backgroundColor: theme.color.surface },
         ]}
       >
-        <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>
+        <Text style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}>
           {t("details.weight.target")}
         </Text>
         <Text
           style={[theme.text.body, { color: theme.color.inkSecondary }]}
-        >{`${formatTargetKg(target.kg)}\u00a0kg`}</Text>
+        >{`${formatTargetKg(target.kg)}\u00A0kg`}</Text>
         <Icon
           name="chevron"
           size={14}
@@ -276,9 +285,9 @@ function Road({
             style={[
               theme.text.caption,
               {
+                color: theme.color.inkSecondary,
                 paddingHorizontal: 16,
                 paddingVertical: 12,
-                color: theme.color.inkSecondary,
               },
             ]}
           >

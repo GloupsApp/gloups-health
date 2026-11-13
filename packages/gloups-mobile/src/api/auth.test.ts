@@ -18,24 +18,28 @@ function answer(
   headers: Record<string, string> = {}
 ): jest.Mock {
   const fetch = jest.fn(
-    async () => new Response(JSON.stringify(body), { status, headers })
+    async () => new Response(JSON.stringify(body), { headers, status })
   );
+
   globalThis.fetch = fetch as unknown as typeof globalThis.fetch;
+
   return fetch;
 }
 
 const signedIn = {
-  user: { id: "user-1", email: "ada@example.test" },
   token: "bare-token",
+  user: { email: "ada@example.test", id: "user-1" },
 };
 
 async function trouble(attempt: Promise<void>): Promise<string> {
   const error = await attempt.then(
     () => null,
-    (failure: unknown) => failure
+    (error_: unknown) => error_
   );
-  if (!(error instanceof SignInError))
+
+  if (!(error instanceof SignInError)) {
     throw new Error(`expected a SignInError, got ${String(error)}`);
+  }
   return error.trouble;
 }
 
@@ -48,16 +52,16 @@ describe("signing in", () => {
     await signUpWithEmail(" ada@example.test ", "synthetic-password-1");
 
     await expect(readSession()).resolves.toEqual({
+      email: "ada@example.test",
       token: "bare-token.signature",
       userId: "user-1",
-      email: "ada@example.test",
     });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("http://api/api/auth/sign-up/email");
     expect(JSON.parse(String(init.body))).toEqual({
       email: "ada@example.test",
-      password: "synthetic-password-1",
       name: "",
+      password: "synthetic-password-1",
     });
   });
 
@@ -71,8 +75,8 @@ describe("signing in", () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("http://api/api/auth/sign-in/social");
     expect(JSON.parse(String(init.body))).toEqual({
+      idToken: { nonce: "raw-nonce", token: "apple-identity-token" },
       provider: "apple",
-      idToken: { token: "apple-identity-token", nonce: "raw-nonce" },
     });
   });
 
@@ -119,7 +123,7 @@ describe("signing in", () => {
   });
 
   it("refuses an answer without a token rather than keeping half a session", async () => {
-    await writeSession({ token: "kept", userId: "u0", email: "" });
+    await writeSession({ email: "", token: "kept", userId: "u0" });
     answer(200, signedIn);
 
     expect(
@@ -131,7 +135,7 @@ describe("signing in", () => {
 
 describe("signing out", () => {
   it("ends the session on the server, then forgets it here", async () => {
-    await writeSession({ token: "signed.token", userId: "u1", email: "" });
+    await writeSession({ email: "", token: "signed.token", userId: "u1" });
     const fetch = answer(200, { success: true });
 
     await signOutOfServer();
@@ -145,7 +149,7 @@ describe("signing out", () => {
   });
 
   it("forgets the session even when the server cannot be reached", async () => {
-    await writeSession({ token: "signed.token", userId: "u1", email: "" });
+    await writeSession({ email: "", token: "signed.token", userId: "u1" });
     globalThis.fetch = jest.fn(async () => {
       throw new TypeError("Network request failed");
     }) as unknown as typeof fetch;

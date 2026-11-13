@@ -4,15 +4,15 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button } from "@/components/Button";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Icon } from "@/components/Icon";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import { Button } from "@/components/button";
+import { Eyebrow } from "@/components/eyebrow";
+import { Icon } from "@/components/icon";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { formatKcal, formatMealType } from "@/lib/format";
 import { MACROS } from "@/lib/macros";
 import { useDayStore } from "@/store/day";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 export default function MacroScreen() {
   const { t } = useTranslation();
@@ -23,24 +23,25 @@ export default function MacroScreen() {
   const [opened, setOpened] = useState<"what" | "where" | null>(null);
 
   const macro = MACROS.find((candidate) => candidate.key === key);
+
   // Only reachable from the day screen, so the day is loaded; a cold deep link
   // gets a way out rather than a blank sheet.
   if (macro === undefined || summary === null) {
     return (
       <View
         style={{
-          flex: 1,
-          backgroundColor: theme.color.background,
           alignItems: "center",
+          backgroundColor: theme.color.background,
+          flex: 1,
+          gap: 16,
           justifyContent: "center",
           padding: 30,
-          gap: 16,
         }}
       >
         <Text
           style={[
             theme.text.body,
-            { textAlign: "center", color: theme.color.inkSecondary },
+            { color: theme.color.inkSecondary, textAlign: "center" },
           ]}
         >
           {t("details.macro.missing")}
@@ -65,32 +66,33 @@ export default function MacroScreen() {
   const contributors = summary.meals
     .filter((meal) => meal.status === "analyzed" && meal[`${macro.key}G`] > 0)
     .sort((a, b) => b[`${macro.key}G`] - a[`${macro.key}G`]);
+
   const rowSeparator = {
-    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.color.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
   } as const;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader onClose={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: theme.space.screen,
           paddingBottom: insets.bottom + 24,
+          paddingHorizontal: theme.space.screen,
         }}
       >
         <View
           accessible
           accessibilityLabel={t("details.macro.summaryLabel", {
-            label: macro.label,
             consumed: Math.round(consumedG),
+            label: macro.label,
             target: Math.round(targetG),
           })}
           style={{
-            gap: 2,
             backgroundColor: theme.color.card,
             borderRadius: theme.radius.card,
+            gap: 2,
             padding: theme.space.lg,
           }}
         >
@@ -109,24 +111,24 @@ export default function MacroScreen() {
             <Text style={[theme.text.figureLarge, { color: ink }]}>
               {Math.round(consumedG)}
             </Text>
-            {` / ${Math.round(targetG)}\u00a0g`}
+            {` / ${Math.round(targetG)}\u00A0g`}
           </Text>
           <View
             style={{
+              backgroundColor: theme.color.track,
+              borderRadius: 3,
               height: 6,
               marginTop: 4,
-              borderRadius: 3,
-              backgroundColor: theme.color.track,
               overflow: "hidden",
             }}
           >
             {ratio > 0 && (
               <View
                 style={{
-                  width: `${ratio * 100}%`,
-                  height: "100%",
-                  borderRadius: 3,
                   backgroundColor: color,
+                  borderRadius: 3,
+                  height: "100%",
+                  width: `${ratio * 100}%`,
                 }}
               />
             )}
@@ -137,9 +139,9 @@ export default function MacroScreen() {
           style={[
             theme.text.caption,
             {
-              marginTop: theme.space.sm,
-              marginHorizontal: theme.space.lg,
               color: theme.color.inkSecondary,
+              marginHorizontal: theme.space.lg,
+              marginTop: theme.space.sm,
             },
           ]}
         >
@@ -157,9 +159,9 @@ export default function MacroScreen() {
 
         <View
           style={{
-            marginTop: theme.space.xl,
             backgroundColor: theme.color.card,
             borderRadius: theme.radius.card,
+            marginTop: theme.space.xl,
             overflow: "hidden",
           }}
         >
@@ -174,6 +176,7 @@ export default function MacroScreen() {
             ] as const
           ).map((entry, index) => {
             const open = opened === entry.id;
+
             return (
               <View
                 key={entry.id}
@@ -187,16 +190,16 @@ export default function MacroScreen() {
                   onPress={() => setOpened(open ? null : entry.id)}
                   accessibilityState={{ expanded: open }}
                   style={{
-                    minHeight: 48,
-                    flexDirection: "row",
                     alignItems: "center",
+                    flexDirection: "row",
                     gap: 10,
+                    minHeight: 48,
                   }}
                 >
                   <Text
                     style={[
                       theme.text.body,
-                      { flex: 1, color: theme.color.ink },
+                      { color: theme.color.ink, flex: 1 },
                     ]}
                   >
                     {entry.label}
@@ -218,8 +221,8 @@ export default function MacroScreen() {
                       theme.text.label,
                       {
                         ...theme.font.body,
-                        paddingBottom: 14,
                         color: theme.color.inkSecondary,
+                        paddingBottom: 14,
                       },
                     ]}
                   >
@@ -235,9 +238,9 @@ export default function MacroScreen() {
           <>
             <Eyebrow
               style={{
-                marginTop: theme.space.xl,
                 marginBottom: 6,
                 marginHorizontal: theme.space.lg,
+                marginTop: theme.space.xl,
               }}
             >
               {t("details.macro.sources")}
@@ -251,29 +254,30 @@ export default function MacroScreen() {
             >
               {contributors.map((meal, index) => {
                 const grams = meal[`${macro.key}G`];
+
                 return (
                   <Tap
                     key={meal.id}
                     dim={false}
                     onPress={() =>
                       router.replace({
-                        pathname: "/meal/[id]",
                         params: { id: meal.id },
+                        pathname: "/meal/[id]",
                       })
                     }
                     accessibilityLabel={t("details.macro.mealLabel", {
-                      title: meal.title,
-                      mealType: formatMealType(meal.mealType),
                       grams: Math.round(grams),
+                      mealType: formatMealType(meal.mealType),
+                      title: meal.title,
                     })}
                     style={[
                       {
+                        alignItems: "baseline",
+                        flexDirection: "row",
+                        gap: 10,
                         marginLeft: theme.space.lg,
                         paddingRight: theme.space.lg,
                         paddingVertical: 11,
-                        flexDirection: "row",
-                        alignItems: "baseline",
-                        gap: 10,
                       },
                       index > 0 && rowSeparator,
                     ]}
@@ -295,7 +299,7 @@ export default function MacroScreen() {
                     </View>
                     <Text
                       style={[theme.text.bodyStrong, { color: ink }]}
-                    >{`${Math.round(grams)}\u00a0g`}</Text>
+                    >{`${Math.round(grams)}\u00A0g`}</Text>
                   </Tap>
                 );
               })}

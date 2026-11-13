@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { createTelemetry, httpOutcome } from "./events";
 
 const apiUrl = Constants.expoConfig?.extra?.apiUrl as string | undefined;
+
 export const enabled =
   !__DEV__ &&
   apiUrl !== undefined &&
@@ -16,10 +17,11 @@ export const telemetry = createTelemetry({
     .slice(0, 64),
   send: async (body) => {
     const response = await fetch(`${apiUrl}/api/telemetry/mobile`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
       body,
+      headers: { "content-type": "application/json" },
+      method: "POST",
     });
+
     // A refused batch would be refused again, so it is let go.
     return response.status < 500;
   },
@@ -30,7 +32,9 @@ export function trackHttp(
   status: number | "network_error",
   durationMs: number
 ) {
-  if (!enabled) return;
+  if (!enabled) {
+    return;
+  }
   const outcome = status === "network_error" ? status : httpOutcome(status);
   telemetry.track({ name: "http", operation: "api", outcome }, durationMs);
 }
@@ -45,7 +49,10 @@ export function countUncaughtErrors() {
   const { ErrorUtils } = globalThis as unknown as {
     ErrorUtils?: ErrorHandling;
   };
-  if (ErrorUtils === undefined) return;
+
+  if (ErrorUtils === undefined) {
+    return;
+  }
   const previous = ErrorUtils.getGlobalHandler();
   ErrorUtils.setGlobalHandler((error, isFatal) => {
     telemetry.track({

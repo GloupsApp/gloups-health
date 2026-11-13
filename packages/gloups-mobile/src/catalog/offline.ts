@@ -1,8 +1,5 @@
-import {
-  assessNutrients,
-  scoreProduct,
-  type AdditiveRisk,
-} from "@gloups/contracts";
+import { assessNutrients, scoreProduct } from "@gloups/contracts";
+import type { AdditiveRisk } from "@gloups/contracts";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 import { getLocales } from "expo-localization";
@@ -31,6 +28,7 @@ interface Delta {
 
 /** The countries a catalogue is built for. The phone holds one at a time. */
 export const OFFLINE_COUNTRIES = ["fr", "us"] as const;
+
 export type OfflineCountry = (typeof OFFLINE_COUNTRIES)[number];
 
 export interface OfflineState {
@@ -96,10 +94,13 @@ interface Row {
 
 /** The open database, shared by callers racing to open it. */
 let opening: Promise<SQLite.SQLiteDatabase | null> | null = null;
+
 /** Set while a new file replaces the old: opening then would recreate an empty one. */
 let swapping: Promise<void> | null = null;
+
 /** Whether the file holds the search index; files built before it only allow a scan. */
 let indexed: boolean | null = null;
+
 /**
  * The EFSA verdicts the file carries, read once per open file. Null for a file
  * built before they travelled with it.
@@ -112,6 +113,7 @@ interface Verdict {
   adi: string | null;
   sourceUrl: string | null;
 }
+
 type Verdicts = Map<string, Verdict>;
 
 const RISKS: ReadonlySet<string> = new Set<AdditiveRisk>([
@@ -143,6 +145,7 @@ const FICHE_COLUMNS = [
   "package",
   "image",
 ] as const;
+
 const SELECT_FICHE = FICHE_COLUMNS.map((column) => `p.${column}`).join(", ");
 
 function directory(): string {
@@ -155,8 +158,10 @@ export async function offlineState(): Promise<OfflineState> {
     PRODUCTS_KEY,
     COUNTRY_KEY,
   ]);
+
   const version = stored[VERSION_KEY] ?? null;
   const country = stored[COUNTRY_KEY];
+
   return {
     version,
     products: Number(stored[PRODUCTS_KEY] ?? "0"),
@@ -177,6 +182,7 @@ export async function fetchManifest(
     const manifest = await apiFetch<OfflineManifest>(
       offlinePath("manifest", country)
     );
+
     // A server from before the choice ignores the country and answers France.
     return manifest.country === country ? manifest : null;
   } catch {
@@ -194,17 +200,21 @@ export async function downloadCatalog(
   /** Null while the size is unknown: a bar at nought reads as a failure. */
   onProgress: (fraction: number | null) => void
 ): Promise<boolean> {
-  const country = manifest.country;
-  if (!isOfflineCountry(country)) return false;
+  const { country } = manifest;
+
+  if (!isOfflineCountry(country)) {
+    return false;
+  }
 
   await FileSystem.makeDirectoryAsync(directory(), {
     intermediates: true,
-  }).catch(() => undefined);
+  }).catch(() => {});
 
   // The server sends it gzipped with Content-Encoding, so what lands here is
   // already a plain SQLite file: no inflate to write in JavaScript.
   const partial = `${directory()}catalog.part`;
   let reported: number | null | undefined;
+
   const task = FileSystem.createDownloadResumable(
     streamPath(offlinePath("catalog.sqlite", country)),
     partial,
@@ -218,11 +228,15 @@ export async function downloadCatalog(
         totalBytesExpectedToWrite > 0
           ? totalBytesExpectedToWrite
           : (manifest.plainBytes ?? 0);
+
       const percent =
         expected > 0
           ? Math.min(100, Math.floor((totalBytesWritten / expected) * 100))
           : null;
-      if (percent === reported) return;
+
+      if (percent === reported) {
+        return;
+      }
       reported = percent;
       onProgress(percent === null ? null : percent / 100);
     }
@@ -230,7 +244,10 @@ export async function downloadCatalog(
 
   try {
     const done = await task.downloadAsync();
-    if (done === undefined) return false;
+
+    if (done === undefined) {
+      return false;
+    }
 
     swapping = (async () => {
       const held = await offlineState();
@@ -243,6 +260,7 @@ export async function downloadCatalog(
         [PRODUCTS_KEY]: String(manifest.products),
         [COUNTRY_KEY]: country,
       });
+
       // Only once the new one is in: a failed download leaves the old one working.
       if (held.country !== null && held.country !== country) {
         await FileSystem.deleteAsync(
@@ -252,9 +270,11 @@ export async function downloadCatalog(
       }
     })();
     await swapping;
+
     return true;
   } catch {
     await FileSystem.deleteAsync(partial, { idempotent: true });
+
     return false;
   } finally {
     swapping = null;
@@ -269,24 +289,35 @@ export async function downloadCatalog(
  */
 export async function applyDelta(manifest: OfflineManifest): Promise<boolean> {
   const state = await offlineState();
+
   if (
     !manifest.delta ||
     state.country === null ||
     state.country !== manifest.country
-  )
+  ) {
     return false;
-  if (state.version !== manifest.delta.from) return false;
+  }
+  if (state.version !== manifest.delta.from) {
+    return false;
+  }
 
   let delta: Delta;
+
   try {
     delta = await apiFetch<Delta>(offlinePath("delta.json", state.country));
   } catch {
     return false;
   }
-  if (delta.to !== manifest.version) return false;
+
+  if (delta.to !== manifest.version) {
+    return false;
+  }
 
   const db = await open();
-  if (db === null) return false;
+
+  if (db === null) {
+    return false;
+  }
 
   const columns = FICHE_COLUMNS.filter((column) => column !== "image");
   // A delete then an insert rather than a replace: the triggers keeping the
@@ -299,6 +330,7 @@ export async function applyDelta(manifest: OfflineManifest): Promise<boolean> {
       // Prepared once: thousands of rows compiled one by one is most of the time spent.
       const removing = await tx.prepareAsync(remove);
       const inserting = await tx.prepareAsync(insert);
+
       try {
         for (const row of delta.upserts) {
           await removing.executeAsync(row.barcode);
@@ -306,12 +338,15 @@ export async function applyDelta(manifest: OfflineManifest): Promise<boolean> {
             columns.map((column) => row[column] ?? null)
           );
         }
-        for (const barcode of delta.deleted)
+
+        for (const barcode of delta.deleted) {
           await removing.executeAsync(barcode);
+        }
       } finally {
         await removing.finalizeAsync();
         await inserting.finalizeAsync();
       }
+
       await tx.runAsync(
         "insert or replace into meta (key, value) values ('products', ?)",
         String(manifest.products)
@@ -325,25 +360,33 @@ export async function applyDelta(manifest: OfflineManifest): Promise<boolean> {
     [VERSION_KEY]: manifest.version,
     [PRODUCTS_KEY]: String(manifest.products),
   });
+
   return true;
 }
 
 export async function removeCatalog(): Promise<void> {
   await close();
+
   // Every country's file, so nothing a switch left behind outlives the choice to remove.
   for (const country of OFFLINE_COUNTRIES) {
     await FileSystem.deleteAsync(`${directory()}${databaseOf(country)}`, {
       idempotent: true,
     });
   }
+
   await AsyncStorage.removeMany([VERSION_KEY, PRODUCTS_KEY, COUNTRY_KEY]);
 }
 
 function open(): Promise<SQLite.SQLiteDatabase | null> {
   opening ??= (async () => {
-    if (swapping !== null) await swapping.catch(() => undefined);
+    if (swapping !== null) {
+      await swapping.catch(() => undefined);
+    }
     const { country } = await offlineState();
-    if (country === null) return null;
+
+    if (country === null) {
+      return null;
+    }
     try {
       return await SQLite.openDatabaseAsync(databaseOf(country));
     } catch {
@@ -352,8 +395,11 @@ function open(): Promise<SQLite.SQLiteDatabase | null> {
   })();
   // A failure is asked again next time: the file may be there by then.
   void opening.then((database) => {
-    if (database === null) opening = null;
+    if (database === null) {
+      opening = null;
+    }
   });
+
   return opening;
 }
 
@@ -362,6 +408,7 @@ async function close(): Promise<void> {
   opening = null;
   indexed = null;
   verdicts = null;
+
   try {
     await (await opened)?.closeAsync();
   } catch {
@@ -397,6 +444,7 @@ function verdictsOf(database: SQLite.SQLiteDatabase): Promise<Verdicts | null> {
     )
     // No such table: the file predates the verdicts.
     .catch(() => null);
+
   return verdicts;
 }
 
@@ -406,7 +454,10 @@ function verdictsOf(database: SQLite.SQLiteDatabase): Promise<Verdicts | null> {
  */
 export async function lookupOffline(barcode: string): Promise<Product | null> {
   const database = await open();
-  if (database === null) return null;
+
+  if (database === null) {
+    return null;
+  }
 
   const row = await database
     .getFirstAsync<Row>(
@@ -414,7 +465,10 @@ export async function lookupOffline(barcode: string): Promise<Product | null> {
       barcode
     )
     .catch(() => null);
-  if (row === null || row === undefined) return null;
+
+  if (row === null || row === undefined) {
+    return null;
+  }
 
   return toProduct(row, await verdictsOf(database));
 }
@@ -429,7 +483,10 @@ export async function searchOffline(
   limit = 20
 ): Promise<Product[]> {
   const database = await open();
-  if (database === null) return [];
+
+  if (database === null) {
+    return [];
+  }
 
   indexed ??=
     (await database
@@ -440,7 +497,8 @@ export async function searchOffline(
 
   if (!indexed) {
     // % and _ typed in the box are letters, not wildcards.
-    const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+    const pattern = `%${query.replaceAll(/[\\%_]/g, "\\$&")}%`;
+
     const rows = await database
       .getAllAsync<Row>(
         `select ${SELECT_FICHE} from products p where p.name like ? escape '\\' order by length(p.name) asc limit ?`,
@@ -448,7 +506,9 @@ export async function searchOffline(
         limit
       )
       .catch(() => []);
+
     const known = await verdictsOf(database);
+
     return rows.map((row) => toProduct(row, known));
   }
 
@@ -458,9 +518,13 @@ export async function searchOffline(
   const words = query
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length > 0);
+
   const kept =
     words.length > 1 ? words.filter((word) => word.length > 1) : words;
-  if (kept.length === 0) return [];
+
+  if (kept.length === 0) {
+    return [];
+  }
   const match = kept.map((word) => `"${word}"*`).join(" ");
 
   const rows = await database
@@ -471,7 +535,9 @@ export async function searchOffline(
       limit
     )
     .catch(() => []);
+
   const known = await verdictsOf(database);
+
   return rows.map((row) => toProduct(row, known));
 }
 
@@ -481,46 +547,35 @@ function toProduct(row: Row, known: Verdicts | null): Product {
   // verdict, which is "unknown", never "safe". A file built before the
   // verdicts travelled could not say, so there every additive is unread.
   const missing = known === null ? ("unread" as const) : ("unknown" as const);
+
   const facts = additives.map((code) => {
     const verdict = known?.get(code);
+
     return verdict
       ? { code, ...verdict }
       : {
+          adi: null,
           code,
           name: code.toUpperCase(),
           risk: missing,
-          adi: null,
           sourceUrl: null,
         };
   });
 
   return {
+    additiveFacts: facts,
+    alcoholPer100: 0,
+    allergens: row.allergens === null ? [] : row.allergens.split(","),
     barcode: row.barcode,
-    name: row.name,
     brand: row.brand,
-    kcalPer100: row.kcal,
-    proteinPer100: row.protein ?? 0,
     carbPer100: row.carb ?? 0,
     fatPer100: row.fat ?? 0,
     fiberPer100: row.fiber ?? 0,
-    alcoholPer100: 0,
-    sugarsPer100: row.sugars,
-    satFatPer100: row.satfat,
-    saltPer100: row.salt,
-    nutriscoreGrade: row.grade,
-    novaGroup: row.nova,
-    organic: row.organic === 1,
-    allergens: row.allergens === null ? [] : row.allergens.split(","),
-    ingredients: null,
     imageUrl: row.image ?? null,
-    portions: portionsFor(row),
-    additiveFacts: facts,
-    score: scoreProduct({
-      nutriscoreGrade: row.grade,
-      novaGroup: row.nova,
-      additives: facts.map(({ code, risk }) => ({ code, risk })),
-      organic: row.organic === 1,
-    }),
+    ingredients: null,
+    kcalPer100: row.kcal,
+    name: row.name,
+    novaGroup: row.nova,
     nutrients: assessNutrients({
       energyKcal: row.kcal,
       sugars: row.sugars,
@@ -531,6 +586,19 @@ function toProduct(row: Row, known: Verdicts | null): Product {
       protein: row.protein,
       beverage: false,
     }),
+    nutriscoreGrade: row.grade,
+    organic: row.organic === 1,
+    portions: portionsFor(row),
+    proteinPer100: row.protein ?? 0,
+    saltPer100: row.salt,
+    satFatPer100: row.satfat,
+    score: scoreProduct({
+      nutriscoreGrade: row.grade,
+      novaGroup: row.nova,
+      additives: facts.map(({ code, risk }) => ({ code, risk })),
+      organic: row.organic === 1,
+    }),
+    sugarsPer100: row.sugars,
   };
 }
 
@@ -538,8 +606,9 @@ function portionsFor(row: Row): { label: string; grams: number }[] {
   const grams = [100, row.serving, row.package].filter(
     (value): value is number => value !== null && value > 0
   );
+
   return [...new Set(grams)]
     .sort((a, b) => a - b)
     .slice(0, 4)
-    .map((value) => ({ label: `${Math.round(value)}\u00a0g`, grams: value }));
+    .map((value) => ({ grams: value, label: `${Math.round(value)}\u00a0g` }));
 }

@@ -11,17 +11,13 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  type TextInputInstance,
   View,
 } from "react-native";
+import type { TextInputInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import {
-  SignInError,
-  type SignInTrouble,
-  signInWithEmail,
-  signUpWithEmail,
-} from "@/api/auth";
+import { SignInError, signInWithEmail, signUpWithEmail } from "@/api/auth";
+import type { SignInTrouble } from "@/api/auth";
 import { resetStores } from "@/api/forget";
 import {
   SignInCancelled,
@@ -30,20 +26,21 @@ import {
   signInWithGoogle,
 } from "@/api/native-sign-in";
 import { initPurchases, purchasesChangeHands } from "@/billing/purchases";
-import { Button } from "@/components/Button";
-import { GloupMark } from "@/components/GloupMark";
-import { GoogleButton } from "@/components/GoogleButton";
+import { Button } from "@/components/button";
+import { GloupMark } from "@/components/gloup-mark";
+import { GoogleButton } from "@/components/google-button";
 import { useMeStore } from "@/store/me";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 type Mode = "sign-up" | "sign-in";
+
 type Way = "apple" | "google" | "email";
 
 /** What went wrong, in the person's words; the password bounds come from the contract. */
 function troubleText(t: TFunction, trouble: SignInTrouble): string {
   return t(`account.signIn.troubles.${trouble}`, {
-    min: PASSWORD_MIN_LENGTH,
     max: PASSWORD_MAX_LENGTH,
+    min: PASSWORD_MIN_LENGTH,
   });
 }
 
@@ -67,9 +64,11 @@ export default function SignInScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ mode?: Mode }>();
+
   const [mode, setMode] = useState<Mode>(
     params.mode === "sign-in" ? "sign-in" : "sign-up"
   );
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<Way | null>(null);
@@ -82,9 +81,12 @@ export default function SignInScreen() {
   }, []);
 
   const attempt = async (way: Way, signIn: () => Promise<void>) => {
-    if (busy !== null) return;
+    if (busy !== null) {
+      return;
+    }
     setBusy(way);
     setTrouble(null);
+
     try {
       await signIn();
       await enter();
@@ -97,6 +99,7 @@ export default function SignInScreen() {
           )
         );
       }
+
       setBusy(null);
     }
   };
@@ -104,12 +107,16 @@ export default function SignInScreen() {
   const submit = () => {
     if (email.trim() === "" || password === "") {
       setTrouble(t("account.signIn.emptyFields"));
+
       return;
     }
+
     if (mode === "sign-up" && password.length < PASSWORD_MIN_LENGTH) {
       setTrouble(troubleText(t, "password_too_short"));
+
       return;
     }
+
     void attempt("email", () =>
       mode === "sign-up"
         ? signUpWithEmail(email, password)
@@ -120,27 +127,27 @@ export default function SignInScreen() {
   const field = [
     theme.text.body,
     {
+      backgroundColor: theme.color.card,
+      borderRadius: theme.radius.card,
+      color: theme.color.ink,
       minHeight: 50,
       paddingHorizontal: theme.space.lg,
-      borderRadius: theme.radius.card,
-      backgroundColor: theme.color.card,
-      color: theme.color.ink,
     },
   ];
 
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: theme.color.background }}
+      style={{ backgroundColor: theme.color.background, flex: 1 }}
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           flexGrow: 1,
-          paddingTop: insets.top + 28,
+          gap: theme.space.md,
           paddingBottom: insets.bottom + theme.space.lg,
           paddingHorizontal: theme.space.screen,
-          gap: theme.space.md,
+          paddingTop: insets.top + 28,
         }}
       >
         <View style={{ alignItems: "center", marginBottom: theme.space.lg }}>
@@ -149,7 +156,7 @@ export default function SignInScreen() {
             accessibilityRole="header"
             style={[
               theme.text.title,
-              { marginTop: 16, textAlign: "center", color: theme.color.ink },
+              { color: theme.color.ink, marginTop: 16, textAlign: "center" },
             ]}
           >
             {mode === "sign-up"
@@ -160,10 +167,10 @@ export default function SignInScreen() {
             style={[
               theme.text.body,
               {
+                color: theme.color.inkSecondary,
                 marginTop: 8,
                 maxWidth: 320,
                 textAlign: "center",
-                color: theme.color.inkSecondary,
               },
             ]}
           >
@@ -201,17 +208,17 @@ export default function SignInScreen() {
 
         <View
           style={{
-            flexDirection: "row",
             alignItems: "center",
+            flexDirection: "row",
             gap: theme.space.sm,
             marginVertical: theme.space.xs,
           }}
         >
           <View
             style={{
+              backgroundColor: theme.color.line,
               flex: 1,
               height: StyleSheet.hairlineWidth,
-              backgroundColor: theme.color.line,
             }}
           />
           <Text
@@ -221,9 +228,9 @@ export default function SignInScreen() {
           </Text>
           <View
             style={{
+              backgroundColor: theme.color.line,
               flex: 1,
               height: StyleSheet.hairlineWidth,
-              backgroundColor: theme.color.line,
             }}
           />
         </View>

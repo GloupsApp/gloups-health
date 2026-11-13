@@ -1,5 +1,6 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -11,19 +12,20 @@ import {
   View,
 } from "react-native";
 
-import { Button } from "@/components/Button";
-import { CoachButton } from "@/components/CoachButton";
-import { Icon, type IconName } from "@/components/Icon";
-import { Macros } from "@/components/progress/Macros";
-import { Summary } from "@/components/progress/Summary";
-import { Week } from "@/components/progress/Week";
-import { WeighIns } from "@/components/progress/WeighIns";
-import { Why } from "@/components/progress/Why";
+import { Button } from "@/components/button";
+import { CoachButton } from "@/components/coach-button";
+import { Icon } from "@/components/icon";
+import type { IconName } from "@/components/icon";
+import { Macros } from "@/components/progress/macros";
+import { Summary } from "@/components/progress/summary";
+import { Week } from "@/components/progress/week";
+import { WeighIns } from "@/components/progress/weigh-ins";
+import { Why } from "@/components/progress/why";
 import { formatKcal } from "@/lib/format";
 import { useMeStore } from "@/store/me";
 import { useProgressStore } from "@/store/progress";
 import { useWeightsStore } from "@/store/weights";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 type Section = "week" | "why" | "weighIns";
 
@@ -39,16 +41,18 @@ export default function ProgressScreen() {
   const loadWeights = useWeightsStore((state) => state.load);
   const weighIns = useWeightsStore((state) => state.weights.length);
   const [open, setOpen] = useState<Section | null>(null);
+
   const toggle = useCallback(
     (section: Section) => setOpen((was) => (was === section ? null : section)),
     []
   );
+
   const targets = useMemo(
     () => ({
-      proteinTargetG: profile?.proteinTargetG ?? 0,
       carbTargetG: profile?.carbTargetG ?? 0,
       fatTargetG: profile?.fatTargetG ?? 0,
       fiberTargetG: profile?.fiberTargetG ?? 0,
+      proteinTargetG: profile?.proteinTargetG ?? 0,
     }),
     [profile]
   );
@@ -60,10 +64,12 @@ export default function ProgressScreen() {
     void loadWeights();
     void useMeStore.getState().load();
   }, [load, loadWeights]);
+
   useFocusEffect(reload);
 
   // Only a pull spins: a refresh started elsewhere would push the screen down and back.
   const [refreshing, setRefreshing] = useState(false);
+
   const pull = useCallback(async () => {
     setRefreshing(true);
     await Promise.all([load(), loadWeights(), useMeStore.getState().load()]);
@@ -74,20 +80,20 @@ export default function ProgressScreen() {
     return (
       <View
         style={{
-          flex: 1,
-          backgroundColor: theme.color.background,
           alignItems: "center",
+          backgroundColor: theme.color.background,
+          flex: 1,
           justifyContent: "center",
         }}
       >
         {status === "offline" || status === "error" ? (
           <View
-            style={{ paddingHorizontal: 30, gap: 14, alignItems: "center" }}
+            style={{ alignItems: "center", gap: 14, paddingHorizontal: 30 }}
           >
             <Text
               style={[
                 theme.text.body,
-                { textAlign: "center", color: theme.color.inkSecondary },
+                { color: theme.color.inkSecondary, textAlign: "center" },
               ]}
             >
               {status === "offline"
@@ -110,10 +116,10 @@ export default function ProgressScreen() {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      style={{ flex: 1, backgroundColor: theme.color.background }}
+      style={{ backgroundColor: theme.color.background, flex: 1 }}
       contentContainerStyle={{
-        paddingHorizontal: theme.space.screen,
         paddingBottom: 32,
+        paddingHorizontal: theme.space.screen,
       }}
       refreshControl={
         <RefreshControl
@@ -125,8 +131,8 @@ export default function ProgressScreen() {
     >
       <View
         style={{
-          flexDirection: "row",
           alignItems: "center",
+          flexDirection: "row",
           gap: theme.space.sm,
         }}
       >
@@ -135,7 +141,7 @@ export default function ProgressScreen() {
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}
-          style={[theme.text.title, { flex: 1, color: theme.color.ink }]}
+          style={[theme.text.title, { color: theme.color.ink, flex: 1 }]}
         >
           {t("home.progress.screen.title")}
         </Text>
@@ -144,9 +150,9 @@ export default function ProgressScreen() {
       {(status === "offline" || status === "error") && (
         <View
           style={{
-            marginTop: 12,
             backgroundColor: theme.color.surface,
             borderRadius: theme.radius.tile,
+            marginTop: 12,
             paddingHorizontal: 16,
             paddingVertical: 12,
           }}
@@ -167,10 +173,10 @@ export default function ProgressScreen() {
 
       <View
         style={{
-          marginTop: 12,
           backgroundColor: theme.color.card,
-          borderRadius: theme.radius.card,
           borderCurve: "continuous",
+          borderRadius: theme.radius.card,
+          marginTop: 12,
           overflow: "hidden",
         }}
       >
@@ -250,9 +256,9 @@ function Fold({
       {!first && (
         <View
           style={{
-            marginLeft: 46,
-            height: StyleSheet.hairlineWidth,
             backgroundColor: theme.color.line,
+            height: StyleSheet.hairlineWidth,
+            marginLeft: 46,
           }}
         />
       )}
@@ -263,10 +269,10 @@ function Fold({
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [
           {
-            minHeight: 48,
-            flexDirection: "row",
             alignItems: "center",
+            flexDirection: "row",
             gap: 10,
+            minHeight: 48,
             paddingLeft: theme.space.lg,
             paddingRight: 14,
           },
@@ -276,7 +282,7 @@ function Fold({
         <Icon name={icon} size={20} color={theme.color.inkSecondary} />
         <Text
           numberOfLines={1}
-          style={[theme.text.body, { flex: 1, color: theme.color.ink }]}
+          style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}
         >
           {label}
         </Text>

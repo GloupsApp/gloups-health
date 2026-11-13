@@ -8,41 +8,43 @@ import {
   pullFromHealth,
   pushMealToHealth,
   pushWeightToHealth,
-  type HealthApi,
 } from "./sync";
+import type { HealthApi } from "./sync";
 
-const activity = [{ date: "2026-09-12", activeKcal: 420, steps: 11200 }];
-const weights = [{ measuredAt: "2026-09-12T07:00:00.000Z", kg: 74.2 }];
+const activity = [{ activeKcal: 420, date: "2026-09-12", steps: 11200 }];
+const weights = [{ kg: 74.2, measuredAt: "2026-09-12T07:00:00.000Z" }];
 
 function bridgeStub(overrides: Partial<HealthBridge> = {}): HealthBridge {
   return {
-    name: "apple-health",
+    forgetAllMeals: async () => undefined,
+    forgetMeal: async () => undefined,
     isAvailable: async () => true,
-    requestPermissions: async () => true,
+    name: "apple-health",
     readActivity: async () => activity,
-    readWeights: async () => weights,
     readBody: async () => ({
       sex: null,
       birthYear: null,
       heightCm: null,
       weightKg: null,
     }),
+    readWeights: async () => weights,
+    requestPermissions: async () => true,
     watchActivity: () => () => undefined,
     writeMeal: async () => undefined,
     writeWeight: async () => undefined,
-    forgetMeal: async () => undefined,
-    forgetAllMeals: async () => undefined,
     ...overrides,
   };
 }
 
 function apiStub(): HealthApi & { payloads: unknown[] } {
   const payloads: unknown[] = [];
+
   return {
     payloads,
     sync: async (payload) => {
       payloads.push(payload);
-      return { daysWritten: 1, weightsWritten: 1, weightsSkipped: 0 };
+
+      return { daysWritten: 1, weightsSkipped: 0, weightsWritten: 1 };
     },
   };
 }
@@ -53,8 +55,8 @@ describe("pullFromHealth", () => {
     const outcome = await pullFromHealth(bridgeStub(), api);
 
     expect(outcome).toEqual({
-      status: "synced",
       daysWritten: 1,
+      status: "synced",
       weightsWritten: 1,
     });
     expect(api.payloads[0]).toEqual({ activity, weights });
@@ -63,8 +65,8 @@ describe("pullFromHealth", () => {
   it("says so when there is no bridge at all", async () => {
     const api = apiStub();
     expect(await pullFromHealth(null, api)).toEqual({
-      status: "unavailable",
       daysWritten: 0,
+      status: "unavailable",
       weightsWritten: 0,
     });
     expect(api.payloads).toHaveLength(0);
@@ -79,14 +81,15 @@ describe("pullFromHealth", () => {
 
   it("skips the round trip when the store has nothing new", async () => {
     const api = apiStub();
+
     const outcome = await pullFromHealth(
       bridgeStub({ readActivity: async () => [], readWeights: async () => [] }),
       api
     );
 
     expect(outcome).toEqual({
-      status: "synced",
       daysWritten: 0,
+      status: "synced",
       weightsWritten: 0,
     });
     expect(api.payloads).toHaveLength(0);
@@ -111,6 +114,7 @@ describe("pullFromHealth", () => {
       bridgeStub({
         readActivity: async (since) => {
           asked = since;
+
           return [];
         },
       }),
@@ -127,10 +131,12 @@ describe("pullFromHealth", () => {
       bridgeStub({
         readActivity: async (since) => {
           asked.activity = since;
+
           return [];
         },
         readWeights: async (since) => {
           asked.weights = since;
+
           return [];
         },
       }),
@@ -149,17 +155,18 @@ describe("pullFromHealth", () => {
 
 describe("pushMealToHealth", () => {
   const meal = {
-    id: "m1",
+    carbG: 56,
     eatenAt: "2026-09-12T19:20:00.000Z",
-    title: "Poulet curry",
+    fatG: 17,
+    id: "m1",
     kcal: 566,
     proteinG: 42,
-    carbG: 56,
-    fatG: 17,
+    title: "Poulet curry",
   };
 
   it("writes the meal back to the store", async () => {
     let written: unknown = null;
+
     const ok = await pushMealToHealth(
       bridgeStub({
         writeMeal: async (payload) => {
@@ -206,6 +213,7 @@ describe("pushMealToHealth", () => {
 
   it("writes two quick edits one after the other, the latest last", async () => {
     const steps: string[] = [];
+
     const bridge = bridgeStub({
       writeMeal: async (payload) => {
         steps.push(`start ${payload.kcal}`);
@@ -225,18 +233,20 @@ describe("pushMealToHealth", () => {
       expect(steps[index]).toMatch(/^start/);
       expect(steps[index + 1]).toMatch(/^end/);
     }
-    expect(steps[steps.length - 1]).toBe("end 600");
+
+    expect(steps.at(-1)).toBe("end 600");
   });
 
   it("lets a forget wait for the write before it", async () => {
     const steps: string[] = [];
+
     const bridge = bridgeStub({
+      forgetMeal: async () => {
+        steps.push("forget");
+      },
       writeMeal: async () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
         steps.push("write");
-      },
-      forgetMeal: async () => {
-        steps.push("forget");
       },
     });
 
@@ -245,7 +255,7 @@ describe("pushMealToHealth", () => {
       forgetMealInHealth(bridge, "m4"),
     ]);
 
-    expect(steps[steps.length - 1]).toBe("forget");
+    expect(steps.at(-1)).toBe("forget");
   });
 });
 
@@ -272,10 +282,11 @@ describe("connectHealth", () => {
 });
 
 describe("pushWeightToHealth", () => {
-  const reading = { measuredAt: "2026-09-29T07:12:40.000Z", kg: 71.4 };
+  const reading = { kg: 71.4, measuredAt: "2026-09-29T07:12:40.000Z" };
 
   it("writes the weigh-in at the instant the server keeps", async () => {
     let written: unknown = null;
+
     const ok = await pushWeightToHealth(
       bridgeStub({
         writeWeight: async (payload) => {

@@ -3,9 +3,9 @@ import type { PlannedIngredient } from "@gloups/contracts";
 import { plateWeight } from "./planned";
 
 const line = (name: string, quantity: string | null): PlannedIngredient => ({
+  alternative: null,
   name,
   quantity,
-  alternative: null,
 });
 
 describe("plateWeight", () => {
@@ -16,15 +16,15 @@ describe("plateWeight", () => {
         line("Poulet", "0,5 kg"),
         line("Courgette", "150g"),
       ])
-    ).toEqual({ grams: 830, exact: true });
+    ).toEqual({ exact: true, grams: 830 });
   });
 
   it("reads the words people write", () => {
     expect(
       plateWeight([line("Farine", "250 grammes"), line("Beurre", "30 gr")])
     ).toEqual({
-      grams: 280,
       exact: true,
+      grams: 280,
     });
   });
 
@@ -32,8 +32,8 @@ describe("plateWeight", () => {
     expect(
       plateWeight([line("Riz", "180 g"), line("Oeufs", "2"), line("Sel", null)])
     ).toEqual({
-      grams: 180,
       exact: false,
+      grams: 180,
     });
   });
 
@@ -41,8 +41,8 @@ describe("plateWeight", () => {
     expect(
       plateWeight([line("Ail", "2 gousses"), line("Lait", "20 cl")])
     ).toEqual({
-      grams: 0,
       exact: false,
+      grams: 0,
     });
   });
 
@@ -53,9 +53,9 @@ describe("plateWeight", () => {
         line("Chicken", "1 kilogram"),
         line("Butter", "1 gram"),
       ])
-    ).toEqual({ grams: 1251, exact: true });
+    ).toEqual({ exact: true, grams: 1251 });
     expect(plateWeight([line("Beef", "1 lb"), line("Cheese", "2 oz")])).toEqual(
-      { grams: 510.3, exact: true }
+      { exact: true, grams: 510.3 }
     );
   });
 });

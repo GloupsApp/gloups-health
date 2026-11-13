@@ -16,10 +16,10 @@ export interface ConnectedAgent {
 
 /** Where each permission's words live; a scope's colon would read as a namespace. */
 const SCOPE_KEYS = {
-  "meals:read": "mealsRead",
-  "meals:write": "mealsWrite",
   "body:read": "bodyRead",
   "body:write": "bodyWrite",
+  "meals:read": "mealsRead",
+  "meals:write": "mealsWrite",
   "plan:read": "planRead",
   "plan:write": "planWrite",
 } as const satisfies Record<AgentScope, string>;
@@ -45,7 +45,9 @@ export async function disconnectAgent(clientId: string): Promise<void> {
 
 /** Where an assistant says it lives, as a host, so a look-alike name cannot hide it. */
 export function hostOf(uri: string | null): string | null {
-  if (uri === null) return null;
+  if (uri === null) {
+    return null;
+  }
   try {
     return new URL(uri).host;
   } catch {

@@ -1,8 +1,5 @@
-import {
-  weightHistorySchema,
-  type WeightEntry,
-  parse,
-} from "@gloups/contracts";
+import { weightHistorySchema, parse } from "@gloups/contracts";
+import type { WeightEntry } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
@@ -10,7 +7,7 @@ import { useMeStore } from "@/store/me";
 import { useProgressStore } from "@/store/progress";
 
 /** What a scale can plausibly read; the server accepts a wider range. */
-export const KG_RANGE = { min: 25, max: 350 };
+export const KG_RANGE = { max: 350, min: 25 };
 
 const json = { "content-type": "application/json" };
 
@@ -27,20 +24,6 @@ interface WeightsStore {
 }
 
 export const useWeightsStore = create<WeightsStore>((set, get) => ({
-  weights: [],
-
-  load: async () => {
-    try {
-      const payload = await apiFetch<unknown>("/health/weight?days=365");
-      const { weights } = parse(weightHistorySchema, payload);
-      // The same readings keep the same array, so the rows drawn from it stay still.
-      if (JSON.stringify(weights) !== JSON.stringify(get().weights))
-        set({ weights });
-    } catch {
-      // The list is a convenience: the trend and the chart come from /progress.
-    }
-  },
-
   correct: async (id, kg) => {
     const before = get().weights.find((weight) => weight.id === id);
     if (before === undefined) return false;
@@ -67,6 +50,18 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
     // The profile weight follows the latest reading, server side.
     void useMeStore.getState().load();
     return true;
+  },
+
+  load: async () => {
+    try {
+      const payload = await apiFetch<unknown>("/health/weight?days=365");
+      const { weights } = parse(weightHistorySchema, payload);
+      // The same readings keep the same array, so the rows drawn from it stay still.
+      if (JSON.stringify(weights) !== JSON.stringify(get().weights))
+        set({ weights });
+    } catch {
+      // The list is a convenience: the trend and the chart come from /progress.
+    }
   },
 
   remove: async (weight) => {
@@ -104,4 +99,6 @@ export const useWeightsStore = create<WeightsStore>((set, get) => ({
     void useMeStore.getState().load();
     return true;
   },
+
+  weights: [],
 }));

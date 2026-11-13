@@ -33,11 +33,11 @@ const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
 
 describe("useMeStore", () => {
   const me = () => ({
-    tier: "free",
-    profile: { weightKg: 70 },
-    analyses: { used: 1, limit: 3, remaining: 2 },
-    coach: { used: 0, limit: 5, remaining: 5 },
+    analyses: { limit: 3, remaining: 2, used: 1 },
+    coach: { limit: 5, remaining: 5, used: 0 },
     kitchen: DEFAULT_KITCHEN,
+    profile: { weightKg: 70 },
+    tier: "free",
   });
 
   beforeEach(() => mockedFetch.mockReset());
@@ -50,7 +50,7 @@ describe("useMeStore", () => {
       useMeStore.getState().load(),
     ]);
     expect(mockedFetch).toHaveBeenCalledTimes(1);
-    const profile = useMeStore.getState().profile;
+    const { profile } = useMeStore.getState();
 
     await useMeStore.getState().load();
     expect(useMeStore.getState().profile).toBe(profile);
@@ -58,7 +58,7 @@ describe("useMeStore", () => {
   });
 
   it("does not let an older failed save undo a newer choice", async () => {
-    let failFirst: (error: Error) => void = () => undefined;
+    let failFirst: (error: Error) => void = () => {};
     const firstAnswer = new Promise((_, reject) => (failFirst = reject));
     mockedFetch
       .mockImplementationOnce(() => firstAnswer as never)
@@ -67,9 +67,11 @@ describe("useMeStore", () => {
     const first = useMeStore
       .getState()
       .saveKitchen({ diet: "vegetarian" } as never);
+
     const second = useMeStore
       .getState()
       .saveKitchen({ diet: "vegan" } as never);
+
     failFirst(new Error("network_error"));
     await Promise.all([first, second]);
 

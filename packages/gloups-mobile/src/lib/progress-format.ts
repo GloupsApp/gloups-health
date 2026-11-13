@@ -15,6 +15,7 @@ const MONTHS = [
   "november",
   "december",
 ] as const;
+
 const WEEKDAYS = [
   "sunday",
   "monday",
@@ -26,13 +27,17 @@ const WEEKDAYS = [
 ] as const;
 
 const month = (index: number) => t(`home.dates.months.${MONTHS[index]}`);
+
 const shortMonth = (index: number) =>
   t(`home.dates.shortMonths.${MONTHS[index]}`);
+
 const weekday = (index: number) => t(`home.dates.weekdays.${WEEKDAYS[index]}`);
+
 const shortWeekday = (index: number) =>
   t(`home.dates.shortWeekdays.${WEEKDAYS[index]}`);
 
 const at = (iso: string) => new Date(`${iso}T12:00:00.000Z`);
+
 /** Past about eleven months, a month name alone could be this year's as well. */
 const FAR_MS = 330 * 86_400_000;
 
@@ -40,7 +45,10 @@ const FAR_MS = 330 * 86_400_000;
 export function formatKg(value: number, signed = false): string {
   const fixed = Math.abs(value).toFixed(1);
   const text = formatDecimal(fixed);
-  if (!signed) return value < 0 ? `−${text}` : text;
+
+  if (!signed) {
+    return value < 0 ? `−${text}` : text;
+  }
   return `${value > 0 ? "+" : value < 0 ? "−" : ""}${text}`;
 }
 
@@ -52,16 +60,17 @@ export function formatTargetKg(value: number): string {
 /** When a weigh-in was taken, on the phone's clock: "Lun. 6 oct.", or "lundi 6 octobre" in full. */
 export function formatReadingDay(measuredAt: string, full = false): string {
   const day = new Date(measuredAt);
+
   return full
     ? t("home.dates.readingDayFull", {
-        weekday: weekday(day.getDay()),
         day: day.getDate(),
         month: month(day.getMonth()),
+        weekday: weekday(day.getDay()),
       })
     : t("home.dates.readingDay", {
-        weekday: shortWeekday(day.getDay()),
         day: day.getDate(),
         month: shortMonth(day.getMonth()),
+        weekday: shortWeekday(day.getDay()),
       });
 }
 
@@ -69,11 +78,13 @@ export function formatReadingDay(measuredAt: string, full = false): string {
 export function formatDay(iso: string): string {
   const day = at(iso);
   const far = Math.abs(day.getTime() - Date.now()) > FAR_MS;
+
   const parts = {
     day: day.getUTCDate(),
     month: month(day.getUTCMonth()),
     year: day.getUTCFullYear(),
   };
+
   return far ? t("home.dates.dayWithYear", parts) : t("home.dates.day", parts);
 }
 
@@ -96,23 +107,29 @@ export function formatArrival(
   coarse = false
 ): string {
   const { onDate, earliest, latest } = projection;
-  if (latest === null)
+
+  if (latest === null) {
     return t("home.dates.arrival.from", { date: formatDay(earliest) });
-  if (earliest === latest)
+  }
+  if (earliest === latest) {
     return t("home.dates.arrival.around", { date: formatDay(earliest) });
+  }
 
   const sameMonth = at(earliest).getUTCMonth() === at(latest).getUTCMonth();
+
   if (coarse && !sameMonth) {
     const day = at(onDate).getUTCDate();
     const part = day <= 10 ? "early" : day <= 20 ? "mid" : "late";
+
     return t(`home.dates.arrival.${part}`, {
       month: month(at(onDate).getUTCMonth()),
     });
   }
+
   return sameMonth
     ? t("home.dates.arrival.betweenSameMonth", {
-        fromDay: at(earliest).getUTCDate(),
         from: formatDay(earliest),
+        fromDay: at(earliest).getUTCDate(),
         to: formatDay(latest),
       })
     : t("home.dates.arrival.between", {

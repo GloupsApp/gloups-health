@@ -4,7 +4,7 @@ describe("SseDecoder", () => {
   it("reads a complete message", () => {
     const decoder = new SseDecoder();
     expect(decoder.push('event: item\ndata: {"a":1}\n\n')).toEqual([
-      { event: "item", data: '{"a":1}' },
+      { data: '{"a":1}', event: "item" },
     ]);
   });
 
@@ -12,25 +12,27 @@ describe("SseDecoder", () => {
     const decoder = new SseDecoder();
     expect(decoder.push('event: item\ndata: {"a"')).toEqual([]);
     expect(decoder.push(":1}\n\n")).toEqual([
-      { event: "item", data: '{"a":1}' },
+      { data: '{"a":1}', event: "item" },
     ]);
   });
 
   it("reads several messages arriving together", () => {
     const decoder = new SseDecoder();
+
     const messages = decoder.push(
       "event: item\ndata: 1\n\nevent: item\ndata: 2\n\n"
     );
+
     expect(messages).toEqual([
-      { event: "item", data: "1" },
-      { event: "item", data: "2" },
+      { data: "1", event: "item" },
+      { data: "2", event: "item" },
     ]);
   });
 
   it("defaults the event name when the server omits it", () => {
     const decoder = new SseDecoder();
     expect(decoder.push("data: hello\n\n")).toEqual([
-      { event: "message", data: "hello" },
+      { data: "hello", event: "message" },
     ]);
   });
 
@@ -38,7 +40,7 @@ describe("SseDecoder", () => {
     const decoder = new SseDecoder();
     expect(
       decoder.push("event: done\ndata: line one\ndata: line two\n\n")
-    ).toEqual([{ event: "done", data: "line one\nline two" }]);
+    ).toEqual([{ data: "line one\nline two", event: "done" }]);
   });
 
   it("ignores a block that carries no data", () => {
@@ -68,14 +70,15 @@ describe("streamSse", () => {
         setTimeout(() => this.onload?.(), 0);
       }
     }
+
     globalThis.XMLHttpRequest = FakeRequest as unknown as typeof XMLHttpRequest;
 
     await expect(
       streamSse({
-        url: "http://api/stream",
         body: {},
         headers: {},
         onMessage: (message) => JSON.parse(message.data),
+        url: "http://api/stream",
       })
     ).rejects.toThrow(SyntaxError);
   });

@@ -2,11 +2,13 @@ import {
   mealSchema,
   plannedListSchema,
   plannedMealSchema,
-  type Meal,
-  type MealType,
-  type PlannedMeal,
-  type PlannedMealInput,
   parse,
+} from "@gloups/contracts";
+import type {
+  Meal,
+  MealType,
+  PlannedMeal,
+  PlannedMealInput,
 } from "@gloups/contracts";
 import { create } from "zustand";
 
@@ -32,7 +34,34 @@ interface PlannedState {
 }
 
 export const usePlannedStore = create<PlannedState>((set, get) => ({
-  planned: [],
+  clear: async (from, to) => {
+    set((state) => ({
+      planned: state.planned.filter(
+        (meal) => meal.doneMealId !== null || meal.date < from || meal.date > to
+      ),
+    }));
+    try {
+      await apiFetch(`/planned?from=${from}&to=${to}`, { method: "DELETE" });
+    } catch {
+      // The next read brings them back, which is the right failure.
+    }
+  },
+
+  eaten: async (id) => {
+    try {
+      const meal = parse(
+        mealSchema,
+        await apiFetch(`/planned/${id}/eaten`, { method: "POST" })
+      );
+      set((state) => ({
+        planned: state.planned.filter((one) => one.id !== id),
+      }));
+      mirrorMealToHealth(meal);
+      return meal;
+    } catch {
+      return null;
+    }
+  },
 
   load: async (from, to) => {
     try {
@@ -93,6 +122,8 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
     }
   },
 
+  planned: [],
+
   remove: async (id) => {
     set((state) => ({
       planned: state.planned.filter((meal) => meal.id !== id),
@@ -101,35 +132,6 @@ export const usePlannedStore = create<PlannedState>((set, get) => ({
       await apiFetch(`/planned/${id}`, { method: "DELETE" });
     } catch {
       // The next read brings it back, which is the right failure.
-    }
-  },
-
-  clear: async (from, to) => {
-    set((state) => ({
-      planned: state.planned.filter(
-        (meal) => meal.doneMealId !== null || meal.date < from || meal.date > to
-      ),
-    }));
-    try {
-      await apiFetch(`/planned?from=${from}&to=${to}`, { method: "DELETE" });
-    } catch {
-      // The next read brings them back, which is the right failure.
-    }
-  },
-
-  eaten: async (id) => {
-    try {
-      const meal = parse(
-        mealSchema,
-        await apiFetch(`/planned/${id}/eaten`, { method: "POST" })
-      );
-      set((state) => ({
-        planned: state.planned.filter((one) => one.id !== id),
-      }));
-      mirrorMealToHealth(meal);
-      return meal;
-    } catch {
-      return null;
     }
   },
 }));

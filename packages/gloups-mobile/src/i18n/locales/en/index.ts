@@ -6,4 +6,4 @@ import { logging } from "./logging";
 import { planning } from "./planning";
 
 /** The source language: every other one matches these keys. */
-export const en = { common, home, logging, planning, account, details };
+export const en = { account, common, details, home, logging, planning };

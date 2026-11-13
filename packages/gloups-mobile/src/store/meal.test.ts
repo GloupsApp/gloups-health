@@ -11,19 +11,19 @@ import { apiFetch } from "@/api/client";
 const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
 
 const meal = {
-  id: "m1",
+  carbG: 56,
   eatenAt: "2026-09-10T19:20:00.000Z",
+  fatG: 17,
+  id: "m1",
+  items: [],
+  kcalHigh: 628,
+  kcalLow: 504,
   mealType: "dinner",
+  proteinG: 42,
   source: "photo",
   status: "analyzed",
   title: "Poulet curry",
   totalKcal: 566,
-  kcalLow: 504,
-  kcalHigh: 628,
-  proteinG: 42,
-  carbG: 56,
-  fatG: 17,
-  items: [],
 };
 
 describe("useMealStore", () => {
@@ -103,7 +103,7 @@ describe("useMealStore", () => {
     const gone = parse(mealSchema, meal);
     useDayStore.setState({ summary: { meals: [gone, kept] } as never });
     useHistoryStore.setState({ meals: [gone, kept] });
-    let answer: (value: unknown) => void = () => undefined;
+    let answer: (value: unknown) => void = () => {};
     mockedFetch.mockReturnValue(new Promise((resolve) => (answer = resolve)));
 
     const removal = useMealStore.getState().remove("m1");

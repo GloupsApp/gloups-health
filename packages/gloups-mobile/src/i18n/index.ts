@@ -10,9 +10,8 @@ import {
   formattingLocale,
   isLanguageChoice,
   resolveLanguage,
-  type Language,
-  type LanguageChoice,
 } from "./language";
+import type { Language, LanguageChoice } from "./language";
 import { en } from "./locales/en";
 import { fr } from "./locales/fr";
 
@@ -42,6 +41,7 @@ function choiceStorage(): ChoiceStorage | null {
 function storedChoice(): LanguageChoice {
   try {
     const stored = choiceStorage()?.getItemSync(CHOICE_KEY);
+
     return isLanguageChoice(stored) ? stored : "system";
   } catch {
     return "system";
@@ -53,13 +53,13 @@ const initialChoice = storedChoice();
 export const i18n = i18next.createInstance();
 
 void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, fr: { translation: fr } },
-  lng: resolveLanguage(initialChoice),
   fallbackLng: DEFAULT_LANGUAGE,
-  supportedLngs: [...LANGUAGES],
-  interpolation: { escapeValue: false },
-  returnNull: false,
   initAsync: false,
+  interpolation: { escapeValue: false },
+  lng: resolveLanguage(initialChoice),
+  resources: { en: { translation: en }, fr: { translation: fr } },
+  returnNull: false,
+  supportedLngs: [...LANGUAGES],
 });
 
 shareLanguage(resolveLanguage(initialChoice));
@@ -85,6 +85,7 @@ export const useLanguageStore = create<LanguageState>((set) => ({
     } catch {
       // Not remembered: the choice still holds until the app closes.
     }
+
     const language = resolveLanguage(choice);
     void i18n.changeLanguage(language);
     shareLanguage(language);

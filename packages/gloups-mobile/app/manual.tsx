@@ -1,4 +1,5 @@
-import { formatQuantity, type FavoriteLine } from "@gloups/contracts";
+import { formatQuantity } from "@gloups/contracts";
+import type { FavoriteLine } from "@gloups/contracts";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useMemo, useState } from "react";
@@ -8,108 +9,110 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AddFoodSheet } from "@/components/AddFoodSheet";
-import { Button } from "@/components/Button";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Icon } from "@/components/Icon";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
-import { UndoRemove } from "@/components/UndoRemove";
+import { AddFoodSheet } from "@/components/add-food-sheet";
+import { Button } from "@/components/button";
+import { Eyebrow } from "@/components/eyebrow";
+import { Icon } from "@/components/icon";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
+import { UndoRemove } from "@/components/undo-remove";
 import { useLanguageStore } from "@/i18n";
 import { formatCalories, formatKcal } from "@/lib/format";
 import { announceLogged } from "@/lib/logged";
 import { sendOrQueue } from "@/store/analysis";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
-const LineRow = memo(function LineRow({
-  line,
-  at,
-  onRemove,
-}: {
-  line: FavoriteLine;
-  at: number;
-  onRemove: (line: FavoriteLine, at: number) => void;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const language = useLanguageStore((state) => state.language);
-  const rowActions = useMemo(
-    () => [{ name: "delete", label: t("logging.mealItemRow.remove") }],
-    [t]
-  );
+const LineRow = memo(
+  ({
+    line,
+    at,
+    onRemove,
+  }: {
+    line: FavoriteLine;
+    at: number;
+    onRemove: (line: FavoriteLine, at: number) => void;
+  }) => {
+    const theme = useTheme();
+    const { t } = useTranslation();
+    const language = useLanguageStore((state) => state.language);
+    const rowActions = useMemo(
+      () => [{ name: "delete", label: t("logging.mealItemRow.remove") }],
+      [t]
+    );
 
-  return (
-    <ReanimatedSwipeable
-      friction={2}
-      rightThreshold={40}
-      overshootRight={false}
-      renderRightActions={(_progress, _translation, swipeable) => (
-        <Tap
-          onPress={() => {
-            swipeable.close();
-            onRemove(line, at);
-          }}
-          accessibilityLabel={t("logging.manual.removeLabel", {
-            name: line.name,
-          })}
-          style={{
-            minWidth: 88,
-            paddingHorizontal: theme.space.md,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: theme.color.danger,
-          }}
-        >
-          <Icon name="trash" size={18} color="#FFFFFF" />
-        </Tap>
-      )}
-    >
-      {/* The swipe is for the finger; VoiceOver gets the same removal as a row action. */}
-      <View
-        accessible
-        accessibilityLabel={`${line.name}, ${formatQuantity(line.quantity, line.unit, language)}, ${formatCalories(line.kcal)}`}
-        accessibilityActions={rowActions}
-        onAccessibilityAction={() => onRemove(line, at)}
-        style={{
-          paddingLeft: theme.space.lg,
-          backgroundColor: theme.color.card,
-        }}
+    return (
+      <ReanimatedSwipeable
+        friction={2}
+        rightThreshold={40}
+        overshootRight={false}
+        renderRightActions={(_progress, _translation, swipeable) => (
+          <Tap
+            onPress={() => {
+              swipeable.close();
+              onRemove(line, at);
+            }}
+            accessibilityLabel={t("logging.manual.removeLabel", {
+              name: line.name,
+            })}
+            style={{
+              minWidth: 88,
+              paddingHorizontal: theme.space.md,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: theme.color.danger,
+            }}
+          >
+            <Icon name="trash" size={18} color="#FFFFFF" />
+          </Tap>
+        )}
       >
+        {/* The swipe is for the finger; VoiceOver gets the same removal as a row action. */}
         <View
+          accessible
+          accessibilityLabel={`${line.name}, ${formatQuantity(line.quantity, line.unit, language)}, ${formatCalories(line.kcal)}`}
+          accessibilityActions={rowActions}
+          onAccessibilityAction={() => onRemove(line, at)}
           style={{
-            minHeight: 48,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: theme.space.md,
-            paddingRight: theme.space.lg,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: theme.color.line,
+            paddingLeft: theme.space.lg,
+            backgroundColor: theme.color.card,
           }}
         >
-          <Text
-            numberOfLines={2}
-            style={[theme.text.body, { flex: 1, color: theme.color.ink }]}
+          <View
+            style={{
+              minHeight: 48,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: theme.space.md,
+              paddingRight: theme.space.lg,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: theme.color.line,
+            }}
           >
-            {line.name}
-          </Text>
-          <Text
-            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-          >
-            {formatQuantity(line.quantity, line.unit, language)}
-          </Text>
-          <Text
-            style={[
-              theme.text.bodyStrong,
-              { minWidth: 64, textAlign: "right", color: theme.color.ink },
-            ]}
-          >
-            {formatCalories(line.kcal)}
-          </Text>
+            <Text
+              numberOfLines={2}
+              style={[theme.text.body, { flex: 1, color: theme.color.ink }]}
+            >
+              {line.name}
+            </Text>
+            <Text
+              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
+            >
+              {formatQuantity(line.quantity, line.unit, language)}
+            </Text>
+            <Text
+              style={[
+                theme.text.bodyStrong,
+                { minWidth: 64, textAlign: "right", color: theme.color.ink },
+              ]}
+            >
+              {formatCalories(line.kcal)}
+            </Text>
+          </View>
         </View>
-      </View>
-    </ReanimatedSwipeable>
-  );
-});
+      </ReanimatedSwipeable>
+    );
+  }
+);
 
 /**
  * A meal logged without the model: picked from what this person already eats,
@@ -127,6 +130,7 @@ export default function ManualScreen() {
   const [picking, setPicking] = useState(true);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+
   const [removed, setRemoved] = useState<{
     line: FavoriteLine;
     at: number;
@@ -136,40 +140,47 @@ export default function ManualScreen() {
     () =>
       lines.reduce(
         (sum, line) => ({
-          kcal: sum.kcal + line.kcal,
-          protein: sum.protein + line.proteinG,
           carb: sum.carb + line.carbG,
           fat: sum.fat + line.fatG,
+          kcal: sum.kcal + line.kcal,
+          protein: sum.protein + line.proteinG,
         }),
-        { kcal: 0, protein: 0, carb: 0, fat: 0 }
+        { carb: 0, fat: 0, kcal: 0, protein: 0 }
       ),
     [lines]
   );
 
   const remove = useCallback((line: FavoriteLine, at: number) => {
-    setRemoved({ line, at });
+    setRemoved({ at, line });
     setLines((current) => current.filter((_, index) => index !== at));
   }, []);
 
   const save = async () => {
-    if (lines.length === 0) return;
+    if (lines.length === 0) {
+      return;
+    }
 
     setSaving(true);
     setFailed(false);
+
     // Offline, the meal waits in the queue: that is a success too.
     const result = await sendOrQueue("/meals", {
-      items: lines,
       eatenAt: (date === undefined
         ? new Date()
         : new Date(`${date}T12:00:00`)
       ).toISOString(),
+      items: lines,
     });
+
     setSaving(false);
+
     if (result.status === "error") {
       setFailed(true);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+
       return;
     }
+
     router.back();
     announceLogged(result);
   };
@@ -181,15 +192,15 @@ export default function ManualScreen() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader onClose={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={{
+          gap: theme.space.md,
+          paddingBottom: 24,
           paddingHorizontal: theme.space.screen,
           paddingTop: theme.space.xs,
-          paddingBottom: 24,
-          gap: theme.space.md,
         }}
       >
         <Text
@@ -202,15 +213,15 @@ export default function ManualScreen() {
         <View
           style={{
             backgroundColor: theme.color.card,
-            borderRadius: theme.radius.card,
             borderCurve: "continuous",
+            borderRadius: theme.radius.card,
+            gap: theme.space.xs,
             paddingHorizontal: theme.space.lg,
             paddingVertical: 14,
-            gap: theme.space.xs,
           }}
         >
           <View
-            style={{ flexDirection: "row", alignItems: "baseline", gap: 5 }}
+            style={{ alignItems: "baseline", flexDirection: "row", gap: 5 }}
           >
             <Text
               numberOfLines={1}
@@ -218,7 +229,7 @@ export default function ManualScreen() {
               minimumFontScale={0.6}
               style={[
                 theme.text.figureLarge,
-                { flexShrink: 1, color: theme.color.ink },
+                { color: theme.color.ink, flexShrink: 1 },
               ]}
             >
               {formatKcal(total.kcal)}
@@ -230,19 +241,19 @@ export default function ManualScreen() {
             </Text>
           </View>
           <View
-            style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 14 }}
+            style={{ columnGap: 14, flexDirection: "row", flexWrap: "wrap" }}
           >
             {macros.map(([label, grams, colour]) => (
               <View
                 key={label}
-                style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
+                style={{ alignItems: "center", flexDirection: "row", gap: 5 }}
               >
                 <View
                   style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: 4,
                     backgroundColor: colour,
+                    borderRadius: 4,
+                    height: 7,
+                    width: 7,
                   }}
                 />
                 <Text
@@ -250,7 +261,7 @@ export default function ManualScreen() {
                     theme.text.caption,
                     { color: theme.color.inkSecondary },
                   ]}
-                >{`${label} ${Math.round(grams)}\u00a0g`}</Text>
+                >{`${label} ${Math.round(grams)}\u00A0g`}</Text>
               </View>
             ))}
           </View>
@@ -261,8 +272,8 @@ export default function ManualScreen() {
             style={[
               theme.text.body,
               {
-                paddingHorizontal: theme.space.lg,
                 color: theme.color.inkSecondary,
+                paddingHorizontal: theme.space.lg,
               },
             ]}
           >
@@ -277,8 +288,8 @@ export default function ManualScreen() {
           <View
             style={{
               backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
               borderCurve: "continuous",
+              borderRadius: theme.radius.card,
               overflow: "hidden",
             }}
           >
@@ -297,21 +308,21 @@ export default function ManualScreen() {
               onPress={() => setPicking(true)}
               accessibilityLabel={t("logging.mealResult.addFood")}
               style={{
-                minHeight: 48,
-                flexDirection: "row",
                 alignItems: "center",
+                flexDirection: "row",
                 gap: theme.space.md,
+                minHeight: 48,
                 paddingHorizontal: theme.space.lg,
               }}
             >
               <View
                 style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  backgroundColor: theme.color.primaryFill,
                   alignItems: "center",
+                  backgroundColor: theme.color.primaryFill,
+                  borderRadius: 11,
+                  height: 22,
                   justifyContent: "center",
+                  width: 22,
                 }}
               >
                 <Icon
@@ -333,8 +344,8 @@ export default function ManualScreen() {
               style={[
                 theme.text.caption,
                 {
-                  paddingHorizontal: theme.space.lg,
                   color: theme.color.inkSecondary,
+                  paddingHorizontal: theme.space.lg,
                 },
               ]}
             >
@@ -348,7 +359,7 @@ export default function ManualScreen() {
             accessibilityRole="alert"
             style={[
               theme.text.caption,
-              { paddingHorizontal: theme.space.lg, color: theme.color.danger },
+              { color: theme.color.danger, paddingHorizontal: theme.space.lg },
             ]}
           >
             {t("logging.manual.failed")}
@@ -358,9 +369,9 @@ export default function ManualScreen() {
 
       <View
         style={{
-          paddingHorizontal: theme.space.screen,
-          paddingBottom: insets.bottom + theme.space.lg,
           gap: theme.space.sm,
+          paddingBottom: insets.bottom + theme.space.lg,
+          paddingHorizontal: theme.space.screen,
         }}
       >
         {removed !== null && (

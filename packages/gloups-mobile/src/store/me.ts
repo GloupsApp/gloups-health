@@ -1,4 +1,5 @@
-import { DEFAULT_KITCHEN, type Kitchen } from "@gloups/contracts";
+import { DEFAULT_KITCHEN } from "@gloups/contracts";
+import type { Kitchen } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
@@ -100,9 +101,11 @@ interface MePayload {
 }
 
 let loadInFlight: Promise<void> | null = null;
+
 /** Every kitchen choice is sent after the one before it, so they land in order. */
 let kitchenChain: Promise<unknown> = Promise.resolve();
 let latestKitchen = 0;
+
 /** What the server last accepted, which is where a failed change falls back to. */
 let savedKitchen: Kitchen | null = null;
 
@@ -115,14 +118,10 @@ function sameOr<T>(previous: T, next: T): T {
 }
 
 export const useMeStore = create<MeStore>((set, get) => ({
-  status: "idle",
-  tier: "free",
-  profile: null,
   analyses: null,
   coach: null,
-  kitchen: DEFAULT_KITCHEN,
   healthConsentVersion: null,
-
+  kitchen: DEFAULT_KITCHEN,
   load: () => {
     if (loadInFlight !== null) return loadInFlight;
     if (get().status !== "ready") set({ status: "loading" });
@@ -154,18 +153,7 @@ export const useMeStore = create<MeStore>((set, get) => ({
     })();
     return loadInFlight;
   },
-
-  waitForPaid: async () => {
-    for (let poll = 0; poll < PAID_POLLS; poll += 1) {
-      // The store tells the server through a webhook, which takes a moment.
-      if (poll > 0)
-        await new Promise((resolve) => setTimeout(resolve, PAID_POLL_MS));
-      await get().load();
-      if (get().tier === "paid") return true;
-    }
-    return false;
-  },
-
+  profile: null,
   saveKitchen: async (change) => {
     // Shown at once: a choice that waits on the network before lighting up
     // reads as a tap that missed.
@@ -193,7 +181,6 @@ export const useMeStore = create<MeStore>((set, get) => ({
     kitchenChain = sent;
     await sent;
   },
-
   saveProfile: async (input) => {
     try {
       const profile = await apiFetch<Profile>("/profile", {
@@ -212,13 +199,29 @@ export const useMeStore = create<MeStore>((set, get) => ({
       return null;
     }
   },
+  status: "idle",
+  tier: "free",
+  waitForPaid: async () => {
+    for (let poll = 0; poll < PAID_POLLS; poll += 1) {
+      // The store tells the server through a webhook, which takes a moment.
+      if (poll > 0)
+        await new Promise((resolve) => setTimeout(resolve, PAID_POLL_MS));
+      await get().load();
+      if (get().tier === "paid") return true;
+    }
+    return false;
+  },
 }));
 
 export function quotaLabel(
   quota: Pick<Quota, "remaining"> | null
 ): string | null {
-  if (!quota || quota.remaining === null) return null;
-  if (quota.remaining === 0) return t("home.quota.noneLeft");
+  if (!quota || quota.remaining === null) {
+    return null;
+  }
+  if (quota.remaining === 0) {
+    return t("home.quota.noneLeft");
+  }
   return quota.remaining === 1
     ? t("home.quota.leftOne", { n: quota.remaining })
     : t("home.quota.leftMany", { n: quota.remaining });

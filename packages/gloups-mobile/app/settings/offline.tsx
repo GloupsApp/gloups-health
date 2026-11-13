@@ -20,16 +20,18 @@ import {
   offlineState,
   removeCatalog,
   suggestedCountry,
-  type OfflineCountry,
-  type OfflineManifest,
-  type OfflineState,
 } from "@/catalog/offline";
-import { Icon } from "@/components/Icon";
-import { Segmented } from "@/components/Segmented";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import type {
+  OfflineCountry,
+  OfflineManifest,
+  OfflineState,
+} from "@/catalog/offline";
+import { Icon } from "@/components/icon";
+import { Segmented } from "@/components/segmented";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { dateFormat, formatNumber } from "@/i18n/format";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const MEGABYTE = 1024 * 1024;
 
@@ -40,10 +42,12 @@ export default function OfflineSettingsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<OfflineState | null>(null);
+
   /** The country on show: the one held, else the one picked, else the phone's own. */
   const [country, setCountry] = useState<OfflineCountry>(() =>
     suggestedCountry()
   );
+
   const [manifest, setManifest] = useState<OfflineManifest | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -68,7 +72,9 @@ export default function OfflineSettingsScreen() {
   }, [refresh]);
 
   const download = async (target: OfflineManifest | null = manifest) => {
-    if (target === null) return;
+    if (target === null) {
+      return;
+    }
 
     setFailed(false);
     setDownloading(true);
@@ -76,6 +82,7 @@ export default function OfflineSettingsScreen() {
     // A phone holding the build before gets only what moved; anyone else
     // gets the whole file.
     let done = false;
+
     try {
       done =
         (await applyDelta(target)) ||
@@ -86,7 +93,10 @@ export default function OfflineSettingsScreen() {
 
     setDownloading(false);
     setProgress(null);
-    if (!done) setFailed(true);
+
+    if (!done) {
+      setFailed(true);
+    }
     await refresh();
   };
 
@@ -95,37 +105,43 @@ export default function OfflineSettingsScreen() {
    * catalogue held, the other country replaces it, so the size is asked about first.
    */
   const choose = async (next: OfflineCountry) => {
-    if (next === country) return;
+    if (next === country) {
+      return;
+    }
     if (state === null || state.country === null) {
       setCountry(next);
       setManifest(null);
       await refresh(next);
+
       return;
     }
 
     const held = state.country;
     const other = await fetchManifest(next);
+
     if (other === null) {
       Alert.alert(
         t("account.offline.countryUnavailable", { country: countryName(next) })
       );
+
       return;
     }
+
     Alert.alert(
       t("account.offline.switchTitle", { country: countryName(next) }),
       t("account.offline.switchBody", {
-        megabytes: Math.round(other.bytes / MEGABYTE),
         country: countryName(held),
+        megabytes: Math.round(other.bytes / MEGABYTE),
       }),
       [
-        { text: t("common.cancel"), style: "cancel" },
+        { style: "cancel", text: t("common.cancel") },
         {
-          text: t("account.offline.switchConfirm"),
           onPress: () => {
             setCountry(next);
             setManifest(other);
             void download(other);
           },
+          text: t("account.offline.switchConfirm"),
         },
       ]
     );
@@ -136,31 +152,33 @@ export default function OfflineSettingsScreen() {
       t("account.offline.removeTitle"),
       t("account.offline.removeBody"),
       [
-        { text: t("common.cancel"), style: "cancel" },
+        { style: "cancel", text: t("common.cancel") },
         {
-          text: t("common.delete"),
-          style: "destructive",
           onPress: () => void removeCatalog().then(() => refresh(country)),
+          style: "destructive",
+          text: t("common.delete"),
         },
       ]
     );
   };
 
   const installed = state !== null && state.version !== null;
+
   const stale =
     installed && manifest !== null && manifest.version !== state.version;
+
   const busy = downloading;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader done onClose={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={{
+          gap: theme.space.xl,
+          paddingBottom: insets.bottom + 24,
           paddingHorizontal: theme.space.screen,
           paddingTop: theme.space.xs,
-          paddingBottom: insets.bottom + 24,
-          gap: theme.space.xl,
         }}
       >
         <View
@@ -187,22 +205,22 @@ export default function OfflineSettingsScreen() {
           >
             <View
               style={{
-                minHeight: 60,
-                flexDirection: "row",
                 alignItems: "center",
+                flexDirection: "row",
                 gap: theme.space.md,
+                minHeight: 60,
                 paddingHorizontal: theme.space.lg,
                 paddingVertical: 10,
               }}
             >
               <View
                 style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 8,
-                  backgroundColor: theme.color.surface,
                   alignItems: "center",
+                  backgroundColor: theme.color.surface,
+                  borderRadius: 8,
+                  height: 30,
                   justifyContent: "center",
+                  width: 30,
                 }}
               >
                 <Icon
@@ -234,16 +252,16 @@ export default function OfflineSettingsScreen() {
                         })
                     : installed
                       ? t("account.offline.installed", {
-                          products: formatNumber(state.products),
                           date: dateFormat(DAY_MONTH).format(
                             new Date(state.version ?? "")
                           ),
+                          products: formatNumber(state.products),
                         })
                       : manifest === null
                         ? t("account.offline.unavailable")
                         : t("account.offline.available", {
-                            products: formatNumber(manifest.products),
                             megabytes: Math.round(manifest.bytes / MEGABYTE),
+                            products: formatNumber(manifest.products),
                           })}
                 </Text>
               </View>
@@ -255,8 +273,8 @@ export default function OfflineSettingsScreen() {
                   country: countryName(country),
                 })}
                 trackColor={{
-                  true: theme.color.primaryFill,
                   false: theme.color.line,
+                  true: theme.color.primaryFill,
                 }}
               />
             </View>
@@ -264,8 +282,8 @@ export default function OfflineSettingsScreen() {
             {busy && (
               <View
                 style={{
-                  paddingHorizontal: theme.space.lg,
                   paddingBottom: theme.space.lg,
+                  paddingHorizontal: theme.space.lg,
                 }}
               >
                 {/* A bar stuck at nought reads as a failure; a spinner reads as work. */}
@@ -274,17 +292,17 @@ export default function OfflineSettingsScreen() {
                 ) : (
                   <View
                     style={{
-                      height: 6,
-                      borderRadius: theme.radius.pill,
                       backgroundColor: theme.color.track,
+                      borderRadius: theme.radius.pill,
+                      height: 6,
                       overflow: "hidden",
                     }}
                   >
                     <View
                       style={{
-                        width: `${progress * 100}%`,
-                        height: "100%",
                         backgroundColor: theme.color.primaryFill,
+                        height: "100%",
+                        width: `${progress * 100}%`,
                       }}
                     />
                   </View>
@@ -297,11 +315,11 @@ export default function OfflineSettingsScreen() {
                 <Tap
                   onPress={() => void download()}
                   style={{
+                    borderTopColor: theme.color.line,
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    justifyContent: "center",
                     minHeight: 48,
                     paddingRight: theme.space.lg,
-                    justifyContent: "center",
-                    borderTopWidth: StyleSheet.hairlineWidth,
-                    borderTopColor: theme.color.line,
                   }}
                 >
                   <Text
@@ -324,8 +342,8 @@ export default function OfflineSettingsScreen() {
               style={[
                 theme.text.caption,
                 {
-                  paddingHorizontal: theme.space.lg,
                   color: theme.color.danger,
+                  paddingHorizontal: theme.space.lg,
                 },
               ]}
             >
@@ -336,8 +354,8 @@ export default function OfflineSettingsScreen() {
             style={[
               theme.text.caption,
               {
-                paddingHorizontal: theme.space.lg,
                 color: theme.color.inkSecondary,
+                paddingHorizontal: theme.space.lg,
               },
             ]}
           >
@@ -351,8 +369,8 @@ export default function OfflineSettingsScreen() {
             style={[
               theme.text.label,
               {
-                paddingHorizontal: theme.space.lg,
                 color: theme.color.inkSecondary,
+                paddingHorizontal: theme.space.lg,
               },
             ]}
           >
@@ -360,22 +378,25 @@ export default function OfflineSettingsScreen() {
           </Text>
           <Segmented
             options={OFFLINE_COUNTRIES.map((one) => ({
-              value: one,
               label: countryName(one),
+              value: one,
             }))}
             value={country}
             disabled={busy}
             onChange={(next) => {
               const picked = OFFLINE_COUNTRIES.find((one) => one === next);
-              if (picked !== undefined) void choose(picked);
+
+              if (picked !== undefined) {
+                void choose(picked);
+              }
             }}
           />
           <Text
             style={[
               theme.text.caption,
               {
-                paddingHorizontal: theme.space.lg,
                 color: theme.color.inkSecondary,
+                paddingHorizontal: theme.space.lg,
               },
             ]}
           >

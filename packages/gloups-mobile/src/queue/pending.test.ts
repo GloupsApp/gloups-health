@@ -1,30 +1,24 @@
-import {
-  enqueue,
-  flush,
-  forget,
-  makeEntry,
-  type PendingEntry,
-  type QueueStore,
-  type Sender,
-} from "./pending";
+import { enqueue, flush, forget, makeEntry } from "./pending";
+import type { PendingEntry, QueueStore, Sender } from "./pending";
 
 function memoryStore(
   initial: PendingEntry[] = []
 ): QueueStore & { entries: PendingEntry[]; released: string[] } {
   const state = { entries: [...initial], released: [] as string[] };
+
   return {
     get entries() {
       return state.entries;
     },
+    read: async () => state.entries,
+    release: async (entry) => {
+      state.released.push(entry.id);
+    },
     get released() {
       return state.released;
     },
-    read: async () => state.entries,
     write: async (entries) => {
       state.entries = entries;
-    },
-    release: async (entry) => {
-      state.released.push(entry.id);
     },
   };
 }
@@ -36,9 +30,9 @@ const textEntry = (payload: string, attempts = 0): PendingEntry => ({
 
 function sender(overrides: Partial<Sender> = {}): Sender {
   return {
-    sendText: async () => undefined,
     sendPhoto: async () => undefined,
     sendPost: async () => undefined,
+    sendText: async () => undefined,
     ...overrides,
   };
 }
@@ -79,16 +73,17 @@ describe("flush", () => {
       sender({
         sendText: async (entry) => {
           seen.push(entry.payload);
+
           return { meal: entry.payload };
         },
       })
     );
 
     expect(result).toEqual({
-      sent: 2,
-      kept: 0,
-      dropped: [],
       answers: [{ meal: "une pomme" }, { meal: "un café" }],
+      dropped: [],
+      kept: 0,
+      sent: 2,
     });
     expect(seen).toEqual(["une pomme", "un café"]);
     expect(store.entries).toHaveLength(0);
@@ -100,6 +95,7 @@ describe("flush", () => {
       textEntry("un café"),
       textEntry("un thé"),
     ]);
+
     let calls = 0;
 
     const result = await flush(
@@ -107,7 +103,10 @@ describe("flush", () => {
       sender({
         sendText: async () => {
           calls += 1;
-          if (calls === 2) throw new Error("network_error");
+
+          if (calls === 2) {
+            throw new Error("network_error");
+          }
         },
       })
     );
@@ -123,7 +122,8 @@ describe("flush", () => {
       makeEntry("photo", "file:///a.jpg"),
       makeEntry("text", "une pomme"),
     ]);
-    const sendText = jest.fn(async () => undefined);
+
+    const sendText = jest.fn(async () => {});
 
     const result = await flush(
       store,
@@ -140,14 +140,16 @@ describe("flush", () => {
       textEntry("un plat maudit"),
       textEntry("un café"),
     ]);
+
     const seen: string[] = [];
 
     const result = await flush(
       store,
       sender({
         sendText: async (entry) => {
-          if (entry.payload === "un plat maudit")
+          if (entry.payload === "un plat maudit") {
             throw new Error("api_error_500");
+          }
           seen.push(entry.payload);
         },
       })
@@ -182,7 +184,7 @@ describe("flush", () => {
       }
 
       expect(store.entries).toEqual([
-        expect.objectContaining({ payload: "un yaourt", attempts: 4 }),
+        expect.objectContaining({ attempts: 4, payload: "un yaourt" }),
       ]);
     }
   );
@@ -192,14 +194,16 @@ describe("flush", () => {
       textEntry("un yaourt scanné"),
       textEntry("un café"),
     ]);
+
     const seen: string[] = [];
 
     const result = await flush(
       store,
       sender({
         sendText: async (entry) => {
-          if (entry.payload === "un yaourt scanné")
+          if (entry.payload === "un yaourt scanné") {
             throw new Error("api_error_503");
+          }
           seen.push(entry.payload);
         },
       })
@@ -215,8 +219,9 @@ describe("flush", () => {
       "une pomme",
       new Date("2026-09-01T12:00:00.000Z")
     );
+
     const store = memoryStore([old]);
-    const sendText = jest.fn(async () => undefined);
+    const sendText = jest.fn(async () => {});
 
     const result = await flush(
       store,
@@ -238,6 +243,7 @@ describe("flush", () => {
         path: "/catalog/log",
       }),
     ]);
+
     const seen: string[] = [];
 
     await flush(
@@ -257,10 +263,10 @@ describe("flush", () => {
 
   it("does nothing on an empty queue", async () => {
     expect(await flush(memoryStore(), sender())).toEqual({
-      sent: 0,
-      kept: 0,
-      dropped: [],
       answers: [],
+      dropped: [],
+      kept: 0,
+      sent: 0,
     });
   });
 
@@ -290,7 +296,10 @@ describe("flush", () => {
       sender({
         sendText: async (entry) => {
           await forget(store, forgotten.id);
-          if (entry.id === kept.id) throw new Error("network_error");
+
+          if (entry.id === kept.id) {
+            throw new Error("network_error");
+          }
         },
       })
     );

@@ -14,18 +14,18 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button } from "@/components/Button";
-import { Glass } from "@/components/Glass";
-import { Icon } from "@/components/Icon";
-import { ScoreRing } from "@/components/ProductVerdict";
-import { Tap } from "@/components/Tap";
+import { Button } from "@/components/button";
+import { Glass } from "@/components/glass";
+import { Icon } from "@/components/icon";
+import { ScoreRing } from "@/components/product-verdict";
+import { Tap } from "@/components/tap";
 import { bandColor } from "@/lib/product";
 import { matchingItem } from "@/lib/shopping-match";
-import { useScanSessionStore } from "@/store/scanSession";
+import { useScanSessionStore } from "@/store/scan-session";
 import { useShoppingStore } from "@/store/shopping";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
-const CODE_LENGTH = { min: 8, max: 14 };
+const CODE_LENGTH = { max: 14, min: 8 };
 
 /**
  * Barcodes only, reached from the camera. Reading labels in a shop is a
@@ -54,18 +54,25 @@ export default function ScannerScreen() {
 
   useEffect(
     () => () => {
-      if (noteTimer.current !== null) clearTimeout(noteTimer.current);
+      if (noteTimer.current !== null) {
+        clearTimeout(noteTimer.current);
+      }
     },
     []
   );
 
   useEffect(() => {
-    if (shopping) void loadShopping();
+    if (shopping) {
+      void loadShopping();
+    }
   }, [shopping, loadShopping]);
 
   const say = (message: string) => {
     setNote(message);
-    if (noteTimer.current !== null) clearTimeout(noteTimer.current);
+
+    if (noteTimer.current !== null) {
+      clearTimeout(noteTimer.current);
+    }
     noteTimer.current = setTimeout(() => setNote(null), 2500);
   };
 
@@ -75,10 +82,14 @@ export default function ScannerScreen() {
    */
   const take = async (barcode: string) => {
     const outcome = await scan(barcode);
-    if (outcome === "repeat") return;
+
+    if (outcome === "repeat") {
+      return;
+    }
 
     if (outcome === "added") {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
       return;
     }
 
@@ -93,7 +104,7 @@ export default function ScannerScreen() {
   // A full-screen modal cannot be replaced by a sheet: it closes, then the fiche opens.
   const open = (barcode: string) => {
     router.back();
-    router.push({ pathname: "/product", params: { barcode } });
+    router.push({ params: { barcode }, pathname: "/product" });
   };
 
   const last = products[0];
@@ -104,18 +115,18 @@ export default function ScannerScreen() {
     return (
       <View
         style={{
-          flex: 1,
           backgroundColor: theme.color.background,
+          flex: 1,
+          gap: theme.space.md,
           paddingHorizontal: theme.space.screen,
           paddingTop: insets.top + 72,
-          gap: theme.space.md,
         }}
       >
         <View
           style={{
+            left: theme.space.lg,
             position: "absolute",
             top: insets.top + theme.space.sm,
-            left: theme.space.lg,
           }}
         >
           <Tap
@@ -126,11 +137,11 @@ export default function ScannerScreen() {
               interactive
               fallback={theme.color.surface}
               style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
                 alignItems: "center",
+                borderRadius: 22,
+                height: 44,
                 justifyContent: "center",
+                width: 44,
               }}
             >
               <Icon
@@ -182,12 +193,12 @@ export default function ScannerScreen() {
     return (
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={{ flex: 1, backgroundColor: theme.color.background }}
+        style={{ backgroundColor: theme.color.background, flex: 1 }}
       >
         <View
           style={{
-            paddingTop: insets.top + theme.space.sm,
             paddingHorizontal: theme.space.lg,
+            paddingTop: insets.top + theme.space.sm,
           }}
         >
           <Tap
@@ -199,11 +210,11 @@ export default function ScannerScreen() {
               interactive
               fallback={theme.color.surface}
               style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
                 alignItems: "center",
+                borderRadius: 22,
+                height: 44,
                 justifyContent: "center",
+                width: 44,
               }}
             >
               <Icon
@@ -219,9 +230,9 @@ export default function ScannerScreen() {
         <View
           style={{
             flex: 1,
+            gap: theme.space.sm,
             paddingHorizontal: theme.space.screen,
             paddingTop: theme.space.md,
-            gap: theme.space.sm,
           }}
         >
           <Text
@@ -241,7 +252,7 @@ export default function ScannerScreen() {
           <TextInput
             value={typed}
             onChangeText={(text) =>
-              setTyped(text.replace(/\D/g, "").slice(0, CODE_LENGTH.max))
+              setTyped(text.replaceAll(/\D/g, "").slice(0, CODE_LENGTH.max))
             }
             keyboardType="number-pad"
             accessibilityLabel={t("logging.scanner.barcode")}
@@ -264,8 +275,8 @@ export default function ScannerScreen() {
 
         <View
           style={{
-            paddingHorizontal: theme.space.screen,
             paddingBottom: theme.space.md,
+            paddingHorizontal: theme.space.screen,
           }}
         >
           <Button
@@ -279,7 +290,7 @@ export default function ScannerScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.overlay.camera }}>
+    <View style={{ backgroundColor: theme.overlay.camera, flex: 1 }}>
       {focused && (
         <CameraView
           style={{ flex: 1 }}
@@ -294,25 +305,25 @@ export default function ScannerScreen() {
       {/* The reticle is only paint: the scanner reads the whole frame. */}
       <View
         style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
           alignItems: "center",
-          justifyContent: "center",
+          bottom: 0,
           gap: theme.space.lg,
+          justifyContent: "center",
+          left: 0,
+          position: "absolute",
+          right: 0,
+          top: 0,
         }}
         pointerEvents="none"
       >
         <View
           style={{
-            width: 250,
-            height: 150,
-            borderRadius: 22,
-            borderCurve: "continuous",
-            borderWidth: 2,
             borderColor: "rgba(255, 255, 255, 0.85)",
+            borderCurve: "continuous",
+            borderRadius: 22,
+            borderWidth: 2,
+            height: 150,
+            width: 250,
           }}
         />
         <Glass
@@ -328,23 +339,23 @@ export default function ScannerScreen() {
             style={[theme.text.meta, { color: "#FFFFFF" }]}
           >
             {note ??
-              (pending !== null
-                ? t("logging.scanner.looking")
-                : shopping
+              (pending === null
+                ? shopping
                   ? t("logging.scanner.shopHint")
-                  : t("logging.scanner.hint"))}
+                  : t("logging.scanner.hint")
+                : t("logging.scanner.looking"))}
           </Text>
         </Glass>
       </View>
 
       <View
         style={{
-          position: "absolute",
-          top: insets.top + 8,
-          left: theme.space.lg,
-          right: theme.space.lg,
           flexDirection: "row",
           justifyContent: "space-between",
+          left: theme.space.lg,
+          position: "absolute",
+          right: theme.space.lg,
+          top: insets.top + 8,
         }}
       >
         <Tap
@@ -355,11 +366,11 @@ export default function ScannerScreen() {
             dark
             interactive
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
               alignItems: "center",
+              borderRadius: 22,
+              height: 44,
               justifyContent: "center",
+              width: 44,
             }}
           >
             <Icon name="close" size={17} weight="bold" color="#FFFFFF" />
@@ -373,12 +384,12 @@ export default function ScannerScreen() {
             dark
             interactive
             style={{
-              minHeight: 44,
-              borderRadius: theme.radius.pill,
-              paddingHorizontal: theme.space.lg,
-              flexDirection: "row",
               alignItems: "center",
+              borderRadius: theme.radius.pill,
+              flexDirection: "row",
               gap: 6,
+              minHeight: 44,
+              paddingHorizontal: theme.space.lg,
             }}
           >
             <Icon name="search" size={16} weight="bold" color="#FFFFFF" />
@@ -391,11 +402,11 @@ export default function ScannerScreen() {
 
       <View
         style={{
-          position: "absolute",
-          left: 10,
-          right: 10,
           bottom: insets.bottom + 12,
           gap: theme.space.md,
+          left: 10,
+          position: "absolute",
+          right: 10,
         }}
         pointerEvents="box-none"
       >
@@ -404,29 +415,29 @@ export default function ScannerScreen() {
           <View
             style={{
               backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
               borderCurve: "continuous",
-              padding: 14,
+              borderRadius: theme.radius.card,
               gap: theme.space.md,
+              padding: 14,
             }}
           >
             <View
               style={{
-                flexDirection: "row",
                 alignItems: "center",
+                flexDirection: "row",
                 gap: theme.space.md,
               }}
             >
               <View
                 style={{
-                  width: 50,
-                  height: 50,
-                  borderRadius: 14,
-                  borderCurve: "continuous",
-                  backgroundColor: theme.color.surface,
                   alignItems: "center",
+                  backgroundColor: theme.color.surface,
+                  borderCurve: "continuous",
+                  borderRadius: 14,
+                  height: 50,
                   justifyContent: "center",
                   overflow: "hidden",
+                  width: 50,
                 }}
               >
                 {last.imageUrl === null ? (
@@ -441,9 +452,9 @@ export default function ScannerScreen() {
                     source={{ uri: last.imageUrl }}
                     resizeMode="contain"
                     style={{
-                      width: 50,
-                      height: 50,
                       backgroundColor: "#FFFFFF",
+                      height: 50,
+                      width: 50,
                     }}
                   />
                 )}
@@ -492,8 +503,11 @@ export default function ScannerScreen() {
                     : t("logging.scanner.checkLabel")
                 }
                 onPress={() => {
-                  if (onList === null) void add(last.name, null);
-                  else void check(onList.id, true);
+                  if (onList === null) {
+                    void add(last.name, null);
+                  } else {
+                    void check(onList.id, true);
+                  }
                   void Haptics.notificationAsync(
                     Haptics.NotificationFeedbackType.Success
                   );
@@ -518,8 +532,8 @@ export default function ScannerScreen() {
 
         <View
           style={{
-            flexDirection: "row",
             alignItems: "center",
+            flexDirection: "row",
             gap: theme.space.sm,
             paddingHorizontal: 4,
           }}
@@ -536,11 +550,11 @@ export default function ScannerScreen() {
                 dark
                 interactive
                 style={{
-                  minHeight: 52,
+                  alignItems: "center",
                   borderRadius: theme.radius.pill,
                   flexDirection: "row",
-                  alignItems: "center",
                   gap: theme.space.md,
+                  minHeight: 52,
                   paddingHorizontal: 18,
                 }}
               >
@@ -573,11 +587,11 @@ export default function ScannerScreen() {
                 dark
                 interactive
                 style={{
-                  minHeight: 52,
+                  alignItems: "center",
                   borderRadius: theme.radius.pill,
                   flexDirection: "row",
-                  alignItems: "center",
                   gap: 10,
+                  minHeight: 52,
                   paddingLeft: 14,
                   paddingRight: 18,
                 }}
@@ -587,27 +601,27 @@ export default function ScannerScreen() {
                     <View
                       key={product.barcode}
                       style={{
-                        minWidth: 28,
-                        height: 28,
-                        paddingHorizontal: 4,
-                        marginLeft: index === 0 ? 0 : -6,
-                        borderRadius: 14,
-                        borderWidth: 2,
-                        borderColor: "#FFFFFF",
+                        alignItems: "center",
                         backgroundColor:
                           product.score === null
                             ? theme.color.inkTertiary
                             : bandColor(product.score.band, theme),
-                        alignItems: "center",
+                        borderColor: "#FFFFFF",
+                        borderRadius: 14,
+                        borderWidth: 2,
+                        height: 28,
                         justifyContent: "center",
+                        marginLeft: index === 0 ? 0 : -6,
+                        minWidth: 28,
+                        paddingHorizontal: 4,
                       }}
                     >
                       <Text
                         maxFontSizeMultiplier={1}
                         style={{
                           ...theme.font.rounded,
-                          fontSize: 11,
                           color: theme.color.onBand,
+                          fontSize: 11,
                         }}
                       >
                         {product.score?.value ?? "?"}

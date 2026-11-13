@@ -84,8 +84,11 @@ const CODE = /^-?[A-Za-z0-9_.:-]{1,64}$/u;
  * looks like an identifier; the message never is.
  */
 const errorCode = (original: unknown): string | undefined => {
-  if (typeof original !== "object" || original === null) return;
+  if (typeof original !== "object" || original === null) {
+    return;
+  }
   const { code } = original as { code?: unknown };
+
   return (typeof code === "string" || typeof code === "number") &&
     CODE.test(String(code))
     ? String(code)
@@ -99,6 +102,7 @@ export const sanitizeCrashEvent = (
 ): ErrorEvent => {
   const exceptions = (event.exception?.values ?? []).slice(-5);
   const code = errorCode(hint?.originalException);
+
   const clean: ErrorEvent = {
     environment: "production",
     exception: {

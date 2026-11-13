@@ -4,6 +4,7 @@ jest.mock("@/api/client", () => ({
   apiFetch: jest.fn(),
   newRequestId: () => "request-under-test",
 }));
+
 jest.mock("./analysis", () => ({ sendOrQueue: jest.fn() }));
 
 import { apiFetch } from "@/api/client";
@@ -15,11 +16,6 @@ const mockedCreate = sendOrQueue as jest.MockedFunction<typeof sendOrQueue>;
 
 const favorite = {
   id: "f1",
-  kind: "meal",
-  title: "Poisson pané, gnocchis pesto",
-  totalKcal: 557,
-  sourceMealId: "m9",
-  sourceItemId: null,
   items: [
     {
       name: "Poisson pané",
@@ -35,6 +31,11 @@ const favorite = {
       alcoholG: 0,
     },
   ],
+  kind: "meal",
+  sourceItemId: null,
+  sourceMealId: "m9",
+  title: "Poisson pané, gnocchis pesto",
+  totalKcal: 557,
 };
 
 /** The two calls the list is made of, in the order it makes them. */
@@ -55,18 +56,18 @@ describe("useHabitsStore", () => {
   it("puts what is pinned before what is merely repeated", async () => {
     answer(
       [favorite],
-      [{ id: "m2", title: "Chocolat chaud", totalKcal: 116, times: 4 }]
+      [{ id: "m2", times: 4, title: "Chocolat chaud", totalKcal: 116 }]
     );
 
     await useHabitsStore.getState().load();
-    const habits = useHabitsStore.getState().habits;
+    const { habits } = useHabitsStore.getState();
 
     expect(habits.map((habit) => habit.title)).toEqual([
       "Poisson pané, gnocchis pesto",
       "Chocolat chaud",
     ]);
-    expect(habits[0]).toMatchObject({ favorite: true, detail: "1 aliment" });
-    expect(habits[1]).toMatchObject({ favorite: false, detail: "4 fois" });
+    expect(habits[0]).toMatchObject({ detail: "1 aliment", favorite: true });
+    expect(habits[1]).toMatchObject({ detail: "4 fois", favorite: false });
   });
 
   it("says a habit once, however it earned its place", async () => {
@@ -75,9 +76,9 @@ describe("useHabitsStore", () => {
       [
         {
           id: "m9",
+          times: 3,
           title: "Poisson pané, gnocchis pesto",
           totalKcal: 557,
-          times: 3,
         },
       ]
     );
@@ -93,24 +94,24 @@ describe("useHabitsStore", () => {
     await useHabitsStore.getState().load();
 
     mockedCreate.mockResolvedValue({
-      status: "logged",
       meal: { id: "new" },
+      status: "logged",
     } as never);
     expect(await useHabitsStore.getState().log("f1")).toMatchObject({
       status: "logged",
     });
 
     expect(mockedCreate).toHaveBeenCalledWith("/meals", {
-      title: "Poisson pané, gnocchis pesto",
-      items: favorite.items,
       eatenAt: expect.any(String),
+      items: favorite.items,
+      title: "Poisson pané, gnocchis pesto",
     });
   });
 
   it("repeats a frequent meal from the journal", async () => {
     answer(
       [],
-      [{ id: "m2", title: "Chocolat chaud", totalKcal: 116, times: 4 }]
+      [{ id: "m2", times: 4, title: "Chocolat chaud", totalKcal: 116 }]
     );
     await useHabitsStore.getState().load();
 
@@ -130,9 +131,6 @@ describe("a starred food", () => {
   it("stands beside the meals and logs as a meal of one line", async () => {
     const food = {
       id: "f2",
-      kind: "food" as const,
-      title: "Chocolat noir 72 %",
-      totalKcal: 57,
       items: [
         {
           name: "Chocolat noir 72 %",
@@ -148,10 +146,13 @@ describe("a starred food", () => {
           alcoholG: 0,
         },
       ],
-      sourceMealId: "m1",
-      sourceItemId: "i1",
-      uses: 0,
+      kind: "food" as const,
       lastUsedAt: null,
+      sourceItemId: "i1",
+      sourceMealId: "m1",
+      title: "Chocolat noir 72 %",
+      totalKcal: 57,
+      uses: 0,
     };
 
     answer([food], []);
@@ -162,15 +163,15 @@ describe("a starred food", () => {
     expect(habit.detail).toBe("1 carreau");
 
     mockedCreate.mockResolvedValue({
-      status: "logged",
       meal: { id: "new" },
+      status: "logged",
     } as never);
     await useHabitsStore.getState().log("f2");
 
     expect(mockedCreate).toHaveBeenCalledWith("/meals", {
-      title: "Chocolat noir 72 %",
-      items: food.items,
       eatenAt: expect.any(String),
+      items: food.items,
+      title: "Chocolat noir 72 %",
     });
   });
 });

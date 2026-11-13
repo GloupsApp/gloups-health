@@ -1,9 +1,9 @@
-import {
-  groupByMoment,
-  type Meal,
-  type MealType,
-  type MomentGroup,
-  type PlannedMeal,
+import { groupByMoment } from "@gloups/contracts";
+import type {
+  Meal,
+  MealType,
+  MomentGroup,
+  PlannedMeal,
 } from "@gloups/contracts";
 import { router, useFocusEffect } from "expo-router";
 import {
@@ -25,9 +25,8 @@ import {
   StyleSheet,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from "react-native";
+import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import Animated, {
   FadeOut,
   LinearTransition,
@@ -42,24 +41,24 @@ import Svg, { Circle } from "react-native-svg";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
-import { AbsentMoment, DUE_HOUR } from "@/components/AbsentMoment";
-import { AnimatedNumber } from "@/components/AnimatedNumber";
-import { BudgetNotice } from "@/components/BudgetNotice";
-import { Button } from "@/components/Button";
-import { CalorieRing } from "@/components/CalorieRing";
-import { CoachButton } from "@/components/CoachButton";
-import { DayTotal } from "@/components/DayTotal";
-import { EmptyJournal } from "@/components/EmptyJournal";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Glass } from "@/components/Glass";
-import { Icon } from "@/components/Icon";
-import { MealCard, ROW_INSET } from "@/components/MealCard";
-import { PlannedCard } from "@/components/PlannedCard";
-import { PlannedSheet } from "@/components/PlannedSheet";
-import { RemindersOffer } from "@/components/RemindersOffer";
-import { Tap } from "@/components/Tap";
-import { showToast } from "@/components/Toast";
-import { useHealthSync } from "@/health/useHealthSync";
+import { AbsentMoment, DUE_HOUR } from "@/components/absent-moment";
+import { AnimatedNumber } from "@/components/animated-number";
+import { BudgetNotice } from "@/components/budget-notice";
+import { Button } from "@/components/button";
+import { CalorieRing } from "@/components/calorie-ring";
+import { CoachButton } from "@/components/coach-button";
+import { DayTotal } from "@/components/day-total";
+import { EmptyJournal } from "@/components/empty-journal";
+import { Eyebrow } from "@/components/eyebrow";
+import { Glass } from "@/components/glass";
+import { Icon } from "@/components/icon";
+import { MealCard, ROW_INSET } from "@/components/meal-card";
+import { PlannedCard } from "@/components/planned-card";
+import { PlannedSheet } from "@/components/planned-sheet";
+import { RemindersOffer } from "@/components/reminders-offer";
+import { Tap } from "@/components/tap";
+import { showToast } from "@/components/toast";
+import { useHealthSync } from "@/health/use-health-sync";
 import { dateFormat, useLocale } from "@/i18n/format";
 import { formatCalories, formatKcal, formatMealType } from "@/lib/format";
 import { announceLogged } from "@/lib/logged";
@@ -67,30 +66,35 @@ import { useNow } from "@/lib/now";
 import { syncReminders } from "@/notify/reminders";
 import { CONSENT_VERSION, rememberHealthConsent } from "@/privacy/consent";
 import { sendOrQueue, useAnalysisStore } from "@/store/analysis";
-import { useDayStore, todayKey, type Trouble } from "@/store/day";
-import { useHistoryStore, groupByDay, type DayGroup } from "@/store/history";
+import { useDayStore, todayKey } from "@/store/day";
+import type { Trouble } from "@/store/day";
+import { useHistoryStore, groupByDay } from "@/store/history";
+import type { DayGroup } from "@/store/history";
 import { quotaLabel, useMeStore } from "@/store/me";
 import { usePlannedStore } from "@/store/planned";
 import { useShoppingStore } from "@/store/shopping";
 import { arrive, settle, STAGGER_MS } from "@/theme/motion";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const TITLE_DATE: Intl.DateTimeFormatOptions = {
-  weekday: "long",
   day: "numeric",
   month: "long",
+  weekday: "long",
 };
 
 const MOMENT_ORDER: Record<MealType, number> = {
   breakfast: 0,
+  dinner: 3,
   lunch: 1,
   snack: 2,
-  dinner: 3,
 };
+
 /** Days a breakfast has to come back on, among the recent ones, to be the usual one. */
 const USUAL_DAYS = 3;
+
 /** How far the large title scrolls before the compact bar takes its place. */
 const TITLE_GONE = 64;
+
 /** The compact bar's height, which "Mangé" scrolls the meals clear of. */
 const BAR = 52;
 
@@ -100,7 +104,9 @@ const POP_IN = ZoomIn.withInitialValues({ transform: [{ scale: 0.96 }] })
   .duration(520)
   .dampingRatio(0.8)
   .reduceMotion(ReduceMotion.System);
+
 const FADE_OUT = FadeOut.reduceMotion(ReduceMotion.System);
+
 const REFLOW = LinearTransition.springify()
   .duration(520)
   .dampingRatio(0.8)
@@ -111,10 +117,12 @@ type EarlierDay = DayGroup & { data: Meal[] };
 const NO_DAYS: EarlierDay[] = [];
 
 const openMeal = (id: string) =>
-  router.push({ pathname: "/meal/[id]", params: { id } });
+  router.push({ params: { id }, pathname: "/meal/[id]" });
+
 const openJournal = () => router.push("/history");
 
 const reloadToday = () => void useDayStore.getState().load(todayKey());
+
 /** A reading from Santé moves the profile weight, and the objective with it. */
 const reloadAfterSync = () => {
   reloadToday();
@@ -139,11 +147,11 @@ function JournalButton() {
         interactive
         fallback={theme.color.card}
         style={{
-          width: 44,
-          height: 44,
-          borderRadius: 22,
           alignItems: "center",
+          borderRadius: 22,
+          height: 44,
           justifyContent: "center",
+          width: 44,
         }}
       >
         <Icon name="book" size={19} color={theme.color.ink} />
@@ -156,129 +164,131 @@ function JournalButton() {
  * Where the large title was, once it has scrolled away: the journal, what is
  * left of the day in a capsule that brings the top back, and the coach.
  */
-const CompactBar = memo(function CompactBar({
-  remaining,
-  ratio,
-  onTop,
-}: {
-  remaining: number;
-  ratio: number;
-  onTop: () => void;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
-  const compact = useCompact();
-  const kcal = formatKcal(Math.abs(remaining));
-  // Glass mounted at opacity 0 never draws, so the bar slides rather than fades.
-  const hidden = -(insets.top + BAR + 1);
-  const shift = useSharedValue(hidden);
-  useEffect(() => {
-    shift.value = withSpring(compact ? 0 : hidden, settle);
-  }, [compact, hidden, shift]);
-  const slide = useAnimatedStyle(() => ({
-    transform: [{ translateY: shift.value }],
-  }));
-  const size = 26;
-  const radius = (size - 5) / 2;
-  const circumference = 2 * Math.PI * radius;
+const CompactBar = memo(
+  ({
+    remaining,
+    ratio,
+    onTop,
+  }: {
+    remaining: number;
+    ratio: number;
+    onTop: () => void;
+  }) => {
+    const theme = useTheme();
+    const { t } = useTranslation();
+    const insets = useSafeAreaInsets();
+    const compact = useCompact();
+    const kcal = formatKcal(Math.abs(remaining));
+    // Glass mounted at opacity 0 never draws, so the bar slides rather than fades.
+    const hidden = -(insets.top + BAR + 1);
+    const shift = useSharedValue(hidden);
+    useEffect(() => {
+      shift.value = withSpring(compact ? 0 : hidden, settle);
+    }, [compact, hidden, shift]);
+    const slide = useAnimatedStyle(() => ({
+      transform: [{ translateY: shift.value }],
+    }));
+    const size = 26;
+    const radius = (size - 5) / 2;
+    const circumference = 2 * Math.PI * radius;
 
-  return (
-    <Animated.View
-      pointerEvents={compact ? "box-none" : "none"}
-      accessibilityElementsHidden={!compact}
-      importantForAccessibility={compact ? "auto" : "no-hide-descendants"}
-      style={[
-        {
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: insets.top + BAR,
-          paddingTop: insets.top,
-          paddingHorizontal: theme.space.screen,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          // Opaque: glass controls over glass turn muddy, and the day must never read through.
-          backgroundColor: theme.color.background,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: theme.color.line,
-        },
-        slide,
-      ]}
-    >
-      <JournalButton />
-      <Tap
-        style={{ flexShrink: 1 }}
-        onPress={onTop}
-        accessibilityLabel={
-          remaining < 0
-            ? t("home.today.compact.overLabel", { kcal })
-            : t("home.today.compact.leftLabel", { kcal })
-        }
-        accessibilityHint={t("home.today.compact.hint")}
-      >
-        <Glass
-          interactive
-          fallback={theme.color.card}
-          style={{
-            flexShrink: 1,
-            height: 44,
-            borderRadius: 22,
+    return (
+      <Animated.View
+        pointerEvents={compact ? "box-none" : "none"}
+        accessibilityElementsHidden={!compact}
+        importantForAccessibility={compact ? "auto" : "no-hide-descendants"}
+        style={[
+          {
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: insets.top + BAR,
+            paddingTop: insets.top,
+            paddingHorizontal: theme.space.screen,
             flexDirection: "row",
             alignItems: "center",
-            gap: 8,
-            paddingLeft: 9,
-            paddingRight: 16,
-          }}
+            justifyContent: "space-between",
+            // Opaque: glass controls over glass turn muddy, and the day must never read through.
+            backgroundColor: theme.color.background,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: theme.color.line,
+          },
+          slide,
+        ]}
+      >
+        <JournalButton />
+        <Tap
+          style={{ flexShrink: 1 }}
+          onPress={onTop}
+          accessibilityLabel={
+            remaining < 0
+              ? t("home.today.compact.overLabel", { kcal })
+              : t("home.today.compact.leftLabel", { kcal })
+          }
+          accessibilityHint={t("home.today.compact.hint")}
         >
-          <Svg width={size} height={size}>
-            <Circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              fill="none"
-              stroke={theme.color.accent}
-              strokeOpacity={0.18}
-              strokeWidth={5}
-            />
-            {ratio > 0 && (
+          <Glass
+            interactive
+            fallback={theme.color.card}
+            style={{
+              flexShrink: 1,
+              height: 44,
+              borderRadius: 22,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              paddingLeft: 9,
+              paddingRight: 16,
+            }}
+          >
+            <Svg width={size} height={size}>
               <Circle
                 cx={size / 2}
                 cy={size / 2}
                 r={radius}
                 fill="none"
                 stroke={theme.color.accent}
+                strokeOpacity={0.18}
                 strokeWidth={5}
-                strokeLinecap="round"
-                strokeDasharray={[circumference * ratio, circumference]}
-                originX={size / 2}
-                originY={size / 2}
-                rotation={-90}
               />
-            )}
-          </Svg>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.6}
-            style={[
-              theme.text.label,
-              { flexShrink: 1, color: theme.color.ink },
-            ]}
-          >
-            {remaining < 0
-              ? t("home.today.compact.over", { kcal })
-              : t("home.today.compact.left", { kcal })}
-          </Text>
-        </Glass>
-      </Tap>
-      <CoachButton />
-    </Animated.View>
-  );
-});
+              {ratio > 0 && (
+                <Circle
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={radius}
+                  fill="none"
+                  stroke={theme.color.accent}
+                  strokeWidth={5}
+                  strokeLinecap="round"
+                  strokeDasharray={[circumference * ratio, circumference]}
+                  originX={size / 2}
+                  originY={size / 2}
+                  rotation={-90}
+                />
+              )}
+            </Svg>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              style={[
+                theme.text.label,
+                { flexShrink: 1, color: theme.color.ink },
+              ]}
+            >
+              {remaining < 0
+                ? t("home.today.compact.over", { kcal })
+                : t("home.today.compact.left", { kcal })}
+            </Text>
+          </Glass>
+        </Tap>
+        <CoachButton />
+      </Animated.View>
+    );
+  }
+);
 
 /** Between two meals of a past day, inset past the thumbnails like the rows above. */
 function EarlierSeparator() {
@@ -287,15 +297,15 @@ function EarlierSeparator() {
   return (
     <View
       style={{
-        marginHorizontal: theme.space.screen,
         backgroundColor: theme.color.card,
+        marginHorizontal: theme.space.screen,
       }}
     >
       <View
         style={{
-          marginLeft: ROW_INSET,
-          height: StyleSheet.hairlineWidth,
           backgroundColor: theme.color.line,
+          height: StyleSheet.hairlineWidth,
+          marginLeft: ROW_INSET,
         }}
       />
     </View>
@@ -315,30 +325,30 @@ function TodaySkeleton() {
       <TodayTitle />
       <View
         style={{
-          marginTop: theme.space.md,
-          marginHorizontal: theme.space.screen,
+          backgroundColor: theme.color.card,
+          borderRadius: theme.radius.card,
           height: 264,
-          borderRadius: theme.radius.card,
-          backgroundColor: theme.color.card,
-        }}
-      />
-      <View
-        style={{
-          marginTop: 28,
-          marginHorizontal: 2 * theme.space.screen,
-          width: 90,
-          height: 12,
-          borderRadius: 6,
-          backgroundColor: theme.color.track,
-        }}
-      />
-      <View
-        style={{
-          marginTop: theme.space.sm,
           marginHorizontal: theme.space.screen,
-          height: 128,
-          borderRadius: theme.radius.card,
+          marginTop: theme.space.md,
+        }}
+      />
+      <View
+        style={{
+          backgroundColor: theme.color.track,
+          borderRadius: 6,
+          height: 12,
+          marginHorizontal: 2 * theme.space.screen,
+          marginTop: 28,
+          width: 90,
+        }}
+      />
+      <View
+        style={{
           backgroundColor: theme.color.card,
+          borderRadius: theme.radius.card,
+          height: 128,
+          marginHorizontal: theme.space.screen,
+          marginTop: theme.space.sm,
         }}
       />
     </View>
@@ -357,8 +367,8 @@ function TodayTitle() {
       <Eyebrow>{dateFormat(TITLE_DATE, locale).format(now)}</Eyebrow>
       <View
         style={{
-          flexDirection: "row",
           alignItems: "center",
+          flexDirection: "row",
           gap: theme.space.sm,
         }}
       >
@@ -367,7 +377,7 @@ function TodayTitle() {
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}
-          style={[theme.text.title, { flex: 1, color: theme.color.ink }]}
+          style={[theme.text.title, { color: theme.color.ink, flex: 1 }]}
         >
           {t("home.today.title")}
         </Text>
@@ -386,16 +396,16 @@ function TodayTrouble({ trouble }: { trouble: Trouble | null }) {
   return (
     <View
       style={{
-        paddingTop: 120,
-        paddingHorizontal: 30,
         alignItems: "center",
         gap: 16,
+        paddingHorizontal: 30,
+        paddingTop: 120,
       }}
     >
       <Text
         style={[
           theme.text.heading,
-          { textAlign: "center", color: theme.color.ink },
+          { color: theme.color.ink, textAlign: "center" },
         ]}
       >
         {t("home.today.trouble.title")}
@@ -404,7 +414,7 @@ function TodayTrouble({ trouble }: { trouble: Trouble | null }) {
       <Text
         style={[
           theme.text.bodyStrong,
-          { textAlign: "center", color: theme.color.inkSecondary },
+          { color: theme.color.inkSecondary, textAlign: "center" },
         ]}
       >
         {t(`home.today.trouble.${trouble ?? "unknown"}`)}
@@ -426,50 +436,59 @@ export default function TodayScreen() {
   const summary = useDayStore((state) => state.summary);
   const status = useDayStore((state) => state.status);
   const trouble = useDayStore((state) => state.trouble);
+
   const { seenAdjustment, undoAdjustment, answerHunger, setFasted } =
     useDayStore(
       useShallow((state) => ({
-        seenAdjustment: state.seenAdjustment,
-        undoAdjustment: state.undoAdjustment,
         answerHunger: state.answerHunger,
+        seenAdjustment: state.seenAdjustment,
         setFasted: state.setFasted,
+        undoAdjustment: state.undoAdjustment,
       }))
     );
 
   // The first meals of the day rise in turn; one noted later just appears.
   // The day the first meals came with; any later one has arrived already.
   const [firstMeals, setFirstMeals] = useState<typeof summary>(null);
-  if (firstMeals === null && summary !== null && summary.meals.length > 0)
+
+  if (firstMeals === null && summary !== null && summary.meals.length > 0) {
     setFirstMeals(summary);
+  }
   const arrived = firstMeals !== null && firstMeals !== summary;
   let order = 0;
 
   const consentVersion = useMeStore((state) => state.healthConsentVersion);
+
   const { meStatus, profile, tier, analyses } = useMeStore(
     useShallow((state) => ({
+      analyses: state.analyses,
       meStatus: state.status,
       profile: state.profile,
       tier: state.tier,
-      analyses: state.analyses,
     }))
   );
+
   const { past, objectives, nextBefore, loadingMore } = useHistoryStore(
     useShallow((state) => ({
-      past: state.meals,
-      objectives: state.objectives,
-      nextBefore: state.nextBefore,
       loadingMore: state.loadingMore,
+      nextBefore: state.nextBefore,
+      objectives: state.objectives,
+      past: state.meals,
     }))
   );
+
   const loadMore = useHistoryStore((state) => state.loadMore);
 
   // The breakfast or the dessert eaten the same way day after day waits in
   // dashes, one tap from the journal. The breakfast is not asked once the day
   // has moved on to lunch, the dessert only once dinner is in.
   const usual = useMemo(() => {
-    if (summary === null) return [];
+    if (summary === null) {
+      return [];
+    }
     const dinners = summary.meals.filter((meal) => meal.mealType === "dinner");
     const dinnerAt = Math.min(...dinners.map((meal) => meal.eatenAt.getTime()));
+
     const open = {
       breakfast:
         summary.meals.every((meal) => meal.mealType === "snack") &&
@@ -485,25 +504,40 @@ export default function TodayScreen() {
         ) &&
         !summary.planned.some((meal) => meal.mealType === "snack"),
     };
-    if (!open.breakfast && !open.snack) return [];
+
+    if (!open.breakfast && !open.snack) {
+      return [];
+    }
 
     const today = todayKey();
     // Newest first, so the first meal of each title is the one to copy.
     const byTitle = new Map<string, { meal: Meal; days: Set<string> }>();
+
     for (const meal of past) {
       if (
         (meal.mealType !== "breakfast" && meal.mealType !== "snack") ||
         !open[meal.mealType]
-      )
+      ) {
         continue;
-      if (meal.status !== "analyzed") continue;
+      }
+      if (meal.status !== "analyzed") {
+        continue;
+      }
       const day = todayKey(meal.eatenAt);
-      if (day === today) continue;
-      const key = `${meal.mealType}:${meal.title.toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
+
+      if (day === today) {
+        continue;
+      }
+      const key = `${meal.mealType}:${meal.title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "")}`;
       const seen = byTitle.get(key);
-      if (seen === undefined) byTitle.set(key, { meal, days: new Set([day]) });
-      else seen.days.add(day);
+
+      if (seen === undefined) {
+        byTitle.set(key, { meal, days: new Set([day]) });
+      } else {
+        seen.days.add(day);
+      }
     }
+
     return [...byTitle.values()]
       .filter((entry) => entry.days.size >= USUAL_DAYS)
       .map((entry) => entry.meal);
@@ -513,6 +547,7 @@ export default function TodayScreen() {
   // Everything below is what came before, so today's own group is dropped.
   const earlier = useMemo<EarlierDay[]>(() => {
     const today = todayKey();
+
     return groupByDay(past)
       .filter((group) => group.date !== today)
       .map((group) => ({ ...group, data: group.meals }));
@@ -526,25 +561,30 @@ export default function TodayScreen() {
   // A planned meal sits in its own moment, above what is already eaten when
   // that moment is still ahead: the journal reads latest first.
   const moments = useMemo(() => {
-    if (summary === null) return [];
+    if (summary === null) {
+      return [];
+    }
     type Group = MomentGroup & {
       planned: PlannedMeal[];
       usual: Meal[];
       absent: "fasted" | "missing" | null;
     };
+
     const eaten: Group[] = groupByMoment(summary.meals).map((group) => ({
       ...group,
+      absent: null,
       planned: [],
       usual: [],
-      absent: null,
     }));
+
     const ahead: Group[] = [];
+
     for (const meal of summary.planned) {
       const group =
         eaten.find((candidate) => candidate.mealType === meal.mealType) ??
         ahead.find((candidate) => candidate.mealType === meal.mealType);
-      if (group !== undefined) group.planned.push(meal);
-      else
+
+      if (group === undefined) {
         ahead.push({
           mealType: meal.mealType,
           meals: [],
@@ -553,14 +593,18 @@ export default function TodayScreen() {
           usual: [],
           absent: null,
         });
+      } else {
+        group.planned.push(meal);
+      }
     }
+
     // Never into an eaten section: the dessert goes above dinner, not into the afternoon's snacks.
     for (const meal of usual) {
       const group = ahead.find(
         (candidate) => candidate.mealType === meal.mealType
       );
-      if (group !== undefined) group.usual.push(meal);
-      else
+
+      if (group === undefined) {
         ahead.push({
           mealType: meal.mealType,
           meals: [],
@@ -569,7 +613,11 @@ export default function TodayScreen() {
           usual: [meal],
           absent: null,
         });
+      } else {
+        group.usual.push(meal);
+      }
     }
+
     ahead.sort(
       (left, right) =>
         MOMENT_ORDER[right.mealType] - MOMENT_ORDER[left.mealType]
@@ -587,6 +635,7 @@ export default function TodayScreen() {
         !summary.fasted.includes(moment) &&
         !(skipped ?? []).some((usually) => usually === moment)
     );
+
     for (const [moment, absent] of [
       ...summary.fasted.map((moment) => [moment, "fasted"] as const),
       ...missing.map((moment) => [moment, "missing"] as const),
@@ -595,40 +644,55 @@ export default function TodayScreen() {
         (candidate) =>
           candidate.mealType === moment && candidate.meals.length === 0
       );
+
       if (group !== undefined) {
         group.absent = absent;
         continue;
       }
+
       const at = all.findIndex(
         (candidate) => MOMENT_ORDER[candidate.mealType] < MOMENT_ORDER[moment]
       );
+
       const made: Group = {
+        absent,
         mealType: moment,
         meals: [],
-        totalKcal: 0,
         planned: [],
+        totalKcal: 0,
         usual: [],
-        absent,
       };
-      if (at === -1) all.push(made);
-      else all.splice(at, 0, made);
+
+      if (at === -1) {
+        all.push(made);
+      } else {
+        all.splice(at, 0, made);
+      }
     }
+
     return all;
   }, [summary, usual, hour, skipped, returning]);
 
   const adding = useRef(false);
+
   const addUsual = useCallback(
     async (meal: Meal) => {
-      if (adding.current) return;
+      if (adding.current) {
+        return;
+      }
       adding.current = true;
+
       try {
         const result = await sendOrQueue(`/meals/${meal.id}/repeat`, {
           mealType: meal.mealType,
         });
+
         if (result.status === "error") {
           showToast(t("home.today.repeatFailed", { title: meal.title }));
+
           return;
         }
+
         announceLogged(result);
       } finally {
         adding.current = false;
@@ -642,13 +706,14 @@ export default function TodayScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const pendingCount = useAnalysisStore((state) => state.pendingCount);
   const dropped = useAnalysisStore((state) => state.dropped);
+
   const { flushQueue, countPending, forgetPending, dismissDropped } =
     useAnalysisStore(
       useShallow((state) => ({
-        flushQueue: state.flushQueue,
         countPending: state.countPending,
-        forgetPending: state.forgetPending,
         dismissDropped: state.dismissDropped,
+        flushQueue: state.flushQueue,
+        forgetPending: state.forgetPending,
       }))
     );
 
@@ -665,7 +730,9 @@ export default function TodayScreen() {
       .getState()
       .flushQueue()
       .then((sent) => {
-        if (sent > 0) reloadToday();
+        if (sent > 0) {
+          reloadToday();
+        }
       });
   }, []);
 
@@ -684,28 +751,31 @@ export default function TodayScreen() {
   // Where the meals start in the list, so "Mangé" on the card can bring them
   // up. The tabs inset the list by the status bar, and the compact bar covers what is below it.
   const mealsAt = useRef(0);
+
   const showMeals = useCallback(() => {
-    list.current
-      ?.getScrollResponder()
-      ?.scrollTo({
-        y: Math.max(
-          -insets.top,
-          mealsAt.current - insets.top - BAR - theme.space.sm
-        ),
-        animated: true,
-      });
+    list.current?.getScrollResponder()?.scrollTo({
+      animated: true,
+      y: Math.max(
+        -insets.top,
+        mealsAt.current - insets.top - BAR - theme.space.sm
+      ),
+    });
   }, [insets.top, theme]);
+
   const showTop = useCallback(() => {
     list.current
       ?.getScrollResponder()
-      ?.scrollTo({ y: -insets.top, animated: true });
+      ?.scrollTo({ animated: true, y: -insets.top });
   }, [insets.top]);
 
   const onScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const compact =
         event.nativeEvent.contentOffset.y + insets.top > TITLE_GONE;
-      if (compact !== useCompact.getState()) useCompact.setState(compact, true);
+
+      if (compact !== useCompact.getState()) {
+        useCompact.setState(compact, true);
+      }
     },
     [insets.top]
   );
@@ -720,7 +790,9 @@ export default function TodayScreen() {
   const loadedOn = useRef(todayKey());
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active") return;
+      if (state !== "active") {
+        return;
+      }
       // A photo sent just before the app went to the background lost its stream
       // and waits in the queue, while the server often finished it: the replay
       // finds it by its request id and clears the waiting banner without a second analysis.
@@ -728,36 +800,50 @@ export default function TodayScreen() {
         .getState()
         .flushQueue()
         .then((sent) => {
-          if (sent > 0) reloadToday();
+          if (sent > 0) {
+            reloadToday();
+          }
         });
       const today = todayKey();
-      if (today === loadedOn.current) return;
+
+      if (today === loadedOn.current) {
+        return;
+      }
       loadedOn.current = today;
       void useDayStore.getState().load(today);
       void useHistoryStore.getState().load();
     });
+
     return () => subscription.remove();
   }, []);
 
   // Local reminders can only know what the app knew when it was last opened,
   // so they are rewritten whenever the day or the list changes.
   useEffect(() => {
-    if (summary !== null) void syncReminders(summary, shopping, todayKey());
+    if (summary !== null) {
+      void syncReminders(summary, shopping, todayKey());
+    }
   }, [summary, shopping]);
 
   useEffect(() => {
     // No profile means the person signed in but never finished onboarding, and
     // every number on this screen would be a default rather than theirs.
-    if (meStatus === "ready" && profile === null) router.replace("/consent");
+    if (meStatus === "ready" && profile === null) {
+      router.replace("/consent");
+    }
   }, [meStatus, profile]);
 
   // The server's record decides, so a journal recovered on a new phone isn't asked
   // again, and anyone who set up the app before this screen existed is.
   useEffect(() => {
-    if (meStatus !== "ready" || profile === null) return;
-    if (consentVersion === CONSENT_VERSION)
+    if (meStatus !== "ready" || profile === null) {
+      return;
+    }
+    if (consentVersion === CONSENT_VERSION) {
       void rememberHealthConsent().catch(() => undefined);
-    else router.replace("/consent");
+    } else {
+      router.replace("/consent");
+    }
   }, [meStatus, profile, consentVersion]);
 
   const renderDay = useCallback(
@@ -765,39 +851,39 @@ export default function TodayScreen() {
       <Tap
         onPress={() =>
           router.push({
-            pathname: "/day/[date]",
             params: { date: section.date },
+            pathname: "/day/[date]",
           })
         }
         accessibilityLabel={
           objectives[section.date] === undefined
             ? t("home.today.day.label", {
-                label: section.label,
                 kcal: formatKcal(section.totalKcal),
+                label: section.label,
               })
             : t("home.today.day.labelWithObjective", {
-                label: section.label,
                 kcal: formatKcal(section.totalKcal),
+                label: section.label,
                 objective: formatKcal(objectives[section.date]),
               })
         }
         accessibilityHint={t("home.today.day.hint")}
         style={{
-          marginTop: 28,
+          alignItems: "center",
+          flexDirection: "row",
+          gap: theme.space.sm,
           marginBottom: theme.space.xs,
+          marginTop: 28,
           minHeight: 44,
           paddingLeft: 2 * theme.space.screen,
           paddingRight: theme.space.xl,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.space.sm,
         }}
       >
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}
-          style={[theme.text.heading, { flex: 1, color: theme.color.ink }]}
+          style={[theme.text.heading, { color: theme.color.ink, flex: 1 }]}
         >
           {section.label}
         </Text>
@@ -820,11 +906,11 @@ export default function TodayScreen() {
     ({ item, index }: { item: Meal; index: number }) => (
       <View
         style={{
-          marginHorizontal: theme.space.screen,
+          backgroundColor: theme.color.card,
           borderTopLeftRadius: index === 0 ? theme.radius.card : 0,
           borderTopRightRadius: index === 0 ? theme.radius.card : 0,
+          marginHorizontal: theme.space.screen,
           overflow: "hidden",
-          backgroundColor: theme.color.card,
         }}
       >
         <MealCard meal={item} onOpen={openMeal} />
@@ -838,22 +924,22 @@ export default function TodayScreen() {
     ({ section }: { section: EarlierDay }) => (
       <View
         style={{
-          marginHorizontal: theme.space.screen,
+          backgroundColor: theme.color.card,
           borderBottomLeftRadius: theme.radius.card,
           borderBottomRightRadius: theme.radius.card,
-          backgroundColor: theme.color.card,
+          marginHorizontal: theme.space.screen,
         }}
       >
         <View
           style={{
-            marginLeft: ROW_INSET,
-            height: StyleSheet.hairlineWidth,
             backgroundColor: theme.color.line,
+            height: StyleSheet.hairlineWidth,
+            marginLeft: ROW_INSET,
           }}
         />
         <Tap
           onPress={() =>
-            router.push({ pathname: "/camera", params: { date: section.date } })
+            router.push({ params: { date: section.date }, pathname: "/camera" })
           }
           // French lowercases the day inside the sentence; English keeps its capitals.
           accessibilityLabel={t("home.today.day.add", {
@@ -863,19 +949,19 @@ export default function TodayScreen() {
                 : section.label,
           })}
           style={{
-            minHeight: 56,
-            flexDirection: "row",
             alignItems: "center",
+            flexDirection: "row",
             gap: 12,
+            minHeight: 56,
             paddingLeft: theme.space.lg,
           }}
         >
           <View
             style={{
-              width: 44,
-              height: 32,
               alignItems: "center",
+              height: 32,
               justifyContent: "center",
+              width: 44,
             }}
           >
             <Icon
@@ -895,22 +981,24 @@ export default function TodayScreen() {
   );
 
   const line = {
-    marginLeft: ROW_INSET,
-    height: StyleSheet.hairlineWidth,
     backgroundColor: theme.color.line,
+    height: StyleSheet.hairlineWidth,
+    marginLeft: ROW_INSET,
   };
+
   const banner = {
-    marginTop: theme.space.md,
-    marginHorizontal: theme.space.screen,
-    flexDirection: "row",
     alignItems: "center",
-    gap: theme.space.md,
     backgroundColor: theme.color.card,
     borderRadius: theme.radius.card,
-    paddingVertical: theme.space.md,
+    flexDirection: "row",
+    gap: theme.space.md,
+    marginHorizontal: theme.space.screen,
+    marginTop: theme.space.md,
     paddingLeft: theme.space.lg,
     paddingRight: theme.space.sm,
+    paddingVertical: theme.space.md,
   } as const;
+
   const quota =
     tier === "free" && analyses !== null && (analyses.remaining ?? 3) <= 1
       ? quotaLabel(analyses)
@@ -973,14 +1061,16 @@ export default function TodayScreen() {
             <Tap
               onPress={() =>
                 void flushQueue().then((sent) => {
-                  if (sent > 0) reloadToday();
+                  if (sent > 0) {
+                    reloadToday();
+                  }
                 })
               }
               accessibilityLabel={t("home.today.pending.sendNow")}
               style={{
+                justifyContent: "center",
                 minHeight: 44,
                 paddingHorizontal: theme.space.sm,
-                justifyContent: "center",
               }}
             >
               <Text
@@ -995,20 +1085,20 @@ export default function TodayScreen() {
                   t("home.today.pending.forgetTitle"),
                   t("home.today.pending.forgetMessage"),
                   [
-                    { text: t("common.cancel"), style: "cancel" },
+                    { style: "cancel", text: t("common.cancel") },
                     {
-                      text: t("home.today.pending.forget"),
-                      style: "destructive",
                       onPress: () => void forgetPending(),
+                      style: "destructive",
+                      text: t("home.today.pending.forget"),
                     },
                   ]
                 )
               }
               accessibilityLabel={t("home.today.pending.forgetLabel")}
               style={{
+                justifyContent: "center",
                 minHeight: 44,
                 paddingHorizontal: theme.space.sm,
-                justifyContent: "center",
               }}
             >
               <Text
@@ -1049,9 +1139,9 @@ export default function TodayScreen() {
             <Tap
               onPress={dismissDropped}
               style={{
+                justifyContent: "center",
                 minHeight: 44,
                 paddingHorizontal: theme.space.sm,
-                justifyContent: "center",
               }}
             >
               <Text
@@ -1089,12 +1179,12 @@ export default function TodayScreen() {
             >
               <View
                 style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 8,
-                  backgroundColor: theme.color.accent,
                   alignItems: "center",
+                  backgroundColor: theme.color.accent,
+                  borderRadius: 8,
+                  height: 30,
                   justifyContent: "center",
+                  width: 30,
                 }}
               >
                 <Icon
@@ -1171,6 +1261,7 @@ export default function TodayScreen() {
                   ]),
               ...group.meals.map((meal) => {
                 order += 1;
+
                 return (
                   <Animated.View
                     key={meal.id}
@@ -1183,6 +1274,7 @@ export default function TodayScreen() {
                 );
               }),
             ];
+
             return (
               <View
                 key={`${group.mealType}-${index}`}
@@ -1190,11 +1282,11 @@ export default function TodayScreen() {
               >
                 <View
                   style={{
-                    paddingHorizontal: 2 * theme.space.screen,
-                    paddingBottom: 6,
-                    flexDirection: "row",
                     alignItems: "baseline",
+                    flexDirection: "row",
                     justifyContent: "space-between",
+                    paddingBottom: 6,
+                    paddingHorizontal: 2 * theme.space.screen,
                   }}
                 >
                   <Eyebrow>{formatMealType(group.mealType)}</Eyebrow>
@@ -1211,10 +1303,10 @@ export default function TodayScreen() {
                 </View>
                 <View
                   style={{
-                    marginHorizontal: theme.space.screen,
-                    borderRadius: theme.radius.card,
-                    overflow: "hidden",
                     backgroundColor: theme.color.card,
+                    borderRadius: theme.radius.card,
+                    marginHorizontal: theme.space.screen,
+                    overflow: "hidden",
                   }}
                 >
                   {rows.map((row, at) => (
@@ -1233,12 +1325,12 @@ export default function TodayScreen() {
         {quota !== null && (
           <Tap
             onPress={() =>
-              router.push({ pathname: "/paywall", params: { reason: "low" } })
+              router.push({ params: { reason: "low" }, pathname: "/paywall" })
             }
             accessibilityLabel={t("home.today.quota.label", { quota })}
             style={{
-              minHeight: 44,
               justifyContent: "center",
+              minHeight: 44,
               paddingHorizontal: 2 * theme.space.screen,
             }}
           >
@@ -1268,7 +1360,7 @@ export default function TodayScreen() {
     );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       {/* The journal has no bottom: the days before simply keep coming. */}
       <SectionList
         ref={list}
@@ -1293,9 +1385,9 @@ export default function TodayScreen() {
               style={[
                 theme.text.caption,
                 {
+                  color: theme.color.inkSecondary,
                   marginTop: theme.space.xl,
                   textAlign: "center",
-                  color: theme.color.inkSecondary,
                 },
               ]}
             >
@@ -1335,13 +1427,19 @@ export default function TodayScreen() {
         onEaten={() => {
           const id = openPlanned;
           setOpenPlanned(null);
-          if (id === null) return;
+
+          if (id === null) {
+            return;
+          }
           void usePlannedStore.getState().eaten(id).then(reloadToday);
         }}
         onRemove={() => {
           const id = openPlanned;
           setOpenPlanned(null);
-          if (id === null) return;
+
+          if (id === null) {
+            return;
+          }
           void usePlannedStore.getState().remove(id).then(reloadToday);
         }}
       />

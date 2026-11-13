@@ -1,27 +1,31 @@
 jest.mock("expo-file-system/legacy", () => ({
-  documentDirectory: "/tmp/",
-  deleteAsync: jest.fn(async () => undefined),
-  makeDirectoryAsync: jest.fn(async () => undefined),
-  moveAsync: jest.fn(async () => undefined),
   createDownloadResumable: jest.fn(() => ({
     downloadAsync: jest.fn(async () => ({ status: 200 })),
   })),
+  deleteAsync: jest.fn(async () => undefined),
+  documentDirectory: "/tmp/",
+  makeDirectoryAsync: jest.fn(async () => undefined),
+  moveAsync: jest.fn(async () => undefined),
 }));
+
 jest.mock("expo-sqlite", () => ({ openDatabaseAsync: jest.fn() }));
+
 /** What the phone stored, read and written as AsyncStorage would. */
 const mockStorage = new Map<string, string>();
+
 jest.mock("@react-native-async-storage/async-storage", () => ({
   getMany: jest.fn(async (keys: string[]) =>
     Object.fromEntries(keys.map((key) => [key, mockStorage.get(key) ?? null]))
   ),
+  removeMany: jest.fn(async (keys: string[]) => {
+    for (const key of keys) mockStorage.delete(key);
+  }),
   setMany: jest.fn(async (entries: Record<string, string>) => {
     for (const [key, value] of Object.entries(entries))
       mockStorage.set(key, value);
   }),
-  removeMany: jest.fn(async (keys: string[]) => {
-    for (const key of keys) mockStorage.delete(key);
-  }),
 }));
+
 jest.mock("@/api/client", () => ({
   apiFetch: jest.fn(),
   authHeaders: jest.fn(async () => ({})),
@@ -60,18 +64,18 @@ function holdingFrenchFromBefore() {
 beforeEach(() => holdingFrenchFromBefore());
 
 const american = {
-  version: "2026-11-06T04:00:00.000Z",
-  products: 812000,
   bytes: 40 * 1024 * 1024,
   country: "us",
   delta: null,
+  products: 812000,
+  version: "2026-11-06T04:00:00.000Z",
 };
 
 function emptyDatabase() {
   return {
-    getFirstAsync: jest.fn(async () => null),
-    getAllAsync: jest.fn(async () => []),
     closeAsync: jest.fn(async () => undefined),
+    getAllAsync: jest.fn(async () => []),
+    getFirstAsync: jest.fn(async () => null),
   };
 }
 
@@ -91,9 +95,9 @@ describe("the country of the catalogue", () => {
     mockedOpen.mockReset().mockResolvedValue(emptyDatabase());
 
     expect(await offlineState()).toEqual({
-      version: "2026-09-10T18:07:22.651Z",
-      products: 869803,
       country: "fr",
+      products: 869803,
+      version: "2026-09-10T18:07:22.651Z",
     });
     await lookupOffline("3017620422003");
     expect(mockedOpen).toHaveBeenCalledWith("catalog-fr.db");
@@ -104,9 +108,9 @@ describe("the country of the catalogue", () => {
     await removeCatalog();
 
     expect(await offlineState()).toEqual({
-      version: null,
-      products: 0,
       country: null,
+      products: 0,
+      version: null,
     });
   });
 
@@ -131,9 +135,7 @@ describe("the country of the catalogue", () => {
     mockedMove.mockClear();
     mockedDownload.mockClear();
 
-    await expect(downloadCatalog(american, () => undefined)).resolves.toBe(
-      true
-    );
+    await expect(downloadCatalog(american, () => {})).resolves.toBe(true);
 
     expect(mockedDownload.mock.calls[0]?.[0]).toBe(
       "http://api/catalog/offline/catalog.sqlite?country=us"
@@ -146,9 +148,9 @@ describe("the country of the catalogue", () => {
       idempotent: true,
     });
     expect(await offlineState()).toEqual({
-      version: american.version,
-      products: 812000,
       country: "us",
+      products: 812000,
+      version: american.version,
     });
 
     mockedOpen.mockReset().mockResolvedValue(emptyDatabase());
@@ -160,12 +162,10 @@ describe("the country of the catalogue", () => {
     await removeCatalog();
     holdingFrenchFromBefore();
     mockedDownload.mockReturnValueOnce({
-      downloadAsync: jest.fn(async () => undefined),
+      downloadAsync: jest.fn(async () => {}),
     });
 
-    await expect(downloadCatalog(american, () => undefined)).resolves.toBe(
-      false
-    );
+    await expect(downloadCatalog(american, () => {})).resolves.toBe(false);
 
     expect((await offlineState()).country).toBe("fr");
   });
@@ -176,7 +176,7 @@ describe("the country of the catalogue", () => {
     await expect(
       applyDelta({
         ...american,
-        delta: { from: "2026-09-10T18:07:22.651Z", bytes: 120 },
+        delta: { bytes: 120, from: "2026-09-10T18:07:22.651Z" },
       })
     ).resolves.toBe(false);
     expect(mockedFetch).not.toHaveBeenCalled();
@@ -186,11 +186,11 @@ describe("the country of the catalogue", () => {
     mockedFetch.mockReset().mockRejectedValue(new Error("offline"));
 
     await applyDelta({
-      version: "2026-09-13T13:15:46.049Z",
-      products: 869803,
       bytes: 42483996,
       country: "fr",
-      delta: { from: "2026-09-10T18:07:22.651Z", bytes: 120 },
+      delta: { bytes: 120, from: "2026-09-10T18:07:22.651Z" },
+      products: 869803,
+      version: "2026-09-13T13:15:46.049Z",
     });
 
     expect(mockedFetch).toHaveBeenCalledWith(
@@ -207,10 +207,10 @@ describe("applyDelta without a delta", () => {
   it("answers no when the manifest carries none", async () => {
     await expect(
       applyDelta({
-        version: "2026-09-13T13:15:46.049Z",
-        products: 869803,
         bytes: 42483996,
         country: "fr",
+        products: 869803,
+        version: "2026-09-13T13:15:46.049Z",
       })
     ).resolves.toBe(false);
   });
@@ -218,11 +218,11 @@ describe("applyDelta without a delta", () => {
   it("answers no when the delta starts from another build", async () => {
     await expect(
       applyDelta({
-        version: "2026-09-13T13:15:46.049Z",
-        products: 869803,
         bytes: 42483996,
         country: "fr",
-        delta: { from: "2026-08-01T00:00:00.000Z", bytes: 120 },
+        delta: { bytes: 120, from: "2026-08-01T00:00:00.000Z" },
+        products: 869803,
+        version: "2026-09-13T13:15:46.049Z",
       })
     ).resolves.toBe(false);
   });
@@ -231,9 +231,9 @@ describe("applyDelta without a delta", () => {
 describe("searchOffline", () => {
   function database(indexed: boolean) {
     return {
-      getFirstAsync: jest.fn(async () => (indexed ? { found: 1 } : null)),
-      getAllAsync: jest.fn(async () => []),
       closeAsync: jest.fn(async () => undefined),
+      getAllAsync: jest.fn(async () => []),
+      getFirstAsync: jest.fn(async () => (indexed ? { found: 1 } : null)),
     };
   }
 
@@ -247,10 +247,12 @@ describe("searchOffline", () => {
     ]);
 
     expect(mockedOpen).toHaveBeenCalledTimes(1);
+
     const [sql, match] = db.getAllAsync.mock.calls[0] as unknown as [
       string,
       string,
     ];
+
     expect(sql).toContain("products_fts match ?");
     expect(match).toBe('"pâte"* "tartiner"*');
   });
@@ -258,32 +260,32 @@ describe("searchOffline", () => {
 
 describe("lookupOffline", () => {
   const row = {
+    additives: "e250,e301,e999",
+    allergens: null,
     barcode: "3017620422003",
-    name: "Jambon cuit",
     brand: null,
-    kcal: 110,
-    protein: 20,
     carb: 1,
     fat: 3,
     fiber: null,
-    sugars: 1,
-    satfat: 1,
-    salt: 1.8,
     grade: "d",
-    nova: 4,
-    additives: "e250,e301,e999",
-    allergens: null,
-    organic: 0,
-    serving: null,
-    package: null,
     image: null,
+    kcal: 110,
+    name: "Jambon cuit",
+    nova: 4,
+    organic: 0,
+    package: null,
+    protein: 20,
+    salt: 1.8,
+    satfat: 1,
+    serving: null,
+    sugars: 1,
   };
 
   function database(verdicts: () => Promise<unknown[]>) {
     return {
-      getFirstAsync: jest.fn(async () => row),
-      getAllAsync: jest.fn(verdicts),
       closeAsync: jest.fn(async () => undefined),
+      getAllAsync: jest.fn(verdicts),
+      getFirstAsync: jest.fn(async () => row),
     };
   }
 
@@ -292,23 +294,24 @@ describe("lookupOffline", () => {
     await removeCatalog();
     holdingFrenchFromBefore();
     mockedOpen.mockReset().mockResolvedValue(db);
+
     return lookupOffline(row.barcode);
   }
 
   it("shows the EFSA verdicts the file carries, and scores with them", async () => {
     const db = database(async () => [
       {
+        adi: null,
         code: "e250",
         name: "Sodium nitrite",
         risk: "high",
-        adi: null,
         source_url: "https://efsa.example/e250",
       },
       {
+        adi: null,
         code: "e301",
         name: "Sodium ascorbate",
         risk: "none",
-        adi: null,
         source_url: null,
       },
     ]);

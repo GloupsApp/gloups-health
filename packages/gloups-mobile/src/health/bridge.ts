@@ -60,8 +60,12 @@ export function setHealthBridge(bridge: HealthBridge | null): void {
 }
 
 export function getHealthBridge(): HealthBridge | null {
-  if (override !== undefined) return override;
-  if (Platform.OS !== "ios") return null;
+  if (override !== undefined) {
+    return override;
+  }
+  if (Platform.OS !== "ios") {
+    return null;
+  }
 
   try {
     // Resolved lazily: the native module only exists in a device build, and the

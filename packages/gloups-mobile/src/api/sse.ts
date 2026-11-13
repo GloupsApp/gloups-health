@@ -20,13 +20,14 @@ export class SseDecoder {
       const data: string[] = [];
 
       for (const line of block.split("\n")) {
-        if (line.startsWith("event:"))
+        if (line.startsWith("event:")) {
           event = line.slice("event:".length).trim();
-        else if (line.startsWith("data:"))
+        } else if (line.startsWith("data:")) {
           data.push(line.slice("data:".length).trim());
+        }
       }
 
-      return data.length > 0 ? [{ event, data: data.join("\n") }] : [];
+      return data.length > 0 ? [{ data: data.join("\n"), event }] : [];
     });
   }
 }
@@ -55,43 +56,56 @@ export function streamSse(options: StreamOptions): Promise<void> {
       try {
         const chunk = request.responseText.slice(consumed);
         consumed = request.responseText.length;
+
         for (const message of decoder.push(chunk)) {
           options.onMessage(message);
         }
+
         return true;
       } catch (error) {
         reject(error instanceof Error ? error : new Error("stream_error"));
         request.abort();
+
         return false;
       }
     };
 
     request.open("POST", options.url);
+
     for (const [name, value] of Object.entries(options.headers)) {
       request.setRequestHeader(name, value);
     }
+
     request.setRequestHeader("content-type", "application/json");
     request.setRequestHeader("accept", "text/event-stream");
 
     request.onprogress = () => {
       drain();
     };
+
     request.onload = () => {
-      if (!drain()) return;
+      if (!drain()) {
+        return;
+      }
       // A status at all means the server answered: that is not a network
       // problem, whatever the status says.
-      if (request.status >= 400)
+      if (request.status >= 400) {
         reject(new Error(`api_error_${request.status}`));
-      else resolve();
+      } else {
+        resolve();
+      }
     };
+
     request.onerror = () => reject(new Error("network_error"));
     request.ontimeout = () => reject(new Error("network_error"));
     request.onabort = () => resolve();
 
     if (options.signal?.aborted) {
       resolve();
+
       return;
     }
+
     options.signal?.onAbort(() => request.abort());
     request.send(JSON.stringify(options.body));
   });

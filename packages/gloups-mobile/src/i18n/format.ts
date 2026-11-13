@@ -13,10 +13,12 @@ export function dateFormat(
 ): Intl.DateTimeFormat {
   const key = `${locale}|${JSON.stringify(options)}`;
   let format = dateFormats.get(key);
+
   if (format === undefined) {
     format = new Intl.DateTimeFormat(locale, options);
     dateFormats.set(key, format);
   }
+
   return format;
 }
 
@@ -37,6 +39,7 @@ export function useLocale(): string {
 /** "72,5" in French, "72.5" in English, with no grouping: for figures a person types or reads in a line. */
 export function formatDecimal(value: number | string): string {
   const text = String(value);
+
   return useLanguageStore.getState().language === "fr"
     ? text.replace(".", ",")
     : text;

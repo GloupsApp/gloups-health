@@ -8,14 +8,14 @@ import { t } from "@/i18n";
  */
 function appliance(key: Appliance, path: string) {
   return {
-    key,
-    path,
-    get label(): string {
-      return t(`planning.kitchen.appliances.${key}.label`);
-    },
     get detail(): string {
       return t(`planning.kitchen.appliances.${key}.detail`);
     },
+    key,
+    get label(): string {
+      return t(`planning.kitchen.appliances.${key}.label`);
+    },
+    path,
   };
 }
 
@@ -65,12 +65,12 @@ export const APPLIANCE_LABEL = Object.defineProperties(
 
 function level(key: CookingLevel) {
   return {
+    get detail(): string {
+      return t(`planning.kitchen.cookingLevels.${key}.detail`);
+    },
     key,
     get label(): string {
       return t(`planning.kitchen.cookingLevels.${key}.label`);
-    },
-    get detail(): string {
-      return t(`planning.kitchen.cookingLevels.${key}.detail`);
     },
   };
 }

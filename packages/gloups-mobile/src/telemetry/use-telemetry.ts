@@ -14,16 +14,22 @@ export function useTelemetry() {
   const screen = screenOf(segments);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     telemetry.track(
       { name: "startup", operation: "app_start", outcome: "success" },
       Date.now() - startedAt
     );
     countUncaughtErrors();
     const timer = setInterval(() => void telemetry.flush(), FLUSH_EVERY_MS);
+
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active") void telemetry.flush();
+      if (state !== "active") {
+        void telemetry.flush();
+      }
     });
+
     return () => {
       clearInterval(timer);
       subscription.remove();
@@ -31,11 +37,12 @@ export function useTelemetry() {
   }, []);
 
   useEffect(() => {
-    if (enabled)
+    if (enabled) {
       telemetry.track({
         name: "screen",
         operation: screen,
         outcome: "success",
       });
+    }
   }, [screen]);
 }

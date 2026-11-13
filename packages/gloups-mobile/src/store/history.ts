@@ -1,4 +1,5 @@
-import { mealSchema, type Meal, parse } from "@gloups/contracts";
+import { mealSchema, parse } from "@gloups/contracts";
+import type { Meal } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
@@ -40,7 +41,9 @@ const PAGE = 30;
 function pagePath(query: string, before: string | null): string {
   const search =
     query.trim().length >= 2 ? `&q=${encodeURIComponent(query.trim())}` : "";
+
   const from = before === null ? "" : `&before=${encodeURIComponent(before)}`;
+
   return `/days?limit=${PAGE}${from}${search}`;
 }
 
@@ -51,13 +54,6 @@ function mealList() {
     let latest = 0;
 
     return {
-      status: "idle",
-      meals: [],
-      objectives: {},
-      query: "",
-      nextBefore: null,
-      loadingMore: false,
-
       load: async (query = "") => {
         const mine = ++latest;
         if (query !== get().query || get().meals.length === 0) {
@@ -95,7 +91,6 @@ function mealList() {
           if (mine === latest) set({ status: failure(error) });
         }
       },
-
       loadMore: async () => {
         const { nextBefore, loadingMore, query } = get();
         // Nothing left, or a page already on its way: asking twice duplicates rows.
@@ -117,7 +112,10 @@ function mealList() {
           if (mine === latest) set({ loadingMore: false });
         }
       },
-
+      loadingMore: false,
+      meals: [],
+      nextBefore: null,
+      objectives: {},
       put: (meal) => {
         const { meals } = get();
         if (!meals.some((one) => one.id === meal.id)) return;
@@ -130,6 +128,8 @@ function mealList() {
             ),
         });
       },
+      query: "",
+      status: "idle",
     };
   });
 }
@@ -156,6 +156,7 @@ const WEEKDAYS = [
   "friday",
   "saturday",
 ] as const;
+
 const MONTHS = [
   "january",
   "february",
@@ -183,27 +184,35 @@ export function groupByDay(
   for (const meal of meals) {
     const key = todayKey(meal.eatenAt);
     const day = groups.get(key);
-    if (day === undefined) groups.set(key, [meal]);
-    else day.push(meal);
+
+    if (day === undefined) {
+      groups.set(key, [meal]);
+    } else {
+      day.push(meal);
+    }
   }
 
   return [...groups.entries()].map(([date, dayMeals]) => ({
     date,
     label: labelFor(date, now, t),
-    totalKcal: dayMeals.reduce((total, meal) => total + meal.totalKcal, 0),
     meals: dayMeals,
+    totalKcal: dayMeals.reduce((total, meal) => total + meal.totalKcal, 0),
   }));
 }
 
 function labelFor(date: string, now: Date, t: typeof translate): string {
-  if (date === todayKey(now)) return t("logging.history.today");
-  if (date === todayKey(new Date(now.getTime() - 86_400_000)))
+  if (date === todayKey(now)) {
+    return t("logging.history.today");
+  }
+  if (date === todayKey(new Date(now.getTime() - 86_400_000))) {
     return t("logging.history.yesterday");
+  }
 
   const parsed = new Date(`${date}T12:00:00`);
+
   return t("logging.history.day", {
-    weekday: t(`logging.history.weekdays.${WEEKDAYS[parsed.getDay()]}`),
     day: parsed.getDate(),
     month: t(`logging.history.months.${MONTHS[parsed.getMonth()]}`),
+    weekday: t(`logging.history.weekdays.${WEEKDAYS[parsed.getDay()]}`),
   });
 }

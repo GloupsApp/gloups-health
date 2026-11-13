@@ -1,15 +1,12 @@
-import {
-  getPurchasesBridge,
-  setPurchasesBridge,
-  type PurchasesBridge,
-} from "./purchases";
+import { getPurchasesBridge, setPurchasesBridge } from "./purchases";
+import type { PurchasesBridge } from "./purchases";
 
 const stub: PurchasesBridge = {
   configure: async () => undefined,
+  managementUrl: async () => null,
+  monthlyPrice: async () => "4,99 €",
   purchaseMonthly: async () => ({ status: "purchased" }),
   restore: async () => true,
-  monthlyPrice: async () => "4,99 €",
-  managementUrl: async () => null,
 };
 
 describe("getPurchasesBridge", () => {

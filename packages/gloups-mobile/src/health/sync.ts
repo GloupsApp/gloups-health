@@ -1,17 +1,10 @@
 import type { Meal } from "@gloups/contracts";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import {
-  getHealthBridge,
-  type HealthBridge,
-  type MealExport,
-  type WeightReading,
-} from "./bridge";
-import {
-  DEFAULT_PREFERENCES,
-  readPreferences,
-  type HealthPreferences,
-} from "./preferences";
+import { getHealthBridge } from "./bridge";
+import type { HealthBridge, MealExport, WeightReading } from "./bridge";
+import { DEFAULT_PREFERENCES, readPreferences } from "./preferences";
+import type { HealthPreferences } from "./preferences";
 
 export interface HealthApi {
   sync: (payload: {
@@ -32,6 +25,7 @@ export interface SyncOutcome {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LOOKBACK_DAYS = 14;
+
 /** How far back the scale is read once, so the curve starts before the app did. */
 const WEIGHT_BACKFILL_DAYS = 730;
 
@@ -41,6 +35,7 @@ const EMPTY: Omit<SyncOutcome, "status"> = {
 };
 
 const CONNECTED_KEY = "gloups.health.connected";
+
 /** Written by every sync that read something, before connecting was remembered. */
 const LAST_SYNC_KEY = "gloups.health.lastSync";
 
@@ -51,15 +46,21 @@ const LAST_SYNC_KEY = "gloups.health.lastSync";
 export async function connectHealth(
   bridge: HealthBridge | null
 ): Promise<boolean> {
-  if (!bridge || !(await bridge.isAvailable())) return false;
+  if (!bridge || !(await bridge.isAvailable())) {
+    return false;
+  }
   const granted = await bridge.requestPermissions();
-  if (granted) await AsyncStorage.setItem(CONNECTED_KEY, "true");
+
+  if (granted) {
+    await AsyncStorage.setItem(CONNECTED_KEY, "true");
+  }
   return granted;
 }
 
 /** Whether the person ever said yes; a sync from earlier versions counts as one. */
 export async function healthConnected(): Promise<boolean> {
   const stored = await AsyncStorage.getMany([CONNECTED_KEY, LAST_SYNC_KEY]);
+
   return stored[CONNECTED_KEY] != null || stored[LAST_SYNC_KEY] != null;
 }
 
@@ -81,6 +82,7 @@ export async function pullFromHealth(
   }
 
   const since = new Date(now.getTime() - LOOKBACK_DAYS * DAY_MS).toISOString();
+
   const weightsSince = backfill
     ? new Date(now.getTime() - WEIGHT_BACKFILL_DAYS * DAY_MS).toISOString()
     : since;
@@ -100,15 +102,16 @@ export async function pullFromHealth(
 
     const written = await api.sync({
       activity: activity.map((day) => ({
-        date: day.date,
         activeKcal: preferences.activity ? day.activeKcal : 0,
+        date: day.date,
         steps: preferences.steps ? day.steps : 0,
       })),
       weights,
     });
+
     return {
-      status: "synced",
       daysWritten: written.daysWritten,
+      status: "synced",
       weightsWritten: written.weightsWritten,
     };
   } catch {
@@ -119,13 +122,13 @@ export async function pullFromHealth(
 /** What Health is told about a meal: the totals, under the meal's own id. */
 export function exportOf(meal: Meal): MealExport {
   return {
-    id: meal.id,
+    carbG: meal.carbG,
     eatenAt: new Date(meal.eatenAt).toISOString(),
-    title: meal.title,
+    fatG: meal.fatG,
+    id: meal.id,
     kcal: meal.totalKcal,
     proteinG: meal.proteinG,
-    carbG: meal.carbG,
-    fatG: meal.fatG,
+    title: meal.title,
   };
 }
 
@@ -136,6 +139,7 @@ export function exportOf(meal: Meal): MealExport {
  */
 const mealChains = new Map<string, Promise<boolean>>();
 const latestExport = new Map<string, MealExport | null>();
+
 /** What Health holds for each meal written this session, to skip a rewrite of the same. */
 const written = new Map<string, string>();
 
@@ -145,14 +149,19 @@ function onMealChain(
 ): Promise<boolean> {
   // A step that throws counts as a failed write, so the chain never rejects.
   const guarded = () => step().catch(() => false);
+
   const run = (mealChains.get(mealId) ?? Promise.resolve(true)).then(
     guarded,
     guarded
   );
+
   mealChains.set(mealId, run);
   void run.finally(() => {
-    if (mealChains.get(mealId) === run) mealChains.delete(mealId);
+    if (mealChains.get(mealId) === run) {
+      mealChains.delete(mealId);
+    }
   });
+
   return run;
 }
 
@@ -165,7 +174,9 @@ async function writesWanted(
   kind: "writeMeals" | "writeWeights"
 ): Promise<HealthBridge | null> {
   try {
-    if (!bridge || !(await bridge.isAvailable())) return null;
+    if (!bridge || !(await bridge.isAvailable())) {
+      return null;
+    }
     return (await readPreferences())[kind] ? bridge : null;
   } catch {
     return null;
@@ -178,17 +189,24 @@ export async function forgetMealInHealth(
   mealId: string
 ): Promise<void> {
   const bridge = await writesWanted(target, "writeMeals");
-  if (!bridge) return;
+
+  if (!bridge) {
+    return;
+  }
   latestExport.set(mealId, null);
   await onMealChain(mealId, async () => {
     // A write asked after this forget stays asked.
-    if (latestExport.get(mealId) === null) latestExport.delete(mealId);
+    if (latestExport.get(mealId) === null) {
+      latestExport.delete(mealId);
+    }
     written.delete(mealId);
+
     try {
       await bridge.forgetMeal(mealId);
     } catch {
       // Best effort, like the write.
     }
+
     return true;
   });
 }
@@ -199,23 +217,35 @@ export async function pushMealToHealth(
   meal: MealExport
 ): Promise<boolean> {
   const bridge = await writesWanted(target, "writeMeals");
-  if (!bridge) return false;
+
+  if (!bridge) {
+    return false;
+  }
 
   latestExport.set(meal.id, meal);
+
   return onMealChain(meal.id, async () => {
     const latest = latestExport.get(meal.id);
+
     // A later call already wrote the latest figures, or the meal was forgotten since.
-    if (latest === undefined || latest === null) return latest === undefined;
+    if (latest === undefined || latest === null) {
+      return latest === undefined;
+    }
     latestExport.delete(meal.id);
 
     const signature = JSON.stringify(latest);
-    if (written.get(latest.id) === signature) return true;
+
+    if (written.get(latest.id) === signature) {
+      return true;
+    }
     try {
       await bridge.writeMeal(latest);
       written.set(latest.id, signature);
+
       return true;
     } catch {
       written.delete(latest.id);
+
       return false;
     }
   });
@@ -230,8 +260,11 @@ export function mirrorMealToHealth(meal: Meal): void {
 export async function forgetAllMealsInHealth(): Promise<void> {
   const bridge = getHealthBridge();
   written.clear();
+
   try {
-    if (!bridge || !(await bridge.isAvailable())) return;
+    if (!bridge || !(await bridge.isAvailable())) {
+      return;
+    }
     await bridge.forgetAllMeals();
   } catch {
     // Not granted, or nothing there: nothing to undo.
@@ -247,10 +280,14 @@ export async function pushWeightToHealth(
   reading: WeightReading
 ): Promise<boolean> {
   const bridge = await writesWanted(target, "writeWeights");
-  if (!bridge) return false;
+
+  if (!bridge) {
+    return false;
+  }
 
   try {
     await bridge.writeWeight(reading);
+
     return true;
   } catch {
     return false;

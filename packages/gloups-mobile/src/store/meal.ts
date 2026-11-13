@@ -1,10 +1,9 @@
-import {
-  mealSchema,
-  type FavoriteLine,
-  type Meal,
-  type MealType,
-  type ScaleSize,
-  parse,
+import { mealSchema, parse } from "@gloups/contracts";
+import type {
+  FavoriteLine,
+  Meal,
+  MealType,
+  ScaleSize,
 } from "@gloups/contracts";
 import { create } from "zustand";
 
@@ -67,55 +66,11 @@ interface MealStore {
 function mirrored(meal: Meal): Meal {
   mirrorMealToHealth(meal);
   useHistoryStore.getState().put(meal);
+
   return meal;
 }
 
 export const useMealStore = create<MealStore>((set, get) => ({
-  status: "idle",
-  meal: null,
-
-  load: async (id) => {
-    set({ status: "loading", meal: null });
-    try {
-      set({
-        status: "ready",
-        meal: parse(mealSchema, await apiFetch<unknown>(`/meals/${id}`)),
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      set({ status: message === "api_error_404" ? "gone" : "error" });
-    }
-  },
-
-  setMealType: async (mealType) => {
-    const current = get().meal;
-    if (!current || current.mealType === mealType) return;
-
-    // Shown straight away: moving a meal between slots is a plain database
-    // write and never fails on its own.
-    set({ meal: { ...current, mealType } });
-    try {
-      set({ meal: mirrored(await setMealMoment(current.id, mealType)) });
-    } catch {
-      set({ meal: current, status: "error" });
-    }
-  },
-
-  resizeItem: async (itemId, quantity, unit) => {
-    const current = get().meal;
-    if (!current || quantity <= 0) return;
-
-    try {
-      set({
-        meal: mirrored(
-          await resizeMealItem(current.id, itemId, quantity, unit)
-        ),
-      });
-    } catch {
-      set({ status: "error" });
-    }
-  },
-
   addItems: async (input) => {
     const current = get().meal;
     if (!current) return false;
@@ -130,71 +85,6 @@ export const useMealStore = create<MealStore>((set, get) => ({
       return false;
     }
   },
-
-  removeItem: async (itemId) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: mirrored(await removeMealItem(current.id, itemId)) });
-    } catch {
-      set({ status: "error" });
-    }
-  },
-
-  swapItem: async (itemId, name) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: mirrored(await swapMealItem(current.id, itemId, name)) });
-    } catch {
-      set({ status: "error" });
-    }
-  },
-
-  confirmItem: async (itemId) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: mirrored(await confirmMealItem(current.id, itemId)) });
-    } catch {
-      set({ status: "error" });
-    }
-  },
-
-  detachItem: async (itemId) => {
-    const current = get().meal;
-    if (!current || current.items.length < 2) return;
-
-    try {
-      const { left, taken } = await splitMeal(current.id, [itemId]);
-      mirrored(taken);
-      set({ meal: mirrored(left) });
-    } catch {
-      set({ status: "error" });
-    }
-  },
-
-  detachStep: async (itemIds) => {
-    const current = get().meal;
-    if (
-      !current ||
-      itemIds.length === 0 ||
-      itemIds.length >= current.items.length
-    )
-      return;
-
-    try {
-      const { left, taken } = await splitMeal(current.id, itemIds);
-      mirrored(taken);
-      set({ meal: mirrored(left) });
-    } catch {
-      set({ status: "error" });
-    }
-  },
-
   answerCooking: async (fat) => {
     const current = get().meal;
     if (!current) return;
@@ -205,33 +95,16 @@ export const useMealStore = create<MealStore>((set, get) => ({
       // The question stays asked.
     }
   },
-
-  rescale: async (size) => {
+  confirmItem: async (itemId) => {
     const current = get().meal;
     if (!current) return;
 
     try {
-      set({ meal: mirrored(await rescaleMeal(current.id, size)) });
-    } catch {
-      // The meal keeps the portions it had.
-    }
-  },
-
-  setTime: async (eatenAt) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: mirrored(await setMealTime(current.id, eatenAt)) });
-      // The journal groups by day: a meal moved to another one has to change group.
-      if (new Date(current.eatenAt).toDateString() !== eatenAt.toDateString()) {
-        void useHistoryStore.getState().load();
-      }
+      set({ meal: mirrored(await confirmMealItem(current.id, itemId)) });
     } catch {
       set({ status: "error" });
     }
   },
-
   correct: async (text) => {
     const current = get().meal;
     if (!current) return;
@@ -251,7 +124,48 @@ export const useMealStore = create<MealStore>((set, get) => ({
       set({ status: "error", meal: current });
     }
   },
+  detachItem: async (itemId) => {
+    const current = get().meal;
+    if (!current || current.items.length < 2) return;
 
+    try {
+      const { left, taken } = await splitMeal(current.id, [itemId]);
+      mirrored(taken);
+      set({ meal: mirrored(left) });
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  detachStep: async (itemIds) => {
+    const current = get().meal;
+    if (
+      !current ||
+      itemIds.length === 0 ||
+      itemIds.length >= current.items.length
+    )
+      return;
+
+    try {
+      const { left, taken } = await splitMeal(current.id, itemIds);
+      mirrored(taken);
+      set({ meal: mirrored(left) });
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  load: async (id) => {
+    set({ status: "loading", meal: null });
+    try {
+      set({
+        status: "ready",
+        meal: parse(mealSchema, await apiFetch<unknown>(`/meals/${id}`)),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      set({ status: message === "api_error_404" ? "gone" : "error" });
+    }
+  },
+  meal: null,
   /**
    * Takes the id rather than reading state: the screen closes first, which
    * clears the store, and the deletion still has to know what to delete.
@@ -282,6 +196,77 @@ export const useMealStore = create<MealStore>((set, get) => ({
       return false;
     }
   },
+  removeItem: async (itemId) => {
+    const current = get().meal;
+    if (!current) return;
 
+    try {
+      set({ meal: mirrored(await removeMealItem(current.id, itemId)) });
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  rescale: async (size) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: mirrored(await rescaleMeal(current.id, size)) });
+    } catch {
+      // The meal keeps the portions it had.
+    }
+  },
   reset: () => set({ status: "idle", meal: null }),
+  resizeItem: async (itemId, quantity, unit) => {
+    const current = get().meal;
+    if (!current || quantity <= 0) return;
+
+    try {
+      set({
+        meal: mirrored(
+          await resizeMealItem(current.id, itemId, quantity, unit)
+        ),
+      });
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  setMealType: async (mealType) => {
+    const current = get().meal;
+    if (!current || current.mealType === mealType) return;
+
+    // Shown straight away: moving a meal between slots is a plain database
+    // write and never fails on its own.
+    set({ meal: { ...current, mealType } });
+    try {
+      set({ meal: mirrored(await setMealMoment(current.id, mealType)) });
+    } catch {
+      set({ meal: current, status: "error" });
+    }
+  },
+  setTime: async (eatenAt) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: mirrored(await setMealTime(current.id, eatenAt)) });
+      // The journal groups by day: a meal moved to another one has to change group.
+      if (new Date(current.eatenAt).toDateString() !== eatenAt.toDateString()) {
+        void useHistoryStore.getState().load();
+      }
+    } catch {
+      set({ status: "error" });
+    }
+  },
+  status: "idle",
+  swapItem: async (itemId, name) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: mirrored(await swapMealItem(current.id, itemId, name)) });
+    } catch {
+      set({ status: "error" });
+    }
+  },
 }));

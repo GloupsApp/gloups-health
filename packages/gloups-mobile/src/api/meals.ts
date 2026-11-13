@@ -1,10 +1,9 @@
-import {
-  mealSchema,
-  type FavoriteLine,
-  type Meal,
-  type MealType,
-  type ScaleSize,
-  parse,
+import { mealSchema, parse } from "@gloups/contracts";
+import type {
+  FavoriteLine,
+  Meal,
+  MealType,
+  ScaleSize,
 } from "@gloups/contracts";
 
 import type { QuotaState } from "@/store/analysis";
@@ -12,9 +11,9 @@ import type { QuotaState } from "@/store/analysis";
 import { apiFetch } from "./client";
 
 const json = (body: unknown): RequestInit => ({
-  method: "POST",
-  headers: { "content-type": "application/json" },
   body: JSON.stringify(body),
+  headers: { "content-type": "application/json" },
+  method: "POST",
 });
 
 /**
@@ -28,10 +27,11 @@ export async function resizeMealItem(
   unit?: string
 ): Promise<Meal> {
   const updated = await apiFetch<unknown>(`/meals/${mealId}/items/${itemId}`, {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
     body: JSON.stringify({ quantity, unit }),
+    headers: { "content-type": "application/json" },
+    method: "PATCH",
   });
+
   return parse(mealSchema, updated);
 }
 
@@ -45,6 +45,7 @@ export async function swapMealItem(
     `/meals/${mealId}/items/${itemId}/swap`,
     json({ name })
   );
+
   return parse(mealSchema, updated);
 }
 
@@ -59,6 +60,7 @@ export async function confirmMealItem(
       method: "POST",
     }
   );
+
   return parse(mealSchema, updated);
 }
 
@@ -71,6 +73,7 @@ export async function addMealItems(
     `/meals/${mealId}/items`,
     json(input)
   );
+
   return { meal: parse(mealSchema, payload.meal), quota: payload.quota };
 }
 
@@ -81,6 +84,7 @@ export async function removeMealItem(
   const updated = await apiFetch<unknown>(`/meals/${mealId}/items/${itemId}`, {
     method: "DELETE",
   });
+
   return parse(mealSchema, updated);
 }
 
@@ -93,6 +97,7 @@ export async function splitMeal(
     `/meals/${mealId}/split`,
     json({ itemIds })
   );
+
   return {
     left: parse(mealSchema, payload.left),
     taken: parse(mealSchema, payload.taken),
@@ -130,10 +135,11 @@ export async function setMealMoment(
   mealType: MealType
 ): Promise<Meal> {
   const updated = await apiFetch<unknown>(`/meals/${mealId}`, {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
     body: JSON.stringify({ mealType }),
+    headers: { "content-type": "application/json" },
+    method: "PATCH",
   });
+
   return parse(mealSchema, updated);
 }
 
@@ -143,9 +149,10 @@ export async function setMealTime(
   eatenAt: Date
 ): Promise<Meal> {
   const updated = await apiFetch<unknown>(`/meals/${mealId}`, {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
     body: JSON.stringify({ eatenAt: eatenAt.toISOString() }),
+    headers: { "content-type": "application/json" },
+    method: "PATCH",
   });
+
   return parse(mealSchema, updated);
 }

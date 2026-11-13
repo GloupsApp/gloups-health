@@ -1,10 +1,12 @@
-import { MOBILE_SCREENS, type MobileEvent } from "@gloups/contracts";
+import { MOBILE_SCREENS } from "@gloups/contracts";
+import type { MobileEvent } from "@gloups/contracts";
 
 const MAX_QUEUED = 100;
 const BATCH_SIZE = 20;
 const MAX_DURATION_MS = 300_000;
 
 type Report = Pick<MobileEvent, "name" | "operation" | "outcome">;
+
 type Screen = (typeof MOBILE_SCREENS)[number];
 
 export interface TelemetryOptions {
@@ -20,14 +22,21 @@ export function screenOf(segments: readonly string[]): Screen | "unknown" {
   const [first = "index", second = "index"] = segments;
   const route = first === "(tabs)" ? second : first;
   const name = route === "index" ? "home" : route;
+
   return MOBILE_SCREENS.find((screen) => screen === name) ?? "unknown";
 }
 
 /** The API sorts responses into these, so a status never leaves the phone. */
 export function httpOutcome(status: number): MobileEvent["outcome"] {
-  if (status >= 500) return "http_5xx";
-  if (status >= 400) return "http_4xx";
-  if (status >= 300) return "http_3xx";
+  if (status >= 500) {
+    return "http_5xx";
+  }
+  if (status >= 400) {
+    return "http_4xx";
+  }
+  if (status >= 300) {
+    return "http_3xx";
+  }
   return "http_2xx";
 }
 
@@ -56,19 +65,24 @@ export function createTelemetry({
   function track(report: Report, durationMs?: number) {
     if (queue.length >= MAX_QUEUED) {
       dropped += 1;
+
       return;
     }
+
     const bounded =
       durationMs === undefined
         ? undefined
         : Math.min(MAX_DURATION_MS, Math.max(0, Math.round(durationMs)));
+
     queue.push(
       entry(report, bounded === undefined ? {} : { durationMs: bounded })
     );
   }
 
   async function flush() {
-    if (sending) return;
+    if (sending) {
+      return;
+    }
     if (dropped > 0 && queue.length < MAX_QUEUED) {
       queue.push(
         entry(
@@ -78,12 +92,17 @@ export function createTelemetry({
       );
       dropped = 0;
     }
-    if (queue.length === 0) return;
+
+    if (queue.length === 0) {
+      return;
+    }
     sending = true;
     const events = queue.slice(0, BATCH_SIZE);
+
     try {
-      if (await send(JSON.stringify({ events })))
+      if (await send(JSON.stringify({ events }))) {
         queue.splice(0, events.length);
+      }
     } catch {
       // The events stay queued for the next try.
     } finally {
@@ -91,5 +110,5 @@ export function createTelemetry({
     }
   }
 
-  return { track, flush, queued: () => queue.length };
+  return { flush, queued: () => queue.length, track };
 }

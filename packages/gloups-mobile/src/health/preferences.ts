@@ -12,8 +12,8 @@ const KEY = "gloups.healthPreferences";
 
 export const DEFAULT_PREFERENCES: HealthPreferences = {
   activity: true,
-  weight: true,
   steps: true,
+  weight: true,
   writeMeals: true,
   writeWeights: true,
 };
@@ -21,7 +21,10 @@ export const DEFAULT_PREFERENCES: HealthPreferences = {
 export async function readPreferences(): Promise<HealthPreferences> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    if (raw === null) return DEFAULT_PREFERENCES;
+
+    if (raw === null) {
+      return DEFAULT_PREFERENCES;
+    }
     // Merge rather than replace, so a preference added later has a sane value.
     return {
       ...DEFAULT_PREFERENCES,

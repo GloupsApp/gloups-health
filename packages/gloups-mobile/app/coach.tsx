@@ -29,27 +29,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { useShallow } from "zustand/react/shallow";
 
-import { Button } from "@/components/Button";
-import { CoachCompass } from "@/components/CoachCompass";
-import { DishArt } from "@/components/DishArt";
-import { Glass } from "@/components/Glass";
-import { GloupMark } from "@/components/GloupMark";
-import { Icon } from "@/components/Icon";
-import { Tap } from "@/components/Tap";
+import { Button } from "@/components/button";
+import { CoachCompass } from "@/components/coach-compass";
+import { DishArt } from "@/components/dish-art";
+import { Glass } from "@/components/glass";
+import { GloupMark } from "@/components/gloup-mark";
+import { Icon } from "@/components/icon";
+import { Tap } from "@/components/tap";
 import { dateFormat } from "@/i18n/format";
 import { formatKcal, formatTime } from "@/lib/format";
 import { useSheetTop } from "@/lib/sheet";
-import {
-  useCoachStore,
-  suggestionsFor,
-  type CoachMeal,
-  type CoachMessage,
-  type Suggestion,
-} from "@/store/coach";
+import { useCoachStore, suggestionsFor } from "@/store/coach";
+import type { CoachMeal, CoachMessage, Suggestion } from "@/store/coach";
 import { useDayStore, todayKey } from "@/store/day";
 import { useMeStore } from "@/store/me";
 import { useProgressStore } from "@/store/progress";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 /** A pause this long in the thread gets its time written above the next message. */
 const STAMP_GAP_MS = 60 * 60_000;
@@ -71,11 +66,11 @@ function MealCard({
   return (
     <View
       style={{
-        flexDirection: "row",
         alignItems: "center",
-        gap: 10,
         backgroundColor: theme.color.card,
         borderRadius: BUBBLE_RADIUS,
+        flexDirection: "row",
+        gap: 10,
         paddingLeft: 12,
         paddingRight: 4,
         paddingVertical: 4,
@@ -85,27 +80,27 @@ function MealCard({
         disabled={gone}
         dim={false}
         onPress={() =>
-          router.push({ pathname: "/meal/[id]", params: { id: meal.id } })
+          router.push({ params: { id: meal.id }, pathname: "/meal/[id]" })
         }
         accessibilityLabel={t("planning.coach.meal.viewA11y", {
           title: meal.title,
         })}
         style={{
+          alignItems: "center",
           flex: 1,
           flexDirection: "row",
-          alignItems: "center",
           gap: 10,
           minHeight: 44,
         }}
       >
         <View
           style={{
-            width: 24,
-            height: 24,
-            borderRadius: 999,
-            backgroundColor: gone ? theme.color.track : theme.color.positive,
             alignItems: "center",
+            backgroundColor: gone ? theme.color.track : theme.color.positive,
+            borderRadius: 999,
+            height: 24,
             justifyContent: "center",
+            width: 24,
           }}
         >
           <Icon
@@ -137,7 +132,7 @@ function MealCard({
           {!gone && (
             <Text
               style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-            >{`${meal.totalKcal}\u00a0cal`}</Text>
+            >{`${meal.totalKcal}\u00A0cal`}</Text>
           )}
         </View>
       </Tap>
@@ -148,10 +143,10 @@ function MealCard({
             title: meal.title,
           })}
           style={{
-            minHeight: 44,
-            paddingHorizontal: 12,
             alignItems: "center",
             justifyContent: "center",
+            minHeight: 44,
+            paddingHorizontal: 12,
           }}
         >
           <Text style={[theme.text.label, { color: theme.color.accentText }]}>
@@ -176,9 +171,10 @@ function PlateCard({
   const theme = useTheme();
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
+
   const separator = {
-    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.color.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
   } as const;
 
   return (
@@ -192,13 +188,13 @@ function PlateCard({
       <View
         accessible
         accessibilityLabel={t("planning.coach.plate.a11y", {
-          title: plate.title,
           kcal: formatKcal(plate.totalKcal),
           protein: plate.proteinG,
+          title: plate.title,
         })}
         style={{
-          flexDirection: "row",
           alignItems: "center",
+          flexDirection: "row",
           gap: 12,
           padding: 12,
         }}
@@ -226,11 +222,11 @@ function PlateCard({
           style={[
             separator,
             {
+              flexDirection: "row",
+              gap: 12,
+              justifyContent: "space-between",
               marginLeft: 12,
               paddingRight: 12,
-              flexDirection: "row",
-              justifyContent: "space-between",
-              gap: 12,
               paddingVertical: 9,
             },
           ]}
@@ -266,11 +262,11 @@ function PlateCard({
           style={[
             separator,
             {
+              alignItems: "center",
+              flexDirection: "row",
+              gap: 8,
               minHeight: 46,
               paddingHorizontal: 12,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
             },
           ]}
         >
@@ -315,11 +311,11 @@ const STEP_KEY: Partial<
     | "showPlate"
   >
 > = {
-  log_meal: "logMeal",
   fix_meal: "fixMeal",
-  remove_meal: "removeMeal",
+  log_meal: "logMeal",
   read_days: "readDays",
   read_weights: "readWeights",
+  remove_meal: "removeMeal",
   set_lever: "setLever",
   show_plate: "showPlate",
 };
@@ -328,14 +324,15 @@ const STEP_KEY: Partial<
 function Thinking({ step }: { step: string | null }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const key = step !== null ? STEP_KEY[step] : undefined;
+  const key = step === null ? undefined : STEP_KEY[step];
   const label = t(`planning.coach.steps.${key ?? "thinking"}`);
   const thinking = t("planning.coach.steps.thinking");
 
   // VoiceOver has no live regions: the wait is said once, as it starts.
   useEffect(() => {
-    if (Platform.OS === "ios")
+    if (Platform.OS === "ios") {
       AccessibilityInfo.announceForAccessibility(thinking);
+    }
   }, [thinking]);
 
   return (
@@ -344,12 +341,12 @@ function Thinking({ step }: { step: string | null }) {
       accessibilityLabel={label}
       accessibilityLiveRegion="polite"
       style={{
-        alignSelf: "flex-start",
-        flexDirection: "row",
         alignItems: "center",
-        gap: 10,
+        alignSelf: "flex-start",
         backgroundColor: theme.color.card,
         borderRadius: BUBBLE_RADIUS,
+        flexDirection: "row",
+        gap: 10,
         paddingLeft: 8,
         paddingRight: 14,
         paddingVertical: 8,
@@ -385,6 +382,7 @@ function PlateSkeleton() {
       undefined,
       ReduceMotion.System
     );
+
     return () => cancelAnimation(pulse);
   }, [pulse]);
 
@@ -396,21 +394,21 @@ function PlateSkeleton() {
       accessibilityLabel={t("planning.coach.plate.preparing")}
       style={{
         alignSelf: "flex-start",
-        width: "84%",
         backgroundColor: theme.color.card,
         borderRadius: BUBBLE_RADIUS,
-        padding: 12,
         gap: 12,
+        padding: 12,
+        width: "84%",
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
         <Animated.View
           style={[
             {
-              width: 48,
-              height: 48,
-              borderRadius: 12,
               backgroundColor: theme.color.track,
+              borderRadius: 12,
+              height: 48,
+              width: 48,
             },
             breathe,
           ]}
@@ -424,10 +422,10 @@ function PlateSkeleton() {
           key={width}
           style={[
             {
-              width: width as `${number}%`,
-              height: 10,
-              borderRadius: 5,
               backgroundColor: theme.color.track,
+              borderRadius: 5,
+              height: 10,
+              width: width as `${number}%`,
             },
             breathe,
           ]}
@@ -443,8 +441,9 @@ function PlateSkeleton() {
  */
 function Answer() {
   const theme = useTheme();
+
   const { writing, step } = useCoachStore(
-    useShallow((state) => ({ writing: state.writing, step: state.step }))
+    useShallow((state) => ({ step: state.step, writing: state.writing }))
   );
 
   return (
@@ -455,9 +454,9 @@ function Answer() {
         <View
           style={{
             alignSelf: "flex-start",
-            maxWidth: "84%",
             backgroundColor: theme.color.card,
             borderRadius: BUBBLE_RADIUS,
+            maxWidth: "84%",
             paddingHorizontal: 14,
             paddingVertical: 9,
           }}
@@ -477,313 +476,325 @@ function stampOf(createdAt: string, now: Date, t: TFunction): string {
   const at = new Date(createdAt);
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);
+
   const day =
     at >= midnight
       ? t("planning.coach.stamp.today")
       : at.getTime() >= midnight.getTime() - 86_400_000
         ? t("planning.coach.stamp.yesterday")
         : dateFormat({ day: "numeric", month: "long" }).format(at);
+
   return `${day} ${formatTime(at)}`;
 }
 
-const Bubble = memo(function Bubble({
-  message,
-  stamp,
-  onUndo,
-  onNotePlate,
-}: {
-  message: CoachMessage;
-  stamp: string | null;
-  onUndo: (mealId: string) => void;
-  onNotePlate: (messageId: string) => void;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const mine = message.role === "user";
-  const plate = message.plate;
-  const noted =
-    plate?.mealId !== undefined &&
-    message.meals.some(
-      (meal) => meal.id === plate.mealId && meal.undone !== true
-    );
+const Bubble = memo(
+  ({
+    message,
+    stamp,
+    onUndo,
+    onNotePlate,
+  }: {
+    message: CoachMessage;
+    stamp: string | null;
+    onUndo: (mealId: string) => void;
+    onNotePlate: (messageId: string) => void;
+  }) => {
+    const theme = useTheme();
+    const { t } = useTranslation();
+    const mine = message.role === "user";
+    const plate = message.plate;
+    const noted =
+      plate?.mealId !== undefined &&
+      message.meals.some(
+        (meal) => meal.id === plate.mealId && meal.undone !== true
+      );
 
-  return (
-    <>
-      {stamp !== null && (
-        <Text
-          style={[
-            theme.text.caption,
-            {
-              fontSize: 12,
-              textAlign: "center",
-              color: theme.color.inkSecondary,
-              marginTop: 4,
-            },
-          ]}
-        >
-          {stamp}
-        </Text>
-      )}
-      <View
-        style={{
-          alignSelf: mine ? "flex-end" : "flex-start",
-          maxWidth: mine ? "78%" : "84%",
-          gap: 6,
-        }}
-      >
+    return (
+      <>
+        {stamp !== null && (
+          <Text
+            style={[
+              theme.text.caption,
+              {
+                fontSize: 12,
+                textAlign: "center",
+                color: theme.color.inkSecondary,
+                marginTop: 4,
+              },
+            ]}
+          >
+            {stamp}
+          </Text>
+        )}
         <View
           style={{
             alignSelf: mine ? "flex-end" : "flex-start",
-            flexDirection: "row",
-            alignItems: "flex-end",
+            maxWidth: mine ? "78%" : "84%",
             gap: 6,
           }}
         >
-          {!mine && <GloupMark size={26} />}
           <View
-            accessible
-            accessibilityLabel={t(
-              mine
-                ? "planning.coach.bubble.you"
-                : "planning.coach.bubble.coach",
-              { content: message.content }
-            )}
             style={{
-              flexShrink: 1,
-              backgroundColor: mine
-                ? theme.color.primaryFill
-                : theme.color.card,
-              borderRadius: BUBBLE_RADIUS,
-              paddingHorizontal: 14,
-              paddingVertical: 9,
+              alignSelf: mine ? "flex-end" : "flex-start",
+              flexDirection: "row",
+              alignItems: "flex-end",
+              gap: 6,
             }}
           >
-            <Text
-              style={[
-                theme.text.body,
-                { color: mine ? theme.color.onPrimary : theme.color.ink },
-              ]}
+            {!mine && <GloupMark size={26} />}
+            <View
+              accessible
+              accessibilityLabel={t(
+                mine
+                  ? "planning.coach.bubble.you"
+                  : "planning.coach.bubble.coach",
+                { content: message.content }
+              )}
+              style={{
+                flexShrink: 1,
+                backgroundColor: mine
+                  ? theme.color.primaryFill
+                  : theme.color.card,
+                borderRadius: BUBBLE_RADIUS,
+                paddingHorizontal: 14,
+                paddingVertical: 9,
+              }}
             >
-              {message.content}
-            </Text>
+              <Text
+                style={[
+                  theme.text.body,
+                  { color: mine ? theme.color.onPrimary : theme.color.ink },
+                ]}
+              >
+                {message.content}
+              </Text>
+            </View>
           </View>
+
+          {plate !== undefined &&
+            plate !== null &&
+            message.id !== undefined && (
+              <PlateCard
+                key={noted ? "noted" : "open"}
+                plate={plate}
+                noted={noted}
+                onNote={() => onNotePlate(message.id!)}
+              />
+            )}
+
+          {message.meals.map((meal) => (
+            <MealCard
+              key={`${meal.id}-${meal.action}`}
+              meal={meal}
+              onUndo={onUndo}
+            />
+          ))}
         </View>
-
-        {plate !== undefined && plate !== null && message.id !== undefined && (
-          <PlateCard
-            key={noted ? "noted" : "open"}
-            plate={plate}
-            noted={noted}
-            onNote={() => onNotePlate(message.id!)}
-          />
-        )}
-
-        {message.meals.map((meal) => (
-          <MealCard
-            key={`${meal.id}-${meal.action}`}
-            meal={meal}
-            onUndo={onUndo}
-          />
-        ))}
-      </View>
-    </>
-  );
-});
+      </>
+    );
+  }
+);
 
 /** Next questions, one tap each, in a row above the field. */
-const Chips = memo(function Chips({
-  chips,
-  onPick,
-}: {
-  chips: Suggestion[];
-  onPick: (chip: Suggestion) => void;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      style={{ marginHorizontal: -12 }}
-      contentContainerStyle={{
-        paddingHorizontal: 12,
-        paddingVertical: 4,
-        gap: 6,
-      }}
-    >
-      {chips.map((chip) => (
-        <Tap
-          key={chip.label}
-          onPress={() => onPick(chip)}
-          accessibilityHint={
-            chip.draft !== undefined
-              ? t("planning.coach.chips.draftHint")
-              : t("planning.coach.chips.sendHint")
-          }
-          style={{
-            minHeight: 36,
-            justifyContent: "center",
-            paddingHorizontal: 13,
-            borderRadius: theme.radius.pill,
-            backgroundColor: theme.color.card,
-          }}
-          hitSlop={4}
-        >
-          <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
-            {chip.label}
-          </Text>
-        </Tap>
-      ))}
-    </ScrollView>
-  );
-});
+const Chips = memo(
+  ({
+    chips,
+    onPick,
+  }: {
+    chips: Suggestion[];
+    onPick: (chip: Suggestion) => void;
+  }) => {
+    const theme = useTheme();
+    const { t } = useTranslation();
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        style={{ marginHorizontal: -12 }}
+        contentContainerStyle={{
+          paddingHorizontal: 12,
+          paddingVertical: 4,
+          gap: 6,
+        }}
+      >
+        {chips.map((chip) => (
+          <Tap
+            key={chip.label}
+            onPress={() => onPick(chip)}
+            accessibilityHint={
+              chip.draft !== undefined
+                ? t("planning.coach.chips.draftHint")
+                : t("planning.coach.chips.sendHint")
+            }
+            style={{
+              minHeight: 36,
+              justifyContent: "center",
+              paddingHorizontal: 13,
+              borderRadius: theme.radius.pill,
+              backgroundColor: theme.color.card,
+            }}
+            hitSlop={4}
+          >
+            <Text style={[theme.text.meta, { color: theme.color.accentText }]}>
+              {chip.label}
+            </Text>
+          </Tap>
+        ))}
+      </ScrollView>
+    );
+  }
+);
 
 /**
  * Keeps its own letters, so typing redraws this bar and not the thread. A
  * chip that starts a sentence hands its words in through seed.
  */
-const Composer = memo(function Composer({
-  busy,
-  seed,
-  chips,
-  onPick,
-  onSend,
-}: {
-  busy: boolean;
-  seed: { text: string } | null;
-  chips: Suggestion[];
-  onPick: (chip: Suggestion) => void;
-  onSend: (text: string) => void;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
-  const input = useRef<TextInputInstance>(null);
-  // A question that went unanswered comes back here, ready to send again.
-  const failed = useCoachStore((state) => state.failed);
-  const [draft, setDraft] = useState(() => failed ?? seed?.text ?? "");
-  // A new seed or a new failure replaces the letters, the failure last.
-  const [seenSeed, setSeenSeed] = useState(seed);
-  const [seenFailed, setSeenFailed] = useState(failed);
-  if (seed !== seenSeed || failed !== seenFailed) {
-    setSeenSeed(seed);
-    setSeenFailed(failed);
-    if (failed !== seenFailed && failed !== null) setDraft(failed);
-    else if (seed !== seenSeed && seed !== null) setDraft(seed.text);
-  }
-  const remaining = useCoachStore((state) => state.remaining);
-  // A sheet starts below the top of the screen, which throws KeyboardAvoidingView's
-  // arithmetic off; the bar rides the keyboard's own height instead, frame by frame.
-  const keyboard = useAnimatedKeyboard();
-  const lift = useAnimatedStyle(() => ({
-    paddingBottom: Math.max(keyboard.height.value + 8, insets.bottom, 8),
-  }));
+const Composer = memo(
+  ({
+    busy,
+    seed,
+    chips,
+    onPick,
+    onSend,
+  }: {
+    busy: boolean;
+    seed: { text: string } | null;
+    chips: Suggestion[];
+    onPick: (chip: Suggestion) => void;
+    onSend: (text: string) => void;
+  }) => {
+    const theme = useTheme();
+    const { t } = useTranslation();
+    const insets = useSafeAreaInsets();
+    const input = useRef<TextInputInstance>(null);
+    // A question that went unanswered comes back here, ready to send again.
+    const failed = useCoachStore((state) => state.failed);
+    const [draft, setDraft] = useState(() => failed ?? seed?.text ?? "");
+    // A new seed or a new failure replaces the letters, the failure last.
+    const [seenSeed, setSeenSeed] = useState(seed);
+    const [seenFailed, setSeenFailed] = useState(failed);
+    if (seed !== seenSeed || failed !== seenFailed) {
+      setSeenSeed(seed);
+      setSeenFailed(failed);
+      if (failed !== seenFailed && failed !== null) setDraft(failed);
+      else if (seed !== seenSeed && seed !== null) setDraft(seed.text);
+    }
+    const remaining = useCoachStore((state) => state.remaining);
+    // A sheet starts below the top of the screen, which throws KeyboardAvoidingView's
+    // arithmetic off; the bar rides the keyboard's own height instead, frame by frame.
+    const keyboard = useAnimatedKeyboard();
+    const lift = useAnimatedStyle(() => ({
+      paddingBottom: Math.max(keyboard.height.value + 8, insets.bottom, 8),
+    }));
 
-  useEffect(() => {
-    if (seed !== null) input.current?.focus();
-  }, [seed]);
+    useEffect(() => {
+      if (seed !== null) input.current?.focus();
+    }, [seed]);
 
-  const blocked = draft.trim().length < 2 || busy;
+    const blocked = draft.trim().length < 2 || busy;
 
-  return (
-    <Animated.View
-      style={[
-        {
-          paddingHorizontal: 12,
-          paddingTop: theme.space.sm,
-          gap: 4,
-          backgroundColor: theme.color.background,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.color.line,
-        },
-        lift,
-      ]}
-    >
-      {chips.length > 0 && <Chips chips={chips} onPick={onPick} />}
-      <View
-        style={{
-          backgroundColor: theme.color.card,
-          flexDirection: "row",
-          alignItems: "flex-end",
-          gap: 8,
-          borderRadius: 24,
-          paddingLeft: 16,
-          paddingRight: 5,
-          paddingVertical: 5,
-        }}
+    return (
+      <Animated.View
+        style={[
+          {
+            paddingHorizontal: 12,
+            paddingTop: theme.space.sm,
+            gap: 4,
+            backgroundColor: theme.color.background,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: theme.color.line,
+          },
+          lift,
+        ]}
       >
-        <TextInput
-          ref={input}
-          value={draft}
-          onChangeText={setDraft}
-          placeholder={t("planning.coach.composer.placeholder")}
-          accessibilityLabel={t("planning.coach.composer.a11y")}
-          placeholderTextColor={theme.color.inkSecondary}
-          multiline
+        {chips.length > 0 && <Chips chips={chips} onPick={onPick} />}
+        <View
           style={{
-            flex: 1,
-            minHeight: 38,
-            maxHeight: 120,
-            paddingTop: 9,
-            paddingBottom: 9,
-            ...theme.text.body,
-            color: theme.color.ink,
-          }}
-        />
-        <Tap
-          disabled={blocked}
-          dim={false}
-          onPress={() => {
-            const text = draft.trim();
-            setDraft("");
-            onSend(text);
-          }}
-          accessibilityLabel={t("planning.coach.composer.send")}
-          hitSlop={4}
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 999,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: blocked
-              ? theme.color.track
-              : theme.color.primaryFill,
+            backgroundColor: theme.color.card,
+            flexDirection: "row",
+            alignItems: "flex-end",
+            gap: 8,
+            borderRadius: 24,
+            paddingLeft: 16,
+            paddingRight: 5,
+            paddingVertical: 5,
           }}
         >
-          <Svg
-            width={19}
-            height={19}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke={blocked ? theme.color.inkSecondary : theme.color.onPrimary}
-            strokeWidth={2.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          <TextInput
+            ref={input}
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={t("planning.coach.composer.placeholder")}
+            accessibilityLabel={t("planning.coach.composer.a11y")}
+            placeholderTextColor={theme.color.inkSecondary}
+            multiline
+            style={{
+              flex: 1,
+              minHeight: 38,
+              maxHeight: 120,
+              paddingTop: 9,
+              paddingBottom: 9,
+              ...theme.text.body,
+              color: theme.color.ink,
+            }}
+          />
+          <Tap
+            disabled={blocked}
+            dim={false}
+            onPress={() => {
+              const text = draft.trim();
+              setDraft("");
+              onSend(text);
+            }}
+            accessibilityLabel={t("planning.coach.composer.send")}
+            hitSlop={4}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 999,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: blocked
+                ? theme.color.track
+                : theme.color.primaryFill,
+            }}
           >
-            <Path d="M12 19V5M6 11l6-6 6 6" />
-          </Svg>
-        </Tap>
-      </View>
-      {/* The full count lives in the menu; the field only warns when it runs low. */}
-      {remaining !== null && remaining <= 2 && (
-        <Text
-          style={[
-            theme.text.caption,
-            {
-              fontSize: 12,
-              textAlign: "center",
-              color: theme.color.inkSecondary,
-            },
-          ]}
-        >
-          {t("planning.coach.composer.remaining", { count: remaining })}
-        </Text>
-      )}
-    </Animated.View>
-  );
-});
+            <Svg
+              width={19}
+              height={19}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={
+                blocked ? theme.color.inkSecondary : theme.color.onPrimary
+              }
+              strokeWidth={2.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <Path d="M12 19V5M6 11l6-6 6 6" />
+            </Svg>
+          </Tap>
+        </View>
+        {/* The full count lives in the menu; the field only warns when it runs low. */}
+        {remaining !== null && remaining <= 2 && (
+          <Text
+            style={[
+              theme.text.caption,
+              {
+                fontSize: 12,
+                textAlign: "center",
+                color: theme.color.inkSecondary,
+              },
+            ]}
+          >
+            {t("planning.coach.composer.remaining", { count: remaining })}
+          </Text>
+        )}
+      </Animated.View>
+    );
+  }
+);
 
 export default function CoachScreen() {
   const theme = useTheme();
@@ -792,48 +803,57 @@ export default function CoachScreen() {
   const scroll = useRef<ScrollViewInstance>(null);
   // A question handed over from another screen lands in the field, unsent.
   const { ask: handed } = useLocalSearchParams<{ ask?: string }>();
+
   const [seed, setSeed] = useState<{ text: string } | null>(() =>
     handed === undefined || handed === "" ? null : { text: handed }
   );
+
   const [seenHanded, setSeenHanded] = useState(handed);
+
   if (handed !== seenHanded) {
     setSeenHanded(handed);
-    if (handed !== undefined && handed !== "") setSeed({ text: handed });
+
+    if (handed !== undefined && handed !== "") {
+      setSeed({ text: handed });
+    }
   }
+
   useEffect(() => {
-    if (handed === undefined || handed === "") return;
+    if (handed === undefined || handed === "") {
+      return;
+    }
     router.setParams({ ask: "" });
   }, [handed]);
+
   const { status, messages, lever, load, ask, clear, undo } = useCoachStore(
     useShallow((state) => ({
-      status: state.status,
-      messages: state.messages,
-      lever: state.lever,
-      load: state.load,
       ask: state.ask,
       clear: state.clear,
+      lever: state.lever,
+      load: state.load,
+      messages: state.messages,
+      status: state.status,
       undo: state.undo,
     }))
   );
+
   const progress = useProgressStore((state) => state.progress);
   const loadProgress = useProgressStore((state) => state.load);
   const summary = useDayStore((state) => state.summary);
 
   // The count left and a fresh start, asked for rarely.
   const openMenu = () => {
-    const remaining = useCoachStore.getState().remaining;
+    const { remaining } = useCoachStore.getState();
     Alert.alert(
       t("planning.coach.title"),
       remaining !== null && Number.isFinite(remaining)
         ? `${t("planning.coach.composer.remaining", { count: remaining })}.`
         : undefined,
       [
-        { text: t("common.close"), style: "cancel" },
+        { style: "cancel", text: t("common.close") },
         ...(useCoachStore.getState().messages.length > 0
           ? [
               {
-                text: t("planning.coach.menu.newConversation"),
-                style: "destructive" as const,
                 onPress: () =>
                   Alert.alert(
                     t("planning.coach.menu.confirmTitle"),
@@ -847,12 +867,15 @@ export default function CoachScreen() {
                       },
                     ]
                   ),
+                style: "destructive" as const,
+                text: t("planning.coach.menu.newConversation"),
               },
             ]
           : []),
       ]
     );
   };
+
   const loadDay = useDayStore((state) => state.load);
 
   useEffect(() => {
@@ -864,13 +887,17 @@ export default function CoachScreen() {
   const send = useCallback(
     async (text: string) => {
       // The compass asks too, and must not cut in on an answer being written.
-      if (useCoachStore.getState().status === "sending") return;
+      if (useCoachStore.getState().status === "sending") {
+        return;
+      }
       const lastLever = useCoachStore.getState().lever;
       await ask(text);
       const after = useCoachStore.getState();
       const answer = after.messages.at(-1);
-      if (answer?.role === "assistant")
+
+      if (answer?.role === "assistant") {
         AccessibilityInfo.announceForAccessibility(answer.content);
+      }
       if ((after.messages.at(-1)?.meals.length ?? 0) > 0) {
         await Promise.all([loadDay(todayKey()), loadProgress()]);
       } else if (after.lever !== lastLever) {
@@ -879,18 +906,26 @@ export default function CoachScreen() {
     },
     [ask, loadDay, loadProgress]
   );
+
   const askFromCompass = useCallback((text: string) => void send(text), [send]);
+
   const pick = useCallback(
     (chip: Suggestion) => {
-      if (chip.draft !== undefined) setSeed({ text: chip.draft });
-      else void send(chip.label);
+      if (chip.draft === undefined) {
+        void send(chip.label);
+      } else {
+        setSeed({ text: chip.draft });
+      }
     },
     [send]
   );
+
   const takeBack = useCallback(
     (mealId: string) => {
       void undo(mealId).then((done) => {
-        if (done) void loadDay(todayKey());
+        if (done) {
+          void loadDay(todayKey());
+        }
       });
     },
     [undo, loadDay]
@@ -902,9 +937,9 @@ export default function CoachScreen() {
         .getState()
         .notePlate(messageId)
         .then((outcome) => {
-          if (outcome === "noted")
+          if (outcome === "noted") {
             void Promise.all([loadDay(todayKey()), loadProgress()]);
-          else
+          } else {
             Alert.alert(
               outcome === "quota"
                 ? t("planning.coach.notePlate.quotaTitle")
@@ -913,6 +948,7 @@ export default function CoachScreen() {
                 ? t("planning.coach.notePlate.quotaMessage")
                 : t("planning.coach.notePlate.errorMessage")
             );
+          }
         });
     },
     [loadDay, loadProgress, t]
@@ -922,16 +958,22 @@ export default function CoachScreen() {
   // always one after the last change, so the end stays in view without a
   // fresh animation per chunk.
   const follow = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const followEnd = useCallback(() => {
-    if (follow.current !== null) return;
+    if (follow.current !== null) {
+      return;
+    }
     follow.current = setTimeout(() => {
       follow.current = null;
       scroll.current?.scrollToEnd({ animated: true });
     }, 250);
   }, []);
+
   useEffect(
     () => () => {
-      if (follow.current !== null) clearTimeout(follow.current);
+      if (follow.current !== null) {
+        clearTimeout(follow.current);
+      }
     },
     []
   );
@@ -942,21 +984,25 @@ export default function CoachScreen() {
   useEffect(
     () =>
       useCoachStore.subscribe((state, previous) => {
-        if (state.messages.length !== previous.messages.length)
+        if (state.messages.length !== previous.messages.length) {
           setNow(new Date());
+        }
       }),
     []
   );
   useEffect(() => {
     const changed = () => setNow(new Date());
     i18n.on("languageChanged", changed);
+
     return () => i18n.off("languageChanged", changed);
   }, [i18n]);
   const skipped = useMeStore((state) => state.profile?.skippedMoments);
+
   const chips = useMemo(
     () => suggestionsFor(summary, now, skipped),
     [summary, now, skipped]
   );
+
   // Under an answer, two next steps are enough, and never a question the thread already asked.
   const followUps = useMemo(() => {
     const asked = new Set(
@@ -964,42 +1010,49 @@ export default function CoachScreen() {
         .filter((message) => message.role === "user")
         .map((message) => message.content.trim())
     );
+
     return chips.filter((chip) => !asked.has(chip.label)).slice(0, 2);
   }, [chips, messages]);
+
   const empty = messages.length === 0;
+
   const shownChips = useMemo(() => {
-    if (empty)
+    if (empty) {
       return status !== "loading" && status !== "error" ? chips : NO_CHIPS;
+    }
     return status === "ready" || status === "idle" ? followUps : NO_CHIPS;
   }, [empty, status, chips, followUps]);
-  const stamps = useMemo(() => {
-    return messages.map((message, index) =>
-      index === 0 ||
-      Date.parse(message.createdAt) -
-        Date.parse(messages[index - 1].createdAt) >
-        STAMP_GAP_MS
-        ? stampOf(message.createdAt, now, t)
-        : null
-    );
-  }, [messages, now, t]);
+
+  const stamps = useMemo(
+    () =>
+      messages.map((message, index) =>
+        index === 0 ||
+        Date.parse(message.createdAt) -
+          Date.parse(messages[index - 1].createdAt) >
+          STAMP_GAP_MS
+          ? stampOf(message.createdAt, now, t)
+          : null
+      ),
+    [messages, now, t]
+  );
 
   const glassButton = {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
     alignItems: "center",
+    borderRadius: 22,
+    height: 44,
     justifyContent: "center",
+    width: 44,
   } as const;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <View
         style={{
-          paddingTop: sheetTop,
-          paddingHorizontal: theme.space.screen,
-          paddingBottom: theme.space.sm,
-          flexDirection: "row",
           alignItems: "center",
+          flexDirection: "row",
+          paddingBottom: theme.space.sm,
+          paddingHorizontal: theme.space.screen,
+          paddingTop: sheetTop,
         }}
       >
         <Tap
@@ -1017,11 +1070,11 @@ export default function CoachScreen() {
         </Tap>
         <View
           style={{
+            alignItems: "center",
             flex: 1,
             flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
             gap: 8,
+            justifyContent: "center",
           }}
         >
           <GloupMark size={30} enter />
@@ -1032,7 +1085,7 @@ export default function CoachScreen() {
             minimumFontScale={0.6}
             style={[
               theme.text.heading,
-              { flexShrink: 1, color: theme.color.ink },
+              { color: theme.color.ink, flexShrink: 1 },
             ]}
           >
             {t("planning.coach.title")}
@@ -1050,8 +1103,8 @@ export default function CoachScreen() {
 
       <View
         style={{
-          marginHorizontal: theme.space.screen,
           marginBottom: theme.space.xs,
+          marginHorizontal: theme.space.screen,
         }}
       >
         <CoachCompass
@@ -1072,10 +1125,10 @@ export default function CoachScreen() {
             : () => scroll.current?.scrollToEnd({ animated: false })
         }
         contentContainerStyle={{
+          gap: 8,
+          paddingBottom: theme.space.lg,
           paddingHorizontal: theme.space.screen,
           paddingTop: theme.space.sm,
-          paddingBottom: theme.space.lg,
-          gap: 8,
         }}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
@@ -1086,9 +1139,9 @@ export default function CoachScreen() {
               theme.text.label,
               {
                 ...theme.font.body,
-                textAlign: "center",
                 color: theme.color.inkSecondary,
                 marginTop: theme.space.lg,
+                textAlign: "center",
               },
             ]}
           >
@@ -1113,8 +1166,8 @@ export default function CoachScreen() {
             style={{
               backgroundColor: theme.color.card,
               borderRadius: theme.radius.card,
-              padding: theme.space.lg,
               gap: 6,
+              padding: theme.space.lg,
             }}
           >
             <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
@@ -1147,8 +1200,8 @@ export default function CoachScreen() {
             style={{
               backgroundColor: theme.color.card,
               borderRadius: theme.radius.card,
-              padding: theme.space.lg,
               gap: 6,
+              padding: theme.space.lg,
             }}
           >
             <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
@@ -1169,8 +1222,8 @@ export default function CoachScreen() {
               style={{ alignSelf: "flex-start", marginTop: 6 }}
               onPress={() =>
                 router.push({
-                  pathname: "/paywall",
                   params: { reason: "coach" },
+                  pathname: "/paywall",
                 })
               }
             />

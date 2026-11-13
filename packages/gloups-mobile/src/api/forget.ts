@@ -20,9 +20,9 @@ import { useMeStore } from "@/store/me";
 import { useMealStore } from "@/store/meal";
 import { usePlannedStore } from "@/store/planned";
 import { useProductStore } from "@/store/product";
-import { useProductSearchStore } from "@/store/productSearch";
+import { useProductSearchStore } from "@/store/product-search";
 import { useProgressStore } from "@/store/progress";
-import { useScanSessionStore } from "@/store/scanSession";
+import { useScanSessionStore } from "@/store/scan-session";
 import { useShoppingStore } from "@/store/shopping";
 import { useWeekStore } from "@/store/week";
 
@@ -73,8 +73,9 @@ const STORES: Resettable[] = [
 
 /** Another account takes over this phone: nothing of the previous one may show. */
 export function resetStores(): void {
-  for (const store of STORES)
+  for (const store of STORES) {
     store.setState(store.getInitialState() as never, true);
+  }
 }
 
 /** Meals logged offline that the server has not seen yet, which signing out would lose. */
@@ -91,9 +92,9 @@ export async function signOut(): Promise<void> {
   await signOutOfServer();
   purchasesChangeHands();
   await forgetGoogleAccount();
-  await clearQueue(asyncStorageQueue).catch(() => undefined);
-  await removePhotos().catch(() => undefined);
-  await clearReminders().catch(() => undefined);
+  await clearQueue(asyncStorageQueue).catch(() => {});
+  await removePhotos().catch(() => {});
+  await clearReminders().catch(() => {});
   clearWidget();
   await AsyncStorage.clear();
   resetStores();
@@ -118,9 +119,9 @@ export async function forgetEverything(): Promise<void> {
   }
 
   await forgetAllMealsInHealth();
-  await clearQueue(asyncStorageQueue).catch(() => undefined);
-  await removePhotos().catch(() => undefined);
-  await clearReminders().catch(() => undefined);
+  await clearQueue(asyncStorageQueue).catch(() => {});
+  await removePhotos().catch(() => {});
+  await clearReminders().catch(() => {});
   clearWidget();
   purchasesChangeHands();
   await forgetGoogleAccount();

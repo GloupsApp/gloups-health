@@ -15,8 +15,11 @@ let told = false;
 /** Who to tell, once, when the phone finds itself signed out: the root layout. */
 export function whenSignedOut(listener: () => void): () => void {
   onSignedOut = listener;
+
   return () => {
-    if (onSignedOut === listener) onSignedOut = null;
+    if (onSignedOut === listener) {
+      onSignedOut = null;
+    }
   };
 }
 
@@ -38,6 +41,7 @@ function signedOut(): Error {
     told = true;
     onSignedOut?.();
   }
+
   return new Error("signed_out");
 }
 
@@ -47,7 +51,10 @@ function signedOut(): Error {
  */
 export async function ensureSession(): Promise<string> {
   const session = await readSession();
-  if (session === null) throw signedOut();
+
+  if (session === null) {
+    throw signedOut();
+  }
   return session.token;
 }
 
@@ -57,7 +64,9 @@ export async function ensureSession(): Promise<string> {
  * erased. Unless another sign-in replaced it meanwhile, this phone is signed out.
  */
 export async function sessionRefused(token: string): Promise<Error> {
-  if ((await readSession())?.token === token) await forgetSession();
+  if ((await readSession())?.token === token) {
+    await forgetSession();
+  }
   return signedOut();
 }
 
@@ -88,7 +97,7 @@ export async function authHeaders(): Promise<Record<string, string>> {
 export async function authedImageSource(
   path: string
 ): Promise<{ uri: string; headers: Record<string, string> }> {
-  return { uri: `${BASE_URL}${path}`, headers: await authHeaders() };
+  return { headers: await authHeaders(), uri: `${BASE_URL}${path}` };
 }
 
 /**
@@ -104,15 +113,19 @@ export async function apiText(
   // text/plain, which the server reads as no body at all: the health consent
   // was refused that way.
   const given = (init.headers ?? {}) as Record<string, string>;
+
   const named = Object.keys(given).some(
     (header) => header.toLowerCase() === "content-type"
   );
+
   const json: Record<string, string> =
     typeof init.body === "string" && !named
       ? { "content-type": "application/json" }
       : {};
+
   const call = async (accessToken: string) => {
     const startedAt = Date.now();
+
     try {
       const response = await fetch(`${BASE_URL}${path}`, {
         ...init,
@@ -123,7 +136,9 @@ export async function apiText(
           authorization: `Bearer ${accessToken}`,
         },
       });
+
       trackHttp(response.status, Date.now() - startedAt);
+
       return response;
     } catch {
       // fetch only throws when the request never reached anyone.
@@ -134,13 +149,19 @@ export async function apiText(
 
   const response = await call(token);
 
-  if (response.status === 401) throw await sessionRefused(token);
+  if (response.status === 401) {
+    throw await sessionRefused(token);
+  }
 
-  if (!response.ok) throw new Error(`api_error_${response.status}`);
+  if (!response.ok) {
+    throw new Error(`api_error_${response.status}`);
+  }
 
   // A 204 carries no body, and parsing one as JSON throws: a successful delete
   // was being reported to the user as a failure.
-  if (response.status === 204) return "";
+  if (response.status === 204) {
+    return "";
+  }
   return response.text();
 }
 
@@ -149,13 +170,17 @@ export async function apiFetch<T>(
   init: RequestInit = {}
 ): Promise<T> {
   const text = await apiText(path, init);
+
   return (text.length === 0 ? undefined : JSON.parse(text)) as T;
 }
 
 /** Who the server knows this phone as. */
 export async function currentUserId(): Promise<string> {
   const session = await readSession();
-  if (session === null) throw signedOut();
+
+  if (session === null) {
+    throw signedOut();
+  }
   return session.userId;
 }
 
@@ -166,6 +191,7 @@ export async function currentUserId(): Promise<string> {
  */
 export function newRequestId(): string {
   const uuid = globalThis.crypto?.randomUUID?.();
+
   return (
     uuid ??
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`

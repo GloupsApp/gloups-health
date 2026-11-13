@@ -1,4 +1,5 @@
-import { progressSchema, type Progress, parse } from "@gloups/contracts";
+import { progressSchema, parse } from "@gloups/contracts";
+import type { Progress } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { apiText } from "@/api/client";
@@ -15,9 +16,6 @@ interface ProgressStore {
 let shownRaw: string | null = null;
 
 export const useProgressStore = create<ProgressStore>((set, get) => ({
-  status: "idle",
-  progress: null,
-
   load: async () => {
     // A refresh behind progress already shown stays silent: 'loading' spins the
     // pull-to-refresh, which pushes the whole screen down and back.
@@ -42,6 +40,8 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       });
     }
   },
+  progress: null,
+  status: "idle",
 }));
 
 /** Bar heights against the target line, which sits at a fixed height. */
@@ -50,8 +50,11 @@ export function barHeights(
   targetHeight: number,
   targetKcal: number
 ): number[] {
-  if (targetKcal <= 0) return days.map(() => 0);
+  if (targetKcal <= 0) {
+    return days.map(() => 0);
+  }
   const scale = targetHeight / targetKcal;
+
   return days.map((day) =>
     day.logged ? Math.round(day.consumedKcal * scale) : 0
   );

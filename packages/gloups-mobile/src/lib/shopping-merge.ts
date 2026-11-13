@@ -1,4 +1,5 @@
-import { normalise, type ShoppingItem } from "@gloups/contracts";
+import { normalise } from "@gloups/contracts";
+import type { ShoppingItem } from "@gloups/contracts";
 
 import { formatDecimal } from "@/i18n/format";
 
@@ -18,22 +19,34 @@ export interface ShoppingLine {
 
 const QUANTITY =
   /^(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|kilos?|grams?|g|l|cl|ml|millilit(?:er|re)s?|lit(?:er|re)s?)?\b\s*(.*)$/i;
+
 const TO_BASE: Record<string, [string, number]> = {
-  kg: ["g", 1000],
-  g: ["g", 1],
-  l: ["ml", 1000],
   cl: ["ml", 10],
+  g: ["g", 1],
+  kg: ["g", 1000],
+  l: ["ml", 1000],
   ml: ["ml", 1],
 };
 
 /** "Grams", "kilos" and "litres" are the short units written out, in English. */
 function unitCode(unit: string | undefined): string | undefined {
-  if (unit === undefined) return undefined;
+  if (unit === undefined) {
+    return undefined;
+  }
   const lower = unit.toLowerCase();
-  if (lower.startsWith("kilo")) return "kg";
-  if (lower.startsWith("gram")) return "g";
-  if (lower.startsWith("milli")) return "ml";
-  if (lower.startsWith("lit")) return "l";
+
+  if (lower.startsWith("kilo")) {
+    return "kg";
+  }
+  if (lower.startsWith("gram")) {
+    return "g";
+  }
+  if (lower.startsWith("milli")) {
+    return "ml";
+  }
+  if (lower.startsWith("lit")) {
+    return "l";
+  }
   return lower;
 }
 
@@ -59,13 +72,19 @@ function format(value: number): string {
  * filets"; anything that does not share a unit is kept side by side.
  */
 function addQuantities(quantities: string[]): string | null {
-  if (quantities.length === 0) return null;
-  if (quantities.length === 1) return quantities[0];
+  if (quantities.length === 0) {
+    return null;
+  }
+  if (quantities.length === 1) {
+    return quantities[0];
+  }
 
   const parsed = quantities.map((text) => QUANTITY.exec(text.trim()));
+
   if (parsed.every((match) => match !== null)) {
     const units = parsed.map((match) => {
       const unit = unitCode(match![2]);
+
       return unit === undefined
         ? normalise(match![3])
             .trim()
@@ -74,20 +93,29 @@ function addQuantities(quantities: string[]): string | null {
             .join(" ")
         : TO_BASE[unit][0];
     });
+
     if (units.every((unit) => unit === units[0])) {
       const total = parsed.reduce((sum, match) => {
         const unit = unitCode(match![2]);
         const value = Number(match![1].replace(",", "."));
+
         return sum + (unit === undefined ? value : value * TO_BASE[unit][1]);
       }, 0);
+
       const first = parsed[0]!;
-      if (first[2] === undefined) return `${format(total)} ${first[3]}`.trim();
+
+      if (first[2] === undefined) {
+        return `${format(total)} ${first[3]}`.trim();
+      }
       const base = units[0];
-      if (total >= 1000)
+
+      if (total >= 1000) {
         return `${format(total / 1000)} ${base === "g" ? "kg" : "l"}`;
+      }
       return `${format(total)} ${base}`;
     }
   }
+
   return quantities.join(" + ");
 }
 
@@ -105,6 +133,7 @@ export function mergeLines(
   today: string
 ): ShoppingLine[] {
   const groups = new Map<string, ShoppingItem[]>();
+
   for (const item of items) {
     const key = keyOf(item.name);
     const group = groups.get(key) ?? [];
@@ -115,6 +144,7 @@ export function mergeLines(
   return [...groups].map(([key, group]) => {
     const waiting = group.filter((item) => !item.checked);
     const counted = waiting.length > 0 ? waiting : group;
+
     const uses = [
       ...new Set(
         group.flatMap((item) =>
@@ -122,7 +152,12 @@ export function mergeLines(
         )
       ),
     ];
+
     return {
+      alternative:
+        group.find((item) => item.alternative !== null)?.alternative ?? null,
+      checked: waiting.length === 0,
+      ids: group.map((item) => item.id),
       key,
       name: group[0].name,
       quantity: addQuantities(
@@ -130,12 +165,8 @@ export function mergeLines(
           item.quantity === null ? [] : [item.quantity]
         )
       ),
-      usedFor: uses.length === 0 ? null : uses.join(", "),
-      alternative:
-        group.find((item) => item.alternative !== null)?.alternative ?? null,
-      checked: waiting.length === 0,
       tonight: group.some((item) => item.plannedDate === today),
-      ids: group.map((item) => item.id),
+      usedFor: uses.length === 0 ? null : uses.join(", "),
     };
   });
 }

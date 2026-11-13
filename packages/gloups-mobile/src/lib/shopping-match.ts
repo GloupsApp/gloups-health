@@ -50,7 +50,7 @@ function words(text: string): string[] {
     .flatMap((word) =>
       word
         .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
+        .replaceAll(/[̀-ͯ]/g, "")
         .split(/[^a-z0-9]+/)
     )
     .filter((word) => word.length > 2 && !NOISE.has(word));
@@ -66,7 +66,10 @@ export function matchingItem(
   items: ShoppingItem[]
 ): ShoppingItem | null {
   const inProduct = new Set(words(productName));
-  if (inProduct.size === 0) return null;
+
+  if (inProduct.size === 0) {
+    return null;
+  }
 
   const hits = items
     .filter((item) => !item.checked)

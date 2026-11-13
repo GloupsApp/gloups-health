@@ -13,17 +13,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   MCP_URL,
-  type ConnectedAgent,
   connectedAgents,
   disconnectAgent,
   hostOf,
   scopeLabel,
 } from "@/api/agents";
-import { Icon } from "@/components/Icon";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import type { ConnectedAgent } from "@/api/agents";
+import { Icon } from "@/components/icon";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { dateFormat } from "@/i18n/format";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const DAY_MONTH_YEAR = {
   day: "numeric",
@@ -38,7 +38,7 @@ type Load =
 
 const readAgents = async (): Promise<Load> => {
   try {
-    return { state: "ready", agents: await connectedAgents() };
+    return { agents: await connectedAgents(), state: "ready" };
   } catch {
     return { state: "failed" };
   }
@@ -64,10 +64,8 @@ export default function AgentsSettingsScreen() {
       t("account.agents.disconnectTitle", { name: agent.name }),
       t("account.agents.disconnectBody"),
       [
-        { text: t("common.cancel"), style: "cancel" },
+        { style: "cancel", text: t("common.cancel") },
         {
-          text: t("account.agents.disconnect"),
-          style: "destructive",
           onPress: async () => {
             setLeaving(agent.clientId);
             try {
@@ -81,6 +79,8 @@ export default function AgentsSettingsScreen() {
             setLeaving(null);
             await refresh();
           },
+          style: "destructive",
+          text: t("account.agents.disconnect"),
         },
       ]
     );
@@ -93,15 +93,15 @@ export default function AgentsSettingsScreen() {
   } as const;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader done onClose={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={{
+          gap: theme.space.xl,
+          paddingBottom: insets.bottom + 24,
           paddingHorizontal: theme.space.screen,
           paddingTop: theme.space.xs,
-          paddingBottom: insets.bottom + 24,
-          gap: theme.space.xl,
         }}
       >
         <View
@@ -139,8 +139,8 @@ export default function AgentsSettingsScreen() {
             <Tap
               onPress={() => void refresh()}
               style={{
-                minHeight: 44,
                 justifyContent: "center",
+                minHeight: 44,
                 paddingHorizontal: theme.space.xs,
               }}
             >
@@ -155,7 +155,7 @@ export default function AgentsSettingsScreen() {
 
         {load.state === "ready" && load.agents.length === 0 && (
           <View
-            style={[group, { padding: theme.space.lg, gap: theme.space.sm }]}
+            style={[group, { gap: theme.space.sm, padding: theme.space.lg }]}
           >
             <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
               {t("account.agents.emptyTitle")}
@@ -178,26 +178,27 @@ export default function AgentsSettingsScreen() {
           <View style={group}>
             {load.agents.map((agent, index) => {
               const host = hostOf(agent.uri);
+
               return (
                 <View
                   key={agent.clientId}
                   style={{
-                    flexDirection: "row",
                     alignItems: "flex-start",
+                    borderTopColor: theme.color.line,
+                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                    flexDirection: "row",
                     gap: theme.space.md,
                     padding: theme.space.lg,
-                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                    borderTopColor: theme.color.line,
                   }}
                 >
                   <View
                     style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 8,
-                      backgroundColor: theme.color.surface,
                       alignItems: "center",
+                      backgroundColor: theme.color.surface,
+                      borderRadius: 8,
+                      height: 30,
                       justifyContent: "center",
+                      width: 30,
                     }}
                   >
                     <Icon
@@ -246,7 +247,7 @@ export default function AgentsSettingsScreen() {
                       accessibilityLabel={t("account.agents.disconnectName", {
                         name: agent.name,
                       })}
-                      style={{ minHeight: 44, justifyContent: "center" }}
+                      style={{ justifyContent: "center", minHeight: 44 }}
                     >
                       {leaving === agent.clientId ? (
                         <ActivityIndicator
@@ -275,8 +276,8 @@ export default function AgentsSettingsScreen() {
           style={[
             theme.text.caption,
             {
-              paddingHorizontal: theme.space.lg,
               color: theme.color.inkSecondary,
+              paddingHorizontal: theme.space.lg,
             },
           ]}
         >

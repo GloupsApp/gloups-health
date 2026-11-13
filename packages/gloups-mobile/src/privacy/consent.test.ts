@@ -23,8 +23,8 @@ describe("health consent", () => {
   it("sends consent to the server and remembers it", async () => {
     await recordHealthConsent();
     expect(apiFetch).toHaveBeenCalledWith("/me/health-consent", {
-      method: "PUT",
       body: JSON.stringify({ version: CONSENT_VERSION }),
+      method: "PUT",
     });
     expect(await hasHealthConsent()).toBe(true);
   });

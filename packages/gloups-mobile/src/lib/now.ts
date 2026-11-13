@@ -18,8 +18,11 @@ export function useNow(): Date {
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") setNow(new Date());
+      if (state === "active") {
+        setNow(new Date());
+      }
     });
+
     return () => subscription.remove();
   }, []);
 

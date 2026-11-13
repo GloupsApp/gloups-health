@@ -55,21 +55,29 @@ async function post(
 }
 
 async function troubleOf(response: Response): Promise<SignInTrouble> {
-  if (response.status === 429) return "too_many_tries";
+  if (response.status === 429) {
+    return "too_many_tries";
+  }
   const body = (await response.json().catch(() => ({}))) as { code?: string };
+
   return TROUBLES[body.code ?? ""] ?? "refused";
 }
 
 /** Keeps the session a successful sign-in answers with. */
 async function settle(response: Response): Promise<void> {
-  if (!response.ok) throw new SignInError(await troubleOf(response));
+  if (!response.ok) {
+    throw new SignInError(await troubleOf(response));
+  }
   const token = response.headers.get("set-auth-token");
+
   const { user } = (await response.json()) as {
     user?: { id?: string; email?: string };
   };
-  if (token === null || typeof user?.id !== "string")
+
+  if (token === null || typeof user?.id !== "string") {
     throw new SignInError("refused");
-  await writeSession({ token, userId: user.id, email: user.email ?? "" });
+  }
+  await writeSession({ email: user.email ?? "", token, userId: user.id });
   signedIn();
 }
 
@@ -79,7 +87,7 @@ export async function signUpWithEmail(
   password: string
 ): Promise<void> {
   await settle(
-    await post("/sign-up/email", { email: email.trim(), password, name: "" })
+    await post("/sign-up/email", { email: email.trim(), name: "", password })
   );
 }
 
@@ -98,8 +106,8 @@ export async function signInWithIdToken(
 ): Promise<void> {
   await settle(
     await post("/sign-in/social", {
-      provider,
       idToken: nonce === undefined ? { token } : { token, nonce },
+      provider,
     })
   );
 }
@@ -115,6 +123,7 @@ export async function signOutOfServer(): Promise<void> {
   } catch {
     // Already signed out, or no network: either way this phone forgets it.
   }
+
   signedOutOnPurpose();
   await forgetSession();
 }

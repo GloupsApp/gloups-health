@@ -6,12 +6,13 @@ import { formatMealType } from "@/lib/format";
 
 const WEIGHT =
   /^(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|kilos?|grammes?|grams?|gr|g|lbs?|oz)\b/i;
+
 const TO_GRAMS: Record<string, number> = {
   kg: 1000,
   kilo: 1000,
-  kilos: 1000,
   kilogram: 1000,
   kilograms: 1000,
+  kilos: 1000,
   lb: 453.6,
   lbs: 453.6,
   oz: 28.35,
@@ -31,16 +32,18 @@ export function plateWeight(ingredients: PlannedIngredient[]): {
   for (const line of ingredients) {
     const match =
       line.quantity === null ? null : WEIGHT.exec(line.quantity.trim());
+
     if (match === null) {
       exact = false;
       continue;
     }
+
     grams +=
       Number(match[1].replace(",", ".")) *
       (TO_GRAMS[match[2].toLowerCase()] ?? 1);
   }
 
-  return { grams, exact };
+  return { exact, grams };
 }
 
 /** The order a day is read in: the dessert or snack last, after dinner. */
@@ -58,14 +61,15 @@ export function dayName(
   locale: string = currentLocale()
 ): string {
   return t("planning.days.weekdayDay", {
-    weekday: dateFormat({ weekday }, locale).format(date),
     day: date.getDate(),
+    weekday: dateFormat({ weekday }, locale).format(date),
   });
 }
 
 /** "Dîner prévu", "Collation prévue": the word agrees with the meal in French. */
 export function plannedLabel(mealType: MealType): string {
   const meal = formatMealType(mealType);
+
   return t(
     mealType === "snack" ? "planning.planned.snack" : "planning.planned.meal",
     { meal, mealLower: meal.toLowerCase() }
@@ -85,6 +89,7 @@ export function weekDays(
     const day = new Date(now);
     day.setDate(day.getDate() + offset);
     const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+
     return {
       date,
       label:

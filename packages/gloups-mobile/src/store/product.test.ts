@@ -1,6 +1,7 @@
 import { scaleToGrams, useProductStore } from "./product";
 
 jest.mock("@/api/client", () => ({ apiFetch: jest.fn() }));
+
 jest.mock("./analysis", () => ({ sendOrQueue: jest.fn() }));
 
 import { apiFetch } from "@/api/client";
@@ -12,16 +13,16 @@ const mockedSend = sendOrQueue as jest.MockedFunction<typeof sendOrQueue>;
 
 const product = {
   barcode: "3033710065967",
-  name: "Skyr nature",
   brand: "Danone",
-  kcalPer100: 64,
-  proteinPer100: 11,
   carbPer100: 4,
   fatPer100: 0.2,
+  kcalPer100: 64,
+  name: "Skyr nature",
   portions: [
     { label: "100 g", grams: 100 },
     { label: "150 g", grams: 150 },
   ],
+  proteinPer100: 11,
 };
 
 describe("scaleToGrams", () => {
@@ -48,7 +49,7 @@ describe("useProductStore", () => {
   it("falls back to 100 g when the packaging declares nothing", async () => {
     mockedFetch.mockResolvedValue({
       ...product,
-      portions: [{ label: "100 g", grams: 100 }],
+      portions: [{ grams: 100, label: "100 g" }],
     });
     await useProductStore.getState().lookup("1");
 
@@ -71,16 +72,18 @@ describe("useProductStore", () => {
   });
 
   it("shows the last barcode read, whichever answer comes back last", async () => {
-    let answerFirst: (value: unknown) => void = () => undefined;
+    let answerFirst: (value: unknown) => void = () => {};
     const firstAnswer = new Promise((resolve) => (answerFirst = resolve));
     mockedFetch
       .mockImplementationOnce(() => firstAnswer as never)
       .mockResolvedValueOnce({ ...product, barcode: "2" });
 
     const first = useProductStore.getState().lookup("1");
+
     // The first one is at the network, past the catalogue on the phone.
-    while (mockedFetch.mock.calls.length === 0)
+    while (mockedFetch.mock.calls.length === 0) {
       await new Promise<void>((resolve) => setImmediate(resolve));
+    }
     await useProductStore.getState().lookup("2");
     answerFirst({ ...product, barcode: "1" });
     await first;
@@ -96,8 +99,8 @@ describe("useProductStore", () => {
     await useProductStore.getState().log();
 
     expect(useProductStore.getState()).toMatchObject({
-      status: "ready",
       saveError: true,
+      status: "ready",
     });
     expect(useProductStore.getState().product?.barcode).toBe("3033710065967");
   });
@@ -110,9 +113,9 @@ describe("useProductStore", () => {
     await useProductStore.getState().log();
 
     expect(useProductStore.getState()).toMatchObject({
-      status: "logged",
-      queued: true,
       meal: null,
+      queued: true,
+      status: "logged",
     });
   });
 });

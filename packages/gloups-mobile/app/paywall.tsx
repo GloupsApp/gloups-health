@@ -11,14 +11,14 @@ import {
 } from "react-native";
 
 import { getPurchasesBridge } from "@/billing/purchases";
-import { BottomBar } from "@/components/BottomBar";
-import { Button } from "@/components/Button";
-import { Icon } from "@/components/Icon";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import { BottomBar } from "@/components/bottom-bar";
+import { Button } from "@/components/button";
+import { Icon } from "@/components/icon";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/links";
 import { useMeStore } from "@/store/me";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const INCLUDED = ["photos", "coach"] as const;
 
@@ -30,17 +30,20 @@ export default function PaywallScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
   const { reason: asked } = useLocalSearchParams<{ reason?: string }>();
+
   const reason: Reason =
     asked === "low" || asked === "settings" || asked === "coach"
       ? asked
       : "quota";
+
   // What brought the person here, said first; `closed` is for when nothing can be bought yet.
   const copy = {
-    title: t(`account.paywall.reasons.${reason}.title`),
     body: t(`account.paywall.reasons.${reason}.body`),
     closed: t(`account.paywall.reasons.${reason}.closed`),
     stay: t(`account.paywall.reasons.${reason}.stay`),
+    title: t(`account.paywall.reasons.${reason}.title`),
   };
+
   const paid = useMeStore((state) => state.tier === "paid");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -50,7 +53,9 @@ export default function PaywallScreen() {
   const purchases = getPurchasesBridge();
 
   useEffect(() => {
-    if (purchases === null) return;
+    if (purchases === null) {
+      return;
+    }
     // The store's own figure, in the person's currency; nothing is shown until it says.
     void purchases.monthlyPrice().then(setPrice);
     void purchases.managementUrl().then(setManageUrl);
@@ -59,10 +64,12 @@ export default function PaywallScreen() {
   const restore = async () => {
     if (!purchases) {
       setNote(t("account.paywall.notAvailable"));
+
       return;
     }
 
     setBusy(true);
+
     try {
       await purchases.restore();
       setNote(
@@ -84,21 +91,30 @@ export default function PaywallScreen() {
   const buy = async () => {
     if (!purchases) {
       setNote(t("account.paywall.notAvailable"));
+
       return;
     }
 
     setBusy(true);
+
     try {
       const outcome = await purchases.purchaseMonthly();
+
       if (outcome.status === "purchased") {
         if (await useMeStore.getState().waitForPaid()) {
           router.back();
+
           return;
         }
+
         setNote(t("account.paywall.purchasePending"));
+
         return;
       }
-      if (outcome.status === "cancelled") return;
+
+      if (outcome.status === "cancelled") {
+        return;
+      }
       setNote(
         outcome.status === "unavailable"
           ? t("account.paywall.offerUnavailable")
@@ -113,14 +129,14 @@ export default function PaywallScreen() {
     <Tap
       onPress={onPress}
       accessibilityRole="link"
-      style={{ minHeight: 44, justifyContent: "center" }}
+      style={{ justifyContent: "center", minHeight: 44 }}
     >
       <Text
         style={{
           ...theme.font.body,
+          color: theme.color.inkSecondary,
           fontSize: 12,
           lineHeight: 16,
-          color: theme.color.inkSecondary,
           textDecorationLine: "underline",
         }}
       >
@@ -134,27 +150,28 @@ export default function PaywallScreen() {
     borderRadius: theme.radius.card,
     overflow: "hidden",
   } as const;
+
   const separator = {
-    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.color.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
   };
 
   if (paid) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+      <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
         <SheetHeader onClose={() => router.back()} />
         <ScrollView
           contentContainerStyle={{
+            gap: theme.space.md,
             paddingHorizontal: theme.space.screen,
             paddingTop: theme.space.sm,
-            gap: theme.space.md,
           }}
         >
           <Text
             accessibilityRole="header"
             style={[
               theme.text.title,
-              { textAlign: "center", color: theme.color.ink },
+              { color: theme.color.ink, textAlign: "center" },
             ]}
           >
             {t("account.paywall.paid.title")}
@@ -162,7 +179,7 @@ export default function PaywallScreen() {
           <Text
             style={[
               theme.text.body,
-              { textAlign: "center", color: theme.color.inkSecondary },
+              { color: theme.color.inkSecondary, textAlign: "center" },
             ]}
           >
             {t("account.paywall.paid.body", { store: STORE })}
@@ -182,14 +199,14 @@ export default function PaywallScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader onClose={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={{
+          paddingBottom: theme.space.xl,
           paddingHorizontal: theme.space.screen,
           paddingTop: theme.space.xs,
-          paddingBottom: theme.space.xl,
         }}
       >
         <View
@@ -199,7 +216,7 @@ export default function PaywallScreen() {
             accessibilityRole="header"
             style={[
               theme.text.heading,
-              { textAlign: "center", color: theme.color.ink },
+              { color: theme.color.ink, textAlign: "center" },
             ]}
           >
             {copy.title}
@@ -207,7 +224,7 @@ export default function PaywallScreen() {
           <Text
             style={[
               theme.text.body,
-              { textAlign: "center", color: theme.color.inkSecondary },
+              { color: theme.color.inkSecondary, textAlign: "center" },
             ]}
           >
             {purchases === null ? copy.closed : copy.body}
@@ -217,17 +234,17 @@ export default function PaywallScreen() {
         <View style={[group, { marginTop: theme.space.xl }]}>
           <View
             style={{
-              minHeight: 52,
-              flexDirection: "row",
               alignItems: "center",
+              flexDirection: "row",
               gap: theme.space.md,
+              minHeight: 52,
               paddingHorizontal: theme.space.lg,
             }}
           >
             <Text
               style={[
                 theme.text.bodyStrong,
-                { flex: 1, color: theme.color.ink },
+                { color: theme.color.ink, flex: 1 },
               ]}
             >
               {t("account.paywall.plan")}
@@ -256,10 +273,10 @@ export default function PaywallScreen() {
                 style={[
                   separator,
                   {
-                    minHeight: 48,
-                    flexDirection: "row",
                     alignItems: "center",
+                    flexDirection: "row",
                     gap: theme.space.md,
+                    minHeight: 48,
                     paddingRight: theme.space.lg,
                   },
                 ]}
@@ -271,7 +288,7 @@ export default function PaywallScreen() {
                   color={theme.color.accentText}
                 />
                 <Text
-                  style={[theme.text.body, { flex: 1, color: theme.color.ink }]}
+                  style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}
                 >
                   {t(`account.paywall.included.${line}`)}
                 </Text>
@@ -284,9 +301,9 @@ export default function PaywallScreen() {
           style={[
             theme.text.caption,
             {
+              color: theme.color.inkSecondary,
               marginTop: theme.space.md,
               paddingHorizontal: theme.space.lg,
-              color: theme.color.inkSecondary,
             },
           ]}
         >
@@ -300,7 +317,7 @@ export default function PaywallScreen() {
             accessibilityLiveRegion="polite"
             style={[
               theme.text.caption,
-              { textAlign: "center", color: theme.color.inkOnSurface },
+              { color: theme.color.inkOnSurface, textAlign: "center" },
             ]}
           >
             {note}
@@ -330,10 +347,10 @@ export default function PaywallScreen() {
             <Text
               style={{
                 ...theme.font.body,
+                color: theme.color.inkSecondary,
                 fontSize: 11,
                 lineHeight: 14,
                 textAlign: "center",
-                color: theme.color.inkSecondary,
               }}
             >
               {price === null
@@ -342,10 +359,10 @@ export default function PaywallScreen() {
             </Text>
             <View
               style={{
+                columnGap: theme.space.md,
                 flexDirection: "row",
                 flexWrap: "wrap",
                 justifyContent: "center",
-                columnGap: theme.space.md,
               }}
             >
               {link(

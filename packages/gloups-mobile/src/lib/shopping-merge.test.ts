@@ -7,15 +7,15 @@ const item = (
   quantity: string | null,
   extra: Partial<ShoppingItem> = {}
 ): ShoppingItem => ({
+  alternative: null,
+  batchId: null,
+  checked: false,
   id: `${name}-${quantity}`,
   name,
-  quantity,
-  checked: false,
-  plannedMealId: null,
   plannedDate: null,
+  plannedMealId: null,
+  quantity,
   usedFor: null,
-  batchId: null,
-  alternative: null,
   ...extra,
 });
 
@@ -28,6 +28,7 @@ describe("mergeLines", () => {
       ],
       "2026-09-23"
     );
+
     expect(line.quantity).toBe("3");
     expect(line.usedFor).toBe("Chili, Curry");
     expect(line.ids).toHaveLength(2);
@@ -57,6 +58,7 @@ describe("mergeLines", () => {
       [item("Lait", "1 l", { checked: true }), item("Lait", "50 cl")],
       ""
     );
+
     expect(lines[0].checked).toBe(false);
     expect(lines[0].quantity).toBe("50 cl");
   });

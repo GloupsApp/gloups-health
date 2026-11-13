@@ -6,7 +6,10 @@ function freshSession(): typeof import("./session") {
   jest.isolateModules(() => {
     module = require("./session") as typeof import("./session");
   });
-  if (module === undefined) throw new Error("session module did not load");
+
+  if (module === undefined) {
+    throw new Error("session module did not load");
+  }
   return module;
 }
 
@@ -28,15 +31,15 @@ describe("the session kept on the phone", () => {
 
   it("keeps the token, the account and the address across launches", async () => {
     await freshSession().writeSession({
+      email: "ada@example.test",
       token: "signed.token",
       userId: "user-1",
-      email: "ada@example.test",
     });
 
     await expect(freshSession().readSession()).resolves.toEqual({
+      email: "ada@example.test",
       token: "signed.token",
       userId: "user-1",
-      email: "ada@example.test",
     });
   });
 
@@ -44,9 +47,9 @@ describe("the session kept on the phone", () => {
     await SecureStore.setItemAsync("gloups.refreshToken", "old-refresh");
     const session = freshSession();
     await session.writeSession({
+      email: "",
       token: "signed.token",
       userId: "user-1",
-      email: "",
     });
 
     await session.forgetSession();

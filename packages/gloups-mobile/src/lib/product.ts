@@ -20,13 +20,17 @@ export function bandLabel(band: ProductScore["band"]): string {
 
 /** The band as a fill or a ring. Text on it takes theme.color.onBand. */
 export function bandColor(band: ProductScore["band"], theme: Theme): string {
-  if (band === "excellent" || band === "good") return theme.color.positive;
+  if (band === "excellent" || band === "good") {
+    return theme.color.positive;
+  }
   return band === "poor" ? theme.color.accent : theme.color.danger;
 }
 
 /** The band as text on a card or surface. */
 export function bandText(band: ProductScore["band"], theme: Theme): string {
-  if (band === "excellent" || band === "good") return theme.color.positiveText;
+  if (band === "excellent" || band === "good") {
+    return theme.color.positiveText;
+  }
   return band === "poor" ? theme.color.accentText : theme.color.danger;
 }
 
@@ -36,22 +40,28 @@ export function nutriscoreMeaning(grade: string): string {
     case "a":
     case "b":
     case "c":
-    case "d":
+    case "d": {
       return t(`logging.product.nutriscore.${grade}`);
-    default:
+    }
+    default: {
       return t("logging.product.nutriscore.e");
+    }
   }
 }
 
 export function novaMeaning(group: number): string {
   switch (group) {
-    case 1:
+    case 1: {
       return t("logging.product.nova.group1");
-    case 2:
+    }
+    case 2: {
       return t("logging.product.nova.group2");
-    case 3:
+    }
+    case 3: {
       return t("logging.product.nova.group3");
-    default:
+    }
+    default: {
       return t("logging.product.nova.group4");
+    }
   }
 }

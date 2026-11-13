@@ -5,9 +5,11 @@ import { hasHealthConsent } from "@/privacy/consent";
 
 import { getHealthBridge } from "./bridge";
 import { readPreferences } from "./preferences";
-import { healthConnected, pullFromHealth, type SyncOutcome } from "./sync";
+import { healthConnected, pullFromHealth } from "./sync";
+import type { SyncOutcome } from "./sync";
 
 const LAST_SYNC_KEY = "gloups.health.lastSync";
+
 /** Set once the scale's past has been read, whenever the app was installed. */
 const WEIGHTS_BACKFILLED_KEY = "gloups.health.weightsBackfilled";
 
@@ -16,6 +18,7 @@ const QUIET_PERIOD_MS = 5 * 60 * 1000;
 
 export async function lastSyncedAt(): Promise<Date | null> {
   const stored = await AsyncStorage.getItem(LAST_SYNC_KEY);
+
   return stored === null ? null : new Date(stored);
 }
 
@@ -30,8 +33,11 @@ let syncInFlight: Promise<SyncOutcome | null> | null = null;
 export async function syncHealth(
   options: { force?: boolean } = {}
 ): Promise<SyncOutcome | null> {
-  if (syncInFlight !== null) return syncInFlight;
+  if (syncInFlight !== null) {
+    return syncInFlight;
+  }
   syncInFlight = runSync(options.force === true);
+
   try {
     return await syncInFlight;
   } finally {
@@ -41,12 +47,16 @@ export async function syncHealth(
 
 async function runSync(force: boolean): Promise<SyncOutcome | null> {
   // Never connected means never asked: the sheet only rises from a tap.
-  if (!(await healthConnected()))
+  if (!(await healthConnected())) {
     return { status: "denied", daysWritten: 0, weightsWritten: 0 };
+  }
 
-  if (!(await hasHealthConsent())) return null;
+  if (!(await hasHealthConsent())) {
+    return null;
+  }
 
   const last = await lastSyncedAt();
+
   if (
     !force &&
     last !== null &&
@@ -59,6 +69,7 @@ async function runSync(force: boolean): Promise<SyncOutcome | null> {
     readPreferences(),
     AsyncStorage.getItem(WEIGHTS_BACKFILLED_KEY),
   ]);
+
   const backfill = preferences.weight && backfilled === null;
 
   const outcome = await pullFromHealth(
@@ -66,9 +77,9 @@ async function runSync(force: boolean): Promise<SyncOutcome | null> {
     {
       sync: (payload) =>
         apiFetch("/health/sync", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
           body: JSON.stringify(payload),
+          headers: { "content-type": "application/json" },
+          method: "POST",
         }),
     },
     new Date(),
@@ -80,7 +91,10 @@ async function runSync(force: boolean): Promise<SyncOutcome | null> {
   // hold the quiet period open forever.
   if (outcome.status === "synced") {
     await AsyncStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
-    if (backfill) await AsyncStorage.setItem(WEIGHTS_BACKFILLED_KEY, "true");
+
+    if (backfill) {
+      await AsyncStorage.setItem(WEIGHTS_BACKFILLED_KEY, "true");
+    }
   }
 
   return outcome;

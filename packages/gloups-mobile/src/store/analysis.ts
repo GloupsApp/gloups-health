@@ -2,15 +2,17 @@ import {
   estimationItemSchema,
   mealSchema,
   mealTipSchema,
-  type EstimationItem,
-  type FavoriteLine,
-  type MealType,
-  type Meal,
-  type MealTip,
-  type ScaleSize,
   parse,
   safeParse,
   list,
+} from "@gloups/contracts";
+import type {
+  EstimationItem,
+  FavoriteLine,
+  MealType,
+  Meal,
+  MealTip,
+  ScaleSize,
 } from "@gloups/contracts";
 import { create } from "zustand";
 
@@ -35,14 +37,8 @@ import {
 } from "@/api/meals";
 import { streamSse } from "@/api/sse";
 import { mirrorMealToHealth } from "@/health/sync";
-import {
-  enqueue,
-  flush,
-  forget,
-  makeEntry,
-  pending,
-  type DroppedEntry,
-} from "@/queue/pending";
+import { enqueue, flush, forget, makeEntry, pending } from "@/queue/pending";
+import type { DroppedEntry } from "@/queue/pending";
 import { asyncStorageQueue, keepPhoto, readPhoto } from "@/queue/store";
 
 import { useHistoryStore } from "./history";
@@ -147,6 +143,7 @@ let flushInFlight: Promise<number> | null = null;
  * that was closed, or for a photo since replaced, no longer writes here.
  */
 let run = 0;
+
 /** Cuts the stream of the analysis in progress. */
 let abortStream: (() => void) | null = null;
 
@@ -178,6 +175,7 @@ function messageOf(error: unknown): string {
 function mealIn(answer: unknown): Meal | null {
   const wrapped = (answer as { meal?: unknown } | null)?.meal;
   const parsed = safeParse(mealSchema, wrapped ?? answer);
+
   return parsed.success ? parsed.data : null;
 }
 
@@ -206,50 +204,52 @@ export async function sendOrQueue(
 ): Promise<LogResult> {
   const requestId = newRequestId();
   const payload = { ...body, requestId };
+
   try {
     const answer = await apiFetch<unknown>(path, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
+      headers: { "content-type": "application/json" },
+      method: "POST",
     });
+
     const meal = mealIn(answer);
-    if (meal === null) return { status: "error" };
+
+    if (meal === null) {
+      return { status: "error" };
+    }
     mirrorMealToHealth(meal);
-    return { status: "logged", meal };
+
+    return { meal, status: "logged" };
   } catch (error) {
-    if (!LATER.has(messageOf(error))) return { status: "error" };
+    if (!LATER.has(messageOf(error))) {
+      return { status: "error" };
+    }
     await queue(
       makeEntry("post", JSON.stringify(payload), new Date(), {
         id: requestId,
         path,
       })
     );
+
     return { status: "queued" };
   }
 }
 
 export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
-  phase: "idle",
-  meal: null,
-  quota: null,
-  resetsAt: null,
-  streamedItems: [],
-  photo: null,
-  tips: [],
-  pendingCount: 0,
-  dropped: [],
+  addItems: async (input) => {
+    const current = get().meal;
+    if (!current) return false;
 
-  analyseText: (text, source, eatenAt) => {
-    lastAttempt = {
-      kind: "text",
-      requestId: newRequestId(),
-      text,
-      source,
-      eatenAt,
-    };
-    return sendText(lastAttempt);
+    try {
+      const { meal, quota } = await addMealItems(current.id, input);
+      set({ meal: kept(meal), quota });
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "api_error_403") set({ phase: "quota" });
+      return false;
+    }
   },
-
   analysePhoto: (base64, note, depth, eatenAt) => {
     lastAttempt = {
       kind: "photo",
@@ -261,24 +261,91 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
     };
     return sendPhoto(lastAttempt);
   },
-
-  retry: async () => {
-    if (lastAttempt === null) return;
-    await (lastAttempt.kind === "text"
-      ? sendText(lastAttempt)
-      : sendPhoto(lastAttempt));
+  analyseText: (text, source, eatenAt) => {
+    lastAttempt = {
+      kind: "text",
+      requestId: newRequestId(),
+      text,
+      source,
+      eatenAt,
+    };
+    return sendText(lastAttempt);
   },
+  answerCooking: async (fat) => {
+    const current = get().meal;
+    if (!current) return;
 
+    try {
+      set({ meal: kept(await confirmCooking(current.id, fat)) });
+    } catch {
+      // The question stays asked.
+    }
+  },
+  applyTip: async (tip) => {
+    const current = get().meal;
+    if (!current) return;
+
+    // Gone at once, with any other proposal on the same line: it would no longer hold.
+    set((state) => ({
+      tips: state.tips.filter(
+        (other) => other.action.itemId !== tip.action.itemId
+      ),
+    }));
+    try {
+      const updated = await apiFetch<unknown>(
+        `/meals/${current.id}/tips/apply`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(tip.action),
+        }
+      );
+      set({ meal: kept(parse(mealSchema, updated)) });
+    } catch {
+      // The meal stays as it was; the proposal is not offered twice.
+    }
+  },
+  confirmItem: async (itemId) => {
+    const current = get().meal;
+    if (!current) return;
+
+    try {
+      set({ meal: kept(await confirmMealItem(current.id, itemId)) });
+    } catch {
+      // The line stays uncounted; the chip stays offered.
+    }
+  },
+  correct: async (text) => {
+    const current = useAnalysisStore.getState().meal;
+    if (!current) return;
+
+    set({ phase: "analysing", streamedItems: [] });
+    try {
+      const payload = await apiFetch<{ meal: unknown; quota: QuotaState }>(
+        `/meals/${current.id}/correct`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text }),
+        }
+      );
+      set({
+        phase: "done",
+        meal: kept(parse(mealSchema, payload.meal)),
+        quota: payload.quota,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      set(
+        message === "api_error_403" ? { phase: "quota" } : { phase: "error" }
+      );
+    }
+  },
   countPending: async () => {
     set({ pendingCount: await pending(asyncStorageQueue) });
   },
-
-  forgetPending: async () => {
-    set({ pendingCount: await forget(asyncStorageQueue) });
-  },
-
   dismissDropped: () => set({ dropped: [] }),
-
+  dropped: [],
   flushQueue: async () => {
     // The home screen flushes as it mounts and the waiting banner has a button
     // of its own. Two runs would both send every entry, and a replayed photo
@@ -335,56 +402,47 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
       flushInFlight = null;
     }
   },
-
-  applyTip: async (tip) => {
-    const current = get().meal;
-    if (!current) return;
-
-    // Gone at once, with any other proposal on the same line: it would no longer hold.
-    set((state) => ({
-      tips: state.tips.filter(
-        (other) => other.action.itemId !== tip.action.itemId
-      ),
-    }));
-    try {
-      const updated = await apiFetch<unknown>(
-        `/meals/${current.id}/tips/apply`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(tip.action),
-        }
-      );
-      set({ meal: kept(parse(mealSchema, updated)) });
-    } catch {
-      // The meal stays as it was; the proposal is not offered twice.
-    }
+  forgetPending: async () => {
+    set({ pendingCount: await forget(asyncStorageQueue) });
   },
-
-  startCorrection: () => set({ phase: "correcting" }),
-
-  swapItem: async (itemId, name) => {
+  meal: null,
+  pendingCount: 0,
+  phase: "idle",
+  photo: null,
+  quota: null,
+  removeItem: async (itemId) => {
     const current = get().meal;
     if (!current) return;
 
     try {
-      set({ meal: kept(await swapMealItem(current.id, itemId, name)) });
+      set({ meal: kept(await removeMealItem(current.id, itemId)) });
     } catch {
-      // The meal keeps the food the model picked; the chip stays offered.
+      // The line stays; the meal is never left without one.
     }
   },
-
-  confirmItem: async (itemId) => {
+  rescale: async (size) => {
     const current = get().meal;
     if (!current) return;
 
     try {
-      set({ meal: kept(await confirmMealItem(current.id, itemId)) });
+      set({ meal: kept(await rescaleMeal(current.id, size)) });
     } catch {
-      // The line stays uncounted; the chip stays offered.
+      // The meal keeps the portions it had.
     }
   },
-
+  reset: () => {
+    run += 1;
+    abortStream?.();
+    abortStream = null;
+    set({
+      phase: "idle",
+      meal: null,
+      streamedItems: [],
+      photo: null,
+      tips: [],
+    });
+  },
+  resetsAt: null,
   /**
    * The meal is already in the journal by the time it is shown, so fixing one
    * line here is the same write as fixing it later, and never a new analysis.
@@ -401,82 +459,12 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
       // The line keeps the portion it had.
     }
   },
-
-  addItems: async (input) => {
-    const current = get().meal;
-    if (!current) return false;
-
-    try {
-      const { meal, quota } = await addMealItems(current.id, input);
-      set({ meal: kept(meal), quota });
-      return true;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (message === "api_error_403") set({ phase: "quota" });
-      return false;
-    }
+  retry: async () => {
+    if (lastAttempt === null) return;
+    await (lastAttempt.kind === "text"
+      ? sendText(lastAttempt)
+      : sendPhoto(lastAttempt));
   },
-
-  removeItem: async (itemId) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: kept(await removeMealItem(current.id, itemId)) });
-    } catch {
-      // The line stays; the meal is never left without one.
-    }
-  },
-
-  correct: async (text) => {
-    const current = useAnalysisStore.getState().meal;
-    if (!current) return;
-
-    set({ phase: "analysing", streamedItems: [] });
-    try {
-      const payload = await apiFetch<{ meal: unknown; quota: QuotaState }>(
-        `/meals/${current.id}/correct`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ text }),
-        }
-      );
-      set({
-        phase: "done",
-        meal: kept(parse(mealSchema, payload.meal)),
-        quota: payload.quota,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      set(
-        message === "api_error_403" ? { phase: "quota" } : { phase: "error" }
-      );
-    }
-  },
-
-  answerCooking: async (fat) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: kept(await confirmCooking(current.id, fat)) });
-    } catch {
-      // The question stays asked.
-    }
-  },
-
-  rescale: async (size) => {
-    const current = get().meal;
-    if (!current) return;
-
-    try {
-      set({ meal: kept(await rescaleMeal(current.id, size)) });
-    } catch {
-      // The meal keeps the portions it had.
-    }
-  },
-
   setMoment: async (mealType) => {
     const current = get().meal;
     if (!current || current.mealType === mealType) return;
@@ -487,7 +475,6 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
       // The meal keeps the moment the model gave it.
     }
   },
-
   setTime: async (eatenAt) => {
     const current = get().meal;
     if (current === null) return;
@@ -502,24 +489,25 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
       // The meal keeps the hour it had.
     }
   },
+  startCorrection: () => set({ phase: "correcting" }),
+  streamedItems: [],
+  swapItem: async (itemId, name) => {
+    const current = get().meal;
+    if (!current) return;
 
-  reset: () => {
-    run += 1;
-    abortStream?.();
-    abortStream = null;
-    set({
-      phase: "idle",
-      meal: null,
-      streamedItems: [],
-      photo: null,
-      tips: [],
-    });
+    try {
+      set({ meal: kept(await swapMealItem(current.id, itemId, name)) });
+    } catch {
+      // The meal keeps the food the model picked; the chip stays offered.
+    }
   },
+  tips: [],
 }));
 
 /** Health hears of every change made to the meal on screen. */
 function kept(meal: Meal): Meal {
   mirrorMealToHealth(meal);
+
   return meal;
 }
 
@@ -528,24 +516,31 @@ type SetAnalysis = (partial: Partial<AnalysisStore>) => void;
 /** Writes only while the analysis that asked is still the one on screen. */
 function writerFor(mine: number): SetAnalysis {
   return (partial) => {
-    if (mine === run) useAnalysisStore.setState(partial);
+    if (mine === run) {
+      useAnalysisStore.setState(partial);
+    }
   };
 }
 
 /** The plate is on screen; the tips are asked then, so the wait hides behind it. */
 function landed(set: SetAnalysis, meal: Meal, quota: QuotaState): void {
-  set({ phase: "done", meal, quota });
+  set({ meal, phase: "done", quota });
   mirrorMealToHealth(meal);
   // Most answers are empty, and a failure just means nothing to propose.
   void apiFetch<{ tips: unknown[] }>(`/meals/${meal.id}/tips`, {
     method: "POST",
   })
     .then((answer) => {
-      if (useAnalysisStore.getState().meal?.id !== meal.id) return;
+      if (useAnalysisStore.getState().meal?.id !== meal.id) {
+        return;
+      }
       const tips = safeParse(list(mealTipSchema), answer.tips);
-      if (tips.success) useAnalysisStore.setState({ tips: tips.data });
+
+      if (tips.success) {
+        useAnalysisStore.setState({ tips: tips.data });
+      }
     })
-    .catch(() => undefined);
+    .catch(() => {});
   // The analyses left are read from the profile everywhere else (camera, settings).
   void useMeStore.getState().load();
 }
@@ -557,40 +552,52 @@ async function sendText(
   const mine = ++run;
   const set = writerFor(mine);
   set({
-    phase: "analysing",
     meal: null,
-    streamedItems: [],
+    phase: "analysing",
     photo: null,
+    streamedItems: [],
     tips: [],
   });
 
   try {
     const payload = await apiFetch<AnalysisResponse>("/analysis/text", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({
         requestId: attempt.requestId,
         text: attempt.text,
         source: attempt.source,
         eatenAt: (attempt.eatenAt ?? new Date()).toISOString(),
       }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
     });
+
     const meal = mealIn(payload);
-    if (meal === null) set({ phase: "error" });
-    else landed(set, meal, payload.quota);
+
+    if (meal === null) {
+      set({ phase: "error" });
+    } else {
+      landed(set, meal, payload.quota);
+    }
   } catch (error) {
     const message = messageOf(error);
-    if (message === "api_error_403") set({ phase: "quota" });
+
+    if (message === "api_error_403") {
+      set({ phase: "quota" });
+    }
     // The model itself is out of reach: queueing would just fail again.
-    else if (message === "api_error_503") set({ phase: "unavailable" });
+    else if (message === "api_error_503") {
+      set({ phase: "unavailable" });
+    }
     // The sentence had no food in it: nothing to queue, nothing spent.
-    else if (message === "api_error_400") set({ phase: "nofood" });
+    else if (message === "api_error_400") {
+      set({ phase: "nofood" });
+    }
     // Only a network that answered nothing is worth keeping for later, under
     // the same name, since the server may have logged it before the answer was lost.
     // A past day is not queued: the queue replays at the hour the entry was made.
-    else if (message !== "network_error" || attempt.eatenAt !== undefined)
+    else if (message !== "network_error" || attempt.eatenAt !== undefined) {
       set({ phase: "error" });
-    else {
+    } else {
       await queue(
         makeEntry("text", attempt.text, new Date(), { id: attempt.requestId })
       );
@@ -606,16 +613,17 @@ async function sendPhoto(
   const mine = ++run;
   const set = writerFor(mine);
   set({
-    phase: "analysing",
     meal: null,
-    streamedItems: [],
+    phase: "analysing",
     photo: attempt.base64,
+    streamedItems: [],
     tips: [],
   });
 
   // Whether this run heard the end, plate or refusal: anything short of that
   // is kept for the replay, even once the screen is gone.
   let finished = false;
+
   const signal = {
     aborted: false,
     onAbort: (cancel: () => void) => {
@@ -631,60 +639,82 @@ async function sendPhoto(
 
     if (message.event === "item") {
       const parsed = safeParse(estimationItemSchema, payload.item);
+
       if (parsed.success && mine === run) {
         useAnalysisStore.setState((state) => ({
           streamedItems: [...state.streamedItems, parsed.data],
         }));
       }
+
       return;
     }
 
     if (message.event === "done") {
       const meal = mealIn(payload);
-      if (meal === null) return;
+
+      if (meal === null) {
+        return;
+      }
       finished = true;
-      if (mine === run) landed(set, meal, payload.quota as QuotaState);
-      else mirrorMealToHealth(meal);
+
+      if (mine === run) {
+        landed(set, meal, payload.quota as QuotaState);
+      } else {
+        mirrorMealToHealth(meal);
+      }
       return;
     }
 
     if (message.event === "error") {
       finished = true;
-      if (payload.code === "quota_exhausted") set({ phase: "quota" });
-      else if (payload.code === "no_food") set({ phase: "nofood" });
-      else set({ phase: "unreadable" });
+
+      if (payload.code === "quota_exhausted") {
+        set({ phase: "quota" });
+      } else if (payload.code === "no_food") {
+        set({ phase: "nofood" });
+      } else {
+        set({ phase: "unreadable" });
+      }
     }
   };
 
   let failure = "";
+
   try {
     const token = await ensureSession();
+
     try {
       await streamSse({
-        url: streamPath("/analysis/photo"),
         body: {
-          requestId: attempt.requestId,
+          depth: attempt.depth,
+          eatenAt: (attempt.eatenAt ?? new Date()).toISOString(),
           image: attempt.base64,
           mediaType: "image/jpeg",
-          eatenAt: (attempt.eatenAt ?? new Date()).toISOString(),
           note: attempt.note,
-          depth: attempt.depth,
+          requestId: attempt.requestId,
         },
         headers: { authorization: `Bearer ${token}`, ...languageHeaders() },
         onMessage,
         signal,
+        url: streamPath("/analysis/photo"),
       });
     } catch (error) {
       // Refused before anything streamed: the session ended, and this phone is signed out.
-      if (messageOf(error) === "api_error_401")
+      if (messageOf(error) === "api_error_401") {
         throw await sessionRefused(token);
+      }
       throw error;
     }
   } catch (error) {
     failure = messageOf(error);
   }
-  if (mine === run) abortStream = null;
-  if (finished) return;
+
+  if (mine === run) {
+    abortStream = null;
+  }
+  if (finished) {
+    return;
+  }
 
   // A refusal from the server would fail again just the same on the next attempt.
   if (
@@ -692,6 +722,7 @@ async function sendPhoto(
     attempt.eatenAt !== undefined
   ) {
     set({ phase: failure === "api_error_403" ? "quota" : "error" });
+
     return;
   }
 
@@ -705,9 +736,9 @@ async function sendPhoto(
         await keepPhoto(attempt.requestId, attempt.base64),
         new Date(),
         {
+          depth: attempt.depth,
           id: attempt.requestId,
           note: attempt.note,
-          depth: attempt.depth,
         }
       )
     );

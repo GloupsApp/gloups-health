@@ -29,16 +29,20 @@ export function setPurchasesBridge(next: PurchasesBridge | null): void {
  * that lies. Call initPurchases before using it.
  */
 export function getPurchasesBridge(): PurchasesBridge | null {
-  if (bridge !== undefined) return bridge;
+  if (bridge !== undefined) {
+    return bridge;
+  }
   return apiKey() === null ? null : loadNativeBridge();
 }
 
 export function apiKey(): string | null {
   const { revenueCatKey, revenueCatAndroidKey } =
     Constants.expoConfig?.extra ?? {};
+
   const key = (
     Platform.OS === "android" ? revenueCatAndroidKey : revenueCatKey
   ) as string | undefined;
+
   return key !== undefined && key.length > 0 ? key : null;
 }
 
@@ -50,20 +54,28 @@ let configuring: Promise<boolean> | null = null;
  * so it waits for one; a failure is retried on the next call.
  */
 export function initPurchases(): Promise<boolean> {
-  if (configuring !== null) return configuring;
+  if (configuring !== null) {
+    return configuring;
+  }
   const purchases = getPurchasesBridge();
   const key = apiKey();
-  if (purchases === null || key === null) return Promise.resolve(false);
+
+  if (purchases === null || key === null) {
+    return Promise.resolve(false);
+  }
 
   configuring = (async () => {
     try {
       await purchases.configure(key, await currentUserId());
+
       return true;
     } catch {
       configuring = null;
+
       return false;
     }
   })();
+
   return configuring;
 }
 
@@ -104,32 +116,46 @@ function loadNativeBridge(): PurchasesBridge | null {
       configure: async (key, appUserId) => {
         if (configured) {
           await Purchases.logIn(appUserId);
+
           return;
         }
+
         Purchases.configure({ apiKey: key, appUserID: appUserId });
         configured = true;
       },
       purchaseMonthly: async () => {
-        if (!(await initPurchases())) return { status: "unavailable" };
+        if (!(await initPurchases())) {
+          return { status: "unavailable" };
+        }
         const monthly = (await Purchases.getOfferings()).current?.monthly;
-        if (!monthly) return { status: "unavailable" };
+
+        if (!monthly) {
+          return { status: "unavailable" };
+        }
 
         try {
           await Purchases.purchasePackage(monthly);
+
           return { status: "purchased" };
         } catch (error) {
           const cancelled =
             (error as { userCancelled?: boolean }).userCancelled === true;
+
           return { status: cancelled ? "cancelled" : "failed" };
         }
       },
       restore: async () => {
-        if (!(await initPurchases())) throw new Error("purchases_unavailable");
+        if (!(await initPurchases())) {
+          throw new Error("purchases_unavailable");
+        }
         await Purchases.restorePurchases();
+
         return true;
       },
       monthlyPrice: async () => {
-        if (!(await initPurchases())) return null;
+        if (!(await initPurchases())) {
+          return null;
+        }
         try {
           return (
             (await Purchases.getOfferings()).current?.monthly?.product
@@ -140,7 +166,9 @@ function loadNativeBridge(): PurchasesBridge | null {
         }
       },
       managementUrl: async () => {
-        if (!(await initPurchases())) return null;
+        if (!(await initPurchases())) {
+          return null;
+        }
         try {
           return (await Purchases.getCustomerInfo()).managementURL;
         } catch {
@@ -148,6 +176,7 @@ function loadNativeBridge(): PurchasesBridge | null {
         }
       },
     };
+
     return bridge;
   } catch {
     return null;

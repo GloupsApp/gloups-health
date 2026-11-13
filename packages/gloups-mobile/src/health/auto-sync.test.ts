@@ -7,28 +7,29 @@ import { lastSyncedAt, syncHealth } from "./auto-sync";
 jest.mock("@/api/client", () => ({
   apiFetch: jest.fn(async () => ({
     daysWritten: 1,
-    weightsWritten: 0,
     weightsSkipped: 0,
+    weightsWritten: 0,
   })),
 }));
 
 // jest only lets a mock factory reach names prefixed with "mock".
 const mockReadActivity = jest.fn(async () => [
-  { date: "2026-09-10", activeKcal: 214, steps: 5400 },
+  { activeKcal: 214, date: "2026-09-10", steps: 5400 },
 ]);
+
 const mockReadWeights = jest.fn(
   async (_since: string): Promise<{ measuredAt: string; kg: number }[]> => []
 );
 
 jest.mock("./bridge", () => ({
   getHealthBridge: () => ({
+    forgetMeal: async () => undefined,
     isAvailable: async () => true,
-    requestPermissions: async () => true,
     readActivity: mockReadActivity,
     readWeights: mockReadWeights,
+    requestPermissions: async () => true,
     writeMeal: async () => true,
     writeWeight: async () => undefined,
-    forgetMeal: async () => undefined,
   }),
 }));
 
@@ -89,6 +90,7 @@ describe("syncHealth", () => {
     const [first, second] = mockReadWeights.mock.calls.map(([since]) =>
       Date.parse(since)
     );
+
     expect(second - first).toBeGreaterThan(700 * 24 * 60 * 60 * 1000);
   });
 });

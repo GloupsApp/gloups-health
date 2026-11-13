@@ -1,7 +1,8 @@
 import Constants from "expo-constants";
 import * as FileSystem from "expo-file-system/legacy";
 import { router } from "expo-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -26,16 +27,13 @@ import {
 } from "@/api/forget";
 import { readSession } from "@/api/session";
 import { getPurchasesBridge } from "@/billing/purchases";
-import { CoachButton } from "@/components/CoachButton";
-import { Icon, type IconName } from "@/components/Icon";
-import { Tap } from "@/components/Tap";
+import { CoachButton } from "@/components/coach-button";
+import { Icon } from "@/components/icon";
+import type { IconName } from "@/components/icon";
+import { Tap } from "@/components/tap";
 import { healthStoreOffered } from "@/health/offered";
-import {
-  LANGUAGES,
-  useLanguageStore,
-  type Language,
-  type LanguageChoice,
-} from "@/i18n";
+import { LANGUAGES, useLanguageStore } from "@/i18n";
+import type { Language, LanguageChoice } from "@/i18n";
 import { systemLanguage } from "@/i18n/language";
 import { formatTime } from "@/lib/format";
 import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL } from "@/lib/links";
@@ -46,9 +44,10 @@ import {
 } from "@/notify/reminders";
 import { todayKey } from "@/store/day";
 import { quotaLabel, useMeStore } from "@/store/me";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const STORE = Platform.OS === "android" ? "Google Play" : "App Store";
+
 const VERSION = `Gloups ${Constants.expoConfig?.version ?? ""} (${
   Platform.OS === "ios"
     ? (Constants.expoConfig?.ios?.buildNumber ?? "")
@@ -69,22 +68,22 @@ const ENTRIES: {
   icon: IconName;
   tint: Tint;
 }[] = [
-  { id: "profile", href: "/settings/profile", icon: "person", tint: "accent" },
-  { id: "kitchen", href: "/settings/kitchen", icon: "pan", tint: "accent" },
+  { href: "/settings/profile", icon: "person", id: "profile", tint: "accent" },
+  { href: "/settings/kitchen", icon: "pan", id: "kitchen", tint: "accent" },
   {
-    id: "favorites",
     href: "/settings/favorites",
     icon: "star",
+    id: "favorites",
     tint: "accent",
   },
   {
-    id: "offline",
     href: "/settings/offline",
     icon: "download",
+    id: "offline",
     tint: "inkSecondary",
   },
-  { id: "health", href: "/settings/health", icon: "heart", tint: "accent" },
-  { id: "agents", href: "/settings/agents", icon: "sparkles", tint: "accent" },
+  { href: "/settings/health", icon: "heart", id: "health", tint: "accent" },
+  { href: "/settings/agents", icon: "sparkles", id: "agents", tint: "accent" },
 ];
 
 /** Each language in its own words, so someone lost in the other one still finds theirs. */
@@ -106,10 +105,13 @@ export default function SettingsScreen() {
   const [remindersEnabled, setRemindersEnabled] = useState(false);
   const languageChoice = useLanguageStore((state) => state.choice);
   const setLanguageChoice = useLanguageStore((state) => state.setChoice);
+
   const [busy, setBusy] = useState<"export" | "sign-out" | "restore" | null>(
     null
   );
+
   const [email, setEmail] = useState("");
+
   // Android has no health store to connect, so its entry is not there at all.
   const entries = ENTRIES.filter(
     (entry) => entry.id !== "health" || healthStoreOffered()
@@ -120,21 +122,22 @@ export default function SettingsScreen() {
     void remindersOn().then(setRemindersEnabled);
     void readSession()
       .then((session) => setEmail(session?.email ?? ""))
-      .catch(() => undefined);
+      .catch(() => {});
   }, []);
 
   const toggleReminders = async (next: boolean) => {
     const on = await setReminders(next);
     setRemindersEnabled(on);
+
     if (next && !on && (await remindersBlocked())) {
       Alert.alert(
         t("home.settings.notificationsOff.title"),
         t("home.settings.notificationsOff.message"),
         [
-          { text: t("common.later"), style: "cancel" },
+          { style: "cancel", text: t("common.later") },
           {
-            text: t("common.openSettings"),
             onPress: () => void Linking.openSettings().catch(() => undefined),
+            text: t("common.openSettings"),
           },
         ]
       );
@@ -152,10 +155,10 @@ export default function SettingsScreen() {
     const choices: LanguageChoice[] = ["system", ...LANGUAGES];
     Alert.alert(t("home.settings.language.label"), undefined, [
       ...choices.map((choice) => ({
-        text: languageName(choice),
         onPress: () => setLanguageChoice(choice),
+        text: languageName(choice),
       })),
-      { text: t("common.cancel"), style: "cancel" as const },
+      { style: "cancel" as const, text: t("common.cancel") },
     ]);
   };
 
@@ -163,16 +166,23 @@ export default function SettingsScreen() {
   // paywall says where when the store gives no link.
   const subscription = async () => {
     if (tier !== "paid") {
-      router.push({ pathname: "/paywall", params: { reason: "settings" } });
+      router.push({ params: { reason: "settings" }, pathname: "/paywall" });
+
       return;
     }
+
     const url = (await getPurchasesBridge()?.managementUrl()) ?? null;
-    if (url !== null) void Linking.openURL(url);
-    else router.push({ pathname: "/paywall", params: { reason: "settings" } });
+
+    if (url === null) {
+      router.push({ pathname: "/paywall", params: { reason: "settings" } });
+    } else {
+      void Linking.openURL(url);
+    }
   };
 
   const exportData = async () => {
     setBusy("export");
+
     try {
       const uri = `${FileSystem.cacheDirectory}gloups-${todayKey()}.json`;
       await FileSystem.writeAsStringAsync(uri, await apiText("/me/export"));
@@ -199,14 +209,14 @@ export default function SettingsScreen() {
           ? t("home.settings.signOutAlert.unsentOne")
           : t("home.settings.signOutAlert.unsentMany", { count: unsent }),
       [
-        { text: t("common.cancel"), style: "cancel" },
+        { style: "cancel", text: t("common.cancel") },
         {
-          text: t("home.settings.signOut.label"),
-          style: "destructive",
           onPress: () => {
             setBusy("sign-out");
             void signOut().finally(() => setBusy(null));
           },
+          style: "destructive",
+          text: t("home.settings.signOut.label"),
         },
       ]
     );
@@ -214,14 +224,18 @@ export default function SettingsScreen() {
 
   const restore = async () => {
     const purchases = getPurchasesBridge();
+
     if (!purchases) {
       Alert.alert(
         t("home.settings.links.restore"),
         t("home.settings.restoreAlert.unavailable")
       );
+
       return;
     }
+
     setBusy("restore");
+
     try {
       await purchases.restore();
       Alert.alert(
@@ -247,10 +261,8 @@ export default function SettingsScreen() {
       t("home.settings.forget.title"),
       t("home.settings.forget.message"),
       [
-        { text: t("common.cancel"), style: "cancel" },
+        { style: "cancel", text: t("common.cancel") },
         {
-          text: t("home.settings.forget.confirm"),
-          style: "destructive",
           onPress: () =>
             void forgetEverything().catch((error: unknown) =>
               Alert.alert(
@@ -260,18 +272,21 @@ export default function SettingsScreen() {
                   : t("home.settings.forget.failed")
               )
             ),
+          style: "destructive",
+          text: t("home.settings.forget.confirm"),
         },
       ]
     );
   };
 
   const group = {
-    marginTop: 20,
     backgroundColor: theme.color.card,
-    borderRadius: theme.radius.card,
     borderCurve: "continuous",
+    borderRadius: theme.radius.card,
+    marginTop: 20,
     overflow: "hidden",
   } as const;
+
   const chevron = (
     <Icon
       name="chevron"
@@ -284,16 +299,16 @@ export default function SettingsScreen() {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      style={{ flex: 1, backgroundColor: theme.color.background }}
+      style={{ backgroundColor: theme.color.background, flex: 1 }}
       contentContainerStyle={{
-        paddingHorizontal: theme.space.screen,
         paddingBottom: 32,
+        paddingHorizontal: theme.space.screen,
       }}
     >
       <View
         style={{
-          flexDirection: "row",
           alignItems: "center",
+          flexDirection: "row",
           gap: theme.space.sm,
         }}
       >
@@ -302,7 +317,7 @@ export default function SettingsScreen() {
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}
-          style={[theme.text.title, { flex: 1, color: theme.color.ink }]}
+          style={[theme.text.title, { color: theme.color.ink, flex: 1 }]}
         >
           {t("home.settings.title")}
         </Text>
@@ -322,12 +337,12 @@ export default function SettingsScreen() {
             onValueChange={(next) => void toggleReminders(next)}
             accessibilityLabel={t("home.settings.reminders.label")}
             accessibilityHint={t("home.settings.reminders.hint", {
-              shopping: formatTime(SHOPPING_AT),
               nothing: formatTime(NOTHING_AT),
+              shopping: formatTime(SHOPPING_AT),
             })}
             trackColor={{
-              true: theme.color.positive,
               false: theme.color.track,
+              true: theme.color.positive,
             }}
           />
         </Row>
@@ -440,9 +455,9 @@ export default function SettingsScreen() {
         style={[
           theme.text.caption,
           {
+            color: theme.color.inkSecondary,
             marginTop: 6,
             paddingHorizontal: theme.space.lg,
-            color: theme.color.inkSecondary,
           },
         ]}
       >
@@ -455,7 +470,7 @@ export default function SettingsScreen() {
         accessibilityRole="button"
         style={({ pressed }) => [
           group,
-          { minHeight: 44, alignItems: "center", justifyContent: "center" },
+          { alignItems: "center", justifyContent: "center", minHeight: 44 },
           pressed && { backgroundColor: theme.color.surface },
         ]}
       >
@@ -464,42 +479,42 @@ export default function SettingsScreen() {
         </Text>
       </Pressable>
 
-      <View style={{ marginTop: 20, alignItems: "center" }}>
+      <View style={{ alignItems: "center", marginTop: 20 }}>
         <View
           style={{
+            columnGap: theme.space.lg,
             flexDirection: "row",
             flexWrap: "wrap",
             justifyContent: "center",
-            columnGap: theme.space.lg,
           }}
         >
           {[
             {
-              label: t("home.settings.links.contact"),
               handlePress: () =>
                 void Linking.openURL(`mailto:${CONTACT_EMAIL}`),
+              label: t("home.settings.links.contact"),
             },
             {
-              label: t("home.settings.links.privacy"),
               handlePress: () => void Linking.openURL(PRIVACY_URL),
+              label: t("home.settings.links.privacy"),
             },
             {
-              label: t("home.settings.links.terms"),
               handlePress: () => void Linking.openURL(TERMS_URL),
+              label: t("home.settings.links.terms"),
             },
             {
+              handlePress: () => void restore(),
               label:
                 busy === "restore"
                   ? t("home.settings.links.restoring")
                   : t("home.settings.links.restore"),
-              handlePress: () => void restore(),
             },
           ].map((link) => (
             <Tap
               key={link.label}
               onPress={link.handlePress}
               accessibilityRole="link"
-              style={{ minHeight: 44, justifyContent: "center" }}
+              style={{ justifyContent: "center", minHeight: 44 }}
             >
               <Text
                 style={[
@@ -555,6 +570,7 @@ function Row({
   children?: ReactNode;
 }) {
   const theme = useTheme();
+
   const content = (
     <>
       {icon === undefined || tint === undefined ? (
@@ -562,13 +578,13 @@ function Row({
       ) : (
         <View
           style={{
-            width: 30,
-            height: 30,
-            borderRadius: 7,
-            borderCurve: "continuous",
-            backgroundColor: tint,
             alignItems: "center",
+            backgroundColor: tint,
+            borderCurve: "continuous",
+            borderRadius: 7,
+            height: 30,
             justifyContent: "center",
+            width: 30,
           }}
         >
           <Icon
@@ -582,16 +598,16 @@ function Row({
       )}
       <View
         style={{
-          flex: 1,
-          alignSelf: "stretch",
-          minHeight: detail === undefined ? 52 : 60,
-          paddingVertical: detail === undefined ? 0 : 8,
-          paddingRight: theme.space.lg,
-          flexDirection: "row",
           alignItems: "center",
-          gap: theme.space.sm,
-          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+          alignSelf: "stretch",
           borderBottomColor: theme.color.line,
+          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+          flex: 1,
+          flexDirection: "row",
+          gap: theme.space.sm,
+          minHeight: detail === undefined ? 52 : 60,
+          paddingRight: theme.space.lg,
+          paddingVertical: detail === undefined ? 0 : 8,
         }}
       >
         <View style={{ flex: 1 }}>
@@ -615,9 +631,10 @@ function Row({
       </View>
     </>
   );
+
   const style = {
-    flexDirection: "row",
     alignItems: "center",
+    flexDirection: "row",
     gap: theme.space.md,
     paddingLeft: theme.space.lg,
   } as const;
@@ -629,6 +646,7 @@ function Row({
       </View>
     );
   }
+
   return (
     <Pressable
       onPress={onPress}
@@ -638,7 +656,7 @@ function Row({
         .filter((part) => part !== undefined)
         .join(", ")}
       accessibilityHint={hint}
-      accessibilityState={{ disabled, busy }}
+      accessibilityState={{ busy, disabled }}
       style={({ pressed }) => [
         style,
         pressed && { backgroundColor: theme.color.surface },

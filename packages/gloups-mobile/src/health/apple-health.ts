@@ -64,17 +64,19 @@ async function sumByDay(
     midnight,
     { day: 1 },
     {
-      filter: { date: { startDate: midnight, endDate: new Date() } },
+      filter: { date: { endDate: new Date(), startDate: midnight } },
       unit,
     }
   );
 
   const totals = new Map<string, number>();
+
   for (const day of days) {
     if (day.startDate !== undefined && day.sumQuantity !== undefined) {
       totals.set(todayKey(new Date(day.startDate)), day.sumQuantity.quantity);
     }
   }
+
   return totals;
 }
 
@@ -85,16 +87,25 @@ async function forgetMeal(mealId: string): Promise<void> {
   for (const identifier of WRITE) {
     await deleteObjects(identifier, {
       metadata: {
-        withMetadataKey: MEAL_KEY,
         operatorType: ComparisonPredicateOperator.equalTo,
         value: mealId,
+        withMetadataKey: MEAL_KEY,
       },
     });
   }
 }
 
 export const appleHealthBridge: HealthBridge = {
-  name: "apple-health",
+  forgetAllMeals: async () => {
+    // A key with no value matches every sample that carries it, whatever the meal.
+    for (const identifier of WRITE) {
+      await deleteObjects(identifier, {
+        metadata: { withMetadataKey: MEAL_KEY },
+      });
+    }
+  },
+
+  forgetMeal,
 
   isAvailable: async () => {
     try {
@@ -104,18 +115,7 @@ export const appleHealthBridge: HealthBridge = {
     }
   },
 
-  requestPermissions: async () => {
-    try {
-      // iOS never reveals whether read access was granted, so a true here only
-      // means the sheet was answered, not that data will come back.
-      return await requestAuthorization({
-        toRead: [...READ],
-        toShare: [...WRITE, "HKQuantityTypeIdentifierBodyMass"],
-      });
-    } catch {
-      return false;
-    }
-  },
+  name: "apple-health",
 
   readActivity: async (sinceIso: string): Promise<DailyActivity[]> => {
     const [energy, steps] = await Promise.all([
@@ -132,31 +132,6 @@ export const appleHealthBridge: HealthBridge = {
         steps: Math.round(steps.get(date) ?? 0),
       }))
       .filter((day) => day.activeKcal > 0 || day.steps > 0);
-  },
-
-  readWeights: async (sinceIso: string): Promise<WeightReading[]> => {
-    const samples = (await queryQuantitySamples(
-      "HKQuantityTypeIdentifierBodyMass",
-      {
-        filter: {
-          date: { startDate: new Date(sinceIso), endDate: new Date() },
-        },
-        limit: -1,
-        unit: "kg",
-      }
-    )) as readonly { quantity: number; startDate: Date | string }[];
-
-    // One reading per day, the last one, so a curious morning does not count twice.
-    const byDay = new Map<string, WeightReading>();
-    for (const sample of samples) {
-      byDay.set(isoDay(sample.startDate), {
-        measuredAt: new Date(sample.startDate).toISOString(),
-        kg: Math.round(sample.quantity * 10) / 10,
-      });
-    }
-    return [...byDay.values()].sort((a, b) =>
-      a.measuredAt.localeCompare(b.measuredAt)
-    );
   },
 
   readBody: async (): Promise<HealthBody> => {
@@ -185,6 +160,44 @@ export const appleHealthBridge: HealthBridge = {
       weightKg:
         weight === undefined ? null : Math.round(weight.quantity * 10) / 10,
     };
+  },
+
+  readWeights: async (sinceIso: string): Promise<WeightReading[]> => {
+    const samples = (await queryQuantitySamples(
+      "HKQuantityTypeIdentifierBodyMass",
+      {
+        filter: {
+          date: { startDate: new Date(sinceIso), endDate: new Date() },
+        },
+        limit: -1,
+        unit: "kg",
+      }
+    )) as readonly { quantity: number; startDate: Date | string }[];
+
+    // One reading per day, the last one, so a curious morning does not count twice.
+    const byDay = new Map<string, WeightReading>();
+    for (const sample of samples) {
+      byDay.set(isoDay(sample.startDate), {
+        measuredAt: new Date(sample.startDate).toISOString(),
+        kg: Math.round(sample.quantity * 10) / 10,
+      });
+    }
+    return [...byDay.values()].sort((a, b) =>
+      a.measuredAt.localeCompare(b.measuredAt)
+    );
+  },
+
+  requestPermissions: async () => {
+    try {
+      // iOS never reveals whether read access was granted, so a true here only
+      // means the sheet was answered, not that data will come back.
+      return await requestAuthorization({
+        toRead: [...READ],
+        toShare: [...WRITE, "HKQuantityTypeIdentifierBodyMass"],
+      });
+    } catch {
+      return false;
+    }
   },
 
   watchActivity: (onChange: () => void) => {
@@ -220,6 +233,7 @@ export const appleHealthBridge: HealthBridge = {
       }
     }
   },
+
   writeWeight: async (reading: WeightReading) => {
     const at = new Date(reading.measuredAt);
     await saveQuantitySample(
@@ -229,16 +243,5 @@ export const appleHealthBridge: HealthBridge = {
       at,
       at
     );
-  },
-
-  forgetMeal,
-
-  forgetAllMeals: async () => {
-    // A key with no value matches every sample that carries it, whatever the meal.
-    for (const identifier of WRITE) {
-      await deleteObjects(identifier, {
-        metadata: { withMetadataKey: MEAL_KEY },
-      });
-    }
   },
 };

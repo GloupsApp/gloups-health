@@ -12,21 +12,21 @@ import {
 import Animated from "react-native-reanimated";
 import { useShallow } from "zustand/react/shallow";
 
-import { BottomBar } from "@/components/BottomBar";
-import { Button } from "@/components/Button";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Icon } from "@/components/Icon";
-import { ProductVerdict } from "@/components/ProductVerdict";
-import { Rise } from "@/components/Rise";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import { BottomBar } from "@/components/bottom-bar";
+import { Button } from "@/components/button";
+import { Eyebrow } from "@/components/eyebrow";
+import { Icon } from "@/components/icon";
+import { ProductVerdict } from "@/components/product-verdict";
+import { Rise } from "@/components/rise";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { formatDecimal } from "@/i18n/format";
 import { formatKcal } from "@/lib/format";
 import { announceLogged } from "@/lib/logged";
 import { productImage } from "@/lib/product";
 import { useProductStore, scaleToGrams } from "@/store/product";
 import { arrive, STAGGER_MS } from "@/theme/motion";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const STEP_G = 10;
 
@@ -35,23 +35,27 @@ export default function ProductScreen() {
   const { t } = useTranslation();
   // French writes 1,5 g where English writes 1.5 g.
   const { barcode } = useLocalSearchParams<{ barcode: string }>();
+
   const { status, product, grams, saveError, lookup, setGrams, log, reset } =
     useProductStore(
       useShallow((state) => ({
-        status: state.status,
-        product: state.product,
         grams: state.grams,
-        saveError: state.saveError,
-        lookup: state.lookup,
-        setGrams: state.setGrams,
         log: state.log,
+        lookup: state.lookup,
+        product: state.product,
         reset: state.reset,
+        saveError: state.saveError,
+        setGrams: state.setGrams,
+        status: state.status,
       }))
     );
+
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (barcode) void lookup(barcode);
+    if (barcode) {
+      void lookup(barcode);
+    }
   }, [barcode, lookup]);
 
   const close = () => {
@@ -66,21 +70,28 @@ export default function ProductScreen() {
 
     // A failed save keeps the product on screen with saveError, to try again.
     const { status: after, meal, queued } = useProductStore.getState();
-    if (after !== "logged") return;
+
+    if (after !== "logged") {
+      return;
+    }
 
     reset();
     router.dismissAll();
-    if (queued) announceLogged({ status: "queued" });
-    else if (meal !== null) announceLogged({ status: "logged", meal });
+
+    if (queued) {
+      announceLogged({ status: "queued" });
+    } else if (meal !== null) {
+      announceLogged({ status: "logged", meal });
+    }
   };
 
   if (status === "loading" || status === "idle") {
     return (
       <View
         style={{
-          flex: 1,
-          backgroundColor: theme.color.background,
           alignItems: "center",
+          backgroundColor: theme.color.background,
+          flex: 1,
           justifyContent: "center",
         }}
       >
@@ -91,13 +102,13 @@ export default function ProductScreen() {
 
   if (status === "unknown" || status === "error" || !product) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+      <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
         <SheetHeader onClose={close} />
         <View
           style={{
+            gap: theme.space.md,
             paddingHorizontal: theme.space.screen,
             paddingTop: theme.space.lg,
-            gap: theme.space.md,
           }}
         >
           <Text
@@ -135,6 +146,7 @@ export default function ProductScreen() {
   }
 
   const kcal = scaleToGrams(product.kcalPer100, grams);
+
   const macros: [string, number, string, string][] = [
     [
       t("logging.productScreen.protein"),
@@ -155,20 +167,21 @@ export default function ProductScreen() {
       theme.color.fatText,
     ],
   ];
+
   const image = productImage(product);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader
         onClose={close}
         right={
           <View
             style={{
-              flexDirection: "row",
               alignItems: "center",
-              gap: 6,
               backgroundColor: theme.color.positiveSoft,
               borderRadius: theme.radius.pill,
+              flexDirection: "row",
+              gap: 6,
               paddingHorizontal: 12,
               paddingVertical: 6,
             }}
@@ -190,30 +203,30 @@ export default function ProductScreen() {
 
       <ScrollView
         contentContainerStyle={{
+          gap: 22,
+          paddingBottom: 24,
           paddingHorizontal: theme.space.screen,
           paddingTop: theme.space.md,
-          paddingBottom: 24,
-          gap: 22,
         }}
       >
         <Animated.View
           entering={arrive(0)}
           style={{
-            flexDirection: "row",
             alignItems: "center",
+            flexDirection: "row",
             gap: theme.space.lg,
           }}
         >
           {image === null ? (
             <View
               style={{
-                width: 88,
-                height: 88,
-                borderRadius: 20,
-                borderCurve: "continuous",
-                backgroundColor: theme.color.card,
                 alignItems: "center",
+                backgroundColor: theme.color.card,
+                borderCurve: "continuous",
+                borderRadius: 20,
+                height: 88,
                 justifyContent: "center",
+                width: 88,
               }}
             >
               <Icon
@@ -227,8 +240,8 @@ export default function ProductScreen() {
             <Tap
               onPress={() =>
                 router.push({
-                  pathname: "/photo/[id]",
                   params: { id: product.barcode, kind: "product" },
+                  pathname: "/photo/[id]",
                 })
               }
               accessibilityLabel={t("logging.productScreen.enlarge")}
@@ -239,10 +252,10 @@ export default function ProductScreen() {
                 source={{ uri: image }}
                 resizeMode="contain"
                 style={{
-                  width: 88,
-                  height: 88,
-                  borderRadius: 20,
                   backgroundColor: "#FFFFFF",
+                  borderRadius: 20,
+                  height: 88,
+                  width: 88,
                 }}
               />
             </Tap>
@@ -275,18 +288,18 @@ export default function ProductScreen() {
           <View
             style={{
               backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
               borderCurve: "continuous",
-              padding: theme.space.lg,
+              borderRadius: theme.radius.card,
               gap: theme.space.md,
+              padding: theme.space.lg,
             }}
           >
             <View
               style={{
-                flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "space-between",
+                flexDirection: "row",
                 gap: theme.space.md,
+                justifyContent: "space-between",
               }}
             >
               <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
@@ -295,22 +308,22 @@ export default function ProductScreen() {
               {/* The iOS stepper: one capsule, the figure between its two halves. */}
               <View
                 style={{
-                  flexDirection: "row",
                   alignItems: "center",
                   backgroundColor: theme.color.surface,
-                  borderRadius: 10,
                   borderCurve: "continuous",
+                  borderRadius: 10,
+                  flexDirection: "row",
                 }}
               >
                 <Tap
                   onPress={() => setGrams(grams - STEP_G)}
                   accessibilityLabel={t("logging.quantityEditor.less")}
-                  hitSlop={{ top: 4, bottom: 4 }}
+                  hitSlop={{ bottom: 4, top: 4 }}
                   style={{
-                    width: 46,
-                    height: 36,
                     alignItems: "center",
+                    height: 36,
                     justifyContent: "center",
+                    width: 46,
                   }}
                 >
                   <Icon
@@ -335,17 +348,17 @@ export default function ProductScreen() {
                     borderColor: theme.color.line,
                   }}
                 >
-                  {`${grams}\u00a0g`}
+                  {`${grams}\u00A0g`}
                 </Text>
                 <Tap
                   onPress={() => setGrams(grams + STEP_G)}
                   accessibilityLabel={t("logging.quantityEditor.more")}
-                  hitSlop={{ top: 4, bottom: 4 }}
+                  hitSlop={{ bottom: 4, top: 4 }}
                   style={{
-                    width: 46,
-                    height: 36,
                     alignItems: "center",
+                    height: 36,
                     justifyContent: "center",
+                    width: 46,
                   }}
                 >
                   <Icon
@@ -368,21 +381,22 @@ export default function ProductScreen() {
               >
                 {product.portions.map((portion) => {
                   const active = portion.grams === grams;
+
                   return (
                     <Tap
                       key={portion.grams}
                       onPress={() => setGrams(portion.grams)}
                       accessibilityState={{ selected: active }}
-                      hitSlop={{ top: 5, bottom: 5 }}
+                      hitSlop={{ bottom: 5, top: 5 }}
                       style={{
-                        minHeight: 34,
-                        paddingHorizontal: 14,
-                        borderRadius: theme.radius.pill,
                         alignItems: "center",
-                        justifyContent: "center",
                         backgroundColor: active
                           ? theme.color.ink
                           : theme.color.surface,
+                        borderRadius: theme.radius.pill,
+                        justifyContent: "center",
+                        minHeight: 34,
+                        paddingHorizontal: 14,
                       }}
                     >
                       <Text
@@ -409,8 +423,8 @@ export default function ProductScreen() {
               style={[
                 theme.text.caption,
                 {
-                  paddingHorizontal: theme.space.lg,
                   color: theme.color.inkSecondary,
+                  paddingHorizontal: theme.space.lg,
                 },
               ]}
             >
@@ -428,20 +442,20 @@ export default function ProductScreen() {
           <View
             style={{
               backgroundColor: theme.color.card,
-              borderRadius: theme.radius.card,
               borderCurve: "continuous",
+              borderRadius: theme.radius.card,
               paddingLeft: theme.space.lg,
             }}
           >
             <View
               style={{
-                flexDirection: "row",
                 alignItems: "baseline",
-                justifyContent: "space-between",
-                paddingVertical: theme.space.md,
-                paddingRight: theme.space.lg,
-                borderBottomWidth: StyleSheet.hairlineWidth,
                 borderBottomColor: theme.color.line,
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                flexDirection: "row",
+                justifyContent: "space-between",
+                paddingRight: theme.space.lg,
+                paddingVertical: theme.space.md,
               }}
             >
               <Text style={[theme.text.body, { color: theme.color.ink }]}>
@@ -449,9 +463,9 @@ export default function ProductScreen() {
               </Text>
               <View
                 style={{
-                  flexShrink: 1,
-                  flexDirection: "row",
                   alignItems: "baseline",
+                  flexDirection: "row",
+                  flexShrink: 1,
                   gap: 4,
                 }}
               >
@@ -461,7 +475,7 @@ export default function ProductScreen() {
                   minimumFontScale={0.6}
                   style={[
                     theme.text.figureLarge,
-                    { flexShrink: 1, color: theme.color.ink },
+                    { color: theme.color.ink, flexShrink: 1 },
                   ]}
                 >
                   {formatKcal(kcal)}
@@ -477,32 +491,32 @@ export default function ProductScreen() {
               <View
                 key={label}
                 style={{
-                  minHeight: 44,
-                  flexDirection: "row",
                   alignItems: "center",
-                  gap: 10,
-                  paddingRight: theme.space.lg,
+                  borderBottomColor: theme.color.line,
                   borderBottomWidth:
                     index === macros.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                  borderBottomColor: theme.color.line,
+                  flexDirection: "row",
+                  gap: 10,
+                  minHeight: 44,
+                  paddingRight: theme.space.lg,
                 }}
               >
                 <View
                   style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 4,
                     backgroundColor: colour,
+                    borderRadius: 4,
+                    height: 8,
+                    width: 8,
                   }}
                 />
                 <Text
-                  style={[theme.text.body, { flex: 1, color: theme.color.ink }]}
+                  style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}
                 >
                   {label}
                 </Text>
                 <Text
                   style={[theme.text.bodyStrong, { color: ink }]}
-                >{`${formatDecimal(value)}\u00a0g`}</Text>
+                >{`${formatDecimal(value)}\u00A0g`}</Text>
               </View>
             ))}
           </View>
@@ -510,12 +524,12 @@ export default function ProductScreen() {
       </ScrollView>
 
       {/* The total and the button stay in reach while the sheet scrolls. */}
-      <BottomBar style={{ flexDirection: "row", alignItems: "center" }}>
+      <BottomBar style={{ alignItems: "center", flexDirection: "row" }}>
         {saveError ? (
           <Text
             accessibilityRole="alert"
             numberOfLines={2}
-            style={[theme.text.caption, { flex: 1, color: theme.color.danger }]}
+            style={[theme.text.caption, { color: theme.color.danger, flex: 1 }]}
           >
             {t("logging.productScreen.saveError")}
           </Text>
@@ -525,7 +539,7 @@ export default function ProductScreen() {
               numberOfLines={1}
               style={[theme.text.meta, { color: theme.color.ink }]}
             >
-              {`${t("logging.productScreen.forGrams", { grams })} · ${formatKcal(kcal)}\u00a0cal`}
+              {`${t("logging.productScreen.forGrams", { grams })} · ${formatKcal(kcal)}\u00A0cal`}
             </Text>
             <Text
               numberOfLines={1}

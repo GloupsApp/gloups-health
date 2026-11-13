@@ -6,11 +6,12 @@ import { healthStoreOffered } from "./offered";
 jest.mock("expo-router", () => {
   const { Text: RouteText } =
     jest.requireActual<typeof import("react-native")>("react-native");
+
   return {
-    router: { back: jest.fn(), push: jest.fn() },
     Redirect: ({ href }: { href: string }) => (
       <RouteText>{`redirect ${href}`}</RouteText>
     ),
+    router: { back: jest.fn(), push: jest.fn() },
   };
 });
 

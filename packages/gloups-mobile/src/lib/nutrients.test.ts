@@ -6,9 +6,6 @@ import { productRows } from "./nutrients";
 
 const withAdditives = (...risks: [string, AdditiveRisk][]) =>
   ({
-    nutrients: [],
-    novaGroup: null,
-    organic: false,
     additiveFacts: risks.map(([code, risk]) => ({
       code,
       name: code,
@@ -16,6 +13,9 @@ const withAdditives = (...risks: [string, AdditiveRisk][]) =>
       adi: null,
       sourceUrl: null,
     })),
+    novaGroup: null,
+    nutrients: [],
+    organic: false,
   }) as unknown as Product;
 
 const additives = (product: Product) =>
@@ -26,16 +26,16 @@ describe("the additive row", () => {
     expect(
       additives(withAdditives(["e330", "none"], ["e322", "unknown"]))
     ).toMatchObject({
-      level: "SANS ALERTE",
       detail: "Aucun signalé par l'EFSA",
+      level: "SANS ALERTE",
       tone: "good",
     });
   });
 
   it("says it is unchecked when no verdict could be read", () => {
     expect(additives(withAdditives(["e471", "unread"]))).toMatchObject({
-      level: "NON VÉRIFIÉ",
       detail: "Non vérifié auprès de l'EFSA",
+      level: "NON VÉRIFIÉ",
       tone: "watch",
     });
   });
@@ -46,8 +46,8 @@ describe("the additive row", () => {
         withAdditives(["e330", "none"], ["e471", "unread"], ["e472", "unread"])
       )
     ).toMatchObject({
-      level: "NON VÉRIFIÉ",
       detail: "Aucun signalé par l'EFSA, 2 non vérifiés",
+      level: "NON VÉRIFIÉ",
     });
   });
 
@@ -55,8 +55,8 @@ describe("the additive row", () => {
     expect(
       additives(withAdditives(["e250", "high"], ["e471", "unread"]))
     ).toMatchObject({
-      level: "À SURVEILLER",
       detail: "E250 signalé par l'EFSA, 1 non vérifié",
+      level: "À SURVEILLER",
       tone: "bad",
     });
   });

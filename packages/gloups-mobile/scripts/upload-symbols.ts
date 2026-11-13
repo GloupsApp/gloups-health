@@ -36,12 +36,14 @@ async function run(
     maxBuffer: 64 * 1024 * 1024,
     ...options,
   });
+
   return stdout;
 }
 
 async function findBuild(id: string | undefined): Promise<Build> {
-  if (id !== undefined)
+  if (id !== undefined) {
     return JSON.parse(await run([...EAS, "build:view", id, "--json"])) as Build;
+  }
   const list = [
     "build:list",
     "--platform",
@@ -51,10 +53,14 @@ async function findBuild(id: string | undefined): Promise<Build> {
     "--limit",
     "1",
   ];
+
   const [latest] = JSON.parse(
     await run([...EAS, ...list, "--json", "--non-interactive"])
   ) as Build[];
-  if (latest === undefined) throw new Error("No finished iOS build");
+
+  if (latest === undefined) {
+    throw new Error("No finished iOS build");
+  }
   return latest;
 }
 
@@ -69,9 +75,13 @@ async function forwardOpens() {
       });
       socket.once("error", () => resolve(false));
     });
-    if (open) return;
+
+    if (open) {
+      return;
+    }
     await sleep(500);
   }
+
   throw new Error("The SSH forward did not open");
 }
 
@@ -79,7 +89,9 @@ async function forwardOpens() {
 const KEYCHAIN_ITEM = "gloups-glitchtip-token";
 
 async function keychainToken(): Promise<string | undefined> {
-  if (process.platform !== "darwin") return undefined;
+  if (process.platform !== "darwin") {
+    return undefined;
+  }
   try {
     const { stdout } = await exec("security", [
       "find-generic-password",
@@ -87,6 +99,7 @@ async function keychainToken(): Promise<string | undefined> {
       KEYCHAIN_ITEM,
       "-w",
     ]);
+
     return stdout.trim() || undefined;
   } catch {
     return undefined;
@@ -94,6 +107,7 @@ async function keychainToken(): Promise<string | undefined> {
 }
 
 process.env["SENTRY_AUTH_TOKEN"] ||= await keychainToken();
+
 if (!process.env["SENTRY_AUTH_TOKEN"]) {
   throw new Error(
     `Set SENTRY_AUTH_TOKEN, or store the token in the Keychain item ${KEYCHAIN_ITEM}`
@@ -102,12 +116,16 @@ if (!process.env["SENTRY_AUTH_TOKEN"]) {
 
 const build = await findBuild(process.argv[2]);
 const url = build.artifacts?.buildArtifactsUrl;
-if (url === undefined) throw new Error(`Build ${build.id} has no artifacts`);
+
+if (url === undefined) {
+  throw new Error(`Build ${build.id} has no artifacts`);
+}
 console.log(
   `Uploading symbols for ${build.appVersion} (${build.appBuildVersion})`
 );
 
 const dir = await mkdtemp(join(tmpdir(), "gloups-symbols-"));
+
 const forward = spawn(
   "ssh",
   [
@@ -125,8 +143,10 @@ const forward = spawn(
 
 try {
   const response = await fetch(url);
-  if (!response.ok)
+
+  if (!response.ok) {
     throw new Error(`The artifacts answered ${response.status}`);
+  }
   await writeFile(
     join(dir, "artifacts.tar.gz"),
     Buffer.from(await response.arrayBuffer())
@@ -136,20 +156,27 @@ try {
   const app = join(dir, "packages/gloups-mobile");
   const built = join(app, "ios/build");
   const dsyms = join(built, "dsym");
+
   const archives = (await readdir(built)).filter((name) =>
     name.endsWith(".dSYM.zip")
   );
-  if (archives.length === 0) throw new Error("The build holds no dSYM");
-  for (const archive of archives)
+
+  if (archives.length === 0) {
+    throw new Error("The build holds no dSYM");
+  }
+  for (const archive of archives) {
     await run(["unzip", "-qo", join(built, archive), "-d", dsyms]);
+  }
 
   await forwardOpens();
+
   const env = {
     ...process.env,
     SENTRY_ORG: "gloups",
     SENTRY_PROJECT: "mobile",
     SENTRY_URL: `http://localhost:${FORWARD_PORT}/`,
   };
+
   const release = `gloups-mobile.${build.appVersion}`;
   const maps = join(app, "observability-artifacts/ios");
   console.log(
@@ -171,5 +198,5 @@ try {
   );
 } finally {
   forward.kill();
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { force: true, recursive: true });
 }

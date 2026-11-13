@@ -1,8 +1,5 @@
-import {
-  mealTypeForHour,
-  type BatchSlot,
-  type MealType,
-} from "@gloups/contracts";
+import { mealTypeForHour } from "@gloups/contracts";
+import type { BatchSlot, MealType } from "@gloups/contracts";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
@@ -11,14 +8,15 @@ import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useShallow } from "zustand/react/shallow";
 
-import { BottomBar } from "@/components/BottomBar";
-import { Button } from "@/components/Button";
-import { CookingLoader, CookingSkeleton } from "@/components/CookingLoader";
-import { DishArt } from "@/components/DishArt";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Icon, type IconName } from "@/components/Icon";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import { BottomBar } from "@/components/bottom-bar";
+import { Button } from "@/components/button";
+import { CookingLoader, CookingSkeleton } from "@/components/cooking-loader";
+import { DishArt } from "@/components/dish-art";
+import { Eyebrow } from "@/components/eyebrow";
+import { Icon } from "@/components/icon";
+import type { IconName } from "@/components/icon";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { dateFormat, useLocale } from "@/i18n/format";
 import { formatKcal, formatMealType } from "@/lib/format";
 import { COOKING_LEVELS, DIETS } from "@/lib/kitchen";
@@ -30,193 +28,209 @@ import { usePlannedStore } from "@/store/planned";
 import { useShoppingStore } from "@/store/shopping";
 import { useWeekStore } from "@/store/week";
 import { arrive } from "@/theme/motion";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 /** As many meals as a batch session: past that, the answer takes too long to write. */
 const MAX_SLOTS = 21;
+
 /** About how long one meal of the week takes to write, for the bar to keep pace. */
-const MEAL_MS = 8_000;
+const MEAL_MS = 8000;
+
 /** What a session can fill: a breakfast is never boxed. */
 const BOX_MOMENTS: MealType[] = ["lunch", "dinner", "snack"];
+
 /** The way the week was last cooked, kept on the phone so it opens the same next time. */
 const CHOICES_KEY = "gloups.weekChoices";
 
 /** Their words are under planning.week.modes, by key. */
 const MODES: { key: "daily" | "batch" | "mixed"; icon: IconName }[] = [
-  { key: "daily", icon: "forkKnife" },
-  { key: "batch", icon: "box" },
-  { key: "mixed", icon: "split" },
+  { icon: "forkKnife", key: "daily" },
+  { icon: "box", key: "batch" },
+  { icon: "split", key: "mixed" },
 ];
 
 /** closed: behind the clock today, before the cooking day, or a breakfast in a box. */
 type Cell = "on" | "off" | "planned" | "closed";
 
-const SlotCell = memo(function SlotCell({
-  slot,
-  cell,
-  boxed,
-  label,
-  onToggle,
-}: {
-  slot: string;
-  cell: Cell;
-  /** Filled by the session rather than cooked on the day. */
-  boxed: boolean;
-  label: string;
-  onToggle: (slot: string) => void;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const on = cell === "on";
-  return (
-    <Tap
-      disabled={cell === "planned" || cell === "closed"}
-      // A planned meal shows its word at full strength; a closed cell has its own fade.
-      dim={false}
-      onPress={() => onToggle(slot)}
-      accessibilityRole="checkbox"
-      accessibilityState={{
-        checked: on,
-        disabled: cell === "planned" || cell === "closed",
-      }}
-      accessibilityLabel={label}
-      style={{
-        flex: 1,
-        height: 44,
-        alignItems: "center",
-        justifyContent: "center",
-        opacity: cell === "closed" ? 0.3 : 1,
-      }}
-    >
-      {cell === "planned" ? (
-        <View
-          style={{
-            backgroundColor: theme.color.surface,
-            borderRadius: theme.radius.pill,
-            paddingHorizontal: 7,
-            paddingVertical: 1,
-          }}
-        >
-          <Text
-            maxFontSizeMultiplier={1.2}
-            style={[
-              theme.text.caption,
-              { fontSize: 12, lineHeight: 16, color: theme.color.inkSecondary },
-            ]}
-          >
-            {t("planning.week.planned")}
-          </Text>
-        </View>
-      ) : (
-        <View
-          style={{
-            width: 24,
-            height: 24,
-            borderRadius: 12,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: on ? theme.color.primaryFill : "transparent",
-            borderWidth: on ? 0 : 1.5,
-            borderColor: theme.color.line,
-          }}
-        >
-          {on && (
-            <Icon
-              name={boxed ? "box" : "check"}
-              size={boxed ? 12 : 13}
-              weight="bold"
-              color={theme.color.onPrimary}
-            />
-          )}
-        </View>
-      )}
-    </Tap>
-  );
-});
-
-/** One row of a grouped choice: its symbol, its words, the tick when it is chosen. */
-const ChoiceRow = memo(function ChoiceRow({
-  label,
-  detail,
-  icon,
-  on,
-  multiple = false,
-  first,
-  onPress,
-}: {
-  label: string;
-  detail?: string;
-  icon?: IconName;
-  on: boolean;
-  multiple?: boolean;
-  first: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Tap
-      onPress={onPress}
-      accessibilityRole={multiple ? "checkbox" : "radio"}
-      accessibilityState={{ selected: on, checked: on }}
-      accessibilityLabel={detail === undefined ? label : `${label}, ${detail}`}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: theme.space.md,
-        paddingLeft: theme.space.lg,
-      }}
-    >
-      {icon !== undefined && (
-        <View
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 8,
-            backgroundColor: theme.color.surface,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Icon name={icon} size={17} color={theme.color.accentText} />
-        </View>
-      )}
-      <View
+const SlotCell = memo(
+  ({
+    slot,
+    cell,
+    boxed,
+    label,
+    onToggle,
+  }: {
+    slot: string;
+    cell: Cell;
+    /** Filled by the session rather than cooked on the day. */
+    boxed: boolean;
+    label: string;
+    onToggle: (slot: string) => void;
+  }) => {
+    const theme = useTheme();
+    const { t } = useTranslation();
+    const on = cell === "on";
+    return (
+      <Tap
+        disabled={cell === "planned" || cell === "closed"}
+        // A planned meal shows its word at full strength; a closed cell has its own fade.
+        dim={false}
+        onPress={() => onToggle(slot)}
+        accessibilityRole="checkbox"
+        accessibilityState={{
+          checked: on,
+          disabled: cell === "planned" || cell === "closed",
+        }}
+        accessibilityLabel={label}
         style={{
           flex: 1,
+          height: 44,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: cell === "closed" ? 0.3 : 1,
+        }}
+      >
+        {cell === "planned" ? (
+          <View
+            style={{
+              backgroundColor: theme.color.surface,
+              borderRadius: theme.radius.pill,
+              paddingHorizontal: 7,
+              paddingVertical: 1,
+            }}
+          >
+            <Text
+              maxFontSizeMultiplier={1.2}
+              style={[
+                theme.text.caption,
+                {
+                  fontSize: 12,
+                  lineHeight: 16,
+                  color: theme.color.inkSecondary,
+                },
+              ]}
+            >
+              {t("planning.week.planned")}
+            </Text>
+          </View>
+        ) : (
+          <View
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 12,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: on ? theme.color.primaryFill : "transparent",
+              borderWidth: on ? 0 : 1.5,
+              borderColor: theme.color.line,
+            }}
+          >
+            {on && (
+              <Icon
+                name={boxed ? "box" : "check"}
+                size={boxed ? 12 : 13}
+                weight="bold"
+                color={theme.color.onPrimary}
+              />
+            )}
+          </View>
+        )}
+      </Tap>
+    );
+  }
+);
+
+/** One row of a grouped choice: its symbol, its words, the tick when it is chosen. */
+const ChoiceRow = memo(
+  ({
+    label,
+    detail,
+    icon,
+    on,
+    multiple = false,
+    first,
+    onPress,
+  }: {
+    label: string;
+    detail?: string;
+    icon?: IconName;
+    on: boolean;
+    multiple?: boolean;
+    first: boolean;
+    onPress: () => void;
+  }) => {
+    const theme = useTheme();
+    return (
+      <Tap
+        onPress={onPress}
+        accessibilityRole={multiple ? "checkbox" : "radio"}
+        accessibilityState={{ selected: on, checked: on }}
+        accessibilityLabel={
+          detail === undefined ? label : `${label}, ${detail}`
+        }
+        style={{
           flexDirection: "row",
           alignItems: "center",
           gap: theme.space.md,
-          minHeight: detail === undefined ? 44 : 60,
-          paddingVertical: theme.space.sm,
-          paddingRight: theme.space.lg,
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          borderTopColor: theme.color.line,
+          paddingLeft: theme.space.lg,
         }}
       >
-        <View style={{ flex: 1 }}>
-          <Text style={[theme.text.body, { color: theme.color.ink }]}>
-            {label}
-          </Text>
-          {detail !== undefined && (
-            <Text
-              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-            >
-              {detail}
+        {icon !== undefined && (
+          <View
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              backgroundColor: theme.color.surface,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name={icon} size={17} color={theme.color.accentText} />
+          </View>
+        )}
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: theme.space.md,
+            minHeight: detail === undefined ? 44 : 60,
+            paddingVertical: theme.space.sm,
+            paddingRight: theme.space.lg,
+            borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+            borderTopColor: theme.color.line,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={[theme.text.body, { color: theme.color.ink }]}>
+              {label}
             </Text>
+            {detail !== undefined && (
+              <Text
+                style={[
+                  theme.text.caption,
+                  { color: theme.color.inkSecondary },
+                ]}
+              >
+                {detail}
+              </Text>
+            )}
+          </View>
+          {on && (
+            <Icon
+              name="check"
+              size={17}
+              weight="bold"
+              color={theme.color.accentText}
+            />
           )}
         </View>
-        {on && (
-          <Icon
-            name="check"
-            size={17}
-            weight="bold"
-            color={theme.color.accentText}
-          />
-        )}
-      </View>
-    </Tap>
-  );
-});
+      </Tap>
+    );
+  }
+);
 
 /**
  * The week in one question: tick the meals to plan, then cook them day by day
@@ -233,13 +247,15 @@ export default function WeekScreen() {
   const kitchen = useMeStore((state) => state.kitchen);
   const loadMe = useMeStore((state) => state.load);
   const loadShopping = useShoppingStore((state) => state.load);
+
   const { status, meals, asked } = useWeekStore(
     useShallow((state) => ({
-      status: state.status,
-      meals: state.meals,
       asked: state.asked,
+      meals: state.meals,
+      status: state.status,
     }))
   );
+
   const compose = useBatchStore((state) => state.compose);
 
   const now = useNow();
@@ -252,15 +268,24 @@ export default function WeekScreen() {
   useEffect(() => {
     AsyncStorage.getItem(CHOICES_KEY)
       .then((raw) => {
-        if (raw === null) return;
+        if (raw === null) {
+          return;
+        }
         const saved = JSON.parse(raw) as {
           mode?: typeof mode;
           mixed?: MealType[];
           inBox?: boolean;
         };
-        if (saved.mode !== undefined) setMode(saved.mode);
-        if (saved.mixed !== undefined) setMixed(saved.mixed);
-        if (saved.inBox !== undefined) setInBox(saved.inBox);
+
+        if (saved.mode !== undefined) {
+          setMode(saved.mode);
+        }
+        if (saved.mixed !== undefined) {
+          setMixed(saved.mixed);
+        }
+        if (saved.inBox !== undefined) {
+          setInBox(saved.inBox);
+        }
       })
       .catch(() => {
         // Nothing kept: the defaults stand.
@@ -274,52 +299,65 @@ export default function WeekScreen() {
   }) =>
     void AsyncStorage.setItem(
       CHOICES_KEY,
-      JSON.stringify({ mode, mixed, inBox, ...change })
+      JSON.stringify({ inBox, mixed, mode, ...change })
     ).catch(() => {
       // Only a convenience: the next visit opens on the defaults.
     });
+
   const boxed = useMemo(
     () => (mode === "daily" ? [] : mode === "batch" ? BOX_MOMENTS : mixed),
     [mode, mixed]
   );
+
   // Sunday by default, the day most people have the two hours.
   const [cookDate, setCookDate] = useState(
     () => days[(7 - new Date().getDay()) % 7].date
   );
+
   const cells = useMemo(() => {
     // Today, the moments the clock has left behind cannot be planned any more.
     const moment = mealTypeForHour(now.getHours());
+
     const past: MealType[] =
       moment === "lunch"
         ? ["breakfast"]
         : moment === "breakfast"
           ? []
           : ["breakfast", "lunch"];
+
     const map = new Map<string, Cell>();
+
     for (const [index, day] of days.entries()) {
       for (const mealType of DAY_MOMENTS) {
         const key = `${day.date}:${mealType}`;
+
         const closed =
           (index === 0 && past.includes(mealType)) ||
           (boxed.includes(mealType) && day.date < cookDate) ||
           (mode === "batch" && mealType === "breakfast");
+
         if (
           planned.some(
             (meal) => meal.date === day.date && meal.mealType === mealType
           )
-        )
+        ) {
           map.set(key, "planned");
-        else map.set(key, closed ? "closed" : "off");
+        } else {
+          map.set(key, closed ? "closed" : "off");
+        }
       }
     }
+
     return map;
   }, [days, now, planned, mode, boxed, cookDate]);
 
   // Lunches and dinners by default, minus the meals usually gone without.
   const [picked, setPicked] = useState<Set<string>>(() => {
     const start = new Set<string>();
+
     for (const [key, cell] of cells) {
       const mealType = key.split(":")[1] as MealType;
+
       if (
         cell === "off" &&
         (mealType === "lunch" || mealType === "dinner") &&
@@ -328,6 +366,7 @@ export default function WeekScreen() {
         start.add(key);
       }
     }
+
     return start;
   });
 
@@ -337,15 +376,21 @@ export default function WeekScreen() {
   }, [loadMe]);
 
   useEffect(() => {
-    if (status === "done") void loadShopping();
+    if (status === "done") {
+      void loadShopping();
+    }
   }, [status, loadShopping]);
 
   const toggle = useCallback(
     (key: string) =>
       setPicked((current) => {
         const next = new Set(current);
-        if (next.has(key)) next.delete(key);
-        else next.add(key);
+
+        if (next.has(key)) {
+          next.delete(key);
+        } else {
+          next.add(key);
+        }
         return next;
       }),
     []
@@ -357,6 +402,7 @@ export default function WeekScreen() {
         .filter((key) => cells.get(key) === "off")
         .map((key) => {
           const [date, mealType] = key.split(":");
+
           return { date, mealType: mealType as MealType };
         }),
     [picked, cells]
@@ -373,12 +419,14 @@ export default function WeekScreen() {
               meals.find(
                 (one) => one.date === day.date && one.mealType === mealType
               ) ?? null;
+
             const waiting =
               status === "writing" &&
               asked.some(
                 (slot) => slot.date === day.date && slot.mealType === mealType
               );
-            return meal !== null || waiting ? [{ mealType, meal }] : [];
+
+            return meal !== null || waiting ? [{ meal, mealType }] : [];
           }),
         }))
         .filter((day) => day.entries.length > 0),
@@ -390,9 +438,11 @@ export default function WeekScreen() {
     status === "error" ||
     status === "quota" ||
     status === "full";
+
   const boxSlots = slots.filter((slot) => boxed.includes(slot.mealType));
   const daySlots = slots.filter((slot) => !boxed.includes(slot.mealType));
   const noKitchen = kitchen.equipment.length === 0;
+
   const blocked =
     boxSlots.length > MAX_SLOTS ||
     daySlots.length > MAX_SLOTS ||
@@ -405,6 +455,7 @@ export default function WeekScreen() {
   const toBuy = useShoppingStore(
     (state) => state.items.filter((item) => !item.checked).length
   );
+
   const short = useMemo(
     () =>
       days.map((day) => ({
@@ -416,27 +467,30 @@ export default function WeekScreen() {
       })),
     [days, locale]
   );
+
   const card = {
     backgroundColor: theme.color.card,
-    borderRadius: theme.radius.card,
     borderCurve: "continuous",
+    borderRadius: theme.radius.card,
   } as const;
+
   const footer = [
     theme.text.caption,
     { color: theme.color.inkSecondary, paddingHorizontal: theme.space.lg },
   ];
+
   const header = { paddingHorizontal: theme.space.lg };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader onClose={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={{
-          paddingTop: theme.space.xs,
-          paddingHorizontal: theme.space.screen,
-          paddingBottom: 24,
           gap: theme.space.xl,
+          paddingBottom: 24,
+          paddingHorizontal: theme.space.screen,
+          paddingTop: theme.space.xs,
         }}
       >
         <View style={{ gap: theme.space.xxs }}>
@@ -508,30 +562,31 @@ export default function WeekScreen() {
                 >
                   {days.map((day, index) => {
                     const on = day.date === cookDate;
+
                     return (
                       <Tap
                         key={day.date}
                         onPress={() => setCookDate(day.date)}
                         accessibilityRole="radio"
-                        accessibilityState={{ selected: on, checked: on }}
+                        accessibilityState={{ checked: on, selected: on }}
                         accessibilityLabel={day.label}
                         style={{
+                          alignItems: "center",
                           flex: 1,
                           height: 48,
-                          alignItems: "center",
                           justifyContent: "center",
                         }}
                       >
                         <View
                           style={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: 18,
                             alignItems: "center",
-                            justifyContent: "center",
                             backgroundColor: on
                               ? theme.color.primaryFill
                               : theme.color.surface,
+                            borderRadius: 18,
+                            height: 36,
+                            justifyContent: "center",
+                            width: 36,
                           }}
                         >
                           <Text
@@ -556,19 +611,19 @@ export default function WeekScreen() {
                   style={[
                     card,
                     {
-                      flexDirection: "row",
                       alignItems: "center",
+                      flexDirection: "row",
                       gap: theme.space.md,
+                      marginTop: theme.space.sm,
                       minHeight: 50,
                       paddingHorizontal: theme.space.lg,
-                      marginTop: theme.space.sm,
                     },
                   ]}
                 >
                   <Text
                     style={[
                       theme.text.body,
-                      { flex: 1, color: theme.color.ink },
+                      { color: theme.color.ink, flex: 1 },
                     ]}
                   >
                     {t("planning.week.inBox")}
@@ -602,6 +657,7 @@ export default function WeekScreen() {
                         const next = mixed.includes(mealType)
                           ? mixed.filter((one) => one !== mealType)
                           : [...mixed, mealType];
+
                         setMixed(next);
                         remember({ mixed: next });
                       }}
@@ -645,9 +701,9 @@ export default function WeekScreen() {
                 <View style={{ flex: 1 }}>
                   <View
                     style={{
-                      height: 22,
-                      flexDirection: "row",
                       alignItems: "center",
+                      flexDirection: "row",
+                      height: 22,
                     }}
                   >
                     {DAY_MOMENTS.map((mealType) => (
@@ -657,10 +713,10 @@ export default function WeekScreen() {
                         style={[
                           theme.text.caption,
                           {
+                            color: theme.color.inkSecondary,
                             flex: 1,
                             fontSize: 12,
                             textAlign: "center",
-                            color: theme.color.inkSecondary,
                           },
                         ]}
                       >
@@ -673,6 +729,7 @@ export default function WeekScreen() {
                       {DAY_MOMENTS.map((mealType) => {
                         const key = `${day.date}:${mealType}`;
                         const cell = cells.get(key) ?? "off";
+
                         return (
                           <SlotCell
                             key={key}
@@ -698,8 +755,8 @@ export default function WeekScreen() {
               style={[
                 card,
                 {
-                  flexDirection: "row",
                   alignItems: "center",
+                  flexDirection: "row",
                   gap: theme.space.md,
                   minHeight: 58,
                   paddingHorizontal: theme.space.lg,
@@ -774,8 +831,8 @@ export default function WeekScreen() {
                   style={[
                     card,
                     {
-                      flexDirection: "row",
                       alignItems: "center",
+                      flexDirection: "row",
                       gap: theme.space.md,
                       paddingLeft: theme.space.lg,
                       paddingVertical: theme.space.md,
@@ -784,12 +841,12 @@ export default function WeekScreen() {
                 >
                   <View
                     style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 16,
-                      backgroundColor: theme.color.positive,
                       alignItems: "center",
+                      backgroundColor: theme.color.positive,
+                      borderRadius: 16,
+                      height: 32,
                       justifyContent: "center",
+                      width: 32,
                     }}
                   >
                     <Icon
@@ -818,9 +875,9 @@ export default function WeekScreen() {
                     onPress={() => router.push("/courses")}
                     accessibilityLabel={t("planning.week.seeListA11y")}
                     style={{
+                      justifyContent: "center",
                       minHeight: 44,
                       paddingHorizontal: theme.space.lg,
-                      justifyContent: "center",
                     }}
                   >
                     <Text
@@ -845,9 +902,9 @@ export default function WeekScreen() {
                       {index > 0 && (
                         <View
                           style={{
+                            backgroundColor: theme.color.line,
                             height: StyleSheet.hairlineWidth,
                             marginLeft: 72,
-                            backgroundColor: theme.color.line,
                           }}
                         />
                       )}
@@ -862,8 +919,8 @@ export default function WeekScreen() {
                           accessible
                           accessibilityLabel={`${formatMealType(mealType)}, ${meal.title}, ${formatKcal(meal.totalKcal)} calories`}
                           style={{
-                            flexDirection: "row",
                             alignItems: "center",
+                            flexDirection: "row",
                             gap: theme.space.md,
                             paddingHorizontal: theme.space.lg,
                             paddingVertical: 10,
@@ -893,7 +950,7 @@ export default function WeekScreen() {
                             >
                               {[
                                 formatMealType(mealType),
-                                `${formatKcal(meal.totalKcal)}\u00a0cal`,
+                                `${formatKcal(meal.totalKcal)}\u00A0cal`,
                                 meal.description,
                               ]
                                 .filter((part) => part !== null)
@@ -916,15 +973,18 @@ export default function WeekScreen() {
           <Button
             disabled={blocked}
             onPress={() => {
-              if (daySlots.length > 0)
+              if (daySlots.length > 0) {
                 void useWeekStore.getState().prepare(daySlots);
-              if (mode === "daily") return;
+              }
+              if (mode === "daily") {
+                return;
+              }
               // The fresh meals keep writing themselves into the week meanwhile.
               void compose({
                 cookDate,
-                slots: boxSlots,
-                people: kitchen.household,
                 inBox,
+                people: kitchen.household,
+                slots: boxSlots,
               });
               router.replace("/batch");
             }}
@@ -948,9 +1008,9 @@ export default function WeekScreen() {
               style={[
                 theme.text.caption,
                 {
-                  textAlign: "center",
                   color: theme.color.inkSecondary,
                   paddingBottom: theme.space.xxs,
+                  textAlign: "center",
                 },
               ]}
             >

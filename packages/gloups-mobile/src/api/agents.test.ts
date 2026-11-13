@@ -11,24 +11,26 @@ function answer(status: number, body?: unknown): jest.Mock {
     async () =>
       new Response(body === undefined ? null : JSON.stringify(body), { status })
   );
+
   globalThis.fetch = fetch as unknown as typeof globalThis.fetch;
+
   return fetch;
 }
 
 const agent = {
   clientId: "client-1",
-  name: "Synthetic Assistant",
-  uri: "https://assistant.example/about",
-  icon: null,
-  scopes: ["meals:read"],
   connectedAt: "2026-11-09T12:00:00.000Z",
+  icon: null,
+  name: "Synthetic Assistant",
+  scopes: ["meals:read"],
+  uri: "https://assistant.example/about",
 };
 
 beforeEach(async () => {
   await writeSession({
+    email: "ada@example.test",
     token: "token.signature",
     userId: "user-1",
-    email: "ada@example.test",
   });
 });
 

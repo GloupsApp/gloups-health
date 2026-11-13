@@ -5,11 +5,11 @@ import { Alert, Linking, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { forgetEverything } from "@/api/forget";
-import { Button } from "@/components/Button";
+import { Button } from "@/components/button";
 import { PRIVACY_URL } from "@/lib/links";
 import { CONSENT_VERSION, recordHealthConsent } from "@/privacy/consent";
 import { useMeStore } from "@/store/me";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const POINTS = ["storage", "ai", "neverSold", "withdraw"] as const;
 
@@ -23,6 +23,7 @@ export default function ConsentScreen() {
 
   const accept = async () => {
     setSaving(true);
+
     try {
       await recordHealthConsent();
       useMeStore.setState({ healthConsentVersion: CONSENT_VERSION });
@@ -39,16 +40,16 @@ export default function ConsentScreen() {
   const refuse = () => {
     if (!hasProfile) {
       router.replace("/welcome");
+
       return;
     }
+
     Alert.alert(
       t("account.consent.refuse.title"),
       t("account.consent.refuse.body"),
       [
-        { text: t("common.cancel"), style: "cancel" },
+        { style: "cancel", text: t("common.cancel") },
         {
-          text: t("account.consent.refuse.erase"),
-          style: "destructive",
           onPress: () =>
             void forgetEverything().catch(() =>
               Alert.alert(
@@ -56,20 +57,22 @@ export default function ConsentScreen() {
                 t("account.consent.eraseFailed.body")
               )
             ),
+          style: "destructive",
+          text: t("account.consent.refuse.erase"),
         },
       ]
     );
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
           gap: theme.space.md,
-          paddingTop: insets.top + 28,
           paddingBottom: theme.space.lg,
           paddingHorizontal: theme.space.screen,
+          paddingTop: insets.top + 28,
         }}
       >
         <Text
@@ -96,8 +99,8 @@ export default function ConsentScreen() {
       <View
         style={{
           gap: theme.space.xs,
-          paddingHorizontal: 20,
           paddingBottom: insets.bottom + theme.space.md,
+          paddingHorizontal: 20,
         }}
       >
         <Button

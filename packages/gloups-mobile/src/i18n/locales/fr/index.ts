@@ -8,10 +8,10 @@ import { logging } from "./logging";
 import { planning } from "./planning";
 
 export const fr: Messages<typeof en> = {
+  account,
   common,
+  details,
   home,
   logging,
   planning,
-  account,
-  details,
 };

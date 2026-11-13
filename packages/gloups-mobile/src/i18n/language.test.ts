@@ -3,8 +3,8 @@ import { formattingLocale, resolveLanguage, systemLanguage } from "./language";
 /** A phone reading these languages, in this order. */
 function phone(...tags: string[]) {
   return tags.map((tag) => ({
-    languageTag: tag,
     languageCode: tag.split("-")[0] ?? null,
+    languageTag: tag,
   }));
 }
 

@@ -1,9 +1,5 @@
-import {
-  plannedMealSchema,
-  type BatchSlot,
-  type PlannedMeal,
-  safeParse,
-} from "@gloups/contracts";
+import { plannedMealSchema, safeParse } from "@gloups/contracts";
+import type { BatchSlot, PlannedMeal } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { authHeaders, streamPath } from "@/api/client";
@@ -25,10 +21,8 @@ interface WeekState {
 }
 
 export const useWeekStore = create<WeekState>((set) => ({
-  status: "idle",
-  meals: [],
   asked: [],
-
+  meals: [],
   prepare: async (slots) => {
     set({ status: "writing", meals: [], asked: slots });
 
@@ -81,6 +75,6 @@ export const useWeekStore = create<WeekState>((set) => ({
       }));
     }
   },
-
   reset: () => set({ status: "idle", meals: [], asked: [] }),
+  status: "idle",
 }));

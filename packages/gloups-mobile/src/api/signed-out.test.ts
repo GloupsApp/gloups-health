@@ -27,7 +27,7 @@ describe("a phone without a session", () => {
   afterEach(() => stop());
 
   it("says nothing after a sign-out the person chose, so a late request leaves the sign-in screen alone", async () => {
-    await writeSession({ token: "kept", userId: "u1", email: "" });
+    await writeSession({ email: "", token: "kept", userId: "u1" });
     answer(200, "{}");
     await signOutOfServer();
 
@@ -37,7 +37,7 @@ describe("a phone without a session", () => {
   });
 
   it("sends nothing and says it is signed out, once however many screens ask", async () => {
-    await writeSession({ token: "gone", userId: "u1", email: "" });
+    await writeSession({ email: "", token: "gone", userId: "u1" });
     answer(401);
     await expect(apiFetch("/me")).rejects.toThrow("signed_out");
 
@@ -52,7 +52,7 @@ describe("a phone without a session", () => {
   });
 
   it("forgets a session the server refuses", async () => {
-    await writeSession({ token: "ended", userId: "u1", email: "" });
+    await writeSession({ email: "", token: "ended", userId: "u1" });
     answer(401);
 
     await expect(apiFetch("/me")).rejects.toThrow("signed_out");
@@ -62,9 +62,10 @@ describe("a phone without a session", () => {
   });
 
   it("keeps a newer session that replaced the refused one meanwhile", async () => {
-    await writeSession({ token: "old", userId: "u1", email: "" });
+    await writeSession({ email: "", token: "old", userId: "u1" });
     globalThis.fetch = jest.fn(async () => {
-      await writeSession({ token: "new", userId: "u2", email: "" });
+      await writeSession({ email: "", token: "new", userId: "u2" });
+
       return new Response("", { status: 401 });
     }) as unknown as typeof fetch;
 
@@ -74,27 +75,28 @@ describe("a phone without a session", () => {
   });
 
   it("labels a body as JSON when the caller did not, and keeps a label it chose", async () => {
-    await writeSession({ token: "signed.token", userId: "u1", email: "" });
+    await writeSession({ email: "", token: "signed.token", userId: "u1" });
     answer(200, "{}");
 
     await apiFetch("/me/health-consent", {
-      method: "PUT",
       body: '{"version":1}',
+      method: "PUT",
     });
     await apiFetch("/upload", {
-      method: "POST",
       body: "x",
       headers: { "Content-Type": "text/csv" },
+      method: "POST",
     });
     await apiFetch("/me");
 
     const sent = (globalThis.fetch as jest.Mock).mock.calls.map(
       ([, init]) => (init as RequestInit).headers
     );
+
     expect(sent[0]).toMatchObject({ "content-type": "application/json" });
     expect(sent[1]).toEqual({
-      "accept-language": "fr",
       "Content-Type": "text/csv",
+      "accept-language": "fr",
       authorization: "Bearer signed.token",
     });
     expect(sent[2]).toEqual({
@@ -104,7 +106,7 @@ describe("a phone without a session", () => {
   });
 
   it("sends the session as a bearer", async () => {
-    await writeSession({ token: "signed.token", userId: "u1", email: "" });
+    await writeSession({ email: "", token: "signed.token", userId: "u1" });
     answer(200, '{"ok":true}');
 
     await expect(apiFetch("/me")).resolves.toEqual({ ok: true });
@@ -113,6 +115,7 @@ describe("a phone without a session", () => {
       string,
       RequestInit,
     ];
+
     expect(init.headers).toMatchObject({
       authorization: "Bearer signed.token",
     });

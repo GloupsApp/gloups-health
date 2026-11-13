@@ -2,16 +2,17 @@ import {
   favoriteSchema,
   formatPortion,
   mealTypeForHour,
-  type Favorite,
   list,
   parse,
 } from "@gloups/contracts";
+import type { Favorite } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
 import { currentLanguage, t } from "@/i18n";
 
-import { sendOrQueue, type LogResult } from "./analysis";
+import { sendOrQueue } from "./analysis";
+import type { LogResult } from "./analysis";
 
 /**
  * What this person logs again and again, pinned or simply repeated. Two lists
@@ -44,15 +45,14 @@ interface HabitsStore {
   log: (id: string) => Promise<LogResult>;
 }
 
-const key = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "");
+const key = (title: string) =>
+  title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "");
 
 export const useHabitsStore = create<HabitsStore>((set, get) => {
   let pinned: Favorite[] = [];
 
   return {
     habits: [],
-    logging: null,
-
     load: async () => {
       try {
         const [favorites, frequent] = await Promise.all([
@@ -100,7 +100,6 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
         // A missing list is not worth a message: the rest of the screen works.
       }
     },
-
     log: async (id) => {
       const habit = get().habits.find((candidate) => candidate.id === id);
       const favorite = pinned.find((candidate) => candidate.id === id);
@@ -132,5 +131,6 @@ export const useHabitsStore = create<HabitsStore>((set, get) => {
         set({ logging: null });
       }
     },
+    logging: null,
   };
 });

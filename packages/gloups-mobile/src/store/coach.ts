@@ -2,14 +2,16 @@ import {
   coachPlateSchema,
   leverSchema,
   mealSchema,
-  type CoachPlate,
-  type DaySummary,
-  type Lever,
-  type MealType,
   safeParse,
   nullable,
   orElse,
   parse,
+} from "@gloups/contracts";
+import type {
+  CoachPlate,
+  DaySummary,
+  Lever,
+  MealType,
 } from "@gloups/contracts";
 import { create } from "zustand";
 
@@ -98,114 +100,6 @@ interface AskResponse {
 }
 
 export const useCoachStore = create<CoachStore>((set, get) => ({
-  status: "idle",
-  messages: [],
-  writing: "",
-  step: null,
-  remaining: null,
-  lever: null,
-  failed: null,
-
-  notePlate: async (messageId) => {
-    let meal: CoachMeal;
-    try {
-      ({ meal } = await apiFetch<{ meal: CoachMeal }>(
-        `/coach/messages/${messageId}/plate`,
-        { method: "POST" }
-      ));
-    } catch (error) {
-      return error instanceof Error && error.message === "api_error_403"
-        ? "quota"
-        : "error";
-    }
-    void mirrorCoachMeals([meal]);
-    set((state) => ({
-      messages: state.messages.map((message) =>
-        message.id === messageId &&
-        message.plate !== undefined &&
-        message.plate !== null
-          ? {
-              ...message,
-              meals: [
-                ...message.meals.filter((one) => one.id !== meal.id),
-                meal,
-              ],
-              plate: { ...message.plate, mealId: meal.id },
-            }
-          : message
-      ),
-    }));
-    return "noted";
-  },
-
-  undo: async (mealId) => {
-    try {
-      await apiFetch(`/meals/${mealId}`, { method: "DELETE" });
-    } catch {
-      return false;
-    }
-    useDayStore.getState().invalidate();
-    void forgetMealInHealth(getHealthBridge(), mealId);
-    set((state) => ({
-      messages: state.messages.map((message) =>
-        message.meals.some((meal) => meal.id === mealId)
-          ? {
-              ...message,
-              meals: message.meals.map((meal) =>
-                meal.id === mealId ? { ...meal, undone: true } : meal
-              ),
-            }
-          : message
-      ),
-    }));
-    return true;
-  },
-
-  clear: async () => {
-    // Emptied here first: a thread that lingers while the request travels
-    // reads as a button that did nothing.
-    set({ messages: [], writing: "" });
-    try {
-      await apiFetch("/coach/messages", { method: "DELETE" });
-    } catch {
-      // The screen is clean either way; the next load would bring it back.
-    }
-  },
-
-  load: async () => {
-    // A thread already on screen refreshes behind it: 'loading' would take its chips away and back.
-    if (get().status !== "ready") set({ status: "loading" });
-    try {
-      const payload = await apiFetch<HistoryResponse>("/coach/messages");
-      set({
-        status: "ready",
-        messages: payload.messages.map((message) => ({
-          id: message.id,
-          plate: parse(
-            orElse(nullable(coachPlateSchema), null),
-            message.plate ?? null
-          ),
-          role: message.role === "user" ? "user" : "assistant",
-          content: message.content,
-          createdAt: message.createdAt,
-          meals: message.meals ?? [],
-        })),
-        remaining: payload.quota.remaining,
-        lever: parse(
-          orElse(nullable(leverSchema), null),
-          payload.lever ?? null
-        ),
-      });
-    } catch (error) {
-      set({
-        status:
-          error instanceof Error && error.message === "network_error"
-            ? "offline"
-            : "error",
-      });
-    }
-  },
-
   ask: async (text) => {
     // Show what was typed straight away: waiting on the round trip to echo the
     // question makes the conversation feel broken.
@@ -310,6 +204,109 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
     // looked on the way.
     if (get().status === "sending") unanswered("error");
   },
+  clear: async () => {
+    // Emptied here first: a thread that lingers while the request travels
+    // reads as a button that did nothing.
+    set({ messages: [], writing: "" });
+    try {
+      await apiFetch("/coach/messages", { method: "DELETE" });
+    } catch {
+      // The screen is clean either way; the next load would bring it back.
+    }
+  },
+  failed: null,
+  lever: null,
+  load: async () => {
+    // A thread already on screen refreshes behind it: 'loading' would take its chips away and back.
+    if (get().status !== "ready") set({ status: "loading" });
+    try {
+      const payload = await apiFetch<HistoryResponse>("/coach/messages");
+      set({
+        status: "ready",
+        messages: payload.messages.map((message) => ({
+          id: message.id,
+          plate: parse(
+            orElse(nullable(coachPlateSchema), null),
+            message.plate ?? null
+          ),
+          role: message.role === "user" ? "user" : "assistant",
+          content: message.content,
+          createdAt: message.createdAt,
+          meals: message.meals ?? [],
+        })),
+        remaining: payload.quota.remaining,
+        lever: parse(
+          orElse(nullable(leverSchema), null),
+          payload.lever ?? null
+        ),
+      });
+    } catch (error) {
+      set({
+        status:
+          error instanceof Error && error.message === "network_error"
+            ? "offline"
+            : "error",
+      });
+    }
+  },
+  messages: [],
+  notePlate: async (messageId) => {
+    let meal: CoachMeal;
+    try {
+      ({ meal } = await apiFetch<{ meal: CoachMeal }>(
+        `/coach/messages/${messageId}/plate`,
+        { method: "POST" }
+      ));
+    } catch (error) {
+      return error instanceof Error && error.message === "api_error_403"
+        ? "quota"
+        : "error";
+    }
+    void mirrorCoachMeals([meal]);
+    set((state) => ({
+      messages: state.messages.map((message) =>
+        message.id === messageId &&
+        message.plate !== undefined &&
+        message.plate !== null
+          ? {
+              ...message,
+              meals: [
+                ...message.meals.filter((one) => one.id !== meal.id),
+                meal,
+              ],
+              plate: { ...message.plate, mealId: meal.id },
+            }
+          : message
+      ),
+    }));
+    return "noted";
+  },
+  remaining: null,
+  status: "idle",
+  step: null,
+  undo: async (mealId) => {
+    try {
+      await apiFetch(`/meals/${mealId}`, { method: "DELETE" });
+    } catch {
+      return false;
+    }
+    useDayStore.getState().invalidate();
+    void forgetMealInHealth(getHealthBridge(), mealId);
+    set((state) => ({
+      messages: state.messages.map((message) =>
+        message.meals.some((meal) => meal.id === mealId)
+          ? {
+              ...message,
+              meals: message.meals.map((meal) =>
+                meal.id === mealId ? { ...meal, undone: true } : meal
+              ),
+            }
+          : message
+      ),
+    }));
+    return true;
+  },
+  writing: "",
 }));
 
 /**
@@ -321,19 +318,24 @@ async function mirrorCoachMeals(meals: CoachMeal[]): Promise<void> {
     meals.length === 0 ||
     getHealthBridge() === null ||
     !(await readPreferences()).writeMeals
-  )
+  ) {
     return;
+  }
   for (const meal of meals) {
     if (meal.action === "removed") {
       void forgetMealInHealth(getHealthBridge(), meal.id);
       continue;
     }
+
     try {
       const parsed = safeParse(
         mealSchema,
         await apiFetch<unknown>(`/meals/${meal.id}`)
       );
-      if (parsed.success) mirrorMealToHealth(parsed.data);
+
+      if (parsed.success) {
+        mirrorMealToHealth(parsed.data);
+      }
     } catch {
       // Best effort, like every write to Health.
     }
@@ -363,19 +365,19 @@ export function suggestionsFor(
 
   if (summary !== null) {
     const left = summary.remainingKcal - summary.plannedKcal;
-    const off = [...skipped, ...summary.fasted];
+    const off = new Set([...skipped, ...summary.fasted]);
 
     if (summary.remainingKcal < 0) {
       chips.push({ label: t("planning.coach.suggestions.over") });
     } else if (left < 150) {
       chips.push({ label: t("planning.coach.suggestions.stillHungry") });
-    } else if (hour < 10.5 && !off.includes("breakfast")) {
+    } else if (hour < 10.5 && !off.has("breakfast")) {
       chips.push({
         label: t("planning.coach.suggestions.breakfast", {
           left: formatKcal(left),
         }),
       });
-    } else if (hour < 14.5 && !off.includes("lunch")) {
+    } else if (hour < 14.5 && !off.has("lunch")) {
       chips.push({
         label: t("planning.coach.suggestions.lunch", {
           left: formatKcal(left),
@@ -392,12 +394,16 @@ export function suggestionsFor(
     }
   }
 
-  chips.push({ label: t("planning.coach.suggestions.onTrack") });
-  chips.push({ label: t("planning.coach.suggestions.improve") });
-  chips.push({
-    label: t("planning.coach.suggestions.log"),
-    draft: t("planning.coach.suggestions.logDraft"),
-  });
-  chips.push({ label: t("planning.coach.suggestions.lastWeeks") });
+  chips.push(
+    { label: t("planning.coach.suggestions.onTrack") },
+    { label: t("planning.coach.suggestions.improve") }
+  );
+  chips.push(
+    {
+      draft: t("planning.coach.suggestions.logDraft"),
+      label: t("planning.coach.suggestions.log"),
+    },
+    { label: t("planning.coach.suggestions.lastWeeks") }
+  );
   return chips;
 }

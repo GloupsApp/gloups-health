@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { todayKey, useDayStore } from "./day";
 
 jest.mock("@/api/client", () => ({ apiFetch: jest.fn(), apiText: jest.fn() }));
+
 jest.mock("@/lib/widget", () => ({ shareDay: jest.fn() }));
 
 import { apiText } from "@/api/client";
@@ -10,22 +11,23 @@ import { apiText } from "@/api/client";
 const mockedText = apiText as jest.MockedFunction<typeof apiText>;
 
 const macro = { consumedG: 0, targetG: 100 };
+
 const summary = (remainingKcal: number) =>
   JSON.stringify({
-    budgetKcal: 1800,
-    baseBudgetKcal: 1800,
     activeKcal: 0,
-    steps: 0,
-    objectiveSource: "estimated",
-    consumedKcal: 1800 - remainingKcal,
-    remainingKcal,
-    protein: macro,
+    alcoholG: 0,
+    baseBudgetKcal: 1800,
+    budgetKcal: 1800,
     carb: macro,
+    consumedKcal: 1800 - remainingKcal,
     fat: macro,
     fiber: macro,
-    alcoholG: 0,
-    pendingCount: 0,
     meals: [],
+    objectiveSource: "estimated",
+    pendingCount: 0,
+    protein: macro,
+    remainingKcal,
+    steps: 0,
   });
 
 describe("todayKey", () => {
@@ -55,8 +57,8 @@ describe("useDayStore.load", () => {
 
     expect(mockedText).toHaveBeenCalledTimes(1);
     expect(useDayStore.getState()).toMatchObject({
-      status: "ready",
       date: "2026-09-10",
+      status: "ready",
     });
   });
 
@@ -71,7 +73,7 @@ describe("useDayStore.load", () => {
   });
 
   it("drops an answer sent before a local change, so a deleted meal stays deleted", async () => {
-    let answerOld: (raw: string) => void = () => undefined;
+    let answerOld: (raw: string) => void = () => {};
     const oldAnswer = new Promise<string>((resolve) => (answerOld = resolve));
     mockedText
       .mockImplementationOnce(() => oldAnswer)
@@ -107,14 +109,14 @@ describe("useDayStore.load", () => {
       "gloups.day",
       JSON.stringify({ date: today, raw: summary(321) })
     );
-    mockedText.mockReturnValueOnce(new Promise(() => undefined));
+    mockedText.mockReturnValueOnce(new Promise(() => {}));
 
     void useDayStore.getState().load(today);
     await new Promise<void>((resolve) => setImmediate(resolve));
 
     expect(useDayStore.getState()).toMatchObject({
-      status: "ready",
       date: today,
+      status: "ready",
     });
     expect(useDayStore.getState().summary?.remainingKcal).toBe(321);
   });

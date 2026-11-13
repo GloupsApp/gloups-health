@@ -10,7 +10,8 @@ import {
   lowestHealthyKg,
 } from "@gloups/contracts";
 import { router, usePreventRemove } from "expo-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AccessibilityInfo,
@@ -30,13 +31,13 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { AnimatedNumber } from "@/components/AnimatedNumber";
-import { Button } from "@/components/Button";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Icon } from "@/components/Icon";
-import { NumberField } from "@/components/NumberField";
-import { Segmented } from "@/components/Segmented";
-import { Tap } from "@/components/Tap";
+import { AnimatedNumber } from "@/components/animated-number";
+import { Button } from "@/components/button";
+import { Eyebrow } from "@/components/eyebrow";
+import { Icon } from "@/components/icon";
+import { NumberField } from "@/components/number-field";
+import { Segmented } from "@/components/segmented";
+import { Tap } from "@/components/tap";
 import { healthStoreOffered } from "@/health/offered";
 import { formatNumber } from "@/i18n/format";
 import { formatKcal } from "@/lib/format";
@@ -49,9 +50,10 @@ import {
 } from "@/lib/progress-format";
 import { useSheetTop } from "@/lib/sheet";
 import { useDayStore, todayKey } from "@/store/day";
-import { toProfileDraft, useMeStore, type ProfileDraft } from "@/store/me";
+import { toProfileDraft, useMeStore } from "@/store/me";
+import type { ProfileDraft } from "@/store/me";
 import { useProgressStore } from "@/store/progress";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 type Draft = ProfileDraft;
 
@@ -62,9 +64,9 @@ const USUAL_MEALS: {
     | "common.mealType.lunch"
     | "common.mealType.dinner";
 }[] = [
-  { type: "breakfast", label: "account.profile.breakfast" },
-  { type: "lunch", label: "common.mealType.lunch" },
-  { type: "dinner", label: "common.mealType.dinner" },
+  { label: "account.profile.breakfast", type: "breakfast" },
+  { label: "common.mealType.lunch", type: "lunch" },
+  { label: "common.mealType.dinner", type: "dinner" },
 ];
 
 const RATES = [0.25, 0.5, 0.75] as const;
@@ -75,9 +77,9 @@ const appear = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 const vanish = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
 
 const GOALS: { value: Draft["goal"]; rate: number }[] = [
-  { value: "lose", rate: 0.5 },
-  { value: "maintain", rate: 0 },
-  { value: "gain", rate: 0.25 },
+  { rate: 0.5, value: "lose" },
+  { rate: 0, value: "maintain" },
+  { rate: 0.25, value: "gain" },
 ];
 
 const kg = (value: number) => formatNumber(value);
@@ -90,6 +92,7 @@ export default function ProfileSettingsScreen() {
   const { profile, load, saveProfile } = useMeStore();
   const loadDay = useDayStore((state) => state.load);
   const now = useNow();
+
   const projection = useProgressStore(
     (state) => state.progress?.projection ?? null
   );
@@ -113,8 +116,10 @@ export default function ProfileSettingsScreen() {
   // A fresher profile replaces the form as long as nothing was changed in it.
   // Only a new profile resets the form; the draft changing is the person typing.
   const [seenProfile, setSeenProfile] = useState<typeof profile>(null);
+
   if (profile !== seenProfile) {
     setSeenProfile(profile);
+
     if (
       profile !== null &&
       (draft === null || JSON.stringify(draft) === JSON.stringify(initial))
@@ -139,27 +144,31 @@ export default function ProfileSettingsScreen() {
     if (saved.current) {
       setDiscarded(true);
       repeat();
+
       return;
     }
+
     Alert.alert(
       t("account.profile.discard.title"),
       t("account.profile.discard.body"),
       [
-        { text: t("common.continue"), style: "cancel" },
+        { style: "cancel", text: t("common.continue") },
         {
-          text: t("account.profile.discard.confirm"),
-          style: "destructive",
           onPress: () => {
             setDiscarded(true);
             repeat();
           },
+          style: "destructive",
+          text: t("account.profile.discard.confirm"),
         },
       ]
     );
   });
 
   const save = async () => {
-    if (draft === null) return;
+    if (draft === null) {
+      return;
+    }
 
     setSaving(true);
     setFailed(false);
@@ -169,6 +178,7 @@ export default function ProfileSettingsScreen() {
     if (result === null) {
       setFailed(true);
       AccessibilityInfo.announceForAccessibility(t("account.profile.failed"));
+
       return;
     }
 
@@ -185,39 +195,45 @@ export default function ProfileSettingsScreen() {
    */
   const usual = profile?.usualMovingKcal ?? null;
   const adjust = profile?.adjustKcal ?? 0;
+
   const live = useMemo(() => {
-    if (draft === null) return null;
+    if (draft === null) {
+      return null;
+    }
 
     const ageYears = ageFromBirthYear(draft.birthYear);
+
     const body = {
+      ageYears,
+      heightCm: draft.heightCm,
       sex: draft.sex,
       weightKg: draft.weightKg,
-      heightCm: draft.heightCm,
-      ageYears,
     };
+
     // Half-typed figures would put a nonsense objective on screen.
     if (
       body.weightKg <= 0 ||
       body.heightCm <= 0 ||
       ageYears <= 0 ||
       ageYears > 120
-    )
+    ) {
       return null;
+    }
 
     const budget = computeDailyBudget({
-      body,
       activityLevel: draft.activityLevel,
+      adjustKcal: adjust,
+      body,
       goal: draft.goal,
       rateKgPerWeek: draft.rateKgPerWeek,
       targetWeightKg: draft.targetWeightKg,
       usualMovingKcal: usual,
-      adjustKcal: adjust,
     });
 
     return {
+      budget: budget.baseKcal,
       maintenance: budget.maintenanceKcal,
       safeRate: safeRateKgPerWeek(budget.maintenanceKcal),
-      budget: budget.baseKcal,
     };
   }, [draft, usual, adjust]);
 
@@ -225,9 +241,9 @@ export default function ProfileSettingsScreen() {
     return (
       <View
         style={{
-          flex: 1,
-          backgroundColor: theme.color.background,
           alignItems: "center",
+          backgroundColor: theme.color.background,
+          flex: 1,
           justifyContent: "center",
         }}
       >
@@ -240,6 +256,7 @@ export default function ProfileSettingsScreen() {
   const safeRate = live?.safeRate ?? profile?.safeRateKgPerWeek ?? 0.25;
   const shown = live?.budget ?? budget;
   const losing = draft.goal === "lose";
+
   const tooFast =
     losing &&
     maintenance > 0 &&
@@ -253,9 +270,11 @@ export default function ProfileSettingsScreen() {
   const aimsUnderFloor = losing && (draft.targetWeightKg ?? floor) < floor;
   // Without a weight to aim at, Progrès would have no road to draw.
   const noTarget = draft.goal !== "maintain" && draft.targetWeightKg === null;
+
   // The server refuses the first four, so Enregistrer says so before the round trip does.
   const unsafe =
     minor || expectingLoss || underFloor || aimsUnderFloor || noTarget;
+
   const suggested = losing
     ? Math.max(floor, Math.round(draft.weightKg - 5))
     : Math.round(draft.weightKg + 5);
@@ -286,13 +305,16 @@ export default function ProfileSettingsScreen() {
   */
   const rates = RATES.map((rate) => {
     const asked = Math.round(Math.abs(dailyDeltaKcal(draft.goal, rate)));
+
     // A loss stops at the floor, so the day may give up less than the rate asks.
     const daily = losing
       ? Math.max(0, Math.min(asked, maintenance - MIN_BUDGET_KCAL[draft.sex]))
       : asked;
+
     const part = !losing || maintenance === 0 ? 0 : daily / maintenance;
     // The projection Progrès draws, run at this pace from the latest weigh-in.
     const effective = asked === 0 ? 0 : (rate * daily) / asked;
+
     const reached =
       draft.targetWeightKg === null || effective <= 0
         ? null
@@ -303,6 +325,7 @@ export default function ProfileSettingsScreen() {
             draft.activityLevel,
             now
           );
+
     const date = reached === null ? null : formatDay(reached.onDate);
 
     return {
@@ -331,15 +354,18 @@ export default function ProfileSettingsScreen() {
       date,
     };
   });
+
   const arrival =
     rates.find((rate) => rate.value === String(draft.rateKgPerWeek))?.date ??
     null;
+
   // The road as saved is the one Progrès draws from the scale: same dates in both places.
   // While the goal or the target is being changed, only the chosen pace can say where it leads.
   const asSaved =
     initial !== null &&
     draft.goal === initial.goal &&
     draft.targetWeightKg === initial.targetWeightKg;
+
   const trendArrival =
     asSaved && projection !== null ? formatArrival(projection) : null;
 
@@ -348,56 +374,60 @@ export default function ProfileSettingsScreen() {
     ? null
     : expectingLoss || underFloor
       ? {
-          label: t("account.profile.fix.maintain"),
           handlePress: () => pickGoal("maintain"),
+          label: t("account.profile.fix.maintain"),
         }
       : aimsUnderFloor
         ? {
-            label: t("account.profile.fix.aim", { kg: floor }),
             handlePress: () => setDraft({ ...draft, targetWeightKg: floor }),
+            label: t("account.profile.fix.aim", { kg: floor }),
           }
         : noTarget
           ? {
-              label: t("account.profile.fix.aim", { kg: suggested }),
               handlePress: () =>
                 setDraft({ ...draft, targetWeightKg: suggested }),
+              label: t("account.profile.fix.aim", { kg: suggested }),
             }
           : null;
 
   const footer = [
     theme.text.caption,
-    { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary },
+    { color: theme.color.inkSecondary, paddingHorizontal: theme.space.lg },
   ];
+
   const warning = [
     theme.text.caption,
-    { paddingHorizontal: theme.space.lg, color: theme.color.accentText },
+    { color: theme.color.accentText, paddingHorizontal: theme.space.lg },
   ];
+
   const sexLabel = t(`account.sex.${draft.sex}`);
+
   const eaten = USUAL_MEALS.filter(
     (meal) => !draft.skippedMoments.includes(meal.type)
   );
+
   const toggle = (section: "body" | "activity" | "meals") =>
     setOpen(open === section ? null : section);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <View
         style={{
-          paddingTop: sheetTop,
-          paddingHorizontal: theme.space.sm,
-          minHeight: sheetTop + 44,
-          flexDirection: "row",
           alignItems: "center",
+          flexDirection: "row",
+          minHeight: sheetTop + 44,
+          paddingHorizontal: theme.space.sm,
+          paddingTop: sheetTop,
         }}
       >
         <Tap
           onPress={() => router.back()}
           accessibilityLabel={t("common.cancel")}
           style={{
-            minWidth: 100,
-            minHeight: 44,
-            paddingHorizontal: theme.space.sm,
             justifyContent: "center",
+            minHeight: 44,
+            minWidth: 100,
+            paddingHorizontal: theme.space.sm,
           }}
         >
           <Text style={[theme.text.body, { color: theme.color.accentText }]}>
@@ -409,7 +439,7 @@ export default function ProfileSettingsScreen() {
           numberOfLines={1}
           style={[
             theme.text.bodyStrong,
-            { flex: 1, textAlign: "center", color: theme.color.ink },
+            { color: theme.color.ink, flex: 1, textAlign: "center" },
           ]}
         >
           {t("account.profile.title")}
@@ -418,14 +448,14 @@ export default function ProfileSettingsScreen() {
           disabled={saving || unsafe}
           onPress={() => void save()}
           accessibilityLabel={t("common.save")}
-          accessibilityState={{ disabled: saving || unsafe, busy: saving }}
+          accessibilityState={{ busy: saving, disabled: saving || unsafe }}
           dim={!saving}
           style={{
-            minWidth: 100,
-            minHeight: 44,
-            paddingHorizontal: theme.space.sm,
             alignItems: "flex-end",
             justifyContent: "center",
+            minHeight: 44,
+            minWidth: 100,
+            paddingHorizontal: theme.space.sm,
           }}
         >
           {saving ? (
@@ -434,7 +464,7 @@ export default function ProfileSettingsScreen() {
             <Text
               style={[
                 theme.text.bodyStrong,
-                { fontWeight: "700", color: theme.color.accentText },
+                { color: theme.color.accentText, fontWeight: "700" },
               ]}
             >
               {t("common.save")}
@@ -447,10 +477,10 @@ export default function ProfileSettingsScreen() {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={{
+          gap: theme.space.xl,
+          paddingBottom: insets.bottom + 24,
           paddingHorizontal: theme.space.screen,
           paddingTop: theme.space.xs,
-          paddingBottom: insets.bottom + 24,
-          gap: theme.space.xl,
         }}
       >
         {shown !== null && (
@@ -466,8 +496,8 @@ export default function ProfileSettingsScreen() {
         <Section label={t("account.profile.goal")}>
           <Segmented
             options={GOALS.map((option) => ({
-              value: option.value,
               label: t(`account.profile.goals.${option.value}`),
+              value: option.value,
             }))}
             value={draft.goal}
             onChange={(goal) => pickGoal(goal as Draft["goal"])}
@@ -483,8 +513,8 @@ export default function ProfileSettingsScreen() {
             style={{
               backgroundColor: theme.color.card,
               borderRadius: theme.radius.card,
-              padding: theme.space.lg,
               gap: theme.space.sm,
+              padding: theme.space.lg,
             }}
           >
             {draft.goal === "maintain" ? (
@@ -499,16 +529,16 @@ export default function ProfileSettingsScreen() {
                 </Text>
                 <Text
                   style={[theme.text.figure, { color: theme.color.ink }]}
-                >{`${formatKg(draft.weightKg)}\u00a0kg`}</Text>
+                >{`${formatKg(draft.weightKg)}\u00A0kg`}</Text>
               </View>
             ) : (
               <>
                 <View
                   style={{
-                    flexDirection: "row",
                     alignItems: "flex-end",
-                    justifyContent: "space-between",
+                    flexDirection: "row",
                     gap: theme.space.md,
+                    justifyContent: "space-between",
                   }}
                 >
                   <View style={{ flexShrink: 1 }}>
@@ -525,7 +555,7 @@ export default function ProfileSettingsScreen() {
                       adjustsFontSizeToFit
                       minimumFontScale={0.6}
                       style={[theme.text.figure, { color: theme.color.ink }]}
-                    >{`${formatKg(draft.weightKg)}\u00a0kg`}</Text>
+                    >{`${formatKg(draft.weightKg)}\u00A0kg`}</Text>
                   </View>
                   <View style={{ alignItems: "flex-end" }}>
                     <Text
@@ -539,14 +569,14 @@ export default function ProfileSettingsScreen() {
                     {/* Drawn as a field, always there: the one figure on this screen meant to be typed first. */}
                     <View
                       style={{
-                        minWidth: 110,
-                        minHeight: 44,
-                        flexDirection: "row",
                         alignItems: "center",
-                        gap: theme.space.xs,
-                        paddingHorizontal: theme.space.md,
-                        borderRadius: theme.radius.pill,
                         backgroundColor: theme.color.surface,
+                        borderRadius: theme.radius.pill,
+                        flexDirection: "row",
+                        gap: theme.space.xs,
+                        minHeight: 44,
+                        minWidth: 110,
+                        paddingHorizontal: theme.space.md,
                       }}
                     >
                       <NumberField
@@ -561,13 +591,13 @@ export default function ProfileSettingsScreen() {
                         style={[
                           theme.text.figure,
                           {
+                            color: aimsUnderFloor
+                              ? theme.color.accentText
+                              : theme.color.ink,
                             flex: 1,
                             minHeight: 44,
                             padding: 0,
                             textAlign: "right",
-                            color: aimsUnderFloor
-                              ? theme.color.accentText
-                              : theme.color.ink,
                           },
                         ]}
                       />
@@ -605,8 +635,8 @@ export default function ProfileSettingsScreen() {
                 <View
                   style={{
                     flexDirection: "row",
-                    justifyContent: "space-between",
                     gap: theme.space.md,
+                    justifyContent: "space-between",
                   }}
                 >
                   <Text
@@ -622,13 +652,13 @@ export default function ProfileSettingsScreen() {
                   <Text style={[theme.text.meta, { color: theme.color.ink }]}>
                     {draft.targetWeightKg === null
                       ? t("account.profile.pickTarget")
-                      : trendArrival !== null
-                        ? `${trendArrival.charAt(0).toUpperCase()}${trendArrival.slice(1)}`
-                        : arrival === null
+                      : trendArrival === null
+                        ? arrival === null
                           ? t("account.profile.noDate")
                           : t("account.profile.rates.byDate", {
                               date: arrival,
-                            })}
+                            })
+                        : `${trendArrival.charAt(0).toUpperCase()}${trendArrival.slice(1)}`}
                   </Text>
                 </View>
               </>
@@ -680,6 +710,7 @@ export default function ProfileSettingsScreen() {
             >
               {rates.map((option, index) => {
                 const active = option.value === String(draft.rateKgPerWeek);
+
                 return (
                   <Tap
                     key={option.value}
@@ -690,36 +721,36 @@ export default function ProfileSettingsScreen() {
                       })
                     }
                     accessibilityRole="radio"
-                    accessibilityState={{ selected: active, checked: active }}
+                    accessibilityState={{ checked: active, selected: active }}
                     accessibilityLabel={`${option.label}. ${option.detail}${option.tag === undefined ? "" : `. ${option.tag}`}`}
                     style={{ paddingLeft: theme.space.lg }}
                   >
                     <View
                       style={{
-                        minHeight: 58,
-                        paddingVertical: 10,
-                        paddingRight: theme.space.lg,
-                        flexDirection: "row",
                         alignItems: "center",
-                        gap: theme.space.sm,
+                        borderTopColor: theme.color.line,
                         borderTopWidth:
                           index === 0 ? 0 : StyleSheet.hairlineWidth,
-                        borderTopColor: theme.color.line,
+                        flexDirection: "row",
+                        gap: theme.space.sm,
+                        minHeight: 58,
+                        paddingRight: theme.space.lg,
+                        paddingVertical: 10,
                       }}
                     >
                       <View style={{ flex: 1, gap: 2 }}>
                         <View
                           style={{
-                            flexDirection: "row",
                             alignItems: "baseline",
-                            justifyContent: "space-between",
+                            flexDirection: "row",
                             gap: theme.space.sm,
+                            justifyContent: "space-between",
                           }}
                         >
                           <Text
                             style={[
                               active ? theme.text.bodyStrong : theme.text.body,
-                              { flexShrink: 1, color: theme.color.ink },
+                              { color: theme.color.ink, flexShrink: 1 },
                             ]}
                           >
                             {option.label}
@@ -748,9 +779,9 @@ export default function ProfileSettingsScreen() {
                           <View
                             style={{
                               alignSelf: "flex-start",
-                              marginTop: 4,
                               backgroundColor: theme.color.surface,
                               borderRadius: theme.radius.pill,
+                              marginTop: 4,
                               paddingHorizontal: theme.space.sm,
                               paddingVertical: 3,
                             }}
@@ -760,9 +791,9 @@ export default function ProfileSettingsScreen() {
                               style={[
                                 theme.text.meta,
                                 {
+                                  color: theme.color.accentText,
                                   fontSize: 12,
                                   lineHeight: 16,
-                                  color: theme.color.accentText,
                                 },
                               ]}
                             >
@@ -772,7 +803,7 @@ export default function ProfileSettingsScreen() {
                         )}
                       </View>
                       {/* A fixed slot, so the words beside it keep their place whichever row is ticked. */}
-                      <View style={{ width: 24, alignItems: "flex-end" }}>
+                      <View style={{ alignItems: "flex-end", width: 24 }}>
                         {active && (
                           <Icon
                             name="check"
@@ -808,11 +839,11 @@ export default function ProfileSettingsScreen() {
             <Disclosure
               first
               label={t("account.profile.you")}
-              value={`${sexLabel}, ${draft.heightCm}\u00a0cm, ${formatKg(draft.weightKg)}\u00a0kg`}
+              value={`${sexLabel}, ${draft.heightCm}\u00A0cm, ${formatKg(draft.weightKg)}\u00A0kg`}
               accessibilityValue={t(`account.profile.bodyA11y.${draft.sex}`, {
-                sex: sexLabel,
-                kg: formatKg(draft.weightKg),
                 cm: draft.heightCm,
+                kg: formatKg(draft.weightKg),
+                sex: sexLabel,
                 year: draft.birthYear,
               })}
               open={open === "body"}
@@ -827,22 +858,22 @@ export default function ProfileSettingsScreen() {
               >
                 <View
                   style={{
-                    paddingHorizontal: theme.space.lg,
-                    paddingBottom: theme.space.md,
                     gap: theme.space.md,
+                    paddingBottom: theme.space.md,
+                    paddingHorizontal: theme.space.lg,
                   }}
                 >
                   <Segmented
                     options={[
-                      { value: "male", label: t("account.sex.male") },
-                      { value: "female", label: t("account.sex.female") },
+                      { label: t("account.sex.male"), value: "male" },
+                      { label: t("account.sex.female"), value: "female" },
                     ]}
                     value={draft.sex}
                     onChange={(sex) =>
                       setDraft({
                         ...draft,
-                        sex: sex as Draft["sex"],
                         expecting: false,
+                        sex: sex as Draft["sex"],
                       })
                     }
                   />
@@ -863,8 +894,8 @@ export default function ProfileSettingsScreen() {
                       </Text>
                       <Segmented
                         options={[
-                          { value: "no", label: t("account.profile.no") },
-                          { value: "yes", label: t("account.profile.yes") },
+                          { label: t("account.profile.no"), value: "no" },
+                          { label: t("account.profile.yes"), value: "yes" },
                         ]}
                         value={draft.expecting ? "yes" : "no"}
                         onChange={(value) =>
@@ -906,10 +937,10 @@ export default function ProfileSettingsScreen() {
                     style={[
                       theme.text.caption,
                       {
+                        color: theme.color.inkSecondary,
+                        paddingBottom: theme.space.sm,
                         paddingHorizontal: theme.space.lg,
                         paddingTop: theme.space.xs,
-                        paddingBottom: theme.space.sm,
-                        color: theme.color.inkSecondary,
                       },
                     ]}
                   >
@@ -935,12 +966,41 @@ export default function ProfileSettingsScreen() {
                 exiting={vanish}
                 layout={settle}
                 style={{
-                  paddingHorizontal: theme.space.lg,
-                  paddingBottom: theme.space.lg,
                   gap: theme.space.md,
+                  paddingBottom: theme.space.lg,
+                  paddingHorizontal: theme.space.lg,
                 }}
               >
-                {usual !== null ? (
+                {usual === null ? (
+                  healthStoreOffered() ? (
+                    <>
+                      <Text
+                        style={[
+                          theme.text.caption,
+                          { color: theme.color.inkSecondary },
+                        ]}
+                      >
+                        {t("account.profile.noWatch")}
+                      </Text>
+                      <Button
+                        label={t("account.profile.linkHealth")}
+                        variant="secondary"
+                        size="compact"
+                        onPress={() => router.push("/settings/health")}
+                        style={{ alignSelf: "flex-start" }}
+                      />
+                    </>
+                  ) : (
+                    <Text
+                      style={[
+                        theme.text.caption,
+                        { color: theme.color.inkSecondary },
+                      ]}
+                    >
+                      {t("account.profile.typicalDayOnly")}
+                    </Text>
+                  )
+                ) : (
                   <Text
                     style={[
                       theme.text.caption,
@@ -948,33 +1008,6 @@ export default function ProfileSettingsScreen() {
                     ]}
                   >
                     {t("account.profile.readFromHealth")}
-                  </Text>
-                ) : healthStoreOffered() ? (
-                  <>
-                    <Text
-                      style={[
-                        theme.text.caption,
-                        { color: theme.color.inkSecondary },
-                      ]}
-                    >
-                      {t("account.profile.noWatch")}
-                    </Text>
-                    <Button
-                      label={t("account.profile.linkHealth")}
-                      variant="secondary"
-                      size="compact"
-                      onPress={() => router.push("/settings/health")}
-                      style={{ alignSelf: "flex-start" }}
-                    />
-                  </>
-                ) : (
-                  <Text
-                    style={[
-                      theme.text.caption,
-                      { color: theme.color.inkSecondary },
-                    ]}
-                  >
-                    {t("account.profile.typicalDayOnly")}
                   </Text>
                 )}
               </Animated.View>
@@ -990,6 +1023,7 @@ export default function ProfileSettingsScreen() {
               <Animated.View entering={appear} exiting={vanish} layout={settle}>
                 {USUAL_MEALS.map((meal) => {
                   const on = !draft.skippedMoments.includes(meal.type);
+
                   return (
                     <Tap
                       key={meal.type}
@@ -1012,18 +1046,18 @@ export default function ProfileSettingsScreen() {
                     >
                       <View
                         style={{
+                          alignItems: "center",
+                          borderTopColor: theme.color.line,
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          flexDirection: "row",
                           minHeight: 44,
                           paddingRight: theme.space.lg,
-                          flexDirection: "row",
-                          alignItems: "center",
-                          borderTopWidth: StyleSheet.hairlineWidth,
-                          borderTopColor: theme.color.line,
                         }}
                       >
                         <Text
                           style={[
                             theme.text.body,
-                            { flex: 1, color: theme.color.ink },
+                            { color: theme.color.ink, flex: 1 },
                           ]}
                         >
                           {t(meal.label)}
@@ -1044,9 +1078,9 @@ export default function ProfileSettingsScreen() {
                   style={[
                     theme.text.caption,
                     {
+                      color: theme.color.inkSecondary,
                       paddingHorizontal: theme.space.lg,
                       paddingVertical: theme.space.md,
-                      color: theme.color.inkSecondary,
                     },
                   ]}
                 >
@@ -1068,8 +1102,8 @@ export default function ProfileSettingsScreen() {
               style={[
                 theme.text.caption,
                 {
-                  paddingHorizontal: theme.space.lg,
                   color: theme.color.danger,
+                  paddingHorizontal: theme.space.lg,
                 },
               ]}
             >
@@ -1102,14 +1136,18 @@ function Budget({
   const [delta, setDelta] = useState(0);
 
   useEffect(() => {
-    if (value === previous.current) return;
+    if (value === previous.current) {
+      return;
+    }
     setDelta(value - previous.current);
     previous.current = value;
     const timer = setTimeout(() => setDelta(0), 1600);
+
     return () => clearTimeout(timer);
   }, [value]);
 
   const gap = Math.abs(maintenance - value);
+
   // The bar is the larger of the two figures; the lighter part is what the goal takes or adds.
   const share =
     maintenance <= 0
@@ -1121,23 +1159,23 @@ function Budget({
       style={{
         backgroundColor: theme.color.card,
         borderRadius: theme.radius.card,
-        paddingHorizontal: theme.space.lg,
-        paddingVertical: theme.space.md,
         gap: 6,
         opacity: dim ? 0.5 : 1,
+        paddingHorizontal: theme.space.lg,
+        paddingVertical: theme.space.md,
       }}
     >
       <View
         style={{
-          flexDirection: "row",
           alignItems: "baseline",
+          flexDirection: "row",
           gap: theme.space.sm,
         }}
       >
         <Text
           style={[
             theme.text.caption,
-            { flex: 1, color: theme.color.inkSecondary },
+            { color: theme.color.inkSecondary, flex: 1 },
           ]}
         >
           {t("account.dailyGoal")}
@@ -1147,34 +1185,34 @@ function Budget({
           numberOfLines={1}
           style={[
             theme.text.meta,
-            { width: 76, textAlign: "right", color: theme.color.inkSecondary },
+            { color: theme.color.inkSecondary, textAlign: "right", width: 76 },
           ]}
         >
           {delta === 0
             ? ""
-            : `${delta > 0 ? "+" : ""}${formatKcal(delta)}\u00a0cal`}
+            : `${delta > 0 ? "+" : ""}${formatKcal(delta)}\u00A0cal`}
         </Text>
         <AnimatedNumber
           value={value}
-          format={(figure) => `${formatKcal(figure)}\u00a0cal`}
+          format={(figure) => `${formatKcal(figure)}\u00A0cal`}
           style={[theme.text.figure, { color: theme.color.ink }]}
         />
       </View>
       {maintenance > 0 && (
         <View
           style={{
-            height: 8,
-            borderRadius: 4,
-            overflow: "hidden",
-            flexDirection: "row",
             backgroundColor:
               goal === "gain" ? `${theme.color.accent}59` : theme.color.track,
+            borderRadius: 4,
+            flexDirection: "row",
+            height: 8,
+            overflow: "hidden",
           }}
         >
           <View
             style={{
-              width: `${share * 100}%`,
               backgroundColor: theme.color.accent,
+              width: `${share * 100}%`,
             }}
           />
         </View>
@@ -1182,15 +1220,15 @@ function Budget({
       <View
         style={{
           flexDirection: "row",
-          justifyContent: "space-between",
           gap: theme.space.sm,
+          justifyContent: "space-between",
         }}
       >
         <Text
           numberOfLines={1}
           style={[
             theme.text.caption,
-            { flexShrink: 1, color: theme.color.inkSecondary },
+            { color: theme.color.inkSecondary, flexShrink: 1 },
           ]}
         >
           {goal === "maintain"
@@ -1214,6 +1252,7 @@ function Budget({
 
 function Section({ label, children }: { label: string; children: ReactNode }) {
   const theme = useTheme();
+
   return (
     <Animated.View layout={settle} style={{ gap: theme.space.sm }}>
       <Eyebrow style={{ paddingHorizontal: theme.space.lg }}>{label}</Eyebrow>
@@ -1239,6 +1278,7 @@ function Disclosure({
   first?: boolean;
 }) {
   const theme = useTheme();
+
   return (
     <Tap
       onPress={onPress}
@@ -1248,13 +1288,13 @@ function Disclosure({
     >
       <View
         style={{
+          alignItems: "center",
+          borderTopColor: theme.color.line,
+          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+          flexDirection: "row",
+          gap: theme.space.sm,
           minHeight: 48,
           paddingRight: theme.space.md,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.space.sm,
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          borderTopColor: theme.color.line,
         }}
       >
         <Text style={[theme.text.body, { color: theme.color.ink }]}>
@@ -1265,7 +1305,7 @@ function Disclosure({
           numberOfLines={1}
           style={[
             theme.text.body,
-            { flex: 1, textAlign: "right", color: theme.color.inkSecondary },
+            { color: theme.color.inkSecondary, flex: 1, textAlign: "right" },
           ]}
         >
           {value}
@@ -1297,20 +1337,21 @@ function Measure({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+
   return (
     <View style={{ paddingLeft: theme.space.lg }}>
       <View
         style={{
+          alignItems: "center",
+          borderTopColor: theme.color.line,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          flexDirection: "row",
+          gap: theme.space.sm,
           minHeight: 48,
           paddingRight: theme.space.lg,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.space.sm,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.color.line,
         }}
       >
-        <Text style={[theme.text.body, { flex: 1, color: theme.color.ink }]}>
+        <Text style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}>
           {label}
         </Text>
         <NumberField
@@ -1324,11 +1365,11 @@ function Measure({
           style={[
             theme.text.body,
             {
-              minWidth: 60,
+              color: theme.color.ink,
               minHeight: 44,
+              minWidth: 60,
               padding: 0,
               textAlign: "right",
-              color: theme.color.ink,
             },
           ]}
         />

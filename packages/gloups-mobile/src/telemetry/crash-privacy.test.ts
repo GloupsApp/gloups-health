@@ -104,6 +104,7 @@ test("a stackless native rejection carries its identifier-shaped code in the typ
     code: "ERR_UNAVAILABLE",
     name: "CodedError",
   });
+
   const event: ErrorEvent = {
     exception: {
       values: [
@@ -135,6 +136,7 @@ test("codes that are not identifiers never leave the phone", () => {
     exception: { values: [{ type: "Error", value: "secret" }] },
     type: undefined,
   });
+
   const originals = [
     { code: "synthetic@example.test" },
     { code: "has spaces in it" },
@@ -149,6 +151,7 @@ test("codes that are not identifiers never leave the phone", () => {
         ?.type
     ).toEqual("Error");
   }
+
   expect(
     sanitizeCrashEvent(event(), { originalException: { code: -1009 } })
       .exception?.values?.[0]?.type

@@ -14,12 +14,13 @@ const DIRECTORY = `${FileSystem.documentDirectory}pending/`;
 /** Writes a waiting photo to its own file and returns where it is. */
 export async function keepPhoto(id: string, base64: string): Promise<string> {
   await FileSystem.makeDirectoryAsync(DIRECTORY, { intermediates: true }).catch(
-    () => undefined
+    () => {}
   );
   const uri = `${DIRECTORY}${id}.jpg`;
   await FileSystem.writeAsStringAsync(uri, base64, {
     encoding: FileSystem.EncodingType.Base64,
   });
+
   return uri;
 }
 
@@ -62,13 +63,13 @@ export const asyncStorageQueue: QueueStore = {
     await AsyncStorage.setItem(KEY, JSON.stringify(moved));
     return moved;
   },
-  write: async (entries) => {
-    await AsyncStorage.setItem(KEY, JSON.stringify(entries));
-  },
   release: async (entry) => {
     if (entry.kind === "photo")
       await FileSystem.deleteAsync(entry.payload, { idempotent: true }).catch(
         () => undefined
       );
+  },
+  write: async (entries) => {
+    await AsyncStorage.setItem(KEY, JSON.stringify(entries));
   },
 };

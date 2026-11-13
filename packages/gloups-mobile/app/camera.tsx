@@ -1,14 +1,8 @@
 import { useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -29,25 +23,23 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import {
-  PlateCamera,
-  type DepthShot,
-  type PlateCameraRef,
-} from "@/camera/PlateCamera";
-import { Button } from "@/components/Button";
-import { Glass } from "@/components/Glass";
-import { Icon } from "@/components/Icon";
-import { PhotoConfirmation } from "@/components/PhotoConfirmation";
-import { Tap } from "@/components/Tap";
+import { PlateCamera } from "@/camera/plate-camera";
+import type { DepthShot, PlateCameraRef } from "@/camera/plate-camera";
+import { Button } from "@/components/button";
+import { Glass } from "@/components/glass";
+import { Icon } from "@/components/icon";
+import { PhotoConfirmation } from "@/components/photo-confirmation";
+import { Tap } from "@/components/tap";
 import { formatCalories } from "@/lib/format";
 import { announceLogged } from "@/lib/logged";
 import { productImage } from "@/lib/product";
 import { useAnalysisStore } from "@/store/analysis";
 import { useHabitsStore } from "@/store/habits";
 import { useMeStore, quotaLabel } from "@/store/me";
-import { useProductStore, type Product } from "@/store/product";
+import { useProductStore } from "@/store/product";
+import type { Product } from "@/store/product";
 import { arrive } from "@/theme/motion";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 const SETTLE = LinearTransition.springify()
   .duration(520)
@@ -63,7 +55,7 @@ const FILL = { flex: 1 };
  */
 type Band = "none" | "far" | "near" | "ok";
 
-const Distance = memo(function Distance({ band }: { band: Band }) {
+const Distance = memo(({ band }: { band: Band }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   return (
@@ -122,18 +114,20 @@ function Found({
   const theme = useTheme();
   const { t } = useTranslation();
   const image = product === null ? null : productImage(product);
+
   const missing =
     product === null && (status === "unknown" || status === "error");
-  const open = () => router.push({ pathname: "/product", params: { barcode } });
+
+  const open = () => router.push({ params: { barcode }, pathname: "/product" });
 
   return (
     <Glass
       dark
       style={{
-        width: "100%",
         borderRadius: theme.radius.card,
-        padding: 10,
         gap: 10,
+        padding: 10,
+        width: "100%",
       }}
     >
       <Tap
@@ -142,17 +136,17 @@ function Found({
         dim={false}
         // The same tap as "Voir la fiche", so VoiceOver reads the row as text and keeps one button.
         accessible={false}
-        style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+        style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
       >
         <View
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: theme.radius.tile,
-            backgroundColor: "#FFFFFF",
             alignItems: "center",
+            backgroundColor: "#FFFFFF",
+            borderRadius: theme.radius.tile,
+            height: 44,
             justifyContent: "center",
             overflow: "hidden",
+            width: 44,
           }}
         >
           {image === null ? (
@@ -161,7 +155,7 @@ function Found({
             <Image
               source={{ uri: image }}
               resizeMode="contain"
-              style={{ width: 44, height: 44 }}
+              style={{ height: 44, width: 44 }}
             />
           )}
         </View>
@@ -170,7 +164,7 @@ function Found({
             <Text
               style={[
                 theme.text.caption,
-                { fontSize: 12, color: theme.overlay.onGlassDim },
+                { color: theme.overlay.onGlassDim, fontSize: 12 },
               ]}
             >
               {t("logging.camera.found.detected")}
@@ -198,7 +192,7 @@ function Found({
                   ? t("logging.camera.found.retryLater")
                   : t("logging.camera.found.photoOrDescribe")
                 : t("logging.camera.found.looking")
-              : `${product.brand === null ? "" : `${product.brand} · `}${Math.round(product.kcalPer100)}\u00a0cal / 100\u00a0g`}
+              : `${product.brand === null ? "" : `${product.brand} · `}${Math.round(product.kcalPer100)}\u00A0cal / 100\u00A0g`}
           </Text>
         </View>
       </Tap>
@@ -207,12 +201,12 @@ function Found({
           onPress={onDismiss}
           accessibilityLabel={t("logging.camera.found.ignoreLabel")}
           style={{
-            flex: 1,
-            minHeight: 44,
-            borderRadius: theme.radius.pill,
-            backgroundColor: "rgba(255, 255, 255, 0.16)",
             alignItems: "center",
+            backgroundColor: "rgba(255, 255, 255, 0.16)",
+            borderRadius: theme.radius.pill,
+            flex: 1,
             justifyContent: "center",
+            minHeight: 44,
           }}
         >
           <Text style={[theme.text.meta, { color: theme.overlay.onGlass }]}>
@@ -229,12 +223,12 @@ function Found({
                 : t("logging.camera.found.openNamed", { name: product.name })
             }
             style={{
-              flex: 2,
-              minHeight: 44,
-              borderRadius: theme.radius.pill,
-              backgroundColor: theme.color.primaryFill,
               alignItems: "center",
+              backgroundColor: theme.color.primaryFill,
+              borderRadius: theme.radius.pill,
+              flex: 2,
               justifyContent: "center",
+              minHeight: 44,
             }}
           >
             <Text style={[theme.text.meta, { color: theme.color.onPrimary }]}>
@@ -251,131 +245,133 @@ function Found({
  * The sentence, kept here so typing redraws this drawer and not the camera.
  * The letters also live in `draft`, so closing the drawer loses none of them.
  */
-const Writing = memo(function Writing({
-  draft,
-  date,
-  onDraft,
-  onCancel,
-}: {
-  draft: RefObject<string>;
-  date?: string;
-  onDraft: (value: string) => void;
-  onCancel: () => void;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const [text, setText] = useState(draft.current);
-  const written = text.trim();
+const Writing = memo(
+  ({
+    draft,
+    date,
+    onDraft,
+    onCancel,
+  }: {
+    draft: RefObject<string>;
+    date?: string;
+    onDraft: (value: string) => void;
+    onCancel: () => void;
+  }) => {
+    const theme = useTheme();
+    const { t } = useTranslation();
+    const [text, setText] = useState(draft.current);
+    const written = text.trim();
 
-  /**
-   * The sentence leaves from this screen. The result sheet is the same one a
-   * photo lands on, which is why the text travels with it: the sheet says
-   * what it is chewing on.
-   */
-  const describe = () => {
-    if (written.length < 2) return;
-    Keyboard.dismiss();
-    router.back();
-    router.push({
-      pathname: "/log",
-      params: date === undefined ? { q: written } : { q: written, date },
-    });
-  };
+    /**
+     * The sentence leaves from this screen. The result sheet is the same one a
+     * photo lands on, which is why the text travels with it: the sheet says
+     * what it is chewing on.
+     */
+    const describe = () => {
+      if (written.length < 2) return;
+      Keyboard.dismiss();
+      router.back();
+      router.push({
+        pathname: "/log",
+        params: date === undefined ? { q: written } : { q: written, date },
+      });
+    };
 
-  return (
-    <>
-      <View
-        style={{ minHeight: 44, flexDirection: "row", alignItems: "center" }}
-      >
-        <Text
-          accessibilityRole="header"
-          style={[
-            theme.text.bodyStrong,
-            {
-              position: "absolute",
-              left: 0,
-              right: 0,
-              textAlign: "center",
-              color: theme.color.ink,
-            },
-          ]}
+    return (
+      <>
+        <View
+          style={{ minHeight: 44, flexDirection: "row", alignItems: "center" }}
         >
-          {t("logging.log.title")}
-        </Text>
-        <Tap
-          onPress={onCancel}
-          accessibilityLabel={t("logging.camera.backToPhoto")}
-          hitSlop={8}
-          style={{ minHeight: 44, justifyContent: "center" }}
-        >
-          <Text style={[theme.text.body, { color: theme.color.accentText }]}>
-            {t("common.cancel")}
-          </Text>
-        </Tap>
-      </View>
-      <TextInput
-        value={text}
-        onChangeText={(value) => {
-          onDraft(value);
-          setText(value);
-        }}
-        autoFocus
-        multiline
-        returnKeyType="send"
-        placeholder={t("logging.log.placeholder")}
-        placeholderTextColor={theme.color.inkSecondary}
-        accessibilityLabel={t("logging.log.inputLabel")}
-        style={{
-          minHeight: 72,
-          backgroundColor: theme.color.surface,
-          borderRadius: 18,
-          borderCurve: "continuous",
-          paddingHorizontal: 14,
-          paddingTop: 12,
-          paddingBottom: 12,
-          ...theme.text.body,
-          color: theme.color.ink,
-          textAlignVertical: "top",
-        }}
-      />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Tap
-          onPress={() => {
-            router.back();
-            router.push({
-              pathname: "/manual",
-              params: {
-                ...(written.length > 0 && { q: written }),
-                ...(date !== undefined && { date }),
+          <Text
+            accessibilityRole="header"
+            style={[
+              theme.text.bodyStrong,
+              {
+                position: "absolute",
+                left: 0,
+                right: 0,
+                textAlign: "center",
+                color: theme.color.ink,
               },
-            });
-          }}
-          style={{
-            flex: 1,
-            minHeight: 44,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-          }}
-        >
-          <Icon name="pencil" size={15} color={theme.color.accentText} />
-          <Text style={[theme.text.label, { color: theme.color.accentText }]}>
-            {t("logging.log.manualShort")}
+            ]}
+          >
+            {t("logging.log.title")}
           </Text>
-        </Tap>
-        <Button
-          label={t("logging.photoConfirmation.analyse")}
-          disabled={written.length < 2}
-          onPress={describe}
-          accessibilityLabel={t("logging.camera.analyseMeal")}
+          <Tap
+            onPress={onCancel}
+            accessibilityLabel={t("logging.camera.backToPhoto")}
+            hitSlop={8}
+            style={{ minHeight: 44, justifyContent: "center" }}
+          >
+            <Text style={[theme.text.body, { color: theme.color.accentText }]}>
+              {t("common.cancel")}
+            </Text>
+          </Tap>
+        </View>
+        <TextInput
+          value={text}
+          onChangeText={(value) => {
+            onDraft(value);
+            setText(value);
+          }}
+          autoFocus
+          multiline
+          returnKeyType="send"
+          placeholder={t("logging.log.placeholder")}
+          placeholderTextColor={theme.color.inkSecondary}
+          accessibilityLabel={t("logging.log.inputLabel")}
+          style={{
+            minHeight: 72,
+            backgroundColor: theme.color.surface,
+            borderRadius: 18,
+            borderCurve: "continuous",
+            paddingHorizontal: 14,
+            paddingTop: 12,
+            paddingBottom: 12,
+            ...theme.text.body,
+            color: theme.color.ink,
+            textAlignVertical: "top",
+          }}
         />
-      </View>
-    </>
-  );
-});
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Tap
+            onPress={() => {
+              router.back();
+              router.push({
+                pathname: "/manual",
+                params: {
+                  ...(written.length > 0 && { q: written }),
+                  ...(date !== undefined && { date }),
+                },
+              });
+            }}
+            style={{
+              flex: 1,
+              minHeight: 44,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <Icon name="pencil" size={15} color={theme.color.accentText} />
+            <Text style={[theme.text.label, { color: theme.color.accentText }]}>
+              {t("logging.log.manualShort")}
+            </Text>
+          </Tap>
+          <Button
+            label={t("logging.photoConfirmation.analyse")}
+            disabled={written.length < 2}
+            onPress={describe}
+            accessibilityLabel={t("logging.camera.analyseMeal")}
+          />
+        </View>
+      </>
+    );
+  }
+);
 
 /** One tap, no model: the cheapest way in must not be the deepest. */
-const HabitList = memo(function HabitList() {
+const HabitList = memo(() => {
   const theme = useTheme();
   const { t } = useTranslation();
   const habits = useHabitsStore((state) => state.habits);
@@ -544,21 +540,26 @@ export default function CameraScreen() {
   // The packaging answers for itself: the card names the product where it was
   // read, so nobody leaves the camera to find out what they just pointed at.
   useEffect(() => {
-    if (barcode !== null) void lookup(barcode);
+    if (barcode !== null) {
+      void lookup(barcode);
+    }
   }, [barcode, lookup]);
 
   // The drawer rides on the keyboard rather than being covered by it: this
   // screen is one view, and writing must not send anyone to another.
   useEffect(() => {
     const ios = Platform.OS === "ios";
+
     const up = Keyboard.addListener(
       ios ? "keyboardWillShow" : "keyboardDidShow",
       (event) => setKeyboard(event.endCoordinates.height)
     );
+
     const down = Keyboard.addListener(
       ios ? "keyboardWillHide" : "keyboardDidHide",
       () => setKeyboard(0)
     );
+
     return () => {
       up.remove();
       down.remove();
@@ -568,10 +569,11 @@ export default function CameraScreen() {
   // A product, a habit or a search logs now: a past day keeps to the photo and the words.
   const onBarcode = useCallback(
     (data: string) => {
-      if (date === undefined)
+      if (date === undefined) {
         setBarcode(
           (current) => current ?? (data === ignored.current ? null : data)
         );
+      }
     },
     [date]
   );
@@ -590,8 +592,8 @@ export default function CameraScreen() {
     // A full-screen modal cannot be replaced by a sheet: it closes, and the sheet opens.
     router.back();
     router.push({
-      pathname: "/log",
       params: date === undefined ? {} : { date },
+      pathname: "/log",
     });
     void analysePhoto(
       base64,
@@ -606,17 +608,25 @@ export default function CameraScreen() {
       mediaTypes: ["images"],
       quality: 1,
     });
-    if (chosen.canceled || !chosen.assets[0]) return;
-    setShot({ uri: chosen.assets[0].uri, depth: null });
+
+    if (chosen.canceled || !chosen.assets[0]) {
+      return;
+    }
+    setShot({ depth: null, uri: chosen.assets[0].uri });
   };
 
   const shoot = async () => {
-    if (busy || !camera.current) return;
+    if (busy || !camera.current) {
+      return;
+    }
     setBusy(true);
 
     try {
       const shot = await camera.current.takePicture();
-      if (!shot) return;
+
+      if (!shot) {
+        return;
+      }
       setShot(shot);
     } finally {
       setBusy(false);
@@ -643,9 +653,9 @@ export default function CameraScreen() {
     return (
       <View
         style={{
-          flex: 1,
-          backgroundColor: theme.overlay.camera,
           alignItems: "center",
+          backgroundColor: theme.overlay.camera,
+          flex: 1,
           justifyContent: "center",
         }}
       >
@@ -658,21 +668,21 @@ export default function CameraScreen() {
     return (
       <View
         style={{
-          flex: 1,
-          backgroundColor: theme.color.background,
-          paddingHorizontal: 32,
           alignItems: "center",
+          backgroundColor: theme.color.background,
+          flex: 1,
           justifyContent: "center",
+          paddingHorizontal: 32,
         }}
       >
         <View
           style={{
-            width: 52,
-            height: 52,
-            borderRadius: 26,
-            backgroundColor: theme.color.surface,
             alignItems: "center",
+            backgroundColor: theme.color.surface,
+            borderRadius: 26,
+            height: 52,
             justifyContent: "center",
+            width: 52,
           }}
         >
           <Icon name="camera" size={24} color={theme.color.accentText} />
@@ -682,9 +692,9 @@ export default function CameraScreen() {
           style={[
             theme.text.heading,
             {
+              color: theme.color.ink,
               marginTop: theme.space.md,
               textAlign: "center",
-              color: theme.color.ink,
             },
           ]}
         >
@@ -694,9 +704,9 @@ export default function CameraScreen() {
           style={[
             theme.text.body,
             {
+              color: theme.color.inkSecondary,
               marginTop: theme.space.sm,
               textAlign: "center",
-              color: theme.color.inkSecondary,
             },
           ]}
         >
@@ -705,8 +715,8 @@ export default function CameraScreen() {
         <View
           style={{
             alignSelf: "stretch",
-            marginTop: theme.space.xl,
             gap: theme.space.sm,
+            marginTop: theme.space.xl,
           }}
         >
           {/* Refused once for good, the system no longer asks: only its settings can. */}
@@ -728,8 +738,8 @@ export default function CameraScreen() {
             onPress={() => {
               router.back();
               router.push({
-                pathname: "/log",
                 params: date === undefined ? {} : { date },
+                pathname: "/log",
               });
             }}
           />
@@ -738,19 +748,19 @@ export default function CameraScreen() {
           onPress={() => router.back()}
           accessibilityLabel={t("common.close")}
           style={{
+            left: theme.space.screen,
             position: "absolute",
             top: insets.top + theme.space.sm,
-            left: theme.space.screen,
           }}
         >
           <Glass
             interactive
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
               alignItems: "center",
+              borderRadius: 22,
+              height: 44,
               justifyContent: "center",
+              width: 44,
             }}
           >
             <Icon
@@ -766,26 +776,28 @@ export default function CameraScreen() {
   }
 
   const quota = quotaLabel(analyses);
+
   const segment = {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: "row" as const,
     alignItems: "center" as const,
-    justifyContent: "center" as const,
+    flex: 1,
+    flexDirection: "row" as const,
     gap: 6,
+    justifyContent: "center" as const,
+    minHeight: 44,
   };
+
   const divider = (
     <View
       style={{
-        width: StyleSheet.hairlineWidth,
-        height: 22,
         backgroundColor: theme.overlay.onGlassDim,
+        height: 22,
+        width: StyleSheet.hairlineWidth,
       }}
     />
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.overlay.camera }}>
+    <View style={{ backgroundColor: theme.overlay.camera, flex: 1 }}>
       <PlateCamera
         ref={camera}
         style={FILL}
@@ -795,11 +807,11 @@ export default function CameraScreen() {
 
       <View
         style={{
-          position: "absolute",
-          top: insets.top + theme.space.sm,
-          left: theme.space.screen,
-          right: theme.space.screen,
           gap: theme.space.md,
+          left: theme.space.screen,
+          position: "absolute",
+          right: theme.space.screen,
+          top: insets.top + theme.space.sm,
         }}
       >
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -811,11 +823,11 @@ export default function CameraScreen() {
               dark
               interactive
               style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
                 alignItems: "center",
+                borderRadius: 22,
+                height: 44,
                 justifyContent: "center",
+                width: 44,
               }}
             >
               <Icon
@@ -834,11 +846,11 @@ export default function CameraScreen() {
               dark
               interactive
               style={{
-                minHeight: 44,
+                alignItems: "center",
                 borderRadius: 22,
                 flexDirection: "row",
-                alignItems: "center",
                 gap: 6,
+                minHeight: 44,
                 paddingHorizontal: theme.space.lg,
               }}
             >
@@ -881,39 +893,39 @@ export default function CameraScreen() {
           }}
           accessibilityLabel={t("logging.camera.backToPhoto")}
           style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
             backgroundColor: theme.overlay.scrim,
+            bottom: 0,
+            left: 0,
+            position: "absolute",
+            right: 0,
+            top: 0,
           }}
         />
       )}
 
       <View
         style={{
-          position: "absolute",
-          left: theme.space.screen,
-          right: theme.space.screen,
           bottom:
             keyboard > 0
               ? keyboard + theme.space.sm
               : insets.bottom + theme.space.sm,
           gap: theme.space.md,
+          left: theme.space.screen,
+          position: "absolute",
+          right: theme.space.screen,
         }}
       >
         {writing ? (
           <View
             style={{
-              marginHorizontal: -theme.space.sm,
               backgroundColor: theme.color.card,
-              borderRadius: theme.radius.sheet,
               borderCurve: "continuous",
+              borderRadius: theme.radius.sheet,
+              gap: theme.space.md,
+              marginHorizontal: -theme.space.sm,
+              paddingBottom: theme.space.lg,
               paddingHorizontal: theme.space.lg,
               paddingTop: theme.space.xs,
-              paddingBottom: theme.space.lg,
-              gap: theme.space.md,
             }}
           >
             <Writing
@@ -956,23 +968,23 @@ export default function CameraScreen() {
                 accessibilityLabel={t("logging.camera.shoot")}
                 accessibilityState={{ busy }}
                 style={{
-                  width: 76,
-                  height: 76,
+                  alignItems: "center",
+                  borderColor: "#FFFFFF",
                   borderRadius: 38,
                   borderWidth: 4,
-                  borderColor: "#FFFFFF",
-                  alignItems: "center",
+                  height: 76,
                   justifyContent: "center",
+                  width: 76,
                 }}
               >
                 <View
                   style={{
-                    width: 60,
-                    height: 60,
-                    borderRadius: 30,
-                    backgroundColor: "#FFFFFF",
                     alignItems: "center",
+                    backgroundColor: "#FFFFFF",
+                    borderRadius: 30,
+                    height: 60,
                     justifyContent: "center",
+                    width: 60,
                   }}
                 >
                   {busy && <ActivityIndicator color={theme.overlay.ink} />}
@@ -992,13 +1004,13 @@ export default function CameraScreen() {
                   ReduceMotion.System
                 )}
                 style={{
-                  marginHorizontal: -theme.space.sm,
                   backgroundColor: theme.color.card,
-                  borderRadius: theme.radius.card,
                   borderCurve: "continuous",
+                  borderRadius: theme.radius.card,
+                  marginHorizontal: -theme.space.sm,
+                  overflow: "hidden",
                   paddingLeft: theme.space.lg,
                   paddingVertical: theme.space.xs,
-                  overflow: "hidden",
                 }}
               >
                 <HabitList />
@@ -1008,10 +1020,10 @@ export default function CameraScreen() {
             <Glass
               dark
               style={{
-                minHeight: 52,
+                alignItems: "center",
                 borderRadius: 26,
                 flexDirection: "row",
-                alignItems: "center",
+                minHeight: 52,
                 paddingHorizontal: 4,
               }}
             >

@@ -4,17 +4,17 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { readSession } from "@/api/session";
-import { Button } from "@/components/Button";
-import { DishArt } from "@/components/DishArt";
-import { Glass } from "@/components/Glass";
-import { GloupMark } from "@/components/GloupMark";
-import { Tap } from "@/components/Tap";
-import { useTheme } from "@/theme/useTheme";
+import { Button } from "@/components/button";
+import { DishArt } from "@/components/dish-art";
+import { Glass } from "@/components/glass";
+import { GloupMark } from "@/components/gloup-mark";
+import { Tap } from "@/components/tap";
+import { useTheme } from "@/theme/use-theme";
 
 const SAMPLE = [
-  { name: "rice", kcal: 240, tint: "carb" },
-  { name: "chicken", kcal: 198, tint: "protein" },
-  { name: "sauce", kcal: 128, tint: "fat" },
+  { kcal: 240, name: "rice", tint: "carb" },
+  { kcal: 198, name: "chicken", tint: "protein" },
+  { kcal: 128, name: "sauce", tint: "fat" },
 ] as const;
 
 export default function WelcomeScreen() {
@@ -23,13 +23,13 @@ export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
-          paddingTop: insets.top + 28,
           paddingBottom: theme.space.lg,
           paddingHorizontal: theme.space.screen,
+          paddingTop: insets.top + 28,
         }}
       >
         <View
@@ -40,7 +40,7 @@ export default function WelcomeScreen() {
             accessibilityRole="header"
             style={[
               theme.text.title,
-              { marginTop: 20, textAlign: "center", color: theme.color.ink },
+              { color: theme.color.ink, marginTop: 20, textAlign: "center" },
             ]}
           >
             {t("account.welcome.title")}
@@ -49,10 +49,10 @@ export default function WelcomeScreen() {
             style={[
               theme.text.body,
               {
+                color: theme.color.inkSecondary,
                 marginTop: 10,
                 maxWidth: 330,
                 textAlign: "center",
-                color: theme.color.inkSecondary,
               },
             ]}
           >
@@ -77,7 +77,7 @@ export default function WelcomeScreen() {
             }}
           >
             <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 11 }}
+              style={{ alignItems: "center", flexDirection: "row", gap: 11 }}
             >
               <DishArt title="Poulet curry" size={50} radius={14} />
               <View style={{ flex: 1 }}>
@@ -101,7 +101,7 @@ export default function WelcomeScreen() {
                 minimumFontScale={0.6}
                 style={[
                   theme.text.figure,
-                  { flexShrink: 1, color: theme.color.ink },
+                  { color: theme.color.ink, flexShrink: 1 },
                 ]}
               >
                 566
@@ -115,9 +115,9 @@ export default function WelcomeScreen() {
             </View>
             <View
               style={{
-                marginTop: theme.space.md,
                 backgroundColor: theme.color.surface,
                 borderRadius: 14,
+                marginTop: theme.space.md,
                 paddingHorizontal: theme.space.md,
               }}
             >
@@ -125,29 +125,29 @@ export default function WelcomeScreen() {
                 <View
                   key={item.name}
                   style={{
-                    minHeight: 36,
-                    flexDirection: "row",
                     alignItems: "center",
-                    gap: theme.space.sm,
-                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
                     borderTopColor: theme.color.line,
+                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                    flexDirection: "row",
+                    gap: theme.space.sm,
+                    minHeight: 36,
                   }}
                 >
                   <View
                     style={{
-                      width: 6,
-                      height: 16,
-                      borderRadius: 3,
                       backgroundColor: theme.color[item.tint],
+                      borderRadius: 3,
+                      height: 16,
+                      width: 6,
                     }}
                   />
                   <Text
                     style={[
                       theme.text.label,
                       {
+                        color: theme.color.inkOnSurface,
                         flex: 1,
                         fontWeight: "400",
-                        color: theme.color.inkOnSurface,
                       },
                     ]}
                   >
@@ -155,7 +155,7 @@ export default function WelcomeScreen() {
                   </Text>
                   <Text
                     style={[theme.text.label, { color: theme.color.ink }]}
-                  >{`${item.kcal}\u00a0cal`}</Text>
+                  >{`${item.kcal}\u00A0cal`}</Text>
                 </View>
               ))}
             </View>
@@ -166,8 +166,8 @@ export default function WelcomeScreen() {
       <View
         style={{
           gap: theme.space.xs,
-          paddingHorizontal: 20,
           paddingBottom: insets.bottom + theme.space.md,
+          paddingHorizontal: 20,
         }}
       >
         <Tap
@@ -179,10 +179,10 @@ export default function WelcomeScreen() {
             interactive
             tint={theme.color.primaryFill}
             style={{
-              minHeight: 50,
-              borderRadius: 25,
               alignItems: "center",
+              borderRadius: 25,
               justifyContent: "center",
+              minHeight: 50,
             }}
           >
             <Text
@@ -198,15 +198,15 @@ export default function WelcomeScreen() {
           variant="ghost"
           onPress={() =>
             router.replace({
-              pathname: "/sign-in",
               params: { mode: "sign-in" },
+              pathname: "/sign-in",
             })
           }
         />
         <Text
           style={[
             theme.text.caption,
-            { textAlign: "center", color: theme.color.inkSecondary },
+            { color: theme.color.inkSecondary, textAlign: "center" },
           ]}
         >
           {t("account.welcome.footnote")}

@@ -11,7 +11,9 @@ let shared: string | null = null;
 type Storage = typeof import("@bacons/apple-targets").ExtensionStorage;
 
 function extensionStorage(): Storage | null {
-  if (Platform.OS !== "ios") return null;
+  if (Platform.OS !== "ios") {
+    return null;
+  }
   try {
     // Resolved lazily: the native module only exists in a device build, not in the tests.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -30,24 +32,30 @@ function extensionStorage(): Storage | null {
  */
 export function shareDay(summary: DaySummary, date: string): void {
   const payload = JSON.stringify({
-    date,
-    remaining: summary.remainingKcal,
-    budget: summary.budgetKcal,
-    eaten: summary.consumedKcal,
-    moved: summary.activeDoneKcal,
-    usual:
-      summary.usualSource === "watch" || summary.activeDoneKcal > 0
-        ? summary.usualMovingKcal
-        : 0,
     bonus:
       summary.objectiveSource === "measured"
         ? Math.max(0, summary.movingKcal - summary.usualMovingKcal)
         : 0,
+    budget: summary.budgetKcal,
+    date,
+    eaten: summary.consumedKcal,
+    moved: summary.activeDoneKcal,
+    remaining: summary.remainingKcal,
+    usual:
+      summary.usualSource === "watch" || summary.activeDoneKcal > 0
+        ? summary.usualMovingKcal
+        : 0,
   });
-  if (payload === shared) return;
+
+  if (payload === shared) {
+    return;
+  }
 
   const ExtensionStorage = extensionStorage();
-  if (ExtensionStorage === null) return;
+
+  if (ExtensionStorage === null) {
+    return;
+  }
   try {
     new ExtensionStorage(APP_GROUP).set("day", payload);
     ExtensionStorage.reloadWidget(KIND);
@@ -61,7 +69,10 @@ export function shareDay(summary: DaySummary, date: string): void {
 export function clearWidget(): void {
   shared = null;
   const ExtensionStorage = extensionStorage();
-  if (ExtensionStorage === null) return;
+
+  if (ExtensionStorage === null) {
+    return;
+  }
   try {
     new ExtensionStorage(APP_GROUP).remove("day");
     ExtensionStorage.reloadWidget(KIND);
@@ -73,7 +84,10 @@ export function clearWidget(): void {
 /** The widget speaks the app's language, which can differ from the phone's. */
 export function shareLanguage(language: string): void {
   const ExtensionStorage = extensionStorage();
-  if (ExtensionStorage === null) return;
+
+  if (ExtensionStorage === null) {
+    return;
+  }
   try {
     new ExtensionStorage(APP_GROUP).set("language", language);
     ExtensionStorage.reloadWidget(KIND);

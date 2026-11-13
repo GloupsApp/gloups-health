@@ -9,5 +9,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
  */
 export function useSheetTop(): number {
   const insets = useSafeAreaInsets();
+
   return Platform.OS === "ios" ? 14 : insets.top + 12;
 }

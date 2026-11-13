@@ -1,8 +1,8 @@
-import {
-  type AdditiveRisk,
-  type Meal,
-  type NutrientFinding,
-  type ProductScore,
+import type {
+  AdditiveRisk,
+  Meal,
+  NutrientFinding,
+  ProductScore,
 } from "@gloups/contracts";
 import { create } from "zustand";
 
@@ -75,13 +75,26 @@ const GRAM_STEP = 10;
 let latestLookup = 0;
 
 export const useProductStore = create<ProductStore>((set, get) => ({
-  status: "idle",
-  product: null,
   grams: 100,
-  meal: null,
-  queued: false,
-  saveError: false,
+  log: async () => {
+    const { product, grams } = get();
+    if (!product) return;
 
+    set({ saveError: false });
+    const result = await sendOrQueue("/catalog/log", {
+      barcode: product.barcode,
+      grams,
+      eatenAt: new Date().toISOString(),
+    });
+    if (get().product !== product) return;
+    if (result.status === "error") set({ saveError: true });
+    else
+      set({
+        status: "logged",
+        meal: result.status === "logged" ? result.meal : null,
+        queued: result.status === "queued",
+      });
+  },
   lookup: async (barcode) => {
     const mine = ++latestLookup;
     set({
@@ -120,29 +133,9 @@ export const useProductStore = create<ProductStore>((set, get) => ({
         set({ status: message === "api_error_404" ? "unknown" : "error" });
     }
   },
-
-  setGrams: (grams) => set({ grams: Math.max(GRAM_STEP, Math.round(grams)) }),
-
-  log: async () => {
-    const { product, grams } = get();
-    if (!product) return;
-
-    set({ saveError: false });
-    const result = await sendOrQueue("/catalog/log", {
-      barcode: product.barcode,
-      grams,
-      eatenAt: new Date().toISOString(),
-    });
-    if (get().product !== product) return;
-    if (result.status === "error") set({ saveError: true });
-    else
-      set({
-        status: "logged",
-        meal: result.status === "logged" ? result.meal : null,
-        queued: result.status === "queued",
-      });
-  },
-
+  meal: null,
+  product: null,
+  queued: false,
   reset: () => {
     latestLookup += 1;
     set({
@@ -154,6 +147,9 @@ export const useProductStore = create<ProductStore>((set, get) => ({
       saveError: false,
     });
   },
+  saveError: false,
+  setGrams: (grams) => set({ grams: Math.max(GRAM_STEP, Math.round(grams)) }),
+  status: "idle",
 }));
 
 /** A number to the tenth; the screen writes it with a French decimal comma. */

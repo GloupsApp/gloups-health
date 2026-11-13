@@ -2,7 +2,7 @@ import { mealTypeForHour } from "@gloups/contracts";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 
-import { showToast } from "@/components/Toast";
+import { showToast } from "@/components/toast";
 import { t } from "@/i18n";
 import { formatCalories } from "@/lib/format";
 import type { LogResult } from "@/store/analysis";
@@ -21,18 +21,22 @@ export function announceLogged(
 ): void {
   useDayStore.getState().invalidate();
   void useDayStore.getState().load(todayKey());
+
   if (result.status === "queued") {
     showToast(t("logging.logged.queued"));
+
     return;
   }
 
   const { meal } = result;
   void Haptics.notificationAsync(
     Haptics.NotificationFeedbackType.Success
-  ).catch(() => undefined);
+  ).catch(() => {});
+
   const said = t(`logging.logged.added.${meal.mealType}`, {
     calories: formatCalories(meal.totalKcal),
   });
+
   const undo = {
     label: t("logging.logged.undo"),
     onPress: () =>
@@ -40,7 +44,9 @@ export function announceLogged(
         .getState()
         .remove(meal.id)
         .then((done) => {
-          if (!done) showToast(t("logging.logged.undoFailed"));
+          if (!done) {
+            showToast(t("logging.logged.undoFailed"));
+          }
           useDayStore.getState().invalidate();
           void useDayStore.getState().load(todayKey());
         }),
@@ -50,18 +56,20 @@ export function announceLogged(
   // it is explained once.
   if (meal.mealType === mealTypeForHour(new Date(meal.eatenAt).getHours())) {
     showToast(said, undo);
+
     return;
   }
+
   void AsyncStorage.getItem(MOMENT_EXPLAINED_KEY)
     .then((seen) => {
       if (seen !== null) {
         showToast(said, undo);
+
         return;
       }
+
       showToast(t("logging.logged.momentExplained", { said }), undo);
-      void AsyncStorage.setItem(MOMENT_EXPLAINED_KEY, "1").catch(
-        () => undefined
-      );
+      void AsyncStorage.setItem(MOMENT_EXPLAINED_KEY, "1").catch(() => {});
     })
     .catch(() => showToast(said, undo));
 }

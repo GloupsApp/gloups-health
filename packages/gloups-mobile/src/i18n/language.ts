@@ -1,7 +1,9 @@
-import { getLocales, type Locale } from "expo-localization";
+import { getLocales } from "expo-localization";
+import type { Locale } from "expo-localization";
 
 /** The languages the app is written in. English is the default for everyone else. */
 export const LANGUAGES = ["en", "fr"] as const;
+
 export type Language = (typeof LANGUAGES)[number];
 
 /** What the person picked in the settings: their phone's language, or one of ours. */

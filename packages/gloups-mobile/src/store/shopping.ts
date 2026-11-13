@@ -1,9 +1,9 @@
 import {
   shoppingItemSchema,
   shoppingListSchema,
-  type ShoppingItem,
   parse,
 } from "@gloups/contracts";
+import type { ShoppingItem } from "@gloups/contracts";
 import { create } from "zustand";
 
 import { apiFetch } from "@/api/client";
@@ -20,19 +20,6 @@ interface ShoppingState {
 }
 
 export const useShoppingStore = create<ShoppingState>((set, get) => ({
-  items: [],
-
-  load: async () => {
-    try {
-      const body = await apiFetch("/shopping");
-      const { items } = parse(shoppingListSchema, body);
-      // The same list keeps the same array, so nothing drawn from it redraws.
-      if (JSON.stringify(items) !== JSON.stringify(get().items)) set({ items });
-    } catch {
-      // The list on screen stays as it was.
-    }
-  },
-
   add: async (name, quantity) => {
     try {
       const body = await apiFetch("/shopping", {
@@ -77,15 +64,6 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
     }
   },
 
-  remove: async (id) => {
-    set((state) => ({ items: state.items.filter((item) => item.id !== id) }));
-    try {
-      await apiFetch(`/shopping/${id}`, { method: "DELETE" });
-    } catch {
-      await get().load();
-    }
-  },
-
   clear: async (onlyChecked) => {
     set((state) => ({
       items: onlyChecked ? state.items.filter((item) => !item.checked) : [],
@@ -94,6 +72,28 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
       await apiFetch(onlyChecked ? "/shopping?only=checked" : "/shopping", {
         method: "DELETE",
       });
+    } catch {
+      await get().load();
+    }
+  },
+
+  items: [],
+
+  load: async () => {
+    try {
+      const body = await apiFetch("/shopping");
+      const { items } = parse(shoppingListSchema, body);
+      // The same list keeps the same array, so nothing drawn from it redraws.
+      if (JSON.stringify(items) !== JSON.stringify(get().items)) set({ items });
+    } catch {
+      // The list on screen stays as it was.
+    }
+  },
+
+  remove: async (id) => {
+    set((state) => ({ items: state.items.filter((item) => item.id !== id) }));
+    try {
+      await apiFetch(`/shopping/${id}`, { method: "DELETE" });
     } catch {
       await get().load();
     }

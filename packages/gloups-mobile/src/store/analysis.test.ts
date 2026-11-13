@@ -4,30 +4,35 @@ import { sendOrQueue, useAnalysisStore } from "./analysis";
 
 jest.mock("@/api/client", () => ({
   apiFetch: jest.fn(),
-  newRequestId: () => "request-under-test",
-  streamPath: (path: string) => `https://api.test${path}`,
   authHeaders: jest.fn(async () => ({ authorization: "Bearer token" })),
   ensureSession: jest.fn(async () => "token"),
   languageHeaders: () => ({ "accept-language": "fr" }),
+  newRequestId: () => "request-under-test",
   sessionRefused: jest.fn(async () => new Error("signed_out")),
+  streamPath: (path: string) => `https://api.test${path}`,
 }));
+
 jest.mock("@/api/sse", () => ({ streamSse: jest.fn() }));
+
 jest.mock("@/health/sync", () => ({ mirrorMealToHealth: jest.fn() }));
+
 jest.mock("@/store/me", () => ({
-  useMeStore: { getState: () => ({ load: jest.fn(async () => undefined) }) },
+  useMeStore: { getState: () => ({ load: jest.fn(async () => {}) }) },
 }));
+
 jest.mock("expo-file-system/legacy", () => {
   const files: Record<string, string> = {};
+
   return {
-    documentDirectory: "file:///docs/",
     EncodingType: { Base64: "base64" },
-    makeDirectoryAsync: jest.fn(async () => undefined),
-    writeAsStringAsync: jest.fn(async (uri: string, data: string) => {
-      files[uri] = data;
-    }),
-    readAsStringAsync: jest.fn(async (uri: string) => files[uri]),
     deleteAsync: jest.fn(async (uri: string) => {
       delete files[uri];
+    }),
+    documentDirectory: "file:///docs/",
+    makeDirectoryAsync: jest.fn(async () => undefined),
+    readAsStringAsync: jest.fn(async (uri: string) => files[uri]),
+    writeAsStringAsync: jest.fn(async (uri: string, data: string) => {
+      files[uri] = data;
     }),
   };
 });
@@ -37,37 +42,38 @@ import { streamSse } from "@/api/sse";
 
 const mockedFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
 const mockedStream = streamSse as jest.MockedFunction<typeof streamSse>;
+
 const mockedRefused = sessionRefused as jest.MockedFunction<
   typeof sessionRefused
 >;
 
 const meal = {
-  id: "m1",
+  carbG: 56,
   eatenAt: "2026-09-10T19:20:00.000Z",
+  fatG: 17,
+  id: "m1",
+  items: [],
+  kcalHigh: 628,
+  kcalLow: 504,
   mealType: "dinner",
+  proteinG: 42,
   source: "text",
   status: "analyzed",
   title: "Poulet curry, riz basmati",
   totalKcal: 566,
-  kcalLow: 504,
-  kcalHigh: 628,
-  proteinG: 42,
-  carbG: 56,
-  fatG: 17,
-  items: [],
 };
 
 describe("useAnalysisStore", () => {
   beforeEach(() => {
-    useAnalysisStore.setState({ phase: "idle", meal: null, quota: null });
+    useAnalysisStore.setState({ meal: null, phase: "idle", quota: null });
     mockedFetch.mockReset();
   });
 
   it("lands on the result with the parsed meal", async () => {
     mockedFetch.mockResolvedValue({
-      meal,
-      quota: { remaining: 2, limit: 3 },
       cached: false,
+      meal,
+      quota: { limit: 3, remaining: 2 },
     });
 
     await useAnalysisStore.getState().analyseText("poulet curry", "text");
@@ -98,15 +104,16 @@ describe("useAnalysisStore", () => {
 
     mockedFetch.mockReset();
     mockedFetch.mockResolvedValue({
-      meal,
-      quota: { remaining: 2, limit: 3 },
       cached: false,
+      meal,
+      quota: { limit: 3, remaining: 2 },
     });
     await useAnalysisStore.getState().flushQueue();
 
     const body = JSON.parse(String(mockedFetch.mock.calls[0][1]?.body)) as {
       requestId: string;
     };
+
     expect(body.requestId).toBe("request-under-test");
   });
 
@@ -117,9 +124,9 @@ describe("useAnalysisStore", () => {
 
     mockedFetch.mockReset();
     mockedFetch.mockResolvedValue({
-      meal,
-      quota: { remaining: 2, limit: 3 },
       cached: false,
+      meal,
+      quota: { limit: 3, remaining: 2 },
     });
 
     // The home screen flushes as it mounts and the waiting banner has a button
@@ -159,7 +166,7 @@ describe("useAnalysisStore", () => {
 
 describe("photo analysis", () => {
   beforeEach(() => {
-    useAnalysisStore.setState({ phase: "idle", meal: null, quota: null });
+    useAnalysisStore.setState({ meal: null, phase: "idle", quota: null });
     mockedStream.mockReset();
     mockedRefused.mockClear();
   });
@@ -176,19 +183,20 @@ describe("photo analysis", () => {
 
   it("asks for ways to lighten the plate once it is shown, and applies one on a tap", async () => {
     const tip = {
-      text: "Moitié de sauce.",
-      action: { kind: "resize", itemId: "i2", quantity: 60 },
+      action: { itemId: "i2", kind: "resize", quantity: 60 },
       deltaKcal: -180,
       deltaProteinG: -6,
+      text: "Moitié de sauce.",
     };
+
     mockedFetch.mockReset();
     mockedFetch.mockResolvedValueOnce({
-      tips: [tip, { ...tip, action: { kind: "remove", itemId: "i2" } }],
+      tips: [tip, { ...tip, action: { itemId: "i2", kind: "remove" } }],
     });
     mockedStream.mockImplementationOnce(async ({ onMessage }) => {
       onMessage({
-        event: "done",
         data: JSON.stringify({ meal, quota: { remaining: 2, limit: 3 } }),
+        event: "done",
       });
     });
 
@@ -220,8 +228,8 @@ describe("photo analysis", () => {
           signal?.onAbort(() => resolve());
           late = () =>
             onMessage({
-              event: "item",
               data: JSON.stringify({ item: { name: "riz" } }),
+              event: "item",
             });
         })
     );
@@ -245,8 +253,8 @@ describe("photo analysis", () => {
       .mockRejectedValueOnce(new Error("api_error_500"))
       .mockImplementationOnce(async ({ onMessage }) => {
         onMessage({
-          event: "done",
           data: JSON.stringify({ meal, quota: { remaining: 2, limit: 3 } }),
+          event: "done",
         });
       });
 
@@ -256,28 +264,30 @@ describe("photo analysis", () => {
     await useAnalysisStore.getState().retry();
 
     expect(useAnalysisStore.getState().phase).toBe("done");
+
     const [first, second] = mockedStream.mock.calls.map(
       ([options]) => options.body as { requestId: string; image: string }
     );
+
     expect(second).toMatchObject({
-      requestId: first.requestId,
       image: "aGVsbG8=",
+      requestId: first.requestId,
     });
   });
 
   it("sends the photo with the language the app speaks", async () => {
     mockedStream.mockImplementationOnce(async ({ onMessage }) => {
       onMessage({
-        event: "done",
         data: JSON.stringify({ meal, quota: { remaining: 2, limit: 3 } }),
+        event: "done",
       });
     });
 
     await useAnalysisStore.getState().analysePhoto("aGVsbG8=");
 
     expect(mockedStream.mock.calls.at(-1)?.[0].headers).toEqual({
-      authorization: "Bearer token",
       "accept-language": "fr",
+      authorization: "Bearer token",
     });
   });
 
@@ -340,21 +350,21 @@ describe("sendOrQueue", () => {
 
 describe("correction", () => {
   beforeEach(() => {
-    useAnalysisStore.setState({ phase: "idle", meal: null, quota: null });
+    useAnalysisStore.setState({ meal: null, phase: "idle", quota: null });
     mockedFetch.mockReset();
   });
 
   it("replaces the meal with the corrected one", async () => {
     mockedFetch.mockResolvedValue({
-      meal,
-      quota: { remaining: 2, limit: 3 },
       cached: false,
+      meal,
+      quota: { limit: 3, remaining: 2 },
     });
     await useAnalysisStore.getState().analyseText("poulet curry", "text");
 
     mockedFetch.mockResolvedValue({
-      meal: { ...meal, totalKcal: 360, items: [] },
-      quota: { remaining: 1, limit: 3 },
+      meal: { ...meal, items: [], totalKcal: 360 },
+      quota: { limit: 3, remaining: 1 },
     });
     await useAnalysisStore.getState().correct("sans la sauce");
 
@@ -365,7 +375,7 @@ describe("correction", () => {
   });
 
   it("does nothing when there is no meal to correct", async () => {
-    useAnalysisStore.setState({ phase: "idle", meal: null });
+    useAnalysisStore.setState({ meal: null, phase: "idle" });
     await useAnalysisStore.getState().correct("plus gros");
     expect(mockedFetch).not.toHaveBeenCalled();
     expect(useAnalysisStore.getState().phase).toBe("idle");
@@ -374,21 +384,21 @@ describe("correction", () => {
 
 describe("after a correction", () => {
   beforeEach(() => {
-    useAnalysisStore.setState({ phase: "idle", meal: null, quota: null });
+    useAnalysisStore.setState({ meal: null, phase: "idle", quota: null });
     mockedFetch.mockReset();
   });
 
   it("lands back on a result that can be confirmed", async () => {
     mockedFetch.mockResolvedValue({
-      meal,
-      quota: { remaining: 2, limit: 3 },
       cached: false,
+      meal,
+      quota: { limit: 3, remaining: 2 },
     });
     await useAnalysisStore.getState().analyseText("poulet curry", "text");
 
     mockedFetch.mockResolvedValue({
       meal: { ...meal, totalKcal: 320 },
-      quota: { remaining: 1, limit: 3 },
+      quota: { limit: 3, remaining: 1 },
     });
     await useAnalysisStore.getState().correct("bien plus petit");
 
@@ -401,9 +411,9 @@ describe("after a correction", () => {
 
   it("clears everything on reset so the next capture starts clean", async () => {
     mockedFetch.mockResolvedValue({
-      meal,
-      quota: { remaining: 2, limit: 3 },
       cached: false,
+      meal,
+      quota: { limit: 3, remaining: 2 },
     });
     await useAnalysisStore.getState().analyseText("poulet curry", "text");
 

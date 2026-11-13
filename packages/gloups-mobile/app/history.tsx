@@ -13,40 +13,43 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useShallow } from "zustand/react/shallow";
 
-import { Button } from "@/components/Button";
-import { DayTotal } from "@/components/DayTotal";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Glass } from "@/components/Glass";
-import { GloupMark } from "@/components/GloupMark";
-import { Icon } from "@/components/Icon";
-import { MealCard, ROW_INSET } from "@/components/MealCard";
-import { SearchField } from "@/components/SearchField";
-import { Tap } from "@/components/Tap";
+import { Button } from "@/components/button";
+import { DayTotal } from "@/components/day-total";
+import { Eyebrow } from "@/components/eyebrow";
+import { Glass } from "@/components/glass";
+import { GloupMark } from "@/components/gloup-mark";
+import { Icon } from "@/components/icon";
+import { MealCard, ROW_INSET } from "@/components/meal-card";
+import { SearchField } from "@/components/search-field";
+import { Tap } from "@/components/tap";
 import { formatKcal } from "@/lib/format";
 import { useNow } from "@/lib/now";
 import { bandColor, productImage } from "@/lib/product";
 import { todayKey } from "@/store/day";
-import { useMealSearchStore, groupByDay, type DayGroup } from "@/store/history";
-import { useProductSearchStore } from "@/store/productSearch";
-import { useTheme } from "@/theme/useTheme";
+import { useMealSearchStore, groupByDay } from "@/store/history";
+import type { DayGroup } from "@/store/history";
+import { useProductSearchStore } from "@/store/product-search";
+import { useTheme } from "@/theme/use-theme";
 
 const openMeal = (id: string) =>
-  router.push({ pathname: "/meal/[id]", params: { id } });
+  router.push({ params: { id }, pathname: "/meal/[id]" });
 
 export default function HistoryScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+
   const { status, meals, objectives, nextBefore, loadingMore } =
     useMealSearchStore(
       useShallow((state) => ({
-        status: state.status,
-        meals: state.meals,
-        objectives: state.objectives,
-        nextBefore: state.nextBefore,
         loadingMore: state.loadingMore,
+        meals: state.meals,
+        nextBefore: state.nextBefore,
+        objectives: state.objectives,
+        status: state.status,
       }))
     );
+
   const products = useProductSearchStore((state) => state.products);
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -61,8 +64,12 @@ export default function HistoryScreen() {
   // whole journal comes back, which is the right answer to an empty box.
   useEffect(() => {
     void useMealSearchStore.getState().load(query);
-    if (query.length >= 2) void useProductSearchStore.getState().search(query);
-    else useProductSearchStore.getState().reset();
+
+    if (query.length >= 2) {
+      void useProductSearchStore.getState().search(query);
+    } else {
+      useProductSearchStore.getState().reset();
+    }
   }, [query]);
 
   // The day labels are words: `t` changes with the language, so the groups follow it.
@@ -73,10 +80,11 @@ export default function HistoryScreen() {
   const renderGroup = useCallback(
     ({ item }: { item: DayGroup }) => {
       const line = {
-        marginLeft: ROW_INSET,
-        height: StyleSheet.hairlineWidth,
         backgroundColor: theme.color.line,
+        height: StyleSheet.hairlineWidth,
+        marginLeft: ROW_INSET,
       };
+
       const heading = (
         <>
           <View style={{ flex: 1 }}>
@@ -91,11 +99,11 @@ export default function HistoryScreen() {
           {item.date === todayKey() ? (
             <View
               style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: theme.space.sm,
                 minHeight: 44,
                 paddingHorizontal: theme.space.lg,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.space.sm,
               }}
             >
               {heading}
@@ -104,30 +112,30 @@ export default function HistoryScreen() {
             <Tap
               onPress={() =>
                 router.push({
-                  pathname: "/day/[date]",
                   params: { date: item.date },
+                  pathname: "/day/[date]",
                 })
               }
               accessibilityLabel={
                 objectives[item.date] === undefined
                   ? t("logging.history.dayLabel", {
-                      label: item.label,
                       kcal: formatKcal(item.totalKcal),
+                      label: item.label,
                     })
                   : t("logging.history.dayLabelGoal", {
-                      label: item.label,
-                      kcal: formatKcal(item.totalKcal),
                       goal: formatKcal(objectives[item.date]),
+                      kcal: formatKcal(item.totalKcal),
+                      label: item.label,
                     })
               }
               accessibilityHint={t("logging.history.openDay")}
               style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: theme.space.sm,
                 minHeight: 44,
                 paddingLeft: theme.space.lg,
                 paddingRight: theme.space.sm,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.space.sm,
               }}
             >
               {heading}
@@ -141,9 +149,9 @@ export default function HistoryScreen() {
           )}
           <View
             style={{
+              backgroundColor: theme.color.card,
               borderRadius: theme.radius.card,
               overflow: "hidden",
-              backgroundColor: theme.color.card,
             }}
           >
             {item.meals.map((meal, index) => (
@@ -160,14 +168,16 @@ export default function HistoryScreen() {
   );
 
   const productHeader = useMemo(() => {
-    if (products.length === 0) return null;
+    if (products.length === 0) {
+      return null;
+    }
 
     return (
       <View style={{ marginBottom: theme.space.xl }}>
         <View
           style={{
-            minHeight: 44,
             justifyContent: "center",
+            minHeight: 44,
             paddingHorizontal: theme.space.lg,
           }}
         >
@@ -175,9 +185,9 @@ export default function HistoryScreen() {
         </View>
         <View
           style={{
+            backgroundColor: theme.color.card,
             borderRadius: theme.radius.card,
             overflow: "hidden",
-            backgroundColor: theme.color.card,
           }}
         >
           {products.slice(0, 4).map((product, index) => (
@@ -185,39 +195,39 @@ export default function HistoryScreen() {
               {index > 0 && (
                 <View
                   style={{
-                    marginLeft: ROW_INSET,
-                    height: StyleSheet.hairlineWidth,
                     backgroundColor: theme.color.line,
+                    height: StyleSheet.hairlineWidth,
+                    marginLeft: ROW_INSET,
                   }}
                 />
               )}
               <Tap
                 onPress={() =>
                   router.push({
-                    pathname: "/product",
                     params: { barcode: product.barcode },
+                    pathname: "/product",
                   })
                 }
                 accessibilityLabel={t("logging.productVerdict.view", {
                   name: product.name,
                 })}
                 style={{
-                  minHeight: 64,
-                  flexDirection: "row",
                   alignItems: "center",
+                  flexDirection: "row",
                   gap: 12,
-                  paddingVertical: 10,
+                  minHeight: 64,
                   paddingLeft: theme.space.lg,
                   paddingRight: theme.space.md,
+                  paddingVertical: 10,
                 }}
               >
                 {productImage(product) === null ? (
                   <View
                     style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 10,
                       backgroundColor: theme.color.surface,
+                      borderRadius: 10,
+                      height: 44,
+                      width: 44,
                     }}
                   />
                 ) : (
@@ -225,10 +235,10 @@ export default function HistoryScreen() {
                     source={{ uri: productImage(product) as string }}
                     resizeMode="contain"
                     style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 10,
                       backgroundColor: "#FFFFFF",
+                      borderRadius: 10,
+                      height: 44,
+                      width: 44,
                     }}
                   />
                 )}
@@ -252,13 +262,13 @@ export default function HistoryScreen() {
                 {product.score !== null && (
                   <View
                     style={{
-                      minWidth: 32,
-                      height: 32,
-                      paddingHorizontal: 6,
-                      borderRadius: 16,
-                      backgroundColor: bandColor(product.score.band, theme),
                       alignItems: "center",
+                      backgroundColor: bandColor(product.score.band, theme),
+                      borderRadius: 16,
+                      height: 32,
                       justifyContent: "center",
+                      minWidth: 32,
+                      paddingHorizontal: 6,
                     }}
                   >
                     <Text style={[theme.text.meta, { color: "#FFFFFF" }]}>
@@ -281,11 +291,11 @@ export default function HistoryScreen() {
   }, [products, theme, t]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <View
         style={{
-          paddingTop: insets.top + theme.space.xs,
           paddingHorizontal: theme.space.screen,
+          paddingTop: insets.top + theme.space.xs,
         }}
       >
         <Tap
@@ -297,11 +307,11 @@ export default function HistoryScreen() {
             interactive
             fallback={theme.color.card}
             style={{
-              height: 44,
+              alignItems: "center",
               borderRadius: 22,
               flexDirection: "row",
-              alignItems: "center",
               gap: 2,
+              height: 44,
               paddingLeft: 10,
               paddingRight: 16,
             }}
@@ -315,10 +325,10 @@ export default function HistoryScreen() {
       </View>
       <View
         style={{
+          gap: theme.space.sm,
+          paddingBottom: theme.space.sm,
           paddingHorizontal: theme.space.screen,
           paddingTop: theme.space.sm,
-          paddingBottom: theme.space.sm,
-          gap: theme.space.sm,
         }}
       >
         <Text
@@ -335,16 +345,16 @@ export default function HistoryScreen() {
       </View>
 
       {status === "loading" || status === "idle" ? (
-        <View style={{ paddingTop: 40, alignItems: "center" }}>
+        <View style={{ alignItems: "center", paddingTop: 40 }}>
           <ActivityIndicator color={theme.color.accent} />
         </View>
       ) : groups.length === 0 && products.length === 0 ? (
         <View
           style={{
+            alignItems: "center",
+            gap: theme.space.xs,
             paddingHorizontal: theme.space.xxl,
             paddingTop: 40,
-            gap: theme.space.xs,
-            alignItems: "center",
           }}
         >
           <GloupMark size={56} />
@@ -352,9 +362,9 @@ export default function HistoryScreen() {
             style={[
               theme.text.heading,
               {
+                color: theme.color.ink,
                 marginTop: theme.space.sm,
                 textAlign: "center",
-                color: theme.color.ink,
               },
             ]}
           >
@@ -366,10 +376,10 @@ export default function HistoryScreen() {
             style={[
               theme.text.body,
               {
+                color: theme.color.inkSecondary,
                 fontSize: 15,
                 lineHeight: 20,
                 textAlign: "center",
-                color: theme.color.inkSecondary,
               },
             ]}
           >
@@ -386,9 +396,9 @@ export default function HistoryScreen() {
           ListHeaderComponent={productHeader ?? undefined}
           keyboardDismissMode="on-drag"
           contentContainerStyle={{
+            paddingBottom: insets.bottom + theme.space.xl,
             paddingHorizontal: theme.space.screen,
             paddingTop: theme.space.xs,
-            paddingBottom: insets.bottom + theme.space.xl,
           }}
           onEndReached={() => void useMealSearchStore.getState().loadMore()}
           onEndReachedThreshold={0.4}
@@ -410,9 +420,9 @@ export default function HistoryScreen() {
                 style={[
                   theme.text.caption,
                   {
-                    textAlign: "center",
                     color: theme.color.inkSecondary,
                     marginBottom: 20,
+                    textAlign: "center",
                   },
                 ]}
               >
@@ -426,13 +436,13 @@ export default function HistoryScreen() {
       {status === "offline" && (
         <View
           style={{
-            marginHorizontal: theme.space.screen,
-            marginBottom: insets.bottom + theme.space.md,
-            flexDirection: "row",
             alignItems: "center",
-            gap: theme.space.md,
             backgroundColor: theme.color.card,
             borderRadius: theme.radius.card,
+            flexDirection: "row",
+            gap: theme.space.md,
+            marginBottom: insets.bottom + theme.space.md,
+            marginHorizontal: theme.space.screen,
             padding: theme.space.lg,
           }}
         >
@@ -440,7 +450,7 @@ export default function HistoryScreen() {
           <Text
             style={[
               theme.text.caption,
-              { flex: 1, color: theme.color.inkSecondary },
+              { color: theme.color.inkSecondary, flex: 1 },
             ]}
           >
             {t("logging.history.offline")}
@@ -451,8 +461,8 @@ export default function HistoryScreen() {
       {status === "error" && (
         <View
           style={{
-            paddingHorizontal: theme.space.screen,
             paddingBottom: insets.bottom + theme.space.md,
+            paddingHorizontal: theme.space.screen,
           }}
         >
           <Button

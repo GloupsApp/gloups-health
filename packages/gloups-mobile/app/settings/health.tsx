@@ -13,27 +13,23 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
 import { apiFetch } from "@/api/client";
-import { Eyebrow } from "@/components/Eyebrow";
-import { Icon } from "@/components/Icon";
-import { SheetHeader } from "@/components/SheetHeader";
-import { Tap } from "@/components/Tap";
+import { Eyebrow } from "@/components/eyebrow";
+import { Icon } from "@/components/icon";
+import { SheetHeader } from "@/components/sheet-header";
+import { Tap } from "@/components/tap";
 import { getHealthBridge } from "@/health/bridge";
 import { healthStoreOffered } from "@/health/offered";
 import {
   DEFAULT_PREFERENCES,
   readPreferences,
   writePreferences,
-  type HealthPreferences,
 } from "@/health/preferences";
-import {
-  connectHealth,
-  healthConnected,
-  pullFromHealth,
-  type SyncOutcome,
-} from "@/health/sync";
+import type { HealthPreferences } from "@/health/preferences";
+import { connectHealth, healthConnected, pullFromHealth } from "@/health/sync";
+import type { SyncOutcome } from "@/health/sync";
 import { t as translate } from "@/i18n";
 import { useDayStore, todayKey } from "@/store/day";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 /** "Apple Health" or "Apple Santé", in the app's current language. */
 const storeName = () => translate("account.healthStore.iosFull");
@@ -46,7 +42,9 @@ const READ_ROWS = [
 
 /** Only iOS has a store to connect; a link that lands here elsewhere goes home. */
 export default function HealthSettingsRoute() {
-  if (!healthStoreOffered()) return <Redirect href="/" />;
+  if (!healthStoreOffered()) {
+    return <Redirect href="/" />;
+  }
   return <HealthSettingsScreen />;
 }
 
@@ -57,8 +55,10 @@ function HealthSettingsScreen() {
   const [outcome, setOutcome] = useState<SyncOutcome | null>(null);
   // The screen reads Health as soon as it opens.
   const [busy, setBusy] = useState(true);
+
   const [preferences, setPreferences] =
     useState<HealthPreferences>(DEFAULT_PREFERENCES);
+
   const [available, setAvailable] = useState(false);
 
   const toggle = async (key: keyof HealthPreferences) => {
@@ -75,18 +75,22 @@ function HealthSettingsScreen() {
         setPreferences(stored);
         const present = bridge !== null && (await bridge.isAvailable());
         setAvailable(present);
+
         if (!present) {
           setOutcome({
-            status: "unavailable",
             daysWritten: 0,
+            status: "unavailable",
             weightsWritten: 0,
           });
+
           return;
         }
+
         if (ask ? !(await connectHealth(bridge)) : !(await healthConnected())) {
           setOutcome(
-            ask ? { status: "denied", daysWritten: 0, weightsWritten: 0 } : null
+            ask ? { daysWritten: 0, status: "denied", weightsWritten: 0 } : null
           );
+
           return;
         }
 
@@ -95,20 +99,23 @@ function HealthSettingsScreen() {
           {
             sync: (payload) =>
               apiFetch("/health/sync", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
                 body: JSON.stringify(payload),
+                headers: { "content-type": "application/json" },
+                method: "POST",
               }),
           },
           new Date(),
           stored
         );
+
         setOutcome(result);
-        if (result.status === "synced")
+
+        if (result.status === "synced") {
           await useDayStore.getState().load(todayKey());
+        }
       })
       .catch(() =>
-        setOutcome({ status: "failed", daysWritten: 0, weightsWritten: 0 })
+        setOutcome({ daysWritten: 0, status: "failed", weightsWritten: 0 })
       )
       .finally(() => setBusy(false));
 
@@ -132,15 +139,15 @@ function HealthSettingsScreen() {
   } as const;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <SheetHeader done onClose={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={{
+          gap: theme.space.xl,
+          paddingBottom: insets.bottom + 24,
           paddingHorizontal: theme.space.screen,
           paddingTop: theme.space.xs,
-          paddingBottom: insets.bottom + 24,
-          gap: theme.space.xl,
         }}
       >
         <View
@@ -160,22 +167,22 @@ function HealthSettingsScreen() {
         <View style={group}>
           <View
             style={{
-              minHeight: 60,
-              flexDirection: "row",
               alignItems: "center",
+              flexDirection: "row",
               gap: theme.space.md,
+              minHeight: 60,
               paddingHorizontal: theme.space.lg,
               paddingVertical: 10,
             }}
           >
             <View
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 8,
-                backgroundColor: theme.color.surface,
                 alignItems: "center",
+                backgroundColor: theme.color.surface,
+                borderRadius: 8,
+                height: 30,
                 justifyContent: "center",
+                width: 30,
               }}
             >
               <Icon name="heart" size={18} fill={theme.color.danger} />
@@ -217,23 +224,23 @@ function HealthSettingsScreen() {
                   : t("account.health.connect")
               }
               accessibilityState={{
-                disabled: busy || (!available && outcome !== null),
                 busy,
+                disabled: busy || (!available && outcome !== null),
               }}
               style={{
+                alignItems: "center",
+                borderTopColor: theme.color.line,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                flexDirection: "row",
+                gap: theme.space.sm,
                 minHeight: 48,
                 paddingRight: theme.space.lg,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.space.sm,
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: theme.color.line,
               }}
             >
               <Text
                 style={[
                   theme.text.body,
-                  { flex: 1, color: theme.color.accentText },
+                  { color: theme.color.accentText, flex: 1 },
                 ]}
               >
                 {linked
@@ -254,19 +261,19 @@ function HealthSettingsScreen() {
               <View
                 key={row.key}
                 style={{
-                  flexDirection: "row",
                   alignItems: "center",
+                  flexDirection: "row",
                   paddingLeft: theme.space.lg,
                 }}
               >
                 <View
                   style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 8,
-                    backgroundColor: theme.color.accent,
                     alignItems: "center",
+                    backgroundColor: theme.color.accent,
+                    borderRadius: 8,
+                    height: 30,
                     justifyContent: "center",
+                    width: 30,
                   }}
                 >
                   <Svg
@@ -285,25 +292,25 @@ function HealthSettingsScreen() {
                 {/* Indented like a system list, so the rule starts under the label. */}
                 <View
                   style={{
-                    flex: 1,
-                    minHeight: 52,
-                    marginLeft: theme.space.md,
-                    paddingRight: theme.space.lg,
-                    flexDirection: "row",
                     alignItems: "center",
-                    gap: theme.space.md,
-                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
                     borderTopColor: theme.color.line,
+                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                    flex: 1,
+                    flexDirection: "row",
+                    gap: theme.space.md,
+                    marginLeft: theme.space.md,
+                    minHeight: 52,
+                    paddingRight: theme.space.lg,
                   }}
                 >
                   <Text
                     style={[
                       theme.text.body,
                       {
-                        flex: 1,
                         color: switchable
                           ? theme.color.ink
                           : theme.color.inkTertiary,
+                        flex: 1,
                       },
                     ]}
                   >
@@ -315,8 +322,8 @@ function HealthSettingsScreen() {
                     onValueChange={() => void toggle(row.key)}
                     accessibilityLabel={t(`account.health.rows.${row.key}`)}
                     trackColor={{
-                      true: theme.color.primaryFill,
                       false: theme.color.line,
+                      true: theme.color.primaryFill,
                     }}
                   />
                 </View>
@@ -327,8 +334,8 @@ function HealthSettingsScreen() {
             style={[
               theme.text.caption,
               {
-                paddingHorizontal: theme.space.lg,
                 color: theme.color.inkSecondary,
+                paddingHorizontal: theme.space.lg,
               },
             ]}
           >
@@ -341,10 +348,12 @@ function HealthSettingsScreen() {
 }
 
 function describe(outcome: SyncOutcome | null): string {
-  if (outcome === null) return translate("account.health.status.notConnected");
+  if (outcome === null) {
+    return translate("account.health.status.notConnected");
+  }
 
   switch (outcome.status) {
-    case "synced":
+    case "synced": {
       return outcome.daysWritten === 0
         ? translate("account.health.status.upToDate")
         : outcome.daysWritten === 1
@@ -354,13 +363,17 @@ function describe(outcome: SyncOutcome | null): string {
           : translate("account.health.status.daysOther", {
               count: outcome.daysWritten,
             });
-    case "denied":
+    }
+    case "denied": {
       return translate("account.health.status.denied", { store: storeName() });
-    case "unavailable":
+    }
+    case "unavailable": {
       return translate("account.health.status.unavailable", {
         store: storeName(),
       });
-    default:
+    }
+    default: {
       return translate("account.health.status.failed");
+    }
   }
 }

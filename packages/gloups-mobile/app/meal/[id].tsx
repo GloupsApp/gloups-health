@@ -14,18 +14,18 @@ import {
 } from "react-native";
 import { useShallow } from "zustand/react/shallow";
 
-import { AddFoodSheet } from "@/components/AddFoodSheet";
-import { BottomBar } from "@/components/BottomBar";
-import { Button } from "@/components/Button";
-import { CorrectionSheet } from "@/components/CorrectionSheet";
-import { DishArt } from "@/components/DishArt";
-import { Glass } from "@/components/Glass";
-import { Icon } from "@/components/Icon";
-import { MealPhoto } from "@/components/MealPhoto";
-import { MealResult } from "@/components/MealResult";
-import { Tap } from "@/components/Tap";
-import { showToast } from "@/components/Toast";
-import { UndoRemove } from "@/components/UndoRemove";
+import { AddFoodSheet } from "@/components/add-food-sheet";
+import { BottomBar } from "@/components/bottom-bar";
+import { Button } from "@/components/button";
+import { CorrectionSheet } from "@/components/correction-sheet";
+import { DishArt } from "@/components/dish-art";
+import { Glass } from "@/components/glass";
+import { Icon } from "@/components/icon";
+import { MealPhoto } from "@/components/meal-photo";
+import { MealResult } from "@/components/meal-result";
+import { Tap } from "@/components/tap";
+import { showToast } from "@/components/toast";
+import { UndoRemove } from "@/components/undo-remove";
 import { formatCalories } from "@/lib/format";
 import { announceLogged } from "@/lib/logged";
 import { useSheetTop } from "@/lib/sheet";
@@ -34,7 +34,7 @@ import { useDayStore, todayKey } from "@/store/day";
 import { useFavoritesStore } from "@/store/favorites";
 import { useHistoryStore } from "@/store/history";
 import { useMealStore } from "@/store/meal";
-import { useTheme } from "@/theme/useTheme";
+import { useTheme } from "@/theme/use-theme";
 
 type MenuAction = "pin" | "again" | "correct" | "coach" | "delete" | "cancel";
 
@@ -49,6 +49,7 @@ export default function MealScreen() {
   const sheetTop = useSheetTop();
   const { width } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
+
   const {
     status,
     meal,
@@ -67,24 +68,26 @@ export default function MealScreen() {
     reset,
   } = useMealStore(
     useShallow((state) => ({
-      status: state.status,
-      meal: state.meal,
-      load: state.load,
-      setMealType: state.setMealType,
-      correct: state.correct,
-      remove: state.remove,
-      swapItem: state.swapItem,
-      confirmItem: state.confirmItem,
-      resizeItem: state.resizeItem,
       addItems: state.addItems,
-      removeItem: state.removeItem,
-      detachItem: state.detachItem,
-      setTime: state.setTime,
       answerCooking: state.answerCooking,
+      confirmItem: state.confirmItem,
+      correct: state.correct,
+      detachItem: state.detachItem,
+      load: state.load,
+      meal: state.meal,
+      remove: state.remove,
+      removeItem: state.removeItem,
       reset: state.reset,
+      resizeItem: state.resizeItem,
+      setMealType: state.setMealType,
+      setTime: state.setTime,
+      status: state.status,
+      swapItem: state.swapItem,
     }))
   );
+
   const loadDay = useDayStore((state) => state.load);
+
   const {
     favorites,
     load: loadFavorites,
@@ -98,6 +101,7 @@ export default function MealScreen() {
       unpin: state.unpin,
     }))
   );
+
   const [removed, setRemoved] = useState<MealItem | null>(null);
   const [correcting, setCorrecting] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -112,7 +116,9 @@ export default function MealScreen() {
   };
 
   useEffect(() => {
-    if (id) void load(id);
+    if (id) {
+      void load(id);
+    }
   }, [id, load]);
 
   useEffect(() => {
@@ -123,6 +129,7 @@ export default function MealScreen() {
   const pinnedMeal = favorites.find(
     (favorite) => favorite.kind === "meal" && favorite.sourceMealId === id
   );
+
   const pinnedItems = useMemo(
     () =>
       new Set(
@@ -142,11 +149,16 @@ export default function MealScreen() {
           ? favorite.kind === "meal" && favorite.sourceMealId === id
           : favorite.kind === "food" && favorite.sourceItemId === itemId
       );
+
       if (already !== undefined) {
         void unpin(already.id);
+
         return;
       }
-      if (id) void pin(id, itemId);
+
+      if (id) {
+        void pin(id, itemId);
+      }
     },
     [favorites, id, pin, unpin]
   );
@@ -156,19 +168,23 @@ export default function MealScreen() {
     (itemId: string, name: string) => void swapItem(itemId, name),
     [swapItem]
   );
+
   const onConfirm = useCallback(
     (itemId: string) => void confirmItem(itemId),
     [confirmItem]
   );
+
   const onResize = useCallback(
     (itemId: string, quantity: number, unit?: string) =>
       void resizeItem(itemId, quantity, unit),
     [resizeItem]
   );
+
   const onDetach = useCallback(
     (itemId: string) => void detachItem(itemId),
     [detachItem]
   );
+
   const onRemove = useCallback(
     (itemId: string) => {
       setRemoved(
@@ -180,14 +196,17 @@ export default function MealScreen() {
     },
     [removeItem]
   );
+
   const onTime = useCallback(
     (eatenAt: Date) => void setTime(eatenAt),
     [setTime]
   );
+
   const onMealType = useCallback(
     (type: MealType) => void setMealType(type),
     [setMealType]
   );
+
   const onCooking = useCallback(
     (fat: boolean) => void answerCooking(fat),
     [answerCooking]
@@ -200,35 +219,42 @@ export default function MealScreen() {
   };
 
   const repeat = async () => {
-    if (meal === null || repeating) return;
+    if (meal === null || repeating) {
+      return;
+    }
     setRepeating(true);
+
     const result = await sendOrQueue(`/meals/${meal.id}/repeat`, {
       mealType: meal.mealType,
     });
+
     setRepeating(false);
+
     if (result.status === "error") {
       Alert.alert(
         t("logging.meal.repeatFailedTitle"),
         t("logging.meal.repeatFailedBody")
       );
+
       return;
     }
+
     reset();
     router.back();
     announceLogged(result);
   };
 
   const confirmDelete = () => {
-    if (meal === null) return;
+    if (meal === null) {
+      return;
+    }
     // Kept whole: the screen closes first and clears the store, and the undo
     // rebuilds the meal from it.
     const gone = meal;
 
     Alert.alert(t("logging.meal.deleteTitle"), t("logging.meal.deleteBody"), [
-      { text: t("common.cancel"), style: "cancel" },
+      { style: "cancel", text: t("common.cancel") },
       {
-        text: t("common.delete"),
-        style: "destructive",
         onPress: () => {
           void Haptics.notificationAsync(
             Haptics.NotificationFeedbackType.Warning
@@ -265,13 +291,17 @@ export default function MealScreen() {
             });
           });
         },
+        style: "destructive",
+        text: t("common.delete"),
       },
     ]);
   };
 
   /** The rare actions, behind "..."; deleting sits apart at the bottom. */
   const openMenu = () => {
-    if (meal === null) return;
+    if (meal === null) {
+      return;
+    }
     const actions: { id: MenuAction; label: string }[] = [
       {
         id: "pin",
@@ -288,31 +318,42 @@ export default function MealScreen() {
       { id: "delete", label: t("logging.meal.menu.delete") },
       { id: "cancel", label: t("common.cancel") },
     ];
+
     const options = actions.map((action) => action.label);
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        options,
-        destructiveButtonIndex: options.length - 2,
         cancelButtonIndex: options.length - 1,
+        destructiveButtonIndex: options.length - 2,
+        options,
       },
       (index) => {
         const picked = actions[index]?.id;
-        if (picked === "pin") togglePin();
-        if (picked === "again") void repeat();
-        if (picked === "correct") setCorrecting(true);
+
+        if (picked === "pin") {
+          togglePin();
+        }
+        if (picked === "again") {
+          void repeat();
+        }
+        if (picked === "correct") {
+          setCorrecting(true);
+        }
         // The question is written, not sent: a question is spent only on send.
         if (picked === "coach") {
           router.navigate({
-            pathname: "/coach",
             params: {
               ask: t("logging.meal.coachQuestion", {
                 title: meal.title,
                 calories: formatCalories(meal.totalKcal),
               }),
             },
+            pathname: "/coach",
           });
         }
-        if (picked === "delete") confirmDelete();
+
+        if (picked === "delete") {
+          confirmDelete();
+        }
       }
     );
   };
@@ -321,9 +362,9 @@ export default function MealScreen() {
     return (
       <View
         style={{
-          flex: 1,
-          backgroundColor: theme.color.background,
           alignItems: "center",
+          backgroundColor: theme.color.background,
+          flex: 1,
           justifyContent: "center",
         }}
       >
@@ -336,11 +377,11 @@ export default function MealScreen() {
     return (
       <View
         style={{
-          flex: 1,
           backgroundColor: theme.color.background,
+          flex: 1,
+          gap: 14,
           padding: theme.space.screen,
           paddingTop: 40,
-          gap: 14,
         }}
       >
         <Text style={[theme.text.heading, { color: theme.color.ink }]}>
@@ -358,18 +399,18 @@ export default function MealScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color.background }}>
+    <View style={{ backgroundColor: theme.color.background, flex: 1 }}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: correcting ? 28 : 24 }}
       >
         <View
           style={{
-            height: HERO,
-            overflow: "hidden",
-            justifyContent: "center",
             alignItems: "center",
             backgroundColor: theme.color.surface,
+            height: HERO,
+            justifyContent: "center",
+            overflow: "hidden",
           }}
         >
           <Tap
@@ -377,11 +418,11 @@ export default function MealScreen() {
             dim={false}
             onPress={() =>
               router.push({
-                pathname: "/photo/[id]",
                 params: {
                   id: meal.id,
                   photos: meal.photos.map((photo) => photo.id).join(","),
                 },
+                pathname: "/photo/[id]",
               })
             }
             accessibilityLabel={
@@ -412,12 +453,12 @@ export default function MealScreen() {
           {meal.photos.length > 1 && (
             <Glass
               style={{
-                position: "absolute",
-                left: theme.space.screen,
-                bottom: 26 + theme.space.md,
                 borderRadius: theme.radius.pill,
+                bottom: 26 + theme.space.md,
+                left: theme.space.screen,
                 paddingHorizontal: 11,
                 paddingVertical: 7,
+                position: "absolute",
               }}
             >
               <Text style={[theme.text.meta, { color: theme.color.ink }]}>
@@ -429,20 +470,20 @@ export default function MealScreen() {
 
         <View
           style={{
-            marginTop: -26,
             backgroundColor: theme.color.background,
             borderTopLeftRadius: theme.radius.card,
             borderTopRightRadius: theme.radius.card,
+            marginTop: -26,
             paddingTop: theme.space.md,
           }}
         >
           {status === "error" && (
             <View
               style={{
-                marginHorizontal: theme.space.screen,
-                marginBottom: theme.space.sm,
                 backgroundColor: theme.color.card,
                 borderRadius: theme.radius.tile,
+                marginBottom: theme.space.sm,
+                marginHorizontal: theme.space.screen,
                 padding: 14,
               }}
             >
@@ -489,23 +530,23 @@ export default function MealScreen() {
       <View
         pointerEvents="box-none"
         style={{
-          position: "absolute",
-          top: sheetTop,
-          left: theme.space.screen,
-          right: theme.space.screen,
           flexDirection: "row",
           justifyContent: "space-between",
+          left: theme.space.screen,
+          position: "absolute",
+          right: theme.space.screen,
+          top: sheetTop,
         }}
       >
         <Tap onPress={close} accessibilityLabel={t("common.close")}>
           <Glass
             interactive
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
               alignItems: "center",
+              borderRadius: 22,
+              height: 44,
               justifyContent: "center",
+              width: 44,
             }}
           >
             <Icon
@@ -527,11 +568,11 @@ export default function MealScreen() {
           <Glass
             interactive
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
               alignItems: "center",
+              borderRadius: 22,
+              height: 44,
               justifyContent: "center",
+              width: 44,
             }}
           >
             {status === "saving" && !addingFood ? (
@@ -558,9 +599,11 @@ export default function MealScreen() {
               onExpire={() => setRemoved(null)}
               onUndo={(line) => {
                 setRemoved(null);
+
                 // A removal that failed left the line where it was.
-                if (!meal.items.some((item) => item.id === removed.id))
+                if (!meal.items.some((item) => item.id === removed.id)) {
                   void add({ items: [line] });
+                }
               }}
             />
           )}

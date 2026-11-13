@@ -1,10 +1,10 @@
 jest.mock("./session", () => ({
+  forgetSession: jest.fn(async () => undefined),
   readSession: jest.fn(async () => ({
     token: "token-1",
     userId: "user-1",
     email: "",
   })),
-  forgetSession: jest.fn(async () => undefined),
 }));
 
 import { useLanguageStore } from "@/i18n";
@@ -15,10 +15,10 @@ const originalFetch = globalThis.fetch;
 
 function reply(status: number, body?: string): void {
   globalThis.fetch = jest.fn(async () => ({
+    json: async () => JSON.parse(body ?? ""),
     ok: status < 400,
     status,
     text: async () => body ?? "",
-    json: async () => JSON.parse(body ?? ""),
   })) as unknown as typeof fetch;
 }
 
@@ -57,19 +57,21 @@ describe("apiFetch", () => {
       string,
       RequestInit,
     ];
+
     expect(init.headers).toMatchObject({
       "accept-language": "fr",
-      "x-extra": "1",
       authorization: "Bearer token-1",
+      "x-extra": "1",
     });
   });
 
   it("follows a change of language from the next request on", async () => {
     useLanguageStore.setState({ language: "en" });
+
     try {
       expect(await authHeaders()).toEqual({
-        authorization: "Bearer token-1",
         "accept-language": "en",
+        authorization: "Bearer token-1",
       });
     } finally {
       useLanguageStore.setState({ language: "fr" });
