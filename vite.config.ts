@@ -1,3 +1,4 @@
+import next from "ultracite/oxlint/next";
 import react from "ultracite/oxlint/react";
 import { defineConfig } from "vite-plus";
 
@@ -31,7 +32,11 @@ export default defineConfig({
       {
         ...react,
         env: { browser: true, node: false },
-        files: ["packages/gloups-ui/**"],
+        files: ["packages/gloups-ui/**", "packages/gloups-web/**"],
+      },
+      {
+        ...next,
+        files: ["packages/gloups-web/**"],
       },
     ],
     settings: base.settings,

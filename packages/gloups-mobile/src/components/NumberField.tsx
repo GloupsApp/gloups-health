@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useEffectEvent, useState, type ComponentProps } from 'react';
 import { TextInput } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { formatDecimal } from '@/i18n/format';
@@ -25,18 +25,19 @@ export function NumberField({
 }) {
   const theme = useTheme();
   const [text, setText] = useState(write(value));
-  const change = useRef(onChange);
-  change.current = onChange;
+  const change = useEffectEvent(onChange);
 
   // A value set from outside, a fix offered by the button, replaces the letters.
-  useEffect(() => {
-    setText((current) => (value !== null && Number(current.replace(',', '.')) === value ? current : write(value)));
-  }, [value]);
+  const [shown, setShown] = useState(value);
+  if (!Object.is(shown, value)) {
+    setShown(value);
+    setText(value !== null && Number(text.replace(',', '.')) === value ? text : write(value));
+  }
 
   useEffect(() => {
     const figure = Number(text.replace(',', '.'));
     if (text === '' || !(figure > 0) || figure === value) return;
-    const timer = setTimeout(() => change.current(figure), 500);
+    const timer = setTimeout(() => change(figure), 500);
     return () => clearTimeout(timer);
   }, [text, value]);
 
@@ -46,7 +47,7 @@ export function NumberField({
       onChangeText={setText}
       onEndEditing={() => {
         const figure = Number(text.replace(',', '.'));
-        if (figure > 0 && figure !== value) change.current(figure);
+        if (figure > 0 && figure !== value) onChange(figure);
         else setText(write(value));
       }}
       keyboardType="decimal-pad"

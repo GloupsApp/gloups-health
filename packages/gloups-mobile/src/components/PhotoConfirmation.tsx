@@ -41,7 +41,7 @@ export function PhotoConfirmation({
   useEffect(() => {
     active.current = true;
     // Preparation is local; only explicit confirmation may spend an analysis.
-    prepared.current ??= (async () => {
+    if (prepared.current === null) prepared.current = (async () => {
       try {
         const original = await ImageManipulator.ImageManipulator.manipulate(shot.uri).renderAsync();
         const scale = Math.min(1, Math.sqrt(1_150_000 / (original.width * original.height)));
@@ -60,7 +60,7 @@ export function PhotoConfirmation({
       }
     })();
     return () => { active.current = false; };
-  }, [shot]);
+  }, [shot.uri]);
 
   const confirm = async () => {
     if (sending.current || !active.current || failed) return;

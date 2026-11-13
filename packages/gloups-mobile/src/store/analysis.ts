@@ -31,7 +31,6 @@ import {
   rescaleMeal,
   setMealMoment,
   setMealTime,
-  splitMeal,
   confirmMealItem,
   swapMealItem,
 } from '@/api/meals';

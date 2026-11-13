@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { createTelemetry, httpOutcome } from './events';
 
 const apiUrl = Constants.expoConfig?.extra?.apiUrl as string | undefined;

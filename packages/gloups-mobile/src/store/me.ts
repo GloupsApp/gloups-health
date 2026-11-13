@@ -54,6 +54,23 @@ export type ProfileDraft = Omit<
   | 'timeZone'
 >;
 
+/** The part of a profile the person edits; the server works out the rest. */
+export function toProfileDraft({
+  baseBudgetKcal: _budget,
+  proteinTargetG: _protein,
+  carbTargetG: _carb,
+  fatTargetG: _fat,
+  fiberTargetG: _fiber,
+  maintenanceKcal: _maintenance,
+  safeRateKgPerWeek: _rate,
+  usualMovingKcal: _moving,
+  adjustKcal: _adjust,
+  timeZone: _timeZone,
+  ...draft
+}: Profile): ProfileDraft {
+  return draft;
+}
+
 interface MeStore {
   status: 'idle' | 'loading' | 'ready' | 'error';
   tier: 'free' | 'paid';

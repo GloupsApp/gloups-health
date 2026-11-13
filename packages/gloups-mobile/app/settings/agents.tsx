@@ -21,6 +21,14 @@ const DAY_MONTH_YEAR = { day: 'numeric', month: 'long', year: 'numeric' } as con
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; agents: readonly ConnectedAgent[] };
 
+const readAgents = async (): Promise<Load> => {
+  try {
+    return { state: 'ready', agents: await connectedAgents() };
+  } catch {
+    return { state: 'failed' };
+  }
+};
+
 export default function AgentsSettingsScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -29,16 +37,12 @@ export default function AgentsSettingsScreen() {
   const [leaving, setLeaving] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    try {
-      setLoad({ state: 'ready', agents: await connectedAgents() });
-    } catch {
-      setLoad({ state: 'failed' });
-    }
+    setLoad(await readAgents());
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void readAgents().then(setLoad);
+  }, []);
 
   const disconnect = (agent: ConnectedAgent) => {
     Alert.alert(t('account.agents.disconnectTitle', { name: agent.name }), t('account.agents.disconnectBody'), [

@@ -6,7 +6,6 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
-import { Button } from '@/components/Button';
 import { CoachButton } from '@/components/CoachButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { quotaLabel, useMeStore } from '@/store/me';
@@ -56,7 +55,7 @@ export default function SettingsScreen() {
   const { t } = useTranslation();
   const tier = useMeStore((state) => state.tier);
   const analyses = useMeStore((state) => state.analyses);
-  const [reminders, setOn] = useState(false);
+  const [remindersEnabled, setRemindersEnabled] = useState(false);
   const languageChoice = useLanguageStore((state) => state.choice);
   const setLanguageChoice = useLanguageStore((state) => state.setChoice);
   const [busy, setBusy] = useState<'export' | 'sign-out' | 'restore' | null>(null);
@@ -66,7 +65,7 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     void useMeStore.getState().load();
-    void remindersOn().then(setOn);
+    void remindersOn().then(setRemindersEnabled);
     void readSession()
       .then((session) => setEmail(session?.email ?? ''))
       .catch(() => undefined);
@@ -74,7 +73,7 @@ export default function SettingsScreen() {
 
   const toggleReminders = async (next: boolean) => {
     const on = await setReminders(next);
-    setOn(on);
+    setRemindersEnabled(on);
     if (next && !on && (await remindersBlocked())) {
       Alert.alert(
         t('home.settings.notificationsOff.title'),
@@ -217,7 +216,7 @@ export default function SettingsScreen() {
         <Row icon="bell" tint={theme.color.accent} label={t('home.settings.reminders.label')}>
           <Switch
             style={{ alignSelf: 'center' }}
-            value={reminders}
+            value={remindersEnabled}
             onValueChange={(next) => void toggleReminders(next)}
             accessibilityLabel={t('home.settings.reminders.label')}
             accessibilityHint={t('home.settings.reminders.hint', { shopping: formatTime(SHOPPING_AT), nothing: formatTime(NOTHING_AT) })}
@@ -317,12 +316,12 @@ export default function SettingsScreen() {
       <View style={{ marginTop: 20, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: theme.space.lg }}>
           {[
-            { label: t('home.settings.links.contact'), onPress: () => writeTo(CONTACT_EMAIL, t('home.settings.links.contact')) },
-            { label: t('home.settings.links.privacy'), onPress: () => openLink(PRIVACY_URL) },
-            { label: t('home.settings.links.terms'), onPress: () => openLink(TERMS_URL) },
-            { label: busy === 'restore' ? t('home.settings.links.restoring') : t('home.settings.links.restore'), onPress: () => void restore() },
+            { label: t('home.settings.links.contact'), handlePress: () => writeTo(CONTACT_EMAIL, t('home.settings.links.contact')) },
+            { label: t('home.settings.links.privacy'), handlePress: () => openLink(PRIVACY_URL) },
+            { label: t('home.settings.links.terms'), handlePress: () => openLink(TERMS_URL) },
+            { label: busy === 'restore' ? t('home.settings.links.restoring') : t('home.settings.links.restore'), handlePress: () => void restore() },
           ].map((link) => (
-            <Tap key={link.label} onPress={link.onPress} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Tap key={link.label} onPress={link.handlePress} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
               <Text style={[theme.text.caption, { color: theme.color.inkSecondary, textDecorationLine: 'underline' }]}>{link.label}</Text>
             </Tap>
           ))}

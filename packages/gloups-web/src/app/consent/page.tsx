@@ -7,13 +7,13 @@ import { ConsentForm } from "./consent-form";
 
 export const metadata: Metadata = { title: "Connect an assistant" };
 
-export default function ConsentPage() {
-  return (
-    <>
-      <Wordmark />
-      <Suspense>
-        <ConsentForm />
-      </Suspense>
-    </>
-  );
-}
+const ConsentPage = () => (
+  <>
+    <Wordmark />
+    <Suspense>
+      <ConsentForm />
+    </Suspense>
+  </>
+);
+
+export default ConsentPage;

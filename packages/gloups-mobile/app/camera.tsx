@@ -149,7 +149,7 @@ function Found({
  * The sentence, kept here so typing redraws this drawer and not the camera.
  * The letters also live in `draft`, so closing the drawer loses none of them.
  */
-const Writing = memo(function Writing({ draft, date, onCancel }: { draft: RefObject<string>; date?: string; onCancel: () => void }) {
+const Writing = memo(function Writing({ draft, date, onDraft, onCancel }: { draft: RefObject<string>; date?: string; onDraft: (value: string) => void; onCancel: () => void }) {
   const theme = useTheme();
   const { t } = useTranslation();
   const [text, setText] = useState(draft.current);
@@ -180,7 +180,7 @@ const Writing = memo(function Writing({ draft, date, onCancel }: { draft: RefObj
       <TextInput
         value={text}
         onChangeText={(value) => {
-          draft.current = value;
+          onDraft(value);
           setText(value);
         }}
         autoFocus
@@ -530,6 +530,9 @@ export default function CameraScreen() {
             <Writing
               draft={draft}
               date={date}
+              onDraft={(value) => {
+                draft.current = value;
+              }}
               onCancel={() => {
                 setWriting(false);
                 Keyboard.dismiss();

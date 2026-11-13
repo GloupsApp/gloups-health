@@ -363,7 +363,7 @@ const Composer = memo(function Composer({
   onSend,
 }: {
   busy: boolean;
-  seed: { text: string; at: number } | null;
+  seed: { text: string } | null;
   chips: Suggestion[];
   onPick: (chip: Suggestion) => void;
   onSend: (text: string) => void;
@@ -372,7 +372,18 @@ const Composer = memo(function Composer({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const input = useRef<TextInputInstance>(null);
-  const [draft, setDraft] = useState('');
+  // A question that went unanswered comes back here, ready to send again.
+  const failed = useCoachStore((state) => state.failed);
+  const [draft, setDraft] = useState(() => failed ?? seed?.text ?? '');
+  // A new seed or a new failure replaces the letters, the failure last.
+  const [seenSeed, setSeenSeed] = useState(seed);
+  const [seenFailed, setSeenFailed] = useState(failed);
+  if (seed !== seenSeed || failed !== seenFailed) {
+    setSeenSeed(seed);
+    setSeenFailed(failed);
+    if (failed !== seenFailed && failed !== null) setDraft(failed);
+    else if (seed !== seenSeed && seed !== null) setDraft(seed.text);
+  }
   const remaining = useCoachStore((state) => state.remaining);
   // A sheet starts below the top of the screen, which throws KeyboardAvoidingView's
   // arithmetic off; the bar rides the keyboard's own height instead, frame by frame.
@@ -382,16 +393,8 @@ const Composer = memo(function Composer({
   }));
 
   useEffect(() => {
-    if (seed === null) return;
-    setDraft(seed.text);
-    input.current?.focus();
+    if (seed !== null) input.current?.focus();
   }, [seed]);
-
-  // A question that went unanswered comes back here, ready to send again.
-  const failed = useCoachStore((state) => state.failed);
-  useEffect(() => {
-    if (failed !== null) setDraft(failed);
-  }, [failed]);
 
   const blocked = draft.trim().length < 2 || busy;
 
@@ -479,18 +482,31 @@ export default function CoachScreen() {
   const { t, i18n } = useTranslation();
   const sheetTop = useSheetTop();
   const scroll = useRef<ScrollViewInstance>(null);
-  const [seed, setSeed] = useState<{ text: string; at: number } | null>(null);
   // A question handed over from another screen lands in the field, unsent.
   const { ask: handed } = useLocalSearchParams<{ ask?: string }>();
+  const [seed, setSeed] = useState<{ text: string } | null>(() =>
+    handed === undefined || handed === '' ? null : { text: handed },
+  );
+  const [seenHanded, setSeenHanded] = useState(handed);
+  if (handed !== seenHanded) {
+    setSeenHanded(handed);
+    if (handed !== undefined && handed !== '') setSeed({ text: handed });
+  }
   useEffect(() => {
     if (handed === undefined || handed === '') return;
-    setSeed({ text: handed, at: Date.now() });
     router.setParams({ ask: '' });
   }, [handed]);
-  const { status, messages, lever } = useCoachStore(
-    useShallow((state) => ({ status: state.status, messages: state.messages, lever: state.lever })),
+  const { status, messages, lever, load, ask, clear, undo } = useCoachStore(
+    useShallow((state) => ({
+      status: state.status,
+      messages: state.messages,
+      lever: state.lever,
+      load: state.load,
+      ask: state.ask,
+      clear: state.clear,
+      undo: state.undo,
+    })),
   );
-  const { load, ask, clear, undo } = useCoachStore.getState();
   const progress = useProgressStore((state) => state.progress);
   const loadProgress = useProgressStore((state) => state.load);
   const summary = useDayStore((state) => state.summary);
@@ -551,7 +567,7 @@ export default function CoachScreen() {
   const askFromCompass = useCallback((text: string) => void send(text), [send]);
   const pick = useCallback(
     (chip: Suggestion) => {
-      if (chip.draft !== undefined) setSeed({ text: chip.draft, at: Date.now() });
+      if (chip.draft !== undefined) setSeed({ text: chip.draft });
       else void send(chip.label);
     },
     [send],
@@ -600,12 +616,23 @@ export default function CoachScreen() {
     [],
   );
 
-  // Recomputed when the day moves, the thread grows or the language changes, not on every render.
-  const skipped = useMeStore((state) => state.profile?.skippedMoments);
-  const chips = useMemo(
-    () => suggestionsFor(summary, new Date(), skipped),
-    [summary, skipped, messages.length, i18n.language],
+  // The clock the chips and stamps read: taken again when the thread grows or
+  // the language changes, so they are not recomputed on every render.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(
+    () =>
+      useCoachStore.subscribe((state, previous) => {
+        if (state.messages.length !== previous.messages.length) setNow(new Date());
+      }),
+    [],
   );
+  useEffect(() => {
+    const changed = () => setNow(new Date());
+    i18n.on('languageChanged', changed);
+    return () => i18n.off('languageChanged', changed);
+  }, [i18n]);
+  const skipped = useMeStore((state) => state.profile?.skippedMoments);
+  const chips = useMemo(() => suggestionsFor(summary, now, skipped), [summary, now, skipped]);
   // Under an answer, two next steps are enough, and never a question the thread already asked.
   const followUps = useMemo(() => {
     const asked = new Set(messages.filter((message) => message.role === 'user').map((message) => message.content.trim()));
@@ -617,13 +644,12 @@ export default function CoachScreen() {
     return status === 'ready' || status === 'idle' ? followUps : NO_CHIPS;
   }, [empty, status, chips, followUps]);
   const stamps = useMemo(() => {
-    const now = new Date();
     return messages.map((message, index) =>
       index === 0 || Date.parse(message.createdAt) - Date.parse(messages[index - 1].createdAt) > STAMP_GAP_MS
         ? stampOf(message.createdAt, now, t)
         : null,
     );
-  }, [messages, t]);
+  }, [messages, now, t]);
 
   const glassButton = { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' } as const;
 

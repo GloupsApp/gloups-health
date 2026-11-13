@@ -94,25 +94,26 @@ export function AddFoodSheet({
   const [taking, setTaking] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<FoodSuggestion[]>([]);
-  const [searching, setSearching] = useState(false);
   const [typing, setTyping] = useState(prefill !== undefined && prefill.length > 0);
   // The typed values live in the fields; the sheet only hears whether they are enough.
   const form = useRef<Form>({ ...EMPTY, name: prefill ?? '' });
+  // What the fields start from when they open; they keep their own letters after.
+  const [shown, setShown] = useState<Form>(() => ({ ...EMPTY, name: prefill ?? '' }));
   const [ready, setReady] = useState(false);
   const [unit, setUnit] = useState('g');
-  const handlers = useRef({ onPick, onClose });
-  handlers.current = { onPick, onClose };
+  // The query the results on screen answer; any other one is still on its way.
+  const [answered, setAnswered] = useState<string | null>(null);
+  const searching = answered !== query;
 
   useEffect(() => {
     if (!visible) return;
 
     let current = true;
-    setSearching(true);
     // The field settles before it speaks, but an older answer can still land last.
     void search(query).then((found) => {
       if (!current) return;
       setResults(found);
-      setSearching(false);
+      setAnswered(query);
     });
 
     return () => {
@@ -134,18 +135,20 @@ export function AddFoodSheet({
     setTyping(false);
     setTaking(false);
     form.current = { ...EMPTY };
+    setShown({ ...EMPTY });
     setReady(false);
     setUnit('g');
-    handlers.current.onClose();
-  }, []);
+    setAnswered(null);
+    onClose();
+  }, [onClose]);
 
   const take = useCallback(
     (line: FavoriteLine) => {
       setTaking(true);
-      handlers.current.onPick(line);
+      onPick(line);
       close();
     },
-    [close],
+    [close, onPick],
   );
 
   const edit = useCallback((key: keyof Form, value: string) => {
@@ -233,7 +236,10 @@ export function AddFoodSheet({
 
           <View style={{ gap: 6 }}>
             <Tap
-              onPress={() => setTyping(!typing)}
+              onPress={() => {
+                if (!typing) setShown(form.current);
+                setTyping(!typing);
+              }}
               accessibilityState={{ expanded: typing }}
               style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, paddingHorizontal: theme.space.lg }}
             >
@@ -247,8 +253,8 @@ export function AddFoodSheet({
               <View style={{ gap: theme.space.lg }}>
                 {/* Settings-style rows: the label left, the value typed on the right. */}
                 <View style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.card, borderCurve: 'continuous', paddingLeft: theme.space.lg }}>
-                  <Field label={t('logging.addFoodSheet.fields.food')} field="name" initial={form.current.name} onEdit={edit} placeholder={t('logging.addFoodSheet.fields.foodPlaceholder')} />
-                  <Field label={t('logging.addFoodSheet.fields.quantity')} field="quantity" initial={form.current.quantity} onEdit={edit} keyboard="decimal-pad" suffix={unitName(unit, language)} />
+                  <Field label={t('logging.addFoodSheet.fields.food')} field="name" initial={shown.name} onEdit={edit} placeholder={t('logging.addFoodSheet.fields.foodPlaceholder')} />
+                  <Field label={t('logging.addFoodSheet.fields.quantity')} field="quantity" initial={shown.quantity} onEdit={edit} keyboard="decimal-pad" suffix={unitName(unit, language)} />
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -278,14 +284,14 @@ export function AddFoodSheet({
                       ))}
                     </View>
                   </ScrollView>
-                  <Field label={t('logging.addFoodSheet.fields.calories')} field="kcal" initial={form.current.kcal} onEdit={edit} keyboard="number-pad" placeholder="0" suffix="cal" />
+                  <Field label={t('logging.addFoodSheet.fields.calories')} field="kcal" initial={shown.kcal} onEdit={edit} keyboard="number-pad" placeholder="0" suffix="cal" />
 
                   {/* Four to a row on the smallest phone: the gram sign says what the figures are. */}
                   <View style={{ flexDirection: 'row', gap: theme.space.sm, paddingVertical: 10, paddingRight: theme.space.lg }}>
-                    <Field label={t('logging.addFoodSheet.fields.protein')} field="proteinG" initial={form.current.proteinG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.proteinText} />
-                    <Field label={t('logging.addFoodSheet.fields.carbs')} field="carbG" initial={form.current.carbG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.carbText} />
-                    <Field label={t('logging.addFoodSheet.fields.fat')} field="fatG" initial={form.current.fatG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fatText} />
-                    <Field label={t('logging.addFoodSheet.fields.fiber')} field="fiberG" initial={form.current.fiberG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fiberText} />
+                    <Field label={t('logging.addFoodSheet.fields.protein')} field="proteinG" initial={shown.proteinG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.proteinText} />
+                    <Field label={t('logging.addFoodSheet.fields.carbs')} field="carbG" initial={shown.carbG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.carbText} />
+                    <Field label={t('logging.addFoodSheet.fields.fat')} field="fatG" initial={shown.fatG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fatText} />
+                    <Field label={t('logging.addFoodSheet.fields.fiber')} field="fiberG" initial={shown.fiberG} onEdit={edit} keyboard="decimal-pad" placeholder="g" colour={theme.color.fiberText} />
                   </View>
                 </View>
 

@@ -91,6 +91,8 @@ export function MealMoment({
   const { t } = useTranslation();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
+  // Read once and again on each opening, so the day names do not drift mid-render.
+  const [now, setNow] = useState(() => Date.now());
 
   const eatenAt = new Date(meal.eatenAt);
   const editable = onMealType !== undefined || onTime !== undefined;
@@ -102,8 +104,8 @@ export function MealMoment({
   };
 
   // The hour is kept: a lunch forgotten yesterday was still eaten at lunchtime.
-  const onDay = (ago: number) => {
-    const moved = new Date(Date.now());
+  const onDay = (ago: number, from = now) => {
+    const moved = new Date(from);
     moved.setDate(moved.getDate() - ago);
     moved.setHours(eatenAt.getHours(), eatenAt.getMinutes(), 0, 0);
     return moved;
@@ -119,7 +121,10 @@ export function MealMoment({
       <Tap
         disabled={!editable}
         dim={false}
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          setNow(Date.now());
+          setOpen(true);
+        }}
         accessibilityLabel={editable ? t('logging.mealMoment.changeLabel', { label }) : label}
         hitSlop={12}
         style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4 }}
@@ -183,7 +188,7 @@ export function MealMoment({
                     : t('logging.mealMoment.logAt', { when: dayLabel(day.id).toLowerCase() }),
               }))}
               chosen={DAYS.findIndex((day) => onDay(day.ago).toDateString() === eatenAt.toDateString())}
-              onPick={(index) => onTime(onDay(DAYS[index].ago))}
+              onPick={(index) => onTime(onDay(DAYS[index].ago, Date.now()))}
             />
 
             <Eyebrow style={{ marginTop: theme.space.md, marginHorizontal: theme.space.lg }}>{t('logging.mealMoment.whatTime')}</Eyebrow>

@@ -14,6 +14,7 @@ import { useWeekStore } from '@/store/week';
 import { useBatchStore } from '@/store/batch';
 import { DAY_MOMENTS, dayName, weekDays } from '@/lib/planned';
 import { dateFormat, useLocale } from '@/i18n/format';
+import { useNow } from '@/lib/now';
 import { formatKcal, formatMealType } from '@/lib/format';
 import { Button } from '@/components/Button';
 import { Eyebrow } from '@/components/Eyebrow';
@@ -174,7 +175,8 @@ export default function WeekScreen() {
   );
   const compose = useBatchStore((state) => state.compose);
 
-  const days = useMemo(() => weekDays(new Date(), locale), [locale]);
+  const now = useNow();
+  const days = useMemo(() => weekDays(now, locale), [now, locale]);
   const [mode, setMode] = useState<(typeof MODES)[number]['key']>('daily');
   // Mixed: the lunches in boxes and the dinners fresh, the usual split.
   const [mixed, setMixed] = useState<MealType[]>(['lunch']);
@@ -203,8 +205,8 @@ export default function WeekScreen() {
   const [cookDate, setCookDate] = useState(() => days[(7 - new Date().getDay()) % 7].date);
   const cells = useMemo(() => {
     // Today, the moments the clock has left behind cannot be planned any more.
-    const now = mealTypeForHour(new Date().getHours());
-    const past: MealType[] = now === 'lunch' ? ['breakfast'] : now === 'breakfast' ? [] : ['breakfast', 'lunch'];
+    const moment = mealTypeForHour(now.getHours());
+    const past: MealType[] = moment === 'lunch' ? ['breakfast'] : moment === 'breakfast' ? [] : ['breakfast', 'lunch'];
     const map = new Map<string, Cell>();
     for (const [index, day] of days.entries()) {
       for (const mealType of DAY_MOMENTS) {
@@ -218,7 +220,7 @@ export default function WeekScreen() {
       }
     }
     return map;
-  }, [days, planned, mode, boxed, cookDate]);
+  }, [days, now, planned, mode, boxed, cookDate]);
 
   // Lunches and dinners by default, minus the meals usually gone without.
   const [picked, setPicked] = useState<Set<string>>(() => {

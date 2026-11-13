@@ -16,7 +16,8 @@ import { formatNumber } from '@/i18n/format';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 import { healthStoreOffered } from '@/health/offered';
-import { useMeStore, type ProfileDraft } from '@/store/me';
+import { toProfileDraft, useMeStore, type ProfileDraft } from '@/store/me';
+import { useNow } from '@/lib/now';
 import { useDayStore, todayKey } from '@/store/day';
 import { useProgressStore } from '@/store/progress';
 import { formatKcal } from '@/lib/format';
@@ -63,6 +64,7 @@ export default function ProfileSettingsScreen() {
   const sheetTop = useSheetTop();
   const { profile, load, saveProfile } = useMeStore();
   const loadDay = useDayStore((state) => state.load);
+  const now = useNow();
   const projection = useProgressStore((state) => state.progress?.projection ?? null);
 
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -81,29 +83,18 @@ export default function ProfileSettingsScreen() {
     void useProgressStore.getState().load();
   }, [load]);
 
-  useEffect(() => {
-    // A fresher profile replaces the form as long as nothing was changed in it.
+  // A fresher profile replaces the form as long as nothing was changed in it.
+  // Only a new profile resets the form; the draft changing is the person typing.
+  const [seenProfile, setSeenProfile] = useState<typeof profile>(null);
+  if (profile !== seenProfile) {
+    setSeenProfile(profile);
     if (profile !== null && (draft === null || JSON.stringify(draft) === JSON.stringify(initial))) {
-      const {
-        baseBudgetKcal,
-        proteinTargetG,
-        carbTargetG,
-        fatTargetG,
-        fiberTargetG,
-        maintenanceKcal,
-        safeRateKgPerWeek,
-        usualMovingKcal,
-        adjustKcal,
-        timeZone,
-        ...rest
-      } = profile;
+      const rest = toProfileDraft(profile);
       setDraft(rest);
       setInitial(rest);
-      setBudget(baseBudgetKcal);
+      setBudget(profile.baseBudgetKcal);
     }
-    // Only a new profile resets the form; the draft changing is the person typing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile]);
+  }
 
   const dirty = useMemo(
     () => draft !== null && initial !== null && JSON.stringify(draft) !== JSON.stringify(initial),
@@ -196,7 +187,7 @@ export default function ProfileSettingsScreen() {
     losing && maintenance > 0 && Math.abs(dailyDeltaKcal('lose', draft.rateKgPerWeek)) / maintenance > MAX_SAFE_DEFICIT_RATIO;
 
   const floor = lowestHealthyKg(draft.heightCm);
-  const minor = draft.birthYear > new Date().getFullYear() - ADULT_AGE;
+  const minor = draft.birthYear > now.getFullYear() - ADULT_AGE;
   const expectingLoss = losing && draft.expecting;
   const underFloor = losing && draft.weightKg < floor;
   const aimsUnderFloor = losing && (draft.targetWeightKg ?? floor) < floor;
@@ -240,7 +231,7 @@ export default function ProfileSettingsScreen() {
     const reached =
       draft.targetWeightKg === null || effective <= 0
         ? null
-        : project(draft.weightKg, losing ? -effective : effective, draft.targetWeightKg, draft.activityLevel, new Date());
+        : project(draft.weightKg, losing ? -effective : effective, draft.targetWeightKg, draft.activityLevel, now);
     const date = reached === null ? null : formatDay(reached.onDate);
 
     return {
@@ -268,11 +259,11 @@ export default function ProfileSettingsScreen() {
   const fix = minor
     ? null
     : expectingLoss || underFloor
-      ? { label: t('account.profile.fix.maintain'), apply: () => pickGoal('maintain') }
+      ? { label: t('account.profile.fix.maintain'), handlePress: () => pickGoal('maintain') }
       : aimsUnderFloor
-        ? { label: t('account.profile.fix.aim', { kg: floor }), apply: () => setDraft({ ...draft, targetWeightKg: floor }) }
+        ? { label: t('account.profile.fix.aim', { kg: floor }), handlePress: () => setDraft({ ...draft, targetWeightKg: floor }) }
         : noTarget
-          ? { label: t('account.profile.fix.aim', { kg: suggested }), apply: () => setDraft({ ...draft, targetWeightKg: suggested }) }
+          ? { label: t('account.profile.fix.aim', { kg: suggested }), handlePress: () => setDraft({ ...draft, targetWeightKg: suggested }) }
           : null;
 
   const footer = [theme.text.caption, { paddingHorizontal: theme.space.lg, color: theme.color.inkSecondary }];
@@ -401,7 +392,7 @@ export default function ProfileSettingsScreen() {
           )}
           {fix !== null && (
             <Animated.View entering={appear} exiting={vanish} layout={settle}>
-              <Button label={fix.label} variant="secondary" onPress={fix.apply} />
+              <Button label={fix.label} variant="secondary" onPress={fix.handlePress} />
             </Animated.View>
           )}
         </Section>

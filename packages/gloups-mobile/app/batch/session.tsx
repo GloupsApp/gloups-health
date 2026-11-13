@@ -53,13 +53,13 @@ function TimerCapsule({ steps, titles, bottom }: { steps: BatchStep[]; titles: (
 
   useEffect(() => {
     if (running.length === 0) return;
-    let last = Date.now();
+    const clock = { last: Date.now() };
     const tick = setInterval(() => {
       const at = Date.now();
-      if (running.some((timer) => timer.endsAt > last && timer.endsAt <= at)) {
+      if (running.some((timer) => timer.endsAt > clock.last && timer.endsAt <= at)) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-      last = at;
+      clock.last = at;
       setNow(at);
       if (running.every((timer) => timer.endsAt <= at)) clearInterval(tick);
     }, 1000);
@@ -257,10 +257,18 @@ export default function BatchSessionScreen() {
   const { t } = useTranslation();
   const locale = useLocale();
   const insets = useSafeAreaInsets();
-  const { current, checked, timers, shopped } = useBatchStore(
-    useShallow((state) => ({ current: state.current, checked: state.checked, timers: state.timers, shopped: state.shopped })),
+  const { current, checked, timers, shopped, toggleStep, startTimer, setShopped, cancel } = useBatchStore(
+    useShallow((state) => ({
+      current: state.current,
+      checked: state.checked,
+      timers: state.timers,
+      shopped: state.shopped,
+      toggleStep: state.toggleStep,
+      startTimer: state.startTimer,
+      setShopped: state.setShopped,
+      cancel: state.cancel,
+    })),
   );
-  const { toggleStep, startTimer, setShopped, cancel } = useBatchStore.getState();
   const items = useShoppingStore((state) => state.items);
   const check = useShoppingStore((state) => state.check);
 

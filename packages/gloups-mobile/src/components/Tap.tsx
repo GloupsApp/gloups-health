@@ -21,7 +21,7 @@ export function Tap({
   ...props
 }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; haptic?: boolean; dim?: boolean }) {
   const scale = useSharedValue(1);
-  const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
 
   return (
     <AnimatedPressable
@@ -29,11 +29,11 @@ export function Tap({
       accessibilityRole="button"
       {...props}
       onPressIn={(event) => {
-        scale.value = withSpring(0.97, press);
+        scale.set(withSpring(0.97, press));
         onPressIn?.(event);
       }}
       onPressOut={(event) => {
-        scale.value = withSpring(1, settle);
+        scale.set(withSpring(1, settle));
         onPressOut?.(event);
       }}
       onPress={(event) => {

@@ -7,13 +7,13 @@ import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function SignInPage() {
-  return (
-    <>
-      <Wordmark />
-      <Suspense>
-        <SignInForm />
-      </Suspense>
-    </>
-  );
-}
+const SignInPage = () => (
+  <>
+    <Wordmark />
+    <Suspense>
+      <SignInForm />
+    </Suspense>
+  </>
+);
+
+export default SignInPage;

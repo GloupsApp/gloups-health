@@ -133,7 +133,7 @@ export default function DayScreen() {
   const previous = shift(-1);
   const next = shift(1);
   const shownDate = new Date(`${date}T12:00:00`);
-  const titled = dateFormat(shownDate.getFullYear() === new Date().getFullYear() ? DAY_TITLE : DAY_TITLE_YEAR).format(shownDate);
+  const titled = dateFormat(shownDate.getFullYear() === Number(today.slice(0, 4)) ? DAY_TITLE : DAY_TITLE_YEAR).format(shownDate);
   const title = titled.charAt(0).toUpperCase() + titled.slice(1);
   const daysAgo = Math.round((new Date(`${today}T12:00:00`).getTime() - shownDate.getTime()) / 86_400_000);
 
