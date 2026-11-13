@@ -19,7 +19,7 @@ export class Billing extends Context.Service<
         // An event for someone we do not know is not an error on their side.
         if (!(yield* subscriptions.accountExists(event.userId))) return { handled: false };
 
-        const action = billingAction(event.type);
+        const action = billingAction(event.type, event.expiresAtMs);
         if (action === 'grant') {
           const { expiresAtMs } = event;
           const expiresAt = expiresAtMs === null || expiresAtMs === undefined ? null : dateAt(expiresAtMs);
