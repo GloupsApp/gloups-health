@@ -17,6 +17,7 @@ import {
   leverLine,
   MOMENT_LABEL,
   overview,
+  plateQuantity,
   replyOf,
   threadWindow,
   type CoachMeal,
@@ -276,7 +277,10 @@ class CoachMindAdapter {
                 Effect.sync(() => {
                   const parsed = safeParse(coachPlateSchema, input);
                   if (!parsed.success) return 'Carte refusée: vérifie les aliments et les quantités.';
-                  plate = parsed.data;
+                  plate = {
+                    ...parsed.data,
+                    items: parsed.data.items.map((item) => ({ ...item, quantity: plateQuantity(item.quantity, language) })),
+                  };
                   return 'Carte affichée. Écris quand même une ou deux phrases sur ce repas, sans répéter les quantités ni dire où se trouve la carte.';
                 }),
             }),
