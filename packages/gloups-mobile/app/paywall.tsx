@@ -1,6 +1,6 @@
 import { Tap } from '@/components/Tap';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
@@ -10,7 +10,7 @@ import { Icon } from '@/components/Icon';
 import { SheetHeader } from '@/components/SheetHeader';
 import { getPurchasesBridge } from '@/billing/purchases';
 import { useMeStore } from '@/store/me';
-import { PRIVACY_URL, TERMS_URL } from '@/lib/links';
+import { PRIVACY_URL, TERMS_URL, openLink } from '@/lib/links';
 
 const INCLUDED = ['photos', 'coach'] as const;
 
@@ -117,7 +117,7 @@ export default function PaywallScreen() {
         </ScrollView>
         {manageUrl !== null && (
           <BottomBar>
-            <Button label={t('account.paywall.paid.manage')} icon="external" onPress={() => void Linking.openURL(manageUrl)} />
+            <Button label={t('account.paywall.paid.manage')} icon="external" onPress={() => openLink(manageUrl)} />
           </BottomBar>
         )}
       </View>
@@ -186,8 +186,8 @@ export default function PaywallScreen() {
                 : t('account.paywall.legalWithPrice', { price, store: STORE })}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: theme.space.md }}>
-              {link(t('account.paywall.links.terms'), () => void Linking.openURL(TERMS_URL))}
-              {link(t('account.paywall.links.privacy'), () => void Linking.openURL(PRIVACY_URL))}
+              {link(t('account.paywall.links.terms'), () => openLink(TERMS_URL))}
+              {link(t('account.paywall.links.privacy'), () => openLink(PRIVACY_URL))}
               {link(t('account.paywall.links.restore'), () => void restore())}
             </View>
           </>
