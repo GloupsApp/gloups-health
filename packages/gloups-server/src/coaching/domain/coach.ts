@@ -1,4 +1,15 @@
-import { dayKey, leverWeek, mondayOf, type DayPoint, type Lever, type LeverKind, type Progress, type Goal, type MealType } from '@gloups/contracts';
+import {
+  dayKey,
+  leverWeek,
+  mondayOf,
+  unitLabel,
+  type DayPoint,
+  type Lever,
+  type LeverKind,
+  type Progress,
+  type Goal,
+  type MealType,
+} from '@gloups/contracts';
 import type { Language } from '../../shared/domain/language';
 import { atWallClock, daysBefore } from '../../shared/domain/wall-clock';
 
@@ -98,6 +109,22 @@ export function replyOf(
     return touched.map((meal) => `${meal.title} ${ACTION_LABEL_EN[meal.action]}, ${meal.totalKcal} cal.`).join(' ');
   }
   return showedPlate ? "Here's an idea, with the amounts just below." : "I couldn't get to the end of that. Could you rephrase?";
+}
+
+/**
+ * A plate card's quantity as the person reads it. The prompts keep unit codes
+ * French so the app can translate them, but a card's quantity is plain text the
+ * app shows as it is, so "1 c. à c." becomes "1 tsp" here. Anything that is not
+ * a number then a known code is left alone.
+ */
+export function plateQuantity(quantity: string, language: Language): string {
+  if (language === 'fr') return quantity;
+  const match = /^(\d+(?:[.,]\d+)?)\s+(.+)$/u.exec(quantity.trim());
+  if (match === null) return quantity;
+  const [, number = '', unit = ''] = match;
+  const english = number.replace(',', '.');
+  const label = unitLabel(unit, Number(english), language);
+  return label === unit ? quantity : `${english} ${label}`;
 }
 
 /** Where the week's lever stands, or the invitation to choose one. */

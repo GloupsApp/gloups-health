@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { averageBy, eatenAt, replyOf, threadWindow, type CoachMeal } from './coach';
+import { averageBy, eatenAt, plateQuantity, replyOf, threadWindow, type CoachMeal } from './coach';
 
 const meal: CoachMeal = { id: 'm', title: 'Riz', totalKcal: 300, action: 'logged' };
 
@@ -48,6 +48,20 @@ describe('replyOf', () => {
   it('owns up when nothing was done', () => {
     expect(replyOf('', [], 'fr')).toBe("Je n'ai pas réussi à aller au bout, reformule ?");
     expect(replyOf('', [], 'en')).toBe("I couldn't get to the end of that. Could you rephrase?");
+  });
+});
+
+describe('plateQuantity', () => {
+  it('reads unit codes in English', () => {
+    expect(plateQuantity('1 c. à c.', 'en')).toBe('1 tsp');
+    expect(plateQuantity('2 c. à s.', 'en')).toBe('2 tbsp');
+    expect(plateQuantity('1,5 tranche', 'en')).toBe('1.5 slices');
+  });
+
+  it('leaves weights, free text and French alone', () => {
+    expect(plateQuantity('250 g', 'en')).toBe('250 g');
+    expect(plateQuantity('2 eggs', 'en')).toBe('2 eggs');
+    expect(plateQuantity('1 c. à c.', 'fr')).toBe('1 c. à c.');
   });
 });
 
