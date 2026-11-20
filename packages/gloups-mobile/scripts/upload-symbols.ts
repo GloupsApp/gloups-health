@@ -2,7 +2,8 @@
  * Sends a finished iOS build's source maps and dSYMs to GlitchTip, so its
  * crashes read as code. GlitchTip stays private: the upload goes through an SSH
  * forward to the server, and the token comes from the environment or the
- * Keychain item gloups-glitchtip-token.
+ * field SENTRY_AUTH_TOKEN of the Proton Pass item "GlitchTip token" (vault
+ * "Gloups", or the one GLOUPS_PASS_VAULT names), read with pass-cli.
  *
  *   bun run symbols:upload [eas-build-id]
  *
@@ -116,20 +117,21 @@ const forwardOpens = async (attempt = 0): Promise<void> => {
   await forwardOpens(attempt + 1);
 };
 
-/** The upload token lives in the login Keychain, so a release needs no variable set by hand. */
-const KEYCHAIN_ITEM = "gloups-glitchtip-token";
+/** The upload token lives in Proton Pass, so a release needs no variable set by hand. */
+const PASS_VAULT = process.env["GLOUPS_PASS_VAULT"] || "Gloups";
+const PASS_ITEM = "GlitchTip token";
 
-const keychainToken = async (): Promise<string | undefined> => {
-  if (process.platform !== "darwin") {
-    return undefined;
-  }
-
+const passToken = async (): Promise<string | undefined> => {
   try {
-    const { stdout } = await exec("security", [
-      "find-generic-password",
-      "-s",
-      KEYCHAIN_ITEM,
-      "-w",
+    const { stdout } = await exec("pass-cli", [
+      "item",
+      "view",
+      "--vault-name",
+      PASS_VAULT,
+      "--item-title",
+      PASS_ITEM,
+      "--field",
+      "SENTRY_AUTH_TOKEN",
     ]);
 
     return stdout.trim() || undefined;
@@ -138,11 +140,11 @@ const keychainToken = async (): Promise<string | undefined> => {
   }
 };
 
-process.env["SENTRY_AUTH_TOKEN"] ||= await keychainToken();
+process.env["SENTRY_AUTH_TOKEN"] ||= await passToken();
 
 if (!process.env["SENTRY_AUTH_TOKEN"]) {
   throw new Error(
-    `Set SENTRY_AUTH_TOKEN, or store the token in the Keychain item ${KEYCHAIN_ITEM}`
+    `Set SENTRY_AUTH_TOKEN, or store it as the field SENTRY_AUTH_TOKEN of "${PASS_ITEM}" in the Proton Pass vault "${PASS_VAULT}" (pass-cli login)`
   );
 }
 
