@@ -10,10 +10,10 @@
     "test": "bun test ./src"
   },
   "dependencies": {
-    "effect": "4.1.4"
+    "effect": "4.1.5"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.68.1",
+    "@effect/tsgo": "0.73.2",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2006",
     "typescript": "7.0.2"
