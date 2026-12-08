@@ -26,20 +26,20 @@
     "openapi": "bun run scripts/openapi.ts"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.7.18",
-    "@effect/ai-anthropic": "4.1.4",
-    "@effect/platform-bun": "4.1.4",
-    "@effect/sql-pg": "4.1.4",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@effect/ai-anthropic": "4.2.0",
+    "@effect/platform-bun": "4.2.0",
+    "@effect/sql-pg": "4.2.0",
     "@gloups/contracts": "workspace:*",
-    "better-auth": "1.7.18",
+    "better-auth": "1.7.29",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.1.4",
-    "sharp": "0.35.5"
+    "effect": "4.2.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.68.1",
-    "@types/bun": "1.4.4",
-    "@types/node": "26.6.6",
+    "@effect/tsgo": "0.76.0",
+    "@types/bun": "1.4.5",
+    "@types/node": "26.6.11",
     "dotenv": "18.0.10",
     "drizzle-kit": "1.0.0-rc.5",
     "oxlint": "1.93.0",
