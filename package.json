@@ -37,6 +37,7 @@
     "@cloudflare/workers-types": "5.20261208.1",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
+    "@distilled.cloud/revenuecat": "1.0.0-rc.23",
     "@effect/platform-bun": "4.2.1",
     "@effect/platform-node": "4.2.1",
     "@effect/tsgo": "0.68.1",
@@ -49,6 +50,7 @@
     "nx": "24.0.5",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2006",
+    "pg": "8.23.1",
     "typescript": "6.0.3",
     "vite-plus": "1.10.0"
   },

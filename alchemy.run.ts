@@ -7,9 +7,14 @@ import * as Neon from "@alchemy.run/neon";
 import * as Alchemy from "alchemy";
 import { adopt } from "alchemy/AdoptPolicy";
 import * as Output from "alchemy/Output";
-import { Config, Effect, Layer } from "effect";
+import * as RemovalPolicy from "alchemy/RemovalPolicy";
+import { Config, Effect, Layer, Redacted } from "effect";
 
 import Api from "./packages/gloups-server/src/worker";
+import {
+  RevenueCatWebhook,
+  revenueCatProviders,
+} from "./stacks/revenuecat-webhook";
 
 const GITHUB_OWNER = "GloupsApp";
 const GITHUB_REPOSITORY = "gloups-health";
@@ -21,7 +26,8 @@ export default Alchemy.Stack(
       Cloudflare.providers(),
       Neon.providers(),
       Axiom.providers(),
-      GitHub.providers()
+      GitHub.providers(),
+      revenueCatProviders()
     ),
     state: Cloudflare.state(),
   },
@@ -38,6 +44,24 @@ export default Alchemy.Stack(
     }
 
     const api = yield* Api;
+
+    const revenueCatProjectId = yield* Config.String(
+      "REVENUECAT_PROJECT_ID"
+    ).pipe(Config.withDefault(""));
+
+    if (revenueCatProjectId !== "") {
+      const webhookSecret = yield* Config.Redacted(
+        "REVENUECAT_WEBHOOK_SECRET"
+      ).pipe(Config.withDefault(Redacted.make("")));
+
+      yield* RevenueCatWebhook("GloupsBillingWebhook", {
+        authorizationHeader: webhookSecret,
+        environment: prod ? null : "sandbox",
+        name: prod ? "Gloups billing" : `Gloups billing (${stage})`,
+        projectId: revenueCatProjectId,
+        url: Output.interpolate`${api.url}/billing/webhook`,
+      }).pipe(adopt(prod), RemovalPolicy.retain(prod));
+    }
 
     const socialProviders = yield* Config.String("GLOUPS_SOCIAL").pipe(
       Config.withDefault("")
