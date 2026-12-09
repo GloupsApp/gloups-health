@@ -5,7 +5,7 @@ import * as Neon from '@alchemy.run/neon';
 import * as Alchemy from 'alchemy';
 import * as Output from 'alchemy/Output';
 import * as RemovalPolicy from 'alchemy/RemovalPolicy';
-import { Effect } from 'effect';
+import { Config, Effect } from 'effect';
 
 const migrationsDir = path.resolve(import.meta.dirname, '../../drizzle');
 
@@ -21,11 +21,13 @@ function stageSlug(stage: string) {
 export const NeonDb = Effect.gen(function* () {
   const { stage } = yield* Alchemy.Stack;
   const prod = stage === 'prod';
+  const orgId = yield* Config.String('NEON_ORG_ID').pipe(Config.withDefault(''));
 
   const project = yield* Neon.Project('GloupsDb', {
     region: 'aws-eu-central-1',
     pgVersion: 18,
     migrations: migrationsDir,
+    ...(orgId === '' ? {} : { orgId }),
   }).pipe(RemovalPolicy.retain(prod));
 
   return {
