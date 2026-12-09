@@ -1,5 +1,2 @@
-.next/
-next-env.d.ts
-tsconfig.tsbuildinfo
-.env
+dist/
 .env.local

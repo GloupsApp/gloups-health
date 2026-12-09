@@ -1,4 +1,3 @@
 set -eu
 
 bun run staged
-bun run lint:frameworks

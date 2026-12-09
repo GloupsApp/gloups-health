@@ -58,7 +58,7 @@ const authConfig = Config.all({
   webUrl: Config.option(Config.URL('GLOUPS_WEB_URL')),
 });
 
-const quotaConfig = Config.all({
+export const quotaConfig = Config.all({
   freeAnalysesPerDay: nonNegativeInt('GLOUPS_FREE_ANALYSES_PER_DAY', 3),
   dailyAnalysesMax: nonNegativeInt('GLOUPS_DAILY_ANALYSES_MAX', 0),
   freeCoachPerWeek: nonNegativeInt('GLOUPS_FREE_COACH_PER_WEEK', 10),
@@ -73,13 +73,13 @@ export const modelConfig = Config.all({
   concurrency: positiveInt('ANTHROPIC_CONCURRENCY', 4),
 });
 
-const billingConfig = Config.all({
+export const billingConfig = Config.all({
   environment: Config.String('NODE_ENV').pipe(Config.withDefault('development')),
   webhookSecret: optionalSecret('REVENUECAT_WEBHOOK_SECRET'),
 });
 
 const catalogUserAgent = Config.String('GLOUPS_OFF_USER_AGENT');
-const catalogConfig = Config.all({
+export const catalogConfig = Config.all({
   directory: Config.String('GLOUPS_CATALOG_DIR').pipe(Config.withDefault('.catalog')),
   lookupUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1 (hello@gloups.app)')),
   imageUserAgent: catalogUserAgent.pipe(Config.withDefault('Gloups/0.1')),
@@ -122,3 +122,16 @@ export type BillingConfig = Config.Success<typeof billingConfig>;
 export type TelemetryConfig = Config.Success<typeof telemetryConfig>;
 export type CatalogConfig = Config.Success<typeof catalogConfig>;
 export type QuotaConfig = Config.Success<typeof quotaConfig>;
+export function listConfig(key: string) {
+  return list(key);
+}
+
+export function optionalSecretConfig(key: string) {
+  return optionalSecret(key);
+}
+
+export function positiveIntConfig(key: string, fallback: number) {
+  return positiveInt(key, fallback);
+}
+
+export { AUTH_SECRET_MIN_LENGTH };

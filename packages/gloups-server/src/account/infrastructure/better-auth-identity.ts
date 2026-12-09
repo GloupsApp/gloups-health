@@ -4,7 +4,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@gloups/contracts';
 import { betterAuth } from 'better-auth';
 import { isAPIError } from 'better-auth/api';
 import { bearer } from 'better-auth/plugins';
-import { Effect, Layer, Option, Redacted } from 'effect';
+import { Clock, Effect, Layer, Option, Redacted } from 'effect';
 import type { AuthConfig } from '../../config';
 import { Database } from '../../db/database';
 import { UserId } from '../../shared/domain/user-id';
@@ -61,6 +61,7 @@ function agentAccess(config: AuthConfig, web: URL, resource: string) {
 interface AppleWebSecret {
   readonly serviceId: string;
   readonly current: () => string;
+  readonly ensure: () => Effect.Effect<void>;
 }
 
 function socialProviders(config: AuthConfig, appleWeb: AppleWebSecret | undefined) {
@@ -94,27 +95,23 @@ function socialProviders(config: AuthConfig, appleWeb: AppleWebSecret | undefine
   };
 }
 
-const APPLE_SECRET_RENEWAL = '30 days';
+const APPLE_SECRET_RENEWAL_MS = 30 * DAY_SECONDS * 1000;
 
-/** Signs the Apple secret now, then again every month, while the API runs. */
-function appleWebSecret(config: AuthConfig) {
-  return Effect.gen(function* () {
-    const { serviceId, teamId, keyId, privateKey } = config.appleWeb;
-    if ([serviceId, teamId, keyId, Redacted.value(privateKey)].some((value) => value === '')) return undefined;
-    const key = { serviceId, teamId, keyId, privateKey };
-    let secret = yield* appleClientSecret(key);
-    yield* appleClientSecret(key).pipe(
-      Effect.tap((renewed) =>
-        Effect.sync(() => {
-          secret = renewed;
-        }),
-      ),
-      Effect.delay(APPLE_SECRET_RENEWAL),
-      Effect.forever,
-      Effect.forkScoped,
-    );
-    return { serviceId, current: () => secret } satisfies AppleWebSecret;
-  });
+/** Signs the Apple secret lazily on sign-in, then renews it every month on demand. */
+function appleWebSecret(config: AuthConfig): AppleWebSecret | undefined {
+  const { serviceId, teamId, keyId, privateKey } = config.appleWeb;
+  if ([serviceId, teamId, keyId, Redacted.value(privateKey)].some((value) => value === '')) return undefined;
+  const key = { serviceId, teamId, keyId, privateKey };
+  let secret = '';
+  let signedAt = Number.NEGATIVE_INFINITY;
+  const ensure = () =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      if (secret !== '' && now - signedAt < APPLE_SECRET_RENEWAL_MS) return;
+      secret = yield* appleClientSecret(key);
+      signedAt = now;
+    });
+  return { serviceId, current: () => secret, ensure };
 }
 
 /**
@@ -134,7 +131,7 @@ export function identityLayer(config: AuthConfig) {
       const web = Option.getOrUndefined(config.webUrl);
       const cookieDomain = web === undefined ? undefined : sharedCookieDomain(config.baseUrl, web);
       const grants = agentGrants(db, resource);
-      const apple = yield* appleWebSecret(config);
+      const apple = appleWebSecret(config);
 
       const auth = betterAuth({
         appName: 'Gloups',
@@ -211,6 +208,7 @@ export function identityLayer(config: AuthConfig) {
       });
 
       const respond = Effect.fn('Identity.respond')(function* (request: Request) {
+        if (apple !== undefined) yield* apple.ensure();
         return yield* within(() => auth.handler(request));
       });
 

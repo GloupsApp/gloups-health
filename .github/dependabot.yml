@@ -15,18 +15,16 @@ updates:
     commit-message:
       prefix: chore
       include: scope
-    # vite-plus pins exact versions of oxlint and oxlint-tsgolint, and newer ultracite
-    # rules need a newer oxlint. Bump these by hand with vite-plus, then drop this list.
+    # @effect/tsgo pins a compatible oxlint and oxlint-tsgolint pair. Bump them
+    # together by hand alongside @effect/tsgo and vite-plus.
     ignore:
       - dependency-name: oxlint
       - dependency-name: oxlint-tsgolint
-      - dependency-name: ultracite
       # React Native pins its renderer to one React version, so these move with it.
       - dependency-name: react
       - dependency-name: react-dom
       - dependency-name: test-renderer
-      # TypeScript 7 has no compiler API, so typescript-eslint and Astro cannot run on it,
-      # and Expo expects 6. Bump the root, front and mobile by hand once those support it.
+      # Astro and Expo expect TypeScript 6. Bump the root, front and mobile by hand once those support 7.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
     groups:

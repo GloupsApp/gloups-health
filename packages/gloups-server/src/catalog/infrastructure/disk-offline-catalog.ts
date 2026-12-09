@@ -39,6 +39,9 @@ export function offlineCatalogLayer(directory: string) {
         );
       };
 
+      const catalogPath = (country: OfflineCountry) => existingPath(offlineFiles(country).catalog, 'catalog');
+      const deltaPath = (country: OfflineCountry) => existingPath(offlineFiles(country).delta, 'delta');
+
       return OfflineCatalog.of({
         /** Written by the build alongside the file, so the two can never disagree. */
         manifest: (country: OfflineCountry) =>
@@ -46,8 +49,12 @@ export function offlineCatalogLayer(directory: string) {
             Effect.flatMap(decodeManifest),
             Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' })),
           ),
-        catalogPath: (country: OfflineCountry) => existingPath(offlineFiles(country).catalog, 'catalog'),
-        deltaPath: (country: OfflineCountry) => existingPath(offlineFiles(country).delta, 'delta'),
+        catalogPath,
+        deltaPath,
+        openCatalog: (country: OfflineCountry) =>
+          catalogPath(country).pipe(Effect.map((filePath) => ({ _tag: 'File' as const, path: filePath }))),
+        openDelta: (country: OfflineCountry) =>
+          deltaPath(country).pipe(Effect.map((filePath) => ({ _tag: 'File' as const, path: filePath }))),
       });
     }),
   );

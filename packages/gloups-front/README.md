@@ -39,8 +39,9 @@ Keep structured data to what's true today. Add `offers` once a store listing has
 a price, and never add ratings before real ones exist. Back new health or privacy
 copy with the product: the coach prompt and the API's privacy page are the sources.
 
-`public/_headers` sets cache rules and keeps the `pages.dev` address out of search
-results.
+`public/_headers` sets cache rules and keeps preview `workers.dev` addresses
+out of search results. Production deploys as an assets-only Cloudflare Worker
+through `Cloudflare.Website.Astro` in [`alchemy.run.ts`](../../alchemy.run.ts).
 
 ## Privacy policy
 

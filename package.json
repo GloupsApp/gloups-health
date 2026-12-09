@@ -8,11 +8,11 @@
   "type": "module",
   "scripts": {
     "build": "bun run typecheck && nx run-many -t build",
-    "check": "vp check --deny-warnings && bun run lint:frameworks && nx run-many -t lint -p @gloups/api @gloups/contracts gloups-web",
-    "typecheck": "nx run-many -t typecheck && tsc --project tsconfig.json && tsc --project tsconfig.vite.json && tsc --project scripts/tsconfig.json",
+    "check": "vp check --deny-warnings && nx run-many -t lint -p @gloups/api @gloups/contracts gloups-web",
+    "typecheck": "nx run-many -t typecheck && tsc --project tsconfig.json && tsc --project tsconfig.vite.json && tsc --project tsconfig.alchemy.json && tsc --project scripts/tsconfig.json",
     "references": "bun scripts/references.ts",
-    "fix": "vp check --fix --deny-warnings && bun run lint:frameworks --fix && nx run @gloups/api:lint --fix && nx run-many -t lint -p @gloups/contracts gloups-web",
-    "lint": "vp lint --deny-warnings && bun run lint:frameworks && nx run-many -t lint -p @gloups/api @gloups/contracts gloups-web",
+    "fix": "vp check --fix --deny-warnings && nx run @gloups/api:lint --fix && nx run-many -t lint -p @gloups/contracts gloups-web",
+    "lint": "vp lint --deny-warnings && nx run-many -t lint -p @gloups/api @gloups/contracts gloups-web",
     "format": "vp fmt --write .",
     "format:check": "vp fmt --check .",
     "staged": "vp staged",
@@ -21,27 +21,38 @@
     "commitlint": "commitlint",
     "contracts:build": "nx run @gloups/contracts:build",
     "contracts:check": "bun run contracts:build && bun run --filter @gloups/contracts test",
-    "lint:frameworks": "eslint packages/gloups-ui/src --max-warnings 0",
-    "ui:test:web": "nx run gloups-ui:test:web"
+    "ui:test:web": "nx run gloups-ui:test:web",
+    "dev": "alchemy dev",
+    "deploy": "alchemy deploy",
+    "plan": "alchemy plan",
+    "destroy": "alchemy destroy"
   },
   "devDependencies": {
+    "@alchemy.run/axiom": "2.0.0-beta.88",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/drizzle": "2.0.0-beta.88",
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
+    "@alchemy.run/github": "2.0.0-beta.88",
+    "@alchemy.run/neon": "2.0.0-beta.88",
+    "@cloudflare/workers-types": "5.20261208.1",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
-    "@eslint/compat": "2.1.1",
+    "@distilled.cloud/revenuecat": "1.0.0-rc.23",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "@effect/tsgo": "0.68.1",
     "@gloups/shared": "workspace:*",
-    "@react-native/eslint-plugin": "0.88.1",
     "@types/bun": "1.4.4",
     "@types/node": "26.6.6",
-    "@typescript-eslint/parser": "8.72.2",
-    "eslint": "10.14.0",
-    "eslint-plugin-react-native": "5.0.0",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.1",
     "husky": "9.1.7",
-    "jiti": "2.7.0",
     "nx": "24.0.5",
+    "oxlint": "1.93.0",
+    "oxlint-tsgolint": "7.0.2006",
+    "pg": "8.23.1",
     "typescript": "6.0.3",
-    "ultracite": "8.1.0",
-    "vite-plus": "1.5.0",
-    "zod": "4.6.7"
+    "vite-plus": "1.10.0"
   },
   "overrides": {
     "@expo/plist": {
@@ -50,15 +61,17 @@
     "@napi-rs/wasm-runtime": {
       "@emnapi/runtime": "1.11.3"
     },
+    "cross-spawn": "7.1.2",
     "deepmerge": "npm:@stackline/deepmerge@1.1.0",
     "glob": "14.0.3",
-    "minimatch": "11.0.3",
+    "minimatch": "11.0.12",
     "nx": {
       "undici": "7.30.1"
     },
     "react": "19.3.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
-    "vitest": "5.0.5",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vitest": "5.1.2",
+    "ws": "8.23.2",
     "zod": "4.6.7"
   },
   "engines": {

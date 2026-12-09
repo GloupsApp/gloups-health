@@ -1,7 +1,7 @@
 import { DateTime, Effect } from 'effect';
-import { HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
+import { sendBinary } from '../../http/binary';
 import { BadRequest, NotFound, Unavailable } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import { RequestLanguage } from '../../shared/domain/language';
@@ -26,11 +26,6 @@ function catalogFailure<A, R>(effect: Effect.Effect<A, ProductNotFound | Catalog
 
 function missingFile({ file }: OfflineFileMissing) {
   return Effect.fail(new NotFound({ message: `${file}_not_built` }));
-}
-
-/** A file gone between finding it and sending it was never there. */
-function sendFile(path: string, headers: Record<string, string>, message: string) {
-  return HttpServerResponse.file(path, { headers }).pipe(Effect.mapError(() => new NotFound({ message })));
 }
 
 /** An unknown country is refused rather than served France: the phone asked for something else. */
@@ -68,11 +63,11 @@ export const catalogRoutes = HttpApiBuilder.group(
             const country = yield* offlineCountry(query);
             // The manifest is written last, so without one the build never finished.
             yield* offline.manifest(country).pipe(Effect.catch(missingFile));
-            const path = yield* offline.catalogPath(country).pipe(Effect.catch(missingFile));
+            const source = yield* offline.openCatalog(country).pipe(Effect.catch(missingFile));
             // Stored gzipped and declared as such, so the phone's HTTP stack inflates
             // it and no gzip implementation has to ship in the app.
-            return yield* sendFile(
-              path,
+            return yield* sendBinary(
+              source,
               {
                 'content-type': 'application/vnd.sqlite3',
                 'content-encoding': 'gzip',
@@ -91,9 +86,9 @@ export const catalogRoutes = HttpApiBuilder.group(
             const country = yield* offlineCountry(query);
             const manifest = yield* offline.manifest(country).pipe(Effect.catch(missingFile));
             if (manifest.delta === null) return yield* new NotFound({ message: 'delta_not_built' });
-            const path = yield* offline.deltaPath(country).pipe(Effect.catch(missingFile));
-            return yield* sendFile(
-              path,
+            const source = yield* offline.openDelta(country).pipe(Effect.catch(missingFile));
+            return yield* sendBinary(
+              source,
               {
                 'content-type': 'application/json',
                 'content-encoding': 'gzip',
@@ -122,11 +117,11 @@ export const catalogRoutes = HttpApiBuilder.group(
         .handle('image', ({ params, query }) =>
           Effect.gen(function* () {
             const code = yield* readBarcode(params.code);
-            const path = yield* images
-              .storedPath(code, query.size === 'full')
+            const source = yield* images
+              .open(code, query.size === 'full')
               .pipe(Effect.mapError(() => new NotFound({ message: 'image_not_found' })));
-            return yield* sendFile(
-              path,
+            return yield* sendBinary(
+              source,
               {
                 'content-type': 'image/jpeg',
                 'cache-control': 'public, max-age=2592000, immutable',

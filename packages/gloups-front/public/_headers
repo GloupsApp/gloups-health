@@ -8,5 +8,5 @@
 /media/*
   Cache-Control: public, max-age=604800
 
-https://:project.pages.dev/*
+https://*.workers.dev/*
   X-Robots-Tag: noindex

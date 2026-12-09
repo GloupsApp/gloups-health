@@ -132,7 +132,10 @@ function diskCatalogImages(
       discard: true,
     }).pipe(Effect.forkIn(scope), Effect.asVoid);
 
-  return { storedPath, bytes, warm };
+  const open = (barcode: string, full: boolean = false) =>
+    storedPath(barcode, full).pipe(Effect.map((filePath) => ({ _tag: 'File' as const, path: filePath })));
+
+  return { storedPath, open, bytes, warm };
 }
 
 /** Downloads outlive the request that asked, so they belong to the server's scope. */

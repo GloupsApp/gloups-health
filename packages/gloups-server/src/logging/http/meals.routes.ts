@@ -1,8 +1,8 @@
 import { safeParse } from '@gloups/contracts';
 import { DateTime, Effect } from 'effect';
-import { HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
+import { sendBinary } from '../../http/binary';
 import { BadRequest, NotFound } from '../../http/errors';
 import { CurrentUser } from '../../http/middleware';
 import { RequestLanguage } from '../../shared/domain/language';
@@ -33,15 +33,17 @@ export const mealsRoutes = HttpApiBuilder.group(
       if (key === null) return yield* new NotFound({ message: 'no_photo' });
 
       const photoMissing = () => new NotFound({ message: 'photo_missing' });
-      const path = yield* photos.locate(key, width).pipe(Effect.mapError(photoMissing));
+      const source = yield* photos.open(key, width).pipe(Effect.mapError(photoMissing));
 
-      return yield* HttpServerResponse.file(path, {
-        headers: {
+      return yield* sendBinary(
+        source,
+        {
           'content-type': 'image/jpeg',
           'cache-control':
             width === undefined ? 'private, max-age=86400' : 'private, max-age=31536000, immutable',
         },
-      }).pipe(Effect.mapError(photoMissing));
+        'photo_missing',
+      );
     });
 
     return (

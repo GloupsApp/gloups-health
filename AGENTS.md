@@ -30,26 +30,27 @@ directory.
   [`.gitignore`](.gitignore) for local configuration and generated output.
 - Do not name competitors, or other companies' products used as inspiration, in
   source, docs, commits, or pull requests. Describe the approach itself.
-- The API exports traces, logs, and metrics as the
+- Production infrastructure is declared in [`alchemy.run.ts`](alchemy.run.ts)
+  with Alchemy and deploys to Cloudflare Workers, Neon EU PostgreSQL (via
+  Hyperdrive), EU R2 buckets, Cloudflare Analytics Engine, and Axiom. The API
+  exports allowlisted traces, logs, and metrics as the
   [API guide](packages/gloups-server/README.md#observe-the-api) describes. Add a
-  span attribute to its allowlist only if it can never hold personal data.
-  Private Grafana lives in `gloups/infra`, and self-hosted ClickHouse holds
-  anonymous operation and screen events. Do not add PostHog. Keep every field of
-  a mobile event a closed list or a bounded number, and update the privacy page
-  when what the app sends changes.
+  span attribute to its allowlist only if it can never hold personal data. Do
+  not add PostHog. Keep every field of a mobile event a closed list or a bounded
+  number, and update the privacy page when what the app sends changes.
 
 Report the checks you ran and any missing prerequisites. The
 [CI workflow](.github/workflows/ci.yml) lists the full gate.
 
 ## Read the sources, not memory
 
-Effect 4, Drizzle 1.0, Better Auth, Astro, and the Health and subscription
-clients move faster than any training data. `bun run references` clones each
-one's source, at the version this workspace installs, into
+Effect 4, Alchemy 2, Drizzle 1.0, Better Auth, Astro, and the Health and
+subscription clients move faster than any training data. `bun run references`
+clones each one's source, at the version this workspace installs, into
 `.local/references/<name>` (ignored by Git, Nx and the linters). Read the code,
 tests and docs there before using an API, and rerun the command after an
-upgrade. Effect also ships agent docs in `.local/references/effect/ai-docs`, and
-Next.js ships its docs in `packages/gloups-web/node_modules/next/dist/docs`.
+upgrade. Effect also ships agent docs in `.local/references/effect/ai-docs`
+(including Effect UI in `.local/references/effect/ai-docs/src/90_ui`).
 Add a framework to [`scripts/references.ts`](scripts/references.ts) when agents
 start to lean on it.
 
