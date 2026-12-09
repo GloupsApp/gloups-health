@@ -20,7 +20,7 @@ const dropped = Metric.counter('gloups_mobile_telemetry_dropped_total', {
   incremental: true,
 });
 
-class MobileEventsNotStored extends Data.TaggedError('MobileEventsNotStored') {}
+export class MobileEventsNotStored extends Data.TaggedError('MobileEventsNotStored') {}
 
 /** Where events are kept for analysis. Metrics count them either way. */
 export class MobileEventSink extends Context.Service<

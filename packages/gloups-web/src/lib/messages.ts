@@ -1,6 +1,18 @@
 import { PASSWORD_MIN_LENGTH } from "@gloups/contracts";
-import { Option } from "effect";
+import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
+
+/** Why the API said no, as a code the page turns into words. */
+export const AuthRefusedSchema = Schema.TaggedStruct("AuthRefused", {
+  code: Schema.String,
+});
+
+export type AuthRefused = typeof AuthRefusedSchema.Type;
+
+export const authRefused = (code: string): AuthRefused => ({
+  _tag: "AuthRefused",
+  code,
+});
 
 /** Better Auth's refusals, in the person's words. Anything unlisted gets the general one. */
 const MESSAGES = new Map<string, string>([
@@ -26,7 +38,7 @@ const MESSAGES = new Map<string, string>([
 export const messageFor = (code: string) =>
   MESSAGES.get(code) ?? "Something went wrong. Try again.";
 
-/** The refusal code of an atom that failed, or null while it has not. */
+/** The refusal code of a query result that failed, or null while it has not. */
 export const failureCode = (
   result: AsyncResult.AsyncResult<unknown, { readonly code: string }>
 ) => {

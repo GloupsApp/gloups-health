@@ -1,6 +1,6 @@
 /**
  * Writes the web's Tailwind theme from the app's tokens, so one palette drives
- * both. The web's components (shadcn/ui in gloups-web) read these variables.
+ * both. The web's components (Effect UI in gloups-web) read these variables.
  *
  *   bun scripts/web-theme.ts          writes src/web-theme.css
  *   bun scripts/web-theme.ts --check  fails when the file is out of date

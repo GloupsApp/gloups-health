@@ -307,6 +307,29 @@ The API pins Effect's HTTP and PostgreSQL packages. Its lint config allows their
 unstable APIs while enforcing the other recommended Effect rules.
 [Effect tsgo and Oxlint setup](https://github.com/Effect-TS/tsgo/blob/main/docs/README.md)
 
+## Deploy with Alchemy
+
+[`src/worker.ts`](src/worker.ts) packages the API as an Effect-native Cloudflare
+Worker (`GloupsApi`), sharing the same routes and domain services as
+[`src/app.ts`](src/app.ts). [`src/infra/resources.ts`](src/infra/resources.ts)
+declares its production resources:
+
+- **Database**: Neon PostgreSQL 18 in `aws-eu-central-1` (Frankfurt) fronted by
+  Cloudflare Hyperdrive (`caching: { disabled: true }`), with committed SQL
+  migrations in [`drizzle/`](drizzle/README.md) applied automatically on deploy.
+  Pull request stages fork a copy-on-write branch off `staging`.
+- **Storage**: EU-jurisdiction R2 buckets for meal photos (`GloupsPhotos`) and
+  catalog assets (`GloupsCatalog`), plus Cloudflare Images for on-demand
+  thumbnail resizing.
+- **Observability**: Axiom OTel datasets (`traces`, `logs`, `metrics`, 7-day
+  retention) with a least-privilege ingest token, wrapped by
+  [`private-tracer.ts`](src/observability/private-tracer.ts) so personal health
+  data never leaves the Worker, plus Cloudflare Workers Analytics Engine
+  (`GloupsMobileEvents`) for anonymous mobile events.
+
+Deploy from the repository root with `bun run deploy -- --stage prod` (or
+`bun run dev` for local `workerd` emulation).
+
 ## Run the API tests
 
 Run unit tests from the repository root.

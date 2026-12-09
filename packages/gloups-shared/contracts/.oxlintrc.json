@@ -1,4 +1,4 @@
 {
-  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "$schema": "../../../node_modules/@effect/tsgo/oxlint-schema.json",
   "extends": ["../../gloups-server/.oxlintrc.json"]
 }

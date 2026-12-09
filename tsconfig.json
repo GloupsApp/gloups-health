@@ -1,5 +1,5 @@
 {
   "extends": "./packages/gloups-shared/config/typescript/node.json",
   "include": ["*.ts"],
-  "exclude": ["vite.config.ts"]
+  "exclude": ["vite.config.ts", "alchemy.run.ts"]
 }

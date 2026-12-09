@@ -5,7 +5,7 @@ import { mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 
 import { $ } from "bun";
-import { z } from "zod";
+import { Schema } from "effect";
 
 interface Reference {
   /** Folder under .local/references. */
@@ -24,6 +24,12 @@ const references: readonly Reference[] = [
     packageName: "effect",
     repository: "Effect-TS/effect",
     tag: (version) => `effect@${version}`,
+  },
+  {
+    name: "alchemy",
+    packageName: "alchemy",
+    repository: "alchemy-run/alchemy",
+    tag: (version) => `v${version}`,
   },
   {
     name: "drizzle-orm",
@@ -62,7 +68,9 @@ const references: readonly Reference[] = [
 const root = path.join(import.meta.dirname, "..");
 const target = path.join(root, ".local", "references");
 
-const Manifest = z.object({ version: z.string() });
+const decodeManifest = Schema.decodeUnknownSync(
+  Schema.Struct({ version: Schema.String })
+);
 
 // Bun links each workspace's own dependencies into that workspace's
 // node_modules, so every workspace is searched, the root first.
@@ -93,7 +101,7 @@ const installedVersion = async (
     return null;
   }
 
-  return Manifest.parse(await manifest.json()).version;
+  return decodeManifest(await manifest.json()).version;
 };
 
 const sync = async (reference: Reference): Promise<string> => {

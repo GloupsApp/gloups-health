@@ -3,9 +3,5 @@
   "compilerOptions": {
     "skipLibCheck": true
   },
-  "include": [
-    "vite.config.ts",
-    "packages/gloups-shared/config/ultracite/*.ts",
-    "packages/gloups-ui/eslint.config.ts"
-  ]
+  "include": ["vite.config.ts"]
 }

@@ -1,7 +1,7 @@
 {
-  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "$schema": "../../node_modules/@effect/tsgo/oxlint-schema.json",
   "extends": [
-    "./node_modules/@effect/tsgo/oxlint-presets/recommended.json"
+    "../../node_modules/@effect/tsgo/oxlint-presets/recommended.json"
   ],
   "rules": {
     "effecttsgo/any-unknown-in-error-context": "error",
@@ -44,7 +44,8 @@
         "test/**",
         "src/db/migrate.ts",
         "src/db/database.ts",
-        "src/ai/claude-agent.ts"
+        "src/ai/claude-agent.ts",
+        "src/worker.ts"
       ],
       "rules": {
         "effecttsgo/strict-effect-provide": "off"

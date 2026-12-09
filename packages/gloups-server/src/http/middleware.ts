@@ -103,7 +103,7 @@ export function throttle(
       yield* Clock.currentTimeMillis,
       route,
       clientIp(
-        Option.getOrElse(request.peerAddress, () => 'unknown'),
+        Option.getOrElse(request.peerAddress, () => request.headers['cf-connecting-ip'] ?? 'unknown'),
         request.headers['x-forwarded-for'],
       ),
       userId,

@@ -1,8 +1,9 @@
 {
-  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "$schema": "../../node_modules/@effect/tsgo/oxlint-schema.json",
   "extends": ["../gloups-server/.oxlintrc.json"],
   "categories": { "correctness": "off" },
   "rules": {
+    "effecttsgo/experimental-api-usage": "off",
     "typescript/no-base-to-string": "off"
   }
 }

@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@import "@gloups/ui/web-theme.css";
+
+@theme inline {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: light dark;
+  }
+  body {
+    @apply bg-page text-foreground min-h-dvh font-sans antialiased;
+    background-image: var(--page-gradient);
+  }
+}

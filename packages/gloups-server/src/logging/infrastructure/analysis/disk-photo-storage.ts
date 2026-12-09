@@ -1,4 +1,3 @@
-import { BunCrypto } from '@effect/platform-bun';
 import { Clock, Effect, FileSystem, Layer, Path } from 'effect';
 import { SecureRandom } from 'effect/crypto';
 import { Hex } from 'effect/encoding';
@@ -83,7 +82,10 @@ export function photoStorageLayer(directory: string) {
         return target;
       });
 
-      return PhotoStorage.of({ save, read, remove, removeAll, locate });
+      const open = (key: string, width?: string) =>
+        locate(key, width).pipe(Effect.map((filePath) => ({ _tag: 'File' as const, path: filePath })));
+
+      return PhotoStorage.of({ save, read, remove, removeAll, locate, open });
     }),
-  ).pipe(Layer.provide(BunCrypto.layerSecureRandom));
+  ).pipe(Layer.provide(SecureRandom.layerWebCrypto));
 }

@@ -26,24 +26,26 @@
     "openapi": "bun run scripts/openapi.ts"
   },
   "dependencies": {
+    "@alchemy.run/axiom": "2.0.0-beta.88",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/drizzle": "2.0.0-beta.88",
+    "@alchemy.run/neon": "2.0.0-beta.88",
     "@better-auth/oauth-provider": "1.7.18",
-    "@effect/ai-anthropic": "4.1.4",
-    "@effect/platform-bun": "4.1.4",
-    "@effect/sql-pg": "4.1.4",
+    "@effect/ai-anthropic": "4.2.1",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/sql-pg": "4.2.1",
     "@gloups/contracts": "workspace:*",
+    "alchemy": "2.0.0-beta.88",
     "better-auth": "1.7.18",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "sharp": "0.35.5"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.68.1",
+    "@cloudflare/workers-types": "5.20261208.1",
     "@types/bun": "1.4.4",
     "@types/node": "26.6.6",
-    "dotenv": "18.0.10",
     "drizzle-kit": "1.0.0-rc.5",
-    "oxlint": "1.93.0",
-    "oxlint-tsgolint": "7.0.2006",
     "typescript": "7.0.2"
   },
   "type": "module"

@@ -1,4 +1,5 @@
 import { Context, type Effect } from 'effect';
+import type { BinarySource } from '../../shared/domain/binary';
 import type { OfflineFileMissing } from '../domain/errors';
 import type { OfflineCountry } from '../domain/offline-country';
 
@@ -21,5 +22,7 @@ export class OfflineCatalog extends Context.Service<
     readonly manifest: (country: OfflineCountry) => Effect.Effect<OfflineManifest, OfflineFileMissing>;
     readonly catalogPath: (country: OfflineCountry) => Effect.Effect<string, OfflineFileMissing>;
     readonly deltaPath: (country: OfflineCountry) => Effect.Effect<string, OfflineFileMissing>;
+    readonly openCatalog: (country: OfflineCountry) => Effect.Effect<BinarySource, OfflineFileMissing>;
+    readonly openDelta: (country: OfflineCountry) => Effect.Effect<BinarySource, OfflineFileMissing>;
   }
 >()('gloups/catalog/OfflineCatalog') {}

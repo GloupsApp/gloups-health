@@ -73,7 +73,7 @@ export const privacy = {
     },
     {
       before: [
-        "Your information is stored on a private server in France, run by the publisher of Gloups. An encrypted copy of the backups is kept in Cloudflare's EU storage. The app also keeps some information on your phone so it can work smoothly.",
+        "Your information is stored in the European Union: your account, diary, and preferences live in a PostgreSQL database hosted by Neon in Frankfurt (Germany), and your meal photos live in Cloudflare R2 storage restricted to the European Union. The app also keeps some information on your phone so it can work smoothly.",
         "Some processing happens outside France and the EU. Section 5 lists who is involved, and section 13 explains the transfers.",
       ],
       id: "where",
@@ -150,9 +150,21 @@ export const privacy = {
           ],
           [
             "Cloudflare",
-            "Carries traffic between the app and the server, hosts this website, and stores encrypted backups",
-            "Network traffic, including your IP address. Backups are unreadable without a key only the publisher holds",
-            "Global network, with backups in the EU",
+            "Runs the API, hosts gloups.app and my.gloups.app, stores meal photos in EU R2 storage, resizes photo thumbnails, and counts anonymous app events",
+            "Network traffic (including your IP address), meal photos, and closed-list anonymous app events",
+            "Global network, with meal photos and catalog storage restricted to the EU",
+          ],
+          [
+            "Neon",
+            "Hosts the PostgreSQL database behind Gloups",
+            "Your account, profile, food preferences, meals, water, weight, plans, connected assistant records, and coach conversations",
+            "European Union (Frankfurt, Germany)",
+          ],
+          [
+            "Axiom",
+            "Stores operational server traces, logs, and metrics",
+            "Allowlisted technical fields only (route template, status code, timing, error kind). Personal data, prompts, SQL text, and error messages are stripped before export",
+            "United States",
           ],
           [
             "RevenueCat",
@@ -351,11 +363,11 @@ export const privacy = {
   ] satisfies readonly LegalSection[],
   summary: [
     "You sign in with an email address, Apple, or Google. Gloups keeps your address, never your name or picture.",
-    "Your data is stored on a private server in France.",
+    "Your data is stored in the European Union (Neon PostgreSQL in Frankfurt and Cloudflare R2 EU).",
     "Your data is never sold, and health data is never used for advertising.",
     "AI features send your meal or coach context to an outside AI provider. This can happen outside the EU.",
     "If you connect an AI assistant, it reaches only what you allow, never your email, and you can disconnect it at any time.",
     "You can erase everything yourself from Settings, at any time.",
   ],
-  updated: "12 November 2026",
+  updated: "9 December 2026",
 } as const;

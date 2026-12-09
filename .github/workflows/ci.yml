@@ -87,8 +87,6 @@ jobs:
       - run: bun run ui:test:web
       - run: bun run nx run gloups-front:build
       - run: bun run nx run gloups-web:build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
       # Five runners share one 6 GiB guest. Jest's default of one worker per
       # core lets concurrent jobs exhaust memory and SIGKILL workers; two
       # workers cost about a second on a quiet runner.
