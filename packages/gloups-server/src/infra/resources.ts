@@ -3,6 +3,7 @@ import * as Axiom from '@alchemy.run/axiom';
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Neon from '@alchemy.run/neon';
 import * as Alchemy from 'alchemy';
+import { adopt } from 'alchemy/AdoptPolicy';
 import * as Output from 'alchemy/Output';
 import * as RemovalPolicy from 'alchemy/RemovalPolicy';
 import { Config, Effect } from 'effect';
@@ -28,7 +29,7 @@ export const NeonDb = Effect.gen(function* () {
     pgVersion: 18,
     migrations: migrationsDir,
     ...(orgId === '' ? {} : { orgId }),
-  }).pipe(RemovalPolicy.retain(prod));
+  }).pipe(adopt(true), RemovalPolicy.retain(prod));
 
   return {
     origin: project.origin,
