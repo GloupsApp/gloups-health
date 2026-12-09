@@ -3,6 +3,7 @@ import * as Axiom from '@alchemy.run/axiom';
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Neon from '@alchemy.run/neon';
 import * as Alchemy from 'alchemy';
+import * as Output from 'alchemy/Output';
 import * as RemovalPolicy from 'alchemy/RemovalPolicy';
 import { Effect } from 'effect';
 
@@ -13,26 +14,13 @@ function stageSlug(stage: string) {
 }
 
 /**
- * Neon PostgreSQL in Frankfurt (EU). Production and staging own their project
- * and apply the committed Drizzle SQL migrations on deploy; PR previews fork a
- * copy-on-write branch from staging so every pull request gets an isolated
- * database without provisioning a cluster.
+ * Neon PostgreSQL in Frankfurt (EU). Every stage provisions an isolated project
+ * and applies the committed Drizzle SQL migrations on deploy; production is
+ * retained on removal while PR previews destroy cleanly on close.
  */
 export const NeonDb = Effect.gen(function* () {
   const { stage } = yield* Alchemy.Stack;
   const prod = stage === 'prod';
-
-  if (stage.startsWith('pr-')) {
-    const project = yield* Neon.Project.ref('GloupsDb', { stage: 'staging' });
-    const branch = yield* Neon.Branch('GloupsBranch', {
-      project,
-      migrations: migrationsDir,
-    });
-    return {
-      origin: branch.origin,
-      pooledOrigin: branch.pooledOrigin,
-    };
-  }
 
   const project = yield* Neon.Project('GloupsDb', {
     region: 'aws-eu-central-1',
@@ -121,18 +109,22 @@ export const AxiomMetrics = Axiom.Dataset(
 );
 
 /** Least-privilege Axiom ingest token scoped solely to this stage's three OTel datasets. */
-export const AxiomIngest = Axiom.ApiToken(
-  'GloupsAxiomIngest',
-  Alchemy.Stack.useSync(({ stage }) => {
-    const slug = stageSlug(stage);
-    return {
-      name: `gloups-${slug}-ingest`,
-      description: 'Worker OTLP ingest token for Gloups API',
-      datasetCapabilities: {
-        [`gloups-${slug}-traces`]: { ingest: ['create'] },
-        [`gloups-${slug}-logs`]: { ingest: ['create'] },
-        [`gloups-${slug}-metrics`]: { ingest: ['create'] },
-      },
-    };
-  }),
-);
+export const AxiomIngest = Effect.gen(function* () {
+  const { stage } = yield* Alchemy.Stack;
+  const traces = yield* AxiomTraces;
+  const logs = yield* AxiomLogs;
+  const metrics = yield* AxiomMetrics;
+  const slug = stageSlug(stage);
+
+  return yield* Axiom.ApiToken('GloupsAxiomIngest', {
+    name: `gloups-${slug}-ingest`,
+    description: 'Worker OTLP ingest token for Gloups API',
+    datasetCapabilities: Output.all(traces.name, logs.name, metrics.name).pipe(
+      Output.map(([tracesName, logsName, metricsName]) => ({
+        [tracesName]: { ingest: ['create'] },
+        [logsName]: { ingest: ['create'] },
+        [metricsName]: { ingest: ['create'] },
+      })),
+    ),
+  });
+});
