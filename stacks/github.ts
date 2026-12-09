@@ -37,6 +37,7 @@ export default Alchemy.Stack(
             "Workers Tail Read",
             "Hyperdrive Write",
             "Images Write",
+            "Secrets Store Write",
             "Account Settings Write",
           ],
           resources: {
