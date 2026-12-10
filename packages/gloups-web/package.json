@@ -10,15 +10,15 @@
     "lint": "effect-tsgo oxlint --config .oxlintrc.json --deny-warnings src"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.7.18",
+    "@better-auth/oauth-provider": "1.7.29",
     "@gloups/contracts": "workspace:*",
     "@gloups/ui": "workspace:*",
-    "better-auth": "1.7.18",
+    "better-auth": "1.7.29",
     "effect": "4.2.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "vite": "8.4.2"
