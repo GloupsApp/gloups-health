@@ -231,15 +231,17 @@ jobs:
       - if: steps.affected.outputs.run != 'false'
         run: bun run contracts:build
       # A lockfile change restores the newest older cache, so Jest transforms
-      # only the packages that changed.
+      # only the packages that changed. babel-jest keys every transform on the
+      # Node version too, so a cache from another Node has no hits, and the key
+      # carries the version so a Node bump starts a fresh cache.
       # shortcut: the Jest cache keeps transforms of packages that left the
       # lockfile; once this step restores over 300 MB, rename the key prefix.
       - if: steps.affected.outputs.run != 'false'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/jest-cache
-          key: jest-${{ hashFiles('bun.lock') }}
-          restore-keys: jest-
+          key: jest-node${{ env.NODE_VERSION }}-${{ hashFiles('bun.lock') }}
+          restore-keys: jest-node${{ env.NODE_VERSION }}-
       # Jest's default leaves one of the runner's two cores idle.
       - if: steps.affected.outputs.run != 'false'
         run: bun run --filter @gloups/mobile test --maxWorkers=2 --cacheDirectory=${{ runner.temp }}/jest-cache
