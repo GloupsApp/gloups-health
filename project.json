@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/nx/schemas/project-schema.json",
+  "name": "@gloups/root",
+  "implicitDependencies": ["@gloups/server"],
+  "targets": {
+    "typecheck": {
+      "command": "tsc --project tsconfig.json && tsc --project tsconfig.alchemy.json && tsc --project scripts/tsconfig.json",
+      "inputs": [
+        "workspaceConfig",
+        "^default",
+        "{workspaceRoot}/*.ts",
+        "{workspaceRoot}/tsconfig*.json",
+        "{workspaceRoot}/scripts/**/*",
+        "{workspaceRoot}/stacks/**/*"
+      ]
+    }
+  }
+}
