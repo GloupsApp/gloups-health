@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 75
+      BUDGET: 70
     steps:
       # Each job fails when it runs longer than its BUDGET in seconds, so a
       # slowdown shows on the PR that causes it. A budget sits above the job's
@@ -125,7 +125,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 100
+      # Main and the merge queue start with no Nx results, so their typecheck
+      # runs every task: up to 91 s measured.
+      BUDGET: 120
     steps:
       - *start
       - *checkout
@@ -148,7 +150,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 120
+      BUDGET: 70
     strategy:
       # Report every shard even when one fails.
       fail-fast: false
@@ -218,7 +220,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 90
+      BUDGET: 60
     steps:
       - *start
       - *checkout
@@ -276,7 +278,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 160
+      BUDGET: 100
     strategy:
       # Report both platforms even when one fails.
       fail-fast: false
