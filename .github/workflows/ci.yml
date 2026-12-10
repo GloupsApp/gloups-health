@@ -86,7 +86,7 @@ jobs:
       - *bun
       - *install
       - run: bun run ui:test:web
-      - run: bun run --filter @gloups/web test
+      - run: bun run nx run @gloups/web:test
       - run: bun run nx run @gloups/front:build
       - run: bun run nx run @gloups/web:build
 
