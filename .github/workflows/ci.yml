@@ -28,7 +28,15 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      BUDGET: 75
     steps:
+      # Each job fails when it runs longer than its BUDGET in seconds, so a
+      # slowdown shows on the PR that causes it. A budget sits above the job's
+      # slowest real run, cold caches included, so it never fails at random,
+      # and comes down with each change that makes the job faster.
+      - &start
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,11 +74,22 @@ jobs:
         run: bun run check
       - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
         run: bun run contracts:check
+      - &budget
+        run: |
+          elapsed=$(( $(date +%s) - JOB_STARTED ))
+          echo "This job ran ${elapsed}s of its ${BUDGET}s budget."
+          if [ "$elapsed" -gt "$BUDGET" ]; then
+            echo "::error::Over budget: ${elapsed}s > ${BUDGET}s. Find what made this job slower."
+            exit 1
+          fi
 
   typecheck:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      BUDGET: 100
     steps:
+      - *start
       - *checkout
       - *bun
       - id: affected
@@ -84,11 +103,15 @@ jobs:
       # alchemy.run.ts imports the server.
       - if: steps.affected.outputs.run != 'false'
         run: bun run contracts:build && bun run typecheck:root
+      - *budget
 
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      BUDGET: 120
     steps:
+      - *start
       # Postgres pulls and starts while the toolchain installs, where a service
       # container would hold back the first step. The data directory is a
       # tmpfs, so no volume stays behind on the runner.
@@ -125,11 +148,15 @@ jobs:
         run: bun run --filter @gloups/server test:e2e
         env:
           TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:5432/gloups_test
+      - *budget
 
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      BUDGET: 90
     steps:
+      - *start
       - *checkout
       - *bun
       - id: affected
@@ -145,11 +172,15 @@ jobs:
       # The typecheck job covers every package, so these builds skip it.
       - if: steps.affected.outputs.run != 'false'
         run: bun run nx run-many -t build -p @gloups/front @gloups/web --exclude-task-dependencies
+      - *budget
 
   mobile-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      BUDGET: 120
     steps:
+      - *start
       - *checkout
       - *bun
       - id: affected
@@ -171,16 +202,20 @@ jobs:
       # Jest's default leaves one of the runner's two cores idle.
       - if: steps.affected.outputs.run != 'false'
         run: bun run --filter @gloups/mobile test --maxWorkers=2 --cacheDirectory=${{ runner.temp }}/jest-cache
+      - *budget
 
   mobile-bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      BUDGET: 160
     strategy:
       # Report both platforms even when one fails.
       fail-fast: false
       matrix:
         platform: [ios, android]
     steps:
+      - *start
       - *checkout
       - *bun
       - id: affected
@@ -204,3 +239,4 @@ jobs:
           EXPO_METRO_CACHE_OUTPUT_DIR: ${{ runner.temp }}/metro-used
       - if: steps.affected.outputs.run != 'false'
         run: rm -rf "$RUNNER_TEMP/metro-cache" && mv "$RUNNER_TEMP/metro-used" "$RUNNER_TEMP/metro-cache"
+      - *budget
