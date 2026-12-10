@@ -54,6 +54,11 @@
         "{workspaceRoot}/packages/gloups-server/.oxlintrc.json"
       ]
     },
+    "lint-vp": {
+      "command": "vp lint --deny-warnings {projectRoot}",
+      "cache": true,
+      "inputs": ["default", "^default", "{workspaceRoot}/vite.config.ts"]
+    },
     "typecheck": {
       "dependsOn": ["^build"],
       "cache": true

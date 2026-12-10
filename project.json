@@ -13,6 +13,16 @@
         "{workspaceRoot}/scripts/**/*",
         "{workspaceRoot}/stacks/**/*"
       ]
+    },
+    "lint-vp": {
+      "command": "vp lint --deny-warnings --ignore-pattern 'packages/gloups-mobile/**' --ignore-pattern 'packages/gloups-web/**' --ignore-pattern 'packages/gloups-front/**' --ignore-pattern 'packages/gloups-ui/**' .",
+      "inputs": [
+        "{workspaceRoot}/**/*",
+        "!{workspaceRoot}/packages/gloups-mobile/**/*",
+        "!{workspaceRoot}/packages/gloups-web/**/*",
+        "!{workspaceRoot}/packages/gloups-front/**/*",
+        "!{workspaceRoot}/packages/gloups-ui/**/*"
+      ]
     }
   }
 }

@@ -101,6 +101,12 @@ start with no results and run every task. A task reruns when any of its inputs
 in [`nx.json`](nx.json) changes, so a task that reads a file outside its
 package must list that file there.
 
+The Vite+ linter runs per package, as each package's `lint-vp` task, so a pull
+request lints only the packages its diff reaches. The root project lints every
+file outside the packages that lint themselves (see
+[`project.json`](project.json)), so a folder without its own `lint-vp`, such as
+a new package, is still linted.
+
 Every test suite runs its files in random order, each with its own module
 registry, so a test that leans on what another left behind fails. A failed run
 prints its seed (`--seed=<n>` from Bun, `Seed: <n>` from Jest); pass

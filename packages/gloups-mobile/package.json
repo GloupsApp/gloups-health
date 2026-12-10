@@ -95,5 +95,10 @@
     "transformIgnorePatterns": [
       "node_modules/(?!(\\.pnpm/|\\.bun/)?(@?react-native|@react-native-community|@react-navigation|react-navigation|expo|@expo|@unimodules|unimodules|standard-navigation|zustand|effect))"
     ]
+  },
+  "nx": {
+    "targets": {
+      "lint-vp": {}
+    }
   }
 }

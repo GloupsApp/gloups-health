@@ -9,6 +9,7 @@
     "test": {
       "cache": false,
       "dependsOn": ["^build"]
-    }
+    },
+    "lint-vp": {}
   }
 }
