@@ -1,0 +1,52 @@
+# Temporary: measures ways to get node_modules onto a runner. Not for merge.
+name: Lab setup
+on:
+  pull_request:
+    paths: [.github/workflows/lab-setup.yml]
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          [
+            disk-install,
+            ram-install,
+            ram-install-ramcache,
+            disk-restore,
+            ram-restore,
+          ]
+    steps:
+      - run: nproc; free -m; df -h / /dev/shm "$RUNNER_TEMP"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.12.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - if: startsWith(matrix.variant, 'ram-')
+        run: mkdir node_modules && sudo mount -t tmpfs -o size=4g,uid="$(id -u)",gid="$(id -g)" tmpfs node_modules
+      - if: matrix.variant == 'ram-install-ramcache'
+        run: echo "BUN_INSTALL_CACHE_DIR=/dev/shm/bun-cache" >> "$GITHUB_ENV"
+      - id: restore
+        if: endsWith(matrix.variant, '-restore')
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: lab-nm-${{ hashFiles('bun.lock') }}
+      - run: time bun install --frozen-lockfile
+      - if: matrix.variant == 'disk-restore' && steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: lab-nm-${{ hashFiles('bun.lock') }}
+      - run: free -m; du -sh node_modules
+      - run: time bun run typecheck
+      - run: time bun run check
+      - run: free -m
