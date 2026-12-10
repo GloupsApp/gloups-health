@@ -1,13 +1,13 @@
 import type { Html } from "effect/ui/html";
 
 import {
+  buttonClass,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
   Wordmark,
-  buttonClass,
 } from "../components/ui";
 import { AppRoute } from "../routes";
 

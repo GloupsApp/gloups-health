@@ -12,10 +12,15 @@ hooks {
     fix = true
     stash = "git"
     steps {
-      // Formats and lints the staged files with the config CI uses.
-      ["vp"] {
-        check = "bun x vp check --deny-warnings --no-error-on-unmatched-pattern {{files}}"
-        fix = "bun x vp check --fix --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+      // Formats, then lints, the staged files with the config CI uses.
+      ["fmt"] {
+        check = "bun fmt --check --no-error-on-unmatched-pattern {{files}}"
+        fix = "bun fmt --no-error-on-unmatched-pattern {{files}}"
+      }
+      ["lint"] {
+        depends = "fmt"
+        check = "bun x vp lint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+        fix = "bun x vp lint --fix --deny-warnings --no-error-on-unmatched-pattern {{files}}"
       }
       ["server"] = effectLint("gloups-server", "@gloups/server")
       ["contracts"] = effectLint("gloups-contracts", "@gloups/contracts")
@@ -29,7 +34,8 @@ hooks {
       }
     }
   }
-  // The same commands as the `checks` job in .github/workflows/ci.yml.
+  // The same commands as the `checks` and `typecheck` jobs in
+  // .github/workflows/ci.yml.
   ["pre-push"] {
     steps {
       ["check"] { check = "bun run check" }

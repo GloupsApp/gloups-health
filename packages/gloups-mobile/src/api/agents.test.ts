@@ -1,4 +1,4 @@
-import { MCP_URL, connectedAgents, disconnectAgent, hostOf } from "./agents";
+import { connectedAgents, disconnectAgent, hostOf, MCP_URL } from "./agents";
 import { BASE_URL } from "./client";
 import { fakeFetch } from "./fake-fetch";
 import type { FetchCall } from "./fake-fetch";

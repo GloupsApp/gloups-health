@@ -35,31 +35,6 @@ const generatedIgnorePatterns = [
 ];
 
 export default defineConfig({
-  fmt: {
-    arrowParens: "always",
-    bracketSameLine: false,
-    bracketSpacing: true,
-    endOfLine: "lf",
-    ignorePatterns: [...generatedIgnorePatterns, ...effectServerPackages],
-    jsxSingleQuote: false,
-    printWidth: 80,
-    proseWrap: "preserve",
-    quoteProps: "as-needed",
-    semi: true,
-    singleQuote: false,
-    sortImports: {
-      ignoreCase: true,
-      newlinesBetween: true,
-      order: "asc",
-    },
-    sortPackageJson: true,
-    sortTailwindcss: {
-      functions: ["buttonClass", "clsx", "cn", "cva", "tw"],
-    },
-    tabWidth: 2,
-    trailingComma: "es5",
-    useTabs: false,
-  },
   lint: {
     categories: {
       correctness: "error",

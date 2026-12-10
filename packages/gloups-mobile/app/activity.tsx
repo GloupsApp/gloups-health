@@ -22,7 +22,7 @@ import { lastSyncedAt, syncHealth } from "@/health/auto-sync";
 import { healthStoreOffered } from "@/health/offered";
 import { dateFormat, formatNumber } from "@/i18n/format";
 import { formatKcal } from "@/lib/format";
-import { useDayStore, todayKey } from "@/store/day";
+import { todayKey, useDayStore } from "@/store/day";
 import { useMeStore } from "@/store/me";
 import type { Profile } from "@/store/me";
 import type { Theme } from "@/theme/tokens";

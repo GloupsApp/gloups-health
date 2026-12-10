@@ -9,8 +9,8 @@ import {
   Alert,
   ScrollView,
   Text,
-  View,
   useWindowDimensions,
+  View,
 } from "react-native";
 import { useShallow } from "zustand/react/shallow";
 
@@ -30,7 +30,7 @@ import { formatCalories } from "@/lib/format";
 import { announceLogged } from "@/lib/logged";
 import { useSheetTop } from "@/lib/sheet";
 import { sendOrQueue } from "@/store/analysis";
-import { useDayStore, todayKey } from "@/store/day";
+import { todayKey, useDayStore } from "@/store/day";
 import { useFavoritesStore } from "@/store/favorites";
 import { useHistoryStore } from "@/store/history";
 import { useMealStore } from "@/store/meal";

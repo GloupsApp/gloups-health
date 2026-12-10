@@ -34,7 +34,7 @@ import { UndoRemove } from "@/components/undo-remove";
 import { formatCalories, formatKcal } from "@/lib/format";
 import { useAnalysisStore } from "@/store/analysis";
 import type { AnalysisPhase, QuotaState } from "@/store/analysis";
-import { useDayStore, todayKey } from "@/store/day";
+import { todayKey, useDayStore } from "@/store/day";
 import { useHabitsStore } from "@/store/habits";
 import { quotaLabel, useMeStore } from "@/store/me";
 import { useTheme } from "@/theme/use-theme";

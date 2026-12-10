@@ -3,7 +3,7 @@ import { Command } from "effect/ui";
 
 import { AppRoute } from "../../routes";
 import { authClient } from "../auth-client";
-import { ActionOutcome, SocialProviderSchema, callAuth } from "./shared";
+import { ActionOutcome, callAuth, SocialProviderSchema } from "./shared";
 
 /**
  * Where Google or Apple send the person back: the page they left when an
