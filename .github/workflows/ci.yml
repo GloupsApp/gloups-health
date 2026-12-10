@@ -49,9 +49,17 @@ jobs:
       # Each check runs even after another fails, so the job lists every failure.
       - run: bun run check
       - if: ${{ !cancelled() }}
-        run: bun run typecheck
-      - if: ${{ !cancelled() }}
         run: bun run contracts:check
+
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *install
+      - run: bun run typecheck
 
   server:
     runs-on: ubuntu-latest
@@ -69,7 +77,7 @@ jobs:
       - *node
       - *bun
       - *install
-      # The checks job runs typecheck, so builds here skip their typecheck
+      # The typecheck job covers every package, so builds here skip their typecheck
       # dependency and build what they import first.
       - run: bun run contracts:build
       - run: bun run nx run @gloups/server:build --exclude-task-dependencies
@@ -97,7 +105,7 @@ jobs:
       - run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
       - run: bun run ui:test:web
       - run: bun run nx run @gloups/web:test
-      # The checks job runs typecheck, so these builds skip it.
+      # The typecheck job covers every package, so these builds skip it.
       - run: bun run nx run-many -t build -p @gloups/front @gloups/web --exclude-task-dependencies
 
   mobile-test:
