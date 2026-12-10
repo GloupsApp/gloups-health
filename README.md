@@ -60,3 +60,22 @@ bun run typecheck
 bun run contracts:check
 bun run ui:test:web
 ```
+
+## CI
+
+The [CI workflow](.github/workflows/ci.yml) runs its jobs in parallel. With
+the repository variable `CI_SELECTION` set to `on`, a pull request runs only
+the jobs whose packages its diff can reach: the packages it changes, and every
+package that depends on them through `workspace:` dependencies. The checks and
+typecheck jobs run on every non-empty diff, and typecheck always covers the
+root projects, since `alchemy.run.ts` imports the server.
+
+These run everything:
+
+- a change outside a workspace package, such as `bun.lock`, the root
+  `package.json`, `nx.json`, a `tsconfig*.json`, `vite.config.ts`,
+  `alchemy.run.ts`, `.github/`, `scripts/` or `packages/gloups-docker/`;
+- every run on `main` and in the merge queue.
+
+Selection stays off until a merge queue guards `main`, so that every check
+runs before a merge.
