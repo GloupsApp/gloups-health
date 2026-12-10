@@ -83,6 +83,9 @@ export class Ideas extends Context.Service<
               sent += 1;
               return emit({ type: 'idea', idea });
             }),
+        ).pipe(
+          // Any way the model fails gives the question back, a defect included.
+          Effect.onError(() => (quota.limit === null ? Effect.void : allowance.release(userId, now))),
         );
 
         if (sent === 0) {

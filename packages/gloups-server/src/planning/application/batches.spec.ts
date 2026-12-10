@@ -39,6 +39,7 @@ const session: Batch = {
 };
 
 let written: BatchAnswer | null;
+let broken: boolean;
 let briefs: BatchBrief[];
 let limit: number | null;
 let released: number;
@@ -85,6 +86,7 @@ const memory = Layer.mergeAll(
       write: (brief, onRecipe) =>
         Effect.gen(function* () {
           briefs.push(brief);
+          if (broken) return yield* Effect.die('model down');
           if (written !== null) yield* onRecipe(recipe);
           return written;
         }),
@@ -156,6 +158,7 @@ const emit = (event: BatchEvent) =>
 
 beforeEach(() => {
   written = answer;
+  broken = false;
   briefs = [];
   limit = 3;
   released = 0;
@@ -181,6 +184,14 @@ describe('Batches.compose', () => {
     const error = await run((batches) => Effect.flip(batches.compose(user, request, 'fr', emit)));
 
     expect(error).toBeInstanceOf(BatchNotWritten);
+    expect(released).toBe(1);
+    expect(calls).toEqual([]);
+  });
+
+  it('gives the question back when the model breaks', async () => {
+    broken = true;
+    await run((batches) => Effect.exit(batches.compose(user, request, 'fr', emit)));
+
     expect(released).toBe(1);
     expect(calls).toEqual([]);
   });

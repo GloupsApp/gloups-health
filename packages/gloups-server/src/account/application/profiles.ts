@@ -1,6 +1,7 @@
 import { dayKey, usualActivity, USUAL_WINDOW_DAYS, type Kitchen } from '@gloups/contracts';
 import { Context, DateTime, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
+import { isPaid } from '../domain/billing';
 import { AccountGone, GoalRefused } from '../domain/errors';
 import { normalizeKitchen } from '../domain/kitchen';
 import {
@@ -87,7 +88,7 @@ export class Profiles extends Context.Service<
       const tier = Effect.fn('Profiles.tier')(function* (userId: UserId) {
         const found = yield* store.tier(userId);
         if (found === undefined) return yield* new AccountGone();
-        return found === 'paid' ? ('paid' as const) : ('free' as const);
+        return isPaid(found.tier, found.paidUntil, yield* DateTime.nowAsDate) ? ('paid' as const) : ('free' as const);
       });
 
       const kitchen = Effect.fn('Profiles.kitchen')(function* (userId: UserId) {

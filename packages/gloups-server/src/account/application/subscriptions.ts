@@ -5,7 +5,8 @@ export class Subscriptions extends Context.Service<
   Subscriptions,
   {
     accountExists(userId: string): Effect.Effect<boolean>;
-    grant(userId: string, productId: string, expiresAt: Date | null): Effect.Effect<void>;
-    revoke(userId: string): Effect.Effect<void>;
+    /** Each answers false for an event older than the one already kept, which changes nothing. */
+    grant(userId: string, productId: string, expiresAt: Date | null, eventAt: Date): Effect.Effect<boolean>;
+    revoke(userId: string, eventAt: Date): Effect.Effect<boolean>;
   }
 >()('gloups/account/Subscriptions') {}

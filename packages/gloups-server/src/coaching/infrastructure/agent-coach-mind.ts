@@ -475,7 +475,7 @@ export const coachMindLayer = Layer.effect(
     return CoachMind.of({
       converse: (userId, question, language, emit) =>
         adapter.converse(userId, question, language, emit).pipe(Effect.mapError(upstream)),
-      logPlate: (userId, plate, language) =>
+      logPlate: (userId, plate, language, requestId) =>
         DateTime.nowAsDate
           .pipe(
             Effect.flatMap((now) =>
@@ -484,6 +484,7 @@ export const coachMindLayer = Layer.effect(
                 text: plateDescription(plate),
                 eatenAt: now,
                 source: 'text',
+                requestId,
                 language,
               }),
             ),

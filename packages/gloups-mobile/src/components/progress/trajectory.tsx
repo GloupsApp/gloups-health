@@ -18,6 +18,7 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 
+import { Segmented } from "@/components/segmented";
 import {
   formatDay,
   formatKg,
@@ -25,8 +26,6 @@ import {
   formatTargetKg,
 } from "@/lib/progress-format";
 import { useTheme } from "@/theme/use-theme";
-
-import { Segmented } from "./segmented";
 
 const CHART_HEIGHT = 200;
 const COMPACT_HEIGHT = 128;
@@ -644,10 +643,12 @@ const TrajectoryView = ({
                         `home.progress.trajectory.periods.${option.id}.spoken`
                       ),
                     }),
-              key: option.days,
               label: t(`home.progress.trajectory.periods.${option.id}.label`),
+              value: option.days,
             }))}
             value={picked.days}
+            role="tab"
+            compact
             onChange={(days) => {
               setPeriod(days);
               setActive(null);

@@ -2,7 +2,7 @@ import { mealIdeaSchema, mealIdeasSchema, type MealIdea, safeParse, modelSchema 
 import { Effect, Layer } from 'effect';
 import { Agent } from '../../ai/agent';
 import { inspiration } from '../../ai/variety';
-import { IncrementalItemParser } from '../../logging/infrastructure/analysis/item-stream';
+import { streamItems } from '../../logging/infrastructure/analysis/item-stream';
 import { IdeaWriter, type IdeasBrief } from '../application/idea-writer';
 import { buildIdeasMessage, IDEAS_SYSTEM_PROMPT } from './ideas-prompt';
 
@@ -20,7 +20,6 @@ export const ideaWriterLayer = Layer.unwrap(
     const agent = yield* Agent;
     const write = (brief: IdeasBrief, onIdea: (idea: MealIdea) => Effect.Effect<void>) =>
       Effect.gen(function* () {
-        const parser = new IncrementalItemParser('ideas');
         const answer = yield* agent.stream<unknown>(
           {
             system: IDEAS_SYSTEM_PROMPT,
@@ -39,13 +38,10 @@ export const ideaWriterLayer = Layer.unwrap(
             spend: { userId: brief.userId, purpose: 'ideas' },
             language: brief.language,
           },
-          (delta) =>
-            Effect.gen(function* () {
-              for (const found of parser.push(delta)) {
-                const idea = safeParse(mealIdeaSchema, found);
-                if (idea.success) yield* onIdea(idea.data);
-              }
-            }),
+          streamItems('ideas', (found) => {
+            const idea = safeParse(mealIdeaSchema, found);
+            return idea.success ? onIdea(idea.data) : Effect.void;
+          }),
         );
 
         const parsed = safeParse(mealIdeasSchema, answer.parsed);

@@ -451,13 +451,7 @@ const ProfileSettingsScreen = () => {
               value: option.value,
             }))}
             value={draft.goal}
-            onChange={(value) => {
-              const goal = GOALS.find((option) => option.value === value);
-
-              if (goal !== undefined) {
-                pickGoal(goal.value);
-              }
-            }}
+            onChange={pickGoal}
           />
           {expectingLoss && (
             <Animated.View entering={appear} exiting={vanish} layout={settle}>

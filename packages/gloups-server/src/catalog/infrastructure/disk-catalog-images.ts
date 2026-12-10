@@ -5,7 +5,7 @@ import type { CatalogConfig } from '../../config';
 import { Database } from '../../db/database';
 import { CatalogImages } from '../application/catalog-images';
 import { ImageNotFound } from '../domain/errors';
-import { catalogImageClient, downloadCatalogImage, ImageDownloadError, noImage } from './catalog-image-download';
+import { catalogImageClient, downloadCatalogImage, noImage } from './catalog-image-download';
 
 /** Enough to fill a screen of results while the names are still being read. */
 const WARM_AT_ONCE = 8;
@@ -30,14 +30,12 @@ function diskCatalogImages(
     const body = yield* downloadCatalogImage(db, client, barcode, full);
     if (body === null) return null;
 
-    const onFailure = (cause: unknown) => new ImageDownloadError({ cause });
     return yield* Effect.gen(function* () {
-      yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.mapError(onFailure));
+      yield* fs.makeDirectory(path.dirname(file), { recursive: true });
       // Written aside and moved, so a reader never opens a half-written file.
       const part = `${file}.part`;
       yield* fs.writeFile(part, body).pipe(
         Effect.andThen(fs.rename(part, file)),
-        Effect.mapError(onFailure),
         Effect.tapError(() => fs.remove(part, { force: true }).pipe(Effect.ignore)),
         Effect.uninterruptible,
       );

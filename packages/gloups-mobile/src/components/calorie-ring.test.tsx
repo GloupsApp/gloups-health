@@ -2,6 +2,7 @@ import type { DaySummary } from "@gloups/contracts";
 import { render, screen } from "@testing-library/react-native";
 
 import { CalorieRing } from "./calorie-ring";
+import { ringModel } from "./calorie-ring-model";
 
 const summary: DaySummary = {
   activeDoneKcal: 320,
@@ -158,12 +159,14 @@ describe("CalorieRing", () => {
     expect(screen.getByText("127 cal")).toBeTruthy();
   });
 
-  it("says when the movement shown is an old reading", async () => {
+  it("says when the movement shown is an old reading, by the screen's clock", async () => {
+    const now = new Date("2026-12-09T08:00:00.000Z");
+
     await render(
       <CalorieRing
-        now={new Date()}
+        now={now}
         summary={summary}
-        readAt={new Date(Date.now() - 2 * 60 * 60 * 1000)}
+        readAt={new Date(now.getTime() - 2 * 60 * 60 * 1000)}
       />
     );
 
@@ -273,5 +276,25 @@ describe("CalorieRing", () => {
         /290 calories bougées sur 410 habituelles\. Encore 120 calories et ton objectif du jour monte$/u
       )
     ).toBeTruthy();
+  });
+});
+
+describe("ringModel", () => {
+  it("draws no halo on a day at the objective when ta dépense is no higher", () => {
+    const ring = ringModel(
+      {
+        ...summary,
+        budgetKcal: 2000,
+        consumedKcal: 2000,
+        movingKcal: 200,
+        remainingKcal: 0,
+        restingKcal: 1800,
+        usualMovingKcal: 200,
+      },
+      null,
+      new Date()
+    );
+
+    expect(ring.haloRatio).toBe(0);
   });
 });

@@ -394,6 +394,16 @@ const CameraScreen = () => {
 
   const onDistance = useCallback((cm: number) => setBand(bandOf(cm)), []);
 
+  // Stable, so the memoised drawer is not redrawn by every camera frame.
+  const keepDraft = useCallback((value: string) => {
+    draft.current = value;
+  }, []);
+
+  const stopWriting = useCallback(() => {
+    setWriting(false);
+    Keyboard.dismiss();
+  }, []);
+
   const send = (
     base64: string,
     note?: string,
@@ -733,13 +743,8 @@ const CameraScreen = () => {
             <Writing
               draft={draft}
               date={date}
-              onDraft={(value) => {
-                draft.current = value;
-              }}
-              onCancel={() => {
-                setWriting(false);
-                Keyboard.dismiss();
-              }}
+              onDraft={keepDraft}
+              onCancel={stopWriting}
             />
           </View>
         ) : (

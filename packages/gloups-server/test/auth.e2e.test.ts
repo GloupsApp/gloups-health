@@ -145,6 +145,33 @@ describe('sign-in', () => {
       expect(accounts).toEqual([]);
     });
 
+    it('takes the subscription with the account, and keeps what it cost under no name', async () => {
+      const created = await signInAs(app.url, 'test-auth-paying');
+      const userId: string = created.body.userId;
+      await request(app.url)
+        .post('/billing/webhook')
+        .send({ event: { type: 'INITIAL_PURCHASE', app_user_id: userId, product_id: 'gloups_monthly' } })
+        .expect(200);
+      const [spent] = await Effect.runPromise(
+        db
+          .insert(tables.aiSpend)
+          .values({ userId, purpose: 'text', model: 'model', costUsd: 0.01 })
+          .returning({ id: tables.aiSpend.id }),
+      );
+
+      await request(app.url).delete('/me').set(bearer(created.body.accessToken)).expect(204);
+
+      const subscriptions = await Effect.runPromise(
+        db.select().from(tables.subscription).where(eq(tables.subscription.userId, userId)),
+      );
+      expect(subscriptions).toEqual([]);
+      const kept = await Effect.runPromise(
+        db.select({ userId: tables.aiSpend.userId }).from(tables.aiSpend).where(eq(tables.aiSpend.id, spent.id)),
+      );
+      expect(kept).toEqual([{ userId: null }]);
+      await Effect.runPromise(db.delete(tables.aiSpend).where(eq(tables.aiSpend.id, spent.id)));
+    });
+
     it('lets a deleted address sign up afresh', async () => {
       const first = await signInAs(app.url, 'test-auth-return');
       await request(app.url).delete('/me').set(bearer(first.body.accessToken)).expect(204);

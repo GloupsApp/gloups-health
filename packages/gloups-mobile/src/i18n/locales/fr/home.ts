@@ -478,7 +478,7 @@ export const home: Messages<typeof en> = {
       title: "Notifications coupées",
     },
     privacyNote:
-      "Tes données sont stockées en France. Ton adresse ne sert qu’à te connecter, et rien n’est vendu.",
+      "Tes données sont stockées dans l’Union européenne. Ton adresse ne sert qu’à te connecter, et rien n’est vendu.",
     reminders: {
       hint: "{{shopping}}, ce qui manque pour le dîner prévu. {{nothing}}, un mot si rien n'est noté.",
       label: "Rappels",
@@ -587,7 +587,6 @@ export const home: Messages<typeof en> = {
     trouble: {
       network: "Pas de connexion. Tes repas partiront dès qu'elle revient.",
       server: "Le serveur n'a pas répondu. Réessaie dans un instant.",
-      session: "Ta session a expiré. Réessaie, je me reconnecte.",
       title: "Ta journée n'est pas arrivée",
       unknown: "Quelque chose a coincé. Réessaie dans un instant.",
     },

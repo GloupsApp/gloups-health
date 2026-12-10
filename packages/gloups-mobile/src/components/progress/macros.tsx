@@ -5,11 +5,10 @@ import { StyleSheet, Text, View } from "react-native";
 import Svg, { Line } from "react-native-svg";
 
 import { AskCoach } from "@/components/ask-coach";
+import { Segmented } from "@/components/segmented";
 import { formatKcal } from "@/lib/format";
 import { barHeights } from "@/store/progress";
 import { useTheme } from "@/theme/use-theme";
-
-import { Segmented } from "./segmented";
 
 const TARGET_HEIGHT = 60;
 
@@ -99,13 +98,15 @@ const MacrosView = ({
             accessibilityLabel: t("home.progress.macros.days", {
               n: Math.min(window, since.length),
             }),
-            key: window,
             label: t("home.progress.macros.days", {
               n: Math.min(window, since.length),
             }),
+            value: window,
           }))}
           value={span}
           onChange={setSpan}
+          role="tab"
+          compact
         />
       )}
 

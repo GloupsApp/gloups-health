@@ -117,6 +117,14 @@ export const aiSpend = pgTable(
     index('ai_spend_created_at_idx').on(table.createdAt),
     index('ai_spend_purpose_created_at_idx').on(table.purpose, table.createdAt),
     index('ai_spend_user_id_created_at_idx').on(table.userId, table.createdAt),
+    // What the house spent stays counted once the account is gone, with nobody's name on it.
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [user.id],
+      name: 'ai_spend_user_id_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('set null'),
   ],
 );
 
@@ -683,15 +691,29 @@ export const shoppingItem = pgTable(
   ],
 );
 
-export const subscription = pgTable('subscription', {
-  userId: text('user_id').primaryKey(),
-  provider: text().notNull(),
-  status: text().notNull(),
-  expiresAt: timestamp('expires_at', { precision: 3 }),
-  updatedAt: timestamp('updated_at', { precision: 3 })
-    .notNull()
-    .$onUpdateFn(() => new Date()),
-});
+export const subscription = pgTable(
+  'subscription',
+  {
+    userId: text('user_id').primaryKey(),
+    provider: text().notNull(),
+    status: text().notNull(),
+    expiresAt: timestamp('expires_at', { precision: 3 }),
+    updatedAt: timestamp('updated_at', { precision: 3 })
+      .notNull()
+      .$onUpdateFn(() => new Date()),
+    /** When the store said what the row holds: an older event arriving late changes nothing. */
+    lastEventAt: timestamp('last_event_at', { precision: 3 }),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [user.id],
+      name: 'subscription_user_id_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+  ],
+);
 
 export const user = pgTable(
   'users',

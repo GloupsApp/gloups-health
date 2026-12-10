@@ -19,22 +19,9 @@ import {
 } from "../components/ui";
 import { DecideConsent } from "../lib/api/decide-consent";
 import { GetPublicClient } from "../lib/api/get-public-client";
-import { ActionOutcome } from "../lib/api/shared";
-import { messageFor } from "../lib/messages";
+import { ActionOutcome, hostOf, isBrowser } from "../lib/api/shared";
+import { failureCode, messageFor } from "../lib/messages";
 import { SCOPE_COPY, grantedScope, requestedScopes } from "../lib/scopes";
-
-/** Where an agent says it lives, shown as a host so a look-alike name cannot hide it. */
-const hostOf = (uri: string | undefined) => {
-  if (uri === undefined) {
-    return null;
-  }
-
-  try {
-    return new URL(uri).host;
-  } catch {
-    return null;
-  }
-};
 
 const ConsentMessage = UiSchema.TaggedEnum({
   ClickedAllow: {},
@@ -42,8 +29,6 @@ const ConsentMessage = UiSchema.TaggedEnum({
   CompletedDecision: { outcome: ActionOutcome },
   ToggledScope: { checked: Schema.Boolean, scope: agentScopeSchema },
 });
-
-const isBrowser = () => typeof window !== "undefined";
 
 const ConsentPageBase = Html.component({
   message: ConsentMessage,
@@ -127,13 +112,42 @@ const ConsentPageBase = Html.component({
     const asked = requestedScopes(h.props.scope);
     const { client } = h.queries;
 
-    const name = AsyncResult.isSuccess(client)
-      ? (client.value.client_name ?? "An assistant")
-      : "An assistant";
+    // Nothing can be allowed before the server has said who is asking.
+    if (!AsyncResult.isSuccess(client)) {
+      const refused = failureCode(client);
 
-    const host = AsyncResult.isSuccess(client)
-      ? hostOf(client.value.client_uri)
-      : null;
+      return h.div(
+        Wordmark(h),
+        Card(h).children(
+          CardHeader(h).children(
+            CardTitle(h).children("Connect an assistant"),
+            refused === null
+              ? CardDescription(h).children("Loading…")
+              : h.p
+                  .class("text-destructive text-sm")
+                  .attr("role", "alert")
+                  .children(messageFor(refused))
+          )
+        )
+      );
+    }
+
+    const name = client.value.client_name ?? "An assistant";
+    const host = hostOf(client.value.client_uri);
+
+    if (asked.length === 0) {
+      return h.div(
+        Wordmark(h),
+        Card(h).children(
+          CardHeader(h).children(
+            CardTitle(h).children("Nothing to allow"),
+            CardDescription(h).children(
+              `${name} asked for no permission Gloups knows. Go back to it and connect again.`
+            )
+          )
+        )
+      );
+    }
 
     const busy = h.isRunning(DecideConsent) || model.decided;
 

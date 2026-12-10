@@ -12,6 +12,7 @@ const quotaColumns = {
   quotaUsed: tables.user.quotaUsed,
   coachWeek: tables.user.coachWeek,
   coachUsed: tables.user.coachUsed,
+  paidUntil: tables.subscription.expiresAt,
 };
 
 /** Queries join `transact` through the Effect context; see `plannedMealsLayer`. */
@@ -21,8 +22,12 @@ export const quotaLedgerLayer = Layer.effect(
     const db = yield* Database;
 
     const read = (userId: UserId, lock = false) => {
-      const query = db.select(quotaColumns).from(tables.user).where(eq(tables.user.id, userId));
-      return (lock ? query.for('no key update') : query).pipe(
+      const query = db
+        .select(quotaColumns)
+        .from(tables.user)
+        .leftJoin(tables.subscription, eq(tables.subscription.userId, tables.user.id))
+        .where(eq(tables.user.id, userId));
+      return (lock ? query.for('no key update', { of: tables.user }) : query).pipe(
         Effect.map(([account]) => account),
         Effect.orDie,
       );

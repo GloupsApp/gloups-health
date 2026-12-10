@@ -2,8 +2,7 @@ import { mealIdeaSchema, safeParse } from "@gloups/contracts";
 import type { MealIdea, MealType } from "@gloups/contracts";
 import { create } from "zustand";
 
-import { authHeaders, streamPath } from "@/api/client";
-import { streamSse } from "@/api/sse";
+import { authedStream } from "@/api/client";
 
 type Status = "idle" | "loading" | "ready" | "error" | "quota" | "full";
 
@@ -45,9 +44,8 @@ export const useIdeasStore = create<IdeasState>((set, get) => ({
     set({ asked: key, ideas: [], status: "loading", writing: true });
 
     try {
-      await streamSse({
+      await authedStream("/ideas", {
         body: { date, mealType },
-        headers: await authHeaders(),
         onMessage: (message) => {
           if (!current()) {
             return;
@@ -81,7 +79,6 @@ export const useIdeasStore = create<IdeasState>((set, get) => ({
             }));
           }
         },
-        url: streamPath("/ideas"),
       });
 
       if (!current()) {

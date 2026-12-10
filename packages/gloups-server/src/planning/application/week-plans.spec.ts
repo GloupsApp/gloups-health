@@ -47,6 +47,7 @@ const meal = (slot: number, totalKcal: number, extra: Partial<WeekMeal> = {}) =>
 let remaining: number;
 let streamed: WeekMeal[];
 let whole: WeekMeal[] | null;
+let broken: boolean;
 let waiting: string[];
 let planned: string[];
 let bought: ShoppingLine[][];
@@ -119,7 +120,9 @@ const memory = Layer.mergeAll(
     WeekWriter,
     WeekWriter.of({
       write: (_, onMeal) =>
-        Effect.forEach(streamed, onMeal, { discard: true }).pipe(Effect.andThen(Effect.sync(() => whole))),
+        broken
+          ? Effect.die('model down')
+          : Effect.forEach(streamed, onMeal, { discard: true }).pipe(Effect.andThen(Effect.sync(() => whole))),
     }),
   ),
 );
@@ -146,6 +149,7 @@ beforeEach(() => {
   bought = [];
   consumed = 0;
   released = 0;
+  broken = false;
   events = [];
 });
 
@@ -201,6 +205,14 @@ describe('WeekPlans', () => {
     const error = await run((week) => Effect.flip(week.plan(user, request, 'fr', emit)));
 
     expect(error).toBeInstanceOf(WeekNotWritten);
+    expect(released).toBe(1);
+  });
+
+  it('gives the question back when the model breaks', async () => {
+    broken = true;
+    await run((week) => Effect.exit(week.plan(user, request, 'fr', emit)));
+
+    expect(planned).toEqual([]);
     expect(released).toBe(1);
   });
 

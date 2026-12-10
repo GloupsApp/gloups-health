@@ -5,6 +5,10 @@
   "targets": {
     "build": {
       "outputs": ["{projectRoot}/dist"]
+    },
+    "test": {
+      "cache": false,
+      "dependsOn": ["^build"]
     }
   }
 }

@@ -140,6 +140,30 @@ describe("flush", () => {
     expect(store.entries[0].attempts).toBe(0);
   });
 
+  it("drops an entry the phone itself cannot send, and goes on with the rest", async () => {
+    const store = memoryStore([
+      makeEntry("photo", "file:///gone.jpg"),
+      makeEntry("text", "une pomme"),
+    ]);
+
+    const sendText = jest.fn(nothing);
+
+    const result = await flush(
+      store,
+      sender({
+        // The file was removed under the queue: reading it throws on the phone.
+        sendPhoto: failing("File 'file:///gone.jpg' could not be read"),
+        sendText,
+      })
+    );
+
+    expect(result.dropped).toEqual([
+      expect.objectContaining({ kind: "photo", reason: "refused" }),
+    ]);
+    expect(sendText).toHaveBeenCalledTimes(1);
+    expect(store.entries).toHaveLength(0);
+  });
+
   it("stops at a spent quota and keeps the entry for another day", async () => {
     const store = memoryStore([
       makeEntry("photo", "file:///a.jpg"),

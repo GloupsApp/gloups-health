@@ -4,7 +4,7 @@ import * as tables from '../../../db/schema';
 import { insertMeal } from '../meal-records';
 import { totalsFromEstimation, type Estimation } from '@gloups/contracts';
 import type { Database } from '../../../db/database';
-import { toDomainMeal } from '../meal-mapper';
+import { toDomainMeal } from '../../domain/meal';
 import { mealTypeAt } from '../../domain/meal';
 import { placeInSlot, zoneOf } from '../meal-slot';
 
@@ -37,12 +37,38 @@ export const alreadyLogged = Effect.fn('alreadyLogged')(function* (
   return meal === undefined ? null : toDomainMeal(meal);
 });
 
+/**
+ * Whether a write failed because a twin send, with the same request id, landed
+ * first. The driver wraps the database's error, so its causes are walked.
+ */
+export function isDuplicateSend(error: unknown): boolean {
+  let cause: unknown = error;
+  while (typeof cause === 'object' && cause !== null) {
+    const reason: unknown = 'reason' in cause ? cause.reason : cause;
+    if (typeof reason === 'object' && reason !== null && 'constraint' in reason) {
+      if (reason.constraint === 'meal_user_id_request_id_key') return true;
+    }
+    cause = 'cause' in cause ? cause.cause : undefined;
+  }
+  return false;
+}
+
+/** The meal a twin send made, for a write that lost the race to it. */
+export function twinMeal(db: Database['Service'], userId: string, requestId: string | null | undefined) {
+  return alreadyLogged(db, userId, requestId ?? undefined).pipe(
+    Effect.filterOrElse(
+      (meal) => meal !== null,
+      () => Effect.die(new Error('Twin send left no meal')),
+    ),
+  );
+}
+
 export const persistEstimation = Effect.fn('persistEstimation')(function* (
   db: Database['Service'],
   input: PersistInput,
 ) {
   const already = yield* alreadyLogged(db, input.userId, input.requestId);
-  if (already !== null) return { meal: already, photoStored: false };
+  if (already !== null) return { meal: already, photoStored: false, replayed: true };
 
   const totals = totalsFromEstimation(input.estimation);
   const mealType = input.estimation.notFood
@@ -113,10 +139,16 @@ export const persistEstimation = Effect.fn('persistEstimation')(function* (
             items: meal.items.map((item) => ({ ...item, photoId: shot.id })),
           }),
           photoStored: true,
+          replayed: false,
         };
       }
 
-      return { meal: toDomainMeal(meal), photoStored: false };
+      return { meal: toDomainMeal(meal), photoStored: false, replayed: false };
     }),
+  ).pipe(
+    // Not the twin's photo: the caller removes the one it uploaded.
+    Effect.catchIf(isDuplicateSend, () =>
+      Effect.map(twinMeal(db, input.userId, input.requestId), (meal) => ({ meal, photoStored: false, replayed: true })),
+    ),
   );
 });

@@ -200,6 +200,49 @@ describe('profile and billing', () => {
     expect(me.body.tier).toBe('free');
   });
 
+  it('keeps the latest event when an older one arrives late', async () => {
+    const at = Date.now();
+    const send = (type: string, eventAt: number) =>
+      request(app.url)
+        .post('/billing/webhook')
+        .send({
+          event: {
+            type,
+            app_user_id: userId,
+            product_id: 'gloups_monthly',
+            expiration_at_ms: at + 30 * 86_400_000,
+            event_timestamp_ms: eventAt,
+          },
+        })
+        .expect(200);
+
+    await send('RENEWAL', at);
+    const late = await send('EXPIRATION', at - 60_000);
+    expect(late.body.handled).toBe(false);
+    expect((await request(app.url).get('/me').set(auth())).body.tier).toBe('paid');
+
+    await send('EXPIRATION', at + 1);
+    expect((await request(app.url).get('/me').set(auth())).body.tier).toBe('free');
+  });
+
+  it('stops counting someone as paying at the end date, with or without an expiry event', async () => {
+    await request(app.url)
+      .post('/billing/webhook')
+      .send({
+        event: {
+          type: 'RENEWAL',
+          app_user_id: userId,
+          product_id: 'gloups_monthly',
+          expiration_at_ms: Date.now() - 1_000,
+        },
+      })
+      .expect(200);
+
+    const me = await request(app.url).get('/me').set(auth());
+    expect(me.body.tier).toBe('free');
+    expect(me.body.analyses.remaining).not.toBeNull();
+  });
+
   it('shrugs off an event for someone it does not know', async () => {
     const response = await request(app.url)
       .post('/billing/webhook')

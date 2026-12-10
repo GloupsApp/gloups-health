@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { Effect } from 'effect';
-import { RateLimiter, type Throttle } from './rate-limit';
+import { MAX_BUCKETS, RateLimiter, type Throttle } from './rate-limit';
 
 const NOW = 1_000_000;
 const ROUTE = 'GET /things';
@@ -116,5 +116,59 @@ describe('the rate limiter', () => {
     expect(allowed).toBe(false);
     expect(headers['retry-after-short']).toBe('60');
     expect(seen).toEqual([{ key: 'POST /api/auth/sign-in/email 203.0.113.1', maxPerMinute: 5 }]);
+  });
+
+  it('counts locally too when the edge lets the request through', async () => {
+    const limiter = new RateLimiter(() => Effect.succeed(true));
+    const asked = () => {
+      const headers: Record<string, string> = {};
+      return Effect.runPromise(limiter.checkAsync(NOW, ROUTE, ADDRESS, undefined, headers, twoPerSecond)).then(
+        (allowed) => ({ allowed, headers }),
+      );
+    };
+
+    expect((await asked()).allowed).toBe(true);
+    expect((await asked()).headers['x-ratelimit-remaining-short']).toBe('0');
+    expect(await asked()).toEqual({ allowed: false, headers: { 'retry-after-short': '1' } });
+  });
+
+  it('keys the edge by person on a route that counts by person', async () => {
+    const seen: string[] = [];
+    const limiter = new RateLimiter((key) => {
+      seen.push(key);
+      return Effect.succeed(true);
+    });
+
+    await Effect.runPromise(
+      limiter.checkAsync(NOW, 'GET /me/export', ADDRESS, 'user-1', {}, { long: { ttl: 3_600_000, limit: 3, byUser: true } }),
+    );
+
+    expect(seen).toEqual(['GET /me/export user-1']);
+  });
+
+  it('refuses a caller already over its local limit without asking the edge', async () => {
+    let edgeCalls = 0;
+    const limiter = new RateLimiter(() => {
+      edgeCalls += 1;
+      return Effect.succeed(true);
+    });
+    const check = () => Effect.runPromise(limiter.checkAsync(NOW, ROUTE, ADDRESS, undefined, {}, twoPerSecond));
+
+    await check();
+    await check();
+    expect(await check()).toBe(false);
+    expect(edgeCalls).toBe(2);
+  });
+
+  it('forgets the oldest key once it holds as many as it may', () => {
+    const limiter = new RateLimiter();
+    const once: Throttle = { short: { ttl: 60_000, limit: 1 }, long: { ttl: 60_000, limit: 1 } };
+    ask(limiter, NOW, { ip: 'first', throttle: once });
+    expect(ask(limiter, NOW, { ip: 'first', throttle: once }).allowed).toBe(false);
+
+    // Two keys per caller, short and long: half the cap in new callers fills it.
+    for (let index = 0; index < MAX_BUCKETS / 2; index += 1) ask(limiter, NOW, { ip: `caller-${index}`, throttle: once });
+
+    expect(ask(limiter, NOW, { ip: 'first', throttle: once }).allowed).toBe(true);
   });
 });

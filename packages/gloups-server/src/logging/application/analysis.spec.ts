@@ -29,6 +29,8 @@ let cached: EstimateRecord | null;
 let logged: Meal | null;
 let written: EstimateRecord;
 let writerFails: boolean;
+let replayed: boolean;
+let saveFails: boolean;
 let refusal: MealUpstream | null;
 let limit: number | null;
 let calls: string[];
@@ -40,6 +42,10 @@ const note = (name: string) =>
   });
 
 const unused = () => Effect.die('unused');
+
+const save = Effect.suspend(() =>
+  saveFails ? Effect.die('database down') : note('save').pipe(Effect.as({ meal, replayed })),
+);
 
 const memory = Layer.mergeAll(
   Layer.succeed(
@@ -84,8 +90,8 @@ const memory = Layer.mergeAll(
   Layer.succeed(
     EstimatedMeals,
     EstimatedMeals.of({
-      saveText: () => note('save').pipe(Effect.as(meal)),
-      savePhoto: () => note('save').pipe(Effect.as(meal)),
+      saveText: () => save,
+      savePhoto: () => save,
     }),
   ),
   Layer.succeed(
@@ -131,6 +137,8 @@ beforeEach(() => {
   logged = null;
   written = answer();
   writerFails = false;
+  replayed = false;
+  saveFails = false;
   refusal = null;
   limit = 3;
   calls = [];
@@ -166,6 +174,21 @@ describe('Analysis.analyseText', () => {
     await run((analysis) => Effect.flip(analysis.analyseText(text)));
 
     expect(calls).toEqual(['consume', 'release']);
+  });
+
+  it('gives the analysis back when a twin send saved the meal first', async () => {
+    replayed = true;
+    const result = await run((analysis) => analysis.analyseText(text));
+
+    expect(result.cached).toBe(true);
+    expect(calls).toEqual(['consume', 'model', 'cache', 'save', 'release', 'peek']);
+  });
+
+  it('gives the analysis back when the meal cannot be saved', async () => {
+    saveFails = true;
+    await run((analysis) => Effect.exit(analysis.analyseText(text)));
+
+    expect(calls).toEqual(['consume', 'model', 'cache', 'release']);
   });
 
   it('gives nothing back to someone without a limit', async () => {
@@ -230,6 +253,21 @@ describe('Analysis.analysePhoto', () => {
 
     expect(result).toEqual({ type: 'error', code: 'analysis_failed' });
     expect(calls).toEqual(['consume', 'release']);
+  });
+
+  it('charges one analysis for a plate a twin send saved first', async () => {
+    replayed = true;
+    const result = await run((analysis) => analysis.analysePhoto(photo, emit));
+
+    expect(result).toMatchObject({ type: 'done', cached: true });
+    expect(calls).toEqual(['consume', 'model', 'cache', 'save', 'release', 'peek']);
+  });
+
+  it('gives the analysis back when the plate cannot be saved', async () => {
+    saveFails = true;
+    await run((analysis) => Effect.exit(analysis.analysePhoto(photo, emit)));
+
+    expect(calls).toEqual(['consume', 'model', 'cache', 'release']);
   });
 
   it('gives the analysis back for a plate with no food', async () => {

@@ -473,7 +473,7 @@ export const home = {
       title: "Notifications off",
     },
     privacyNote:
-      "Your data is stored in France. Your email is only used to sign you in, and nothing is sold.",
+      "Your data is stored in the European Union. Your email is only used to sign you in, and nothing is sold.",
     reminders: {
       hint: "{{shopping}}, what's missing for the planned dinner. {{nothing}}, a word if nothing is logged.",
       label: "Reminders",
@@ -578,7 +578,6 @@ export const home = {
     trouble: {
       network: "No connection. Your meals will go out as soon as it's back.",
       server: "The server didn't answer. Try again in a moment.",
-      session: "Your session expired. Try again, I'll sign back in.",
       title: "Your day didn't load",
       unknown: "Something got stuck. Try again in a moment.",
     },

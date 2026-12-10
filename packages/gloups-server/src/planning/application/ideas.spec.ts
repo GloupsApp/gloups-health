@@ -27,6 +27,7 @@ const summary = (remainingKcal: number) =>
 let remaining: number;
 let streamed: MealIdea[];
 let whole: MealIdea[] | null;
+let broken: boolean;
 let consumed: number;
 let released: number;
 let events: IdeasEvent[];
@@ -64,7 +65,9 @@ const memory = Layer.mergeAll(
     IdeaWriter,
     IdeaWriter.of({
       write: (_, onIdea) =>
-        Effect.forEach(streamed, onIdea, { discard: true }).pipe(Effect.andThen(Effect.sync(() => whole))),
+        broken
+          ? Effect.die('model down')
+          : Effect.forEach(streamed, onIdea, { discard: true }).pipe(Effect.andThen(Effect.sync(() => whole))),
     }),
   ),
 );
@@ -91,6 +94,7 @@ beforeEach(() => {
   whole = [];
   consumed = 0;
   released = 0;
+  broken = false;
   events = [];
 });
 
@@ -129,6 +133,14 @@ describe('Ideas', () => {
     const error = await run((ideas) => Effect.flip(ask(ideas)));
 
     expect(error).toBeInstanceOf(IdeasNotWritten);
+    expect(released).toBe(1);
+  });
+
+  it('gives the question back when the model breaks', async () => {
+    broken = true;
+    await run((ideas) => Effect.exit(ask(ideas)));
+
+    expect(consumed).toBe(1);
     expect(released).toBe(1);
   });
 

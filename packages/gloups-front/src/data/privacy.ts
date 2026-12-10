@@ -24,7 +24,7 @@ export const privacy = {
           ],
           [
             "Profile",
-            "Sex, height, weight, birth year, activity level, goal, target weight",
+            "Sex, height, weight, birth year, activity level, goal, target weight, and whether you're pregnant or breastfeeding",
             "When you set up the app or edit your profile",
           ],
           [
@@ -73,8 +73,8 @@ export const privacy = {
     },
     {
       before: [
-        "Your information is stored in the European Union: your account, diary, and preferences live in a PostgreSQL database hosted by Neon in Frankfurt (Germany), and your meal photos live in Cloudflare R2 storage restricted to the European Union. The app also keeps some information on your phone so it can work smoothly.",
-        "Some processing happens outside France and the EU. Section 5 lists who is involved, and section 13 explains the transfers.",
+        "Your information is stored in the European Union: your account, diary, and preferences live in a PostgreSQL database hosted by Neon in Frankfurt (Germany), and your meal photos live in Cloudflare R2 storage restricted to the European Union. The app also keeps some information on your phone so it can work smoothly. Crash reports from release builds go to a crash reporting server we run ourselves in the European Union.",
+        "Some processing happens outside the EU. Section 5 lists who is involved, and section 13 explains the transfers.",
       ],
       id: "where",
       title: "Where your information is stored",
@@ -103,7 +103,7 @@ export const privacy = {
             "Explicit consent, Art. 9(2)(a)",
           ],
           [
-            "Estimating meals and running the AI coach",
+            "Estimating meals, suggesting and planning meals, and running the AI coach",
             "See section 6",
             "Contract, Art. 6(1)(b), and explicit consent, Art. 9(2)(a)",
           ],
@@ -144,7 +144,7 @@ export const privacy = {
         rows: [
           [
             "Anthropic",
-            "Runs Claude, the AI models behind meal estimates and the coach",
+            "Runs Claude, the AI models behind meal estimates, meal tips, meal planning, and the coach",
             "The AI inputs described in section 6",
             "United States",
           ],
@@ -195,14 +195,29 @@ export const privacy = {
         "AI can be wrong. Check estimates before you rely on them. Gloups and its coach don't give medical advice and don't replace a health professional. If you have an eating disorder, are pregnant, or have a medical condition or treatment, talk to a professional.",
       ],
       before: [
-        "Meal estimates and the coach use a third-party AI model. Only what the feature needs is sent, never your email address. Gloups doesn't keep your name, so it can't send it.",
+        "Meal estimates, meal tips, meal planning, and the coach use a third-party AI model. Only what the feature needs is sent, never your email address. Gloups doesn't keep your name, so it can't send it.",
         "Each request from the app says which language the app is set to, English or French. Our server tells the AI model that language so its answers come back in it. The language isn't saved with your account.",
       ],
       id: "ai",
       table: {
         head: ["Feature", "What's sent to the AI model"],
         rows: [
-          ["Meal estimate", "Your meal photo or description"],
+          [
+            "Meal estimate",
+            "Your meal photo or description, the meal's time, and what helps read it: your recent corrections, usual portions and habits, and your time zone",
+          ],
+          [
+            "Meal correction",
+            "The earlier estimate, your correction, the meal's time, and the photo when there is one",
+          ],
+          [
+            "Meal tips",
+            "The meal and its foods, your goal, and the day's calories and macros",
+          ],
+          [
+            "Meal ideas, week plans, and batch cooking",
+            "The meals to plan and their calorie and macro targets, recent meal names, household size, kitchen equipment, cooking time, diet, and allergies",
+          ],
           [
             "Coach",
             "Your message, your conversation, and your context: goal, targets, recent meals and calories, weight trend, habits, diet, allergies, and dislikes",
@@ -341,7 +356,7 @@ export const privacy = {
     },
     {
       before: [
-        "AI requests, subscription data, and sign-in with Apple or Google are handled outside the EU, as listed in section 5, including in the United States and possibly in other countries. Those countries may not offer the same protection as EU law. These transfers are needed to provide the features you choose to use. You can avoid AI transfers by not using meal estimates or the coach. An assistant you connect may also handle your data outside the EU, under its own terms, as section 7 explains.",
+        "AI requests, subscription data, and sign-in with Apple or Google are handled outside the EU, as listed in section 5, including in the United States and possibly in other countries. Those countries may not offer the same protection as EU law. These transfers are needed to provide the features you choose to use. You can avoid AI transfers by not using meal estimates, meal tips, meal planning, or the coach. An assistant you connect may also handle your data outside the EU, under its own terms, as section 7 explains.",
       ],
       id: "transfers",
       title: "International transfers",
@@ -365,9 +380,9 @@ export const privacy = {
     "You sign in with an email address, Apple, or Google. Gloups keeps your address, never your name or picture.",
     "Your data is stored in the European Union (Neon PostgreSQL in Frankfurt and Cloudflare R2 EU).",
     "Your data is never sold, and health data is never used for advertising.",
-    "AI features send your meal or coach context to an outside AI provider. This can happen outside the EU.",
+    "AI features send your meal, planning, or coach context to an outside AI provider. This can happen outside the EU.",
     "If you connect an AI assistant, it reaches only what you allow, never your email, and you can disconnect it at any time.",
     "You can erase everything yourself from Settings, at any time.",
   ],
-  updated: "9 December 2026",
+  updated: "10 December 2026",
 } as const;

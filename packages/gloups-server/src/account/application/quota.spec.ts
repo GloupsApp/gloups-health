@@ -8,7 +8,14 @@ import { QuotaLedger } from './quota-ledger';
 
 const user = UserId.make('user-1');
 const now = new Date(Date.UTC(2026, 8, 9, 15));
-const free: QuotaAccount = { tier: 'free', quotaDate: null, quotaUsed: 0, coachWeek: null, coachUsed: 0 };
+const free: QuotaAccount = {
+  tier: 'free',
+  quotaDate: null,
+  quotaUsed: 0,
+  coachWeek: null,
+  coachUsed: 0,
+  paidUntil: null,
+};
 
 let account: QuotaAccount | undefined;
 let houseUsed: number;

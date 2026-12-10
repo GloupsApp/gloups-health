@@ -42,7 +42,7 @@ export const account: Messages<typeof en> = {
       ai: "Tes photos de repas et tes messages au coach, avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Claude, un modèle d'IA exploité par Anthropic aux États-Unis. Anthropic ne s'en sert pas pour entraîner ses modèles.",
       neverSold:
         "Elles ne sont jamais vendues, ni utilisées pour la publicité.",
-      storage: "Elles sont stockées sur un serveur privé en France.",
+      storage: "Elles sont stockées dans l’Union européenne.",
       withdraw:
         "Tu peux retirer ton accord à tout moment en effaçant tes données dans Réglages.",
     },

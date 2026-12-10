@@ -9,7 +9,7 @@ Gloups is a wellness companion for iOS and Android.
 | `gloups-mobile`    | `@gloups/mobile`    | Expo mobile app                                                |
 | `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                             |
 | `gloups-contracts` | `@gloups/contracts` | Shared Effect Schema domain and HTTP contracts                 |
-| `gloups-ui`        | `@gloups/ui`        | Shared Expo UI components and theme tokens                     |
+| `gloups-ui`        | `@gloups/ui`        | Theme tokens and the web Tailwind theme                        |
 | `gloups-docker`    | —                   | Local PostgreSQL container for development and e2e tests       |
 
 Nx projects live under `packages/`. Run `bun run nx show projects` to list
@@ -17,8 +17,8 @@ them or `bun run nx graph` to see their dependencies. See [AGENTS.md](AGENTS.md)
 for repository conventions.
 
 See [Run the API locally](packages/gloups-server/README.md) for the server setup.
-The [security audit of 2026-11-08](docs/security-audit-2026-11-08.md) lists the
-open leads that still need validation.
+The [security audit of 2026-11-08](docs/security-audit-2026-11-08.md) is
+archived: it reviewed a revision before the move to Cloudflare Workers.
 
 ## Deploy with Alchemy
 

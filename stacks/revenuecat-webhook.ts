@@ -2,7 +2,7 @@ import * as RevenueCat from "@distilled.cloud/revenuecat";
 import { deepEqual, isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
-import { Config, Effect, Layer, Redacted } from "effect";
+import { Config, Effect, Layer, Option, Redacted, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 export interface RevenueCatWebhookProps {
@@ -141,17 +141,22 @@ export const revenueCatProviders = () =>
             return toAttributes(updated);
           }
 
-          const { items } = yield* list({ project_id: news.projectId });
-          const existing = items.find((item) => item.name === news.name);
+          // Every page: a project with many integrations would otherwise get a twin.
+          const existing = yield* list
+            .items({ project_id: news.projectId })
+            .pipe(
+              Stream.filter((item) => item.name === news.name),
+              Stream.runHead
+            );
 
-          if (existing !== undefined) {
+          if (Option.isSome(existing)) {
             const updated = yield* update({
               authorization_header: authHeader,
               environment: news.environment ?? null,
               name: news.name,
               project_id: news.projectId,
               url: news.url,
-              webhook_integration_id: existing.id,
+              webhook_integration_id: existing.value.id,
             });
 
             return toAttributes(updated);

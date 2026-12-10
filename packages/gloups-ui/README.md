@@ -1,50 +1,10 @@
-# Universal UI
+# Gloups theme
 
-`@gloups/ui` re-exports Expo UI's universal components, hooks, and types.
-Expo renders SwiftUI on iOS, Compose on Android, and a web implementation
-in the browser. See the [Expo UI reference](https://docs.expo.dev/versions/v58.0.0/sdk/ui/universal/).
+`@gloups/ui` holds the Gloups palette. `@gloups/ui/tokens` exports it as
+TypeScript, and `@gloups/ui/web-theme.css` turns it into the Tailwind theme the
+web app and the landing page read.
 
-```tsx
-import { Button, gloupsColors, Host } from "@gloups/ui";
-import { useColorScheme } from "react-native";
-
-const scheme = useColorScheme() ?? "light";
-
-<Host colorScheme={scheme} matchContents seedColor={gloupsColors.metricBlue}>
-  <Button label="Save changes" onPress={saveChanges} variant="filled" />
-</Host>;
-```
-
-`GloupsScreenHeader` provides an accessible heading with optional leading
-and trailing content. `GloupsCard` provides a themed background and rounded
-corners. Both use React Native views and can sit outside `Host`.
-`@gloups/ui/native-tabs` exposes Expo Router's `NativeTabs`. Put triggers
-directly inside `NativeTabs` in the app's route layout. See the
-[Expo Router native tabs guide](https://docs.expo.dev/router/advanced/native-tabs/).
-
-## Layout and appearance
-
-Put a `Host` at each native Expo UI boundary. Use React Native layout styles
-on the Host and use universal `Row` and `Column` inside it. Use `RNHostView`
-to embed React Native content. Any Expo UI subtree inside the embedded
-React Native layout needs its own Host.
-
-Use `matchContents` for intrinsic controls. For a full-width action, bound
-the Host width, match its vertical content, and set the Button width
-with its universal `style`. Bound scrollable content along its scroll axis.
-See the [Host reference](https://docs.expo.dev/versions/v58.0.0/sdk/ui/universal/host/).
-
-Set `colorScheme` on Host for previews. Omit it to follow the device.
-`seedColor` generates a palette on Android, sets a tint on iOS, and
-supplies web colors. Inspect each native variant in light and dark mode.
-In previous iOS review, a pale seed made the filled Button label hard to
-read, and the dark outlined Button had weak contrast with the shared tint.
-
-Use a static XML import for the Android value in `Icon.select`. Expo's
-dynamic XML import rewrite and asset pruning target direct `@expo/ui`
-imports. A static import works through `@gloups/ui`.
-
-## Gloups theme
+## Tokens
 
 [`src/tokens.ts`](src/tokens.ts) ports the original palette and semantic
 themes from a fixed revision of the
@@ -55,18 +15,20 @@ themes from a fixed revision of the
 | `gloupsColors`                                                                        | Named brand colors such as Metric Blue                   |
 | `gloupsThemes.light`, `gloupsThemes.dark`                                             | Semantic roles such as `background`, `ink`, and `danger` |
 | `gloupsGradients`, `gloupsPageThemes`, `gloupsPageGradientColors`, `gloupsCardThemes` | Sunrise backgrounds and cards                            |
-| `colors`                                                                              | Compatibility palette for existing light screens         |
 
 Use semantic roles for interface colors and brand colors for accents.
 Maintain 4.5:1 contrast for normal text. For a theme sync, update source
 provenance, run the web contrast checks, and inspect both appearances.
 
-## Migrate older controls
+## Web theme
 
-Use the upstream Button variants `filled`, `outlined`, and `text` in place
-of `primary`, `secondary`, and `tertiary`. Supply the Host and its appearance
-explicitly. Move loading labels, `disabled`, repeat-tap guards, and accessible
-status into the app. For a shared screen title, use `GloupsScreenHeader`.
+[`scripts/web-theme.ts`](scripts/web-theme.ts) writes
+[`src/web-theme.css`](src/web-theme.css) from the tokens. Run it after a token
+change:
+
+```sh
+bun run --filter @gloups/ui theme:web
+```
 
 ## Design references
 
@@ -96,16 +58,10 @@ screen, goals changed without acceptance, and training advice by cycle phase.
 
 ## Build and verify
 
-Install the package as a `workspace:*` dependency. Consumers supply the
-platform peers. Web consumers use React DOM, React Native Web, and the
-bundler alias from `react-native` to `react-native-web`. Metro uses the
-native source export. Other consumers use compiled ESM and declarations.
-
 ```sh
 bun run --filter @gloups/ui build
 bun run ui:test:web
 ```
 
-The web tests exercise the compiled export through React Native Web,
-including component identity, Host appearance, semantics, and token
-contrast. Review native layout and interaction on devices or simulators.
+The tests check that the web theme matches the tokens, defines every color for
+both schemes, and keeps 4.5:1 contrast for the semantic text pairs.

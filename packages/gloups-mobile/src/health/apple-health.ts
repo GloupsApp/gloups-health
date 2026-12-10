@@ -14,8 +14,8 @@ import {
 } from "@kingstinct/react-native-healthkit";
 import type { AnyMap } from "react-native-nitro-modules";
 
+import { inTurn } from "@/lib/in-turn";
 import { sorted } from "@/lib/sorted";
-import { inTurn } from "@/queue/in-turn";
 import { todayKey } from "@/store/day";
 
 import type {
@@ -41,9 +41,6 @@ const WRITE = [
   "HKQuantityTypeIdentifierDietaryCarbohydrates",
   "HKQuantityTypeIdentifierDietaryFatTotal",
 ] as const;
-
-const isoDay = (value: Date | string): string =>
-  new Date(value).toISOString().slice(0, 10);
 
 /**
  * Each local day's total as the Health app shows it. HealthKit keeps every source's samples side
@@ -182,6 +179,8 @@ export const appleHealthBridge: HealthBridge = {
     const samples = await queryQuantitySamples(
       "HKQuantityTypeIdentifierBodyMass",
       {
+        // Oldest first, so the last one written for a day is its latest.
+        ascending: true,
         filter: {
           date: { endDate: new Date(), startDate: new Date(sinceIso) },
         },
@@ -190,11 +189,11 @@ export const appleHealthBridge: HealthBridge = {
       }
     );
 
-    // One reading per day, the last one, so a curious morning does not count twice.
+    // One reading per local day, the last one, so a curious morning does not count twice.
     const byDay = new Map<string, WeightReading>();
 
     for (const sample of samples) {
-      byDay.set(isoDay(sample.startDate), {
+      byDay.set(todayKey(new Date(sample.startDate)), {
         kg: Math.round(sample.quantity * 10) / 10,
         measuredAt: new Date(sample.startDate).toISOString(),
       });

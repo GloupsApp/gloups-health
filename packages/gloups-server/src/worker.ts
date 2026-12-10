@@ -4,6 +4,7 @@ import * as Drizzle from '@alchemy.run/drizzle/Postgres';
 import * as Alchemy from 'alchemy';
 import { Config, Context, Effect, FileSystem, Layer, Option, Path } from 'effect';
 import { Etag, HttpPlatform, HttpRouter, HttpServerResponse } from 'effect/http';
+import { KeepProducerAlive } from './ai/sse';
 import { r2CatalogImagesLayer } from './catalog/infrastructure/r2-catalog-images';
 import { r2OfflineCatalogLayer } from './catalog/infrastructure/r2-offline-catalog';
 import { authConfig, billingConfig, catalogConfig, modelConfig, quotaConfig } from './config';
@@ -85,14 +86,17 @@ export default class Api extends Cloudflare.Worker<Api>()(
     const images = yield* Cloudflare.Images.Images('IMAGES');
     const mobileEvents = yield* Cloudflare.AnalyticsEngine.WriteDataset(MobileEvents);
 
+    const rl3 = yield* Cloudflare.Workers.RateLimit('RL_3', { namespaceId: 1005, simple: { limit: 3, period: 60 } });
     const rl5 = yield* Cloudflare.Workers.RateLimit('RL_5', { namespaceId: 1001, simple: { limit: 5, period: 60 } });
     const rl10 = yield* Cloudflare.Workers.RateLimit('RL_10', { namespaceId: 1002, simple: { limit: 10, period: 60 } });
     const rl30 = yield* Cloudflare.Workers.RateLimit('RL_30', { namespaceId: 1003, simple: { limit: 30, period: 60 } });
     const rl60 = yield* Cloudflare.Workers.RateLimit('RL_60', { namespaceId: 1004, simple: { limit: 60, period: 60 } });
 
     const edgeLimit: EdgeRateCheck = (key, maxPerMinute) => {
-      const binding = maxPerMinute <= 5 ? rl5 : maxPerMinute <= 10 ? rl10 : maxPerMinute <= 30 ? rl30 : rl60;
-      return binding.limit({ key }).pipe(
+      const binding =
+        maxPerMinute <= 3 ? rl3 : maxPerMinute <= 5 ? rl5 : maxPerMinute <= 10 ? rl10 : maxPerMinute <= 30 ? rl30 : rl60;
+      // Namespaces are account-wide: a preview's callers must not spend production's budget.
+      return binding.limit({ key: `${stage} ${key}` }).pipe(
         withWorkerRuntime,
         Effect.map(({ success }) => success),
         Effect.catch(() => Effect.logWarning('edge rate limit check failed').pipe(Effect.as(true))),
@@ -103,10 +107,15 @@ export default class Api extends Cloudflare.Worker<Api>()(
       ? Option.some(new URL(PROD_WEB_URL))
       : stage.startsWith('dev')
         ? Option.some(new URL(DEV_WEB_URL))
-        : Option.none<URL>();
+        : // A preview's web address follows from the API's, so it cannot be told it.
+          Option.none<URL>();
+
+    // A preview answers at its own workers.dev address, unknown until deployed and empty while planning.
+    const ownUrl: string | undefined = yield* (yield* Cloudflare.Worker.URL).pipe(withWorkerRuntime);
+    const apiUrl = prod ? PROD_API_URL : stage.startsWith('dev') || ownUrl === undefined ? DEV_API_URL : ownUrl;
 
     const auth = yield* authConfig({
-      baseUrl: new URL(prod ? PROD_API_URL : DEV_API_URL),
+      baseUrl: new URL(apiUrl),
       webUrl: defaultWebUrl,
     });
     const agent = yield* modelConfig;
@@ -127,9 +136,11 @@ export default class Api extends Cloudflare.Worker<Api>()(
 
     const routes = apiRoutes(billing, true, Option.getOrUndefined(auth.webUrl)?.origin, edgeLimit).pipe(
       Layer.provide(
-        Layer.merge(
+        Layer.mergeAll(
           servicesLayer({ agent, auth, catalog, quota }, storage),
           analyticsEngineMobileEventSinkLayer(mobileEvents),
+          // A stream the client left keeps saving, and refunding, after the response ends.
+          Layer.succeed(KeepProducerAlive, (work) => Cloudflare.waitUntil(work).pipe(withWorkerRuntime)),
         ),
       ),
       Layer.provide(outboundLayer(undefined)),

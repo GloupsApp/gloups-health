@@ -17,14 +17,7 @@ import type {
 import { create } from "zustand";
 import type { StoreApi } from "zustand";
 
-import {
-  apiFetch,
-  streamPath,
-  ensureSession,
-  languageHeaders,
-  newRequestId,
-  sessionRefused,
-} from "@/api/client";
+import { apiFetch, authedStream, newRequestId } from "@/api/client";
 import {
   addMealItems,
   removeMealItem,
@@ -36,7 +29,7 @@ import {
   confirmMealItem,
   swapMealItem,
 } from "@/api/meals";
-import { streamSse } from "@/api/sse";
+import type { SseMessage } from "@/api/sse";
 import { mirrorMealToHealth } from "@/health/sync";
 import { enqueue, flush, forget, makeEntry, pending } from "@/queue/pending";
 import type { DroppedEntry } from "@/queue/pending";
@@ -361,7 +354,7 @@ const sendPhoto = async (
     },
   };
 
-  const onMessage: Parameters<typeof streamSse>[0]["onMessage"] = (message) => {
+  const onMessage = (message: SseMessage) => {
     const payload: StreamPayload = JSON.parse(message.data);
 
     if (message.event === "item") {
@@ -410,31 +403,18 @@ const sendPhoto = async (
   let failure = "";
 
   try {
-    const token = await ensureSession();
-
-    try {
-      await streamSse({
-        body: {
-          depth: attempt.depth,
-          eatenAt: (attempt.eatenAt ?? new Date()).toISOString(),
-          image: attempt.base64,
-          mediaType: "image/jpeg",
-          note: attempt.note,
-          requestId: attempt.requestId,
-        },
-        headers: { authorization: `Bearer ${token}`, ...languageHeaders() },
-        onMessage,
-        signal,
-        url: streamPath("/analysis/photo"),
-      });
-    } catch (error) {
-      // Refused before anything streamed: the session ended, and this phone is signed out.
-      if (messageOf(error) === "api_error_401") {
-        throw await sessionRefused(token);
-      }
-
-      throw error;
-    }
+    await authedStream("/analysis/photo", {
+      body: {
+        depth: attempt.depth,
+        eatenAt: (attempt.eatenAt ?? new Date()).toISOString(),
+        image: attempt.base64,
+        mediaType: "image/jpeg",
+        note: attempt.note,
+        requestId: attempt.requestId,
+      },
+      onMessage,
+      signal,
+    });
   } catch (error) {
     failure = messageOf(error);
   }

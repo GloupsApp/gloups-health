@@ -21,6 +21,13 @@ export interface BillingEvent {
   readonly userId: string;
   readonly productId: string | undefined;
   readonly expiresAtMs: number | null | undefined;
+  /** When the store saw it happen. Webhooks can arrive out of order. */
+  readonly eventAtMs: number | undefined;
+}
+
+/** Paid until the store's end date: a missed expiry webhook does not leave the app unlocked. */
+export function isPaid(tier: string, paidUntil: Date | null, now: Date): boolean {
+  return tier === 'paid' && (paidUntil === null || paidUntil.getTime() > now.getTime());
 }
 
 export function billingAction(type: string, expiresAtMs?: number | null): 'grant' | 'revoke' | 'none' {

@@ -108,6 +108,11 @@ let latestKitchen = 0;
 /** What the server last accepted, which is where a failed change falls back to. */
 let savedKitchen: Kitchen | null = null;
 
+/** Another account signed in: the kitchen the last one saved is no fallback for it. */
+export const forgetSavedKitchen = (): void => {
+  savedKitchen = null;
+};
+
 const PAID_POLLS = 8;
 const PAID_POLL_MS = 1500;
 

@@ -63,7 +63,13 @@ export class CoachMind extends Context.Service<
       emit: (event: CoachEvent) => Effect.Effect<void>,
     ): Effect.Effect<CoachTurn, CoachUpstream>;
     /** Notes a plate through the same analysis as a typed meal. */
-    logPlate(userId: UserId, plate: CoachPlate, language: Language): Effect.Effect<CoachMeal, CoachUpstream>;
+    /** The same request id logs the plate once, however many times it is asked. */
+    logPlate(
+      userId: UserId,
+      plate: CoachPlate,
+      language: Language,
+      requestId: string,
+    ): Effect.Effect<CoachMeal, CoachUpstream>;
   }
 >()('gloups/coaching/CoachMind') {}
 

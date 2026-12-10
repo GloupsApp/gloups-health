@@ -25,6 +25,7 @@ const input: ProfileInput = {
 
 let calls: string[];
 let tier: string | undefined;
+let paidUntil: Date | null;
 let exists: boolean;
 let photosFail: boolean;
 
@@ -39,7 +40,7 @@ const memory = Layer.merge(
     ProfileStore.of({
       save: () => note('save').pipe(Effect.as(0)),
       find: () => Effect.undefined,
-      tier: () => Effect.sync(() => tier),
+      tier: () => Effect.sync(() => (tier === undefined ? undefined : { tier, paidUntil })),
       kitchen: () => Effect.die('unused'),
       saveKitchen: () => Effect.sync(() => exists),
       healthConsent: () => Effect.succeed(null),
@@ -65,6 +66,7 @@ const run = <A, E>(use: (profiles: Profiles['Service']) => Effect.Effect<A, E>) 
 beforeEach(() => {
   calls = [];
   tier = 'free';
+  paidUntil = null;
   exists = true;
   photosFail = false;
 });
@@ -94,6 +96,15 @@ describe('Profiles.tier', () => {
     expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('free');
 
     tier = 'paid';
+    expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('paid');
+  });
+
+  it('reads free once the paid period has ended', async () => {
+    tier = 'paid';
+    paidUntil = new Date(Date.now() - 1_000);
+    expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('free');
+
+    paidUntil = new Date(Date.now() + 60_000);
     expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('paid');
   });
 

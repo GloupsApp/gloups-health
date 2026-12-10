@@ -63,7 +63,10 @@ const SignInPageBase = Html.component({
   update: {
     ClickedSocial: ($, { provider }) =>
       $.evolve({ errorCode: null }).run(
-        SignInWithProvider.make({ provider }).pipe(
+        SignInWithProvider.make({
+          fromAgent: $.props.fromAgent,
+          provider,
+        }).pipe(
           Command.map((outcome) => SignInMessage.CompletedSocial({ outcome }))
         )
       ),

@@ -14,8 +14,8 @@ export const RING_RED = "#FF7A6B";
 // Older than an hour, the movement figure wears its age so it never pretends to be live.
 const STALE_MS = 60 * 60 * 1000;
 
-const ago = (at: Date, t: TFunction): string => {
-  const minutes = Math.round((Date.now() - at.getTime()) / 60_000);
+const ago = (at: Date, now: Date, t: TFunction): string => {
+  const minutes = Math.round((now.getTime() - at.getTime()) / 60_000);
 
   return minutes < 60
     ? t("home.ring.agoMinutes", { n: minutes })
@@ -65,7 +65,7 @@ export const ringModel = (
     // The halo closes exactly at l'équilibre; only a day past it can reach here with ta dépense at or under the objective.
     haloRatio: pastSpent
       ? 1
-      : -summary.remainingKcal / (spentKcal - summary.budgetKcal),
+      : ratioOf(-summary.remainingKcal, spentKcal - summary.budgetKcal),
     lapRatio: Math.min(1, Math.max(0, summary.activeDoneKcal - usual) / usual),
     moved,
     movedRatio: Math.min(1, summary.activeDoneKcal / usual),
@@ -228,10 +228,11 @@ export const movedNote = (
   summary: DaySummary,
   ring: Ring,
   readAt: Date | null,
+  now: Date,
   t: TFunction
 ): string | undefined => {
   if (ring.stale && readAt !== null) {
-    return ago(readAt, t);
+    return ago(readAt, now, t);
   }
 
   return summary.steps > 0

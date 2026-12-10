@@ -20,7 +20,7 @@ export class ProfileStore extends Context.Service<
     save(userId: UserId, data: ReturnType<typeof toStored>, now: Date): Effect.Effect<number>;
     find(userId: UserId): Effect.Effect<(StoredProfile & { budgetAdjustKcal: number }) | undefined>;
     /** Answers undefined when the account is gone. */
-    tier(userId: UserId): Effect.Effect<string | undefined>;
+    tier(userId: UserId): Effect.Effect<{ tier: string; paidUntil: Date | null } | undefined>;
     kitchen(userId: UserId): Effect.Effect<Kitchen>;
     /** Answers whether the account exists. */
     saveKitchen(userId: UserId, kitchen: Kitchen): Effect.Effect<boolean>;

@@ -59,6 +59,7 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gloups_test
       - run: bun run ui:test:web
+      - run: bun run --filter @gloups/web test
       - run: bun run nx run @gloups/front:build
       - run: bun run nx run @gloups/web:build
       # Five runners share one 6 GiB guest. Jest's default of one worker per

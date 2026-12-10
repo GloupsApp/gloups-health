@@ -37,7 +37,10 @@ const removeMany = (keys: string[]): Promise<void> => {
   return Promise.resolve();
 };
 
+const getAllKeys = (): Promise<string[]> => Promise.resolve([...store.keys()]);
+
 const AsyncStorage = {
+  getAllKeys,
   getItem,
   getMany,
   removeItem,
@@ -46,6 +49,14 @@ const AsyncStorage = {
   setMany,
 };
 
-export { getItem, getMany, removeItem, removeMany, setItem, setMany };
+export {
+  getAllKeys,
+  getItem,
+  getMany,
+  removeItem,
+  removeMany,
+  setItem,
+  setMany,
+};
 
 export default AsyncStorage;

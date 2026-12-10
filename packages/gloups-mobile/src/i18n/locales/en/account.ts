@@ -38,7 +38,7 @@ export const account = {
     points: {
       ai: "Your meal photos and your messages to the coach, with the useful context (meals, weight, goal, allergies), are sent to Claude, an AI model run by Anthropic in the United States. Anthropic doesn’t use them to train its models.",
       neverSold: "It’s never sold, or used for advertising.",
-      storage: "It’s stored on a private server in France.",
+      storage: "It’s stored in the European Union.",
       withdraw:
         "You can withdraw your consent at any time by erasing your data in Settings.",
     },

@@ -1,8 +1,11 @@
 import { DateTime } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
+import { isPaid } from './billing';
 
 export interface QuotaAccount {
   readonly tier: string;
+  /** The end of the paid period the store gave, if it gave one. */
+  readonly paidUntil: Date | null;
   readonly quotaDate: Date | null;
   readonly quotaUsed: number;
   readonly coachWeek: Date | null;
@@ -16,13 +19,13 @@ export function metered(used: number, limit: number): QuotaState {
 }
 
 export function dailyState(account: QuotaAccount, now: Date, limit: number): QuotaState {
-  if (account.tier === 'paid') return UNLIMITED;
+  if (isPaid(account.tier, account.paidUntil, now)) return UNLIMITED;
   const used = sameDay(account.quotaDate, now) ? account.quotaUsed : 0;
   return metered(used, limit);
 }
 
 export function weeklyState(account: QuotaAccount, now: Date, limit: number): QuotaState {
-  if (account.tier === 'paid') return UNLIMITED;
+  if (isPaid(account.tier, account.paidUntil, now)) return UNLIMITED;
   const used = sameWeek(account.coachWeek, now) ? account.coachUsed : 0;
   return metered(used, limit);
 }

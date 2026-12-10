@@ -2,8 +2,7 @@ import { plannedMealSchema, safeParse } from "@gloups/contracts";
 import type { BatchSlot, PlannedMeal } from "@gloups/contracts";
 import { create } from "zustand";
 
-import { authHeaders, streamPath } from "@/api/client";
-import { streamSse } from "@/api/sse";
+import { authedStream } from "@/api/client";
 import { usePlannedStore } from "@/store/planned";
 
 /** full: every day asked for is already eaten through. */
@@ -36,9 +35,8 @@ export const useWeekStore = create<WeekState>((set) => ({
     set({ asked: slots, meals: [], status: "writing" });
 
     try {
-      await streamSse({
+      await authedStream("/week", {
         body: { slots },
-        headers: await authHeaders(),
         onMessage: (message) => {
           if (message.event === "error") {
             set((state) => ({
@@ -72,7 +70,6 @@ export const useWeekStore = create<WeekState>((set) => ({
             ],
           }));
         },
-        url: streamPath("/week"),
       });
       set((state) => ({ status: state.meals.length > 0 ? "done" : "error" }));
     } catch (error) {

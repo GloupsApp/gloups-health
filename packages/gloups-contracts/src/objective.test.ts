@@ -80,6 +80,13 @@ describe('computeDayObjective', () => {
     expect(objective.baseKcal + objective.activeKcal).toBe(1600);
   });
 
+  it('never shows a moving share larger than the day', () => {
+    // A long usual day and a deep scale correction: the floor plus 200 earned is the whole day.
+    const objective = computeDayObjective({ ...base, usualMovingKcal: 2000, measuredKcal: 2400, adjustKcal: -2500 });
+
+    expect(objective).toMatchObject({ baseKcal: 0, activeKcal: 1700 });
+  });
+
   it('never prescribes a day under the floor', () => {
     const objective = computeDayObjective({ ...base, rateKgPerWeek: 1.5 });
 

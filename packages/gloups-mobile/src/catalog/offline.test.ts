@@ -267,6 +267,25 @@ describe("the country of the catalogue", () => {
     expect(state.country).toBe("fr");
   });
 
+  it("keeps the French catalogue, and drops the file, when the server answers an error", async () => {
+    await removeCatalog();
+    holdingFrenchFromBefore();
+    files.deleteAsync.mockClear();
+    files.moveAsync.mockClear();
+    files.createDownloadResumable.mockReturnValueOnce({
+      downloadAsync: () =>
+        Promise.resolve<DownloadResult | undefined>({ status: 503 }),
+    });
+
+    await expect(downloadCatalog(american, () => {})).resolves.toBe(false);
+
+    expect(files.moveAsync).not.toHaveBeenCalled();
+    expect(files.deleteAsync).toHaveBeenCalledWith("/tmp/SQLite/catalog.part", {
+      idempotent: true,
+    });
+    expect((await offlineState()).country).toBe("fr");
+  });
+
   it("applies no delta built for another country", async () => {
     fetchDelta.mockReset();
 

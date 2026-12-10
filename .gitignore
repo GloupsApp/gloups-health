@@ -29,7 +29,6 @@ packages/gloups-mobile/observability-artifacts/
 /.claude/
 .local/
 .nx/
-.blume/
 .astro/
 .expo/
 .superpowers/

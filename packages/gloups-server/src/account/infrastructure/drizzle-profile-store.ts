@@ -2,7 +2,7 @@ import type { Kitchen } from '@gloups/contracts';
 import { and, eq, gte } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
-import { activityDay, profile, user, weightEntry } from '../../db/schema';
+import { activityDay, profile, subscription, user, weightEntry } from '../../db/schema';
 import { lockWeightHistory } from '../../progress/infrastructure/weight-lock';
 import type { UserId } from '../../shared/domain/user-id';
 import { ProfileStore, type HealthConsent } from '../application/profile-store';
@@ -62,11 +62,12 @@ export const profileStoreLayer = Layer.effect(
 
     const tier = (userId: UserId) =>
       db
-        .select({ tier: user.tier })
+        .select({ tier: user.tier, paidUntil: subscription.expiresAt })
         .from(user)
+        .leftJoin(subscription, eq(subscription.userId, user.id))
         .where(eq(user.id, userId))
         .pipe(
-          Effect.map(([account]) => account?.tier),
+          Effect.map(([account]) => account),
           Effect.orDie,
         );
 
@@ -113,8 +114,8 @@ export const profileStoreLayer = Layer.effect(
         .where(and(eq(activityDay.userId, userId), gte(activityDay.date, since)))
         .pipe(Effect.orDie);
 
-    const remove = (userId: UserId) =>
-      db.delete(user).where(eq(user.id, userId)).pipe(Effect.asVoid, Effect.orDie);
+    /** Foreign keys remove the subscription and anonymise AI spend rows with the account. */
+    const remove = (userId: UserId) => db.delete(user).where(eq(user.id, userId)).pipe(Effect.asVoid, Effect.orDie);
 
     return ProfileStore.of({
       save,

@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from 'effect';
+import { Clock, Context, Effect, Layer } from 'effect';
 import { billingAction, type BillingEvent } from '../domain/billing';
 import { Subscriptions } from './subscriptions';
 import { dateAt } from '../../shared/domain/wall-clock';
@@ -20,17 +20,14 @@ export class Billing extends Context.Service<
         if (!(yield* subscriptions.accountExists(event.userId))) return { handled: false };
 
         const action = billingAction(event.type, event.expiresAtMs);
+        if (action === 'none') return { handled: false };
+        const eventAt = dateAt(event.eventAtMs ?? (yield* Clock.currentTimeMillis));
         if (action === 'grant') {
           const { expiresAtMs } = event;
           const expiresAt = expiresAtMs === null || expiresAtMs === undefined ? null : dateAt(expiresAtMs);
-          yield* subscriptions.grant(event.userId, event.productId ?? 'unknown', expiresAt);
-          return { handled: true };
+          return { handled: yield* subscriptions.grant(event.userId, event.productId ?? 'unknown', expiresAt, eventAt) };
         }
-        if (action === 'revoke') {
-          yield* subscriptions.revoke(event.userId);
-          return { handled: true };
-        }
-        return { handled: false };
+        return { handled: yield* subscriptions.revoke(event.userId, eventAt) };
       });
 
       return Billing.of({ handle });

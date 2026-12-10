@@ -91,7 +91,8 @@ export const createTelemetry = ({
       queue.push(
         entry(
           { name: "queue_dropped", operation: "queue", outcome: "dropped" },
-          { count: dropped }
+          // A bounded number, like every field an event carries.
+          { count: Math.min(10_000, dropped) }
         )
       );
       dropped = 0;

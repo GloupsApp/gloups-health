@@ -9,17 +9,13 @@ import { shareDay } from "@/lib/widget";
 type Status = "idle" | "loading" | "ready" | "error";
 
 /** What went wrong, since "impossible de charger" tells nobody anything. */
-export type Trouble = "network" | "session" | "server" | "unknown";
+export type Trouble = "network" | "server" | "unknown";
 
 export const troubleOf = (cause: unknown): Trouble => {
   const message = cause instanceof Error ? cause.message : "";
 
   if (message === "network_error") {
     return "network";
-  }
-
-  if (message === "api_error_401" || message === "sign_in_failed") {
-    return "session";
   }
 
   if (/^api_error_5\d\d$/u.test(message)) {

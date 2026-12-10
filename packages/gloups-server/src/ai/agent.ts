@@ -89,9 +89,10 @@ export class Agent extends Context.Service<
   {
     available(): boolean;
     run<T>(request: AgentRequest): Effect.Effect<AgentAnswer<T>, AgentError>;
+    /** A null tells the reader the answer starts over: the model is asked again. */
     stream<T, E = never, R = never>(
       request: AgentRequest,
-      emit: (delta: string) => Effect.Effect<void, E, R>,
+      emit: (delta: string | null) => Effect.Effect<void, E, R>,
     ): Effect.Effect<AgentAnswer<T>, AgentError | E, R>;
     /**
      * A conversation can use tools and answer in plain words. A null withdraws

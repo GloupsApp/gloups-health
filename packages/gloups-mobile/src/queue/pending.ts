@@ -1,4 +1,4 @@
-import { inTurn } from "./in-turn";
+import { inTurn } from "@/lib/in-turn";
 
 export interface PendingEntry {
   id: string;
@@ -140,18 +140,25 @@ type Verdict = "sent" | "drop" | "retry" | "wait" | "halt";
 
 /** What a failed send's message says to do with its entry. */
 const verdictOf = (message: string): Exclude<Verdict, "sent"> => {
-  const status = Number(message.replace("api_error_", ""));
-
   // No answer, a session that could not be had, a quota spent, a server asking
   // for calm: the next entries would meet the same, so the replay stops there.
   if (
-    !Number.isFinite(status) ||
-    status === 401 ||
-    status === 403 ||
-    status === 429
+    message === "network_error" ||
+    message === "signed_out" ||
+    message === "api_error_401" ||
+    message === "api_error_403" ||
+    message === "api_error_429"
   ) {
     return "halt";
   }
+
+  // Failed on the phone, before the server saw it: a photo file gone, a body
+  // past reading. It fails the same every time, and must not hold the rest back.
+  if (!message.startsWith("api_error_")) {
+    return "drop";
+  }
+
+  const status = Number(message.slice("api_error_".length));
 
   // A request refused for what it is fails the same every time.
   if (status >= 400 && status < 500) {

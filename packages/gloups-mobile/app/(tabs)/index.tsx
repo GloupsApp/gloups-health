@@ -580,6 +580,9 @@ const TodayScreen = () => {
     [insets.top]
   );
 
+  // The bar belongs to this screen: the next one to mount starts with the large title.
+  useEffect(() => () => useCompact.setState(false, true), []);
+
   // Coming back from a meal screen, whichever way it was left: a moment moved
   // from snack to dinner has to move its section too, and a swipe back never
   // told anyone.

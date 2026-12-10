@@ -53,7 +53,7 @@ const memory = Layer.mergeAll(
         if (turn === 'dies') return Effect.die('database');
         return note('converse').pipe(Effect.as({ text: 'Oui', meals: [], lever: null, plate: null }));
       },
-      logPlate: () => note('logPlate').pipe(Effect.as(noted)),
+      logPlate: (_user, _plate, _language, requestId) => note(`logPlate ${requestId}`).pipe(Effect.as(noted)),
     }),
   ),
   Layer.succeed(
@@ -137,7 +137,7 @@ describe('Coach.notePlate', () => {
   it('notes the plate once', async () => {
     stored = message({ plate });
     expect(await run((coach) => coach.notePlate(user, 'message-1', 'fr'))).toEqual(noted);
-    expect(calls).toEqual(['logPlate', 'notePlate']);
+    expect(calls).toEqual(['logPlate coach-plate:message-1', 'notePlate']);
 
     calls = [];
     stored = message({ plate: { ...plate, mealId: 'meal-1' }, meals: [noted] });
@@ -150,6 +150,6 @@ describe('Coach.notePlate', () => {
     stored = message({ plate: { ...plate, mealId: 'meal-1' }, meals: [noted] });
     await run((coach) => coach.notePlate(user, 'message-1', 'fr'));
 
-    expect(calls).toEqual(['logPlate', 'notePlate']);
+    expect(calls).toEqual(['logPlate coach-plate:message-1', 'notePlate']);
   });
 });

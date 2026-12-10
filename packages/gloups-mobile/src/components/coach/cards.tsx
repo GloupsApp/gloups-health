@@ -150,7 +150,7 @@ export const PlateCard = ({
 }: {
   plate: CoachPlate;
   noted: boolean;
-  onNote: () => void;
+  onNote: () => Promise<void>;
 }) => {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -241,7 +241,7 @@ export const PlateCard = ({
           accessibilityState={{ busy: pending }}
           onPress={() => {
             setPending(true);
-            onNote();
+            void onNote().finally(() => setPending(false));
           }}
           style={[
             separator,

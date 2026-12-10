@@ -21,7 +21,7 @@ import { readCachedEstimation, writeCachedEstimation } from './cache';
 import { ciqualTool, ground, groundItem } from './ciqual';
 import { localMoment } from './clock';
 import { personalContext } from './context';
-import { IncrementalItemParser } from './item-stream';
+import { streamItems } from './item-stream';
 import { persistEstimation } from './persist';
 import { PHOTO_SYSTEM_PROMPT, buildPhotoMessage } from './photo-prompt';
 import { PhotoStorage } from '../../application/photo-storage';
@@ -134,7 +134,6 @@ export const estimationWriterLayer = Layer.unwrap(
       onItem: Parameters<EstimationWriter['Service']['photo']>[2],
     ) =>
       Effect.gen(function* () {
-        const parser = new IncrementalItemParser();
         if (request.depth !== undefined) {
           yield* Effect.logInfo(
             `depth: ${request.depth.distanceCm.toFixed(1)} cm away, frame ${request.depth.frameWidthCm.toFixed(1)} cm wide`,
@@ -159,13 +158,10 @@ export const estimationWriterLayer = Layer.unwrap(
             spend: { userId: request.userId, purpose: 'photo' },
             language: request.language,
           },
-          (delta) =>
-            Effect.gen(function* () {
-              for (const candidate of parser.push(delta)) {
-                const parsed = safeParse(photoEstimationItemSchema, candidate);
-                if (parsed.success) yield* onItem(groundItem(parsed.data));
-              }
-            }),
+          streamItems('items', (candidate) => {
+            const parsed = safeParse(photoEstimationItemSchema, candidate);
+            return parsed.success ? onItem(groundItem(parsed.data)) : Effect.void;
+          }),
         );
 
         const estimation = safeParse(photoEstimationSchema, answer.parsed);
@@ -194,7 +190,7 @@ export const estimatedMealsLayer = Layer.effect(
         estimation: record.estimation,
         requestId: request.requestId,
       }).pipe(
-        Effect.map(({ meal }) => meal),
+        Effect.map(({ meal, replayed }) => ({ meal, replayed })),
         Effect.orDie,
       );
 
@@ -213,7 +209,7 @@ export const estimatedMealsLayer = Layer.effect(
           requestId: request.requestId,
         }).pipe(Effect.tapError(() => removePhoto));
         if (!saved.photoStored) yield* removePhoto;
-        return saved.meal;
+        return { meal: saved.meal, replayed: saved.replayed };
       }).pipe(Effect.uninterruptible, Effect.orDie);
 
     return EstimatedMeals.of({ saveText, savePhoto });

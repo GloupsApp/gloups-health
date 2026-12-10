@@ -1,4 +1,4 @@
-import { Schema } from 'effect';
+import * as Schema from 'effect/Schema';
 import { between, coercedDate, integerBetween, list } from './schema';
 
 /** Route groups, never paths: a path can hold an id. */

@@ -74,7 +74,7 @@ const BubbleComponent = ({
   message: CoachMessage;
   stamp: string | null;
   onUndo: (mealId: string) => void;
-  onNotePlate: (messageId: string) => void;
+  onNotePlate: (messageId: string) => Promise<void>;
 }) => {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -529,25 +529,21 @@ const CoachScreen = () => {
   );
 
   const notePlate = useCallback(
-    (messageId: string) => {
-      const note = async () => {
-        const outcome = await useCoachStore.getState().notePlate(messageId);
+    async (messageId: string) => {
+      const outcome = await useCoachStore.getState().notePlate(messageId);
 
-        if (outcome === "noted") {
-          void Promise.all([loadDay(todayKey()), loadProgress()]);
-        } else {
-          Alert.alert(
-            outcome === "quota"
-              ? t("planning.coach.notePlate.quotaTitle")
-              : t("planning.coach.notePlate.errorTitle"),
-            outcome === "quota"
-              ? t("planning.coach.notePlate.quotaMessage")
-              : t("planning.coach.notePlate.errorMessage")
-          );
-        }
-      };
-
-      void note();
+      if (outcome === "noted") {
+        void Promise.all([loadDay(todayKey()), loadProgress()]);
+      } else {
+        Alert.alert(
+          outcome === "quota"
+            ? t("planning.coach.notePlate.quotaTitle")
+            : t("planning.coach.notePlate.errorTitle"),
+          outcome === "quota"
+            ? t("planning.coach.notePlate.quotaMessage")
+            : t("planning.coach.notePlate.errorMessage")
+        );
+      }
     },
     [loadDay, loadProgress, t]
   );

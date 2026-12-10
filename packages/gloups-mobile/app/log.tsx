@@ -9,11 +9,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -26,6 +24,7 @@ import { BottomBar } from "@/components/bottom-bar";
 import { Button } from "@/components/button";
 import { CorrectionSheet } from "@/components/correction-sheet";
 import { Eyebrow } from "@/components/eyebrow";
+import { HabitRow, useLogHabit } from "@/components/habit-row";
 import { Icon } from "@/components/icon";
 import type { IconName } from "@/components/icon";
 import { MealResult } from "@/components/meal-result";
@@ -33,12 +32,10 @@ import { SheetHeader } from "@/components/sheet-header";
 import { Tap } from "@/components/tap";
 import { UndoRemove } from "@/components/undo-remove";
 import { formatCalories, formatKcal } from "@/lib/format";
-import { announceLogged } from "@/lib/logged";
 import { useAnalysisStore } from "@/store/analysis";
 import type { AnalysisPhase, QuotaState } from "@/store/analysis";
 import { useDayStore, todayKey } from "@/store/day";
 import { useHabitsStore } from "@/store/habits";
-import type { Habit } from "@/store/habits";
 import { quotaLabel, useMeStore } from "@/store/me";
 import { useTheme } from "@/theme/use-theme";
 
@@ -64,69 +61,6 @@ const TROUBLE: Record<Trouble, IconName> = {
 
 const isTrouble = (phase: AnalysisPhase): phase is Trouble => phase in TROUBLE;
 
-const QuickMealView = ({
-  habit,
-  divider,
-  busy,
-  mine,
-  onLog,
-}: {
-  habit: Habit;
-  divider: boolean;
-  /** Some habit is on its way: one at a time. */
-  busy: boolean;
-  mine: boolean;
-  onLog: (id: string) => void;
-}) => {
-  const theme = useTheme();
-  const { t } = useTranslation();
-
-  return (
-    <Tap
-      disabled={busy}
-      dim={!mine}
-      onPress={() => onLog(habit.id)}
-      accessibilityLabel={t("logging.log.again", { title: habit.title })}
-      accessibilityState={{ busy: mine, disabled: busy }}
-      style={{
-        alignItems: "center",
-        borderTopColor: theme.color.line,
-        borderTopWidth: divider ? StyleSheet.hairlineWidth : 0,
-        flexDirection: "row",
-        gap: 10,
-        minHeight: 52,
-        paddingRight: theme.space.lg,
-        paddingVertical: 10,
-      }}
-    >
-      <Icon
-        name={habit.favorite ? "star" : "clock"}
-        size={16}
-        weight="light"
-        color={habit.favorite ? theme.color.accent : theme.color.inkSecondary}
-        fill={habit.favorite ? theme.color.accent : "none"}
-      />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[theme.text.body, { color: theme.color.ink }]}>
-          {habit.title}
-        </Text>
-        <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-          {habit.detail}
-        </Text>
-      </View>
-      {mine ? (
-        <ActivityIndicator color={theme.color.accentText} />
-      ) : (
-        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-          {formatCalories(habit.totalKcal)}
-        </Text>
-      )}
-    </Tap>
-  );
-};
-
-const QuickMeal = memo(QuickMealView);
-
 /**
  * The commonest entry, in one gesture. Logging is the first thing people
  * give up on, and a meal already agreed needs no model to be logged again.
@@ -136,26 +70,7 @@ const HabitsView = () => {
   const { t } = useTranslation();
   const habits = useHabitsStore((state) => state.habits);
   const logging = useHabitsStore((state) => state.logging);
-  const [failed, setFailed] = useState(false);
-
-  const again = useCallback(async (id: string) => {
-    // Two taps in one frame both arrive before the rows grey out.
-    if (useHabitsStore.getState().logging !== null) {
-      return;
-    }
-
-    setFailed(false);
-    const result = await useHabitsStore.getState().log(id);
-
-    if (result.status === "error") {
-      setFailed(true);
-
-      return;
-    }
-
-    router.back();
-    announceLogged(result);
-  }, []);
+  const { again, failed } = useLogHabit();
 
   if (habits.length === 0) {
     return null;
@@ -176,7 +91,7 @@ const HabitsView = () => {
         }}
       >
         {habits.map((habit, index) => (
-          <QuickMeal
+          <HabitRow
             key={habit.id}
             habit={habit}
             divider={index > 0}
@@ -671,6 +586,9 @@ const LogScreen = () => {
     started.current = true;
     void analyseText(q.trim(), "text", eatenAt);
   }, [q, analyseText, eatenAt]);
+
+  // Swiped away rather than closed: the next sheet must not open on this meal.
+  useEffect(() => () => useAnalysisStore.getState().reset(), []);
 
   const close = () => {
     reset();

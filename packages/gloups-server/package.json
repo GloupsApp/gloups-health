@@ -37,13 +37,13 @@
     "alchemy": "2.0.0-beta.88",
     "better-auth": "1.7.18",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.2.1"
+    "effect": "4.2.1",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
     "@types/node": "26.6.6",
-    "drizzle-kit": "1.0.0-rc.5",
-    "sharp": "0.35.5"
+    "drizzle-kit": "1.0.0-rc.5"
   },
   "type": "module"
 }

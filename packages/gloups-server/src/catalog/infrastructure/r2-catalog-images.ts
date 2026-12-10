@@ -56,7 +56,7 @@ export function r2CatalogImagesLayer(
         if (cached !== null) {
           return yield* cached.bytes().pipe(Effect.orElseSucceed(() => null));
         }
-        return yield* fetchAndCache(barcode, false).pipe(Effect.orDie);
+        return yield* fetchAndCache(barcode, false).pipe(Effect.orElseSucceed(() => null));
       });
 
       const warm = (barcodes: string[]) =>

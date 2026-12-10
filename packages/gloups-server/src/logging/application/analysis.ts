@@ -61,7 +61,7 @@ export class Analysis extends Context.Service<
         const cached = yield* cache.read(key);
 
         if (cached !== null) {
-          const meal = yield* meals.saveText(request, cached);
+          const { meal } = yield* meals.saveText(request, cached);
           return { meal, quota: yield* allowance.peek(userId), cached: true };
         }
 
@@ -80,7 +80,13 @@ export class Analysis extends Context.Service<
         // the configured one once a fallback kicks in.
         yield* cache.write(key, answer);
 
-        return { meal: yield* meals.saveText(request, answer), quota, cached: false };
+        const saved = yield* meals.saveText(request, answer).pipe(Effect.onError(() => release));
+        // A twin send already logged it: one meal costs one analysis.
+        if (saved.replayed) {
+          yield* release;
+          return { meal: saved.meal, quota: yield* allowance.peek(userId), cached: true };
+        }
+        return { meal: saved.meal, quota, cached: false };
       });
 
       const analysePhoto = Effect.fn('Analysis.analysePhoto')(function* (
@@ -104,7 +110,7 @@ export class Analysis extends Context.Service<
 
         if (cached !== null && !cached.estimation.notFood) {
           for (const item of cached.estimation.items) yield* emit({ type: 'item', item });
-          const meal = yield* meals.savePhoto(request, cached);
+          const { meal } = yield* meals.savePhoto(request, cached);
           const quota = yield* allowance.peek(userId);
           return { type: 'done', meal, quota, cached: true } satisfies PhotoAnalysis;
         }
@@ -137,11 +143,16 @@ export class Analysis extends Context.Service<
           return { type: 'error', code: 'no_food' } satisfies PhotoAnalysis;
         }
 
-        const [, meal] = yield* Effect.all(
+        const [, saved] = yield* Effect.all(
           [cache.write(key, answer.success), meals.savePhoto(request, answer.success)],
           { concurrency: 'unbounded' },
-        );
-        return { type: 'done', meal, quota, cached: false } satisfies PhotoAnalysis;
+        ).pipe(Effect.onError(() => release));
+        // A twin send already logged it: one meal costs one analysis.
+        if (saved.replayed) {
+          yield* release;
+          return { type: 'done', meal: saved.meal, quota: yield* allowance.peek(userId), cached: true } satisfies PhotoAnalysis;
+        }
+        return { type: 'done', meal: saved.meal, quota, cached: false } satisfies PhotoAnalysis;
       });
 
       return Analysis.of({ analyseText, analysePhoto });

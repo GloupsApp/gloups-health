@@ -242,7 +242,7 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database['Service']): 
     );
   };
 
-  function ask<T, E, R>(request: AgentRequest, emit: (delta: string) => Effect.Effect<void, E, R>) {
+  function ask<T, E, R>(request: AgentRequest, emit: (delta: string | null) => Effect.Effect<void, E, R>) {
     const model = request.image === undefined ? config.model : config.photoModel;
     const attempt = Effect.suspend(() => {
       let turnText = '';
@@ -269,12 +269,13 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database['Service']): 
     });
 
     // One more try before the caller sees a failure: about one answer in twelve
-    // is not usable JSON, and the next one almost always is.
+    // is not usable JSON, and the next one almost always is. The reader is told
+    // the answer starts over, so it does not read the second after the first.
     return limiter.withPermit(
       attempt.pipe(
         Effect.filterOrElse(
           (parsed): parsed is T => parsed !== null,
-          () => attempt,
+          () => Effect.andThen(emit(null), attempt),
         ),
         Effect.map((parsed) => ({ parsed, model })),
       ),
@@ -322,7 +323,7 @@ export function makeClaudeAgent(config: ModelConfig, db?: Database['Service']): 
     run: <T>(request: AgentRequest) => ask<T, never, never>(request, () => Effect.void),
     stream: <T, E = never, R = never>(
       request: AgentRequest,
-      emit: (delta: string) => Effect.Effect<void, E, R>,
+      emit: (delta: string | null) => Effect.Effect<void, E, R>,
     ) => ask<T, E, R>({ ...request, streaming: true }, emit),
     converse,
   };
