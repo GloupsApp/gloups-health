@@ -2,23 +2,14 @@ import * as Axiom from '@alchemy.run/axiom';
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Drizzle from '@alchemy.run/drizzle/Postgres';
 import * as Alchemy from 'alchemy';
-import { Config, Context, Effect, FileSystem, Layer, Option, Path, Schema } from 'effect';
+import { Config, Context, Effect, FileSystem, Layer, Option, Path } from 'effect';
 import { Etag, HttpPlatform, HttpRouter, HttpServerResponse } from 'effect/http';
 import { r2CatalogImagesLayer } from './catalog/infrastructure/r2-catalog-images';
 import { r2OfflineCatalogLayer } from './catalog/infrastructure/r2-offline-catalog';
-import {
-  AUTH_SECRET_MIN_LENGTH,
-  type AuthConfig,
-  billingConfig,
-  catalogConfig,
-  listConfig,
-  modelConfig,
-  optionalSecretConfig,
-  positiveIntConfig,
-  quotaConfig,
-} from './config';
+import { authConfig, billingConfig, catalogConfig, modelConfig, quotaConfig } from './config';
 import { Database } from './db/database';
 import { relations } from './db/relations';
+import type { EdgeRateCheck } from './http/rate-limit';
 import { apiRoutes } from './http/routes';
 import {
   AxiomIngest,
@@ -26,10 +17,12 @@ import {
   AxiomMetrics,
   AxiomTraces,
   CatalogBucket,
+  EU_PLACEMENT,
   Hyperdrive,
   MobileEvents,
   PhotosBucket,
 } from './infra/resources';
+import { withWorkerRuntime } from './infra/worker-runtime';
 import { r2PhotoStorageLayer } from './logging/infrastructure/analysis/r2-photo-storage';
 import { analyticsEngineMobileEventSinkLayer } from './observability/analytics-engine-mobile-events';
 import { privateTracer } from './observability/private-tracer';
@@ -44,19 +37,15 @@ const HttpPlatformWeb = HttpPlatform.layer.pipe(
   Layer.provide(Layer.merge(FileSystem.layerNoop({}), Etag.layerWeak)),
 );
 
-const authSecretConfig = Config.schema(
-  Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(AUTH_SECRET_MIN_LENGTH))),
-  'BETTER_AUTH_SECRET',
-);
-
 /**
  * Gloups HTTP API deployed as an Effect-native Cloudflare Worker.
  *
  * Infrastructure bindings (Neon EU Postgres via Hyperdrive, EU R2 buckets for
  * meal photos and catalog assets, Cloudflare Images for thumbnail resizing,
- * Analytics Engine for anonymous mobile events, and Axiom OpenTelemetry traces,
- * logs, and metrics filtered through privateTracer) are declared in the
- * Construction phase so deploy and runtime share one type-checked program.
+ * native Workers Rate Limit bindings, Analytics Engine for anonymous mobile
+ * events, and Axiom OpenTelemetry traces, logs, and metrics filtered through
+ * privateTracer) are declared in the Construction phase so deploy and runtime
+ * share one type-checked program.
  */
 export default class Api extends Cloudflare.Worker<Api>()(
   'GloupsApi',
@@ -66,10 +55,7 @@ export default class Api extends Cloudflare.Worker<Api>()(
       flags: ['nodejs_compat'],
       date: '2026-08-31',
     },
-    placement: {
-      mode: 'targeted' as const,
-      region: 'aws:eu-central-1',
-    },
+    placement: EU_PLACEMENT,
     ...(stage === 'prod'
       ? {
           domain: 'api.gloups.app',
@@ -99,36 +85,35 @@ export default class Api extends Cloudflare.Worker<Api>()(
     const images = yield* Cloudflare.Images.Images('IMAGES');
     const mobileEvents = yield* Cloudflare.AnalyticsEngine.WriteDataset(MobileEvents);
 
-    const configuredBaseUrl = yield* Config.option(Config.URL('BETTER_AUTH_URL'));
-    const baseUrl = Option.getOrElse(configuredBaseUrl, () => new URL(prod ? PROD_API_URL : DEV_API_URL));
+    const rl5 = yield* Cloudflare.Workers.RateLimit('RL_5', { namespaceId: 1001, simple: { limit: 5, period: 60 } });
+    const rl10 = yield* Cloudflare.Workers.RateLimit('RL_10', { namespaceId: 1002, simple: { limit: 10, period: 60 } });
+    const rl30 = yield* Cloudflare.Workers.RateLimit('RL_30', { namespaceId: 1003, simple: { limit: 30, period: 60 } });
+    const rl60 = yield* Cloudflare.Workers.RateLimit('RL_60', { namespaceId: 1004, simple: { limit: 60, period: 60 } });
 
-    const configuredWebUrl = yield* Config.option(Config.URL('GLOUPS_WEB_URL'));
-    const webUrl = Option.isSome(configuredWebUrl)
-      ? configuredWebUrl
-      : prod
-        ? Option.some(new URL(PROD_WEB_URL))
-        : stage.startsWith('dev')
-          ? Option.some(new URL(DEV_WEB_URL))
-          : Option.none<URL>();
-
-    const auth: AuthConfig = {
-      secret: yield* authSecretConfig,
-      baseUrl,
-      sessionTtlDays: yield* positiveIntConfig('SESSION_TTL_DAYS', 60),
-      googleClientIds: yield* listConfig('GOOGLE_CLIENT_IDS'),
-      appleAudiences: yield* listConfig('APPLE_AUDIENCES'),
-      googleClientSecret: yield* optionalSecretConfig('GOOGLE_CLIENT_SECRET'),
-      appleWeb: {
-        serviceId: yield* Config.String('APPLE_WEB_SERVICE_ID').pipe(Config.withDefault('')),
-        teamId: yield* Config.String('APPLE_TEAM_ID').pipe(Config.withDefault('')),
-        keyId: yield* Config.String('APPLE_KEY_ID').pipe(Config.withDefault('')),
-        privateKey: yield* optionalSecretConfig('APPLE_PRIVATE_KEY'),
-      },
-      webUrl,
+    const edgeLimit: EdgeRateCheck = (key, maxPerMinute) => {
+      const binding = maxPerMinute <= 5 ? rl5 : maxPerMinute <= 10 ? rl10 : maxPerMinute <= 30 ? rl30 : rl60;
+      return binding.limit({ key }).pipe(
+        withWorkerRuntime,
+        Effect.map(({ success }) => success),
+        Effect.catch(() => Effect.logWarning('edge rate limit check failed').pipe(Effect.as(true))),
+      );
     };
 
+    const defaultWebUrl = prod
+      ? Option.some(new URL(PROD_WEB_URL))
+      : stage.startsWith('dev')
+        ? Option.some(new URL(DEV_WEB_URL))
+        : Option.none<URL>();
+
+    const auth = yield* authConfig({
+      baseUrl: new URL(prod ? PROD_API_URL : DEV_API_URL),
+      webUrl: defaultWebUrl,
+    });
     const agent = yield* modelConfig;
-    const billing = yield* billingConfig;
+    const billing = {
+      ...(yield* billingConfig),
+      environment: prod ? 'production' : 'development',
+    };
     const catalog = yield* catalogConfig;
     const quota = yield* quotaConfig;
 
@@ -140,7 +125,7 @@ export default class Api extends Cloudflare.Worker<Api>()(
 
     const httpPlatform = Context.get(yield* Layer.build(HttpPlatformWeb), HttpPlatform.HttpPlatform);
 
-    const routes = apiRoutes(billing, true, Option.getOrUndefined(auth.webUrl)?.origin).pipe(
+    const routes = apiRoutes(billing, true, Option.getOrUndefined(auth.webUrl)?.origin, edgeLimit).pipe(
       Layer.provide(
         Layer.merge(
           servicesLayer({ agent, auth, catalog, quota }, storage),
@@ -178,6 +163,7 @@ export default class Api extends Cloudflare.Worker<Api>()(
       Cloudflare.R2.ReadWriteBucketBinding,
       Cloudflare.Images.ImagesBinding,
       Cloudflare.AnalyticsEngine.WriteDatasetBinding,
+      Cloudflare.Workers.RateLimitBinding,
       globalThis.__ALCHEMY_RUNTIME__
         ? Layer.empty
         : Layer.unwrap(

@@ -4,15 +4,15 @@ import { Tap } from "@/components/tap";
 import { useTheme } from "@/theme/use-theme";
 
 /** The iOS segmented control: a sunken track, the chosen segment raised on it. */
-export const Segmented = ({
+export const Segmented = <Value extends string = string>({
   options,
   value,
   onChange,
   disabled = false,
 }: {
-  options: { value: string; label: string }[];
-  value: string;
-  onChange: (value: string) => void;
+  options: { value: Value; label: string }[];
+  value: Value;
+  onChange: (value: Value) => void;
   disabled?: boolean;
 }) => {
   const theme = useTheme();
@@ -61,6 +61,8 @@ export const Segmented = ({
           >
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
               style={[theme.text.label, { color: theme.color.ink }]}
             >
               {option.label}

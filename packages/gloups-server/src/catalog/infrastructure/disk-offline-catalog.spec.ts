@@ -58,7 +58,7 @@ describe('the offline catalogue', () => {
 
   it('names which file was not built', async () => {
     const [catalogue, delta] = await run({}, (catalog) =>
-      Effect.all([Effect.flip(catalog.catalogPath('fr')), Effect.flip(catalog.deltaPath('fr'))]),
+      Effect.all([Effect.flip(catalog.openCatalog('fr')), Effect.flip(catalog.openDelta('fr'))]),
     );
 
     expect([catalogue.file, delta.file]).toEqual(['catalog', 'delta']);
@@ -67,9 +67,12 @@ describe('the offline catalogue', () => {
   it('finds the files the build wrote', async () => {
     const stat = () => Effect.succeed({} as FileSystem.File.Info);
 
-    const paths = await run({ stat }, (catalog) => Effect.all([catalog.catalogPath('fr'), catalog.deltaPath('fr')]));
+    const sources = await run({ stat }, (catalog) => Effect.all([catalog.openCatalog('fr'), catalog.openDelta('fr')]));
 
-    expect(paths).toEqual(['/catalog/catalog-fr.sqlite.gz', '/catalog/catalog-fr.delta.json.gz']);
+    expect(sources).toEqual([
+      { _tag: 'File', path: '/catalog/catalog-fr.sqlite.gz' },
+      { _tag: 'File', path: '/catalog/catalog-fr.delta.json.gz' },
+    ]);
   });
 
   it('reads each country from its own files, France under the names it always had', async () => {
@@ -77,11 +80,14 @@ describe('the offline catalogue', () => {
     const stat = () => Effect.succeed({} as FileSystem.File.Info);
     const text = JSON.stringify({ ...manifest, country: 'us' });
 
-    const paths = await run({ ...holding(text, read), stat }, (catalog) =>
-      Effect.all([catalog.manifest('us'), catalog.manifest('fr'), catalog.catalogPath('us'), catalog.deltaPath('us')]),
+    const sources = await run({ ...holding(text, read), stat }, (catalog) =>
+      Effect.all([catalog.manifest('us'), catalog.manifest('fr'), catalog.openCatalog('us'), catalog.openDelta('us')]),
     );
 
     expect(read).toEqual(['/catalog/catalog-us.json', '/catalog/catalog-fr.json']);
-    expect(paths.slice(2)).toEqual(['/catalog/catalog-us.sqlite.gz', '/catalog/catalog-us.delta.json.gz']);
+    expect(sources.slice(2)).toEqual([
+      { _tag: 'File', path: '/catalog/catalog-us.sqlite.gz' },
+      { _tag: 'File', path: '/catalog/catalog-us.delta.json.gz' },
+    ]);
   });
 });

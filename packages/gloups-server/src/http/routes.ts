@@ -26,7 +26,7 @@ import { progressRoutes } from '../progress/http/progress.routes';
 import { GloupsApi } from './api';
 import { healthzRoute } from './healthz';
 import { middlewareLayer } from './middleware';
-import { RateLimiter } from './rate-limit';
+import { type EdgeRateCheck, RateLimiter } from './rate-limit';
 
 const groups = Layer.mergeAll(
   agentsRoutes,
@@ -49,9 +49,14 @@ const groups = Layer.mergeAll(
   weekRoutes,
 );
 
-export function apiRoutes(billing: BillingConfig, throttleRequests: boolean, webOrigin?: string) {
+export function apiRoutes(
+  billing: BillingConfig,
+  throttleRequests: boolean,
+  webOrigin?: string,
+  edgeLimit?: EdgeRateCheck,
+) {
   // One limiter for every route, or none when requests are not counted.
-  const limiter = throttleRequests ? new RateLimiter() : undefined;
+  const limiter = throttleRequests ? new RateLimiter(edgeLimit) : undefined;
   const middleware = Layer.merge(middlewareLayer(limiter, webOrigin), signedWebhookLayer(billing));
   return Layer.mergeAll(
     HttpApiBuilder.layer(GloupsApi).pipe(Layer.provide(groups), Layer.provide(middleware)),

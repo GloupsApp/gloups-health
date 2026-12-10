@@ -88,21 +88,21 @@ describe('the photo storage', () => {
   });
 
   it('answers missing for a photo that is not there', async () => {
-    const failure = await run({}, (photos) => Effect.flip(photos.locate('user-1/gone.jpg')));
+    const failure = await run({}, (photos) => Effect.flip(photos.open('user-1/gone.jpg')));
 
     expect(failure).toBeInstanceOf(PhotoMissing);
   });
 
   it('hands back a smaller copy already made', async () => {
-    const path = await run({ exists: () => Effect.succeed(true) }, (photos) =>
-      photos.locate('user-1/a.jpg', '160'),
+    const source = await run({ exists: () => Effect.succeed(true) }, (photos) =>
+      photos.open('user-1/a.jpg', '160'),
     );
 
-    expect(path).toBe('/photos/user-1/a.jpg.w160.jpg');
+    expect(source).toEqual({ _tag: 'File', path: '/photos/user-1/a.jpg.w160.jpg' });
   });
 
   it('drops a smaller copy it could not finish', async () => {
-    const failure = await run({}, (photos) => Effect.flip(photos.locate('user-1/gone.jpg', '160')));
+    const failure = await run({}, (photos) => Effect.flip(photos.open('user-1/gone.jpg', '160')));
 
     expect(failure).toBeInstanceOf(PhotoMissing);
     expect(removed).toHaveLength(1);

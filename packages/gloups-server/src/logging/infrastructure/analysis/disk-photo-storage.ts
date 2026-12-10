@@ -10,7 +10,7 @@ function failed(operation: PhotoStorageError['operation']) {
 }
 
 /**
- * Locally a key is a file on disk; in production the same key addresses an S3
+ * Locally a key is a file on disk; in production the same key addresses an R2
  * object, and only this adapter changes.
  */
 export function photoStorageLayer(directory: string) {
@@ -59,10 +59,12 @@ export function photoStorageLayer(directory: string) {
           Effect.mapError(failed('remove')),
         );
 
-      const locate = Effect.fn('PhotoStorage.locate')(function* (key: string, width?: string) {
+      const open = Effect.fn('PhotoStorage.open')(function* (key: string, width?: string) {
         const original = pathFor(key);
         const target = width === undefined ? original : `${original}.w${width}.jpg`;
-        if (yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false))) return target;
+        if (yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false))) {
+          return { _tag: 'File' as const, path: target };
+        }
         if (target === original) return yield* new PhotoMissing();
 
         // Written aside and moved, so a reader never opens a half-written copy.
@@ -76,16 +78,13 @@ export function photoStorageLayer(directory: string) {
               .toFile(part),
           catch: () => new PhotoMissing(),
         }).pipe(
-          Effect.andThen(fs.rename(part, target).pipe(Effect.mapError(() => new PhotoMissing()))),
+          Effect.andThen(fs.rename(part, target).pipe(Effect.mapError(failed('save')))),
           Effect.tapError(() => discard(part)),
         );
-        return target;
+        return { _tag: 'File' as const, path: target };
       });
 
-      const open = (key: string, width?: string) =>
-        locate(key, width).pipe(Effect.map((filePath) => ({ _tag: 'File' as const, path: filePath })));
-
-      return PhotoStorage.of({ save, read, remove, removeAll, locate, open });
+      return PhotoStorage.of({ save, read, remove, removeAll, open });
     }),
   ).pipe(Layer.provide(SecureRandom.layerWebCrypto));
 }

@@ -32,8 +32,12 @@ export const mealsRoutes = HttpApiBuilder.group(
       const key = yield* meals.photoKey(userId, mealId, photoId).pipe(Effect.catch(refuseMeal));
       if (key === null) return yield* new NotFound({ message: 'no_photo' });
 
-      const photoMissing = () => new NotFound({ message: 'photo_missing' });
-      const source = yield* photos.open(key, width).pipe(Effect.mapError(photoMissing));
+      const source = yield* photos.open(key, width).pipe(
+        Effect.catchTags({
+          PhotoMissing: () => Effect.fail(new NotFound({ message: 'photo_missing' })),
+          PhotoStorageError: Effect.die,
+        }),
+      );
 
       return yield* sendBinary(
         source,
