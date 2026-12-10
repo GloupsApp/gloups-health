@@ -60,7 +60,10 @@ jobs:
       - *node
       - *bun
       - *install
-      - run: bun run nx run @gloups/server:build
+      # The checks job runs typecheck, so builds here skip their typecheck
+      # dependency and build what they import first.
+      - run: bun run contracts:build
+      - run: bun run nx run @gloups/server:build --exclude-task-dependencies
       - run: bun run --filter @gloups/server test
       # Over TCP, so the server the image runs during its init doesn't count.
       - run: >-
@@ -82,10 +85,11 @@ jobs:
       - *node
       - *bun
       - *install
+      - run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
       - run: bun run ui:test:web
       - run: bun run nx run @gloups/web:test
-      - run: bun run nx run @gloups/front:build
-      - run: bun run nx run @gloups/web:build
+      # The checks job runs typecheck, so these builds skip it.
+      - run: bun run nx run-many -t build -p @gloups/front @gloups/web --exclude-task-dependencies
 
   mobile-test:
     runs-on: ubuntu-latest
