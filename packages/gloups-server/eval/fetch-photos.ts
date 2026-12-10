@@ -1,7 +1,7 @@
 /**
  * Downloads the overhead photo of every dish in photo-dataset.json that is not
  * on disk yet. The photos stay out of git:
- *   pnpm --filter @gloups/api eval:photos
+ *   bun run --filter @gloups/server eval:photos
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

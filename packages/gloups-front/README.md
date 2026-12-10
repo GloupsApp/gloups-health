@@ -4,9 +4,9 @@ A static Astro site for the public Gloups landing page. Blume stays reserved
 for documentation; this package doesn't use it.
 
 ```sh
-nx run gloups-front:dev
-nx run gloups-front:typecheck
-nx run gloups-front:build
+nx run @gloups/front:dev
+nx run @gloups/front:typecheck
+nx run @gloups/front:build
 ```
 
 ## Layout

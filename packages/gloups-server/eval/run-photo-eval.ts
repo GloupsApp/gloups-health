@@ -3,8 +3,8 @@
  * takes in production, minus the person's own habits and corrections.
  *
  * Every run spends real money, so it is never part of the CI suite:
- *   bun run --filter @gloups/api eval:photos     (once, fetches the photos)
- *   bun run --filter @gloups/api eval:photo [runs]
+ *   bun run --filter @gloups/server eval:photos     (once, fetches the photos)
+ *   bun run --filter @gloups/server eval:photo [runs]
  *
  * Nutrition5k is a US cafeteria shot from above: the absolute error says little
  * about a French plate, the difference between two prompts says a lot.

@@ -3,7 +3,7 @@
  * the app to people who have not agreed to pay for it can be read rather than
  * guessed.
  *
- *   bun run --filter @gloups/api spend -- 30
+ *   bun run --filter @gloups/server spend -- 30
  */
 
 import { Effect } from 'effect';

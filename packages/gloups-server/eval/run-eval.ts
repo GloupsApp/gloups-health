@@ -3,7 +3,7 @@
  * a typed meal takes in production, minus the person's own habits and corrections.
  *
  * Every run spends real money, so it is never part of the CI suite:
- *   bun run --filter @gloups/api eval
+ *   bun run --filter @gloups/server eval
  *
  * The headline number is the mean absolute percentage error on calories. The
  * spec's exit criterion for batch two is under 20 percent.

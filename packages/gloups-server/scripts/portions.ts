@@ -3,7 +3,7 @@
  * by hand. No kitchen scale, no reference set: the journal already holds the
  * only ground truth this app gets for free.
  *
- *   bun run --filter @gloups/api portions
+ *   bun run --filter @gloups/server portions
  */
 import { Effect } from 'effect';
 import { withDatabase, type Database } from '../src/db/database';

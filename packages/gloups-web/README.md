@@ -12,9 +12,9 @@ describes the flow these pages are part of.
 
 ```sh
 cp packages/gloups-web/.env.example packages/gloups-web/.env.local
-nx run gloups-web:dev        # http://localhost:3001
-nx run gloups-web:typecheck
-nx run gloups-web:build
+nx run @gloups/web:dev        # http://localhost:3001
+nx run @gloups/web:typecheck
+nx run @gloups/web:build
 ```
 
 Run the API with `GLOUPS_WEB_URL=http://localhost:3001` so it trusts this origin

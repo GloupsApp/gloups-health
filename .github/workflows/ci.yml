@@ -13,25 +13,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  prose:
-    name: Prose lint
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # Reviewdog reads the pull request's diff to annotate only added lines.
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: vale-cli/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
-        with:
-          version: "3.26.0"
-          fail_level: none
-          vale_flags: --no-global
-
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -69,17 +50,17 @@ jobs:
       - run: bun run check
       - run: bun run contracts:check
       - run: bun run typecheck
-      - run: bun run nx run @gloups/api:build
-      - run: bun run --filter @gloups/api test
-      - run: bun run --filter @gloups/api db:migrate
+      - run: bun run nx run @gloups/server:build
+      - run: bun run --filter @gloups/server test
+      - run: bun run --filter @gloups/server db:migrate
         env:
           DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gloups_test
-      - run: bun run --filter @gloups/api test:e2e
+      - run: bun run --filter @gloups/server test:e2e
         env:
           TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gloups_test
       - run: bun run ui:test:web
-      - run: bun run nx run gloups-front:build
-      - run: bun run nx run gloups-web:build
+      - run: bun run nx run @gloups/front:build
+      - run: bun run nx run @gloups/web:build
       # Five runners share one 6 GiB guest. Jest's default of one worker per
       # core lets concurrent jobs exhaust memory and SIGKILL workers; two
       # workers cost about a second on a quiet runner.

@@ -59,7 +59,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - run: bun run nx run-many -t build -p @gloups/contracts gloups-ui
+      - run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
       - name: Deploy with Alchemy
         run: bun alchemy deploy --stage "${{ env.STAGE }}" --yes
         env:
@@ -109,7 +109,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - run: bun run nx run-many -t build -p @gloups/contracts gloups-ui
+      - run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
       - name: Guard against destroying production
         run: |
           if [ "${{ env.STAGE }}" = "prod" ] || [ "${{ env.STAGE }}" = "staging" ]; then

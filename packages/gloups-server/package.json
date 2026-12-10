@@ -1,5 +1,5 @@
 {
-  "name": "@gloups/api",
+  "name": "@gloups/server",
   "version": "0.0.1",
   "private": true,
   "scripts": {

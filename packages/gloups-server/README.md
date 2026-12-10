@@ -14,8 +14,8 @@ Start the local PostgreSQL container and copy the development settings.
 ```sh
 make -C packages/gloups-docker dev-up
 cp packages/gloups-server/.env.example packages/gloups-server/.env
-bun run --filter @gloups/api db:migrate
-bun run --filter @gloups/api start:dev
+bun run --filter @gloups/server db:migrate
+bun run --filter @gloups/server start:dev
 ```
 
 Request `http://localhost:3000/health` to check that the server responds.
@@ -300,7 +300,7 @@ installed packages.
 ## Lint the API
 
 `bun run check` includes the API's type-aware Effect rules. To run only the API lint,
-use `bun run nx run @gloups/api:lint`. The command uses the Oxlint binaries supplied
+use `bun run nx run @gloups/server:lint`. The command uses the Oxlint binaries supplied
 by `@effect/tsgo`.
 
 The API pins Effect's HTTP and PostgreSQL packages. Its lint config allows their
@@ -335,13 +335,13 @@ Deploy from the repository root with `bun run deploy -- --stage prod` (or
 Run unit tests from the repository root.
 
 ```sh
-bun run nx run @gloups/api:test
+bun run nx run @gloups/server:test
 ```
 
 For end-to-end tests, set `TEST_DATABASE_URL` to a disposable PostgreSQL database.
 The suite creates and deletes synthetic records. Apply the schema and run the suite.
 
 ```sh
-DATABASE_URL="$TEST_DATABASE_URL" bun run --filter @gloups/api db:migrate
-bun run nx run @gloups/api:test:e2e
+DATABASE_URL="$TEST_DATABASE_URL" bun run --filter @gloups/server db:migrate
+bun run nx run @gloups/server:test:e2e
 ```
