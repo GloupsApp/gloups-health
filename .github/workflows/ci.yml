@@ -73,7 +73,7 @@ jobs:
           restore-keys: mobile-
       # Jest's default leaves one of the runner's two cores idle.
       # shortcut: the Jest cache keeps transforms of packages that left the
-      # lockfile; if the cache restore slows down, rename the key prefix.
+      # lockfile; once the cache step restores over 300 MB, rename the key prefix.
       - run: bun run --filter @gloups/mobile test --maxWorkers=2 --cacheDirectory=${{ runner.temp }}/jest-cache
       - run: bun run --filter @gloups/mobile bundle
         env:
