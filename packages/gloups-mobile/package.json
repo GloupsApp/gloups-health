@@ -11,7 +11,7 @@
     "symbols:upload": "bun scripts/upload-symbols.ts",
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit && tsc --noEmit --project scripts",
-    "bundle": "expo export --platform ios --platform android --output-dir dist",
+    "bundle": "expo export --output-dir dist",
     "test": "jest --watchman=false",
     "start:dev-client": "expo start --dev-client",
     "start:tunnel": "expo start --tunnel",
