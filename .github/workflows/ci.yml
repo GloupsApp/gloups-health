@@ -47,37 +47,32 @@ jobs:
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: gloups
-          POSTGRES_PASSWORD: synthetic-test-password
-          POSTGRES_DB: gloups_test
-        ports:
-          - 5432/tcp
-        # The runner removes service containers without their volumes, so the
-        # image's data volume would stay behind after every run. A tmpfs at
-        # that path means Docker never creates it.
-        options: >-
-          --tmpfs /var/lib/postgresql/data
-          --health-cmd "pg_isready -U gloups -d gloups_test"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
     steps:
+      # Postgres pulls and starts while the toolchain installs, where a service
+      # container would hold back the first step. The data directory is a
+      # tmpfs, so no volume stays behind on the runner.
+      - run: >-
+          (docker run -d --name postgres --tmpfs /var/lib/postgresql/data
+          -e POSTGRES_USER=gloups -e POSTGRES_PASSWORD=synthetic-test-password
+          -e POSTGRES_DB=gloups_test -p 127.0.0.1:5432:5432 postgres:16-alpine
+          > "$RUNNER_TEMP/postgres.log" 2>&1 &)
       - *checkout
       - *node
       - *bun
       - *install
       - run: bun run nx run @gloups/server:build
       - run: bun run --filter @gloups/server test
+      # Over TCP, so the server the image runs during its init doesn't count.
+      - run: >-
+          timeout 60 sh -c 'until docker exec postgres pg_isready -h 127.0.0.1
+          -U gloups -d gloups_test; do sleep 1; done'
+          || { cat "$RUNNER_TEMP/postgres.log"; docker logs postgres; exit 1; }
       - run: bun run --filter @gloups/server db:migrate
         env:
-          DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gloups_test
+          DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:5432/gloups_test
       - run: bun run --filter @gloups/server test:e2e
         env:
-          TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gloups_test
+          TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:5432/gloups_test
 
   web:
     runs-on: ubuntu-latest
