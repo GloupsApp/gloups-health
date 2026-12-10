@@ -28,19 +28,22 @@ const answers = <Done>(deltas: string[], done: Done): void => {
 
 beforeAll(() => setHealthBridge(null));
 
-describe("useCoachStore", () => {
-  beforeEach(() => {
-    useCoachStore.setState({
-      lever: null,
-      messages: [],
-      remaining: null,
-      status: "idle",
-      step: null,
-      writing: "",
-    });
-    mockedStream.mockReset();
+// Every test, in either describe, starts from an empty thread and a server
+// that answers nothing until the test says what.
+beforeEach(() => {
+  useCoachStore.setState({
+    lever: null,
+    messages: [],
+    remaining: null,
+    status: "idle",
+    step: null,
+    writing: "",
   });
+  apiFetch.mockReset();
+  mockedStream.mockReset();
+});
 
+describe("useCoachStore", () => {
   it("shows the answer being written, then the answer", async () => {
     const seen: string[] = [];
     streams((emit) => {
