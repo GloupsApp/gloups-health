@@ -1,8 +1,14 @@
 import type { DaySummary } from "@gloups/contracts";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { render, screen } from "@testing-library/react-native";
+
+import { todayKey } from "@/store/day";
 
 import { CalorieRing } from "./calorie-ring";
 import { ringModel } from "./calorie-ring-model";
+
+/** Where the ring keeps the day it last celebrated a raised budget. */
+const CELEBRATED = "gloups.ring.celebrated";
 
 const summary: DaySummary = {
   activeDoneKcal: 320,
@@ -37,6 +43,27 @@ const summary: DaySummary = {
 };
 
 describe("CalorieRing", () => {
+  // The first ring of the day raised by movement celebrates, with a second
+  // "+80 cal" for two seconds. Every test but the celebration's own starts
+  // after it, whatever order the tests run in.
+  beforeEach(() => AsyncStorage.setItem(CELEBRATED, todayKey()));
+
+  it("celebrates the first raised ring of the day, and only that one", async () => {
+    await AsyncStorage.removeItem(CELEBRATED);
+
+    const first = await render(
+      <CalorieRing now={new Date()} summary={summary} />
+    );
+
+    // What movement earned, said a second time while the ring celebrates.
+    expect(await screen.findAllByText("+80 cal")).toHaveLength(2);
+    await first.unmount();
+
+    await render(<CalorieRing now={new Date()} summary={summary} />);
+
+    expect(screen.getAllByText("+80 cal")).toHaveLength(1);
+  });
+
   it("shows the remaining calories and the three figures behind them", async () => {
     await render(<CalorieRing now={new Date()} summary={summary} />);
 
