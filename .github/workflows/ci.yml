@@ -35,8 +35,15 @@ jobs:
       # slowdown shows on the PR that causes it. A budget sits above the job's
       # slowest real run, cold caches included, so it never fails at random,
       # and comes down with each change that makes the job faster.
+      #
+      # setup-node copies Node into the tool cache, which on the runner's disk
+      # took 2.5 s to 11.5 s per job. In RAM it's the same Node, installed the
+      # same way.
       - &start
-        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+        run: |
+          echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+          sudo mkdir -p "$RUNNER_TOOL_CACHE/node"
+          sudo mount -t tmpfs -o size=1g,uid="$(id -u)",gid="$(id -g)" tmpfs "$RUNNER_TOOL_CACHE/node"
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
