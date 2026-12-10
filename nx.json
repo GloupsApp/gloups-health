@@ -32,7 +32,12 @@
     },
     "lint": {
       "dependsOn": ["^build"],
-      "cache": true
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/packages/gloups-server/.oxlintrc.json"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^build"],

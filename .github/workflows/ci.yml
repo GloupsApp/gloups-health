@@ -76,11 +76,31 @@ jobs:
           rm -rf "$BUN_INSTALL_CACHE_DIR"
         env:
           BUN_INSTALL_CACHE_DIR: /dev/shm/bun-cache
+      # Nx reuses a task's result when its inputs match a run that saved it.
+      # Nx trusts its own cache only on the machine that wrote it, so
+      # scripts/nx-cache.ts serves this directory to Nx as a remote cache.
+      # Pull requests start from main's results. Main and the merge queue
+      # start empty and run every task.
+      - &nx-restore
+        if: steps.affected.outputs.run != 'false' && github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nx-cache
+          key: nx-${{ github.job }}-${{ github.sha }}
+          restore-keys: nx-${{ github.job }}-
       # Each check runs even after another fails, so the job lists every failure.
       - if: steps.affected.outputs.run != 'false'
-        run: bun run check
+        run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run check
       - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
         run: bun run contracts:check
+      # Main saves what every pull request starts from. A pull request's own
+      # save stays in its scope, which main and other pull requests never read.
+      - &nx-save
+        if: steps.affected.outputs.run != 'false' && github.event_name != 'merge_group'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nx-cache
+          key: nx-${{ github.job }}-${{ github.sha }}
       - &budget
         run: |
           elapsed=$(( $(date +%s) - JOB_STARTED ))
@@ -103,13 +123,15 @@ jobs:
         run: bun scripts/ci-affected.ts gloups-contracts gloups-front gloups-mobile gloups-server gloups-ui gloups-web
       - *node
       - *install
+      - *nx-restore
       # Nx typechecks only the packages the diff reaches.
       - if: steps.affected.outputs.run != 'false'
-        run: bun run nx run-many -t typecheck ${{ steps.affected.outputs.projects != 'all' && format('-p {0}', steps.affected.outputs.projects) || '' }}
+        run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run nx run-many -t typecheck ${{ steps.affected.outputs.projects != 'all' && format('-p {0}', steps.affected.outputs.projects) || '' }}
       # The root projects always typecheck: no package owns them, and
       # alchemy.run.ts imports the server.
       - if: steps.affected.outputs.run != 'false'
         run: bun run contracts:build && bun run typecheck:root
+      - *nx-save
       - *budget
 
   server:
