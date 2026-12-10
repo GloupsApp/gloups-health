@@ -37,7 +37,6 @@ describe('ideas', () => {
   let app: TestApi;
   let db: Database['Service'];
   let claude: AgentStub;
-  let accessToken: string;
   // Tomorrow, so no moment is left behind by the clock while the test runs.
   const day = dayKey(new Date(Date.now() + 24 * 60 * 60 * 1000), 'Europe/Paris');
 
@@ -45,9 +44,6 @@ describe('ideas', () => {
     claude = new AgentStub();
     app = await startTestApi(claude);
     db = app.db;
-
-    const signIn = await signInAs(app.url, 'test-ideas-1');
-    accessToken = signIn.body.accessToken;
   });
 
   afterAll(async () => {
@@ -56,9 +52,17 @@ describe('ideas', () => {
     });
   });
 
-  const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+  type Auth = () => { Authorization: string };
 
-  const ask = async (mealType: string) => {
+  /** A synthetic person of its own, onboarded with the profile given, so no other plan or moment leaks in. */
+  async function onboarded(label: string, profile: Record<string, unknown> = onboarding): Promise<Auth> {
+    const { accessToken } = (await signInAs(app.url, `test-ideas-${label}`)).body;
+    const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+    await request(app.url).put('/profile').set(auth()).send(profile).expect(200);
+    return auth;
+  }
+
+  const ask = async (auth: Auth, mealType: string) => {
     const response = await request(app.url).post('/ideas').set(auth()).send({ date: day, mealType }).expect(200);
     return response.text
       .split('\n\n')
@@ -66,7 +70,7 @@ describe('ideas', () => {
       .map((event) => (JSON.parse(event.split('data: ')[1]) as { idea: MealIdea }).idea.title);
   };
 
-  const remaining = async () => {
+  const remaining = async (auth: Auth) => {
     const summary = await request(app.url).get(`/days/${day}`).set(auth()).expect(200);
     return summary.body.remainingKcal - summary.body.plannedKcal;
   };
@@ -74,51 +78,50 @@ describe('ideas', () => {
   const target = () => Number(/dont environ (\d+) pour ce repas/.exec(claude.lastPrompt)?.[1]);
 
   it('sizes a dinner for its part of the day, leaving room for a dessert', async () => {
-    await request(app.url).put('/profile').set(auth()).send(onboarding).expect(200);
-    const left = await remaining();
+    const auth = await onboarded('dinner');
+    const left = await remaining(auth);
     const share = Math.round(left * 0.27);
     claude.next = {
       ideas: [idea('Poisson, riz', share), idea('Curry', share + 40), idea('Raclette', Math.round(left * 0.5))],
     } as never;
 
-    const titles = await ask('dinner');
+    const titles = await ask(auth, 'dinner');
 
     expect(Math.abs(target() - share)).toBeLessThanOrEqual(1);
     expect(titles).toEqual(['Poisson, riz', 'Curry']);
   });
 
   it('keeps a snack or a dessert to its own part', async () => {
-    const left = await remaining();
+    const auth = await onboarded('snack');
+    const left = await remaining(auth);
     claude.next = { ideas: [idea('Yaourt, miel', 150), idea('Crumble', 600)] } as never;
 
-    expect(await ask('snack')).toEqual(['Yaourt, miel']);
+    expect(await ask(auth, 'snack')).toEqual(['Yaourt, miel']);
     expect(Math.abs(target() - left * 0.1)).toBeLessThanOrEqual(1);
   });
 
   it('gives the meals usually skipped to the ones that are eaten', async () => {
-    await request(app.url)
-      .put('/profile')
-      .set(auth())
-      .send({ ...onboarding, skippedMoments: ['breakfast'] })
-      .expect(200);
-    const left = await remaining();
+    const auth = await onboarded('skipped', { ...onboarding, skippedMoments: ['breakfast'] });
+    const left = await remaining(auth);
     claude.next = { ideas: [idea('Poulet, riz', Math.round((left * 0.28) / 0.8))] } as never;
 
-    expect(await ask('lunch')).toEqual(['Poulet, riz']);
+    expect(await ask(auth, 'lunch')).toEqual(['Poulet, riz']);
     expect(Math.abs(target() - (left * 0.28) / 0.8)).toBeLessThanOrEqual(1);
   });
 
   it('leaves the last meal of the day what is left, minus the dessert', async () => {
+    // Breakfast is usually skipped, and today lunch was gone without too.
+    const auth = await onboarded('last', { ...onboarding, skippedMoments: ['breakfast'] });
     await request(app.url)
       .post(`/days/${day}/fasted`)
       .set(auth())
       .send({ mealType: 'lunch', fasted: true })
       .expect((response) => expect(response.status).toBeLessThan(300));
-    const left = await remaining();
+    const left = await remaining(auth);
     const share = (left * 0.27) / 0.52;
     claude.next = { ideas: [idea('Saumon, quinoa', Math.round(share) - 20)] } as never;
 
-    expect(await ask('dinner')).toEqual(['Saumon, quinoa']);
+    expect(await ask(auth, 'dinner')).toEqual(['Saumon, quinoa']);
     expect(Math.abs(target() - share)).toBeLessThanOrEqual(1);
   });
 });

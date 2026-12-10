@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { eq } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import { Data, Effect, Layer } from 'effect';
 import { Database } from '../src/db/database';
 import * as tables from '../src/db/schema';
@@ -14,7 +14,6 @@ class Abandoned extends Data.TaggedError('Abandoned') {}
 
 describe('withPlanLock', () => {
   let app: TestApi;
-  let user: UserId;
 
   const slot = { date: '2026-09-10', mealType: 'dinner' as const };
   const content = slotContent({ ...slot, title: 'Lentilles', totalKcal: 500, minutes: 30, ingredients: [] });
@@ -27,22 +26,25 @@ describe('withPlanLock', () => {
       ),
     );
 
-  const rows = () =>
+  const rows = (user: UserId) =>
     Effect.runPromise(app.db.select().from(tables.plannedMeal).where(eq(tables.plannedMeal.userId, user)));
+
+  /** A synthetic person of its own, so no other scenario's plan is in the way. */
+  const freshUser = async (label: string) =>
+    UserId.make((await signInAs(app.url, `test-plan-lock-${label}`)).body.userId);
 
   beforeAll(async () => {
     app = await startTestApi();
-    const signIn = await signInAs(app.url, 'test-plan-lock-1');
-    user = UserId.make(signIn.body.userId);
   });
 
   afterAll(async () => {
     await app?.close(async () => {
-      await Effect.runPromise(app.db.delete(tables.user).where(eq(tables.user.id, user)));
+      await Effect.runPromise(app.db.delete(tables.user).where(like(tables.user.email, 'test-plan-lock-%')));
     });
   });
 
   it('undoes every change when the work inside fails', async () => {
+    const user = await freshUser('fails');
     await withPlans((plans) =>
       plans
         .withPlanLock(
@@ -52,12 +54,13 @@ describe('withPlanLock', () => {
         .pipe(Effect.flip),
     );
 
-    expect(await rows()).toHaveLength(0);
+    expect(await rows(user)).toHaveLength(0);
   });
 
   it('keeps the changes when the work inside succeeds', async () => {
+    const user = await freshUser('succeeds');
     await withPlans((plans) => plans.withPlanLock(user, plans.fillSlot(user, slot, content)));
 
-    expect(await rows()).toHaveLength(1);
+    expect(await rows(user)).toHaveLength(1);
   });
 });

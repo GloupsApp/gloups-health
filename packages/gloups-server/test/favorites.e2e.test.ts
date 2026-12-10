@@ -55,25 +55,12 @@ describe('favorites', () => {
   let app: TestApi;
   let db: Database['Service'];
   let claude: AgentStub;
-  let accessToken: string;
-  let mealId: string;
-  let itemId: string;
 
   beforeAll(async () => {
     claude = new AgentStub();
     claude.next = salad;
     app = await startTestApi(claude);
     db = app.db;
-
-    const signIn = await signInAs(app.url, 'test-favorites-1');
-    accessToken = signIn.body.accessToken;
-
-    const created = await request(app.url)
-      .post('/analysis/text')
-      .set({ Authorization: `Bearer ${accessToken}` })
-      .send({ text: 'une salade grecque', eatenAt: '2026-09-10T12:30:00.000Z' });
-    mealId = created.body.meal.id;
-    itemId = created.body.meal.items[0].id;
   });
 
   afterAll(async () => {
@@ -83,9 +70,26 @@ describe('favorites', () => {
     });
   });
 
-  const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+  /** A synthetic person of its own who ate the Greek salad, so no favourite of another scenario shows. */
+  async function withSalad(label: string) {
+    const { accessToken } = (await signInAs(app.url, `test-favorites-${label}`)).body;
+    const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+    const created = await request(app.url)
+      .post('/analysis/text')
+      .set(auth())
+      .send({ text: 'une salade grecque', eatenAt: '2026-09-10T12:30:00.000Z' });
+    return { auth, mealId: created.body.meal.id as string, itemId: created.body.meal.items[0].id as string };
+  }
+
+  /** The same, with the whole salad pinned. */
+  async function withPinnedSalad(label: string) {
+    const person = await withSalad(label);
+    await request(app.url).post('/favorites').set(person.auth()).send({ mealId: person.mealId }).expect(201);
+    return person;
+  }
 
   it('pins a whole meal, lines and all', async () => {
+    const { auth, mealId } = await withSalad('whole');
     const pinned = await request(app.url).post('/favorites').set(auth()).send({ mealId }).expect(201);
 
     expect(pinned.body).toMatchObject({ kind: 'meal', title: 'Salade grecque', totalKcal: 123 });
@@ -94,6 +98,7 @@ describe('favorites', () => {
   });
 
   it('pins one food of a meal on its own', async () => {
+    const { auth, mealId, itemId } = await withSalad('one-food');
     const pinned = await request(app.url).post('/favorites').set(auth()).send({ mealId, itemId }).expect(201);
 
     expect(pinned.body).toMatchObject({ kind: 'food', title: 'Feta', totalKcal: 105 });
@@ -120,6 +125,7 @@ describe('favorites', () => {
   });
 
   it('logs a favourite meal with no model and no quota', async () => {
+    const { auth } = await withPinnedSalad('log');
     const favorites = await request(app.url).get('/favorites').set(auth());
     const favorite = favorites.body.find((one: { kind: string }) => one.kind === 'meal');
     const before = claude.calls;
@@ -136,6 +142,8 @@ describe('favorites', () => {
   });
 
   it('offers the pinned foods first, then what was eaten lately', async () => {
+    const { auth, mealId, itemId } = await withSalad('foods');
+    await request(app.url).post('/favorites').set(auth()).send({ mealId, itemId }).expect(201);
     const foods = await request(app.url).get('/foods').set(auth()).expect(200);
 
     expect(foods.body[0]).toMatchObject({ name: 'Feta', favoriteId: expect.any(String) });
@@ -146,12 +154,14 @@ describe('favorites', () => {
   });
 
   it('narrows the foods to what is being typed', async () => {
+    const { auth } = await withSalad('narrow');
     const foods = await request(app.url).get('/foods?q=con').set(auth()).expect(200);
 
     expect(foods.body.map((food: { name: string }) => food.name)).toEqual(['Concombre']);
   });
 
   it('retouches a favourite: a new name, fewer lines, the total follows', async () => {
+    const { auth } = await withPinnedSalad('retouch');
     const favorites = await request(app.url).get('/favorites').set(auth());
     const pinned = favorites.body.find((one: { kind: string }) => one.kind === 'meal');
 
@@ -169,6 +179,7 @@ describe('favorites', () => {
   });
 
   it('unpins, and refuses to unpin what belongs to someone else', async () => {
+    const { auth } = await withPinnedSalad('unpin');
     const other = await signInAs(app.url, 'test-favorites-3');
 
     const favorites = await request(app.url).get('/favorites').set(auth());

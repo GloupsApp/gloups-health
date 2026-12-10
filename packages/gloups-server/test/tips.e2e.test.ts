@@ -56,27 +56,11 @@ describe('tips', () => {
   let app: TestApi;
   let db: Database['Service'];
   let claude: AgentStub;
-  let accessToken: string;
-  let userId: string;
-  let mealId: string;
-  let itemIds: string[];
 
   beforeAll(async () => {
     claude = new AgentStub();
     app = await startTestApi(claude);
     db = app.db;
-
-    const signIn = await signInAs(app.url, 'test-tips-1');
-    accessToken = signIn.body.accessToken;
-    userId = signIn.body.userId;
-
-    claude.next = carbonara as never;
-    const created = await request(app.url)
-      .post('/analysis/text')
-      .set(auth())
-      .send({ text: 'pâtes carbonara', eatenAt: new Date().toISOString() });
-    mealId = created.body.meal.id;
-    itemIds = created.body.meal.items.map((item: { id: string }) => item.id);
   });
 
   afterAll(async () => {
@@ -86,13 +70,26 @@ describe('tips', () => {
     });
   });
 
-  const auth = () => ({ Authorization: `Bearer ${accessToken}` });
-  const ask = (answer: TipAnswer) => {
-    claude.next = answer as never;
-    return request(app.url).post(`/meals/${mealId}/tips`).set(auth()).expect(201);
-  };
+  /** A synthetic person of its own, with the carbonara of tonight logged. */
+  async function withCarbonara(label: string) {
+    const { accessToken, userId } = (await signInAs(app.url, `test-tips-${label}`)).body;
+    const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+    claude.next = carbonara as never;
+    const created = await request(app.url)
+      .post('/analysis/text')
+      .set(auth())
+      .send({ text: 'pâtes carbonara', eatenAt: new Date().toISOString() });
+    const mealId: string = created.body.meal.id;
+    const itemIds: string[] = created.body.meal.items.map((item: { id: string }) => item.id);
+    const ask = (answer: TipAnswer) => {
+      claude.next = answer as never;
+      return request(app.url).post(`/meals/${mealId}/tips`).set(auth()).expect(201);
+    };
+    return { auth, userId, mealId, itemIds, ask };
+  }
 
   it('counts what a proposal moves itself, and drops what cannot be done', async () => {
+    const { ask, itemIds } = await withCarbonara('counts');
     const response = await ask({
       tips: [
         tip({ text: 'Moitié de sauce.', kind: 'resize', line: 2, quantity: 60 }),
@@ -112,6 +109,7 @@ describe('tips', () => {
   });
 
   it('keeps quiet about a gesture nobody would notice, or a portion made bigger', async () => {
+    const { ask } = await withCarbonara('quiet');
     const response = await ask({
       tips: [
         tip({ text: 'Sauce tomate plutôt.', kind: 'swap', line: 2, name: 'Sauce tomate' }),
@@ -125,10 +123,12 @@ describe('tips', () => {
   });
 
   it('says nothing when the model has nothing to say', async () => {
+    const { ask } = await withCarbonara('nothing');
     expect((await ask({ tips: [] })).body.tips).toEqual([]);
   });
 
   it('applies a proposal without teaching the estimate it was wrong', async () => {
+    const { auth, userId, mealId, itemIds } = await withCarbonara('apply');
     const resized = await request(app.url)
       .post(`/meals/${mealId}/tips/apply`)
       .set(auth())
@@ -154,6 +154,7 @@ describe('tips', () => {
   });
 
   it('refuses a proposal with nothing to apply', async () => {
+    const { auth, mealId, itemIds } = await withCarbonara('refuse');
     await request(app.url)
       .post(`/meals/${mealId}/tips/apply`)
       .set(auth())
