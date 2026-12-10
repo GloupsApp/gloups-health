@@ -48,7 +48,7 @@ const HttpPlatformWeb = HttpPlatform.layer.pipe(
  * privateTracer) are declared in the Construction phase so deploy and runtime
  * share one type-checked program.
  */
-export default class Api extends Cloudflare.Worker<Api>()(
+export class Api extends Cloudflare.Worker<Api>()(
   'GloupsApi',
   Alchemy.Stack.useSync(({ stage }) => ({
     main: import.meta.url,
