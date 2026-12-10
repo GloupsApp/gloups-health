@@ -319,7 +319,7 @@ declares its production resources:
 - **Database**: Neon PostgreSQL 18 in `aws-eu-central-1` (Frankfurt) fronted by
   Cloudflare Hyperdrive (`caching: { disabled: true }`), with committed SQL
   migrations in [`drizzle/`](drizzle/README.md) applied automatically on deploy.
-  Pull request stages fork a copy-on-write branch off `staging`.
+  Pull request stages provision an isolated Neon project that destroys on close.
 - **Storage**: EU-jurisdiction R2 buckets for meal photos (`GloupsPhotos`) and
   catalog assets (`GloupsCatalog`), plus Cloudflare Images for on-demand
   thumbnail resizing.

@@ -24,7 +24,7 @@ updates:
       - dependency-name: react
       - dependency-name: react-dom
       - dependency-name: test-renderer
-      # Astro and Expo expect TypeScript 6. Bump the root, front and mobile by hand once those support 7.
+      # @astrojs/check still expects TypeScript 6 in @gloups/front; bump by hand once it supports 7.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
     groups:
@@ -42,7 +42,6 @@ updates:
           - "@react-native/*"
           - "@react-native-community/*"
           - "@types/react*"
-          - "@gorhom/*"
         update-types: [minor, patch]
       vite-toolchain:
         patterns: [vite-plus, vite, "@voidzero-dev/*", vitest]
