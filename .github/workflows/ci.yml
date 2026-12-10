@@ -12,12 +12,39 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  DO_NOT_TRACK: "1"
+
+# No job waits on another, so a run's result arrives with its slowest job.
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      DO_NOT_TRACK: "1"
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.12.1
+      - &bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - &install
+        run: bun install --frozen-lockfile
+      # Each check runs even after another fails, so the job lists every failure.
+      - run: bun run check
+      - if: ${{ !cancelled() }}
+        run: bun run typecheck
+      - if: ${{ !cancelled() }}
+        run: bun run contracts:check
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16-alpine
@@ -37,19 +64,10 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26.12.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
-      - run: bun run check
-      - run: bun run contracts:check
-      - run: bun run typecheck
+      - *checkout
+      - *node
+      - *bun
+      - *install
       - run: bun run nx run @gloups/server:build
       - run: bun run --filter @gloups/server test
       - run: bun run --filter @gloups/server db:migrate
@@ -58,24 +76,61 @@ jobs:
       - run: bun run --filter @gloups/server test:e2e
         env:
           TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gloups_test
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *install
       - run: bun run ui:test:web
-      - run: bun run --filter @gloups/web test
+      - run: bun run nx run @gloups/web:test
       - run: bun run nx run @gloups/front:build
       - run: bun run nx run @gloups/web:build
-      # A lockfile change restores the newest older cache, so Metro and Jest
-      # transform only the packages that changed.
+
+  mobile-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *install
+      - run: bun run contracts:build
+      # A lockfile change restores the newest older cache, so Jest transforms
+      # only the packages that changed.
+      # shortcut: the Jest cache keeps transforms of packages that left the
+      # lockfile; once this step restores over 300 MB, rename the key prefix.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ${{ runner.temp }}/metro-cache
-            ${{ runner.temp }}/jest-cache
-          key: mobile-${{ hashFiles('bun.lock') }}
-          restore-keys: mobile-
+          path: ${{ runner.temp }}/jest-cache
+          key: jest-${{ hashFiles('bun.lock') }}
+          restore-keys: jest-
       # Jest's default leaves one of the runner's two cores idle.
-      # shortcut: the Jest cache keeps transforms of packages that left the
-      # lockfile; once the cache step restores over 300 MB, rename the key prefix.
       - run: bun run --filter @gloups/mobile test --maxWorkers=2 --cacheDirectory=${{ runner.temp }}/jest-cache
-      - run: bun run --filter @gloups/mobile bundle
+
+  mobile-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Report both platforms even when one fails.
+      fail-fast: false
+      matrix:
+        platform: [ios, android]
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *install
+      - run: bun run contracts:build
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/metro-cache
+          key: metro-${{ matrix.platform }}-${{ hashFiles('bun.lock') }}
+          restore-keys: metro-${{ matrix.platform }}-
+      - run: bun run --filter @gloups/mobile bundle --platform ${{ matrix.platform }}
         env:
           # Metro reads the restored cache and writes only the entries this
           # bundle used, so the saved cache never grows with old packages.
