@@ -5,6 +5,7 @@
   "targets": {
     "test:web": {
       "dependsOn": ["build"]
-    }
+    },
+    "lint-vp": {}
   }
 }
