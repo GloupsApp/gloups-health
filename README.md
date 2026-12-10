@@ -51,7 +51,13 @@ bun alchemy deploy --config stacks/github.ts --profile admin
 
 ## Install and verify
 
-Use the versions of Bun and Node pinned in the [CI workflow](.github/workflows/ci.yml).
+Use the versions of Bun and Node pinned in the [CI workflow](.github/workflows/ci.yml),
+and install [hk](https://hk.jdx.dev) 2.15 or newer (`brew install hk`). Git hooks
+run it from [`hk.pkl`](hk.pkl):
+
+- pre-commit formats and lints the staged files, fixing what it can;
+- commit-msg checks the message with commitlint;
+- pre-push runs the commands of the CI `checks` job.
 
 ```sh
 bun install --frozen-lockfile

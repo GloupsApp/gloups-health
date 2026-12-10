@@ -1,3 +1,1 @@
-set -eu
-
-bun run staged
+hk run pre-commit

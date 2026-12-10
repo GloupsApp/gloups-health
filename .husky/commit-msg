@@ -1,1 +1,1 @@
-bun run --bun commitlint --edit "$1"
+hk run commit-msg "$1"
