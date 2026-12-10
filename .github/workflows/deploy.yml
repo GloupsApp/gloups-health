@@ -25,8 +25,18 @@ permissions:
   contents: read
   pull-requests: write
 
+# One queue per stage, the same stage the jobs deploy or destroy. A closed pull
+# request's run has the base branch as its ref, so a queue keyed on the ref put
+# a merged pull request's preview cleanup in prod's queue, where the newer run
+# cancelled the older one waiting: merges lost their prod deploy, or their
+# cleanup, and left the preview behind.
 concurrency:
-  group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.stage || github.ref }}
+  group: >-
+    deploy-${{ github.event_name == 'workflow_dispatch'
+      && inputs.stage
+      || (github.event_name == 'pull_request'
+        && format('pr-{0}', github.event.number)
+        || 'prod') }}
   cancel-in-progress: false
 
 env:
