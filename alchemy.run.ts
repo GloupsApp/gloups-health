@@ -13,8 +13,8 @@ import { Config, Effect, Layer, Redacted } from "effect";
 import { EU_PLACEMENT } from "./packages/gloups-server/src/infra/resources";
 import Api from "./packages/gloups-server/src/worker";
 import {
-  RevenueCatWebhook,
   revenueCatProviders,
+  RevenueCatWebhook,
 } from "./stacks/revenuecat-webhook";
 
 const GITHUB_OWNER = "GloupsApp";

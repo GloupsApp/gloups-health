@@ -1,8 +1,8 @@
 import {
   mealSchema,
+  parse,
   plannedListSchema,
   plannedMealSchema,
-  parse,
 } from "@gloups/contracts";
 import type {
   Meal,

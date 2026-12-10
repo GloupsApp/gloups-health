@@ -6,11 +6,11 @@ import {
   getDateOfBirthAsync,
   getMostRecentQuantitySample,
   isHealthDataAvailable,
-  subscribeToChanges,
   queryQuantitySamples,
   queryStatisticsCollectionForQuantity,
   requestAuthorization,
   saveQuantitySample,
+  subscribeToChanges,
 } from "@kingstinct/react-native-healthkit";
 import type { AnyMap } from "react-native-nitro-modules";
 

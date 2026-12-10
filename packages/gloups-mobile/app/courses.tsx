@@ -1,4 +1,4 @@
-import { AISLES, aisleFor } from "@gloups/contracts";
+import { aisleFor, AISLES } from "@gloups/contracts";
 import type { Aisle, ShoppingItem } from "@gloups/contracts";
 import { router } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";

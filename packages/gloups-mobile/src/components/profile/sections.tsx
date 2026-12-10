@@ -1,7 +1,7 @@
 import {
+  dailyDeltaKcal,
   MAX_SAFE_DEFICIT_RATIO,
   MIN_BUDGET_KCAL,
-  dailyDeltaKcal,
   project,
 } from "@gloups/contracts";
 import { router } from "expo-router";

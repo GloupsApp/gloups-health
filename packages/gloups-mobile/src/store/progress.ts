@@ -1,4 +1,4 @@
-import { progressSchema, parse } from "@gloups/contracts";
+import { parse, progressSchema } from "@gloups/contracts";
 import type { Progress } from "@gloups/contracts";
 import { create } from "zustand";
 

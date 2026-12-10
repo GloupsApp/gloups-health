@@ -3,13 +3,13 @@ import { Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlHead } from "effect/ui/html";
 
 import {
+  buttonClass,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
   Wordmark,
-  buttonClass,
 } from "./components/ui";
 import { AgentsPage } from "./pages/agents-page";
 import { ConsentPage } from "./pages/consent-page";

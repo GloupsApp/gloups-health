@@ -11,9 +11,9 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  cancelAnimation,
   FadeIn,
   ReduceMotion,
-  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,

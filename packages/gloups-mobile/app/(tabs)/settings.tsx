@@ -37,10 +37,10 @@ import { systemLanguage } from "@/i18n/language";
 import { formatTime } from "@/lib/format";
 import {
   CONTACT_EMAIL,
-  PRIVACY_URL,
-  TERMS_URL,
   openAppSettings,
   openLink,
+  PRIVACY_URL,
+  TERMS_URL,
   writeTo,
 } from "@/lib/links";
 import {

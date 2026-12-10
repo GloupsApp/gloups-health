@@ -9,7 +9,7 @@ import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { SheetHeader } from "@/components/sheet-header";
 import { Tap } from "@/components/tap";
-import { PRIVACY_URL, TERMS_URL, openLink } from "@/lib/links";
+import { openLink, PRIVACY_URL, TERMS_URL } from "@/lib/links";
 import { useMeStore } from "@/store/me";
 import { useTheme } from "@/theme/use-theme";
 

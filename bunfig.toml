@@ -1,0 +1,37 @@
+# `bun fmt` reads this section. Every option is set, because the defaults
+# change with what package.json installs: oxfmt's while vite-plus is there,
+# Bun's own after.
+[fmt]
+arrowParens = "always"
+bracketSameLine = false
+bracketSpacing = true
+endOfLine = "lf"
+jsxSingleQuote = false
+printWidth = 80
+proseWrap = "preserve"
+quoteProps = "as-needed"
+semi = true
+singleQuote = false
+sortPackageJson = true
+tabWidth = 2
+trailingComma = "es5"
+useTabs = false
+# Every .gitignore counts too, so build output stays out. These are generated
+# files that may be committed, and the Effect packages, which `effect-tsgo
+# oxlint` checks instead.
+ignorePatterns = [
+  "**/*.gen.*",
+  "**/*.generated.*",
+  "**/worker-configuration.d.ts",
+  "packages/gloups-server/**",
+  "packages/gloups-contracts/**",
+]
+
+# Also sorts the names inside each import's braces.
+[fmt.sortImports]
+ignoreCase = true
+newlinesBetween = true
+order = "asc"
+
+[fmt.sortTailwindcss]
+functions = ["buttonClass", "clsx", "cn", "cva", "tw"]

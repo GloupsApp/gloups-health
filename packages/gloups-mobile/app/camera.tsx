@@ -32,7 +32,7 @@ import { openAppSettings } from "@/lib/links";
 import { productImage } from "@/lib/product";
 import { useAnalysisStore } from "@/store/analysis";
 import { useHabitsStore } from "@/store/habits";
-import { useMeStore, quotaLabel } from "@/store/me";
+import { quotaLabel, useMeStore } from "@/store/me";
 import { useProductStore } from "@/store/product";
 import type { Product } from "@/store/product";
 import { arrive } from "@/theme/motion";

@@ -4,6 +4,7 @@ import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import {
+  buttonClass,
   Card,
   CardContent,
   CardDescription,
@@ -13,16 +14,15 @@ import {
   Separator,
   SparklesIcon,
   Wordmark,
-  buttonClass,
 } from "../components/ui";
 import { DisconnectAgent } from "../lib/api/disconnect-agent";
 import { GetConnectedAgents } from "../lib/api/get-connected-agents";
 import type { ConnectedAgent } from "../lib/api/shared";
 import {
   ActionOutcome,
-  WebApiHttpLayer,
   hostOf,
   isBrowser,
+  WebApiHttpLayer,
 } from "../lib/api/shared";
 import { SignOut } from "../lib/api/sign-out";
 import { API_URL } from "../lib/config";

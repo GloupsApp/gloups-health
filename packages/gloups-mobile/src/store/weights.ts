@@ -1,4 +1,4 @@
-import { weightHistorySchema, parse } from "@gloups/contracts";
+import { parse, weightHistorySchema } from "@gloups/contracts";
 import type { WeightEntry } from "@gloups/contracts";
 import { create } from "zustand";
 

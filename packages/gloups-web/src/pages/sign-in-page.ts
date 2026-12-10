@@ -4,6 +4,7 @@ import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import {
+  buttonClass,
   Card,
   CardContent,
   CardDescription,
@@ -13,7 +14,6 @@ import {
   InputClass,
   Separator,
   Wordmark,
-  buttonClass,
 } from "../components/ui";
 import { ActionOutcome, CredentialsMode } from "../lib/api/shared";
 import { SignInWithPassword } from "../lib/api/sign-in-with-password";

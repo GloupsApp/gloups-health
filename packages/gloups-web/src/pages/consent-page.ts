@@ -6,6 +6,7 @@ import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import {
+  buttonClass,
   Card,
   CardContent,
   CardDescription,
@@ -15,13 +16,12 @@ import {
   EyeIcon,
   PencilIcon,
   Wordmark,
-  buttonClass,
 } from "../components/ui";
 import { DecideConsent } from "../lib/api/decide-consent";
 import { GetPublicClient } from "../lib/api/get-public-client";
 import { ActionOutcome, hostOf, isBrowser } from "../lib/api/shared";
 import { failureCode, messageFor } from "../lib/messages";
-import { SCOPE_COPY, grantedScope, requestedScopes } from "../lib/scopes";
+import { grantedScope, requestedScopes, SCOPE_COPY } from "../lib/scopes";
 
 const ConsentMessage = UiSchema.TaggedEnum({
   ClickedAllow: {},

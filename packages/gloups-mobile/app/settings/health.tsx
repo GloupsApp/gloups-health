@@ -28,7 +28,7 @@ import type { HealthPreferences } from "@/health/preferences";
 import { connectHealth, healthConnected, pullFromHealth } from "@/health/sync";
 import type { SyncOutcome } from "@/health/sync";
 import { t as translate } from "@/i18n";
-import { useDayStore, todayKey } from "@/store/day";
+import { todayKey, useDayStore } from "@/store/day";
 import { useTheme } from "@/theme/use-theme";
 
 /** "Apple Health" or "Apple Santé", in the app's current language. */

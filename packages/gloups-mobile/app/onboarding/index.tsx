@@ -1,8 +1,8 @@
 import {
   ADULT_AGE,
-  KCAL_PER_KG,
   ageFromBirthYear,
   computeDailyBudget,
+  KCAL_PER_KG,
   lowestHealthyKg,
   safeRateKgPerWeek,
 } from "@gloups/contracts";
@@ -32,7 +32,7 @@ import { healthStoreOffered } from "@/health/offered";
 import { connectHealth, healthConnected } from "@/health/sync";
 import { formatNumber } from "@/i18n/format";
 import { useNow } from "@/lib/now";
-import { useDayStore, todayKey } from "@/store/day";
+import { todayKey, useDayStore } from "@/store/day";
 import { useMeStore } from "@/store/me";
 import type { ProfileDraft } from "@/store/me";
 import { useTheme } from "@/theme/use-theme";

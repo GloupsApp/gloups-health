@@ -24,7 +24,7 @@ import { formatDecimal } from "@/i18n/format";
 import { formatKcal } from "@/lib/format";
 import { announceLogged } from "@/lib/logged";
 import { productImage } from "@/lib/product";
-import { useProductStore, scaleToGrams } from "@/store/product";
+import { scaleToGrams, useProductStore } from "@/store/product";
 import { arrive, STAGGER_MS } from "@/theme/motion";
 import { useTheme } from "@/theme/use-theme";
 

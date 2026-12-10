@@ -1,17 +1,17 @@
 import {
   estimationItemSchema,
+  list,
   mealSchema,
   mealTipSchema,
   parse,
   safeParse,
-  list,
 } from "@gloups/contracts";
 import type {
   EstimationItem,
   FavoriteLine,
-  MealType,
   Meal,
   MealTip,
+  MealType,
   ScaleSize,
 } from "@gloups/contracts";
 import { create } from "zustand";
@@ -20,13 +20,13 @@ import type { StoreApi } from "zustand";
 import { apiFetch, authedStream, newRequestId } from "@/api/client";
 import {
   addMealItems,
-  removeMealItem,
-  resizeMealItem,
   confirmCooking,
+  confirmMealItem,
+  removeMealItem,
   rescaleMeal,
+  resizeMealItem,
   setMealMoment,
   setMealTime,
-  confirmMealItem,
   swapMealItem,
 } from "@/api/meals";
 import type { SseMessage } from "@/api/sse";

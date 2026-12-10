@@ -2,7 +2,7 @@ import { Effect, Redacted, Schema } from "effect";
 import { Command } from "effect/ui";
 
 import { authClient } from "../auth-client";
-import { ActionOutcome, CredentialsMode, callAuth } from "./shared";
+import { ActionOutcome, callAuth, CredentialsMode } from "./shared";
 
 /** Signs in with email/password or creates an account. Keeps the password Redacted in args. */
 export class SignInWithPassword extends Command.Service<SignInWithPassword>()(
