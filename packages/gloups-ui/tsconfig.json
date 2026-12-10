@@ -1,6 +1,14 @@
 {
-  "extends": "../gloups-shared/config/typescript/react-native-library.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "declaration": true,
+    "declarationMap": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "types": ["react"],
     "rootDir": "src",
     "outDir": "dist"
   },

@@ -1,11 +1,7 @@
 import type { MobileEvent } from '@gloups/contracts';
-import { Context, Data, Effect, Layer, Metric, Redacted } from 'effect';
-import { HttpClient, HttpClientRequest } from 'effect/http';
-import type { TelemetryConfig } from '../config';
-import { observeDependency } from './operations';
+import { Context, Data, Effect, Layer, Metric } from 'effect';
 
 const DURATION_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300];
-const INSERT = 'INSERT INTO telemetry.mobile_events FORMAT JSONEachRow';
 
 const events = Metric.counter('gloups_mobile_events_total', {
   description: 'Validated client-reported mobile events; delivery is best effort.',
@@ -28,51 +24,8 @@ export class MobileEventSink extends Context.Service<
   { write(rows: readonly MobileEvent[]): Effect.Effect<void, MobileEventsNotStored> }
 >()('gloups/observability/MobileEventSink') {}
 
-function row(event: MobileEvent) {
-  return JSON.stringify({
-    timestamp: event.timestamp.toISOString().slice(0, 19).replace('T', ' '),
-    name: event.name,
-    operation: event.operation,
-    outcome: event.outcome,
-    platform: event.platform,
-    release: event.release,
-    duration_ms: event.durationMs ?? null,
-    count: event.count ?? 1,
-  });
-}
-
-/** ClickHouse batches the inserts itself, so a phone's handful of events is cheap. */
-export function mobileEventSinkLayer({ clickhouse }: TelemetryConfig) {
-  if (clickhouse.url === '') return Layer.succeed(MobileEventSink)({ write: () => Effect.void });
-  const url = new URL(clickhouse.url);
-  url.searchParams.set('query', INSERT);
-  url.searchParams.set('async_insert', '1');
-  url.searchParams.set('wait_for_async_insert', '0');
-  const insert = HttpClientRequest.post(url, {
-    headers: {
-      'x-clickhouse-user': clickhouse.user,
-      'x-clickhouse-key': Redacted.value(clickhouse.password),
-    },
-  });
-  return Layer.effect(
-    MobileEventSink,
-    Effect.map(HttpClient.HttpClient, (http) => {
-      const client = HttpClient.filterStatusOk(http);
-      return MobileEventSink.of({
-        write: (rows) =>
-          client.execute(HttpClientRequest.bodyText(insert, rows.map(row).join('\n'))).pipe(
-            Effect.mapError(() => new MobileEventsNotStored()),
-            Effect.timeoutOrElse({
-              duration: '2 seconds',
-              orElse: () => Effect.fail(new MobileEventsNotStored()),
-            }),
-            Effect.asVoid,
-            observeDependency({ dependency: 'clickhouse', operation: 'insert', provider: 'self-hosted' }),
-          ),
-      });
-    }),
-  );
-}
+/** No-op sink for local development and tests that do not inspect stored rows. */
+export const noopMobileEventSinkLayer = Layer.succeed(MobileEventSink)({ write: () => Effect.void });
 
 function count({ name, operation, outcome, platform, durationMs, count: times = 1 }: MobileEvent) {
   return Effect.gen(function* () {

@@ -1,8 +1,0 @@
-{
-  "extends": "../gloups-shared/config/typescript/node.json",
-  "compilerOptions": {
-    "noEmit": true
-  },
-  "include": ["e2e.config.ts", "tests/**/*.ts"],
-  "exclude": ["node_modules"]
-}

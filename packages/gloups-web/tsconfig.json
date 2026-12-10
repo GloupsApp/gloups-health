@@ -1,17 +1,9 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "ES2023"],
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "strict": true,
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
-    "skipLibCheck": true,
-    "esModuleInterop": true,
-    "isolatedModules": true,
-    "resolveJsonModule": true,
-    "allowJs": false,
     "noEmit": true,
     "types": ["vite/client"],
     "paths": {

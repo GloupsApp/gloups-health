@@ -2,14 +2,13 @@
   "name": "gloups-health",
   "private": true,
   "workspaces": [
-    "packages/*",
-    "packages/gloups-shared/contracts"
+    "packages/*"
   ],
   "type": "module",
   "scripts": {
     "build": "bun run typecheck && nx run-many -t build",
     "check": "vp check --deny-warnings && nx run-many -t lint -p @gloups/server @gloups/contracts @gloups/web",
-    "typecheck": "nx run-many -t typecheck && tsc --project tsconfig.json && tsc --project tsconfig.vite.json && tsc --project tsconfig.alchemy.json && tsc --project scripts/tsconfig.json",
+    "typecheck": "nx run-many -t typecheck && tsc --project tsconfig.json && tsc --project tsconfig.alchemy.json && tsc --project scripts/tsconfig.json",
     "references": "bun scripts/references.ts",
     "fix": "vp check --fix --deny-warnings && nx run @gloups/server:lint --fix && nx run-many -t lint -p @gloups/contracts @gloups/web",
     "lint": "vp lint --deny-warnings && nx run-many -t lint -p @gloups/server @gloups/contracts @gloups/web",
@@ -17,7 +16,7 @@
     "format:check": "vp fmt --check .",
     "staged": "vp staged",
     "nx": "nx",
-    "prepare": "husky",
+    "prepare": "husky && effect-tsgo patch --typescript --no-oxlint",
     "commitlint": "commitlint",
     "contracts:build": "nx run @gloups/contracts:build",
     "contracts:check": "bun run contracts:build && bun run --filter @gloups/contracts test",
@@ -41,7 +40,6 @@
     "@effect/platform-bun": "4.2.1",
     "@effect/platform-node": "4.2.1",
     "@effect/tsgo": "0.68.1",
-    "@gloups/shared": "workspace:*",
     "@types/bun": "1.4.4",
     "@types/node": "26.6.6",
     "alchemy": "2.0.0-beta.88",
@@ -51,7 +49,7 @@
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2006",
     "pg": "8.23.1",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vite-plus": "1.10.0"
   },
   "overrides": {

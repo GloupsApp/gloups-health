@@ -1,10 +1,9 @@
-# Development infrastructure only. The API runs from source against it.
+# Local PostgreSQL for API development and e2e tests.
 #
 # Usage, from the repository root:
 #   make -C packages/gloups-docker dev-up
-#   make -C packages/gloups-docker dev-down     # stop
-#   make -C packages/gloups-docker dev-reset    # stop and wipe data
-#   make -C packages/gloups-docker telemetry-up # add Grafana LGTM and ClickHouse
+#   make -C packages/gloups-docker dev-down   # stop
+#   make -C packages/gloups-docker dev-reset  # stop and wipe data
 
 name: gloups-dev
 
@@ -26,114 +25,5 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Grafana, Loki, Tempo and Prometheus-compatible metrics in one container.
-  lgtm:
-    profiles: [telemetry]
-    image: grafana/otel-lgtm:0.39.0
-    ports:
-      - "127.0.0.1:3001:3000"
-    environment:
-      GF_PLUGINS_PREINSTALL: grafana-clickhouse-datasource
-    volumes:
-      - ./grafana/provisioning/datasources/clickhouse.yaml:/otel-lgtm/grafana/conf/provisioning/datasources/clickhouse.yaml:ro
-      - dev-lgtm-data:/data
-    restart: unless-stopped
-
-  clickhouse:
-    profiles: [telemetry]
-    image: clickhouse/clickhouse-server:26.8.36
-    ports:
-      - "127.0.0.1:8123:8123"
-    environment:
-      CLICKHOUSE_DB: telemetry
-      CLICKHOUSE_USER: gloups
-      CLICKHOUSE_PASSWORD: gloups
-    ulimits:
-      nofile: { soft: 262144, hard: 262144 }
-    volumes:
-      - dev-clickhouse-data:/var/lib/clickhouse
-      - ./clickhouse/mobile-events.sql:/docker-entrypoint-initdb.d/mobile-events.sql:ro
-    healthcheck:
-      test: clickhouse-client --user gloups --password gloups --query "select 1"
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-
-  otel-collector:
-    profiles: [telemetry]
-    image: otel/opentelemetry-collector-contrib:0.164.0
-    command: ["--config=/etc/otelcol/config.yaml"]
-    ports:
-      - "127.0.0.1:4318:4318"
-    volumes:
-      - ./otel-collector/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    depends_on:
-      clickhouse:
-        condition: service_healthy
-      lgtm:
-        condition: service_started
-    restart: unless-stopped
-
-  # Groups crash reports. The same version as the deployed one.
-  glitchtip-db:
-    profiles: [telemetry]
-    image: postgres:18.6-bookworm
-    environment:
-      POSTGRES_USER: glitchtip
-      POSTGRES_PASSWORD: glitchtip
-      POSTGRES_DB: glitchtip
-    volumes:
-      - dev-glitchtip-db-data:/var/lib/postgresql
-    healthcheck:
-      test: pg_isready -U glitchtip -d glitchtip
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-
-  glitchtip:
-    profiles: [telemetry]
-    image: glitchtip/glitchtip:6.2.6@sha256:a3d8eb1b36c1e1603d55ab32711ea3dd8115874742a781a57391a62a16e0dff6
-    ports:
-      - "127.0.0.1:8000:8000"
-    environment:
-      SERVER_ROLE: all_in_one
-      DATABASE_URL: postgresql://glitchtip:glitchtip@glitchtip-db:5432/glitchtip
-      SECRET_KEY: local-development-only
-      VALKEY_URL: ""
-      GLITCHTIP_DOMAIN: http://127.0.0.1:8000
-      DEFAULT_FROM_EMAIL: noreply@gloups.app
-      EMAIL_URL: ""
-      EMAIL_ENABLED: "False"
-      ENABLE_USER_REGISTRATION: "True"
-      GRANIAN_WORKERS: "1"
-    volumes:
-      - dev-glitchtip-uploads:/code/uploads
-    depends_on:
-      glitchtip-db:
-        condition: service_healthy
-    restart: unless-stopped
-
-  # Reads the containerised API's logs, as the deployed agent does.
-  alloy:
-    profiles: [telemetry]
-    image: grafana/alloy:v1.21.3
-    command:
-      ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
-    volumes:
-      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    depends_on:
-      lgtm:
-        condition: service_started
-    restart: unless-stopped
-
 volumes:
   dev-db-data:
-  dev-lgtm-data:
-  dev-clickhouse-data:
-  dev-glitchtip-db-data:
-  dev-glitchtip-uploads:

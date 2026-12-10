@@ -1,12 +1,9 @@
 {
-  "extends": "./packages/gloups-shared/config/typescript/node.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "exactOptionalPropertyTypes": false,
-    "noUncheckedIndexedAccess": false,
-    "noPropertyAccessFromIndexSignature": false,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
-    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2023", "DOM"],
     "types": ["node", "@cloudflare/workers-types"]
   },
   "include": ["alchemy.run.ts", "stacks/*.ts"]

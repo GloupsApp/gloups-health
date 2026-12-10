@@ -184,7 +184,7 @@ An agent finds its way in from the endpoint itself:
    valid an hour, and a refresh token, valid `SESSION_TTL_DAYS`.
 
 The scopes are in
-[`@gloups/contracts`](../gloups-shared/contracts/src/agent-access.ts):
+[`@gloups/contracts`](../gloups-contracts/src/agent-access.ts):
 `meals:read`, `meals:write`, `body:read`, `body:write`, `plan:read` and
 `plan:write`, plus `offline_access` for the refresh token. None opens the
 account, and there is no OpenID scope, so an agent never sees an email address.
@@ -238,12 +238,13 @@ one, run `bun run openapi`; a test fails until the file matches.
 
 ## Observe the API
 
-The API sends nothing unless `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set. With an
-endpoint, it exports traces over OTLP and writes operational JSON lines to
-stdout. `METRICS_PORT` serves Prometheus metrics on a separate listener, bound to
-`METRICS_HOST`, which defaults to loopback. `OTEL_TRACES_SAMPLER_ARG` is the share
-of requests to trace, from 0 to 1. `GET /healthz` reports whether the API can
-reach its database, and sits outside the public API.
+In production, [`src/worker.ts`](src/worker.ts) exports allowlisted traces,
+logs, and metrics to Axiom (`stage === 'prod'`) and writes anonymous mobile
+events to Cloudflare Workers Analytics Engine. When running locally from
+[`src/main.ts`](src/main.ts), nothing is exported unless
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set; `OTEL_TRACES_SAMPLER_ARG` sets the
+sampling ratio from 0 to 1. `GET /healthz` checks the database and stays
+untraced.
 
 Health data must never reach telemetry, so
 [`private-tracer.ts`](src/observability/private-tracer.ts) keeps a short list of
@@ -253,12 +254,13 @@ person's data. Failures leave as their kind, without a message. Metric labels an
 log fields take fixed names: the route template, never the path.
 
 `POST /api/telemetry/mobile` takes anonymous events from the app, in a contract of
-closed lists with no ids. They count in Prometheus and, with `CLICKHOUSE_URL` set,
-are stored in ClickHouse. A storage failure is counted and never reaches the app.
+closed lists with no ids. They are counted as metrics and written to Workers
+Analytics Engine in production. A storage failure is counted and never reaches
+the app.
 
 [`telemetry.e2e.test.ts`](test/telemetry.e2e.test.ts) sends marked data through
-the API and checks that none of it reaches a collector. To run the stack locally,
-see the [Docker guide](../gloups-docker/README.md).
+the API and checks that none of it reaches traces, logs, metrics, or Analytics
+Engine.
 
 ## Find Effect source and examples
 
@@ -317,7 +319,7 @@ declares its production resources:
 - **Database**: Neon PostgreSQL 18 in `aws-eu-central-1` (Frankfurt) fronted by
   Cloudflare Hyperdrive (`caching: { disabled: true }`), with committed SQL
   migrations in [`drizzle/`](drizzle/README.md) applied automatically on deploy.
-  Pull request stages fork a copy-on-write branch off `staging`.
+  Pull request stages provision an isolated Neon project that destroys on close.
 - **Storage**: EU-jurisdiction R2 buckets for meal photos (`GloupsPhotos`) and
   catalog assets (`GloupsCatalog`), plus Cloudflare Images for on-demand
   thumbnail resizing.

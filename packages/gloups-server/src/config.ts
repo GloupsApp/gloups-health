@@ -91,14 +91,7 @@ const telemetryConfig = Config.all({
     Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
     'OTEL_TRACES_SAMPLER_ARG',
   ).pipe(Config.withDefault(1)),
-  metricsHost: Config.String('METRICS_HOST').pipe(Config.withDefault('127.0.0.1')),
-  metricsPort: nonNegativeInt('METRICS_PORT', 0),
   release: Config.String('RELEASE_REVISION').pipe(Config.withDefault('development')),
-  clickhouse: Config.all({
-    url: Config.String('CLICKHOUSE_URL').pipe(Config.withDefault('')),
-    user: Config.String('CLICKHOUSE_USER').pipe(Config.withDefault('gloups_api')),
-    password: optionalSecret('CLICKHOUSE_PASSWORD'),
-  }),
   environment: Config.String('NODE_ENV').pipe(Config.withDefault('development')),
 });
 

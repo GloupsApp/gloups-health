@@ -1,10 +1,8 @@
 {
-  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "$schema": "../../node_modules/@effect/tsgo/schema.json",
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["bun", "node"],
     "noEmit": true,
     "rootDir": ".",
