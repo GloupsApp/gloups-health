@@ -97,8 +97,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/nx-cache
-          key: nx-${{ github.job }}-${{ github.sha }}
-          restore-keys: nx-${{ github.job }}-
+          key: nx-${{ github.job }}-${{ matrix.platform || 'all' }}-${{ github.sha }}
+          restore-keys: nx-${{ github.job }}-${{ matrix.platform || 'all' }}-
       # Each check runs even after another fails, so the job lists every failure.
       - if: steps.affected.outputs.run != 'false'
         run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run check
@@ -111,7 +111,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/nx-cache
-          key: nx-${{ github.job }}-${{ github.sha }}
+          key: nx-${{ github.job }}-${{ matrix.platform || 'all' }}-${{ github.sha }}
       - &budget
         run: |
           elapsed=$(( $(date +%s) - JOB_STARTED ))
@@ -266,21 +266,26 @@ jobs:
       - *node-cache
       - *node
       - *install
-      - if: steps.affected.outputs.run != 'false'
-        run: bun run contracts:build
+      - *nx-restore
       - if: steps.affected.outputs.run != 'false'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/metro-cache
           key: metro-${{ matrix.platform }}-${{ hashFiles('bun.lock') }}
           restore-keys: metro-${{ matrix.platform }}-
-      - if: steps.affected.outputs.run != 'false'
-        run: bun run --filter @gloups/mobile bundle --platform ${{ matrix.platform }}
+      # The bundle is an Nx task, so a pull request whose mobile inputs match
+      # main's reuses main's bundle, and Metro doesn't run.
+      - id: bundle
+        if: steps.affected.outputs.run != 'false'
+        run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run nx run @gloups/mobile:bundle --platform ${{ matrix.platform }} --output-style=static
         env:
           # Metro reads the restored cache and writes only the entries this
           # bundle used, so the saved cache never grows with old packages.
           EXPO_METRO_CACHE_RESTORE_DIR: ${{ runner.temp }}/metro-cache
           EXPO_METRO_CACHE_OUTPUT_DIR: ${{ runner.temp }}/metro-used
-      - if: steps.affected.outputs.run != 'false'
+      # Only when Nx ran a task: then Metro ran, and a missing metro-used means
+      # Expo renamed its cache variables.
+      - if: steps.affected.outputs.run != 'false' && steps.bundle.outputs.misses != '0'
         run: rm -rf "$RUNNER_TEMP/metro-cache" && mv "$RUNNER_TEMP/metro-used" "$RUNNER_TEMP/metro-cache"
+      - *nx-save
       - *budget
