@@ -54,7 +54,22 @@ const openDatabaseAsync = jest.fn<Promise<CatalogDatabase>, [string]>();
 const fetchManifestAt = jest.fn<Promise<OfflineManifest>, [string]>();
 const fetchDelta = jest.fn<Promise<Delta>, [string]>();
 
-const {
+const newCatalog = () =>
+  createOfflineCatalog({
+    authHeaders: () => Promise.resolve({}),
+    fetchDelta,
+    fetchManifest: fetchManifestAt,
+    files,
+    openDatabaseAsync,
+    // The test phone is set in France.
+    phoneRegion: () => "FR",
+    storage,
+    streamPath: (path) => `http://api${path}`,
+  });
+
+// Each test gets its own catalogue, so no file another test opened or
+// downloaded stays behind in it.
+let {
   applyDelta,
   downloadCatalog,
   fetchManifest,
@@ -63,17 +78,7 @@ const {
   removeCatalog,
   searchOffline,
   suggestedCountry,
-} = createOfflineCatalog({
-  authHeaders: () => Promise.resolve({}),
-  fetchDelta,
-  fetchManifest: fetchManifestAt,
-  files,
-  openDatabaseAsync,
-  // The test phone is set in France.
-  phoneRegion: () => "FR",
-  storage,
-  streamPath: (path) => `http://api${path}`,
-});
+} = newCatalog();
 
 /** The verdict columns of the additives table. */
 interface VerdictRow {
@@ -102,7 +107,21 @@ const holdingFrenchFromBefore = () => {
   stored.set("gloups.catalog.products", "869803");
 };
 
-beforeEach(() => holdingFrenchFromBefore());
+beforeEach(() => {
+  // Only the calls: the fakes keep the answers they were made with.
+  jest.clearAllMocks();
+  holdingFrenchFromBefore();
+  ({
+    applyDelta,
+    downloadCatalog,
+    fetchManifest,
+    lookupOffline,
+    offlineState,
+    removeCatalog,
+    searchOffline,
+    suggestedCountry,
+  } = newCatalog());
+});
 
 const american = {
   bytes: 40 * 1024 * 1024,

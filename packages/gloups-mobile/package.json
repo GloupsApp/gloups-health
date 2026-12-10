@@ -12,7 +12,7 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit && tsc --noEmit --project scripts",
     "bundle": "expo export --output-dir dist",
-    "test": "jest --watchman=false",
+    "test": "jest --watchman=false --randomize",
     "start:dev-client": "expo start --dev-client",
     "start:tunnel": "expo start --tunnel",
     "start:mcp": "EXPO_UNSTABLE_MCP_SERVER=1 expo start",
