@@ -118,7 +118,4 @@ export default defineConfig({
       "import/no-unassigned-import": "off",
     },
   },
-  staged: {
-    "*": "vp check --fix --deny-warnings",
-  },
 });

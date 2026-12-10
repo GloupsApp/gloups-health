@@ -1,0 +1,40 @@
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+
+// The Effect packages have their own Oxlint config with type-aware rules, so
+// they lint as a whole package whenever one of their files is staged.
+local function effectLint(pkg: String, project: String): Step = new {
+  glob = "packages/\(pkg)/**"
+  check = "bun run --filter \(project) lint"
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      // Formats and lints the staged files with the config CI uses.
+      ["vp"] {
+        check = "bun x vp check --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+        fix = "bun x vp check --fix --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+      }
+      ["server"] = effectLint("gloups-server", "@gloups/server")
+      ["contracts"] = effectLint("gloups-contracts", "@gloups/contracts")
+      ["web"] = effectLint("gloups-web", "@gloups/web")
+    }
+  }
+  ["commit-msg"] {
+    steps {
+      ["commitlint"] {
+        check = "bun run --bun commitlint --edit {{commit_msg_file}}"
+      }
+    }
+  }
+  // The same commands as the `checks` job in .github/workflows/ci.yml.
+  ["pre-push"] {
+    steps {
+      ["check"] { check = "bun run check" }
+      ["typecheck"] { check = "bun run typecheck" }
+      ["contracts"] { check = "bun run contracts:check" }
+    }
+  }
+}

@@ -14,7 +14,6 @@
     "lint": "vp lint --deny-warnings && nx run-many -t lint -p @gloups/server @gloups/contracts @gloups/web",
     "format": "vp fmt --write .",
     "format:check": "vp fmt --check .",
-    "staged": "vp staged",
     "nx": "nx",
     "prepare": "husky && effect-tsgo patch --typescript --no-oxlint",
     "commitlint": "commitlint",
