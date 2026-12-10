@@ -72,6 +72,10 @@ export default Alchemy.Stack(
         VITE_GLOUPS_API_URL: api.url.as<string>(),
         VITE_GLOUPS_SOCIAL: socialProviders,
       },
+      placement: {
+        mode: "targeted" as const,
+        region: "aws:eu-central-1",
+      },
       rootDir: path.resolve(import.meta.dirname, "packages/gloups-web"),
     };
 
@@ -103,6 +107,10 @@ export default Alchemy.Stack(
         notFoundHandling: "404-page" as const,
       },
       astro: astroConfig,
+      placement: {
+        mode: "targeted" as const,
+        region: "aws:eu-central-1",
+      },
       rootDir: path.resolve(import.meta.dirname, "packages/gloups-front"),
     };
 

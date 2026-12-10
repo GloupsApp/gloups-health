@@ -66,6 +66,10 @@ export default class Api extends Cloudflare.Worker<Api>()(
       flags: ['nodejs_compat'],
       date: '2026-08-31',
     },
+    placement: {
+      mode: 'targeted' as const,
+      region: 'aws:eu-central-1',
+    },
     ...(stage === 'prod'
       ? {
           domain: 'api.gloups.app',
@@ -174,13 +178,23 @@ export default class Api extends Cloudflare.Worker<Api>()(
       Cloudflare.R2.ReadWriteBucketBinding,
       Cloudflare.Images.ImagesBinding,
       Cloudflare.AnalyticsEngine.WriteDatasetBinding,
-      Axiom.Telemetry({
-        token: AxiomIngest,
-        traces: AxiomTraces,
-        logs: AxiomLogs,
-        metrics: AxiomMetrics,
-        serviceName: 'gloups-api',
-      }),
+      globalThis.__ALCHEMY_RUNTIME__
+        ? Layer.empty
+        : Layer.unwrap(
+            Effect.serviceOption(Alchemy.Stack).pipe(
+              Effect.map((stack) =>
+                Option.isSome(stack) && stack.value.stage === 'prod'
+                  ? Axiom.Telemetry({
+                      token: AxiomIngest,
+                      traces: AxiomTraces,
+                      logs: AxiomLogs,
+                      metrics: AxiomMetrics,
+                      serviceName: 'gloups-api',
+                    })
+                  : Layer.empty,
+              ),
+            ),
+          ),
     ]),
   ),
 ) {}

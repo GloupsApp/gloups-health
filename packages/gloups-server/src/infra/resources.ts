@@ -85,7 +85,7 @@ export const AxiomTraces = Axiom.Dataset(
     retentionDays: 7,
     useRetentionPeriod: true,
   })),
-);
+).pipe(adopt(true));
 
 /** Axiom dataset for Gloups API operational logs (7-day retention). */
 export const AxiomLogs = Axiom.Dataset(
@@ -97,7 +97,7 @@ export const AxiomLogs = Axiom.Dataset(
     retentionDays: 7,
     useRetentionPeriod: true,
   })),
-);
+).pipe(adopt(true));
 
 /** Axiom dataset for Gloups API metrics (7-day retention). */
 export const AxiomMetrics = Axiom.Dataset(
@@ -109,7 +109,7 @@ export const AxiomMetrics = Axiom.Dataset(
     retentionDays: 7,
     useRetentionPeriod: true,
   })),
-);
+).pipe(adopt(true));
 
 /** Least-privilege Axiom ingest token scoped solely to this stage's three OTel datasets. */
 export const AxiomIngest = Effect.gen(function* () {
