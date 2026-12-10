@@ -1,0 +1,25 @@
+# Test failure log
+
+From 2026-12-10 to 2026-12-24, every test failure that someone fixes gets one
+row here. The log decides which tests earn their CI time.
+
+When a test fails, it either caught something or it didn't:
+
+- **Caught regression**: the code was wrong, and the test stopped it reaching
+  main. The fix is in the code.
+- **Change detector**: the code was right, and the test failed only because it
+  restates the implementation: a snapshot, a mock call order, a copy string, or
+  a private shape. The fix is in the test.
+
+## After 2026-12-24
+
+1. Delete each test file whose rows are all change detectors.
+2. Add the pattern those files share to [`AGENTS.md`](../AGENTS.md) as banned,
+   so new tests don't repeat it.
+3. Keep every test for authorization, privacy, migrations or concurrency, even
+   if its rows are all change detectors.
+
+## Log
+
+| Date | Test file | Test | Kind | Why |
+| ---- | --------- | ---- | ---- | --- |
