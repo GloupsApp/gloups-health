@@ -112,9 +112,12 @@ export class RateLimiter {
       if (bucket === undefined) {
         bucket = { expiresAt: 0, blockedUntil: 0, hits: [] };
         this.buckets.set(key, bucket);
-        // A flood of new addresses cannot grow memory without end: the oldest key goes.
+        // A flood of new addresses cannot grow memory without end: the least recently seen key goes.
         const oldest = this.buckets.keys().next();
         if (this.buckets.size > MAX_BUCKETS && !oldest.done) this.buckets.delete(oldest.value);
+      } else {
+        this.buckets.delete(key);
+        this.buckets.set(key, bucket);
       }
       if (bucket.expiresAt <= now) bucket.expiresAt = now + limit.ttl;
       if (bucket.blockedUntil !== 0 && bucket.blockedUntil <= now) {
