@@ -1,7 +1,7 @@
 import {
+  parse,
   shoppingItemSchema,
   shoppingListSchema,
-  parse,
 } from "@gloups/contracts";
 import type { ShoppingItem } from "@gloups/contracts";
 import { create } from "zustand";

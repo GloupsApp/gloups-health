@@ -20,8 +20,8 @@ import { SignInError, signInWithEmail, signUpWithEmail } from "@/api/auth";
 import type { SignInTrouble } from "@/api/auth";
 import { resetStores } from "@/api/forget";
 import {
-  SignInCancelledError,
   appleSignInAvailable,
+  SignInCancelledError,
   signInWithApple,
   signInWithGoogle,
 } from "@/api/native-sign-in";

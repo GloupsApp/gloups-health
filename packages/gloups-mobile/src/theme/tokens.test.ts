@@ -1,6 +1,6 @@
 import { sorted } from "@/lib/sorted";
 
-import { lightTheme, darkTheme } from "./tokens";
+import { darkTheme, lightTheme } from "./tokens";
 
 const luminance = (hex: string): number => {
   const [r, g, b] = [1, 3, 5].map((at) => {

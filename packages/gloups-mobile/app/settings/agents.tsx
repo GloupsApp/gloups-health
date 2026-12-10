@@ -12,10 +12,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
-  MCP_URL,
   connectedAgents,
   disconnectAgent,
   hostOf,
+  MCP_URL,
   scopeLabel,
 } from "@/api/agents";
 import type { ConnectedAgent } from "@/api/agents";

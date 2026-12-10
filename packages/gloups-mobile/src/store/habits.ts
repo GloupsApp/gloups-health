@@ -1,8 +1,8 @@
 import {
   favoriteSchema,
   formatPortion,
-  mealTypeForHour,
   list,
+  mealTypeForHour,
   parse,
 } from "@gloups/contracts";
 import type { Favorite } from "@gloups/contracts";

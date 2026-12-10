@@ -1,4 +1,4 @@
-import { PICKABLE_UNITS, formatPortion, unitName } from "@gloups/contracts";
+import { formatPortion, PICKABLE_UNITS, unitName } from "@gloups/contracts";
 import type { FavoriteLine, FoodSuggestion } from "@gloups/contracts";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";

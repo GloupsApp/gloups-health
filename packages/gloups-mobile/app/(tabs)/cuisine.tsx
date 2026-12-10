@@ -28,7 +28,7 @@ import { DAY_MOMENTS, plannedLabel, weekDays } from "@/lib/planned";
 import { formatDay } from "@/lib/progress-format";
 import { sorted } from "@/lib/sorted";
 import { useBatchStore } from "@/store/batch";
-import { useDayStore, todayKey } from "@/store/day";
+import { todayKey, useDayStore } from "@/store/day";
 import { usePlannedStore } from "@/store/planned";
 import { useShoppingStore } from "@/store/shopping";
 import { useTheme } from "@/theme/use-theme";

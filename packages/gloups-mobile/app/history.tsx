@@ -26,7 +26,7 @@ import { formatKcal } from "@/lib/format";
 import { useNow } from "@/lib/now";
 import { bandColor, productImage } from "@/lib/product";
 import { todayKey } from "@/store/day";
-import { useMealSearchStore, groupByDay } from "@/store/history";
+import { groupByDay, useMealSearchStore } from "@/store/history";
 import type { DayGroup } from "@/store/history";
 import { useProductSearchStore } from "@/store/product-search";
 import { useTheme } from "@/theme/use-theme";

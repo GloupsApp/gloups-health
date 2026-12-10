@@ -1,9 +1,9 @@
 // First, so every screen and store below starts in the right language.
 import "@/i18n";
 import {
-  useFonts,
   Baloo2_700Bold,
   Baloo2_800ExtraBold,
+  useFonts,
 } from "@expo-google-fonts/baloo-2";
 import * as Notifications from "expo-notifications";
 import { router, Stack } from "expo-router";

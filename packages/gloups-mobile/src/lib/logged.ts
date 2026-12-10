@@ -6,7 +6,7 @@ import { showToast } from "@/components/toast";
 import { t } from "@/i18n";
 import { formatCalories } from "@/lib/format";
 import type { LogResult } from "@/store/analysis";
-import { useDayStore, todayKey } from "@/store/day";
+import { todayKey, useDayStore } from "@/store/day";
 import { useMealStore } from "@/store/meal";
 
 /** Set once the person has been told a meal's moment is read from its content. */

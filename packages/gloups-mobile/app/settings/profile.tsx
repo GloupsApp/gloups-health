@@ -1,11 +1,11 @@
 import {
-  MAX_SAFE_DEFICIT_RATIO,
+  ADULT_AGE,
   ageFromBirthYear,
   computeDailyBudget,
   dailyDeltaKcal,
-  safeRateKgPerWeek,
-  ADULT_AGE,
   lowestHealthyKg,
+  MAX_SAFE_DEFICIT_RATIO,
+  safeRateKgPerWeek,
 } from "@gloups/contracts";
 import { router, usePreventRemove } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -23,15 +23,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import {
+  appear,
   Budget,
+  footerStyle,
   GoalCard,
   PaceSection,
   ProfileDetails,
+  rateOptions,
   SaveButton,
   Section,
-  appear,
-  footerStyle,
-  rateOptions,
   settle,
   vanish,
   warningStyle,
@@ -42,7 +42,7 @@ import { Tap } from "@/components/tap";
 import { useNow } from "@/lib/now";
 import { formatArrival } from "@/lib/progress-format";
 import { useSheetTop } from "@/lib/sheet";
-import { useDayStore, todayKey } from "@/store/day";
+import { todayKey, useDayStore } from "@/store/day";
 import { toProfileDraft, useMeStore } from "@/store/me";
 import type { Profile, ProfileDraft } from "@/store/me";
 import { useProgressStore } from "@/store/progress";

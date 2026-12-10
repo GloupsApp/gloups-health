@@ -1,8 +1,8 @@
 import {
   favoriteSchema,
   foodSuggestionSchema,
-  parse,
   list,
+  parse,
 } from "@gloups/contracts";
 import type { Favorite, FavoriteLine, FoodSuggestion } from "@gloups/contracts";
 import { create } from "zustand";

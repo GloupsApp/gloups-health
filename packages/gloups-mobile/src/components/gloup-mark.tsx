@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import { View } from "react-native";
 import Animated, {
   Easing,
-  ReduceMotion,
   interpolate,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withDelay,

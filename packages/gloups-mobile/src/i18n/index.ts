@@ -7,9 +7,9 @@ import { shareLanguage } from "@/lib/widget";
 
 import {
   DEFAULT_LANGUAGE,
-  LANGUAGES,
   formattingLocale,
   isLanguageChoice,
+  LANGUAGES,
   resolveLanguage,
 } from "./language";
 import type { Language, LanguageChoice } from "./language";

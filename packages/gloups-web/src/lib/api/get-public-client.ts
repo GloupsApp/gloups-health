@@ -2,9 +2,9 @@ import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 
 import { authClient } from "../auth-client";
-import { AuthRefusedSchema, authRefused } from "../messages";
+import { authRefused, AuthRefusedSchema } from "../messages";
 import type { PublicClient } from "./shared";
-import { PublicClientSchema, callAuth } from "./shared";
+import { callAuth, PublicClientSchema } from "./shared";
 
 /** What an agent says about itself, shown before anyone lets it in. */
 export class GetPublicClient extends Query.Service<GetPublicClient>()(
