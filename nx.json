@@ -30,6 +30,9 @@
       ],
       "outputs": ["{projectRoot}/dist"]
     },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
     "typecheck": {
       "dependsOn": ["^build"]
     }
