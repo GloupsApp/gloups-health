@@ -81,7 +81,7 @@ const moduleFolders = [
   ...workspaces.map((workspace) =>
     path.join("packages", workspace, "node_modules")
   ),
-  path.join("packages", "gloups-shared", "contracts", "node_modules"),
+  path.join("packages", "gloups-contracts", "node_modules"),
 ];
 
 const installedVersion = async (

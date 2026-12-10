@@ -2,17 +2,15 @@
 
 Gloups is a wellness companion for iOS and Android.
 
-| Package         | Contents                                                       |
-| --------------- | -------------------------------------------------------------- |
-| `gloups-server` | Effect HTTP API, Cloudflare Worker, and PostgreSQL persistence |
-| `gloups-web`    | Native Effect UI web app at `my.gloups.app`                    |
-| `gloups-mobile` | Expo mobile app                                                |
-| `gloups-e2e`    | Acceptance test placeholder                                    |
-| `gloups-docker` | Local development Docker services                              |
-| `gloups-front`  | Astro landing page at `gloups.app`                             |
-| `gloups-cli`    | CLI placeholder                                                |
-| `gloups-shared` | Imported HTTP contracts and shared configuration               |
-| `gloups-ui`     | Shared Expo UI components and theme                            |
+| Package            | Workspace           | Contents                                                       |
+| ------------------ | ------------------- | -------------------------------------------------------------- |
+| `gloups-server`    | `@gloups/server`    | Effect HTTP API, Cloudflare Worker, and PostgreSQL persistence |
+| `gloups-web`       | `@gloups/web`       | Native Effect UI web app at `my.gloups.app`                    |
+| `gloups-mobile`    | `@gloups/mobile`    | Expo mobile app                                                |
+| `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                             |
+| `gloups-contracts` | `@gloups/contracts` | Shared Effect Schema domain and HTTP contracts                 |
+| `gloups-ui`        | `@gloups/ui`        | Shared Expo UI components and theme tokens                     |
+| `gloups-docker`    | —                   | Local PostgreSQL container for development and e2e tests       |
 
 Nx projects live under `packages/`. Run `bun run nx show projects` to list
 them or `bun run nx graph` to see their dependencies. See [AGENTS.md](AGENTS.md)

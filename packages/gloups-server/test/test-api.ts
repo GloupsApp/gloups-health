@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent } from '../src/ai/agent';
 import { startApi } from '../src/app';
-import { ConfigProvider } from 'effect';
+import type { MobileEventSink } from '../src/observability/mobile-events';
+import { ConfigProvider, type Layer } from 'effect';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error('Set TEST_DATABASE_URL to a disposable, migrated PostgreSQL database.');
@@ -14,6 +15,7 @@ export async function startTestApi(
   agent?: Agent['Service'],
   overrides: NodeJS.ProcessEnv = {},
   fetch?: typeof globalThis.fetch,
+  mobileEventSink?: Layer.Layer<MobileEventSink>,
 ) {
   const dir = await mkdtemp(join(tmpdir(), 'gloups-e2e-'));
   const env = {
@@ -28,7 +30,7 @@ export async function startTestApi(
     GLOUPS_CATALOG_DIR: join(dir, 'catalog'),
   };
   try {
-    const api = await startApi(ConfigProvider.fromEnvRecord(env), { port: 0, agent, fetch });
+    const api = await startApi(ConfigProvider.fromEnvRecord(env), { port: 0, agent, fetch, mobileEventSink });
     return {
       ...api,
       env,

@@ -32,7 +32,6 @@ packages/gloups-mobile/observability-artifacts/
 .blume/
 .astro/
 .expo/
-.e2e/
 .superpowers/
 .worktrees/
 .idea/

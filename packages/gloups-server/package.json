@@ -22,7 +22,6 @@
     "portions": "bun scripts/portions.ts",
     "build:ciqual": "bun scripts/build-ciqual.ts",
     "purge:photos": "bun scripts/purge-photos.ts",
-    "prepare": "effect-tsgo patch --typescript --no-oxlint",
     "openapi": "bun run scripts/openapi.ts"
   },
   "dependencies": {
@@ -38,15 +37,13 @@
     "alchemy": "2.0.0-beta.88",
     "better-auth": "1.7.18",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.2.1",
-    "sharp": "0.35.5"
+    "effect": "4.2.1"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261208.1",
     "@types/bun": "1.4.4",
     "@types/node": "26.6.6",
     "drizzle-kit": "1.0.0-rc.5",
-    "typescript": "7.0.2"
+    "sharp": "0.35.5"
   },
   "type": "module"
 }

@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import type * as Cloudflare from '@alchemy.run/cloudflare';
+import { Effect } from 'effect';
 import { SecureRandom } from 'effect/crypto';
+import { PrometheusMetrics } from 'effect/observability';
+import { analyticsEngineMobileEventSinkLayer } from '../src/observability/analytics-engine-mobile-events';
+import { MobileEventsNotStored } from '../src/observability/mobile-events';
 import { AgentStub } from './agent-stub';
 import { request } from './http';
-import { startTestApi, type TestApi } from './test-api';
 import { SYNTHETIC_PASSWORD, emailFor, signInAs } from './sign-in';
+import { startTestApi, type TestApi } from './test-api';
 
 const KEPT_ATTRIBUTES = new Set([
   'db.operation.name',
@@ -24,7 +29,6 @@ const KEPT_ATTRIBUTES = new Set([
   'http.route',
 ]);
 const SECRET = /SYNTHETICSECRET|64\.25|71\.37|eyJ/;
-const METRICS_PORT = 39_464;
 
 interface OtlpEvent {
   name: string;
@@ -44,6 +48,8 @@ interface OtlpBatch {
     }[];
   }[];
 }
+
+const readMetrics = () => Effect.runPromise(PrometheusMetrics.format());
 
 describe('telemetry', () => {
   const bodies: string[] = [];
@@ -74,7 +80,6 @@ describe('telemetry', () => {
     agent.reply = 'SYNTHETICSECRET reply';
     api = await startTestApi(agent, {
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${collector.port}/v1/traces`,
-      METRICS_PORT: String(METRICS_PORT),
       RELEASE_REVISION: 'synthetic-release',
     });
   });
@@ -172,41 +177,15 @@ describe('telemetry', () => {
     expect(lines.join('\n')).not.toMatch(SECRET);
   });
 
-  it('serves metrics on their own port, labelled by route', async () => {
+  it('records HTTP metrics labelled by route without leaking secrets', async () => {
     await exercise();
 
-    const metrics = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
+    const metrics = await readMetrics();
     expect(metrics).toContain('gloups_api_http_requests_total{');
     expect(metrics).toMatch(/route="\/api\/auth\/sign-(up|in)\/email"/);
     expect(metrics).toContain('gloups_api_http_request_duration_seconds_bucket{');
     expect(metrics).not.toMatch(SECRET);
     await request(api.url).get('/metrics').expect(404);
-  });
-
-  it('leaves no span behind for a scrape', async () => {
-    await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`);
-    await api.close();
-
-    const requests = spans().filter((span) => span.attributes.some(({ key }) => key === 'http.request.method'));
-    expect(requests).toEqual([]);
-  });
-
-  it('answers with nothing but metrics on their port, whatever is asked', async () => {
-    const response = await fetch(`http://127.0.0.1:${METRICS_PORT}/healthz`);
-
-    expect(response.headers.get('content-type')).toBe('text/plain; version=0.0.4; charset=utf-8');
-    expect(await response.text()).toContain('gloups_api_');
-  });
-
-  it('reports the running release and what only the process can see', async () => {
-    const metrics = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
-    const value = (line: RegExp) => Number(metrics.match(line)?.[1]);
-
-    expect(metrics).toContain('gloups_api_build_info{revision="synthetic-release"} 1');
-    expect(value(/^gloups_api_process_resident_memory_bytes (\S+)$/m)).toBeGreaterThan(0);
-    expect(value(/^gloups_api_nodejs_eventloop_lag_p99_seconds (\S+)$/m)).toBeGreaterThanOrEqual(0);
-    expect(value(/^gloups_api_database_pool_connections\{state="max"\} (\S+)$/m)).toBeGreaterThan(0);
-    expect(metrics).toContain('gloups_api_database_pool_connections{state="used"}');
   });
 
   describe('around the real model adapter', () => {
@@ -264,7 +243,6 @@ describe('telemetry', () => {
       await api.close();
       api = await startTestApi(undefined, {
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${collector.port}/v1/traces`,
-        METRICS_PORT: String(METRICS_PORT),
         ANTHROPIC_API_KEY: 'synthetic-key',
         ANTHROPIC_API_URL: `http://127.0.0.1:${provider.port}`,
       });
@@ -281,13 +259,14 @@ describe('telemetry', () => {
         .post('/analysis/text')
         .set({ authorization: `Bearer ${session.body.accessToken}` })
         .send({ text: 'SYNTHETICSECRET meal' });
-      const metrics = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
+      const metrics = await readMetrics();
       await api.close();
       expect(seen.length).toBeGreaterThan(0);
       return metrics;
     }
 
-    const rounds = (metrics: string) => metrics.split('\n').filter((line) => line.startsWith('gloups_api_model_rounds_total{'));
+    const rounds = (metrics: string) =>
+      metrics.split('\n').filter((line) => line.startsWith('gloups_api_model_rounds_total{'));
 
     it('tells the provider nothing about our traces', async () => {
       await askTheModel();
@@ -332,7 +311,7 @@ describe('telemetry', () => {
         .reduce((total, line) => total + Number(line.split(' ').at(-1)), 0);
 
     it('tells a round that reported its usage from one that did not', async () => {
-      const before = await (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
+      const before = await readMetrics();
       // The provider gives the usage at the close of an answer: cut short, there is none.
       ended = false;
       const without = await askTheModel();
@@ -340,7 +319,6 @@ describe('telemetry', () => {
       expect(counted(without, 'reported')).toBe(counted(before, 'reported'));
 
       api = await startTestApi(undefined, {
-        METRICS_PORT: String(METRICS_PORT),
         ANTHROPIC_API_KEY: 'synthetic-key',
         ANTHROPIC_API_URL: `http://127.0.0.1:${provider.port}`,
       });
@@ -379,65 +357,47 @@ describe('telemetry', () => {
       timestamp: '2026-11-06T10:00:00.000Z',
       durationMs: 1250,
     };
-    const rows: { search: string; user: string | null; key: string | null; body: string }[] = [];
-    let answer = 200;
-    let clickhouse: ReturnType<typeof Bun.serve>;
+    const written: Cloudflare.AnalyticsEngine.DataPoint[] = [];
+    let failWrite = false;
 
     beforeEach(async () => {
-      rows.length = 0;
-      answer = 200;
-      clickhouse = Bun.serve({
-        port: 0,
-        hostname: '127.0.0.1',
-        async fetch(incoming) {
-          rows.push({
-            search: new URL(incoming.url).search,
-            user: incoming.headers.get('x-clickhouse-user'),
-            key: incoming.headers.get('x-clickhouse-key'),
-            body: await incoming.text(),
-          });
-          return new Response('', { status: answer });
-        },
-      });
+      written.length = 0;
+      failWrite = false;
+      const dataset = {
+        writeDataPoint: (point: Cloudflare.AnalyticsEngine.DataPoint) =>
+          failWrite
+            ? Effect.fail(new MobileEventsNotStored())
+            : Effect.sync(() => {
+                written.push(point);
+              }),
+      } as unknown as Cloudflare.AnalyticsEngine.DatasetClient;
       await api.close();
-      api = await startTestApi(new AgentStub(), {
-        METRICS_PORT: String(METRICS_PORT),
-        CLICKHOUSE_URL: `http://127.0.0.1:${clickhouse.port}`,
-        CLICKHOUSE_PASSWORD: 'synthetic-password',
-      });
+      api = await startTestApi(new AgentStub(), {}, undefined, analyticsEngineMobileEventSinkLayer(dataset));
     });
 
     afterEach(async () => {
       await api.close();
-      await clickhouse.stop(true);
     });
 
     const report = (events: unknown[]) => request(api.url).post('/api/telemetry/mobile').send({ events });
-    const metrics = async () => (await fetch(`http://127.0.0.1:${METRICS_PORT}/metrics`)).text();
 
-    it('stores an event as a row, under its own user', async () => {
+    it('writes a validated event to Analytics Engine', async () => {
       const { body } = await report([event]).expect(202);
 
       expect(body).toEqual({ accepted: 1 });
-      expect(rows).toHaveLength(1);
-      expect(new URLSearchParams(rows[0]?.search).get('query')).toContain('INSERT INTO telemetry.mobile_events');
-      expect(rows[0]).toMatchObject({ user: 'gloups_api', key: 'synthetic-password' });
-      expect(JSON.parse(rows[0]?.body ?? '{}')).toEqual({
-        timestamp: '2026-11-06 10:00:00',
-        name: 'screen',
-        operation: 'meal',
-        outcome: 'success',
-        platform: 'ios',
-        release: 'synthetic-release',
-        duration_ms: 1250,
-        count: 1,
-      });
+      expect(written).toEqual([
+        {
+          indexes: ['ios'],
+          blobs: ['screen', 'meal', 'success', 'ios', 'synthetic-release'],
+          doubles: [1, 1250],
+        },
+      ]);
     });
 
     it('counts events by what the dashboards group on', async () => {
       await report([event]).expect(202);
 
-      const text = await metrics();
+      const text = await readMetrics();
       expect(text).toContain('gloups_mobile_events_total{');
       expect(text).toContain('operation="meal"');
       expect(text).toContain('gloups_mobile_duration_seconds_bucket{');
@@ -446,8 +406,8 @@ describe('telemetry', () => {
     it('stores nothing beyond the listed fields', async () => {
       await report([{ ...event, weightKg: 71.37, note: 'SYNTHETICSECRET', userId: 'SYNTHETICSECRET' }]).expect(202);
 
-      expect(rows[0]?.body).not.toMatch(SECRET);
-      expect(rows[0]?.body).not.toContain('weightKg');
+      expect(JSON.stringify(written)).not.toMatch(SECRET);
+      expect(JSON.stringify(written)).not.toContain('weightKg');
     });
 
     it('refuses what is not on a list', async () => {
@@ -456,15 +416,15 @@ describe('telemetry', () => {
       await report([{ ...event, durationMs: 400_000 }]).expect(400);
       await report(Array.from({ length: 21 }, () => event)).expect(400);
 
-      expect(rows).toEqual([]);
-      expect(await metrics()).not.toMatch(SECRET);
+      expect(written).toEqual([]);
+      expect(await readMetrics()).not.toMatch(SECRET);
     });
 
     it('keeps a storage failure from the app, and counts the loss', async () => {
-      answer = 500;
+      failWrite = true;
       await report([event]).expect(202);
 
-      expect(await metrics()).toContain('gloups_mobile_telemetry_dropped_total{platform="ios"}');
+      expect(await readMetrics()).toContain('gloups_mobile_telemetry_dropped_total{platform="ios"}');
     });
   });
 

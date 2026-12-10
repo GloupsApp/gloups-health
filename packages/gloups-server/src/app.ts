@@ -8,8 +8,7 @@ import { appConfig } from './config';
 import { Database, databaseLayer } from './db/database';
 import { apiRoutes } from './http/routes';
 import { photoStorageLayer } from './logging/infrastructure/analysis/disk-photo-storage';
-import { mobileEventSinkLayer } from './observability/mobile-events';
-import { runtimeMetricsLayer } from './observability/runtime-metrics';
+import { type MobileEventSink, noopMobileEventSinkLayer } from './observability/mobile-events';
 import { telemetryLayer } from './observability/telemetry';
 import { outboundLayer, servicesLayer } from './services';
 
@@ -19,6 +18,7 @@ interface ServerOptions {
   readonly agent?: Agent['Service'];
   /** Answers in place of the outside services. */
   readonly fetch?: typeof globalThis.fetch;
+  readonly mobileEventSink?: Layer.Layer<MobileEventSink>;
 }
 
 export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.fromEnv()) {
@@ -37,18 +37,18 @@ export function apiLayer(options: ServerOptions = {}, provider = ConfigProvider.
         Option.getOrUndefined(config.auth.webUrl)?.origin,
       ).pipe(
         Layer.provide(
-          Layer.merge(servicesLayer(config, storage, options.agent), mobileEventSinkLayer(config.telemetry)),
+          Layer.merge(
+            servicesLayer(config, storage, options.agent),
+            options.mobileEventSink ?? noopMobileEventSinkLayer,
+          ),
         ),
         Layer.provide(outboundLayer(options.fetch)),
       );
 
-      return Layer.merge(
-        HttpRouter.serve(routes, {
-          disableLogger: true,
-          disableListenLog: testing,
-        }),
-        runtimeMetricsLayer(config.telemetry),
-      ).pipe(
+      return HttpRouter.serve(routes, {
+        disableLogger: true,
+        disableListenLog: testing,
+      }).pipe(
         Layer.provideMerge(BunHttpServer.layer({ port: options.port ?? config.port, hostname: options.hostname })),
         Layer.provideMerge(databaseLayer(config.databaseUrl)),
         Layer.provide(telemetryLayer(config.telemetry)),

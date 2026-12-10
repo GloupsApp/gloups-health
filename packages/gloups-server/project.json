@@ -3,9 +3,6 @@
   "name": "@gloups/server",
   "projectType": "application",
   "targets": {
-    "lint": {
-      "dependsOn": ["^build"]
-    },
     "test": {
       "dependsOn": ["^build"],
       "cache": false

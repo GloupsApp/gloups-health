@@ -3,7 +3,7 @@ import { defineConfig } from "vite-plus";
 // Effect-native packages are checked by `@effect/tsgo` (`effect-tsgo oxlint`).
 const effectServerPackages = [
   "packages/gloups-server/**",
-  "packages/gloups-shared/contracts/**",
+  "packages/gloups-contracts/**",
 ];
 
 const generatedIgnorePatterns = [
