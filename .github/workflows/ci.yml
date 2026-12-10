@@ -124,13 +124,10 @@ jobs:
       - *node
       - *install
       - *nx-restore
-      # Nx typechecks only the packages the diff reaches.
+      # Nx typechecks the packages the diff reaches, and always the root
+      # project (project.json), whose alchemy.run.ts imports the server.
       - if: steps.affected.outputs.run != 'false'
-        run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run nx run-many -t typecheck ${{ steps.affected.outputs.projects != 'all' && format('-p {0}', steps.affected.outputs.projects) || '' }}
-      # The root projects always typecheck: no package owns them, and
-      # alchemy.run.ts imports the server.
-      - if: steps.affected.outputs.run != 'false'
-        run: bun run contracts:build && bun run typecheck:root
+        run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run nx run-many -t typecheck ${{ steps.affected.outputs.projects != 'all' && format('-p @gloups/root {0}', steps.affected.outputs.projects) || '' }}
       - *nx-save
       - *budget
 

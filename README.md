@@ -74,7 +74,14 @@ the repository variable `CI_SELECTION` set to `on`, a pull request runs only
 the jobs whose packages its diff can reach: the packages it changes, and every
 package that depends on them through `workspace:` dependencies. The checks and
 typecheck jobs run on every non-empty diff, and typecheck always covers the
-root projects, since `alchemy.run.ts` imports the server.
+root project, since `alchemy.run.ts` imports the server.
+
+The root [`project.json`](project.json) makes the files at the root an Nx
+project, `@gloups/root`, so Nx typechecks and caches them like a package. Its
+typecheck lists its inputs: the root TypeScript files and tsconfigs,
+`scripts/`, `stacks/`, and the server with what the server depends on. When a
+root tsconfig starts to include another directory, add it there too. Root `package.json` scripts stay out of Nx
+(`includedScripts`), since several of them run Nx themselves.
 
 These run everything:
 
