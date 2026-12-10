@@ -8,7 +8,7 @@
 // The server speaks Nx's self-hosted cache protocol: GET and PUT of one
 // tarball per task hash at /v1/cache/<hash>. A task's hash covers its inputs
 // in nx.json, so a result is only reused for the same inputs.
-import { mkdirSync, renameSync } from "node:fs";
+import { appendFileSync, mkdirSync, renameSync } from "node:fs";
 
 const [directory, ...command] = process.argv.slice(2);
 if (!directory || command.length === 0) {
@@ -64,4 +64,13 @@ await server.stop();
 console.log(
   `Nx cache in ${directory}: ${counts.hits} hits, ${counts.misses} misses, ${counts.stored} stored.`
 );
+// In GitHub Actions, later steps can read the counts, such as misses to learn
+// whether Nx ran any task.
+const output = process.env.GITHUB_OUTPUT;
+if (output) {
+  appendFileSync(
+    output,
+    `hits=${counts.hits}\nmisses=${counts.misses}\nstored=${counts.stored}\n`
+  );
+}
 process.exit(code);
