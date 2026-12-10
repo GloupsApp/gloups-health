@@ -62,11 +62,23 @@ jobs:
       - run: bun run --filter @gloups/web test
       - run: bun run nx run @gloups/front:build
       - run: bun run nx run @gloups/web:build
-      # Five runners share one 6 GiB guest. Jest's default of one worker per
-      # core lets concurrent jobs exhaust memory and SIGKILL workers; two
-      # workers cost about a second on a quiet runner.
-      - run: bun run --filter @gloups/mobile test --maxWorkers=2
+      # A lockfile change restores the newest older cache, so Metro and Jest
+      # transform only the packages that changed.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/metro-cache
+            ${{ runner.temp }}/jest-cache
+          key: mobile-${{ hashFiles('bun.lock') }}
+          restore-keys: mobile-
+      # Jest's default leaves one of the runner's two cores idle.
+      # shortcut: the Jest cache keeps transforms of packages that left the
+      # lockfile; if the cache restore slows down, rename the key prefix.
+      - run: bun run --filter @gloups/mobile test --maxWorkers=2 --cacheDirectory=${{ runner.temp }}/jest-cache
       - run: bun run --filter @gloups/mobile bundle
         env:
-          # Runners share this host, and another runner owns /tmp/metro-cache.
-          TMPDIR: ${{ runner.temp }}
+          # Metro reads the restored cache and writes only the entries this
+          # bundle used, so the saved cache never grows with old packages.
+          EXPO_METRO_CACHE_RESTORE_DIR: ${{ runner.temp }}/metro-cache
+          EXPO_METRO_CACHE_OUTPUT_DIR: ${{ runner.temp }}/metro-used
+      - run: rm -rf "$RUNNER_TEMP/metro-cache" && mv "$RUNNER_TEMP/metro-used" "$RUNNER_TEMP/metro-cache"
