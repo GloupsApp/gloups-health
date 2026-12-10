@@ -19,6 +19,9 @@ directory.
 - Define Nx target defaults in [`nx.json`](nx.json) and package targets in
   `project.json`. Declare build dependencies and cache outputs there. Keep
   tests uncached.
+- Until 2026-12-24, when you fix a failing test, add a row to the
+  [test failure log](docs/test-failure-log.md): did it catch a regression, or
+  only detect a change?
 - Use public workspace exports.
 - Put mobile copy in `packages/gloups-mobile/src/i18n/locales`, in English and
   French. English is the default language.
