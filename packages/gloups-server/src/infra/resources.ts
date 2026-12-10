@@ -10,6 +10,12 @@ import { Config, Effect } from 'effect';
 
 const migrationsDir = path.resolve(import.meta.dirname, '../../drizzle');
 
+/** Targeted EU placement co-locating Workers in Frankfurt alongside Neon and EU R2. */
+export const EU_PLACEMENT = {
+  mode: 'targeted',
+  region: 'aws:eu-central-1',
+} as const;
+
 function stageSlug(stage: string) {
   return stage.replaceAll(/[^a-zA-Z0-9-]/g, '-').toLowerCase();
 }

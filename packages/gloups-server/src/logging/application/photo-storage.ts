@@ -12,9 +12,7 @@ export class PhotoStorage extends Context.Service<
     remove(key: string): Effect.Effect<void, PhotoStorageError>;
     /** Everything this person ever photographed. */
     removeAll(userId: string): Effect.Effect<void, PhotoStorageError>;
-    /** Where the photo can be read from on local disk, at a thumbnail's width when one is asked for. */
-    locate(key: string, width?: string): Effect.Effect<string, PhotoMissing>;
     /** Opens the photo (or a resized thumbnail) for an HTTP response, on disk or in object storage. */
-    open(key: string, width?: string): Effect.Effect<BinarySource, PhotoMissing>;
+    open(key: string, width?: string): Effect.Effect<BinarySource, PhotoMissing | PhotoStorageError>;
   }
 >()('gloups/logging/PhotoStorage') {}

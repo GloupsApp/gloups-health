@@ -1,24 +1,10 @@
 import type * as Cloudflare from '@alchemy.run/cloudflare';
-import { withDefault } from '@gloups/contracts';
-import { type BaseRuntimeContext, RuntimeContext } from 'alchemy/RuntimeContext';
-import { Effect, Layer, Schema } from 'effect';
+import { Effect, Layer } from 'effect';
+import { withWorkerRuntime } from '../../infra/worker-runtime';
 import { OfflineCatalog } from '../application/offline-catalog';
 import { OfflineFileMissing } from '../domain/errors';
 import type { OfflineCountry } from '../domain/offline-country';
-import { offlineFiles } from './offline-files';
-
-const runtimeContext = {} as BaseRuntimeContext;
-
-const offlineManifestSchema = Schema.Struct({
-  version: Schema.String,
-  products: Schema.Finite,
-  bytes: Schema.Finite,
-  plainBytes: Schema.optionalKey(Schema.Finite),
-  country: Schema.String,
-  delta: withDefault(Schema.NullOr(Schema.Struct({ from: Schema.String, bytes: Schema.Finite })), null),
-});
-
-const decodeManifest = Schema.decodeEffect(Schema.fromJsonString(offlineManifestSchema));
+import { decodeOfflineManifest, offlineFiles } from './offline-files';
 
 function keyFor(name: string) {
   return `offline/${name}`;
@@ -31,7 +17,7 @@ function keyFor(name: string) {
 export function r2OfflineCatalogLayer(bucket: Cloudflare.R2.ReadWriteBucketClient) {
   const openObject = (name: string, file: 'catalog' | 'delta') =>
     bucket.get(keyFor(name)).pipe(
-      Effect.provideService(RuntimeContext, runtimeContext),
+      withWorkerRuntime,
       Effect.mapError(() => new OfflineFileMissing({ file })),
       Effect.flatMap((object) =>
         object === null
@@ -45,18 +31,16 @@ export function r2OfflineCatalogLayer(bucket: Cloudflare.R2.ReadWriteBucketClien
     OfflineCatalog.of({
       manifest: (country: OfflineCountry) =>
         bucket.get(keyFor(offlineFiles(country).manifest)).pipe(
-          Effect.provideService(RuntimeContext, runtimeContext),
+          withWorkerRuntime,
           Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' })),
           Effect.flatMap((object) =>
             object === null
               ? Effect.fail(new OfflineFileMissing({ file: 'catalog' }))
               : object.text().pipe(Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' }))),
           ),
-          Effect.flatMap(decodeManifest),
+          Effect.flatMap(decodeOfflineManifest),
           Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' })),
         ),
-      catalogPath: () => Effect.fail(new OfflineFileMissing({ file: 'catalog' })),
-      deltaPath: () => Effect.fail(new OfflineFileMissing({ file: 'delta' })),
       openCatalog: (country: OfflineCountry) => openObject(offlineFiles(country).catalog, 'catalog'),
       openDelta: (country: OfflineCountry) => openObject(offlineFiles(country).delta, 'delta'),
     }),

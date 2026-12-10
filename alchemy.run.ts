@@ -10,6 +10,7 @@ import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import { Config, Effect, Layer, Redacted } from "effect";
 
+import { EU_PLACEMENT } from "./packages/gloups-server/src/infra/resources";
 import Api from "./packages/gloups-server/src/worker";
 import {
   RevenueCatWebhook,
@@ -72,10 +73,7 @@ export default Alchemy.Stack(
         VITE_GLOUPS_API_URL: api.url.as<string>(),
         VITE_GLOUPS_SOCIAL: socialProviders,
       },
-      placement: {
-        mode: "targeted" as const,
-        region: "aws:eu-central-1",
-      },
+      placement: EU_PLACEMENT,
       rootDir: path.resolve(import.meta.dirname, "packages/gloups-web"),
     };
 
@@ -97,20 +95,12 @@ export default Alchemy.Stack(
           }
     );
 
-    const astroConfig = prod
-      ? { output: "static" as const, site: "https://gloups.app" }
-      : { output: "static" as const };
-
     const frontProps = {
       assets: {
         htmlHandling: "drop-trailing-slash" as const,
         notFoundHandling: "404-page" as const,
       },
-      astro: astroConfig,
-      placement: {
-        mode: "targeted" as const,
-        region: "aws:eu-central-1",
-      },
+      placement: EU_PLACEMENT,
       rootDir: path.resolve(import.meta.dirname, "packages/gloups-front"),
     };
 

@@ -1,13 +1,10 @@
 import type * as Cloudflare from '@alchemy.run/cloudflare';
-import { type BaseRuntimeContext, RuntimeContext } from 'alchemy/RuntimeContext';
 import { Clock, Effect, Layer, Stream } from 'effect';
 import { SecureRandom } from 'effect/crypto';
 import { Hex } from 'effect/encoding';
+import { withWorkerRuntime } from '../../../infra/worker-runtime';
 import { PhotoStorage } from '../../application/photo-storage';
 import { PhotoMissing, PhotoStorageError, THUMBNAIL_WIDTHS } from '../../domain/photo';
-
-// RuntimeContext is a phantom guard for Worker bindings; WorkerEnvironment holds the live env.
-const runtimeContext = {} as BaseRuntimeContext;
 
 function failed(operation: PhotoStorageError['operation']) {
   return (cause: unknown) => new PhotoStorageError({ operation, cause });
@@ -37,14 +34,12 @@ export function r2PhotoStorageLayer(
         const key = `${userId}/${name}`;
         yield* bucket
           .put(key, image, { httpMetadata: { contentType: 'image/jpeg' } })
-          .pipe(Effect.provideService(RuntimeContext, runtimeContext), Effect.mapError(failed('save')));
+          .pipe(withWorkerRuntime, Effect.mapError(failed('save')));
         return key;
       });
 
       const read = Effect.fn('PhotoStorage.read')(function* (key: string) {
-        const object = yield* bucket
-          .get(key)
-          .pipe(Effect.provideService(RuntimeContext, runtimeContext), Effect.mapError(failed('read')));
+        const object = yield* bucket.get(key).pipe(withWorkerRuntime, Effect.mapError(failed('read')));
         if (object === null) {
           return yield* new PhotoStorageError({ operation: 'read', cause: new PhotoMissing() });
         }
@@ -53,9 +48,7 @@ export function r2PhotoStorageLayer(
 
       const remove = Effect.fn('PhotoStorage.remove')(function* (key: string) {
         const keys = [key, ...THUMBNAIL_WIDTHS.map((width) => `${key}.w${width}.jpg`)];
-        yield* bucket
-          .delete(keys)
-          .pipe(Effect.provideService(RuntimeContext, runtimeContext), Effect.mapError(failed('remove')));
+        yield* bucket.delete(keys).pipe(withWorkerRuntime, Effect.mapError(failed('remove')));
       });
 
       const removeAll = Effect.fn('PhotoStorage.removeAll')(
@@ -65,10 +58,10 @@ export function r2PhotoStorageLayer(
           while (true) {
             const listed = yield* bucket
               .list(cursor === undefined ? { prefix } : { prefix, cursor })
-              .pipe(Effect.provideService(RuntimeContext, runtimeContext));
+              .pipe(withWorkerRuntime);
             const keys = listed.objects.map((object) => object.key);
             if (keys.length > 0) {
-              yield* bucket.delete(keys).pipe(Effect.provideService(RuntimeContext, runtimeContext));
+              yield* bucket.delete(keys).pipe(withWorkerRuntime);
             }
             if (!listed.truncated) break;
             cursor = listed.cursor;
@@ -79,57 +72,44 @@ export function r2PhotoStorageLayer(
 
       const open = Effect.fn('PhotoStorage.open')(function* (key: string, width?: string) {
         if (width === undefined) {
-          const object = yield* bucket.get(key).pipe(
-            Effect.provideService(RuntimeContext, runtimeContext),
-            Effect.mapError(() => new PhotoMissing()),
-          );
+          const object = yield* bucket.get(key).pipe(withWorkerRuntime, Effect.mapError(failed('read')));
           if (object === null) return yield* new PhotoMissing();
           return { _tag: 'Stream' as const, stream: object.body, contentLength: object.size };
         }
 
         const thumbKey = `${key}.w${width}.jpg`;
-        const cached = yield* bucket.get(thumbKey).pipe(
-          Effect.provideService(RuntimeContext, runtimeContext),
-          Effect.mapError(() => new PhotoMissing()),
-        );
+        const cached = yield* bucket.get(thumbKey).pipe(withWorkerRuntime, Effect.mapError(failed('read')));
         if (cached !== null) {
           return { _tag: 'Stream' as const, stream: cached.body, contentLength: cached.size };
         }
 
-        const original = yield* bucket.get(key).pipe(
-          Effect.provideService(RuntimeContext, runtimeContext),
-          Effect.mapError(() => new PhotoMissing()),
-        );
+        const original = yield* bucket.get(key).pipe(withWorkerRuntime, Effect.mapError(failed('read')));
         if (original === null) return yield* new PhotoMissing();
 
-        const bytes = yield* original.bytes().pipe(Effect.mapError(() => new PhotoMissing()));
+        const bytes = yield* original.bytes().pipe(Effect.mapError(failed('read')));
         const transformed = yield* images.input(Stream.make(bytes)).pipe(
-          Effect.map((transformer) =>
-            transformer.transform({ width: Number(width), fit: 'scale-down' }),
-          ),
+          Effect.map((transformer) => transformer.transform({ width: Number(width), fit: 'scale-down' })),
           Effect.flatMap((transformer) => transformer.output({ format: 'image/jpeg', quality: 80 })),
           Effect.flatMap((result) => result.response),
           Effect.flatMap((response) =>
             Effect.tryPromise({
               try: async () => new Uint8Array(await response.arrayBuffer()),
-              catch: () => new PhotoMissing(),
+              catch: failed('read'),
             }),
           ),
-          Effect.provideService(RuntimeContext, runtimeContext),
-          Effect.mapError(() => new PhotoMissing()),
+          withWorkerRuntime,
+          Effect.mapError(failed('read')),
         );
 
         // Cache thumbnail for subsequent reads; a cache write failure should not block delivery.
         yield* bucket
           .put(thumbKey, transformed, { httpMetadata: { contentType: 'image/jpeg' } })
-          .pipe(Effect.provideService(RuntimeContext, runtimeContext), Effect.ignore);
+          .pipe(withWorkerRuntime, Effect.ignore);
 
         return { _tag: 'Bytes' as const, bytes: transformed };
       });
 
-      const locate = () => Effect.fail(new PhotoMissing());
-
-      return PhotoStorage.of({ save, read, remove, removeAll, locate, open });
+      return PhotoStorage.of({ save, read, remove, removeAll, open });
     }),
   ).pipe(Layer.provide(SecureRandom.layerWebCrypto));
 }

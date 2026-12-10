@@ -88,7 +88,7 @@ beforeEach(() => {
 
 describe('the catalogue images', () => {
   it('fetches from the fast host, as itself', async () => {
-    await run(answering(found), (images) => images.storedPath(BARCODE));
+    await run(answering(found), (images) => images.open(BARCODE));
 
     expect(asked).toEqual([
       {
@@ -99,22 +99,23 @@ describe('the catalogue images', () => {
   });
 
   it('asks for the full cut of a shot when it is the one wanted', async () => {
-    await run(answering(found), (images) => images.storedPath(BARCODE, true));
+    await run(answering(found), (images) => images.open(BARCODE, true));
 
     expect(asked[0]?.url).toEndWith('/front_fr.12.full.jpg');
   });
 
   it('moves a download into place whole', async () => {
-    const path = await run(answering(found), (images) => images.storedPath(BARCODE));
+    const source = await run(answering(found), (images) => images.open(BARCODE));
 
-    expect(path).toBe(`/catalog/images/${BARCODE}.jpg`);
-    expect(saved).toEqual([`write ${path}.part`, `move ${path}.part ${path}`]);
+    const expected = `/catalog/images/${BARCODE}.jpg`;
+    expect(source).toEqual({ _tag: 'File', path: expected });
+    expect(saved).toEqual([`write ${expected}.part`, `move ${expected}.part ${expected}`]);
   });
 
   it('asks no one for an image already kept', async () => {
     const stored = { ...disk, exists: () => Effect.succeed(true) };
 
-    await run(answering(found), (images) => images.storedPath(BARCODE), stored);
+    await run(answering(found), (images) => images.open(BARCODE), stored);
 
     expect(asked).toEqual([]);
   });
@@ -125,7 +126,7 @@ describe('the catalogue images', () => {
 
     const failure = await run(
       answering(found),
-      (images) => Effect.flip(images.storedPath(BARCODE)),
+      (images) => Effect.flip(images.open(BARCODE)),
       failing,
     );
 
@@ -163,7 +164,7 @@ describe('the catalogue images', () => {
       (images) =>
         Effect.gen(function* () {
           const readers = yield* Effect.forkChild(
-            Effect.all([images.storedPath(BARCODE), images.storedPath(BARCODE)], { concurrency: 'unbounded' }),
+            Effect.all([images.open(BARCODE), images.open(BARCODE)], { concurrency: 'unbounded' }),
           );
           yield* Effect.yieldNow;
           yield* Deferred.succeed(answered, undefined);
@@ -171,7 +172,8 @@ describe('the catalogue images', () => {
         }),
     );
 
-    expect(paths).toEqual([`/catalog/images/${BARCODE}.jpg`, `/catalog/images/${BARCODE}.jpg`]);
+    const expected = { _tag: 'File' as const, path: `/catalog/images/${BARCODE}.jpg` };
+    expect(paths).toEqual([expected, expected]);
     expect(asked).toHaveLength(1);
   });
 
@@ -187,7 +189,7 @@ describe('the catalogue images', () => {
       answering(Effect.as(Deferred.await(answered), new Response(BYTES))),
       (images) =>
         Effect.gen(function* () {
-          const reader = yield* Effect.forkChild(images.storedPath(BARCODE));
+          const reader = yield* Effect.forkChild(images.open(BARCODE));
           yield* Effect.yieldNow;
           yield* Fiber.interrupt(reader);
           yield* Deferred.succeed(answered, undefined);

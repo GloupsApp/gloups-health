@@ -1,4 +1,4 @@
-import { Config, Redacted, Schema } from 'effect';
+import { Config, Option, Redacted, Schema } from 'effect';
 
 function nonNegativeInt(key: string, fallback: number) {
   return Config.schema(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)), key).pipe(
@@ -27,36 +27,54 @@ function list(key: string) {
   );
 }
 
-const authConfig = Config.all({
-  secret: Config.schema(
-    Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(AUTH_SECRET_MIN_LENGTH))),
-    'BETTER_AUTH_SECRET',
-  ),
-  /** Where the API is reached from outside, such as https://api.gloups.app. */
-  baseUrl: Config.URL('BETTER_AUTH_URL'),
-  sessionTtlDays: positiveInt('SESSION_TTL_DAYS', 60),
-  /** Every Google client the app signs in with: iOS, Android and web. Empty turns Google off. */
-  googleClientIds: list('GOOGLE_CLIENT_IDS'),
-  /** Who Apple's tokens may be issued to: the app's bundle id, then any Services ID. Empty turns Apple off. */
-  appleAudiences: list('APPLE_AUDIENCES'),
-  /** Google's secret for the web client, the first of GOOGLE_CLIENT_IDS. Empty keeps Google to the phone. */
-  googleClientSecret: optionalSecret('GOOGLE_CLIENT_SECRET'),
-  /**
-   * Sign in with Apple on the web: the Services ID, and the key the API signs
-   * its client secret with. Empty keeps Apple to the phone.
-   */
-  appleWeb: Config.all({
-    serviceId: Config.String('APPLE_WEB_SERVICE_ID').pipe(Config.withDefault('')),
-    teamId: Config.String('APPLE_TEAM_ID').pipe(Config.withDefault('')),
-    keyId: Config.String('APPLE_KEY_ID').pipe(Config.withDefault('')),
-    privateKey: optionalSecret('APPLE_PRIVATE_KEY'),
-  }),
-  /**
-   * Where people sign in on the web and let an agent in, such as
-   * https://my.gloups.app. Unset, no agent can connect.
-   */
-  webUrl: Config.option(Config.URL('GLOUPS_WEB_URL')),
-});
+export interface AuthConfigDefaults {
+  readonly baseUrl?: URL;
+  readonly webUrl?: Option.Option<URL>;
+}
+
+export function authConfig(defaults: AuthConfigDefaults = {}) {
+  const baseUrl =
+    defaults.baseUrl === undefined
+      ? Config.URL('BETTER_AUTH_URL')
+      : Config.URL('BETTER_AUTH_URL').pipe(Config.withDefault(defaults.baseUrl));
+  const webUrl =
+    defaults.webUrl === undefined
+      ? Config.option(Config.URL('GLOUPS_WEB_URL'))
+      : Config.option(Config.URL('GLOUPS_WEB_URL')).pipe(
+          Config.map((configured) => (Option.isSome(configured) ? configured : (defaults.webUrl ?? Option.none()))),
+        );
+
+  return Config.all({
+    secret: Config.schema(
+      Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(AUTH_SECRET_MIN_LENGTH))),
+      'BETTER_AUTH_SECRET',
+    ),
+    /** Where the API is reached from outside, such as https://api.gloups.app. */
+    baseUrl,
+    sessionTtlDays: positiveInt('SESSION_TTL_DAYS', 60),
+    /** Every Google client the app signs in with: iOS, Android and web. Empty turns Google off. */
+    googleClientIds: list('GOOGLE_CLIENT_IDS'),
+    /** Who Apple's tokens may be issued to: the app's bundle id, then any Services ID. Empty turns Apple off. */
+    appleAudiences: list('APPLE_AUDIENCES'),
+    /** Google's secret for the web client, the first of GOOGLE_CLIENT_IDS. Empty keeps Google to the phone. */
+    googleClientSecret: optionalSecret('GOOGLE_CLIENT_SECRET'),
+    /**
+     * Sign in with Apple on the web: the Services ID, and the key the API signs
+     * its client secret with. Empty keeps Apple to the phone.
+     */
+    appleWeb: Config.all({
+      serviceId: Config.String('APPLE_WEB_SERVICE_ID').pipe(Config.withDefault('')),
+      teamId: Config.String('APPLE_TEAM_ID').pipe(Config.withDefault('')),
+      keyId: Config.String('APPLE_KEY_ID').pipe(Config.withDefault('')),
+      privateKey: optionalSecret('APPLE_PRIVATE_KEY'),
+    }),
+    /**
+     * Where people sign in on the web and let an agent in, such as
+     * https://my.gloups.app. Unset, no agent can connect.
+     */
+    webUrl,
+  });
+}
 
 export const quotaConfig = Config.all({
   freeAnalysesPerDay: nonNegativeInt('GLOUPS_FREE_ANALYSES_PER_DAY', 3),
@@ -95,6 +113,8 @@ const telemetryConfig = Config.all({
   environment: Config.String('NODE_ENV').pipe(Config.withDefault('development')),
 });
 
+const defaultAuthConfig = authConfig();
+
 export const appConfig = Config.all({
   databaseUrl,
   port: Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65_535 })), 'PORT').pipe(
@@ -102,7 +122,7 @@ export const appConfig = Config.all({
   ),
   photoDirectory: Config.String('GLOUPS_PHOTO_DIR').pipe(Config.withDefault('.photos')),
   agent: modelConfig,
-  auth: authConfig,
+  auth: defaultAuthConfig,
   billing: billingConfig,
   catalog: catalogConfig,
   quota: quotaConfig,
@@ -110,21 +130,8 @@ export const appConfig = Config.all({
 });
 
 export type ModelConfig = Config.Success<typeof modelConfig>;
-export type AuthConfig = Config.Success<typeof authConfig>;
+export type AuthConfig = Config.Success<typeof defaultAuthConfig>;
 export type BillingConfig = Config.Success<typeof billingConfig>;
 export type TelemetryConfig = Config.Success<typeof telemetryConfig>;
 export type CatalogConfig = Config.Success<typeof catalogConfig>;
 export type QuotaConfig = Config.Success<typeof quotaConfig>;
-export function listConfig(key: string) {
-  return list(key);
-}
-
-export function optionalSecretConfig(key: string) {
-  return optionalSecret(key);
-}
-
-export function positiveIntConfig(key: string, fallback: number) {
-  return positiveInt(key, fallback);
-}
-
-export { AUTH_SECRET_MIN_LENGTH };

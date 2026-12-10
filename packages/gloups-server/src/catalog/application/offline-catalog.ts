@@ -20,8 +20,6 @@ export class OfflineCatalog extends Context.Service<
   OfflineCatalog,
   {
     readonly manifest: (country: OfflineCountry) => Effect.Effect<OfflineManifest, OfflineFileMissing>;
-    readonly catalogPath: (country: OfflineCountry) => Effect.Effect<string, OfflineFileMissing>;
-    readonly deltaPath: (country: OfflineCountry) => Effect.Effect<string, OfflineFileMissing>;
     readonly openCatalog: (country: OfflineCountry) => Effect.Effect<BinarySource, OfflineFileMissing>;
     readonly openDelta: (country: OfflineCountry) => Effect.Effect<BinarySource, OfflineFileMissing>;
   }

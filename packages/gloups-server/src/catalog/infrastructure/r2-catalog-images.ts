@@ -1,25 +1,14 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
-import { type BaseRuntimeContext, RuntimeContext } from 'alchemy/RuntimeContext';
-import { Data, Effect, Layer } from 'effect';
-import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
+import { Effect, Layer } from 'effect';
+import { HttpClient } from 'effect/http';
 import type { CatalogConfig } from '../../config';
 import { Database } from '../../db/database';
+import { withWorkerRuntime } from '../../infra/worker-runtime';
 import { CatalogImages } from '../application/catalog-images';
 import { ImageNotFound } from '../domain/errors';
+import { catalogImageClient, downloadCatalogImage, noImage } from './catalog-image-download';
 
-const FETCH_TIMEOUT = '20 seconds';
-const SLOW_HOST = 'https://images.openfoodfacts.org/';
-const FAST_HOST = 'https://static.openfoodfacts.org/';
 const WARM_AT_ONCE = 8;
-const runtimeContext = {} as BaseRuntimeContext;
-
-class ImageDownloadError extends Data.TaggedError('ImageDownloadError')<{
-  readonly cause: unknown;
-}> {}
-
-function noImage(barcode: string) {
-  return Effect.logWarning(`no image for ${barcode}`).pipe(Effect.annotateLogs('component', 'CatalogImages'));
-}
 
 function objectKey(barcode: string, full: boolean) {
   return full ? `images/${barcode}.full.jpg` : `images/${barcode}.jpg`;
@@ -37,55 +26,21 @@ export function r2CatalogImagesLayer(
     CatalogImages,
     Effect.gen(function* () {
       const db = yield* Database;
-      const client = HttpClient.mapRequest(
-        yield* HttpClient.HttpClient,
-        HttpClientRequest.setHeader('user-agent', config.imageUserAgent),
-      );
-
-      const fromProduct = Effect.fn('CatalogImages.fromProduct')(function* (barcode: string) {
-        const product = yield* db.query.product.findFirst({
-          where: { barcode },
-          columns: { imageUrl: true },
-        });
-        return product?.imageUrl ?? null;
-      });
+      const client = catalogImageClient(yield* HttpClient.HttpClient, config);
 
       const fetchAndCache = Effect.fn('CatalogImages.fetchAndCache')(function* (barcode: string, full: boolean) {
-        const entry = yield* db.query.catalogEntry.findFirst({
-          where: { barcode },
-          columns: { imageUrl: true },
-        });
-        const thumbnail = entry?.imageUrl ?? (yield* fromProduct(barcode));
-        if (!thumbnail) return null;
-
-        const source = full ? thumbnail.replace(/\.(100|200|400)\.jpg$/, '.full.jpg') : thumbnail;
-        const onFailure = (cause: unknown) => new ImageDownloadError({ cause });
-        return yield* Effect.gen(function* () {
-          const body = yield* client.get(source.replace(SLOW_HOST, FAST_HOST)).pipe(
-            Effect.flatMap(
-              HttpClientResponse.matchStatus({
-                '2xx': (response) => Effect.map(response.arrayBuffer, (array) => new Uint8Array(array)),
-                orElse: () => Effect.succeed(null),
-              }),
-            ),
-            Effect.timeout(FETCH_TIMEOUT),
-            Effect.mapError(onFailure),
-          );
-          if (body === null || body.byteLength === 0) return null;
-
-          yield* bucket
-            .put(objectKey(barcode, full), body, { httpMetadata: { contentType: 'image/jpeg' } })
-            .pipe(Effect.provideService(RuntimeContext, runtimeContext), Effect.ignore);
-
-          return body;
-        }).pipe(Effect.catch(() => noImage(barcode).pipe(Effect.as(null))));
+        const body = yield* downloadCatalogImage(db, client, barcode, full);
+        if (body === null) return null;
+        yield* bucket
+          .put(objectKey(barcode, full), body, { httpMetadata: { contentType: 'image/jpeg' } })
+          .pipe(withWorkerRuntime, Effect.ignore);
+        return body;
       });
 
       const open = Effect.fn('CatalogImages.open')(function* (barcode: string, full: boolean = false) {
-        const cached = yield* bucket.get(objectKey(barcode, full)).pipe(
-          Effect.provideService(RuntimeContext, runtimeContext),
-          Effect.orElseSucceed(() => null),
-        );
+        const cached = yield* bucket
+          .get(objectKey(barcode, full))
+          .pipe(withWorkerRuntime, Effect.orElseSucceed(() => null));
         if (cached !== null) {
           return { _tag: 'Stream' as const, stream: cached.body, contentLength: cached.size };
         }
@@ -95,10 +50,9 @@ export function r2CatalogImagesLayer(
       });
 
       const bytes = Effect.fn('CatalogImages.bytes')(function* (barcode: string) {
-        const cached = yield* bucket.get(objectKey(barcode, false)).pipe(
-          Effect.provideService(RuntimeContext, runtimeContext),
-          Effect.orElseSucceed(() => null),
-        );
+        const cached = yield* bucket
+          .get(objectKey(barcode, false))
+          .pipe(withWorkerRuntime, Effect.orElseSucceed(() => null));
         if (cached !== null) {
           return yield* cached.bytes().pipe(Effect.orElseSucceed(() => null));
         }
@@ -111,7 +65,7 @@ export function r2CatalogImagesLayer(
             barcodes,
             (code) =>
               bucket.head(objectKey(code, false)).pipe(
-                Effect.provideService(RuntimeContext, runtimeContext),
+                withWorkerRuntime,
                 Effect.orElseSucceed(() => null),
                 Effect.flatMap((existing) =>
                   existing === null ? fetchAndCache(code, false).pipe(Effect.asVoid) : Effect.void,
@@ -120,11 +74,9 @@ export function r2CatalogImagesLayer(
               ),
             { concurrency: WARM_AT_ONCE, discard: true },
           ),
-        ).pipe(Effect.provideService(RuntimeContext, runtimeContext), Effect.ignore);
+        ).pipe(withWorkerRuntime);
 
-      const storedPath = () => Effect.fail(new ImageNotFound());
-
-      return CatalogImages.of({ storedPath, open, bytes, warm });
+      return CatalogImages.of({ open, bytes, warm });
     }),
   );
 }

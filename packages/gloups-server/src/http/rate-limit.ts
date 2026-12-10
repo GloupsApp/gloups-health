@@ -1,5 +1,8 @@
-import { Result } from 'effect';
+import { Effect, Result } from 'effect';
 import { IpNetwork, NetAddress } from 'effect/net';
+
+/** Shared edge rate-limit check (e.g. Cloudflare Workers Rate Limit bindings). */
+export type EdgeRateCheck = (key: string, maxPerMinute: number) => Effect.Effect<boolean>;
 
 export interface Limit {
   readonly ttl: number;
@@ -47,6 +50,32 @@ interface Bucket {
 export class RateLimiter {
   private readonly buckets = new Map<string, Bucket>();
   private sweepAt = 0;
+
+  constructor(private readonly edgeCheck?: EdgeRateCheck) {}
+
+  checkAsync(
+    now: number,
+    route: string,
+    ip: string,
+    userId: string | undefined,
+    headers: Record<string, string>,
+    throttle: Throttle | undefined,
+  ): Effect.Effect<boolean> {
+    const checkLocal = () => this.check(now, route, ip, userId, headers, throttle);
+    if (this.edgeCheck === undefined) return Effect.sync(checkLocal);
+    const shortLimit = Math.min(throttle?.short?.limit ?? defaults.short.limit, throttle?.long?.limit ?? Infinity);
+    const byUser = throttle?.short?.byUser ?? throttle?.long?.byUser ?? false;
+    const tracker = byUser ? (userId ?? ip) : ip;
+    return this.edgeCheck(`${route} ${tracker}`, shortLimit).pipe(
+      Effect.map((edgeAllowed) => {
+        if (!edgeAllowed) {
+          headers['retry-after-short'] = '60';
+          return false;
+        }
+        return checkLocal();
+      }),
+    );
+  }
 
   check(
     now: number,

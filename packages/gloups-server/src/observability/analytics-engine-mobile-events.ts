@@ -1,10 +1,8 @@
 import type * as Cloudflare from '@alchemy.run/cloudflare';
 import type { MobileEvent } from '@gloups/contracts';
-import { type BaseRuntimeContext, RuntimeContext } from 'alchemy/RuntimeContext';
 import { Effect, Layer } from 'effect';
+import { withWorkerRuntime } from '../infra/worker-runtime';
 import { MobileEventSink, MobileEventsNotStored } from './mobile-events';
-
-const runtimeContext = {} as BaseRuntimeContext;
 
 /**
  * Writes validated anonymous mobile events to Cloudflare Workers Analytics Engine.
@@ -26,7 +24,7 @@ export function analyticsEngineMobileEventSinkLayer(dataset: Cloudflare.Analytic
             }),
           { discard: true },
         ).pipe(
-          Effect.provideService(RuntimeContext, runtimeContext),
+          withWorkerRuntime,
           Effect.mapError(() => new MobileEventsNotStored()),
         ),
     }),

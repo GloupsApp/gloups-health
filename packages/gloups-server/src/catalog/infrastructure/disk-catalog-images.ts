@@ -1,29 +1,14 @@
-import { Data, Deferred, Effect, FileSystem, Layer, Path, Scope } from 'effect';
+import { Deferred, Effect, FileSystem, Layer, Path, Scope } from 'effect';
 import type { EffectDrizzleQueryError } from 'drizzle-orm/effect-core';
-import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
-import { CatalogImages } from '../application/catalog-images';
-import { ImageNotFound } from '../domain/errors';
+import { HttpClient } from 'effect/http';
 import type { CatalogConfig } from '../../config';
 import { Database } from '../../db/database';
+import { CatalogImages } from '../application/catalog-images';
+import { ImageNotFound } from '../domain/errors';
+import { catalogImageClient, downloadCatalogImage, ImageDownloadError, noImage } from './catalog-image-download';
 
-const FETCH_TIMEOUT = '20 seconds';
-/**
- * The export writes images.openfoodfacts.org, which serves a seven kilobyte
- * thumbnail in fourteen seconds. The same path on their CDN answers in a
- * sixth of a second.
- */
-const SLOW_HOST = 'https://images.openfoodfacts.org/';
-const FAST_HOST = 'https://static.openfoodfacts.org/';
 /** Enough to fill a screen of results while the names are still being read. */
 const WARM_AT_ONCE = 8;
-
-class ImageDownloadError extends Data.TaggedError('ImageDownloadError')<{
-  readonly cause: unknown;
-}> {}
-
-function noImage(barcode: string) {
-  return Effect.logWarning(`no image for ${barcode}`).pipe(Effect.annotateLogs('component', 'CatalogImages'));
-}
 
 function diskCatalogImages(
   db: Database['Service'],
@@ -38,41 +23,15 @@ function diskCatalogImages(
   const imagePath = (barcode: string, full: boolean) =>
     path.resolve(config.directory, 'images', full ? `${barcode}.full.jpg` : `${barcode}.jpg`);
 
-  const fromProduct = Effect.fn('CatalogImages.fromProduct')(function* (barcode: string) {
-    const product = yield* db.query.product.findFirst({
-      where: { barcode },
-      columns: { imageUrl: true },
-    });
-    return product?.imageUrl ?? null;
-  });
-
   const download = Effect.fn('CatalogImages.download')(function* (barcode: string, full: boolean) {
     const file = imagePath(barcode, full);
     if (yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false))) return file;
 
-    const entry = yield* db.query.catalogEntry.findFirst({
-      where: { barcode },
-      columns: { imageUrl: true },
-    });
-    const thumbnail = entry?.imageUrl ?? (yield* fromProduct(barcode));
-    if (!thumbnail) return null;
+    const body = yield* downloadCatalogImage(db, client, barcode, full);
+    if (body === null) return null;
 
-    // Open Food Facts names every cut of a shot alike and ends it with its size.
-    const source = full ? thumbnail.replace(/\.(100|200|400)\.jpg$/, '.full.jpg') : thumbnail;
     const onFailure = (cause: unknown) => new ImageDownloadError({ cause });
     return yield* Effect.gen(function* () {
-      const body = yield* client.get(source.replace(SLOW_HOST, FAST_HOST)).pipe(
-        Effect.flatMap(
-          HttpClientResponse.matchStatus({
-            '2xx': (response) => Effect.map(response.arrayBuffer, (bytes) => new Uint8Array(bytes)),
-            orElse: () => Effect.succeed(null),
-          }),
-        ),
-        Effect.timeout(FETCH_TIMEOUT),
-        Effect.mapError(onFailure),
-      );
-      if (body === null || body.byteLength === 0) return null;
-
       yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.mapError(onFailure));
       // Written aside and moved, so a reader never opens a half-written file.
       const part = `${file}.part`;
@@ -110,50 +69,43 @@ function diskCatalogImages(
     return yield* Deferred.await(waiting);
   });
 
-  const storedPath = Effect.fn('CatalogImages.storedPath')(function* (
-    barcode: string,
-    full: boolean = false,
-  ) {
+  const open = Effect.fn('CatalogImages.open')(function* (barcode: string, full: boolean = false) {
     const stored = yield* fetchOnce(barcode, full).pipe(Effect.orDie);
     if (stored === null) return yield* new ImageNotFound();
-    return stored;
+    return { _tag: 'File' as const, path: stored };
   });
 
-  const bytes = Effect.fn('CatalogImages.bytes')(function* (barcode: string) {
-    const stored = yield* fetchOnce(barcode).pipe(Effect.orDie);
-    if (stored === null) return null;
-
-    return yield* fs.readFile(stored).pipe(Effect.orElseSucceed(() => null));
-  });
+  const bytes = (barcode: string) =>
+    fetchOnce(barcode).pipe(
+      Effect.flatMap((file) => (file === null ? Effect.succeed(null) : fs.readFile(file))),
+      Effect.orElseSucceed(() => null),
+    );
 
   const warm = (barcodes: string[]) =>
-    Effect.forEach(barcodes, (code) => fetchOnce(code).pipe(Effect.catch(() => noImage(code))), {
-      concurrency: WARM_AT_ONCE,
-      discard: true,
-    }).pipe(Effect.forkIn(scope), Effect.asVoid);
+    Effect.forEach(
+      barcodes,
+      (code) => fetchOnce(code).pipe(Effect.catch(() => noImage(code))),
+      { concurrency: WARM_AT_ONCE, discard: true },
+    ).pipe(Effect.forkIn(scope), Effect.asVoid);
 
-  const open = (barcode: string, full: boolean = false) =>
-    storedPath(barcode, full).pipe(Effect.map((filePath) => ({ _tag: 'File' as const, path: filePath })));
-
-  return { storedPath, open, bytes, warm };
+  return { open, bytes, warm };
 }
 
-/** Downloads outlive the request that asked, so they belong to the server's scope. */
+/**
+ * Packaging shots are fetched once from Open Food Facts, saved on disk and
+ * served from there. `warm` runs in the layer's scope so every download stops
+ * with the server.
+ */
 export function catalogImagesLayer(config: CatalogConfig) {
   return Layer.effect(
     CatalogImages,
     Effect.gen(function* () {
-      return diskCatalogImages(
-        yield* Database,
-        config,
-        yield* Scope.Scope,
-        yield* FileSystem.FileSystem,
-        yield* Path.Path,
-        HttpClient.mapRequest(
-          yield* HttpClient.HttpClient,
-          HttpClientRequest.setHeader('user-agent', config.imageUserAgent),
-        ),
-      );
+      const db = yield* Database;
+      const scope = yield* Scope.Scope;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const client = catalogImageClient(yield* HttpClient.HttpClient, config);
+      return CatalogImages.of(diskCatalogImages(db, config, scope, fs, path, client));
     }),
   );
 }

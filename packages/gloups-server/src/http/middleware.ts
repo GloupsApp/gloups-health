@@ -99,7 +99,7 @@ export function throttle(
     yield* HttpEffect.appendPreResponseHandler((_request, response) =>
       Effect.succeed(HttpServerResponse.setHeaders(response, headers)),
     );
-    const allowed = limiter.check(
+    const allowed = yield* limiter.checkAsync(
       yield* Clock.currentTimeMillis,
       route,
       clientIp(

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type * as Cloudflare from '@alchemy.run/cloudflare';
 import { Effect, Stream } from 'effect';
 import { PhotoStorage } from '../../application/photo-storage';
+import { PhotoMissing, PhotoStorageError } from '../../domain/photo';
 import { r2PhotoStorageLayer } from './r2-photo-storage';
 
 function fakeBucket() {
@@ -118,5 +119,27 @@ describe('r2 photo storage', () => {
         expect([...bucket.store.keys()]).toEqual([other]);
       }).pipe(Effect.provide(layer)),
     );
+  });
+
+  it('distinguishes missing photos from R2 outages on open', async () => {
+    const bucket = fakeBucket();
+    const images = fakeImages(new Uint8Array([1]));
+    const missing = await Effect.runPromise(
+      Effect.flatMap(PhotoStorage, (photos) => Effect.flip(photos.open('user-1/nope.jpg'))).pipe(
+        Effect.provide(r2PhotoStorageLayer(bucket.client, images.client)),
+      ),
+    );
+    expect(missing).toBeInstanceOf(PhotoMissing);
+
+    const brokenBucket = {
+      ...bucket.client,
+      get: () => Effect.fail(new PhotoStorageError({ operation: 'read', cause: 'r2_down' })),
+    } as unknown as Cloudflare.R2.ReadWriteBucketClient;
+    const outage = await Effect.runPromise(
+      Effect.flatMap(PhotoStorage, (photos) => Effect.flip(photos.open('user-1/any.jpg'))).pipe(
+        Effect.provide(r2PhotoStorageLayer(brokenBucket, images.client)),
+      ),
+    );
+    expect(outage).toBeInstanceOf(PhotoStorageError);
   });
 });

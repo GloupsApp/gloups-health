@@ -6,7 +6,6 @@ import type { ImageNotFound } from '../domain/errors';
 export class CatalogImages extends Context.Service<
   CatalogImages,
   {
-    storedPath(barcode: string, full?: boolean): Effect.Effect<string, ImageNotFound>;
     /** Opens the shot for an HTTP response, on disk or in object storage. */
     open(barcode: string, full?: boolean): Effect.Effect<BinarySource, ImageNotFound>;
     /** The same shot as bytes, for a meal that wants to keep it as its own. */

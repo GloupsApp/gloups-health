@@ -43,6 +43,12 @@ updates:
           - "@react-native-community/*"
           - "@types/react*"
         update-types: [minor, patch]
+      alchemy:
+        patterns: [alchemy, "@alchemy.run/*", "@distilled.cloud/*"]
+        update-types: [minor, patch]
+      effect:
+        patterns: [effect, "@effect/*"]
+        update-types: [minor, patch]
       vite-toolchain:
         patterns: [vite-plus, vite, "@voidzero-dev/*", vitest]
         update-types: [minor, patch]

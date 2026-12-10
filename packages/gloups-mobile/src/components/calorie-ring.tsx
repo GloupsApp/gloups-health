@@ -3,7 +3,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import type { TFunction } from "i18next";
 import { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
@@ -30,6 +29,26 @@ import Svg, {
 import type { CircleProps } from "react-native-svg";
 
 import { AnimatedNumber } from "@/components/animated-number";
+import {
+  centreWord,
+  doorColour,
+  doorText,
+  figuresOf,
+  figureSizeOf,
+  movedNote,
+  notchesOf,
+  peekTextOf,
+  ratioOf,
+  RING_ARC_START,
+  RING_INK,
+  RING_RADIUS,
+  RING_RED,
+  RING_SIZE,
+  RING_STROKE,
+  ringLabelOf,
+  ringModel,
+} from "@/components/calorie-ring-model";
+import type { Figures, Ring } from "@/components/calorie-ring-model";
 import { Icon } from "@/components/icon";
 import { Tap } from "@/components/tap";
 import { formatGrams, formatKcal } from "@/lib/format";
@@ -40,9 +59,9 @@ import { figure, STAGGER_MS } from "@/theme/motion";
 import { darkTheme } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
-const SIZE = 132;
-const STROKE = 14;
-const RADIUS = (SIZE - STROKE) / 2;
+const SIZE = RING_SIZE;
+const STROKE = RING_STROKE;
+const RADIUS = RING_RADIUS;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 /** The movement ring sits inside the day's, as Activity nests its rings, its bolt on the top. */
@@ -62,12 +81,12 @@ const BOLT = "M13 3 5 14h6l-1 7 8-11h-6z";
 /** The card is warm and dark in either mode, so it carries its own colours; data colours come from the dark palette. */
 const CARD_TOP = "#5A3A22";
 const CARD_DEEP = "#2B211A";
-const INK = "#F6EDE1";
+const INK = RING_INK;
 const DIM = "rgba(246, 237, 225, 0.7)";
 const LINE = "rgba(246, 237, 225, 0.14)";
-const ARC_START = "#FFC266";
+const ARC_START = RING_ARC_START;
 const ARC_END = "#EB7F3F";
-const RED = "#FF7A6B";
+const RED = RING_RED;
 const GREEN = darkTheme.color.positive;
 
 /** The movement ring's second lap, a green apart from the first. */
@@ -75,9 +94,6 @@ const LAP = "#A6F0B8";
 
 /** Alcohol has no data colour of its own: it sits outside the four macros. */
 const WINE = "#D98BA8";
-
-/** Past this, the movement shown is an old reading and says so. */
-const STALE_MS = 60 * 60 * 1000;
 
 /** The day the usual one was passed and celebrated, so it is celebrated once. */
 const CELEBRATED_KEY = "gloups.ring.celebrated";
@@ -160,14 +176,6 @@ const Term = ({
   );
 };
 
-const ago = (at: Date, t: TFunction): string => {
-  const minutes = Math.round((Date.now() - at.getTime()) / 60_000);
-
-  return minutes < 60
-    ? t("home.ring.agoMinutes", { n: minutes })
-    : t("home.ring.agoHours", { n: Math.round(minutes / 60) });
-};
-
 const AnimatedCircle = createAnimatedComponent(Circle);
 
 /** An arc that grows from nothing, then slides to each new length. */
@@ -214,219 +222,6 @@ const Notch = ({ x, y }: { x: number; y: number }) => {
       animatedProps={animatedProps}
     />
   );
-};
-
-/** A part of a whole, capped at the whole, and nothing when there is no whole. */
-const ratioOf = (part: number, whole: number): number =>
-  whole > 0 ? Math.min(1, part / whole) : 0;
-
-// The usual day is already in the objective: only what the watch adds
-// beyond it is drawn on the day's ring, so green there always means "eat more".
-const bonusOf = (summary: DaySummary): number =>
-  summary.objectiveSource === "measured"
-    ? Math.max(0, summary.movingKcal - summary.usualMovingKcal)
-    : 0;
-
-// What is planned rides just after what is eaten, thinner: it says where
-// the day lands if the evening goes as decided, and nothing more.
-const plannedRatioOf = (summary: DaySummary, consumedRatio: number): number =>
-  summary.budgetKcal > 0
-    ? Math.max(
-        0,
-        Math.min(1 - consumedRatio, summary.plannedKcal / summary.budgetKcal)
-      )
-    : 0;
-
-const ringModel = (summary: DaySummary, readAt: Date | null, now: Date) => {
-  const bonus = bonusOf(summary);
-  // The inner ring fills towards the usual day, then laps it in another green.
-  const moved = summary.usualSource === "watch" || summary.activeDoneKcal > 0;
-  const usual = Math.max(1, summary.usualMovingKcal);
-  const over = summary.remainingKcal < 0;
-  // Ta dépense as the activity page adds it up: the body, the usual movement, and what the watch added.
-  const spentKcal = summary.restingKcal + summary.usualMovingKcal + bonus;
-  const pastSpent = over && summary.consumedKcal > spentKcal;
-  const consumedRatio = ratioOf(summary.consumedKcal, summary.budgetKcal);
-
-  return {
-    activityRatio: ratioOf(bonus, summary.budgetKcal),
-    bonus,
-    consumedRatio,
-    // The halo closes exactly at l'équilibre; only a day past it can reach here with ta dépense at or under the objective.
-    haloRatio: pastSpent
-      ? 1
-      : -summary.remainingKcal / (spentKcal - summary.budgetKcal),
-    lapRatio: Math.min(1, Math.max(0, summary.activeDoneKcal - usual) / usual),
-    moved,
-    movedRatio: Math.min(1, summary.activeDoneKcal / usual),
-    over,
-    pastRatio: pastSpent
-      ? ratioOf(summary.consumedKcal - spentKcal, summary.budgetKcal)
-      : 0,
-    pastSpent,
-    plannedRatio: plannedRatioOf(summary, consumedRatio),
-    raised: bonus > 0,
-    spentKcal,
-    stale:
-      moved && readAt !== null && now.getTime() - readAt.getTime() > STALE_MS,
-  };
-};
-
-type Ring = ReturnType<typeof ringModel>;
-
-const figuresOf = (summary: DaySummary, ring: Ring) => ({
-  before: formatKcal(ring.spentKcal - summary.consumedKcal),
-  bonus: formatKcal(ring.bonus),
-  budget: formatKcal(summary.budgetKcal),
-  eaten: formatKcal(summary.consumedKcal),
-  moved: formatKcal(summary.activeDoneKcal),
-  past: formatKcal(summary.consumedKcal - ring.spentKcal),
-  until: formatKcal(summary.untilRaiseKcal),
-  usual: formatKcal(summary.usualMovingKcal),
-});
-
-type Figures = ReturnType<typeof figuresOf>;
-
-const doorText = (ring: Ring, figures: Figures, t: TFunction): string => {
-  if (ring.over) {
-    return ring.pastSpent
-      ? t("home.ring.door.pastSpent", { kcal: figures.past })
-      : t("home.ring.door.losing");
-  }
-
-  return ring.raised ? t("home.ring.door.active") : t("home.ring.door.where");
-};
-
-const peekTextOf = (
-  summary: DaySummary,
-  ring: Ring,
-  figures: Figures,
-  t: TFunction
-): string => {
-  if (!ring.moved) {
-    return t("home.ring.peek.notMoved", figures);
-  }
-
-  if (ring.raised) {
-    return t("home.ring.peek.raised", figures);
-  }
-
-  return summary.untilRaiseKcal > 0
-    ? t("home.ring.peek.untilRaise", figures)
-    : t("home.ring.peek.usual", figures);
-};
-
-const ringHeadLabel = (
-  summary: DaySummary,
-  ring: Ring,
-  figures: Figures,
-  t: TFunction
-): string => {
-  if (!ring.over) {
-    return t("home.ring.label.left", {
-      budget: figures.budget,
-      left: formatKcal(summary.remainingKcal),
-    });
-  }
-
-  return t("home.ring.label.over", {
-    balance: ring.pastSpent
-      ? t("home.ring.label.pastSpent", { kcal: figures.past })
-      : t("home.ring.label.before", { kcal: figures.before }),
-    eaten: figures.eaten,
-    over: formatKcal(-summary.remainingKcal),
-  });
-};
-
-const ringLabelOf = (
-  summary: DaySummary,
-  ring: Ring,
-  figures: Figures,
-  t: TFunction
-): string => {
-  const head = ringHeadLabel(summary, ring, figures, t);
-
-  const movedPart = ring.moved
-    ? `, ${t("home.ring.movedUsualLabel", figures)}`
-    : "";
-
-  const untilPart =
-    ring.moved && !ring.raised && summary.untilRaiseKcal > 0
-      ? t("home.ring.label.until", figures)
-      : "";
-
-  return `${head}${movedPart}${untilPart}`;
-};
-
-// One notch where each meal ended, the last one excepted: that is the tip of
-// the arc, and a notch there would read as a gap.
-const notchesOf = (
-  eaten: DaySummary["meals"],
-  budgetKcal: number
-): { id: string; x: number; y: number }[] => {
-  const notches: { id: string; x: number; y: number }[] = [];
-  let sofar = 0;
-
-  for (const meal of eaten.slice(0, -1)) {
-    sofar += meal.totalKcal;
-    const ratio = budgetKcal > 0 ? sofar / budgetKcal : 0;
-
-    if (ratio >= 1) {
-      break;
-    }
-
-    const angle = ((-90 + 360 * ratio) * Math.PI) / 180;
-
-    notches.push({
-      id: meal.id,
-      x: SIZE / 2 + RADIUS * Math.cos(angle),
-      y: SIZE / 2 + RADIUS * Math.sin(angle),
-    });
-  }
-
-  return notches;
-};
-
-// Sized to clear the inner ring, which leaves less room once movement is drawn.
-const figureSizeOf = (moved: boolean, long: boolean): number => {
-  if (moved) {
-    return long ? 22 : 28;
-  }
-
-  return long ? 28 : 34;
-};
-
-const centreWord = (summary: DaySummary, ring: Ring, t: TFunction): string => {
-  if (ring.over) {
-    return t("home.ring.centre.eaten");
-  }
-
-  return summary.consumedKcal === 0
-    ? t("home.ring.centre.toEat")
-    : t("home.ring.centre.left");
-};
-
-const movedNote = (
-  summary: DaySummary,
-  ring: Ring,
-  readAt: Date | null,
-  t: TFunction
-): string | undefined => {
-  if (ring.stale && readAt !== null) {
-    return ago(readAt, t);
-  }
-
-  return summary.steps > 0
-    ? t("home.ring.steps", { steps: formatKcal(summary.steps) })
-    : undefined;
-};
-
-const doorColour = (ring: Ring): string => {
-  if (ring.pastSpent) {
-    return RED;
-  }
-
-  return ring.over ? INK : ARC_START;
 };
 
 const ignore = () => null;

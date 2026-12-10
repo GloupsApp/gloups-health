@@ -1,3 +1,5 @@
+import { withDefault } from '@gloups/contracts';
+import { Schema } from 'effect';
 import { DEFAULT_OFFLINE_COUNTRY, type OfflineCountry, readOfflineCountry } from '../domain/offline-country';
 
 /** How the Open Food Facts export tags a product sold in each country. */
@@ -5,6 +7,20 @@ const EXPORT_TAG: Record<OfflineCountry, string> = {
   fr: 'en:france',
   us: 'en:united-states',
 };
+
+const offlineManifestSchema = Schema.Struct({
+  /** Changes whenever a new catalogue is built; the phone compares it to its own. */
+  version: Schema.String,
+  products: Schema.Finite,
+  bytes: Schema.Finite,
+  /** The size once inflated, which is what a phone writes to disk. */
+  plainBytes: Schema.optionalKey(Schema.Finite),
+  country: Schema.String,
+  /** What changed since the build before, for a phone that holds that one. */
+  delta: withDefault(Schema.NullOr(Schema.Struct({ from: Schema.String, bytes: Schema.Finite })), null),
+});
+
+export const decodeOfflineManifest = Schema.decodeEffect(Schema.fromJsonString(offlineManifestSchema));
 
 /**
  * Where a country's build lands, named the same way by the build that writes

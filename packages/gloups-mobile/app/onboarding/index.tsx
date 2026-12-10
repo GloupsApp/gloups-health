@@ -9,7 +9,6 @@ import {
 import { router } from "expo-router";
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useState } from "react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,13 +17,20 @@ import { Button } from "@/components/button";
 import { Eyebrow } from "@/components/eyebrow";
 import { Icon } from "@/components/icon";
 import type { IconName } from "@/components/icon";
+import { MeasureRow } from "@/components/measure-row";
 import { NumberField } from "@/components/number-field";
+import {
+  BudgetPreview,
+  Group,
+  HealthCard,
+  Question,
+} from "@/components/onboarding/step-ui";
+import { Segmented } from "@/components/segmented";
 import { Tap } from "@/components/tap";
 import { getHealthBridge } from "@/health/bridge";
 import { healthStoreOffered } from "@/health/offered";
 import { connectHealth, healthConnected } from "@/health/sync";
 import { formatNumber } from "@/i18n/format";
-import { formatKcal } from "@/lib/format";
 import { useNow } from "@/lib/now";
 import { useDayStore, todayKey } from "@/store/day";
 import { useMeStore } from "@/store/me";
@@ -60,146 +66,6 @@ const suggestTarget = (
   return null;
 };
 
-const Question = ({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint: string;
-  children: ReactNode;
-}) => {
-  const theme = useTheme();
-
-  return (
-    <View style={{ gap: theme.space.xl }}>
-      <View style={{ gap: theme.space.xs, paddingHorizontal: theme.space.xs }}>
-        <Text
-          accessibilityRole="header"
-          style={[theme.text.title, { color: theme.color.ink }]}
-        >
-          {title}
-        </Text>
-        <Text style={[theme.text.body, { color: theme.color.inkSecondary }]}>
-          {hint}
-        </Text>
-      </View>
-      <View style={{ gap: theme.space.xl }}>{children}</View>
-    </View>
-  );
-};
-
-/** A grouped section, and under it what is wrong with its figures: a greyed button alone says nothing. */
-const Group = ({
-  hints,
-  children,
-}: {
-  hints: (string | null)[];
-  children: ReactNode;
-}) => {
-  const theme = useTheme();
-
-  return (
-    <View style={{ gap: 6 }}>
-      <View
-        style={{
-          backgroundColor: theme.color.card,
-          borderRadius: theme.radius.card,
-          overflow: "hidden",
-        }}
-      >
-        {children}
-      </View>
-      {hints.map(
-        (hint) =>
-          hint !== null && (
-            <Text
-              key={hint}
-              accessibilityLiveRegion="polite"
-              style={[
-                theme.text.caption,
-                {
-                  color: theme.color.danger,
-                  paddingHorizontal: theme.space.lg,
-                },
-              ]}
-            >
-              {hint}
-            </Text>
-          )
-      )}
-    </View>
-  );
-};
-
-/** The iOS segmented control: a sunken track, the chosen segment raised on it. */
-const Segmented = <Value extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: { value: Value; label: string }[];
-  value: Value;
-  onChange: (value: Value) => void;
-}) => {
-  const theme = useTheme();
-
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      style={{
-        backgroundColor: theme.color.track,
-        borderRadius: theme.radius.pill,
-        flexDirection: "row",
-        padding: 2,
-      }}
-    >
-      {options.map((option) => {
-        const active = option.value === value;
-
-        return (
-          <Tap
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: active, selected: active }}
-            hitSlop={{ bottom: 4, top: 4 }}
-            style={[
-              {
-                alignItems: "center",
-                borderRadius: theme.radius.pill,
-                flex: 1,
-                justifyContent: "center",
-                minHeight: 36,
-                paddingHorizontal: theme.space.sm,
-              },
-              active && {
-                backgroundColor:
-                  theme.mode === "dark"
-                    ? theme.color.surface
-                    : theme.color.card,
-                shadowColor: "#000000",
-                shadowOffset: { height: 1, width: 0 },
-                shadowOpacity: 0.12,
-                shadowRadius: 3,
-              },
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-              style={[theme.text.label, { color: theme.color.ink }]}
-            >
-              {option.label}
-            </Text>
-          </Tap>
-        );
-      })}
-    </View>
-  );
-};
-
 /** What VoiceOver reads for a figure: its label, and its unit when it has one. */
 const measureLabel = (
   t: TFunction,
@@ -231,57 +97,20 @@ const Measure = ({
   wrong: boolean;
   first?: boolean;
 }) => {
-  const theme = useTheme();
   const { t } = useTranslation();
 
   return (
-    <View style={{ paddingLeft: theme.space.lg }}>
-      <View
-        style={{
-          alignItems: "center",
-          borderTopColor: theme.color.line,
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          flexDirection: "row",
-          gap: theme.space.sm,
-          minHeight: 52,
-          paddingRight: theme.space.lg,
-        }}
-      >
-        <Text style={[theme.text.body, { color: theme.color.ink, flex: 1 }]}>
-          {label}
-        </Text>
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: theme.space.xs,
-          }}
-        >
-          <NumberField
-            value={value}
-            onChange={onChange}
-            accessibilityLabel={measureLabel(t, label, suffix)}
-            style={[
-              theme.text.body,
-              {
-                color: wrong ? theme.color.danger : theme.color.ink,
-                minHeight: 44,
-                minWidth: 44,
-                padding: 0,
-                textAlign: "right",
-              },
-            ]}
-          />
-          {suffix !== undefined && (
-            <Text
-              style={[theme.text.body, { color: theme.color.inkSecondary }]}
-            >
-              {suffix}
-            </Text>
-          )}
-        </View>
-      </View>
-    </View>
+    <MeasureRow
+      label={label}
+      value={value}
+      onChange={onChange}
+      suffix={suffix}
+      accessibilityLabel={measureLabel(t, label, suffix)}
+      wrong={wrong}
+      first={first}
+      minHeight={52}
+      minFieldWidth={44}
+    />
   );
 };
 
@@ -389,106 +218,6 @@ const readyAt = (
       !(draft.goal === "lose" && draft.expecting) &&
       !underFloor,
   ][step];
-
-/** Health, offered once: what it fills in, and the button that asks for it. */
-const HealthCard = ({
-  asking,
-  onConnect,
-  onLater,
-}: {
-  asking: boolean;
-  onConnect: () => void;
-  onLater: () => void;
-}) => {
-  const theme = useTheme();
-  const { t } = useTranslation();
-
-  return (
-    <View
-      style={{
-        backgroundColor: theme.color.card,
-        borderRadius: theme.radius.card,
-        gap: theme.space.md,
-        padding: theme.space.lg,
-      }}
-    >
-      <View style={{ flexDirection: "row", gap: theme.space.md }}>
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: theme.color.surface,
-            borderRadius: 8,
-            height: 30,
-            justifyContent: "center",
-            width: 30,
-          }}
-        >
-          <Icon name="heart" fill={theme.color.danger} size={17} />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[theme.text.bodyStrong, { color: theme.color.ink }]}>
-            {t("account.onboarding.healthCard.title", {
-              store: t("account.healthStore.ios"),
-            })}
-          </Text>
-          <Text
-            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-          >
-            {t("account.onboarding.healthCard.body")}
-          </Text>
-        </View>
-      </View>
-      <View style={{ flexDirection: "row", gap: theme.space.sm }}>
-        <Button
-          label={t("account.onboarding.healthCard.connect")}
-          size="compact"
-          loading={asking}
-          onPress={onConnect}
-        />
-        <Button
-          label={t("common.later")}
-          size="compact"
-          variant="ghost"
-          disabled={asking}
-          onPress={onLater}
-        />
-      </View>
-    </View>
-  );
-};
-
-/** The figure the three questions were for, before committing to it. */
-const BudgetPreview = ({
-  budget,
-  baseKcal,
-}: {
-  budget: number | null;
-  baseKcal: number;
-}) => {
-  const theme = useTheme();
-  const { t } = useTranslation();
-
-  return (
-    <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
-      <Text style={[theme.text.caption, { color: theme.color.inkSecondary }]}>
-        {budget === null
-          ? t("account.onboarding.dailyGoalWouldBe")
-          : t("account.dailyGoal")}
-      </Text>
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.6}
-        style={[theme.text.figure, { color: theme.color.ink }]}
-      >
-        {formatKcal(budget ?? baseKcal)}
-        <Text style={[theme.text.meta, { color: theme.color.inkSecondary }]}>
-          {"\u00A0cal"}
-        </Text>
-      </Text>
-    </View>
-  );
-};
 
 const OnboardingScreen = () => {
   const theme = useTheme();

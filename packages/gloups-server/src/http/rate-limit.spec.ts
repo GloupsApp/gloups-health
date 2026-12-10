@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { Effect } from 'effect';
 import { RateLimiter, type Throttle } from './rate-limit';
 
 const NOW = 1_000_000;
@@ -96,5 +97,24 @@ describe('the rate limiter', () => {
     expect(ask(limiter, NOW, { throttle, userId: 'user-1' }).allowed).toBe(true);
     expect(ask(limiter, NOW, { throttle, userId: 'user-1', ip: '203.0.113.2' }).allowed).toBe(false);
     expect(ask(limiter, NOW, { throttle, userId: 'user-2', ip: '203.0.113.2' }).allowed).toBe(true);
+  });
+
+  it('rejects immediately when the shared edge limiter denies the request', async () => {
+    const seen: { key: string; maxPerMinute: number }[] = [];
+    const limiter = new RateLimiter((key, maxPerMinute) => {
+      seen.push({ key, maxPerMinute });
+      return Effect.succeed(false);
+    });
+    const headers: Record<string, string> = {};
+
+    const allowed = await Effect.runPromise(
+      limiter.checkAsync(NOW, 'POST /api/auth/sign-in/email', '203.0.113.1', undefined, headers, {
+        short: { ttl: 60_000, limit: 5 },
+      }),
+    );
+
+    expect(allowed).toBe(false);
+    expect(headers['retry-after-short']).toBe('60');
+    expect(seen).toEqual([{ key: 'POST /api/auth/sign-in/email 203.0.113.1', maxPerMinute: 5 }]);
   });
 });
