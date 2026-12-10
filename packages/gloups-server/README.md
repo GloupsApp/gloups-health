@@ -342,6 +342,11 @@ bun run nx run @gloups/server:test
 
 For end-to-end tests, set `TEST_DATABASE_URL` to a disposable PostgreSQL database.
 The suite creates and deletes synthetic records. Apply the schema and run the suite.
+[`scripts/test-e2e.ts`](scripts/test-e2e.ts) runs the test files in one worker
+per core, each on its own copy of that database (`<name>_1`, `<name>_2`, …),
+which it makes with `CREATE DATABASE … TEMPLATE` and drops afterwards. The role
+needs `CREATEDB`, and nothing else may be connected to the database while the
+copies are made.
 
 ```sh
 DATABASE_URL="$TEST_DATABASE_URL" bun run --filter @gloups/server db:migrate

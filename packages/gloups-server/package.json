@@ -9,7 +9,7 @@
     "lint": "effect-tsgo oxlint --config .oxlintrc.json --deny-warnings src test scripts eval drizzle.config.ts",
     "typecheck": "tsc --project tsconfig.json",
     "test": "bun test ./src",
-    "test:e2e": "bun test ./test",
+    "test:e2e": "bun scripts/test-e2e.ts",
     "db:migrate": "bun src/db/migrate.ts",
     "db:generate": "drizzle-kit generate",
     "eval": "bun eval/run-eval.ts",
