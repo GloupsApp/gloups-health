@@ -93,9 +93,9 @@ These run everything:
 Selection stays off until a merge queue guards `main`, so that every check
 runs before a merge.
 
-The checks and typecheck jobs share Nx results through
+The checks, typecheck and mobile-bundle jobs share Nx results through
 [`scripts/nx-cache.ts`](scripts/nx-cache.ts): a pull request reuses the result
-of every lint, typecheck and build task whose inputs match the latest run on
-`main`. `main` and the merge queue start with no results and run every task.
+of every lint, typecheck, build and bundle task whose inputs match the latest
+run on `main`. Tests never come from the cache. `main` and the merge queue start with no results and run every task.
 A task reruns when any of its inputs in [`nx.json`](nx.json) changes, so a
 task that reads a file outside its package must list that file there.

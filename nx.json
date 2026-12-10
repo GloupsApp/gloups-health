@@ -30,6 +30,21 @@
       ],
       "outputs": ["{projectRoot}/dist"]
     },
+    "bundle": {
+      "dependsOn": ["^build"],
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        {
+          "runtime": "node --version"
+        },
+        {
+          "env": "NODE_ENV"
+        }
+      ],
+      "outputs": ["{projectRoot}/dist"]
+    },
     "lint": {
       "dependsOn": ["^build"],
       "cache": true,
