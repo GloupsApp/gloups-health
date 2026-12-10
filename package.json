@@ -8,8 +8,7 @@
   "scripts": {
     "build": "bun run typecheck && nx run-many -t build",
     "check": "bun run --parallel --no-exit-on-error format:check lint",
-    "typecheck": "nx run-many -t typecheck && bun run typecheck:root",
-    "typecheck:root": "tsc --project tsconfig.json && tsc --project tsconfig.alchemy.json && tsc --project scripts/tsconfig.json",
+    "typecheck": "nx run-many -t typecheck",
     "references": "bun scripts/references.ts",
     "fix": "bun fmt && vp lint --fix --deny-warnings && nx run @gloups/server:lint --fix && nx run-many -t lint -p @gloups/contracts @gloups/web",
     "lint": "vp lint --deny-warnings && nx run-many -t lint -p @gloups/server @gloups/contracts @gloups/web",
@@ -76,5 +75,8 @@
     "bun": "1.4.4",
     "node": ">=24.15.0"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.4",
+  "nx": {
+    "includedScripts": []
+  }
 }
