@@ -27,7 +27,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          filter: blob:none
       - &node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -36,26 +35,8 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.4
-      # PRs restore the node_modules that main saved for their lockfile. The
-      # install still runs on a hit, so a package.json that disagrees with
-      # bun.lock still fails.
-      - &modules
-        id: modules
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: &modules-path |
-            node_modules
-            packages/*/node_modules
-          key: &modules-key node-modules-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: node-modules-${{ runner.os }}-
       - &install
         run: bun install --frozen-lockfile
-      # Saved right after the install, so no build output rides along.
-      - if: steps.modules.outputs.cache-hit != 'true' # measure: PR saves too, main-only before merge
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: *modules-path
-          key: *modules-key
       # Each check runs even after another fails, so the job lists every failure.
       - run: bun run check
       - if: ${{ !cancelled() }}
@@ -88,7 +69,6 @@ jobs:
       - *checkout
       - *node
       - *bun
-      - *modules
       - *install
       - run: bun run nx run @gloups/server:build
       - run: bun run --filter @gloups/server test
@@ -106,7 +86,6 @@ jobs:
       - *checkout
       - *node
       - *bun
-      - *modules
       - *install
       - run: bun run ui:test:web
       - run: bun run nx run @gloups/web:test
@@ -120,7 +99,6 @@ jobs:
       - *checkout
       - *node
       - *bun
-      - *modules
       - *install
       - run: bun run contracts:build
       # A lockfile change restores the newest older cache, so Jest transforms
@@ -147,7 +125,6 @@ jobs:
       - *checkout
       - *node
       - *bun
-      - *modules
       - *install
       - run: bun run contracts:build
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
