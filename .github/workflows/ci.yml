@@ -158,14 +158,16 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - *start
-      # Postgres pulls and starts while the toolchain installs, where a service
-      # container would hold back the first step. The data directory is a
-      # tmpfs, so no volume stays behind on the runner.
-      - run: >-
-          (docker run -d --name postgres --tmpfs /var/lib/postgresql/data
-          -e POSTGRES_USER=gloups -e POSTGRES_PASSWORD=synthetic-test-password
-          -e POSTGRES_DB=gloups_test -p 127.0.0.1:5432:5432 postgres:16-alpine
-          > "$RUNNER_TEMP/postgres.log" 2>&1 &)
+      # The runner image ships PostgreSQL 18, the major version prod runs on
+      # Neon, as a service that is off by default. It starts while the toolchain
+      # installs, with no image to pull. Its data dies with the runner, so it
+      # skips the disk flushes that make a database durable. TLS is off, as it
+      # was in the Postgres container this replaces: Ubuntu turns it on with a
+      # self-signed certificate, which the server's client rejects.
+      - run: |
+          printf '%s\n' 'fsync = off' 'synchronous_commit = off' 'full_page_writes = off' 'ssl = off' \
+            | sudo tee /etc/postgresql/18/main/conf.d/ci.conf > /dev/null
+          (sudo systemctl start postgresql.service > "$RUNNER_TEMP/postgres.log" 2>&1 &)
       - *checkout
       - *bun
       - id: affected
@@ -182,12 +184,14 @@ jobs:
         run: bun run nx run @gloups/server:build --exclude-task-dependencies
       - if: steps.affected.outputs.run != 'false' && matrix.shard == 2
         run: bun run --filter @gloups/server test
-      # Over TCP, so the server the image runs during its init doesn't count.
       - if: steps.affected.outputs.run != 'false'
-        run: >-
-          timeout 60 sh -c 'until docker exec postgres pg_isready -h 127.0.0.1
-          -U gloups -d gloups_test; do sleep 1; done'
-          || { cat "$RUNNER_TEMP/postgres.log"; docker logs postgres; exit 1; }
+        run: |
+          timeout 60 sh -c 'until pg_isready -h 127.0.0.1 -p 5432; do sleep 1; done' \
+            || { cat "$RUNNER_TEMP/postgres.log"; sudo journalctl -u 'postgresql*' --no-pager | tail -50; exit 1; }
+          sudo -u postgres psql -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE gloups LOGIN SUPERUSER PASSWORD 'synthetic-test-password'" \
+            -c "CREATE DATABASE gloups_test OWNER gloups" \
+            -c "SHOW server_version"
       - if: steps.affected.outputs.run != 'false'
         run: bun run --filter @gloups/server db:migrate
         env:
