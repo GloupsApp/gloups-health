@@ -143,11 +143,17 @@ jobs:
       - *nx-save
       - *budget
 
+  # Two shards, each with its own Postgres, split the end-to-end files.
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       BUDGET: 120
+    strategy:
+      # Report both shards even when one fails.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - *start
       # Postgres pulls and starts while the toolchain installs, where a service
@@ -169,9 +175,10 @@ jobs:
       # dependency and build what they import first.
       - if: steps.affected.outputs.run != 'false'
         run: bun run contracts:build
-      - if: steps.affected.outputs.run != 'false'
+      # One shard builds while the other runs the unit tests.
+      - if: steps.affected.outputs.run != 'false' && matrix.shard == 1
         run: bun run nx run @gloups/server:build --exclude-task-dependencies
-      - if: steps.affected.outputs.run != 'false'
+      - if: steps.affected.outputs.run != 'false' && matrix.shard == 2
         run: bun run --filter @gloups/server test
       # Over TCP, so the server the image runs during its init doesn't count.
       - if: steps.affected.outputs.run != 'false'
@@ -183,10 +190,28 @@ jobs:
         run: bun run --filter @gloups/server db:migrate
         env:
           DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:5432/gloups_test
+      # Bun splits the files by the times in test/timings.json. Main also
+      # records this shard's times, as the e2e-timings artifacts that
+      # scripts/e2e-timings.ts copies into that file.
       - if: steps.affected.outputs.run != 'false'
-        run: bun run --filter @gloups/server test:e2e
+        run: |
+          timings=(--timings=test/timings.json)
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            timings=(--timings="$RUNNER_TEMP/e2e-timings.json" "${timings[@]}" --update-timings)
+          fi
+          bun run --filter @gloups/server test:e2e --shard=${{ matrix.shard }}/2 "${timings[@]}" \
+            --reporter=junit --reporter-outfile="$RUNNER_TEMP/e2e.xml"
         env:
           TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:5432/gloups_test
+      # Fails unless this shard ran exactly its part of the plan, and the
+      # parts of both shards cover every file.
+      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
+        run: bun scripts/shard-proof.ts packages/gloups-server test test/timings.json ${{ matrix.shard }}/2 "$RUNNER_TEMP/e2e.xml"
+      - if: github.event_name == 'push' && steps.affected.outputs.run != 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-timings-${{ matrix.shard }}
+          path: ${{ runner.temp }}/e2e-timings.json
       - *budget
 
   web:

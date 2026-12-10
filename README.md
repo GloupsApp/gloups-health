@@ -96,6 +96,15 @@ runs before a merge.
 The checks, typecheck and mobile-bundle jobs share Nx results through
 [`scripts/nx-cache.ts`](scripts/nx-cache.ts): a pull request reuses the result
 of every lint, typecheck, build and bundle task whose inputs match the latest
-run on `main`. Tests never come from the cache. `main` and the merge queue start with no results and run every task.
-A task reruns when any of its inputs in [`nx.json`](nx.json) changes, so a
-task that reads a file outside its package must list that file there.
+run on `main`. Tests never come from the cache. `main` and the merge queue
+start with no results and run every task. A task reruns when any of its inputs
+in [`nx.json`](nx.json) changes, so a task that reads a file outside its
+package must list that file there.
+
+The server job runs as two shards, each with its own Postgres. Bun splits the
+end-to-end files between them by the times in
+[`test/timings.json`](packages/gloups-server/test/timings.json), and
+[`scripts/shard-proof.ts`](scripts/shard-proof.ts) fails a shard unless it ran
+exactly its part and the two parts cover every file. Each run on `main` records
+the files' times as artifacts; to rebalance, run `bun scripts/e2e-timings.ts`
+and commit the result.
