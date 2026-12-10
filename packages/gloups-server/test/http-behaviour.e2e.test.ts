@@ -24,10 +24,10 @@ describe('HTTP behaviour', () => {
 
   afterAll(() => api.close());
 
-  function send(path: string, init: RequestInit = {}, authenticated = true) {
+  function send(path: string, init: RequestInit = {}, authenticated = true, on = { url: base, token }) {
     const headers = new Headers(init.headers);
-    if (authenticated) headers.set('authorization', `Bearer ${token}`);
-    return fetch(`${base}${path}`, { ...init, headers });
+    if (authenticated) headers.set('authorization', `Bearer ${on.token}`);
+    return fetch(`${on.url}${path}`, { ...init, headers });
   }
 
   /** The request line exactly as written: fetch would tidy the slashes away. */
@@ -250,20 +250,44 @@ describe('HTTP behaviour', () => {
     expect(response.headers.get('x-ratelimit-limit-short')).toBeNull();
   });
 
+  /**
+   * Runs on an API of its own: the limits count per address, and every test
+   * here calls from the same one, so spending them on the shared API would
+   * throttle the scenarios that come after.
+   */
+  async function onOwnApi(use: (on: { url: string; token: string }) => Promise<void>) {
+    const own = await startTestApi(undefined, { NODE_ENV: 'development' });
+    try {
+      await use({ url: own.url, token: (await signInAs(own.url, SecureRandom.uuidV4Unsafe())).body.accessToken });
+    } finally {
+      await own.close();
+    }
+  }
+
+  async function exhaustFoods(on: { url: string; token: string }) {
+    let last = await send('/foods', {}, true, on);
+    for (let hit = 0; hit < 60 && last.status !== 429; hit += 1) last = await send('/foods', {}, true, on);
+    return last;
+  }
+
   it('holds a route at its limit with the exact 429', async () => {
-    let last = await send('/foods');
-    for (let hit = 0; hit < 60 && last.status !== 429; hit += 1) last = await send('/foods');
-    expect(last.status).toBe(429);
-    expect(await last.json()).toEqual({
-      statusCode: 429,
-      message: 'ThrottlerException: Too Many Requests',
+    await onOwnApi(async (on) => {
+      const last = await exhaustFoods(on);
+      expect(last.status).toBe(429);
+      expect(await last.json()).toEqual({
+        statusCode: 429,
+        message: 'ThrottlerException: Too Many Requests',
+      });
+      expect(Number(last.headers.get('retry-after-short'))).toBeGreaterThan(0);
     });
-    expect(Number(last.headers.get('retry-after-short'))).toBeGreaterThan(0);
   });
 
   it('counts each route on its own', async () => {
-    const response = await send('/favorites');
-    expect(response.status).toBe(200);
+    await onOwnApi(async (on) => {
+      expect((await exhaustFoods(on)).status).toBe(429);
+      const response = await send('/favorites', {}, true, on);
+      expect(response.status).toBe(200);
+    });
   });
 });
 

@@ -1,5 +1,5 @@
 import { requireRow } from './fixtures';
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test';
 import { startTestApi, type TestApi } from './test-api';
 import { Deferred, Effect } from 'effect';
 import { eq, like } from 'drizzle-orm';
@@ -73,8 +73,6 @@ describe('coach', () => {
   let app: TestApi;
   let db: Database['Service'];
   let claude: AgentStub;
-  let accessToken: string;
-  let userId: string;
 
   beforeAll(async () => {
     claude = new AgentStub();
@@ -82,10 +80,15 @@ describe('coach', () => {
     claude.next = cafeAuLait;
     app = await startTestApi(claude);
     db = app.db;
+  });
 
-    const signIn = await signInAs(app.url, 'test-coach-1');
-    accessToken = signIn.body.accessToken;
-    userId = signIn.body.userId;
+  // Each scenario starts from the same script, whatever the one before it left.
+  beforeEach(() => {
+    claude.next = cafeAuLait;
+    claude.toolCalls = [];
+    claude.reply = 'Rien à ajouter.';
+    claude.results = [];
+    claude.seen = [];
   });
 
   afterAll(async () => {
@@ -95,12 +98,32 @@ describe('coach', () => {
     });
   });
 
-  const auth = () => ({ Authorization: `Bearer ${accessToken}` });
-  // The suite reads the coach's own words in French, the language of its stubs.
-  const ask = (text: string) =>
-    request(app.url).post('/coach/messages').set({ ...auth(), 'accept-language': 'fr' }).send({ text });
+  /** A synthetic person of its own: an empty thread, an empty journal and the whole free quota. */
+  const freshUser = async (label: string) => {
+    const { accessToken, userId } = (await signInAs(app.url, `test-coach-${label}`)).body;
+    const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+    // The suite reads the coach's own words in French, the language of its stubs.
+    const ask = (text: string) =>
+      request(app.url).post('/coach/messages').set({ ...auth(), 'accept-language': 'fr' }).send({ text });
+    return { auth, userId, ask };
+  };
+
+  /** A turn in which the coach notes a café au lait, then a script left blank for what follows. */
+  const logCafe = async (
+    person: Awaited<ReturnType<typeof freshUser>>,
+    input: Record<string, unknown> = { description: 'un café au lait' },
+  ) => {
+    claude.next = cafeAuLait;
+    claude.toolCalls = [{ name: 'log_meal', input }];
+    claude.reply = "C'est noté.";
+    const turn = read((await person.ask('note-moi un café au lait').expect(200)).text);
+    claude.toolCalls = [];
+    claude.seen = [];
+    return requireRow(turn.done?.meals[0]);
+  };
 
   it('answers a plain question, in pieces, then whole', async () => {
+    const { ask } = await freshUser('plain');
     claude.reply = "Il te reste 950 kcal, c'est confortable.";
 
     const turn = read((await ask("J'ai quoi comme marge ce soir ?").expect(200)).text);
@@ -113,6 +136,8 @@ describe('coach', () => {
   });
 
   it('keeps both sides of the exchange', async () => {
+    const { auth, ask } = await freshUser('both-sides');
+    await ask("J'ai quoi comme marge ce soir ?").expect(200);
     const response = await request(app.url).get('/coach/messages').set(auth()).expect(200);
 
     expect(response.body.messages).toHaveLength(2);
@@ -168,6 +193,9 @@ describe('coach', () => {
   }, 8_000);
 
   it('carries the recent exchange, labelled, with the question last', async () => {
+    const { ask } = await freshUser('recent');
+    claude.reply = "Il te reste 950 kcal, c'est confortable.";
+    await ask("J'ai quoi comme marge ce soir ?").expect(200);
     claude.reply = 'Oui, ça rentre.';
     await ask("et si j'en reprends une part ?").expect(200);
 
@@ -225,6 +253,7 @@ describe('coach', () => {
   });
 
   it('logs a meal when asked, and says which one', async () => {
+    const { userId, ask } = await freshUser('log');
     claude.toolCalls = [{ name: 'log_meal', input: { description: 'un café au lait' } }];
     claude.reply = "C'est noté.";
 
@@ -241,6 +270,9 @@ describe('coach', () => {
   });
 
   it('announces the meal it logged', async () => {
+    const person = await freshUser('announce');
+    const { ask } = person;
+    await logCafe(person);
     // Asked for minutes after the café au lait, and noted as its own snack.
     claude.next = {
       title: 'Carreau de chocolat',
@@ -277,6 +309,9 @@ describe('coach', () => {
   });
 
   it('corrects the last meal when asked to change it', async () => {
+    const person = await freshUser('correct');
+    const { ask } = person;
+    await logCafe(person);
     claude.next = cafeAuLait;
     claude.toolCalls = [{ name: 'fix_meal', input: { correction: 'sans le chocolat finalement' } }];
     claude.reply = 'Corrigé.';
@@ -288,6 +323,7 @@ describe('coach', () => {
   });
 
   it('reads further back when the question needs it', async () => {
+    const { ask } = await freshUser('further');
     claude.toolCalls = [{ name: 'read_days', input: { days: 30 } }];
     claude.reply = 'Sur trente jours tu es plutôt régulier.';
 
@@ -297,6 +333,7 @@ describe('coach', () => {
   });
 
   it('sees the scale month by month, and week by week when it asks', async () => {
+    const { userId, ask } = await freshUser('scale');
     await Effect.runPromise(
       db.insert(tables.weightEntry).values([
         { userId, measuredAt: new Date(Date.now() - 400 * 86_400_000), kg: 82 },
@@ -317,6 +354,7 @@ describe('coach', () => {
   });
 
   it('says something rather than nothing when the turn comes back empty', async () => {
+    const { ask } = await freshUser('empty-turn');
     // The SDK caps the rounds itself; a turn that ran out of them answers with
     // no text, and the person must not be handed a blank bubble.
     claude.toolCalls = [];
@@ -328,18 +366,8 @@ describe('coach', () => {
   });
 
   describe('acting on the journal', () => {
-    let theirs: { Authorization: string };
-    let theirId: string;
-    const theirAsk = (text: string) =>
-      request(app.url).post('/coach/messages').set({ ...theirs, 'accept-language': 'fr' }).send({ text });
-
-    beforeAll(async () => {
-      const fresh = await signInAs(app.url, 'test-coach-journal');
-      theirs = { Authorization: `Bearer ${fresh.body.accessToken}` };
-      theirId = fresh.body.userId;
-    });
-
     it('notes a meal on the day she says, and confirms it when the turn says nothing', async () => {
+      const { ask: theirAsk } = await freshUser('journal-day');
       claude.next = cafeAuLait;
       claude.toolCalls = [
         { name: 'log_meal', input: { description: 'un café au lait hier matin', daysAgo: 1, time: '08:30' } },
@@ -356,6 +384,7 @@ describe('coach', () => {
     });
 
     it('keeps every meal of a turn, and shows today with ids and the long view', async () => {
+      const { ask: theirAsk } = await freshUser('journal-turn');
       claude.next = cafeAuLait;
       claude.toolCalls = [
         { name: 'log_meal', input: { description: 'un café au lait' } },
@@ -377,7 +406,15 @@ describe('coach', () => {
     });
 
     it('answers rather than fails when the free analyses of the day are spent', async () => {
-      // Three meals noted already: a fourth needs an analysis the free tier no longer has.
+      const person = await freshUser('journal-spent');
+      const { userId: theirId, ask: theirAsk } = person;
+      await logCafe(person);
+      // The free analyses of the day are spent: putting the café right needs one more.
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      await Effect.runPromise(
+        db.update(tables.user).set({ quotaDate: today, quotaUsed: 3 }).where(eq(tables.user.id, theirId)),
+      );
       claude.toolCalls = [{ name: 'fix_meal', input: { correction: 'sans sucre' } }];
       claude.results = [];
       claude.reply = "Je n'ai pas pu le corriger aujourd'hui.";
@@ -385,10 +422,14 @@ describe('coach', () => {
       const turn = read((await theirAsk('enlève le sucre').expect(200)).text);
       expect(turn.done?.meals).toEqual([]);
       expect(claude.results[0]).toContain("Plus d'analyse gratuite");
-      await Effect.runPromise(db.update(tables.user).set({ tier: 'paid' }).where(eq(tables.user.id, theirId)));
     });
 
     it('puts right the meal it is pointed at rather than the last one', async () => {
+      const person = await freshUser('journal-pointed');
+      const { userId: theirId, ask: theirAsk } = person;
+      // Yesterday's café, then today's: the one pointed at is not the last.
+      await logCafe(person, { description: 'un café au lait hier matin', daysAgo: 1, time: '08:30' });
+      await logCafe(person);
       const [first] = await Effect.runPromise(
         db.query.meal.findMany({ where: { userId: theirId }, orderBy: { eatenAt: 'asc' }, columns: { id: true } }),
       );
@@ -401,6 +442,8 @@ describe('coach', () => {
     });
 
     it('portions out a plate, then notes it once from the thread', async () => {
+      const { auth, ask: theirAsk } = await freshUser('journal-plate');
+      const theirs = auth();
       claude.toolCalls = [
         {
           name: 'show_plate',
@@ -437,6 +480,10 @@ describe('coach', () => {
     });
 
     it('takes a meal out, and the thread remembers the addition as undone', async () => {
+      const person = await freshUser('journal-remove');
+      const { auth, userId: theirId, ask: theirAsk } = person;
+      const theirs = auth();
+      await logCafe(person);
       const latest = await Effect.runPromise(
         Effect.map(
           db.query.meal.findFirst({ where: { userId: theirId }, orderBy: { eatenAt: 'desc' }, columns: { id: true } }),
@@ -463,6 +510,7 @@ describe('coach', () => {
   });
 
   it("fixes the week's lever, shows it on the thread and tallies it in the prompt", async () => {
+    const { auth, ask } = await freshUser('lever');
     claude.toolCalls = [
       { name: 'set_lever', input: { title: '90 g de protéines par jour', kind: 'protein', target: 90 } },
     ];
@@ -505,6 +553,7 @@ describe('coach', () => {
   });
 
   it('refuses once the weekly quota is spent', async () => {
+    const { userId, ask } = await freshUser('weekly-quota');
     await Effect.runPromise(
       db
         .update(tables.user)
@@ -517,6 +566,7 @@ describe('coach', () => {
   });
 
   it('rejects an empty question', async () => {
+    const { auth } = await freshUser('empty-question');
     await request(app.url).post('/coach/messages').set(auth()).send({ text: '' }).expect(400);
   });
 });

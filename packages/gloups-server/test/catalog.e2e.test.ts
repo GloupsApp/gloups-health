@@ -123,6 +123,12 @@ describe('catalog', () => {
 
   const auth = () => ({ Authorization: `Bearer ${accessToken}` });
 
+  /** The skyr as Open Food Facts gives it, stored afresh whatever an earlier scenario did to the local copy. */
+  const storedSkyr = async () => {
+    await Effect.runPromise(db.delete(tables.product).where(eq(tables.product.barcode, '3033710065967')));
+    await request(app.url).get('/catalog/barcode/3033710065967').set(auth()).expect(200);
+  };
+
   it('reads a product and suggests the portions people actually eat', async () => {
     const response = await request(app.url).get('/catalog/barcode/3033710065967').set(auth()).expect(200);
 
@@ -150,6 +156,7 @@ describe('catalog', () => {
   });
 
   it('serves the second lookup from the local copy', async () => {
+    await storedSkyr();
     const before = calls;
     await request(app.url).get('/catalog/barcode/3033710065967').set(auth()).expect(200);
 
@@ -263,6 +270,8 @@ describe('catalog', () => {
   });
 
   it('serves the packaging full size when asked', async () => {
+    // The image address comes from the stored product.
+    await storedSkyr();
     // A cut kept by an earlier run would be served without asking Open Food Facts again.
     await rm(resolve(app.env.GLOUPS_CATALOG_DIR, 'images', '3033710065967.full.jpg'), { force: true });
 
@@ -275,6 +284,7 @@ describe('catalog', () => {
   });
 
   it('rates a product and says which additive held it back', async () => {
+    await storedSkyr();
     const response = await request(app.url).get('/catalog/barcode/3033710065967').set(auth()).expect(200);
 
     // Clean nutrition, unprocessed and organic, but the EFSA flags the nitrite.
@@ -291,6 +301,7 @@ describe('catalog', () => {
   });
 
   it('keeps the EFSA verdict rather than asking for it on every scan', async () => {
+    await storedSkyr();
     await request(app.url).get('/catalog/barcode/3033710065967').set(auth()).expect(200);
 
     const stored = await Effect.runPromise(
@@ -300,6 +311,7 @@ describe('catalog', () => {
   });
 
   it('goes back to the source for a row written before the health fields existed', async () => {
+    await storedSkyr();
     await Effect.runPromise(
       db
         .update(tables.product)
@@ -315,6 +327,7 @@ describe('catalog', () => {
   });
 
   it('reads the nutrients against the official thresholds', async () => {
+    await storedSkyr();
     const response = await request(app.url).get('/catalog/barcode/3033710065967').set(auth()).expect(200);
 
     const nutrients = response.body.nutrients as { key: string; level: string; tone: string }[];
@@ -323,6 +336,7 @@ describe('catalog', () => {
   });
 
   it('suggests better products from the same shelf, never the product itself', async () => {
+    await storedSkyr();
     // A product already rated A has nothing better to point at, so knock it down.
     await Effect.runPromise(
       db.update(tables.product).set({ nutriscoreGrade: 'c' }).where(eq(tables.product.barcode, '3033710065967')),
@@ -344,6 +358,7 @@ describe('catalog', () => {
   });
 
   it('has nothing to suggest for a product already at the top', async () => {
+    await storedSkyr();
     await Effect.runPromise(
       db.update(tables.product).set({ nutriscoreGrade: 'a' }).where(eq(tables.product.barcode, '3033710065967')),
     );

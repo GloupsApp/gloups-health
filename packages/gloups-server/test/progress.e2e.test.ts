@@ -12,7 +12,6 @@ describe('progress', () => {
   let app: TestApi;
   let db: Database['Service'];
   let accessToken: string;
-  let userId: string;
 
   // The day as the API counts it, in the profile's zone: a UTC date is
   // yesterday's from 23:00 to midnight UTC, and the tests failed then.
@@ -25,13 +24,14 @@ describe('progress', () => {
     return day.toISOString().slice(0, 10);
   };
 
-  beforeAll(async () => {
-    app = await startTestApi();
-    db = app.db;
-
-    const signIn = await signInAs(app.url, 'test-progress-1');
-    accessToken = signIn.body.accessToken;
-    userId = signIn.body.userId;
+  /**
+   * A user installed fifteen days ago, with four logged days out of the last
+   * seven and two weeks of steady loss. The scenarios that only read share one;
+   * the ones that write to it get their own.
+   */
+  const seeded = async (label: string) => {
+    const signIn = await signInAs(app.url, label);
+    const userId = signIn.body.userId;
     // Installed before the first reading below, so the road starts there.
     await Effect.runPromise(
       db
@@ -89,6 +89,13 @@ describe('progress', () => {
         }),
       );
     }
+    return { accessToken: signIn.body.accessToken, userId };
+  };
+
+  beforeAll(async () => {
+    app = await startTestApi();
+    db = app.db;
+    ({ accessToken } = await seeded('test-progress-1'));
   });
 
   afterAll(async () => {
@@ -97,7 +104,7 @@ describe('progress', () => {
     });
   });
 
-  const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+  const authFor = (token: string) => () => ({ Authorization: `Bearer ${token}` });
 
   const read = (token = accessToken) =>
     request(app.url)
@@ -177,7 +184,8 @@ describe('progress', () => {
   });
 
   it('says nothing about the estimates until ten portions were put right', async () => {
-    const before = await read();
+    const { accessToken, userId } = await seeded('test-progress-corrections');
+    const before = await read(accessToken);
     expect(before.body.corrections).toBeNull();
 
     await Effect.runPromise(
@@ -196,11 +204,13 @@ describe('progress', () => {
       ),
     );
 
-    const after = await read();
+    const after = await read(accessToken);
     expect(after.body.corrections).toMatchObject({ count: 10, bias: 0.2, spread: 0.2 });
   });
 
   it('reads a light day as whole once its missing meals are said to be skipped', async () => {
+    const { accessToken, userId } = await seeded('test-progress-light-day');
+    const auth = authFor(accessToken);
     const date = dayOffset(5);
     await Effect.runPromise(
       db.insert(tables.meal).values({
@@ -223,19 +233,19 @@ describe('progress', () => {
       body.month.find((day) => day.date === date)!;
 
     // A lunch alone, under half the day: half written.
-    expect(that((await read()).body).complete).toBe(false);
+    expect(that((await read(accessToken)).body).complete).toBe(false);
 
     for (const mealType of ['breakfast', 'dinner']) {
       await request(app.url).post(`/days/${date}/fasted`).set(auth()).send({ mealType, fasted: true }).expect(204);
     }
-    expect(that((await read()).body).complete).toBe(true);
+    expect(that((await read(accessToken)).body).complete).toBe(true);
 
     await request(app.url)
       .post(`/days/${date}/fasted`)
       .set(auth())
       .send({ mealType: 'dinner', fasted: false })
       .expect(204);
-    expect(that((await read()).body).complete).toBe(false);
+    expect(that((await read(accessToken)).body).complete).toBe(false);
   });
 
   it('reads the weight trend as a rate per week, with its uncertainty', async () => {
@@ -362,9 +372,11 @@ describe('progress', () => {
   });
 
   it('draws the objective the day screen shows, scale correction included', async () => {
+    const { accessToken, userId } = await seeded('test-progress-objective');
+    const auth = authFor(accessToken);
     await Effect.runPromise(db.update(tables.user).set({ budgetAdjustKcal: -150 }).where(eq(tables.user.id, userId)));
 
-    const progress = await read();
+    const progress = await read(accessToken);
     const today = progress.body.month.at(-1);
     const day = await request(app.url).get(`/days/${today.date}`).set(auth());
 

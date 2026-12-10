@@ -73,18 +73,12 @@ describe('analysis', () => {
   let app: TestApi;
   let db: Database['Service'];
   let claude: AgentStub;
-  let accessToken: string;
-  let userId: string;
 
   beforeAll(async () => {
     claude = new AgentStub();
     claude.next = estimation;
     app = await startTestApi(claude);
     db = app.db;
-
-    const signIn = await signInAs(app.url, 'test-analysis-1');
-    accessToken = signIn.body.accessToken;
-    userId = signIn.body.userId;
   });
 
   afterAll(async () => {
@@ -94,11 +88,71 @@ describe('analysis', () => {
     });
   });
 
-  const analyse = (text: string) =>
-    request(app.url)
-      .post('/analysis/text')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({ text, eatenAt: '2026-09-10T19:20:00.000Z' });
+  /** A synthetic person of its own, with the whole free quota, and the model back on its usual answer. */
+  const freshUser = async (label: string) => {
+    claude.next = estimation;
+    const { accessToken, userId } = (await signInAs(app.url, `test-analysis-${label}`)).body;
+    const analyse = (text: string) =>
+      request(app.url)
+        .post('/analysis/text')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ text, eatenAt: '2026-09-10T19:20:00.000Z' });
+    return { accessToken, userId, analyse };
+  };
+
+  /** Counts analyses as already answered today, as the quota reads them. */
+  const alreadyUsed = (userId: string, quotaUsed: number) => {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    return Effect.runPromise(
+      db.update(tables.user).set({ quotaDate: today, quotaUsed }).where(eq(tables.user.id, userId)),
+    );
+  };
+
+  /**
+   * Empties the shared answers, for a scenario that needs its first question
+   * to reach the model whatever another scenario asked before.
+   */
+  const forgetCachedAnswers = () => Effect.runPromise(db.delete(tables.analysisCache));
+
+  /** A person who drinks a Nesquik hot chocolate, paid so the quota never stands in the way. */
+  const withNesquikHabit = async (label: string) => {
+    const person = await freshUser(label);
+    await Effect.runPromise(db.update(tables.user).set({ tier: 'paid' }).where(eq(tables.user.id, person.userId)));
+    await insertMealFixture(
+      db,
+      {
+        userId: person.userId,
+        eatenAt: new Date('2026-09-08T07:30:00.000Z'),
+        mealType: 'breakfast',
+        source: 'text',
+        status: 'analyzed',
+        title: 'Chocolat chaud au lait demi-écrémé',
+        totalKcal: 188,
+        kcalLow: 188,
+        kcalHigh: 188,
+      },
+      [
+        {
+          name: 'Chocolat en poudre Nesquik',
+          quantity: 20,
+          unit: 'g',
+          grams: 20,
+          hidden: false,
+          kcal: 78,
+          proteinG: 2,
+          carbG: 16,
+          fatG: 1,
+          fiberG: 1.5,
+          alcoholG: 0,
+          alternatives: [],
+          confidence: 1,
+          position: 0,
+        },
+      ],
+    );
+    return person;
+  };
 
   it('rejects invalid quota configuration before listening', async () => {
     await startTestApi(claude, { GLOUPS_FREE_ANALYSES_PER_DAY: 'invalid' }).then(
@@ -111,6 +165,9 @@ describe('analysis', () => {
   });
 
   it('turns a sentence into a meal whose total matches its own items', async () => {
+    const { analyse } = await freshUser('sentence');
+    // Another scenario may have asked the same words of a person with no history.
+    await forgetCachedAnswers();
     const response = await analyse('poulet curry avec du riz').expect(201);
 
     expect(response.body.meal.title).toBe('Poulet curry, riz basmati');
@@ -123,11 +180,15 @@ describe('analysis', () => {
   });
 
   it('spends one analysis of the free quota', async () => {
+    const { userId, analyse } = await freshUser('spend');
+    await alreadyUsed(userId, 1);
     const response = await analyse('deux oeufs sur le plat').expect(201);
     expect(response.body.quota.remaining).toBe(1);
   });
 
   it('asks again once the person has a history the prompt carries', async () => {
+    const { analyse } = await freshUser('again');
+    await analyse('poulet curry avec du riz').expect(201);
     // The first meal made the dish a habit, so the prompt is no longer the
     // one that was cached: the same words are a different question now.
     const before = claude.calls;
@@ -138,6 +199,8 @@ describe('analysis', () => {
   });
 
   it('refuses once the daily quota is spent', async () => {
+    const { userId, analyse } = await freshUser('spent');
+    await alreadyUsed(userId, 3);
     const response = await analyse('une banane').expect(403);
     expect(response.body.code).toBe('quota_exhausted');
     expect(typeof response.body.resetsAt).toBe('string');
@@ -227,6 +290,7 @@ describe('analysis', () => {
   });
 
   it('rejects an empty description', async () => {
+    const { accessToken } = await freshUser('empty');
     await request(app.url)
       .post('/analysis/text')
       .set('Authorization', `Bearer ${accessToken}`)
@@ -235,41 +299,7 @@ describe('analysis', () => {
   });
 
   it('hands the model what this person already eats when the words match', async () => {
-    // The quota tests above spent this account's free analyses.
-    await Effect.runPromise(db.update(tables.user).set({ tier: 'paid' }).where(eq(tables.user.id, userId)));
-    await insertMealFixture(
-      db,
-      {
-        userId,
-        eatenAt: new Date('2026-09-08T07:30:00.000Z'),
-        mealType: 'breakfast',
-        source: 'text',
-        status: 'analyzed',
-        title: 'Chocolat chaud au lait demi-écrémé',
-        totalKcal: 188,
-        kcalLow: 188,
-        kcalHigh: 188,
-      },
-      [
-        {
-          name: 'Chocolat en poudre Nesquik',
-          quantity: 20,
-          unit: 'g',
-          grams: 20,
-          hidden: false,
-          kcal: 78,
-          proteinG: 2,
-          carbG: 16,
-          fatG: 1,
-          fiberG: 1.5,
-          alcoholG: 0,
-          alternatives: [],
-          confidence: 1,
-          position: 0,
-        },
-      ],
-    );
-
+    const { accessToken } = await withNesquikHabit('habits');
     await request(app.url)
       .post('/analysis/text')
       .set('Authorization', `Bearer ${accessToken}`)
@@ -281,7 +311,8 @@ describe('analysis', () => {
   });
 
   it('keeps one person habits out of another person estimate', async () => {
-    const other = await signInAs(app.url, 'test-analysis-2');
+    await withNesquikHabit('habits-kept');
+    const other = await signInAs(app.url, 'test-analysis-other');
 
     await request(app.url)
       .post('/analysis/text')
@@ -293,7 +324,10 @@ describe('analysis', () => {
   });
 
   it('lets two people share one answer when neither prompt carries anything personal', async () => {
+    const { accessToken } = await freshUser('share');
     const other = await signInAs(app.url, 'test-analysis-3');
+    // The first of the two has to be the one that asks the model.
+    await forgetCachedAnswers();
 
     const before = claude.calls;
     const sentence = { text: 'une tranche de pain complet', eatenAt: '2026-09-11T16:00:00.000Z' };
@@ -318,6 +352,14 @@ describe('analysis', () => {
   });
 
   it('parts the two as soon as one of them has corrected something', async () => {
+    const { accessToken, userId } = await freshUser('parts');
+    const sentence = { text: 'une tranche de pain complet', eatenAt: '2026-09-11T16:00:00.000Z' };
+    // The answer this person shares with anyone else who said the same.
+    await request(app.url)
+      .post('/analysis/text')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send(sentence)
+      .expect(201);
     await Effect.runPromise(db.insert(tables.correction).values({ userId, text: 'mes tranches font 50 g' }));
 
     const before = claude.calls;

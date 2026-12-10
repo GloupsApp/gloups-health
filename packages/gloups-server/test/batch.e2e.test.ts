@@ -92,19 +92,19 @@ describe('batch cooking', () => {
   let app: TestApi;
   let db: Database['Service'];
   let claude: AgentStub;
-  let accessToken: string;
-  let userId: string;
 
   beforeAll(async () => {
     claude = new AgentStub();
     claude.next = answer as never;
     app = await startTestApi(claude);
     db = app.db;
+  });
 
-    const signIn = await signInAs(app.url, 'test-batch-1');
-    accessToken = signIn.body.accessToken;
-    userId = signIn.body.userId;
-
+  /** A synthetic person of its own, with a profile, and the kitchen below saved when asked. */
+  async function freshUser(label: string, { withKitchen = false } = {}) {
+    const { accessToken, userId } = (await signInAs(app.url, `test-batch-${label}`)).body;
+    const auth = () => ({ authorization: `Bearer ${accessToken}` });
+    claude.next = answer as never;
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId,
@@ -117,15 +117,15 @@ describe('batch cooking', () => {
         rateKgPerWeek: 0.4,
       }),
     );
-  });
+    if (withKitchen) await request(app.url).put('/kitchen').set(auth()).send(kitchen).expect(200);
+    return { auth, userId };
+  }
 
   afterAll(async () => {
     await app?.close(async () => {
       await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-batch-%')));
     });
   });
-
-  const auth = () => ({ authorization: `Bearer ${accessToken}` });
 
   const kitchen = {
     equipment: ['oven', 'hob', 'airfryer', 'airfryer'],
@@ -138,6 +138,7 @@ describe('batch cooking', () => {
   };
 
   it('keeps the kitchen, and hands it to the recipes', async () => {
+    const { auth } = await freshUser('kitchen');
     const saved = await request(app.url).put('/kitchen').set(auth()).send(kitchen);
     expect(saved.status).toBe(200);
     expect(saved.body).toEqual({
@@ -163,6 +164,7 @@ describe('batch cooking', () => {
   });
 
   it('composes a session, then plans every box and fills the list on yes', async () => {
+    const { auth, userId } = await freshUser('compose', { withKitchen: true });
     const composed = await request(app.url)
       .post('/batch')
       .set(auth())
@@ -258,6 +260,7 @@ describe('batch cooking', () => {
   });
 
   it('keeps only the latest proposal, and starts from scratch once it is thrown away', async () => {
+    const { auth, userId } = await freshUser('latest', { withKitchen: true });
     const week = {
       cookDate: after(0),
       people: 1,
@@ -284,6 +287,7 @@ describe('batch cooking', () => {
   });
 
   it('prepares the boxes raw when they cook in the box, in a shorter session', async () => {
+    const { auth } = await freshUser('in-box', { withKitchen: true });
     const composed = await request(app.url)
       .post('/batch')
       .set(auth())
