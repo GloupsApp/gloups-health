@@ -8,7 +8,8 @@
   "scripts": {
     "build": "bun run typecheck && nx run-many -t build",
     "check": "vp check --deny-warnings && nx run-many -t lint -p @gloups/server @gloups/contracts @gloups/web",
-    "typecheck": "nx run-many -t typecheck && tsc --project tsconfig.json && tsc --project tsconfig.alchemy.json && tsc --project scripts/tsconfig.json",
+    "typecheck": "nx run-many -t typecheck && bun run typecheck:root",
+    "typecheck:root": "tsc --project tsconfig.json && tsc --project tsconfig.alchemy.json && tsc --project scripts/tsconfig.json",
     "references": "bun scripts/references.ts",
     "fix": "vp check --fix --deny-warnings && nx run @gloups/server:lint --fix && nx run-many -t lint -p @gloups/contracts @gloups/web",
     "lint": "vp lint --deny-warnings && nx run-many -t lint -p @gloups/server @gloups/contracts @gloups/web",
