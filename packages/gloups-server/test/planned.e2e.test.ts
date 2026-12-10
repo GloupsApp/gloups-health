@@ -11,19 +11,18 @@ import { signInAs } from './sign-in';
 describe('planned meals', () => {
   let app: TestApi;
   let db: Database['Service'];
-  let accessToken: string;
-  let userId: string;
 
   const today = dayKey(new Date(), 'Europe/Paris');
 
   beforeAll(async () => {
     app = await startTestApi();
     db = app.db;
+  });
 
-    const signIn = await signInAs(app.url, 'test-planned-1');
-    accessToken = signIn.body.accessToken;
-    userId = signIn.body.userId;
-
+  /** A synthetic person of its own, with a profile, so no plan of another test shows. */
+  async function freshUser(label: string) {
+    const signIn = await signInAs(app.url, `test-planned-${label}`);
+    const { accessToken, userId } = signIn.body;
     await Effect.runPromise(
       db.insert(tables.profile).values({
         userId,
@@ -36,7 +35,8 @@ describe('planned meals', () => {
         rateKgPerWeek: 0.5,
       }),
     );
-  });
+    return accessToken;
+  }
 
   afterAll(async () => {
     await app?.close(async () => {
@@ -44,7 +44,7 @@ describe('planned meals', () => {
     });
   });
 
-  const plan = (body: Record<string, unknown>) =>
+  const plan = (accessToken: string, body: Record<string, unknown>) =>
     request(app.url)
       .post('/planned')
       .set('authorization', `Bearer ${accessToken}`)
@@ -63,7 +63,8 @@ describe('planned meals', () => {
       });
 
   it('plans a meal, and the day carries it without counting it', async () => {
-    const planned = await plan({});
+    const accessToken = await freshUser('carry');
+    const planned = await plan(accessToken, {});
     expect(planned.status).toBe(201);
     expect(planned.body.ingredients).toEqual([{ name: 'Cabillaud', quantity: '2 filets', alternative: null }]);
 
@@ -75,7 +76,9 @@ describe('planned meals', () => {
   });
 
   it('keeps one meal per slot', async () => {
-    const second = await plan({ title: 'Omelette, salade', totalKcal: 430 });
+    const accessToken = await freshUser('slot');
+    expect((await plan(accessToken, {})).status).toBe(201);
+    const second = await plan(accessToken, { title: 'Omelette, salade', totalKcal: 430 });
     expect(second.status).toBe(201);
 
     const list = await request(app.url)
@@ -86,6 +89,8 @@ describe('planned meals', () => {
   });
 
   it('turns a plan into a meal once eaten, and stops planning it', async () => {
+    const accessToken = await freshUser('eaten');
+    expect((await plan(accessToken, { title: 'Omelette, salade', totalKcal: 430 })).status).toBe(201);
     const list = await request(app.url)
       .get(`/planned?from=${today}&to=${today}`)
       .set('authorization', `Bearer ${accessToken}`);

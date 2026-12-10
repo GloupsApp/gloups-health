@@ -11,18 +11,17 @@ import { signInAs } from './sign-in';
 describe('shopping list', () => {
   let app: TestApi;
   let db: Database['Service'];
-  let accessToken: string;
-  let plannedId: string;
 
   const today = dayKey(new Date(), 'Europe/Paris');
 
   beforeAll(async () => {
     app = await startTestApi();
     db = app.db;
+  });
 
-    const signIn = await signInAs(app.url, 'test-shopping-1');
-    accessToken = signIn.body.accessToken;
-
+  /** A synthetic person of its own, with one dinner planned today. */
+  async function withPlannedDinner(label: string) {
+    const accessToken = (await signInAs(app.url, `test-shopping-${label}`)).body.accessToken;
     const planned = await request(app.url)
       .post('/planned')
       .set('authorization', `Bearer ${accessToken}`)
@@ -37,8 +36,8 @@ describe('shopping list', () => {
           { name: 'Citron', quantity: null },
         ],
       });
-    plannedId = planned.body.id;
-  });
+    return { accessToken, plannedId: planned.body.id as string };
+  }
 
   afterAll(async () => {
     await app?.close(async () => {
@@ -47,6 +46,7 @@ describe('shopping list', () => {
   });
 
   it('takes what a planned meal needs, once', async () => {
+    const { accessToken, plannedId } = await withPlannedDinner('once');
     const first = await request(app.url)
       .post(`/shopping/planned/${plannedId}`)
       .set('authorization', `Bearer ${accessToken}`);
@@ -61,6 +61,11 @@ describe('shopping list', () => {
   });
 
   it('ticks a line and empties only what is ticked', async () => {
+    const { accessToken, plannedId } = await withPlannedDinner('tick');
+    await request(app.url)
+      .post(`/shopping/planned/${plannedId}`)
+      .set('authorization', `Bearer ${accessToken}`)
+      .expect(201);
     const list = await request(app.url).get('/shopping').set('authorization', `Bearer ${accessToken}`);
     const id = list.body.items[0].id;
 
@@ -78,6 +83,7 @@ describe('shopping list', () => {
   });
 
   it('takes a line typed by hand', async () => {
+    const { accessToken } = (await signInAs(app.url, 'test-shopping-by-hand')).body;
     const added = await request(app.url)
       .post('/shopping')
       .set('authorization', `Bearer ${accessToken}`)

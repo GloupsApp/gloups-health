@@ -92,7 +92,6 @@ describe('photo analysis', () => {
   let app: TestApi;
   let db: Database['Service'];
   let claude: AgentStub;
-  let accessToken: string;
 
   const image = Buffer.from('a'.repeat(200)).toString('base64');
 
@@ -101,9 +100,6 @@ describe('photo analysis', () => {
     claude.next = JSON.parse(ESTIMATION_JSON) as Estimation;
     app = await startTestApi(claude);
     db = app.db;
-
-    const signIn = await signInAs(app.url, 'test-photo-1');
-    accessToken = signIn.body.accessToken;
   });
 
   afterAll(async () => {
@@ -113,10 +109,16 @@ describe('photo analysis', () => {
     });
   });
 
-  const send = (payload: Record<string, unknown>) =>
-    request(app.url).post('/analysis/photo').set('Authorization', `Bearer ${accessToken}`).send(payload);
+  /** A synthetic person of its own, so no scenario spends another one's quota or finds its meals. */
+  const freshUser = async (label: string) => {
+    const { accessToken } = (await signInAs(app.url, `test-photo-${label}`)).body;
+    const send = (payload: Record<string, unknown>) =>
+      request(app.url).post('/analysis/photo').set('Authorization', `Bearer ${accessToken}`).send(payload);
+    return { accessToken, send };
+  };
 
   it('streams each food before the finished meal', async () => {
+    const { send } = await freshUser('stream');
     const response = await send({ image, eatenAt: '2026-09-10T19:20:00.000Z' }).expect(200);
     const events = parseSse(response.text);
 
@@ -157,7 +159,8 @@ describe('photo analysis', () => {
     const response = await request(app.url)
       .post('/analysis/photo')
       .set('Authorization', `Bearer ${signIn.body.accessToken}`)
-      .send({ image: Buffer.from('b'.repeat(200)).toString('base64'), eatenAt: '2026-09-10T12:30:00.000Z' })
+      // A shot of its own, so no answer cached by another scenario stands in for the model.
+      .send({ image: Buffer.from('h'.repeat(200)).toString('base64'), eatenAt: '2026-09-10T12:30:00.000Z' })
       .expect(200);
     claude.next = JSON.parse(ESTIMATION_JSON) as Estimation;
     const events = parseSse(response.text);
@@ -169,6 +172,7 @@ describe('photo analysis', () => {
   });
 
   it('keeps the photo on the meal it produced', async () => {
+    const { accessToken, send } = await freshUser('kept');
     const response = await send({ image: Buffer.from('b'.repeat(200)).toString('base64') }).expect(200);
     const done = parseSse(response.text).at(-1);
     const { id: mealId } = parse(mealIdSchema, done?.meal);
@@ -191,10 +195,12 @@ describe('photo analysis', () => {
   });
 
   it('serves a small copy of the photo, made once and dropped with the meal', async () => {
+    const { accessToken, send } = await freshUser('small');
+    await send({ image: Buffer.from('i'.repeat(200)).toString('base64') }).expect(200);
     const meal = await Effect.runPromise(
       Effect.map(
         db.query.meal.findFirst({
-          where: { source: 'photo', user: { email: emailFor('test-photo-1') } },
+          where: { source: 'photo', user: { email: emailFor('test-photo-small') } },
           with: { photos: true },
         }),
         requireRow,
@@ -220,6 +226,9 @@ describe('photo analysis', () => {
   });
 
   it('replays an identical photo from the cache without calling the model', async () => {
+    const { send } = await freshUser('cached');
+    // The first send of the photo is what fills the cache.
+    await send({ image }).expect(200);
     const before = claude.calls;
     const response = await send({ image }).expect(200);
     const events = parseSse(response.text);
@@ -267,6 +276,7 @@ describe('photo analysis', () => {
   });
 
   it('refuses an image that is not base64 content', async () => {
+    const { send } = await freshUser('not-base64');
     await send({ image: 'nope' }).expect(400);
   });
 

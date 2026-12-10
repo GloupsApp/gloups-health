@@ -1,5 +1,5 @@
 import { insertMealFixture, requireRow } from './fixtures';
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test';
 import { startTestApi, type TestApi } from './test-api';
 import { Effect } from 'effect';
 import { and, eq, like } from 'drizzle-orm';
@@ -84,25 +84,16 @@ describe('meals', () => {
   let app: TestApi;
   let db: Database['Service'];
   let claude: AgentStub;
-  let accessToken: string;
-  let mealId: string;
-  let userId: string;
 
   beforeAll(async () => {
     claude = new AgentStub();
-    claude.next = initial;
     app = await startTestApi(claude);
     db = app.db;
+  });
 
-    const signIn = await signInAs(app.url, 'test-meals-1');
-    accessToken = signIn.body.accessToken;
-    userId = signIn.body.userId;
-
-    const created = await request(app.url)
-      .post('/analysis/text')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({ text: 'poulet curry et riz', eatenAt: '2026-09-10T19:20:00.000Z' });
-    mealId = created.body.meal.id;
+  // Each scenario starts from the usual answer, whatever the one before it asked for.
+  beforeEach(() => {
+    claude.next = initial;
   });
 
   afterAll(async () => {
@@ -112,15 +103,112 @@ describe('meals', () => {
     });
   });
 
-  const auth = () => ({ Authorization: `Bearer ${accessToken}` });
-
   /** Its own daily quota, so one test cannot starve the next. */
   const freshUser = async (label: string): Promise<string> => {
     const response = await signInAs(app.url, label);
     return response.body.accessToken as string;
   };
 
+  /** A person of its own, with an empty journal, for the scenarios that write rows of their own. */
+  const freshPerson = async (label: string) => {
+    const { accessToken, userId } = (await signInAs(app.url, label)).body;
+    return { userId: userId as string, auth: () => ({ Authorization: `Bearer ${accessToken}` }) };
+  };
+
+  /** A person of its own who said they had a chicken curry with rice. */
+  const withCurry = async (label: string) => {
+    const person = await freshPerson(label);
+    claude.next = initial;
+    const created = await request(app.url)
+      .post('/analysis/text')
+      .set(person.auth())
+      .send({ text: 'poulet curry et riz', eatenAt: '2026-09-10T19:20:00.000Z' })
+      .expect(201);
+    return { ...person, mealId: created.body.meal.id as string };
+  };
+
+  /** A photographed apple the model was unsure of: it might have been a nectarine. */
+  const appleOrNectarine = (userId: string) =>
+    Effect.runPromise(
+      db.transaction((tx) =>
+        insertMeal(
+          tx,
+          {
+            userId,
+            eatenAt: new Date('2026-09-10T16:00:00.000Z'),
+            mealType: 'snack',
+            source: 'photo',
+            status: 'analyzed',
+            title: 'Une pomme',
+            totalKcal: 95,
+            kcalLow: 80,
+            kcalHigh: 110,
+            proteinG: 0.5,
+            carbG: 25,
+            fatG: 0.3,
+            fiberG: 4.4,
+          },
+          [
+            {
+              name: 'Pomme',
+              quantity: 1,
+              unit: 'pièce',
+              grams: 0,
+              hidden: false,
+              kcal: 95,
+              proteinG: 0.5,
+              carbG: 25,
+              fatG: 0.3,
+              fiberG: 4.4,
+              alternatives: [{ name: 'Nectarine', kcal: 63, proteinG: 1.5, carbG: 15, fatG: 0.5, fiberG: 2.4 }],
+              confidence: 0.55,
+              position: 0,
+            },
+          ],
+        ),
+      ),
+    );
+
+  /** The same breakfast eaten on two mornings, which makes it a habit. */
+  const eatenTwice = async (userId: string, title: string) => {
+    for (const day of ['2026-09-03', '2026-09-04']) {
+      await insertMealFixture(
+        db,
+        {
+          userId,
+          eatenAt: new Date(`${day}T08:00:00.000Z`),
+          mealType: 'breakfast',
+          source: 'text',
+          status: 'analyzed',
+          title,
+          totalKcal: 188,
+          kcalLow: 188,
+          kcalHigh: 188,
+        },
+        [
+          {
+            name: 'Chocolat en poudre',
+            quantity: 20,
+            unit: 'g',
+            grams: 20,
+            hidden: false,
+            kcal: 78,
+            proteinG: 2,
+            carbG: 16,
+            fatG: 1,
+            fiberG: 1.5,
+            alcoholG: 0,
+            alternatives: [],
+            confidence: 1,
+            position: 0,
+          },
+        ],
+      );
+    }
+  };
+
   it('reads a meal back with its items', async () => {
+    const { auth, mealId } = await withCurry('test-meals-read');
     const response = await request(app.url).get(`/meals/${mealId}`).set(auth()).expect(200);
 
     expect(response.body.totalKcal).toBe(368);
@@ -128,6 +216,7 @@ describe('meals', () => {
   });
 
   it('moves a meal to another slot without calling the model', async () => {
+    const { auth, mealId } = await withCurry('test-meals-move');
     const before = claude.calls;
     const response = await request(app.url)
       .patch(`/meals/${mealId}`)
@@ -140,6 +229,7 @@ describe('meals', () => {
   });
 
   it('rewrites the meal from a sentence and replaces its items', async () => {
+    const { auth, mealId } = await withCurry('test-meals-rewrite');
     claude.next = corrected;
 
     const response = await request(app.url)
@@ -183,17 +273,27 @@ describe('meals', () => {
   });
 
   it('keeps the correction so later estimations can learn from it', async () => {
+    const { auth, mealId } = await withCurry('test-meals-correction');
+    claude.next = corrected;
+    await request(app.url)
+      .post(`/meals/${mealId}/correct`)
+      .set(auth())
+      .send({ text: "l'assiette était bien plus grosse, et sans la sauce" })
+      .expect(201);
+
     const stored = await Effect.runPromise(db.query.correction.findMany({ where: { mealId } }));
     expect(stored).toHaveLength(1);
     expect(stored[0].text).toContain('sans la sauce');
   });
 
   it('deletes a meal', async () => {
+    const { auth, mealId } = await withCurry('test-meals-delete');
     await request(app.url).delete(`/meals/${mealId}`).set(auth()).expect(204);
     await request(app.url).get(`/meals/${mealId}`).set(auth()).expect(404);
   });
 
   it('refuses to touch a meal that belongs to someone else', async () => {
+    const { auth } = await freshPerson('test-meals-touch');
     const other = await signInAs(app.url, 'test-meals-2');
 
     const theirMeal = await request(app.url)
@@ -205,7 +305,7 @@ describe('meals', () => {
   });
 
   it('has no photo for a meal that came from a sentence', async () => {
-    const fresh = await freshUser('test-meals-photo');
+    const fresh = await freshUser('test-meals-no-photo');
     const meal = await request(app.url)
       .post('/analysis/text')
       .set({ Authorization: `Bearer ${fresh}` })
@@ -219,6 +319,7 @@ describe('meals', () => {
   });
 
   it('refuses to serve a photo from someone else meal', async () => {
+    const { auth } = await freshPerson('test-meals-their-photo');
     const other = await signInAs(app.url, 'test-meals-3');
 
     const theirMeal = await request(app.url)
@@ -244,45 +345,8 @@ describe('meals', () => {
   });
 
   it('takes the other food the model offered, and keeps the way back', async () => {
-    const created = await Effect.runPromise(
-      db.transaction((tx) =>
-        insertMeal(
-          tx,
-          {
-            userId,
-            eatenAt: new Date('2026-09-10T16:00:00.000Z'),
-            mealType: 'snack',
-            source: 'photo',
-            status: 'analyzed',
-            title: 'Une pomme',
-            totalKcal: 95,
-            kcalLow: 80,
-            kcalHigh: 110,
-            proteinG: 0.5,
-            carbG: 25,
-            fatG: 0.3,
-            fiberG: 4.4,
-          },
-          [
-            {
-              name: 'Pomme',
-              quantity: 1,
-              unit: 'pièce',
-              grams: 0,
-              hidden: false,
-              kcal: 95,
-              proteinG: 0.5,
-              carbG: 25,
-              fatG: 0.3,
-              fiberG: 4.4,
-              alternatives: [{ name: 'Nectarine', kcal: 63, proteinG: 1.5, carbG: 15, fatG: 0.5, fiberG: 2.4 }],
-              confidence: 0.55,
-              position: 0,
-            },
-          ],
-        ),
-      ),
-    );
+    const { userId, auth } = await freshPerson('test-meals-swap');
+    const created = await appleOrNectarine(userId);
 
     const swapped = await request(app.url)
       .post(`/meals/${created.id}/items/${created.items[0].id}/swap`)
@@ -310,6 +374,7 @@ describe('meals', () => {
   });
 
   it('takes the alcohol away with the drink it belonged to', async () => {
+    const { userId, auth } = await freshPerson('test-meals-alcohol');
     const created = await Effect.runPromise(
       db.transaction((tx) =>
         insertMeal(
@@ -394,6 +459,7 @@ describe('meals', () => {
   });
 
   it('counts a line nobody can name at its estimate, and only takes the flag off once vouched for', async () => {
+    const { userId, auth } = await freshPerson('test-meals-unsure');
     const created = await Effect.runPromise(
       db.transaction((tx) =>
         insertMeal(
@@ -467,6 +533,15 @@ describe('meals', () => {
   });
 
   it('remembers, in words, what the glass really held', async () => {
+    const { userId, auth } = await freshPerson('test-meals-remembered');
+    const created = await appleOrNectarine(userId);
+    for (const name of ['Nectarine', 'Pomme']) {
+      await request(app.url)
+        .post(`/meals/${created.id}/items/${created.items[0].id}/swap`)
+        .set(auth())
+        .send({ name })
+        .expect(201);
+    }
     // Both directions were taken above, and both are worth remembering.
     const said = await Effect.runPromise(
       db.query.correction.findMany({
@@ -483,6 +558,8 @@ describe('meals', () => {
   });
 
   it('refuses a food the model never offered', async () => {
+    const { userId, auth } = await freshPerson('test-meals-never-offered');
+    await appleOrNectarine(userId);
     const meal = await Effect.runPromise(
       Effect.map(db.query.meal.findFirst({ where: { userId }, with: { items: true } }), requireRow),
     );
@@ -495,44 +572,8 @@ describe('meals', () => {
   });
 
   it('surfaces what this person eats again and again, most repeated first', async () => {
-    const twice = async (title: string) => {
-      for (const day of ['2026-09-03', '2026-09-04']) {
-        await insertMealFixture(
-          db,
-          {
-            userId,
-            eatenAt: new Date(`${day}T08:00:00.000Z`),
-            mealType: 'breakfast',
-            source: 'text',
-            status: 'analyzed',
-            title,
-            totalKcal: 188,
-            kcalLow: 188,
-            kcalHigh: 188,
-          },
-          [
-            {
-              name: 'Chocolat en poudre',
-              quantity: 20,
-              unit: 'g',
-              grams: 20,
-              hidden: false,
-              kcal: 78,
-              proteinG: 2,
-              carbG: 16,
-              fatG: 1,
-              fiberG: 1.5,
-              alcoholG: 0,
-              alternatives: [],
-              confidence: 1,
-              position: 0,
-            },
-          ],
-        );
-      }
-    };
-
-    await twice('Chocolat chaud');
+    const { userId, auth } = await freshPerson('test-meals-frequent');
+    await eatenTwice(userId, 'Chocolat chaud');
 
     const response = await request(app.url).get('/meals/frequent').set(auth()).expect(200);
 
@@ -542,6 +583,8 @@ describe('meals', () => {
   });
 
   it('repeats a meal onto now without asking the model', async () => {
+    const { userId, auth } = await freshPerson('test-meals-repeat');
+    await eatenTwice(userId, 'Chocolat chaud');
     const frequent = await request(app.url).get('/meals/frequent').set(auth());
     const before = claude.calls;
 
@@ -562,6 +605,7 @@ describe('meals', () => {
   });
 
   it('narrows the habits to one moment, and refuses a moment that does not exist', async () => {
+    const { userId, auth } = await freshPerson('test-meals-moment');
     await Effect.runPromise(
       db.insert(tables.meal).values(
         [1, 2].map((days) => ({
@@ -587,6 +631,8 @@ describe('meals', () => {
   });
 
   it('resizes a portion by arithmetic, never by asking the model', async () => {
+    const { userId, auth } = await freshPerson('test-meals-resize');
+    await eatenTwice(userId, 'Chocolat chaud');
     const meal = await Effect.runPromise(
       Effect.map(
         db.query.meal.findFirst({ where: { userId, title: 'Chocolat chaud' }, with: { items: true } }),
@@ -1243,6 +1289,7 @@ describe('meals', () => {
   });
 
   it('refuses to resize a line nobody measured', async () => {
+    const { userId, auth } = await withCurry('test-meals-unmeasured');
     const meal = await Effect.runPromise(
       Effect.map(db.query.meal.findFirst({ where: { userId }, with: { items: true } }), requireRow),
     );

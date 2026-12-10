@@ -11,8 +11,6 @@ import { signInAs } from './sign-in';
 describe('profile and billing', () => {
   let app: TestApi;
   let db: Database['Service'];
-  let accessToken: string;
-  let userId: string;
 
   const onboarding = {
     sex: 'male',
@@ -25,7 +23,7 @@ describe('profile and billing', () => {
   };
 
   it('records health consent, dated by the server', async () => {
-    const auth = { Authorization: `Bearer ${accessToken}` };
+    const auth = (await freshUser('consent')).auth();
     expect((await request(app.url).get('/me').set(auth)).body.healthConsent).toBeNull();
 
     const before = Date.now();
@@ -38,9 +36,10 @@ describe('profile and billing', () => {
   });
 
   it('refuses a health consent without a version', async () => {
+    const { auth } = await freshUser('consent-version');
     const saved = await request(app.url)
       .put('/me/health-consent')
-      .set({ Authorization: `Bearer ${accessToken}` })
+      .set(auth())
       .send({ version: 0 });
     expect(saved.status).toBe(400);
   });
@@ -48,10 +47,6 @@ describe('profile and billing', () => {
   beforeAll(async () => {
     app = await startTestApi();
     db = app.db;
-
-    const signIn = await signInAs(app.url, 'test-profile-1');
-    accessToken = signIn.body.accessToken;
-    userId = signIn.body.userId;
   });
 
   afterAll(async () => {
@@ -60,9 +55,29 @@ describe('profile and billing', () => {
     });
   });
 
-  const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+  /** A synthetic person of its own, onboarded when asked, so no other scenario's tier or profile shows. */
+  async function freshUser(label: string, { onboard = false } = {}) {
+    const { accessToken, userId } = (await signInAs(app.url, `test-profile-${label}`)).body;
+    const auth = () => ({ Authorization: `Bearer ${accessToken}` });
+    if (onboard) await request(app.url).put('/profile').set(auth()).send(onboarding).expect(200);
+    return { auth, userId };
+  }
+
+  const purchase = (userId: string) =>
+    request(app.url)
+      .post('/billing/webhook')
+      .send({
+        event: {
+          type: 'INITIAL_PURCHASE',
+          app_user_id: userId,
+          product_id: 'gloups_monthly',
+          expiration_at_ms: Date.now() + 30 * 86_400_000,
+        },
+      })
+      .expect(200);
 
   it('derives the budget from the body rather than trusting the client', async () => {
+    const { auth } = await freshUser('budget');
     const response = await request(app.url)
       .put('/profile')
       .set(auth())
@@ -74,6 +89,7 @@ describe('profile and billing', () => {
   });
 
   it('keeps the meals usually gone without, and never all three', async () => {
+    const { auth } = await freshUser('skipped');
     const saved = await request(app.url)
       .put('/profile')
       .set(auth())
@@ -91,18 +107,21 @@ describe('profile and billing', () => {
   });
 
   it('applies that budget to the day straight away', async () => {
+    const { auth } = await freshUser('day-budget', { onboard: true });
     const today = dayKey(new Date(), 'Europe/Paris');
     const day = await request(app.url).get(`/days/${today}`).set(auth()).expect(200);
     expect(day.body.baseBudgetKcal).toBe(2101);
   });
 
   it('starts the weight curve at the onboarding weight', async () => {
+    const { auth } = await freshUser('weight-curve', { onboard: true });
     const weights = await request(app.url).get('/health/weight').set(auth()).expect(200);
     expect(weights.body.weights).toHaveLength(1);
     expect(weights.body.weights[0].kg).toBe(75);
   });
 
   it('reports the tier and both quotas', async () => {
+    const { auth } = await freshUser('quotas', { onboard: true });
     const me = await request(app.url).get('/me').set(auth()).expect(200);
 
     expect(me.body.tier).toBe('free');
@@ -112,6 +131,7 @@ describe('profile and billing', () => {
   });
 
   it('refuses a minor, and a loss towards or from an underweight', async () => {
+    const { auth } = await freshUser('minor');
     const year = new Date().getFullYear();
     await request(app.url)
       .put('/profile')
@@ -165,6 +185,7 @@ describe('profile and billing', () => {
   });
 
   it('rejects an age that cannot be right', async () => {
+    const { auth } = await freshUser('age');
     await request(app.url)
       .put('/profile')
       .set(auth())
@@ -173,17 +194,8 @@ describe('profile and billing', () => {
   });
 
   it('turns a purchase into an unlimited tier', async () => {
-    await request(app.url)
-      .post('/billing/webhook')
-      .send({
-        event: {
-          type: 'INITIAL_PURCHASE',
-          app_user_id: userId,
-          product_id: 'gloups_monthly',
-          expiration_at_ms: Date.now() + 30 * 86_400_000,
-        },
-      })
-      .expect(200);
+    const { auth, userId } = await freshUser('purchase', { onboard: true });
+    await purchase(userId);
 
     const me = await request(app.url).get('/me').set(auth());
     expect(me.body.tier).toBe('paid');
@@ -191,6 +203,9 @@ describe('profile and billing', () => {
   });
 
   it('takes it away again when the subscription expires', async () => {
+    const { auth, userId } = await freshUser('expiry', { onboard: true });
+    await purchase(userId);
+    expect((await request(app.url).get('/me').set(auth())).body.tier).toBe('paid');
     await request(app.url)
       .post('/billing/webhook')
       .send({ event: { type: 'EXPIRATION', app_user_id: userId } })
@@ -201,6 +216,7 @@ describe('profile and billing', () => {
   });
 
   it('keeps the latest event when an older one arrives late', async () => {
+    const { auth, userId } = await freshUser('late-event', { onboard: true });
     const at = Date.now();
     const send = (type: string, eventAt: number) =>
       request(app.url)
@@ -226,6 +242,7 @@ describe('profile and billing', () => {
   });
 
   it('stops counting someone as paying at the end date, with or without an expiry event', async () => {
+    const { auth, userId } = await freshUser('end-date', { onboard: true });
     await request(app.url)
       .post('/billing/webhook')
       .send({

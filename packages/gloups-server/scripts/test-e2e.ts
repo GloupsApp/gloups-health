@@ -30,7 +30,8 @@ let code = 1;
 try {
   await dropCopies();
   for (const copy of copies) await sql.unsafe(`CREATE DATABASE ${quote(copy)} TEMPLATE ${quote(template)}`);
-  const tests = Bun.spawn(['bun', 'test', './test', `--parallel=${workers}`, ...process.argv.slice(2)], {
+  // In random order, so a test that leans on what another left behind fails.
+  const tests = Bun.spawn(['bun', 'test', './test', `--parallel=${workers}`, '--randomize', ...process.argv.slice(2)], {
     stdio: ['inherit', 'inherit', 'inherit'],
   });
   code = await tests.exited;

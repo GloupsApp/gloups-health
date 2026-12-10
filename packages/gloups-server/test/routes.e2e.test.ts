@@ -13,11 +13,11 @@ describe('routes on the edge of the journal', () => {
   const sqlite = gzipSync('plain sqlite');
   const delta = gzipSync('{"changed":[]}');
 
-  function send(path: string, method = 'GET', body?: unknown) {
+  function send(path: string, method = 'GET', body?: unknown, as = token) {
     return fetch(`${api.url}${path}`, {
       method,
       headers: {
-        authorization: `Bearer ${token}`,
+        authorization: `Bearer ${as}`,
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -195,7 +195,9 @@ describe('routes on the edge of the journal', () => {
   });
 
   it('forgets the account last of all', async () => {
-    expect((await send('/me', 'DELETE')).status).toBe(204);
-    expect((await send('/me')).status).toBe(401);
+    // Its own account, so the scenarios that share the other one keep it.
+    const own = (await signInAs(api.url, SecureRandom.uuidV4Unsafe())).body.accessToken;
+    expect((await send('/me', 'DELETE', undefined, own)).status).toBe(204);
+    expect((await send('/me', 'GET', undefined, own)).status).toBe(401);
   });
 });
