@@ -22,6 +22,8 @@ env:
   # off until a merge queue guards main, since skipped work would otherwise
   # never run before a merge. scripts/ci-affected.ts lists what reruns all.
   SELECTION: ${{ github.event_name == 'pull_request' && vars.CI_SELECTION == 'on' }}
+  # Also in the mobile eas.json and in deploy.yml.
+  NODE_VERSION: 26.12.1
 
 # No job waits on another, so a run's result arrives with its slowest job.
 jobs:
@@ -36,9 +38,8 @@ jobs:
       # slowest real run, cold caches included, so it never fails at random,
       # and comes down with each change that makes the job faster.
       #
-      # setup-node copies Node into the tool cache, which on the runner's disk
-      # took 2.5 s to 11.5 s per job. In RAM it's the same Node, installed the
-      # same way.
+      # Node goes into the tool cache, which on the runner's disk took 2.5 s
+      # to 11.5 s per job. In RAM it's the same Node, installed the same way.
       - &start
         run: |
           echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
@@ -59,11 +60,21 @@ jobs:
       # that is only an empty diff.
       - id: affected
         run: bun scripts/ci-affected.ts gloups-contracts gloups-front gloups-mobile gloups-server gloups-ui gloups-web
+      # setup-node downloads and unpacks a Node the runner image lacks, 4-6 s
+      # per job, and the image moves to a newer Node every week. The Actions
+      # cache restores the pinned one into the tool cache, where setup-node
+      # finds it.
+      - &node-cache
+        if: steps.affected.outputs.run != 'false'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.tool_cache }}/node/${{ env.NODE_VERSION }}
+          key: node-${{ runner.os }}-${{ runner.arch }}-${{ env.NODE_VERSION }}
       - &node
         if: steps.affected.outputs.run != 'false'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.12.1
+          node-version: ${{ env.NODE_VERSION }}
       # The runner's disk makes installs slow: Bun writes 2.5 GB to its cache
       # and again to node_modules. Both go to RAM instead, and the cache is
       # deleted once node_modules is in place, so 2.5 GB of the 8 GB stays in use.
@@ -121,6 +132,7 @@ jobs:
       - *bun
       - id: affected
         run: bun scripts/ci-affected.ts gloups-contracts gloups-front gloups-mobile gloups-server gloups-ui gloups-web
+      - *node-cache
       - *node
       - *install
       - *nx-restore
@@ -150,6 +162,7 @@ jobs:
       - *bun
       - id: affected
         run: bun scripts/ci-affected.ts gloups-server
+      - *node-cache
       - *node
       - *install
       # The typecheck job covers every package, so builds here skip their typecheck
@@ -187,6 +200,7 @@ jobs:
       - *bun
       - id: affected
         run: bun scripts/ci-affected.ts gloups-ui gloups-front gloups-web
+      - *node-cache
       - *node
       - *install
       - if: steps.affected.outputs.run != 'false'
@@ -211,6 +225,7 @@ jobs:
       - *bun
       - id: affected
         run: bun scripts/ci-affected.ts gloups-mobile
+      - *node-cache
       - *node
       - *install
       - if: steps.affected.outputs.run != 'false'
@@ -246,6 +261,7 @@ jobs:
       - *bun
       - id: affected
         run: bun scripts/ci-affected.ts gloups-mobile
+      - *node-cache
       - *node
       - *install
       - if: steps.affected.outputs.run != 'false'
