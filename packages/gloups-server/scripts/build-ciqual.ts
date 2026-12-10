@@ -3,7 +3,7 @@
  * English names and six figures per hundred grams. The source is the XML export, kept out of the
  * repository; the result goes in, small enough to read at startup.
  *
- *   pnpm --filter @gloups/api build:ciqual data/ciqual-src
+ *   bun run --filter @gloups/server build:ciqual data/ciqual-src
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

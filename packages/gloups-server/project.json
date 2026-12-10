@@ -1,6 +1,6 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "name": "@gloups/api",
+  "name": "@gloups/server",
   "projectType": "application",
   "targets": {
     "lint": {

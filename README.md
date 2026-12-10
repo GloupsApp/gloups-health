@@ -62,13 +62,3 @@ bun run typecheck
 bun run contracts:check
 bun run ui:test:web
 ```
-
-The Prose lint job reports advisory `write-good` findings on changed
-Markdown and MDX lines in pull requests. To check a file locally, install
-[Vale 3.26.0](https://github.com/vale-cli/vale/releases/tag/v3.26.0) and run
-these commands from the repository root.
-
-```sh
-vale --no-global sync
-vale --no-global README.md
-```

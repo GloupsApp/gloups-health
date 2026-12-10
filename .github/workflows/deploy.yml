@@ -8,13 +8,18 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: Target Alchemy stage (e.g. staging or prod)
+        description: Target Alchemy stage (e.g. staging, prod, or pr-300)
         required: true
         default: staging
+        type: string
+      action:
+        description: Deploy or destroy (destroy refuses prod and staging)
+        required: true
+        default: deploy
         type: choice
         options:
-          - staging
-          - prod
+          - deploy
+          - destroy
 
 permissions:
   contents: read
@@ -36,7 +41,9 @@ env:
 jobs:
   deploy:
     if: >-
-      github.event.action != 'closed'
+      (github.event_name != 'workflow_dispatch' || inputs.action == 'deploy')
+      && github.event.action != 'closed'
+      && github.actor != 'dependabot[bot]'
       && (github.event_name != 'pull_request'
         || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -52,7 +59,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - run: bun run nx run-many -t build -p @gloups/contracts gloups-ui
+      - run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
       - name: Deploy with Alchemy
         run: bun alchemy deploy --stage "${{ env.STAGE }}" --yes
         env:
@@ -82,9 +89,13 @@ jobs:
 
   cleanup:
     if: >-
-      github.event_name == 'pull_request'
-      && github.event.action == 'closed'
-      && github.event.pull_request.head.repo.full_name == github.repository
+      (
+        (github.event_name == 'pull_request'
+          && github.event.action == 'closed'
+          && github.actor != 'dependabot[bot]'
+          && github.event.pull_request.head.repo.full_name == github.repository)
+        || (github.event_name == 'workflow_dispatch' && inputs.action == 'destroy')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -98,13 +109,14 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
       - name: Guard against destroying production
         run: |
           if [ "${{ env.STAGE }}" = "prod" ] || [ "${{ env.STAGE }}" = "staging" ]; then
             echo "::error::Refusing to destroy protected stage ${{ env.STAGE }}"
             exit 1
           fi
-      - name: Destroy PR preview
+      - name: Destroy preview stage
         run: bun alchemy destroy --stage "${{ env.STAGE }}" --yes
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

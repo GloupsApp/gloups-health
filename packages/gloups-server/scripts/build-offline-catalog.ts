@@ -5,8 +5,8 @@
  * country and the dozen columns a fiche needs, and writes a SQLite file the
  * phone opens as is. Nothing is held in memory: the export is over a gigabyte.
  *
- *   bun run --filter @gloups/api catalog:build                  # France
- *   bun run --filter @gloups/api catalog:build -- --country us  # United States
+ *   bun run --filter @gloups/server catalog:build                  # France
+ *   bun run --filter @gloups/server catalog:build -- --country us  # United States
  *
  * Each country writes its own catalog-<country>.* files, so two builds never
  * touch each other's. Product names stay as Open Food Facts has them.
