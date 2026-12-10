@@ -6,8 +6,19 @@ import { startApi } from '../src/app';
 import type { MobileEventSink } from '../src/observability/mobile-events';
 import { ConfigProvider, type Layer } from 'effect';
 
-const databaseUrl = process.env.TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('Set TEST_DATABASE_URL to a disposable, migrated PostgreSQL database.');
+const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+if (!testDatabaseUrl) throw new Error('Set TEST_DATABASE_URL to a disposable, migrated PostgreSQL database.');
+
+// Under `bun test --parallel`, scripts/test-e2e.ts gives each worker its own
+// copy of the database, named after the worker's number.
+const worker = process.env.BUN_TEST_WORKER_ID;
+const databaseUrl = worker ? workerDatabaseUrl(testDatabaseUrl, worker) : testDatabaseUrl;
+
+function workerDatabaseUrl(url: string, worker: string) {
+  const parsed = new URL(url);
+  parsed.pathname = `${parsed.pathname}_${worker}`;
+  return parsed.toString();
+}
 
 export type TestApi = Awaited<ReturnType<typeof startTestApi>>;
 
