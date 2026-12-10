@@ -342,19 +342,6 @@ export const logging = {
       good: "Good",
       poor: "Poor",
     },
-    nova: {
-      group1: "Raw or barely processed food.",
-      group2: "A cooking ingredient, like oil or sugar.",
-      group3: "Processed food, a factory-made recipe.",
-      group4: "Ultra-processed, the furthest from home cooking.",
-    },
-    nutriscore: {
-      a: "The best of the five nutrition grades.",
-      b: "Good nutritional quality.",
-      c: "Average nutritional quality.",
-      d: "Low nutritional quality.",
-      e: "The lowest of the five nutrition grades.",
-    },
   },
   productScreen: {
     allergens: "Contains: {{allergens}}.",

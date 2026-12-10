@@ -132,7 +132,7 @@ export const questions: readonly Question[] = [
   },
   {
     answer:
-      "Your data sits on a private server in France and is never sold or shared with advertisers. Meal photos, coach messages, and the context the coach needs, such as your recent meals and weight trend, go to an outside AI provider, which can process them outside the EU. You can erase everything from Settings at any time.",
+      "Your data is stored in the EU, in a database in Frankfurt and photo storage restricted to the EU, and is never sold or shared with advertisers. Meal photos, coach messages, and the context the AI features need, such as your recent meals and weight trend, go to an outside AI provider, which can process them outside the EU. You can erase everything from Settings at any time.",
     question: "What happens to my health data?",
   },
   {

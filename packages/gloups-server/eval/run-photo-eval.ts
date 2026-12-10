@@ -78,7 +78,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase
 
   const started = yield* Clock.currentTimeMillis;
   let firstItemMs: number | null = null;
-  const parser = new IncrementalItemParser();
+  let parser = new IncrementalItemParser();
 
   const image = yield* Effect.promise(() => readFile(file));
   const effort = yield* Config.String('EVAL_EFFORT').pipe(Config.withDefault('medium'));
@@ -104,6 +104,10 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase
     (delta) =>
       Effect.map(Clock.currentTimeMillis, (now) => {
         if (firstItemMs !== null) return;
+        if (delta === null) {
+          parser = new IncrementalItemParser();
+          return;
+        }
         for (const candidate of parser.push(delta)) {
           if (safeParse(photoEstimationItemSchema, candidate).success) {
             firstItemMs = now - started;

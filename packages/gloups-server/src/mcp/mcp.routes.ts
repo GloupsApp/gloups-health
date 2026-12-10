@@ -10,8 +10,14 @@ import { GloupsToolHandlers, GloupsTools } from './tools';
 
 const MINUTE = 60_000;
 
-/** An agent works in bursts, then stops; this is a busy conversation, not a script. */
-const agentLimits: Throttle = { short: { ttl: MINUTE, limit: 60 }, long: { ttl: 60 * MINUTE, limit: 1_000 } };
+/**
+ * An agent works in bursts, then stops; this is a busy conversation, not a script.
+ * Counted per person: agents call from shared cloud addresses.
+ */
+const agentLimits: Throttle = {
+  short: { ttl: MINUTE, limit: 60, byUser: true },
+  long: { ttl: 60 * MINUTE, limit: 1_000, byUser: true },
+};
 
 const INSTRUCTIONS = `Gloups is the person's food and weight journal. Read a day before you suggest anything, and log only what they say they ate. Calories and macros you log are kept as you give them, so work them out per portion. Never guess a weight.`;
 

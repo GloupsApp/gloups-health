@@ -54,8 +54,6 @@ const USUAL_MEALS: {
 
 const RATES = [0.25, 0.5, 0.75] as const;
 
-const SEXES = ["male", "female"] as const;
-
 /** What a toggle adds or removes slides in; the blocks below follow instead of jumping. */
 export const settle = LinearTransition.duration(220).reduceMotion(
   ReduceMotion.System
@@ -892,13 +890,9 @@ export const ProfileDetails = ({
                   { label: t("account.sex.female"), value: "female" },
                 ]}
                 value={draft.sex}
-                onChange={(value) => {
-                  const sex = SEXES.find((one) => one === value);
-
-                  if (sex !== undefined) {
-                    setDraft({ ...draft, expecting: false, sex });
-                  }
-                }}
+                onChange={(sex) =>
+                  setDraft({ ...draft, expecting: false, sex })
+                }
               />
               {draft.sex === "female" && (
                 <Animated.View

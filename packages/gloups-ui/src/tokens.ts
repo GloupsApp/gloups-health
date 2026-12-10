@@ -82,12 +82,3 @@ export const gloupsCardThemes = {
 export type GloupsColorScheme = keyof typeof gloupsThemes;
 
 export type GloupsTheme = (typeof gloupsThemes)[GloupsColorScheme];
-
-// Compatibility palette for existing screens that explicitly use light surfaces.
-export const colors = {
-  background: gloupsThemes.light.background,
-  // Existing fields use this as their interactive outline, not a divider.
-  border: gloupsThemes.light.muted,
-  surface: gloupsThemes.light.surface,
-  text: gloupsThemes.light.ink,
-} as const;

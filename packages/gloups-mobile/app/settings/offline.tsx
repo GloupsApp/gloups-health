@@ -408,11 +408,7 @@ const OfflineSettingsScreen = () => {
             value={country}
             disabled={busy}
             onChange={(next) => {
-              const picked = OFFLINE_COUNTRIES.find((one) => one === next);
-
-              if (picked !== undefined) {
-                void choose(picked);
-              }
+              void choose(next);
             }}
           />
           <Text

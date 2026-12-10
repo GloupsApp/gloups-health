@@ -6,7 +6,7 @@ import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
 import type { UserId } from '../../shared/domain/user-id';
 import { DayRecords, type HistoryOptions } from '../application/day-records';
-import { toDomainMeal } from './meal-mapper';
+import { toDomainMeal } from '../domain/meal';
 
 const DAY_MS = 86_400_000;
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { IncrementalItemParser } from './item-stream';
+import { Effect } from 'effect';
+import { IncrementalItemParser, streamItems } from './item-stream';
 
 describe('IncrementalItemParser', () => {
   it('yields each item as soon as it is complete', () => {
@@ -59,5 +60,16 @@ describe('IncrementalItemParser', () => {
     const parser = new IncrementalItemParser();
     expect(parser.push('{"title":"Un plat","mealType":"dinner",')).toEqual([]);
     expect(parser.push('"items":[{"name":"Riz","kcal":240}')).toEqual([{ name: 'Riz', kcal: 240 }]);
+  });
+
+  it('starts over with a fresh parser when the answer does', async () => {
+    const found: unknown[] = [];
+    const read = streamItems('items', (item) => Effect.sync(() => void found.push(item)));
+
+    await Effect.runPromise(read('{"items":[{"a":1},{"b":"unfinis'));
+    await Effect.runPromise(read(null));
+    await Effect.runPromise(read('{"items":[{"c":3}]}'));
+
+    expect(found).toEqual([{ a: 1 }, { c: 3 }]);
   });
 });

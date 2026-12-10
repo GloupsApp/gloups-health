@@ -107,6 +107,9 @@ export class Batches extends Context.Service<
             swap,
           },
           (recipe) => emit({ type: 'recipe', recipe }),
+        ).pipe(
+          // Any way the model fails gives the question back, a defect included.
+          Effect.onError(() => (quota.limit === null ? Effect.void : allowance.release(userId, now))),
         );
         if (written === null) {
           if (quota.limit !== null) yield* allowance.release(userId, now);

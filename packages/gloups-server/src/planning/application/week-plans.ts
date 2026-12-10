@@ -122,10 +122,12 @@ export class WeekPlans extends Context.Service<
           yield* emit({ type: 'meal', meal: planned });
         });
 
-        const meals = yield* writer.write(
-          { userId, slots, kitchen: brief.kitchen, recentTitles: brief.recentTitles, language },
-          save,
-        );
+        const meals = yield* writer
+          .write({ userId, slots, kitchen: brief.kitchen, recentTitles: brief.recentTitles, language }, save)
+          .pipe(
+            // Any way the model fails gives the question back, a defect included.
+            Effect.onError(() => (quota.limit === null ? Effect.void : allowance.release(userId, now))),
+          );
 
         if (done.size === 0) {
           if (meals === null) {

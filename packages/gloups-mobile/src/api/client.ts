@@ -4,6 +4,8 @@ import { currentLanguage } from "@/i18n";
 import { trackHttp } from "@/telemetry";
 
 import { forgetSession, readSession } from "./session";
+import { streamSse } from "./sse";
+import type { StreamOptions } from "./sse";
 
 /** The app config's `extra` holds any value; the app config sets apiUrl as text. */
 const configuredUrl: string | undefined = Constants.expoConfig?.extra?.apiUrl;
@@ -90,6 +92,31 @@ export const authHeaders = async (): Promise<Record<string, string>> => ({
   authorization: `Bearer ${await ensureSession()}`,
   ...languageHeaders(),
 });
+
+/**
+ * A server-sent-events stream under the session. A 401 signs the phone out
+ * here as it does for apiFetch, rather than reading as a failed answer.
+ */
+export const authedStream = async (
+  path: string,
+  options: Omit<StreamOptions, "headers" | "url">
+): Promise<void> => {
+  const token = await ensureSession();
+
+  try {
+    await streamSse({
+      ...options,
+      headers: { authorization: `Bearer ${token}`, ...languageHeaders() },
+      url: streamPath(path),
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "api_error_401") {
+      throw await sessionRefused(token);
+    }
+
+    throw error;
+  }
+};
 
 /**
  * An image source the RN <Image> can fetch itself, headers included. The token

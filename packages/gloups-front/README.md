@@ -1,7 +1,6 @@
 # Gloups landing page
 
-A static Astro site for the public Gloups landing page. Blume stays reserved
-for documentation; this package doesn't use it.
+A static Astro site for the public Gloups landing page.
 
 ```sh
 nx run @gloups/front:dev

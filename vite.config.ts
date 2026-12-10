@@ -15,7 +15,6 @@ const generatedIgnorePatterns = [
   "**/.alchemy",
   "**/.astro",
   "**/_astro",
-  "**/.blume",
   "**/.cache",
   "**/.expo",
   "**/.expo-shared",

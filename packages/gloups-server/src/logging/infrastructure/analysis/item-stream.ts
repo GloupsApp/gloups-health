@@ -1,3 +1,5 @@
+import { Effect } from 'effect';
+
 /**
  * Pulls complete objects out of the `items` array while the model is still
  * writing the JSON, so the waiting screen can show each food as it lands
@@ -72,4 +74,19 @@ export class IncrementalItemParser {
     if (key === -1) return -1;
     return this.buffer.indexOf('[', key);
   }
+}
+
+/**
+ * Reads an agent's stream with a parser of its own, started afresh when the
+ * agent starts its answer over (a null delta).
+ */
+export function streamItems<E, R>(key: string, onItem: (found: unknown) => Effect.Effect<void, E, R>) {
+  let parser = new IncrementalItemParser(key);
+  return (delta: string | null): Effect.Effect<void, E, R> => {
+    if (delta === null) {
+      parser = new IncrementalItemParser(key);
+      return Effect.void;
+    }
+    return Effect.forEach(parser.push(delta), onItem, { discard: true });
+  };
 }

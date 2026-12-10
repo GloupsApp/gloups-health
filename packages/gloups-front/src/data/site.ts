@@ -16,7 +16,7 @@ export const site = {
   title: "Gloups — Food diary, water tracker and everyday health coach",
   // Change this when the page copy changes. Search engines only trust lastmod
   // while it stays accurate, so don't derive it from the build date.
-  updated: "2026-11-13",
+  updated: "2026-12-10",
   url: "https://gloups.app/",
 } as const;
 

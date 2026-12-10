@@ -549,6 +549,13 @@ export const createOfflineCatalog = ({
         return false;
       }
 
+      // An error page lands in the file like a catalogue would: never swap it in.
+      if (done.status !== 200) {
+        await files.deleteAsync(partial, { idempotent: true });
+
+        return false;
+      }
+
       swapping = swapIn(manifest, country, partial);
       await swapping;
 

@@ -7,8 +7,7 @@ import {
 import type { Batch, BatchRecipe, BatchRequest } from "@gloups/contracts";
 import { create } from "zustand";
 
-import { apiFetch, authHeaders, streamPath } from "@/api/client";
-import { streamSse } from "@/api/sse";
+import { apiFetch, authedStream } from "@/api/client";
 import { pause } from "@/lib/pause";
 
 /** recovering: the stream was cut, and the answer the server still writes is awaited. */
@@ -140,9 +139,8 @@ const stream = async <Body>(
   set({ recipes: [], status: "composing" });
 
   try {
-    await streamSse({
+    await authedStream(path, {
       body,
-      headers: await authHeaders(),
       onMessage: (message) => {
         const payload: StreamPayload = JSON.parse(message.data);
 
@@ -171,7 +169,6 @@ const stream = async <Body>(
           refused = true;
         }
       },
-      url: streamPath(path),
     });
   } catch (error) {
     if (error instanceof Error && error.message === "api_error_403") {

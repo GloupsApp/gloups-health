@@ -4,25 +4,32 @@ import { Tap } from "@/components/tap";
 import { useTheme } from "@/theme/use-theme";
 
 /** The iOS segmented control: a sunken track, the chosen segment raised on it. */
-export const Segmented = <Value extends string = string>({
+export const Segmented = <Value extends string | number | null = string>({
   options,
   value,
   onChange,
   disabled = false,
+  role = "radio",
+  compact = false,
 }: {
-  options: { value: Value; label: string }[];
+  options: { value: Value; label: string; accessibilityLabel?: string }[];
   value: Value;
   onChange: (value: Value) => void;
   disabled?: boolean;
+  /** "tab" when the segments switch what a card shows, "radio" when they pick a setting. */
+  role?: "radio" | "tab";
+  /** The smaller control that sits in a card's header. */
+  compact?: boolean;
 }) => {
   const theme = useTheme();
 
   return (
     <View
-      accessibilityRole="radiogroup"
+      accessibilityRole={role === "tab" ? "tablist" : "radiogroup"}
       style={{
-        backgroundColor: theme.color.track,
-        borderRadius: theme.radius.pill,
+        backgroundColor: compact ? theme.color.surface : theme.color.track,
+        borderCurve: "continuous",
+        borderRadius: compact ? 9 : theme.radius.pill,
         flexDirection: "row",
         padding: 2,
       }}
@@ -32,30 +39,39 @@ export const Segmented = <Value extends string = string>({
 
         return (
           <Tap
-            key={option.value}
+            key={String(option.value)}
             onPress={() => onChange(option.value)}
             disabled={disabled}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: active, disabled, selected: active }}
-            hitSlop={{ bottom: 4, top: 4 }}
+            accessibilityRole={role}
+            accessibilityLabel={option.accessibilityLabel}
+            accessibilityState={
+              role === "tab"
+                ? { disabled, selected: active }
+                : { checked: active, disabled, selected: active }
+            }
+            // A compact segment is 28 pt, reached from 44 pt like every other target.
+            hitSlop={compact ? { bottom: 8, top: 8 } : { bottom: 4, top: 4 }}
             style={[
               {
                 alignItems: "center",
-                borderRadius: theme.radius.pill,
+                borderCurve: "continuous",
+                borderRadius: compact ? 7 : theme.radius.pill,
                 flex: 1,
                 justifyContent: "center",
-                minHeight: 36,
+                minHeight: compact ? 28 : 36,
                 paddingHorizontal: theme.space.sm,
               },
               active && {
                 backgroundColor:
-                  theme.mode === "dark"
-                    ? theme.color.surface
-                    : theme.color.card,
+                  theme.mode === "light"
+                    ? theme.color.card
+                    : compact
+                      ? theme.color.track
+                      : theme.color.surface,
                 shadowColor: "#000000",
                 shadowOffset: { height: 1, width: 0 },
                 shadowOpacity: 0.12,
-                shadowRadius: 3,
+                shadowRadius: compact ? 4 : 3,
               },
             ]}
           >
@@ -63,7 +79,18 @@ export const Segmented = <Value extends string = string>({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.85}
-              style={[theme.text.label, { color: theme.color.ink }]}
+              maxFontSizeMultiplier={compact ? 1.3 : undefined}
+              style={
+                compact
+                  ? {
+                      ...(active ? theme.font.bodyHeavy : theme.font.bodyBold),
+                      color: active
+                        ? theme.color.ink
+                        : theme.color.inkOnSurface,
+                      fontSize: 15,
+                    }
+                  : [theme.text.label, { color: theme.color.ink }]
+              }
             >
               {option.label}
             </Text>

@@ -1,10 +1,19 @@
-import { Cause, Context, Deferred, Effect, Queue, Scope, Stream } from 'effect';
+import { Cause, Context, Deferred, Effect, Fiber, Queue, Scope, Stream } from 'effect';
 import { HttpServerResponse } from 'effect/http';
 import { recordFailure } from '../observability/operations';
 
 export class EventProducerScope extends Context.Service<EventProducerScope, Scope.Scope>()(
   'gloups/ai/EventProducerScope',
 ) {}
+
+/**
+ * Keeps the runtime alive until a producer that outlived its response settles.
+ * A long-lived Bun server needs nothing; a Worker hands it to `waitUntil`.
+ */
+export const KeepProducerAlive = Context.Reference<(work: Effect.Effect<void>) => Effect.Effect<void>>(
+  'gloups/ai/KeepProducerAlive',
+  { defaultValue: () => () => Effect.void },
+);
 
 type Send = (frame: string) => Effect.Effect<void>;
 
@@ -70,7 +79,8 @@ export function eventStream<E>(
     );
 
     // Finish admitted work after a client leaves, within the server's lifetime.
-    yield* Effect.forkIn(producer, producerScope);
+    const fiber = yield* Effect.forkIn(producer, producerScope);
+    yield* (yield* KeepProducerAlive)(Fiber.await(fiber).pipe(Effect.asVoid));
     if (options.preflight !== undefined) yield* Deferred.await(ready);
 
     const frames = Stream.fromQueue(queue);

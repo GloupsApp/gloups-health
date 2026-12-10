@@ -346,19 +346,6 @@ export const logging: Messages<typeof en> = {
       good: "Bon",
       poor: "Médiocre",
     },
-    nova: {
-      group1: "Aliment brut ou peu transformé.",
-      group2: "Ingrédient culinaire, comme une huile ou du sucre.",
-      group3: "Aliment transformé, recette de cuisine industrielle.",
-      group4: "Ultra-transformé, le plus éloigné de la cuisine.",
-    },
-    nutriscore: {
-      a: "La meilleure des cinq notes nutritionnelles.",
-      b: "Bonne qualité nutritionnelle.",
-      c: "Qualité nutritionnelle moyenne.",
-      d: "Qualité nutritionnelle faible.",
-      e: "La plus basse des cinq notes nutritionnelles.",
-    },
   },
   productScreen: {
     allergens: "Contient\u00A0: {{allergens}}.",

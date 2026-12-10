@@ -15,13 +15,13 @@ import type {
 } from "@gloups/contracts";
 import { create } from "zustand";
 
-import { apiFetch, authHeaders, streamPath } from "@/api/client";
-import { streamSse } from "@/api/sse";
+import { apiFetch, authedStream } from "@/api/client";
 import { getHealthBridge } from "@/health/bridge";
 import { readPreferences } from "@/health/preferences";
 import { forgetMealInHealth, mirrorMealToHealth } from "@/health/sync";
 import { t } from "@/i18n";
 import { formatKcal } from "@/lib/format";
+import { inTurn } from "@/lib/in-turn";
 
 import { useDayStore } from "./day";
 
@@ -128,16 +128,6 @@ const mirrorOne = async (meal: CoachMeal): Promise<void> => {
   }
 };
 
-/** One meal after the other, in the order the coach named them. */
-const mirrorInTurn = async ([meal, ...rest]: CoachMeal[]): Promise<void> => {
-  if (meal === undefined) {
-    return;
-  }
-
-  await mirrorOne(meal);
-  await mirrorInTurn(rest);
-};
-
 /**
  * The coach's additions and fixes reach Health like any other meal. Its answer
  * names them without their macros, so each is read back whole.
@@ -153,7 +143,17 @@ const mirrorCoachMeals = async (meals: CoachMeal[]): Promise<void> => {
     return;
   }
 
-  await mirrorInTurn(meals);
+  // One meal after the other, in the order the coach named them.
+  await inTurn(meals, mirrorOne);
+};
+
+/** Cuts the answer being written, so nothing more of it lands in the store. */
+let abortAnswer: (() => void) | null = null;
+
+/** The thread was cleared, or another account signed in: the answer on its way is dropped. */
+export const stopCoachAnswer = (): void => {
+  abortAnswer?.();
+  abortAnswer = null;
 };
 
 export const useCoachStore = create<CoachStore>((set, get) => ({
@@ -186,11 +186,18 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
         writing: "",
       }));
 
+    const controller = new AbortController();
+    const stopped = () => controller.signal.aborted;
+    abortAnswer = () => controller.abort();
+
     try {
-      await streamSse({
+      await authedStream("/coach/messages", {
         body: { text },
-        headers: await authHeaders(),
         onMessage: (message) => {
+          if (stopped()) {
+            return;
+          }
+
           const payload: StreamPayload = JSON.parse(message.data);
 
           // Only the answer being written changes: the thread above keeps its objects.
@@ -252,15 +259,29 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
             unanswered("error");
           }
         },
-        url: streamPath("/coach/messages"),
+        signal: {
+          get aborted() {
+            return stopped();
+          },
+          onAbort: (cancel) =>
+            controller.signal.addEventListener("abort", cancel),
+        },
       });
     } catch (error) {
+      if (stopped()) {
+        return;
+      }
+
       unanswered(
         error instanceof Error && error.message === "api_error_403"
           ? "quota"
           : "error"
       );
 
+      return;
+    }
+
+    if (stopped()) {
       return;
     }
 
@@ -272,8 +293,15 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
   },
   clear: async () => {
     // Emptied here first: a thread that lingers while the request travels
-    // reads as a button that did nothing.
-    set({ messages: [], writing: "" });
+    // reads as a button that did nothing. An answer still on its way would
+    // land in the blank thread, so it goes too.
+    stopCoachAnswer();
+    set((state) => ({
+      messages: [],
+      status: state.status === "sending" ? "ready" : state.status,
+      step: null,
+      writing: "",
+    }));
 
     try {
       await apiFetch("/coach/messages", { method: "DELETE" });

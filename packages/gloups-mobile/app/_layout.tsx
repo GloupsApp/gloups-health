@@ -14,7 +14,7 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { whenSignedOut } from "@/api/client";
-import { resetStores } from "@/api/forget";
+import { clearLocalAccountData } from "@/api/forget";
 import { initPurchases } from "@/billing/purchases";
 import { ToastHost } from "@/components/toast";
 import { REMINDER_ROUTES } from "@/notify/reminders";
@@ -69,7 +69,7 @@ const RootLayout = () => {
   useEffect(
     () =>
       whenSignedOut(() => {
-        resetStores();
+        void clearLocalAccountData();
         router.replace("/welcome");
       }),
     []

@@ -8,7 +8,7 @@ import {
 } from "@gloups/contracts";
 import { router } from "expo-router";
 import type { TFunction } from "i18next";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -242,6 +242,17 @@ const OnboardingScreen = () => {
   });
 
   const [budget, setBudget] = useState<number | null>(null);
+  const leaving = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Left another way in the meantime: no late jump to the tabs.
+  useEffect(
+    () => () => {
+      if (leaving.current !== null) {
+        clearTimeout(leaving.current);
+      }
+    },
+    []
+  );
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   // The Health sheet only ever opens from the card's own button, never over a question.
@@ -312,7 +323,7 @@ const OnboardingScreen = () => {
     setBudget(result);
     void useDayStore.getState().load(todayKey());
     // Let the figure land before leaving: it is the answer to three questions.
-    setTimeout(() => router.replace("/(tabs)"), 900);
+    leaving.current = setTimeout(() => router.replace("/(tabs)"), 900);
   };
 
   const {
@@ -368,6 +379,8 @@ const OnboardingScreen = () => {
       >
         {/* Nothing sits behind step 0: consent replaced this screen. */}
         <Tap
+          // The profile is saved and the app is on its way: nothing to go back to.
+          disabled={budget !== null}
           onPress={() => {
             if (step === 0) {
               router.replace("/welcome");

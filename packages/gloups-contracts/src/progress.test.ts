@@ -299,6 +299,11 @@ describe('the Monday recap', () => {
     expect(recapStrength({ ...week, trendDeltaKg: -0.5 })).toBe('better_trend');
   });
 
+  it('sees no better trend in a weight being kept', () => {
+    expect(recapStrength({ ...week, goal: 'maintain', trendDeltaKg: -0.5 })).toBeNull();
+    expect(recapStrength({ ...week, goal: 'maintain', trendDeltaKg: 0.1, previousTrendDeltaKg: -0.4 })).toBeNull();
+  });
+
   it('praises nothing rather than something made up', () => {
     expect(recapStrength(week)).toBeNull();
   });

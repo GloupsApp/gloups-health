@@ -670,11 +670,13 @@ const MovedTerm = ({
   ring,
   figures,
   readAt,
+  now,
 }: {
   summary: DaySummary;
   ring: Ring;
   figures: Figures;
   readAt: Date | null;
+  now: Date;
 }) => {
   const { t } = useTranslation();
 
@@ -689,7 +691,7 @@ const MovedTerm = ({
           : `/ ${formatKcal(summary.usualMovingKcal)} cal`
       }
       asideColour={ring.raised ? darkTheme.color.positiveText : undefined}
-      note={movedNote(summary, ring, readAt, t)}
+      note={movedNote(summary, ring, readAt, now, t)}
       onPress={() => router.push("/activity")}
       accessibilityLabel={
         ring.raised
@@ -705,12 +707,14 @@ const RingTerms = ({
   ring,
   figures,
   readAt,
+  now,
   onMeals,
 }: {
   summary: DaySummary;
   ring: Ring;
   figures: Figures;
   readAt: Date | null;
+  now: Date;
   onMeals?: () => void;
 }) => {
   const { t } = useTranslation();
@@ -750,6 +754,7 @@ const RingTerms = ({
           ring={ring}
           figures={figures}
           readAt={readAt}
+          now={now}
         />
       )}
     </View>
@@ -1113,6 +1118,7 @@ const CalorieRingCard = ({
           ring={ring}
           figures={figures}
           readAt={readAt}
+          now={now}
           onMeals={onMeals}
         />
         {peek && <Peek text={peekTextOf(summary, ring, figures, t)} />}

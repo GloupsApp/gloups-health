@@ -64,7 +64,20 @@ const configureOnce = (purchases: PurchasesBridge | null): Promise<boolean> => {
   return configuring;
 };
 
-const nativeBridge = (Purchases: typeof NativePurchases): PurchasesBridge => {
+/** The part of RevenueCat the bridge calls, so a test can stand in for it. */
+export type NativePurchasesApi = Pick<
+  typeof NativePurchases,
+  | "configure"
+  | "getCustomerInfo"
+  | "getOfferings"
+  | "logIn"
+  | "purchasePackage"
+  | "restorePurchases"
+>;
+
+export const nativeBridge = (
+  Purchases: NativePurchasesApi
+): PurchasesBridge => {
   let configured = false;
 
   const native: PurchasesBridge = {
@@ -110,14 +123,16 @@ const nativeBridge = (Purchases: typeof NativePurchases): PurchasesBridge => {
         return { status: "unavailable" };
       }
 
-      const offerings = await Purchases.getOfferings();
-      const monthly = offerings.current?.monthly;
-
-      if (!monthly) {
-        return { status: "unavailable" };
-      }
-
       try {
+        // Inside the try: offerings that fail to load fail the purchase, rather
+        // than leaving the paywall's button spinning.
+        const offerings = await Purchases.getOfferings();
+        const monthly = offerings.current?.monthly;
+
+        if (!monthly) {
+          return { status: "unavailable" };
+        }
+
         await Purchases.purchasePackage(monthly);
 
         return { status: "purchased" };

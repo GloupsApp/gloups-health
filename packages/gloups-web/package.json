@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vp dev --port 3001",
     "build": "vp build",
-    "typecheck": "tsc --project tsconfig.json --noEmit",
-    "lint": "effect-tsgo oxlint --config .oxlintrc.json --deny-warnings src"
+    "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json",
+    "lint": "effect-tsgo oxlint --config .oxlintrc.json --deny-warnings src",
+    "test": "bun test test"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.18",
@@ -18,7 +19,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
-    "@types/node": "26.6.6",
+    "@types/bun": "1.4.4",
     "tailwindcss": "4.3.5",
     "vite": "8.4.2"
   }

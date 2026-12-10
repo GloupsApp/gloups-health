@@ -259,7 +259,8 @@ export function computeDayObjective(input: ObjectiveInput): DayObjective {
   const moving = usualKcal + bonus;
   const total =
     Math.max(MIN_BUDGET_KCAL[input.sex], input.basalMetabolicRate + usualKcal + deltaKcal + adjust) + bonus;
-  const activeKcal = counted ? moving : 0;
+  // The moving share is part of the day, never more than all of it.
+  const activeKcal = counted ? Math.min(total, moving) : 0;
 
   return {
     baseKcal: Math.max(0, total - activeKcal),

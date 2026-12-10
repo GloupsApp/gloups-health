@@ -1,7 +1,7 @@
 import { totalsFromEstimation, type Estimation, type MealType } from '@gloups/contracts';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
-import { alreadyLogged } from './analysis/persist';
+import { alreadyLogged, isDuplicateSend, twinMeal } from './analysis/persist';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
@@ -80,9 +80,11 @@ export const mealRecordsLayer = Layer.effect(
         );
 
     const insert = (userId: UserId, meal: NewMeal, lines: readonly NewLine[]) =>
-      db
-        .transaction((tx) => insertMeal(tx, mealValues(userId, meal), [...lines] as never))
-        .pipe(Effect.map(toDomainMeal), Effect.orDie);
+      db.transaction((tx) => insertMeal(tx, mealValues(userId, meal), [...lines] as never)).pipe(
+        Effect.map(toDomainMeal),
+        Effect.catchIf(isDuplicateSend, () => twinMeal(db, userId, meal.requestId)),
+        Effect.orDie,
+      );
 
     const update = (mealId: string, patch: { title?: string; eatenAt?: Date; mealType?: string }) =>
       db
@@ -190,17 +192,42 @@ export const mealRecordsLayer = Layer.effect(
               .set(patch)
               .where(eq(tables.meal.id, mealId))
               .returning();
-            const updated = requireRow(rows[0]);
-            for (const line of lines) {
-              const set = Object.fromEntries(fields.map((field) => [field, line[field]]));
-              const written = yield* tx
-                .update(tables.mealItem)
-                .set(set)
-                .where(eq(tables.mealItem.id, line.id))
-                .returning();
-              requireRow(written[0]);
+            requireRow(rows[0]);
+            if (lines.length > 0 && fields.length > 0) {
+              // One statement for the whole meal, however many lines it holds.
+              const columns = fields.map((field) => tables.mealItem[field]);
+              const names = sql.join(
+                columns.map((column) => sql.identifier(column.name)),
+                sql`, `,
+              );
+              const values = sql.join(
+                lines.map(
+                  (line) =>
+                    sql`(${line.id}, ${sql.join(
+                      fields.map((field, index) => sql`${line[field]}::${sql.raw(columns[index].getSQLType())}`),
+                      sql`, `,
+                    )})`,
+                ),
+                sql`, `,
+              );
+              const written = yield* tx.execute<{ id: string }>(
+                sql`update ${tables.mealItem} set ${sql.join(
+                  columns.map((column) => sql`${sql.identifier(column.name)} = v.${sql.identifier(column.name)}`),
+                  sql`, `,
+                )} from (values ${values}) as v(id, ${names}) where ${and(
+                  sql`${tables.mealItem.id} = v.id`,
+                  eq(tables.mealItem.mealId, mealId),
+                )} returning ${tables.mealItem.id}`,
+                'objects',
+              );
+              if (written.length !== lines.length) return yield* Effect.die(new Error('A line left the meal'));
             }
-            return toDomainMeal({ ...updated, items: [...lines] });
+            // Read back whole, photos included, so the answer shows the plate it was taken from.
+            const row = yield* tx.query.meal.findFirst({
+              where: { id: mealId },
+              with: { items: true, photos: true },
+            });
+            return toDomainMeal(requireRow(row));
           }),
         )
         .pipe(Effect.orDie);

@@ -9,7 +9,7 @@ import {
 import { Effect, Layer } from 'effect';
 import { Agent } from '../../ai/agent';
 import { inspiration } from '../../ai/variety';
-import { IncrementalItemParser } from '../../logging/infrastructure/analysis/item-stream';
+import { streamItems } from '../../logging/infrastructure/analysis/item-stream';
 import { BatchWriter, type BatchBrief } from '../application/batch-writer';
 import { BATCH_SYSTEM_PROMPT, buildBatchMessage } from './batch-prompt';
 
@@ -49,7 +49,6 @@ export const batchWriterLayer = Layer.unwrap(
           recentTitles: brief.recentTitles,
           inspiration: brief.kitchen.novelty ? yield* inspiration : null,
         });
-        const parser = new IncrementalItemParser('recipes');
         const generated = yield* agent.stream<unknown>(
           {
             system: BATCH_SYSTEM_PROMPT,
@@ -61,13 +60,10 @@ export const batchWriterLayer = Layer.unwrap(
             spend: { userId: brief.userId, purpose: brief.swap === undefined ? 'batch' : 'batch-swap' },
             language: brief.language,
           },
-          (delta) =>
-            Effect.gen(function* () {
-              for (const found of parser.push(delta)) {
-                const recipe = safeParse(batchRecipeSchema, found);
-                if (recipe.success) yield* onRecipe(recipe.data);
-              }
-            }),
+          streamItems('recipes', (found) => {
+            const recipe = safeParse(batchRecipeSchema, found);
+            return recipe.success ? onRecipe(recipe.data) : Effect.void;
+          }),
         );
 
         const parsed = safeParse(batchAnswerSchema, generated.parsed);

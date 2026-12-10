@@ -361,7 +361,9 @@ export function recapStrength(week: WeekFacts): RecapStrength | null {
     return 'on_target';
   }
   const toward = week.goal === 'gain' ? 1 : -1;
+  // Keeping a weight has no direction to get better in.
   if (
+    week.goal !== 'maintain' &&
     week.trendDeltaKg !== null &&
     week.previousTrendDeltaKg !== null &&
     week.trendDeltaKg * toward > week.previousTrendDeltaKg * toward

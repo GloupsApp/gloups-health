@@ -31,39 +31,3 @@ export const bandText = (band: ProductScore["band"], theme: Theme): string => {
 
   return band === "poor" ? theme.color.accentText : theme.color.danger;
 };
-
-/** What the letter means in a sentence, since the letter alone teaches nobody. */
-export const nutriscoreMeaning = (grade: string): string => {
-  switch (grade) {
-    case "a":
-    case "b":
-    case "c":
-    case "d": {
-      return t(`logging.product.nutriscore.${grade}`);
-    }
-
-    default: {
-      return t("logging.product.nutriscore.e");
-    }
-  }
-};
-
-export const novaMeaning = (group: number): string => {
-  switch (group) {
-    case 1: {
-      return t("logging.product.nova.group1");
-    }
-
-    case 2: {
-      return t("logging.product.nova.group2");
-    }
-
-    case 3: {
-      return t("logging.product.nova.group3");
-    }
-
-    default: {
-      return t("logging.product.nova.group4");
-    }
-  }
-};

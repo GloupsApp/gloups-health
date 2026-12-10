@@ -4,10 +4,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "rootDir": ".",
-    "types": ["bun", "node", "react"],
-    "paths": {
-      "@gloups/ui": ["./src/index.ts"]
-    }
+    "types": ["bun", "node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
 }

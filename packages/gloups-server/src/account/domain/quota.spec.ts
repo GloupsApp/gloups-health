@@ -8,6 +8,7 @@ const free: QuotaAccount = {
   quotaUsed: 2,
   coachWeek: new Date(Date.UTC(2026, 8, 7)),
   coachUsed: 1,
+  paidUntil: null,
 };
 
 describe('dailyState', () => {
@@ -26,11 +27,22 @@ describe('dailyState', () => {
   it('does not count someone who pays', () => {
     expect(dailyState({ ...free, tier: 'paid' }, wednesday, 5)).toEqual({ used: 0, limit: null, remaining: null });
   });
+
+  it('counts someone again once the paid period has ended', () => {
+    const ended = { ...free, tier: 'paid', paidUntil: new Date(Date.UTC(2026, 8, 9, 14)) };
+    expect(dailyState(ended, wednesday, 5)).toEqual({ used: 2, limit: 5, remaining: 3 });
+    expect(dailyState({ ...ended, paidUntil: new Date(Date.UTC(2026, 8, 9, 16)) }, wednesday, 5).limit).toBeNull();
+  });
 });
 
 describe('weeklyState', () => {
   it('counts this week, Monday to Sunday', () => {
     expect(weeklyState(free, new Date(Date.UTC(2026, 8, 13, 23)), 3).used).toBe(1);
+  });
+
+  it('counts the coach again once the paid period has ended', () => {
+    const ended = { ...free, tier: 'paid', paidUntil: new Date(Date.UTC(2026, 8, 9)) };
+    expect(weeklyState(ended, wednesday, 3)).toEqual({ used: 1, limit: 3, remaining: 2 });
   });
 
   it('starts again on Monday', () => {

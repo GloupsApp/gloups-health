@@ -4505,6 +4505,9 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "event_timestamp_ms": {
+                        "type": "number"
                       }
                     },
                     "required": [

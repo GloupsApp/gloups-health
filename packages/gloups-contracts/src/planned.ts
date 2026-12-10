@@ -70,11 +70,6 @@ export type PlannedMeal = typeof plannedMealSchema.Type;
 export type PlannedMealInput = Omit<typeof plannedMealInputSchema.Type, 'description' | 'steps'> &
   Partial<Pick<typeof plannedMealInputSchema.Type, 'description' | 'steps'>>;
 
-/** A slot holds one meal: planning a second one replaces the first. */
-export function plannedFor(planned: PlannedMeal[], date: string, mealType: string) {
-  return planned.find((meal) => meal.date === date && meal.mealType === mealType) ?? null;
-}
-
 /** What each moment takes out of a day: the dessert or snack has its part, so meals leave it room. */
 export const MEAL_SHARE: Record<MealType, number> = { breakfast: 0.2, lunch: 0.28, dinner: 0.27, snack: 0.1 };
 /** Never planned and always kept: coffee, drinks, a fruit, what gets eaten on the side. */

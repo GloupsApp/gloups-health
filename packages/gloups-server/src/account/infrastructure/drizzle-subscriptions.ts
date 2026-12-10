@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
 import { subscription, user } from '../../db/schema';
@@ -15,30 +15,40 @@ export const subscriptionsLayer = Layer.effect(
         Effect.orDie,
       );
 
-    const grant = (userId: string, productId: string, expiresAt: Date | null) => {
-      const values = { provider: 'revenuecat', status: productId, expiresAt };
-      return db
-        .transaction((tx) =>
-          Effect.gen(function* () {
-            yield* tx.update(user).set({ tier: 'paid' }).where(eq(user.id, userId));
-            yield* tx
-              .insert(subscription)
-              .values({ userId, ...values })
-              .onConflictDoUpdate({ target: subscription.userId, set: values });
-          }),
-        )
-        .pipe(Effect.orDie);
-    };
-
-    const revoke = (userId: string) =>
+    /** Writes the event unless a later one is already kept, and moves the tier only when it did. */
+    const settle = (
+      userId: string,
+      tier: 'paid' | 'free',
+      inserted: { status: string; expiresAt: Date | null },
+      changed: { status: string; expiresAt?: Date | null },
+      eventAt: Date,
+    ) =>
       db
         .transaction((tx) =>
           Effect.gen(function* () {
-            yield* tx.update(user).set({ tier: 'free' }).where(eq(user.id, userId));
-            yield* tx.update(subscription).set({ status: 'expired' }).where(eq(subscription.userId, userId));
+            const written = yield* tx
+              .insert(subscription)
+              .values({ userId, provider: 'revenuecat', ...inserted, lastEventAt: eventAt })
+              .onConflictDoUpdate({
+                target: subscription.userId,
+                set: { provider: 'revenuecat', ...changed, lastEventAt: eventAt },
+                setWhere: sql`${subscription.lastEventAt} is null or ${subscription.lastEventAt} <= ${eventAt}`,
+              })
+              .returning({ userId: subscription.userId });
+            if (written.length === 0) return false;
+            yield* tx.update(user).set({ tier }).where(eq(user.id, userId));
+            return true;
           }),
         )
         .pipe(Effect.orDie);
+
+    const grant = (userId: string, productId: string, expiresAt: Date | null, eventAt: Date) => {
+      const values = { status: productId, expiresAt };
+      return settle(userId, 'paid', values, values, eventAt);
+    };
+
+    const revoke = (userId: string, eventAt: Date) =>
+      settle(userId, 'free', { status: 'expired', expiresAt: null }, { status: 'expired' }, eventAt);
 
     return Subscriptions.of({ accountExists, grant, revoke });
   }),

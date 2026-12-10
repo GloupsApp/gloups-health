@@ -83,12 +83,18 @@ export class EstimationWriter extends Context.Service<
   }
 >()('gloups/logging/EstimationWriter') {}
 
+/** A saved meal, and whether a twin send with the same request id had already made it. */
+export interface SavedMeal {
+  readonly meal: Meal;
+  readonly replayed: boolean;
+}
+
 /** Turns an answer into a meal of the journal. */
 export class EstimatedMeals extends Context.Service<
   EstimatedMeals,
   {
-    saveText(request: TextRequest, record: EstimateRecord): Effect.Effect<Meal>;
+    saveText(request: TextRequest, record: EstimateRecord): Effect.Effect<SavedMeal>;
     /** Keeps the photo with the meal, and never a photo without one. */
-    savePhoto(request: PhotoRequest, record: EstimateRecord): Effect.Effect<Meal>;
+    savePhoto(request: PhotoRequest, record: EstimateRecord): Effect.Effect<SavedMeal>;
   }
 >()('gloups/logging/EstimatedMeals') {}

@@ -5,6 +5,7 @@ import { AiUnavailable } from '../shared/domain/refusals';
 import { AiProviderError } from './errors';
 import { languageInstruction } from './language-instruction';
 import { makeClaudeAgent } from './claude-agent';
+import { streamItems } from '../logging/infrastructure/analysis/item-stream';
 
 const event = (type: string, data: Record<string, unknown>) =>
   `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
@@ -121,7 +122,7 @@ describe('makeClaudeAgent', () => {
 
   it('hands over each delta and parses the whole answer', async () => {
     reset(answer('{"items"', ':[1]}'));
-    const deltas: string[] = [];
+    const deltas: (string | null)[] = [];
     const result = await Effect.runPromise(
       agent.stream(request, (delta) => Effect.sync(() => void deltas.push(delta))),
     );
@@ -148,10 +149,21 @@ describe('makeClaudeAgent', () => {
 
   it('keeps a tool call written out as text away from a streaming reader', async () => {
     reset(answer('<tool_call>', '{"name":"ciqual"}'), answer('{"items"', ':[1]}'));
-    const deltas: string[] = [];
+    const deltas: (string | null)[] = [];
     await Effect.runPromise(agent.stream(request, (delta) => Effect.sync(() => void deltas.push(delta))));
 
-    expect(deltas).toEqual(['{"items"', ':[1]}']);
+    expect(deltas).toEqual([null, '{"items"', ':[1]}']);
+  });
+
+  it('tells a streaming reader the answer starts over before trying again', async () => {
+    reset(answer('{"items":[{"a":1},', '{"b"'), answer('{"items":[{"c":3}]}'));
+    const items: unknown[] = [];
+    const result = await Effect.runPromise(
+      agent.stream(request, streamItems('items', (item) => Effect.sync(() => void items.push(item)))),
+    );
+
+    expect(result.parsed).toEqual({ items: [{ c: 3 }] });
+    expect(items).toEqual([{ a: 1 }, { c: 3 }]);
   });
 
   it('holds a conversation: tools, then an answer in plain words', async () => {

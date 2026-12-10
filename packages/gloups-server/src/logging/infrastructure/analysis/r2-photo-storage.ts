@@ -1,5 +1,5 @@
 import type * as Cloudflare from '@alchemy.run/cloudflare';
-import { Clock, Effect, Layer, Stream } from 'effect';
+import { Clock, Effect, Layer } from 'effect';
 import { SecureRandom } from 'effect/crypto';
 import { Hex } from 'effect/encoding';
 import { withWorkerRuntime } from '../../../infra/worker-runtime';
@@ -86,14 +86,19 @@ export function r2PhotoStorageLayer(
         const original = yield* bucket.get(key).pipe(withWorkerRuntime, Effect.mapError(failed('read')));
         if (original === null) return yield* new PhotoMissing();
 
-        const bytes = yield* original.bytes().pipe(Effect.mapError(failed('read')));
-        const transformed = yield* images.input(Stream.make(bytes)).pipe(
+        const transformed = yield* images.input(original.body).pipe(
           Effect.map((transformer) => transformer.transform({ width: Number(width), fit: 'scale-down' })),
           Effect.flatMap((transformer) => transformer.output({ format: 'image/jpeg', quality: 80 })),
           Effect.flatMap((result) => result.response),
           Effect.flatMap((response) =>
             Effect.tryPromise({
-              try: async () => new Uint8Array(await response.arrayBuffer()),
+              // An error page or an empty body cached here would be served as the thumbnail for good.
+              try: async () => {
+                if (!response.ok) throw new Error(`Images answered ${response.status}`);
+                const bytes = new Uint8Array(await response.arrayBuffer());
+                if (bytes.byteLength === 0) throw new Error('Images answered an empty body');
+                return bytes;
+              },
               catch: failed('read'),
             }),
           ),

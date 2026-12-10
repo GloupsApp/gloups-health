@@ -1,5 +1,10 @@
 # Security audit — 2026-11-08
 
+> [!NOTE]
+> Archived. This audit reviewed the API as it ran before the move to
+> Cloudflare Workers and Alchemy. Its file paths and leads describe that
+> revision, not the current code.
+
 This audit reviewed revision
 [`0e1e46c`](https://github.com/GloupsApp/gloups-health/commit/0e1e46cec233026b8d22d12a2e9cae7bfd7d97d1)
 of this repository. It was source-only: no code ran, nothing was installed, and

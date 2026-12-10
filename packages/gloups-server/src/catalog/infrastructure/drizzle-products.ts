@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
 import * as tables from '../../db/schema';
@@ -9,6 +9,11 @@ import {
   type AdditiveFacts,
   type CatalogProduct,
 } from '../domain/product';
+
+/** A pattern that matches the words as typed: a percent sign, an underscore or a backslash stops being a wildcard. */
+export function containsPattern(query: string): string {
+  return `%${query.toLowerCase().replaceAll(/[\\%_]/g, (character) => `\\${character}`)}%`;
+}
 
 function toRow(product: CatalogProduct) {
   return {
@@ -97,7 +102,14 @@ export const productsLayer = Layer.effect(
 
     const searchEntries = (query: string) =>
       db.query.catalogEntry
-        .findMany({ where: { name: { ilike: `%${query}%` }, kcal: { gt: 0 } }, limit: 300 })
+        .findMany({
+          where: {
+            // lower(name) is what the trigram index holds.
+            RAW: (entry) => sql`lower(${entry.name}) like ${containsPattern(query)}`,
+            kcal: { gt: 0 },
+          },
+          limit: 300,
+        })
         .pipe(Effect.orDie);
 
     const knownAdditives = (codes: readonly string[]) =>

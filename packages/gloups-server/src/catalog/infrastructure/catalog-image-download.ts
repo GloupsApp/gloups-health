@@ -1,4 +1,4 @@
-import { Data, Effect } from 'effect';
+import { Effect } from 'effect';
 import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 import type { CatalogConfig } from '../../config';
 import type { Database } from '../../db/database';
@@ -11,10 +11,6 @@ const FETCH_TIMEOUT = '20 seconds';
  */
 const SLOW_HOST = 'https://images.openfoodfacts.org/';
 const FAST_HOST = 'https://static.openfoodfacts.org/';
-
-export class ImageDownloadError extends Data.TaggedError('ImageDownloadError')<{
-  readonly cause: unknown;
-}> {}
 
 export function noImage(barcode: string) {
   return Effect.logWarning(`no image for ${barcode}`).pipe(Effect.annotateLogs('component', 'CatalogImages'));
@@ -45,9 +41,13 @@ export const downloadCatalogImage = Effect.fn('CatalogImages.downloadBytes')(fun
   if (!thumbnail) return null;
 
   // Open Food Facts names every cut of a shot alike and ends it with its size.
-  const source = full ? thumbnail.replace(/\.(100|200|400)\.jpg$/, '.full.jpg') : thumbnail;
-  const onFailure = (cause: unknown) => new ImageDownloadError({ cause });
-  return yield* client.get(source.replace(SLOW_HOST, FAST_HOST)).pipe(
+  const source = (full ? thumbnail.replace(/\.(100|200|400)\.jpg$/, '.full.jpg') : thumbnail).replace(
+    SLOW_HOST,
+    FAST_HOST,
+  );
+  // The address comes from imported data: the server fetches nothing but Open Food Facts' own images.
+  if (!source.startsWith(FAST_HOST)) return yield* noImage(barcode).pipe(Effect.as(null));
+  return yield* client.get(source).pipe(
     Effect.flatMap(
       HttpClientResponse.matchStatus({
         '2xx': (response) => Effect.map(response.arrayBuffer, (array) => new Uint8Array(array)),
@@ -55,10 +55,7 @@ export const downloadCatalogImage = Effect.fn('CatalogImages.downloadBytes')(fun
       }),
     ),
     Effect.timeout(FETCH_TIMEOUT),
-    Effect.mapBoth({
-      onFailure,
-      onSuccess: (body) => (body === null || body.byteLength === 0 ? null : body),
-    }),
+    Effect.map((body) => (body === null || body.byteLength === 0 ? null : body)),
     Effect.catch(() => noImage(barcode).pipe(Effect.as(null))),
   );
 });

@@ -102,7 +102,8 @@ export class Coach extends Context.Service<
           if (kept.length > 0 && noted !== undefined) return noted;
         }
 
-        const meal = yield* mind.logPlate(userId, plate, language);
+        // A double tap asks twice before the first answer lands: the request id keeps it one meal.
+        const meal = yield* mind.logPlate(userId, plate, language, `coach-plate:${messageId}`);
         yield* threads.notePlate(messageId, [...meals, meal], { ...plate, mealId: meal.id });
         return meal;
       });

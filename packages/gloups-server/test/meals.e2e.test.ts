@@ -1149,6 +1149,33 @@ describe('meals', () => {
       expect(all.body.totalKcal).toBe(310);
     });
 
+    it('keeps the photo on a plate resized or half eaten', async () => {
+      const fresh = await freshUser('test-meals-resized-photo');
+      claude.next = { ...lunch, scale: 'assiette de 26 cm' };
+      const seen = await request(app.url)
+        .post('/analysis/photo-blocking')
+        .set({ Authorization: `Bearer ${fresh}` })
+        .send({ image: Buffer.from('c'.repeat(200)).toString('base64'), eatenAt: '2026-09-08T12:00:00.000Z' })
+        .expect(201);
+      expect(seen.body.meal.photos).toHaveLength(1);
+
+      const smaller = await request(app.url)
+        .post(`/meals/${seen.body.meal.id}/scale`)
+        .set({ Authorization: `Bearer ${fresh}` })
+        .send({ size: 'smaller' })
+        .expect(201);
+      expect(smaller.body.photos).toEqual(seen.body.meal.photos);
+      const names = (items: { name: string }[]) => items.map((item) => item.name);
+      expect(names(smaller.body.items)).toEqual(names(seen.body.meal.items));
+
+      const half = await request(app.url)
+        .post(`/meals/${seen.body.meal.id}/eaten`)
+        .set({ Authorization: `Bearer ${fresh}` })
+        .send({ share: 'halfLeft' })
+        .expect(201);
+      expect(half.body.photos).toEqual(seen.body.meal.photos);
+    });
+
     it('takes the figures from the table when a line is matched to it', async () => {
       const fresh = await freshUser('test-meals-ciqual');
       const rice = await log(fresh, 'du riz blanc cuit', '2026-09-08T12:00:00.000Z', {

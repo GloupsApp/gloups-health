@@ -44,12 +44,13 @@ export const billingRoutes = HttpApiBuilder.group(
     const billing = yield* Billing;
 
     return handlers.handle('webhook', ({ payload }) => {
-      const { type, app_user_id, product_id, expiration_at_ms } = payload.event;
+      const { type, app_user_id, product_id, expiration_at_ms, event_timestamp_ms } = payload.event;
       return billing.handle({
         type,
         userId: app_user_id,
         productId: product_id,
         expiresAtMs: expiration_at_ms,
+        eventAtMs: event_timestamp_ms,
       });
     });
   }),

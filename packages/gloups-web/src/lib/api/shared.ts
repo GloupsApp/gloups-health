@@ -6,6 +6,22 @@ import { Query, UiSchema } from "effect/ui";
 import { API_URL } from "../config";
 import { authRefused } from "../messages";
 
+/** Where an agent says it lives, shown as a host so a look-alike name cannot hide it. */
+export const hostOf = (uri: string | null | undefined) => {
+  if (uri === null || uri === undefined) {
+    return null;
+  }
+
+  try {
+    return new URL(uri).host;
+  } catch {
+    return null;
+  }
+};
+
+/** Queries run in the browser only: the server render has no session to send. */
+export const isBrowser = () => typeof window !== "undefined";
+
 interface BetterAuthResult<A> {
   readonly data: A | null;
   readonly error: {

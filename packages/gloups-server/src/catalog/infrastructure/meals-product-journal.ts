@@ -1,7 +1,7 @@
 import { Effect, Layer } from 'effect';
 import { PhotoStorage } from '../../logging/application/photo-storage';
-import { alreadyLogged } from '../../logging/infrastructure/analysis/persist';
-import { toDomainMeal } from '../../logging/infrastructure/meal-mapper';
+import { toDomainMeal } from '../../logging/domain/meal';
+import { alreadyLogged, isDuplicateSend, twinMeal } from '../../logging/infrastructure/analysis/persist';
 import { Database } from '../../db/database';
 import { insertMeal } from '../../logging/infrastructure/meal-records';
 import { zoneOf } from '../../logging/infrastructure/meal-slot';
@@ -43,7 +43,16 @@ export const productJournalLayer = Layer.effect(
             photoKey === undefined ? undefined : { key: photoKey, position: 0 },
           ),
         )
-        .pipe(Effect.map(toDomainMeal), Effect.orDie);
+        .pipe(
+          Effect.map(toDomainMeal),
+          // A twin send logged the product first: its meal is the answer, and this packaging copy goes.
+          Effect.catchIf(isDuplicateSend, () =>
+            twinMeal(db, userId, requestId).pipe(
+              Effect.tap(() => (photoKey === undefined ? Effect.void : photos.remove(photoKey).pipe(Effect.ignore))),
+            ),
+          ),
+          Effect.orDie,
+        );
 
     return ProductJournal.of({
       alreadyLogged: (userId: UserId, requestId: string | undefined) =>

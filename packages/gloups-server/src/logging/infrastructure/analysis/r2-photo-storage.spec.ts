@@ -36,20 +36,27 @@ function fakeBucket() {
       Effect.sync(() => {
         for (const key of Array.isArray(keys) ? keys : [keys]) store.delete(key);
       }),
-    list: (options?: { prefix?: string }) =>
+    // Two keys a page, so a listing longer than that has to follow its cursor.
+    list: (options?: { prefix?: string; cursor?: string }) =>
       Effect.sync(() => {
+        lists += 1;
         const prefix = options?.prefix ?? '';
-        const objects = [...store.keys()]
-          .filter((key) => key.startsWith(prefix))
-          .map((key) => ({ key }) as unknown as Cloudflare.R2.R2Object);
-        return { objects, delimitedPrefixes: [], truncated: false as const };
+        // Like R2's, the cursor names where the last page ended, not how far it went.
+        const after = options?.cursor ?? '';
+        const matching = [...store.keys()].filter((key) => key.startsWith(prefix) && key > after).toSorted();
+        const page = matching.slice(0, 2);
+        const objects = page.map((key) => ({ key }) as unknown as Cloudflare.R2.R2Object);
+        return matching.length > 2
+          ? { objects, delimitedPrefixes: [], truncated: true as const, cursor: page[1] }
+          : { objects, delimitedPrefixes: [], truncated: false as const };
       }),
   } as unknown as Cloudflare.R2.ReadWriteBucketClient;
+  let lists = 0;
 
-  return { client, store };
+  return { client, store, lists: () => lists };
 }
 
-function fakeImages(resized: Uint8Array<ArrayBuffer>) {
+function fakeImages(resized: Uint8Array<ArrayBuffer>, respond = () => new Response(resized)) {
   let transforms = 0;
   const client = {
     input: () =>
@@ -59,7 +66,7 @@ function fakeImages(resized: Uint8Array<ArrayBuffer>) {
             Effect.sync(() => {
               transforms += 1;
               return {
-                response: Effect.succeed(new Response(resized)),
+                response: Effect.sync(respond),
               };
             }),
         }),
@@ -119,6 +126,42 @@ describe('r2 photo storage', () => {
         expect([...bucket.store.keys()]).toEqual([other]);
       }).pipe(Effect.provide(layer)),
     );
+  });
+
+  it('follows the listing past its first page when removing a user', async () => {
+    const bucket = fakeBucket();
+    const images = fakeImages(new Uint8Array([1]));
+    for (let index = 0; index < 5; index += 1) bucket.store.set(`user-1/${index}.jpg`, new Uint8Array([index]));
+    bucket.store.set('user-2/kept.jpg', new Uint8Array([9]));
+
+    await Effect.runPromise(
+      Effect.flatMap(PhotoStorage, (photos) => photos.removeAll('user-1')).pipe(
+        Effect.provide(r2PhotoStorageLayer(bucket.client, images.client)),
+      ),
+    );
+
+    expect([...bucket.store.keys()]).toEqual(['user-2/kept.jpg']);
+    expect(bucket.lists()).toBeGreaterThan(1);
+  });
+
+  it('neither caches nor serves a thumbnail Images failed to make', async () => {
+    for (const respond of [
+      () => new Response('upstream error', { status: 502 }),
+      () => new Response(new Uint8Array(0)),
+    ]) {
+      const bucket = fakeBucket();
+      bucket.store.set('user-1/a.jpg', new Uint8Array([1, 2, 3]));
+      const images = fakeImages(new Uint8Array([9]), respond);
+
+      const failure = await Effect.runPromise(
+        Effect.flatMap(PhotoStorage, (photos) => Effect.flip(photos.open('user-1/a.jpg', '160'))).pipe(
+          Effect.provide(r2PhotoStorageLayer(bucket.client, images.client)),
+        ),
+      );
+
+      expect(failure).toBeInstanceOf(PhotoStorageError);
+      expect([...bucket.store.keys()]).toEqual(['user-1/a.jpg']);
+    }
   });
 
   it('distinguishes missing photos from R2 outages on open', async () => {

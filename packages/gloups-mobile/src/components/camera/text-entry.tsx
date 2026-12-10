@@ -2,21 +2,12 @@ import { router } from "expo-router";
 import { memo, useState } from "react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ActivityIndicator,
-  Keyboard,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Keyboard, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { HabitRow, useLogHabit } from "@/components/habit-row";
 import { Icon } from "@/components/icon";
 import { Tap } from "@/components/tap";
-import { formatCalories } from "@/lib/format";
-import { announceLogged } from "@/lib/logged";
 import { useHabitsStore } from "@/store/habits";
 import { useTheme } from "@/theme/use-theme";
 
@@ -158,26 +149,7 @@ const HabitListComponent = () => {
   const { t } = useTranslation();
   const habits = useHabitsStore((state) => state.habits);
   const logging = useHabitsStore((state) => state.logging);
-  const [failed, setFailed] = useState(false);
-
-  const again = async (id: string) => {
-    // Two taps in one frame both arrive before the rows grey out.
-    if (useHabitsStore.getState().logging !== null) {
-      return;
-    }
-
-    setFailed(false);
-    const result = await useHabitsStore.getState().log(id);
-
-    if (result.status === "error") {
-      setFailed(true);
-
-      return;
-    }
-
-    router.back();
-    announceLogged(result);
-  };
+  const { again, failed } = useLogHabit();
 
   if (habits.length === 0) {
     return (
@@ -214,81 +186,14 @@ const HabitListComponent = () => {
         </Text>
       )}
       {habits.map((habit, index) => (
-        <Tap
+        <HabitRow
           key={habit.id}
-          disabled={logging !== null}
-          dim={logging !== habit.id}
-          onPress={() => {
-            void again(habit.id);
-          }}
-          accessibilityLabel={t("logging.log.again", { title: habit.title })}
-          accessibilityState={{
-            busy: logging === habit.id,
-            disabled: logging !== null,
-          }}
-          style={{
-            alignItems: "center",
-            borderTopColor: theme.color.line,
-            borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-            flexDirection: "row",
-            gap: 10,
-            minHeight: 56,
-            paddingRight: theme.space.md,
-            paddingVertical: 9,
-          }}
-        >
-          {habit.favorite && (
-            <Icon
-              name="star"
-              size={13}
-              weight="light"
-              color={theme.color.accent}
-              fill={theme.color.accent}
-            />
-          )}
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text
-              numberOfLines={2}
-              style={[
-                theme.text.label,
-                { color: theme.color.ink, fontWeight: "400" },
-              ]}
-            >
-              {habit.title}
-            </Text>
-            <Text
-              style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-            >
-              {habit.detail}
-            </Text>
-          </View>
-          <Text
-            style={[theme.text.caption, { color: theme.color.inkSecondary }]}
-          >
-            {formatCalories(habit.totalKcal)}
-          </Text>
-          <View
-            style={{
-              alignItems: "center",
-              backgroundColor: theme.color.surface,
-              borderRadius: 15,
-              height: 30,
-              justifyContent: "center",
-              width: 30,
-            }}
-          >
-            {logging === habit.id ? (
-              <ActivityIndicator size="small" color={theme.color.accentText} />
-            ) : (
-              <Icon
-                name="plus"
-                size={14}
-                weight="bold"
-                color={theme.color.accentText}
-              />
-            )}
-          </View>
-        </Tap>
+          habit={habit}
+          divider={index > 0}
+          busy={logging !== null}
+          mine={logging === habit.id}
+          onLog={again}
+        />
       ))}
     </ScrollView>
   );

@@ -1,7 +1,7 @@
 import { setHealthBridge } from "@/health/bridge";
 
 import { useCoachStore } from "./coach";
-import { fakeServer } from "./testing/fake-server";
+import { fakeServer, settled } from "./testing/fake-server";
 import type { StreamCall } from "./testing/fake-server";
 
 const { api: apiFetch, stream: mockedStream } = fakeServer();
@@ -285,5 +285,38 @@ describe("starting over", () => {
       "/coach/messages",
       expect.objectContaining({ method: "DELETE" })
     );
+  });
+
+  it("drops the answer still being written", async () => {
+    const { promise: held, resolve: release } =
+      Promise.withResolvers<undefined>();
+    mockedStream.mockImplementation(async (call) => {
+      call.emit({ data: JSON.stringify({ text: "Il te" }), event: "delta" });
+      await held;
+      call.emit({
+        data: JSON.stringify({
+          meals: [],
+          quota: { remaining: 3 },
+          text: "ok",
+        }),
+        event: "done",
+      });
+    });
+    apiFetch.mockResolvedValue(undefined);
+
+    const asking = useCoachStore.getState().ask("et ce soir ?");
+    await settled();
+    expect(useCoachStore.getState().writing).toBe("Il te");
+
+    await useCoachStore.getState().clear();
+    release(undefined);
+    await asking;
+
+    expect(useCoachStore.getState()).toMatchObject({
+      failed: null,
+      messages: [],
+      status: "ready",
+      writing: "",
+    });
   });
 });

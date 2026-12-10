@@ -54,6 +54,14 @@ export default Alchemy.Stack(
       const webhookSecret = yield* Config.Redacted(
         "REVENUECAT_WEBHOOK_SECRET"
       ).pipe(Config.withDefault(Redacted.make("")));
+      // Production refuses unsigned webhooks, so a missing secret would drop every purchase.
+      if (prod && Redacted.value(webhookSecret) === "") {
+        return yield* Effect.die(
+          new Error(
+            "REVENUECAT_WEBHOOK_SECRET must be set to deploy the production billing webhook"
+          )
+        );
+      }
 
       yield* RevenueCatWebhook("GloupsBillingWebhook", {
         authorizationHeader: webhookSecret,

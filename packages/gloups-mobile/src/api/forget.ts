@@ -3,6 +3,8 @@ import { router } from "expo-router";
 import type { StoreApi } from "zustand";
 
 import { purchasesChangeHands } from "@/billing/purchases";
+import { removeCatalog } from "@/catalog/offline";
+import { useCompact } from "@/components/today/header";
 import { forgetAllMealsInHealth } from "@/health/sync";
 import { t } from "@/i18n";
 import { clearWidget } from "@/lib/widget";
@@ -11,13 +13,13 @@ import { clear as clearQueue, pending } from "@/queue/pending";
 import { asyncStorageQueue, removePhotos } from "@/queue/store";
 import { useAnalysisStore } from "@/store/analysis";
 import { useBatchStore } from "@/store/batch";
-import { useCoachStore } from "@/store/coach";
+import { stopCoachAnswer, useCoachStore } from "@/store/coach";
 import { useDayStore } from "@/store/day";
 import { useFavoritesStore } from "@/store/favorites";
 import { useHabitsStore } from "@/store/habits";
 import { useHistoryStore, useMealSearchStore } from "@/store/history";
 import { useIdeasStore } from "@/store/ideas";
-import { useMeStore } from "@/store/me";
+import { forgetSavedKitchen, useMeStore } from "@/store/me";
 import { useMealStore } from "@/store/meal";
 import { usePlannedStore } from "@/store/planned";
 import { useProductStore } from "@/store/product";
@@ -26,6 +28,7 @@ import { useProgressStore } from "@/store/progress";
 import { useScanSessionStore } from "@/store/scan-session";
 import { useShoppingStore } from "@/store/shopping";
 import { useWeekStore } from "@/store/week";
+import { useWeightsStore } from "@/store/weights";
 
 import { signOutOfServer } from "./auth";
 import { apiFetch, signedOutOnPurpose } from "./client";
@@ -56,17 +59,32 @@ const reset = <State>(store: StoreApi<State>): void => {
 
 /** Every store back to the state it had at launch, so no screen shows the old account. */
 const STORES: readonly (() => void)[] = [
-  () => reset(useAnalysisStore),
+  () => {
+    // Cuts the analysis still streaming, so it never writes into the next account.
+    useAnalysisStore.getState().reset();
+    reset(useAnalysisStore);
+  },
   () => reset(useBatchStore),
-  () => reset(useCoachStore),
-  () => reset(useDayStore),
+  () => {
+    stopCoachAnswer();
+    reset(useCoachStore);
+  },
+  () => useCompact.setState(false, true),
+  () => {
+    // A day read still on its way lands in no one's summary.
+    useDayStore.getState().invalidate();
+    reset(useDayStore);
+  },
   () => reset(useFavoritesStore),
   () => reset(useHabitsStore),
   () => reset(useHistoryStore),
   () => reset(useMealSearchStore),
   () => reset(useIdeasStore),
   () => reset(useMealStore),
-  () => reset(useMeStore),
+  () => {
+    forgetSavedKitchen();
+    reset(useMeStore);
+  },
   () => reset(usePlannedStore),
   () => reset(useProductStore),
   () => reset(useProductSearchStore),
@@ -74,6 +92,7 @@ const STORES: readonly (() => void)[] = [
   () => reset(useScanSessionStore),
   () => reset(useShoppingStore),
   () => reset(useWeekStore),
+  () => reset(useWeightsStore),
 ];
 
 /** Another account takes over this phone: nothing of the previous one may show. */
@@ -90,6 +109,30 @@ const bestEffort = async (step: Promise<void>): Promise<void> => {
   });
 };
 
+/** What a phone keeps whoever signs in: the downloaded catalogue and the language chosen. */
+const DEVICE_KEY = /^gloups\.(?:catalog\.|language$)/u;
+
+/** Every key an account left in storage, and only those. */
+const clearAccountKeys = async (): Promise<void> => {
+  const keys = await AsyncStorage.getAllKeys();
+
+  await AsyncStorage.removeMany(keys.filter((key) => !DEVICE_KEY.test(key)));
+};
+
+/**
+ * Everything this phone kept of the account that was signed in: meals waiting
+ * to be sent and their photos, reminders, the widget, stored keys, and every
+ * store. Whoever signs in next starts clean.
+ */
+export const clearLocalAccountData = async (): Promise<void> => {
+  await bestEffort(clearQueue(asyncStorageQueue));
+  await bestEffort(removePhotos());
+  await bestEffort(clearReminders());
+  clearWidget();
+  await bestEffort(clearAccountKeys());
+  resetStores();
+};
+
 /** Meals logged offline that the server has not seen yet, which signing out would lose. */
 export const unsentMeals = (): Promise<number> => pending(asyncStorageQueue);
 
@@ -102,12 +145,7 @@ export const signOut = async (): Promise<void> => {
   await signOutOfServer();
   purchasesChangeHands();
   await forgetGoogleAccount();
-  await bestEffort(clearQueue(asyncStorageQueue));
-  await bestEffort(removePhotos());
-  await bestEffort(clearReminders());
-  clearWidget();
-  await AsyncStorage.clear();
-  resetStores();
+  await clearLocalAccountData();
   router.replace("/welcome");
 };
 
@@ -129,15 +167,12 @@ export const forgetEverything = async (): Promise<void> => {
   }
 
   await forgetAllMealsInHealth();
-  await bestEffort(clearQueue(asyncStorageQueue));
-  await bestEffort(removePhotos());
-  await bestEffort(clearReminders());
-  clearWidget();
   purchasesChangeHands();
   await forgetGoogleAccount();
   signedOutOnPurpose();
   await forgetSession();
-  await AsyncStorage.clear();
-  resetStores();
+  // Erasing everything includes what this phone downloaded for the account.
+  await bestEffort(removeCatalog());
+  await clearLocalAccountData();
   router.replace("/welcome");
 };

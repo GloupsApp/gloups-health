@@ -18,7 +18,12 @@ import {
 import { DisconnectAgent } from "../lib/api/disconnect-agent";
 import { GetConnectedAgents } from "../lib/api/get-connected-agents";
 import type { ConnectedAgent } from "../lib/api/shared";
-import { ActionOutcome, WebApiHttpLayer } from "../lib/api/shared";
+import {
+  ActionOutcome,
+  WebApiHttpLayer,
+  hostOf,
+  isBrowser,
+} from "../lib/api/shared";
 import { SignOut } from "../lib/api/sign-out";
 import { API_URL } from "../lib/config";
 import { failureCode, messageFor } from "../lib/messages";
@@ -32,21 +37,6 @@ const DAY = new Intl.DateTimeFormat("en-GB", {
   month: "long",
   year: "numeric",
 });
-
-/** Where an assistant says it lives, as a host, so a look-alike name cannot hide it. */
-const hostOf = (uri: string | null) => {
-  if (uri === null) {
-    return null;
-  }
-
-  try {
-    return new URL(uri).host;
-  } catch {
-    return null;
-  }
-};
-
-const isBrowser = () => typeof window !== "undefined";
 
 const AgentsMessage = UiSchema.TaggedEnum({
   CancelledDisconnect: {},

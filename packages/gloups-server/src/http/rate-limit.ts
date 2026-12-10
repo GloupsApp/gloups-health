@@ -41,6 +41,9 @@ export function clientIp(peer: string, forwarded: string | undefined): string {
     : NetAddress.formatIp(address);
 }
 
+/** Keys kept per isolate: a few megabytes at most. */
+export const MAX_BUCKETS = 10_000;
+
 interface Bucket {
   expiresAt: number;
   blockedUntil: number;
@@ -61,20 +64,23 @@ export class RateLimiter {
     headers: Record<string, string>,
     throttle: Throttle | undefined,
   ): Effect.Effect<boolean> {
+    const edge = this.edgeCheck;
     const checkLocal = () => this.check(now, route, ip, userId, headers, throttle);
-    if (this.edgeCheck === undefined) return Effect.sync(checkLocal);
+    if (edge === undefined) return Effect.sync(checkLocal);
     const shortLimit = Math.min(throttle?.short?.limit ?? defaults.short.limit, throttle?.long?.limit ?? Infinity);
     const byUser = throttle?.short?.byUser ?? throttle?.long?.byUser ?? false;
     const tracker = byUser ? (userId ?? ip) : ip;
-    return this.edgeCheck(`${route} ${tracker}`, shortLimit).pipe(
-      Effect.map((edgeAllowed) => {
-        if (!edgeAllowed) {
-          headers['retry-after-short'] = '60';
-          return false;
-        }
-        return checkLocal();
-      }),
-    );
+    return Effect.suspend(() => {
+      // A caller already refused here does not spend the shared budget.
+      if (!checkLocal()) return Effect.succeed(false);
+      return edge(`${route} ${tracker}`, shortLimit).pipe(
+        Effect.tap((allowed) =>
+          Effect.sync(() => {
+            if (!allowed) headers['retry-after-short'] = '60';
+          }),
+        ),
+      );
+    });
   }
 
   check(
@@ -102,8 +108,14 @@ export class RateLimiter {
       const limit: Limit = throttle?.[name] ?? defaults[name];
       const tracker = limit.byUser ? (userId ?? ip) : ip;
       const key = `${route} ${name} ${tracker}`;
-      const bucket = this.buckets.get(key) ?? { expiresAt: 0, blockedUntil: 0, hits: [] };
-      this.buckets.set(key, bucket);
+      let bucket = this.buckets.get(key);
+      if (bucket === undefined) {
+        bucket = { expiresAt: 0, blockedUntil: 0, hits: [] };
+        this.buckets.set(key, bucket);
+        // A flood of new addresses cannot grow memory without end: the oldest key goes.
+        const oldest = this.buckets.keys().next();
+        if (this.buckets.size > MAX_BUCKETS && !oldest.done) this.buckets.delete(oldest.value);
+      }
       if (bucket.expiresAt <= now) bucket.expiresAt = now + limit.ttl;
       if (bucket.blockedUntil !== 0 && bucket.blockedUntil <= now) {
         bucket.hits = [];
