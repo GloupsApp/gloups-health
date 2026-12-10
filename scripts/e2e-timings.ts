@@ -20,7 +20,10 @@ if (!run) throw new Error("No successful CI run on main to read times from.");
 
 const directory = mkdtempSync(join(tmpdir(), "e2e-timings-"));
 try {
-  await $`gh run download ${run} --pattern e2e-timings-* --dir ${directory}`.quiet();
+  // Interpolated, so Bun's shell hands the pattern to gh instead of expanding
+  // it against the working directory.
+  const pattern = "e2e-timings-*";
+  await $`gh run download ${run} --pattern ${pattern} --dir ${directory}`.quiet();
   const files: Record<string, number> = {};
   let shards = 0;
   for await (const path of new Glob("*/e2e-timings.json").scan(directory)) {
