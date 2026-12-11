@@ -282,7 +282,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 100
+      # The Expo and React upgrade (#343) made the bundles slower: 60-106 s on
+      # main since, with cold Metro caches on the first run.
+      BUDGET: 130
     strategy:
       # Report both platforms even when one fails.
       fail-fast: false
