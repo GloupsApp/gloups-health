@@ -11,7 +11,7 @@ import {
   safeParse,
 } from '@gloups/contracts';
 import { eq } from 'drizzle-orm';
-import { Effect, Schema } from 'effect';
+import { Array as Arr, Effect, Function, Schema } from 'effect';
 import type { Database } from '../../db/database';
 import { user } from '../../db/schema';
 import { AccountGone } from '../../shared/domain/refusals';
@@ -21,11 +21,11 @@ import { AccountGone } from '../../shared/domain/refusals';
 const strings = list(Schema.String);
 
 function equipmentColumn(column: unknown) {
-  return parse(strings, column).filter((one): one is Appliance => safeParse(applianceSchema, one).success);
+  return Arr.filter(parse(strings, column), (one): one is Appliance => safeParse(applianceSchema, one).success);
 }
 
 function allergyColumn(column: unknown) {
-  return parse(strings, column).filter((one): one is Allergy => safeParse(allergySchema, one).success);
+  return Arr.filter(parse(strings, column), (one): one is Allergy => safeParse(allergySchema, one).success);
 }
 
 export const kitchenColumns = {
@@ -39,10 +39,10 @@ export const kitchenColumns = {
   novelty: user.novelty,
 };
 
-export function readKitchen(db: Pick<Database['Service'], 'select'>, userId: string) {
+function kitchenOf(db: Pick<Database['Service'], 'select'>, userId: string) {
   return Effect.gen(function* () {
     const [account] = yield* db.select(kitchenColumns).from(user).where(eq(user.id, userId));
-    if (!account) return yield* AccountGone.make({});
+    if (account === undefined) return yield* AccountGone.make({});
     return {
       equipment: equipmentColumn(account.equipment ?? []),
       household: account.household,
@@ -55,4 +55,10 @@ export function readKitchen(db: Pick<Database['Service'], 'select'>, userId: str
     };
   });
 }
+
+/** A person's kitchen as their account keeps it, tidied of values the contracts no longer know. */
+export const readKitchen: {
+  (userId: string): (db: Pick<Database['Service'], 'select'>) => ReturnType<typeof kitchenOf>;
+  (db: Pick<Database['Service'], 'select'>, userId: string): ReturnType<typeof kitchenOf>;
+} = Function.dual(2, kitchenOf);
 

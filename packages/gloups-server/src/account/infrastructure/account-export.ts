@@ -1,6 +1,6 @@
 import { AccountExport } from '../application/account-export';
 import { eq } from 'drizzle-orm';
-import { DateTime, Effect, Layer } from 'effect';
+import { Array as Arr, DateTime, Effect, Layer, String as Str } from 'effect';
 import { Database } from '../../db/database';
 import {
   account as signInAccount,
@@ -17,7 +17,7 @@ import { kitchenColumns } from './kitchen-reader';
 
 /** The export keeps the format people already hold copies of. */
 function capitals(value: string) {
-  return value.toUpperCase();
+  return Str.toUpperCase(value);
 }
 
 /** Exports the fields a person can take with them from a single database snapshot. */
@@ -50,7 +50,7 @@ function readExport(db: Database['Service'], userId: string) {
           .from(user)
           .leftJoin(profile, eq(profile.userId, user.id))
           .where(eq(user.id, userId));
-        if (!account) return yield* AccountGone.make({});
+        if (account === undefined) return yield* AccountGone.make({});
 
         const ways = yield* tx
           .select({ providerId: signInAccount.providerId })
@@ -157,7 +157,7 @@ function readExport(db: Database['Service'], userId: string) {
             createdAt: account.createdAt,
             email: account.email,
             // Better Auth calls a password a credential.
-            signInWith: ways.map(({ providerId }) => capitals(providerId === 'credential' ? 'email' : providerId)),
+            signInWith: Arr.map(ways, ({ providerId }) => capitals(providerId === 'credential' ? 'email' : providerId)),
             tier: capitals(account.tier),
             healthConsentVersion: account.healthConsentVersion,
             healthConsentAt: account.healthConsentAt,
@@ -167,7 +167,7 @@ function readExport(db: Database['Service'], userId: string) {
             sex: capitals(account.profile.sex),
             activityLevel: capitals(account.profile.activityLevel),
             goal: capitals(account.profile.goal),
-            skippedMoments: (account.profile.skippedMoments ?? []).map(capitals),
+            skippedMoments: Arr.map(account.profile.skippedMoments ?? [], capitals),
           },
           kitchen: {
             ...account.kitchen,
@@ -175,24 +175,24 @@ function readExport(db: Database['Service'], userId: string) {
             allergies: account.kitchen.allergies ?? [],
             pantry: account.kitchen.pantry ?? [],
           },
-          meals: meals.map((meal) => ({
+          meals: Arr.map(meals, (meal) => ({
             ...meal,
             mealType: capitals(meal.mealType),
             source: capitals(meal.source),
             status: capitals(meal.status),
           })),
-          weighIns: weighIns.map((one) => ({ ...one, source: capitals(one.source) })),
-          activityDays: activityDays.map((day) => ({
+          weighIns: Arr.map(weighIns, (one) => ({ ...one, source: capitals(one.source) })),
+          activityDays: Arr.map(activityDays, (day) => ({
             ...day,
             source: capitals(day.source),
-            date: day.date.toISOString().slice(0, 10),
+            date: Str.slice(day.date.toISOString(), 0, 10),
           })),
-          plannedMeals: plannedMeals.map((meal) => ({
+          plannedMeals: Arr.map(plannedMeals, (meal) => ({
             ...meal,
             mealType: capitals(meal.mealType),
-            date: meal.date.toISOString().slice(0, 10),
+            date: Str.slice(meal.date.toISOString(), 0, 10),
           })),
-          favorites: favorites.map((one) => ({ ...one, kind: capitals(one.kind) })),
+          favorites: Arr.map(favorites, (one) => ({ ...one, kind: capitals(one.kind) })),
           coachMessages,
         };
       }),
@@ -202,10 +202,12 @@ function readExport(db: Database['Service'], userId: string) {
 
 export const accountExportLayer = Layer.effect(
   AccountExport,
-  Effect.map(Effect.service(Database), (db) =>
-    AccountExport.of({
-      read: (userId) =>
-        readExport(db, userId).pipe(Effect.catchIf((error) => error._tag !== 'AccountGone', Effect.die)),
-    }),
+  Database.pipe(
+    Effect.map((db) =>
+      AccountExport.of({
+        read: (userId) =>
+          readExport(db, userId).pipe(Effect.catchIf((error) => error._tag !== 'AccountGone', Effect.die)),
+      }),
+    ),
   ),
 );

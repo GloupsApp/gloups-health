@@ -24,7 +24,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { type Context, Data, Effect } from 'effect';
+import { Array as Arr, type Context, Effect, Function, Record, Schema, String as Str } from 'effect';
 import type { Database } from '../../db/database';
 import {
   account,
@@ -58,8 +58,18 @@ const tables: Record<string, PgTable> = {
 type Row = Record<string, unknown>;
 type Runner = <A>(effect: Effect.Effect<A>) => Promise<A>;
 
+/** Better Auth's database option, and the way to run Better Auth in an effect's context. */
+export interface BetterAuthDatabase {
+  readonly database: (betterAuthOptions: BetterAuthOptions) => DBAdapter<BetterAuthOptions>;
+  /** Runs Better Auth inside this effect's context. */
+  readonly within: <A>(promise: () => Promise<A>) => Effect.Effect<A>;
+}
+
 /** Thrown by Better Auth inside a transaction: it rolls the transaction back, then leaves as it came. */
-class BetterAuthFailure extends Data.TaggedError('BetterAuthFailure')<{ readonly cause: unknown }> {}
+class BetterAuthFailure extends Schema.TaggedError<BetterAuthFailure, { readonly brand: unique symbol }>()(
+  'BetterAuthFailure',
+  { cause: Schema.Unknown },
+) {}
 
 function tableOf(model: string): PgTable {
   const table = tables[model];
@@ -76,7 +86,7 @@ function columnOf(table: PgTable, field: string): PgColumn {
 
 /** A value meant literally in a LIKE pattern. */
 function literal(value: string) {
-  return value.replace(/[\\%_]/g, (sign) => `\\${sign}`);
+  return Str.replace(value, /[\\%_]/g, '\\$&');
 }
 
 function condition(table: PgTable, where: CleanedWhere): SQL {
@@ -86,9 +96,9 @@ function condition(table: PgTable, where: CleanedWhere): SQL {
   const pattern = (text: string) => (insensitive ? ilike(column, text) : like(column, text));
   switch (where.operator) {
     case 'in':
-      return inArray(column, Array.isArray(value) ? value : [value]);
+      return inArray(column, Arr.isArray(value) ? value : [value]);
     case 'not_in':
-      return notInArray(column, Array.isArray(value) ? value : [value]);
+      return notInArray(column, Arr.isArray(value) ? value : [value]);
     case 'contains':
       return pattern(`%${literal(String(value))}%`);
     case 'starts_with':
@@ -115,15 +125,21 @@ function condition(table: PgTable, where: CleanedWhere): SQL {
 /** Every AND clause must hold, and at least one OR clause when there are any. */
 function clause(table: PgTable, where: readonly CleanedWhere[] | undefined): SQL | undefined {
   if (where === undefined || where.length === 0) return undefined;
-  const all = where.filter((w) => w.connector !== 'OR').map((w) => condition(table, w));
-  const any = where.filter((w) => w.connector === 'OR').map((w) => condition(table, w));
+  const all = Arr.map(
+    Arr.filter(where, (w) => w.connector !== 'OR'),
+    (w) => condition(table, w),
+  );
+  const any = Arr.map(
+    Arr.filter(where, (w) => w.connector === 'OR'),
+    (w) => condition(table, w),
+  );
   return and(...all, any.length > 0 ? or(...any) : undefined);
 }
 
 /** The columns Better Auth asked for, or all of them. */
 function selection(table: PgTable, select: readonly string[] | undefined) {
   if (select === undefined || select.length === 0) return undefined;
-  return Object.fromEntries(select.map((field) => [field, columnOf(table, field)]));
+  return Record.fromEntries(Arr.map(select, (field) => [field, columnOf(table, field)] as const));
 }
 
 /** At most one row: Better Auth's single-row writes must never touch a second. */
@@ -134,87 +150,119 @@ function oneRow(db: Database['Service'], table: PgTable, where: SQL | undefined)
 
 function queries(db: Database['Service'], run: Runner): CustomAdapter {
   // A failed query is ours to see, as a defect, and Better Auth answers it with a 500.
-  const rows = <E>(effect: Effect.Effect<unknown, E>) => run(Effect.orDie(effect)) as Promise<Row[]>;
+  const rows = <E>(effect: Effect.Effect<unknown, E>) => Effect.orDie(effect) as Effect.Effect<Row[]>;
 
   return {
-    create: async ({ model, data }) => {
-      const table = tableOf(model);
-      const [created] = await rows(db.insert(table).values(data).returning());
-      return created as typeof data;
-    },
-    findOne: async ({ model, where, select }) => {
-      const table = tableOf(model);
-      const picked = selection(table, select);
-      const found = picked === undefined ? db.select().from(table) : db.select(picked).from(table);
-      const [row] = await rows(found.where(clause(table, where)).limit(1));
-      return (row ?? null) as never;
-    },
-    findMany: async ({ model, where, limit, select, sortBy, offset }) => {
-      const table = tableOf(model);
-      const picked = selection(table, select);
-      const base = (picked === undefined ? db.select().from(table) : db.select(picked).from(table))
-        .where(clause(table, where))
-        .$dynamic();
-      const sorted =
-        sortBy === undefined
-          ? base
-          : base.orderBy((sortBy.direction === 'desc' ? desc : asc)(columnOf(table, sortBy.field)));
-      const found = await rows(sorted.limit(limit).offset(offset ?? 0));
-      return found as never[];
-    },
-    count: async ({ model, where }) => {
-      const table = tableOf(model);
-      const [counted] = await rows(db.select({ total: count() }).from(table).where(clause(table, where)));
-      return Number(counted?.total ?? 0);
-    },
-    update: async ({ model, where, update }) => {
-      const table = tableOf(model);
-      const [updated] = await rows(
-        db
-          .update(table)
-          .set(update as Row)
-          .where(oneRow(db, table, clause(table, where)))
-          .returning(),
-      );
-      return (updated ?? null) as never;
-    },
-    updateMany: async ({ model, where, update }) => {
-      const table = tableOf(model);
-      const id = columnOf(table, 'id');
-      const updated = await rows(db.update(table).set(update).where(clause(table, where)).returning({ id }));
-      return updated.length;
-    },
-    delete: async ({ model, where }) => {
-      const table = tableOf(model);
-      await rows(db.delete(table).where(clause(table, where)).returning({ id: columnOf(table, 'id') }));
-    },
-    deleteMany: async ({ model, where }) => {
-      const table = tableOf(model);
-      const deleted = await rows(db.delete(table).where(clause(table, where)).returning({ id: columnOf(table, 'id') }));
-      return deleted.length;
-    },
-    consumeOne: async ({ model, where }) => {
-      const table = tableOf(model);
-      const [consumed] = await rows(db.delete(table).where(oneRow(db, table, clause(table, where))).returning());
-      return (consumed ?? null) as never;
-    },
-    incrementOne: async ({ model, where, increment, set }) => {
-      const table = tableOf(model);
-      const changes: Row = { ...set };
-      for (const [field, delta] of Object.entries(increment)) {
-        const column = columnOf(table, field);
-        changes[field] = sql`${column} + ${delta}`;
-      }
-      const guard = clause(table, where);
-      const [updated] = await rows(
-        db
-          .update(table)
-          .set(changes)
-          .where(and(guard, oneRow(db, table, guard)))
-          .returning(),
-      );
-      return (updated ?? null) as never;
-    },
+    create: ({ model, data }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          const [created] = yield* rows(db.insert(table).values(data).returning());
+          return created as typeof data;
+        }),
+      ),
+    findOne: ({ model, where, select }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          const picked = selection(table, select);
+          const found = picked === undefined ? db.select().from(table) : db.select(picked).from(table);
+          const [row] = yield* rows(found.where(clause(table, where)).limit(1));
+          return (row ?? null) as never;
+        }),
+      ),
+    findMany: ({ model, where, limit, select, sortBy, offset }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          const picked = selection(table, select);
+          const base = (picked === undefined ? db.select().from(table) : db.select(picked).from(table))
+            .where(clause(table, where))
+            .$dynamic();
+          const sorted =
+            sortBy === undefined
+              ? base
+              : base.orderBy((sortBy.direction === 'desc' ? desc : asc)(columnOf(table, sortBy.field)));
+          const found = yield* rows(sorted.limit(limit).offset(offset ?? 0));
+          return found as never[];
+        }),
+      ),
+    count: ({ model, where }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          const [counted] = yield* rows(db.select({ total: count() }).from(table).where(clause(table, where)));
+          return Number(counted?.total ?? 0);
+        }),
+      ),
+    update: ({ model, where, update }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          const [updated] = yield* rows(
+            db
+              .update(table)
+              .set(update as Row)
+              .where(oneRow(db, table, clause(table, where)))
+              .returning(),
+          );
+          return (updated ?? null) as never;
+        }),
+      ),
+    updateMany: ({ model, where, update }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          const id = columnOf(table, 'id');
+          const updated = yield* rows(db.update(table).set(update).where(clause(table, where)).returning({ id }));
+          return updated.length;
+        }),
+      ),
+    delete: ({ model, where }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          yield* rows(db.delete(table).where(clause(table, where)).returning({ id: columnOf(table, 'id') }));
+        }),
+      ),
+    deleteMany: ({ model, where }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          const deleted = yield* rows(
+            db.delete(table).where(clause(table, where)).returning({ id: columnOf(table, 'id') }),
+          );
+          return deleted.length;
+        }),
+      ),
+    consumeOne: ({ model, where }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          const [consumed] = yield* rows(db.delete(table).where(oneRow(db, table, clause(table, where))).returning());
+          return (consumed ?? null) as never;
+        }),
+      ),
+    incrementOne: ({ model, where, increment, set }) =>
+      run(
+        Effect.gen(function* () {
+          const table = tableOf(model);
+          const changes: Row = { ...set };
+          for (const [field, delta] of Record.toEntries(increment)) {
+            const column = columnOf(table, field);
+            changes[field] = sql`${column} + ${delta}`;
+          }
+          const guard = clause(table, where);
+          const [updated] = yield* rows(
+            db
+              .update(table)
+              .set(changes)
+              .where(and(guard, oneRow(db, table, guard)))
+              .returning(),
+          );
+          return (updated ?? null) as never;
+        }),
+      ),
   };
 }
 
@@ -223,7 +271,10 @@ function queries(db: Database['Service'], run: Runner): CustomAdapter {
  * call runs in the Effect context of the request that made it, so its queries
  * join that request's trace; Better Auth's transactions are the database's own.
  */
-export function betterAuthDatabase(db: Database['Service'], fallback: Context.Context<never>) {
+export const betterAuthDatabase: {
+  (fallback: Context.Context<never>): (db: Database['Service']) => BetterAuthDatabase;
+  (db: Database['Service'], fallback: Context.Context<never>): BetterAuthDatabase;
+} = Function.dual(2, (db: Database['Service'], fallback: Context.Context<never>): BetterAuthDatabase => {
   const current = new AsyncLocalStorage<Context.Context<never>>();
   const run: Runner = (effect) => Effect.runPromiseWith(current.getStore() ?? fallback)(effect);
 
@@ -251,7 +302,7 @@ export function betterAuthDatabase(db: Database['Service'], fallback: Context.Co
                 if (options === undefined) throw new Error('Better Auth opened a transaction before it started');
                 return callback(adapter(options));
               },
-              catch: (cause) => new BetterAuthFailure({ cause }),
+              catch: (cause) => BetterAuthFailure.make({ cause }),
             }),
           ),
         )
@@ -276,4 +327,4 @@ export function betterAuthDatabase(db: Database['Service'], fallback: Context.Co
     within: <A>(promise: () => Promise<A>) =>
       Effect.flatMap(Effect.context<never>(), (context) => Effect.promise(() => current.run(context, promise))),
   };
-}
+});
