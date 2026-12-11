@@ -20,6 +20,6 @@
     "theme:web": "bun scripts/web-theme.ts"
   },
   "devDependencies": {
-    "@types/bun": "1.4.4"
+    "@types/bun": "1.4.5"
   }
 }
