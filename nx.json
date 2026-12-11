@@ -5,6 +5,7 @@
     "libsDir": "packages"
   },
   "neverConnectToCloud": true,
+  "analytics": false,
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "workspaceConfig"],
     "workspaceConfig": [
