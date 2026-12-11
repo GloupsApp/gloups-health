@@ -41,4 +41,4 @@ export class Identity extends Context.Service<
     /** What the MCP endpoint accepts, as RFC 9728 describes it. */
     protectedResourceMetadata(request: Request): Effect.Effect<Response>;
   }
->()('gloups/account/Identity') {}
+>()('@gloups/server/account/application/identity') {}

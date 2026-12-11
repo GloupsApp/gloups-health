@@ -1,5 +1,5 @@
 import type { Lever } from '@gloups/contracts';
-import { Context, DateTime, Effect, Layer, Schema } from 'effect';
+import { Array as Arr, Context, DateTime, Effect, Layer, Option, Schema } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -53,7 +53,7 @@ export class Coach extends Context.Service<
       emit: (event: CoachEvent) => Effect.Effect<void>,
     ): Effect.Effect<CoachReply, CoachUpstream>;
   }
->()('gloups/coaching/Coach') {
+>()('@gloups/server/coaching/application/coach') {
   static readonly layer = Layer.effect(
     Coach,
     Effect.gen(function* () {
@@ -73,15 +73,19 @@ export class Coach extends Context.Service<
         const thread = (yield* threads.recent(userId)).reverse();
 
         // An addition taken back since, from the bubble or the journal, reads as such.
-        const added = thread.flatMap((message) =>
-          message.meals.filter((meal) => meal.action === 'logged').map((meal) => meal.id),
+        const added = Arr.flatMap(thread, (message) =>
+          Arr.map(
+            Arr.filter(message.meals, (meal) => meal.action === 'logged'),
+            (meal) => meal.id,
+          ),
         );
         if (added.length === 0) return thread;
 
-        const still = new Set(yield* threads.stillLogged(userId, added));
-        return thread.map((message) => ({
+        const logged = yield* threads.stillLogged(userId, added);
+        const still = new Set(logged);
+        return Arr.map(thread, (message) => ({
           ...message,
-          meals: message.meals.map((meal) =>
+          meals: Arr.map(message.meals, (meal) =>
             meal.action === 'logged' && !still.has(meal.id) ? { ...meal, undone: true } : meal,
           ),
         }));
@@ -93,13 +97,13 @@ export class Coach extends Context.Service<
         language: Language,
       ) {
         const message = yield* threads.answer(userId, messageId);
-        if (message === undefined || message.plate === null) return yield* new PlateNotFound();
+        if (message === undefined || message.plate === null) return yield* PlateNotFound.make({});
         const { meals, plate } = message;
 
         if (plate.mealId !== undefined) {
-          const noted = meals.find((meal) => meal.id === plate.mealId);
+          const noted = Arr.findFirst(meals, (meal) => meal.id === plate.mealId);
           const kept = yield* threads.stillLogged(userId, [plate.mealId]);
-          if (kept.length > 0 && noted !== undefined) return noted;
+          if (kept.length > 0 && Option.isSome(noted)) return noted.value;
         }
 
         // A double tap asks twice before the first answer lands: the request id keeps it one meal.

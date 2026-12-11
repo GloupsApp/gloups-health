@@ -9,7 +9,7 @@ export class Billing extends Context.Service<
     /** Answers whether the event changed anything. */
     handle(event: BillingEvent): Effect.Effect<{ handled: boolean }>;
   }
->()('gloups/account/Billing') {
+>()('@gloups/server/account/application/billing') {
   static readonly layer = Layer.effect(
     Billing,
     Effect.gen(function* () {

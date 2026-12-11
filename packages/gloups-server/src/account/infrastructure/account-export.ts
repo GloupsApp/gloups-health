@@ -50,7 +50,7 @@ function readExport(db: Database['Service'], userId: string) {
           .from(user)
           .leftJoin(profile, eq(profile.userId, user.id))
           .where(eq(user.id, userId));
-        if (!account) return yield* new AccountGone();
+        if (!account) return yield* AccountGone.make({});
 
         const ways = yield* tx
           .select({ providerId: signInAccount.providerId })

@@ -1,13 +1,25 @@
-import type { Upstream } from '../../shared/domain/refusals';
 import type { CoachPlate, Lever } from '@gloups/contracts';
-import { Context, Data, type Effect } from 'effect';
+import { Context, type Effect, Schema } from 'effect';
+import {
+  AccountGone,
+  AiUnavailable,
+  HouseFull,
+  QuotaExhausted,
+  UnexpectedFailure,
+} from '../../shared/domain/refusals';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import type { CoachMeal } from '../domain/coach';
 
+/** Any refusal another context may answer with, as `Upstream` names them. */
+const Upstream = Schema.Union([AccountGone, AiUnavailable, HouseFull, QuotaExhausted, Schema.instanceOf(UnexpectedFailure)]);
+
 /** A refusal from outside Coaching, carried whole. */
-export class CoachUpstream extends Data.TaggedError('CoachUpstream')<{ readonly cause: Upstream }> {}
+export class CoachUpstream extends Schema.TaggedError<CoachUpstream, { readonly brand: unique symbol }>()(
+  'CoachUpstream',
+  { cause: Upstream },
+) {}
 
 export interface CoachMessage {
   readonly id: string;
@@ -49,7 +61,7 @@ export class CoachThreads extends Context.Service<
      */
     saveTurn(userId: UserId, question: string, askedAt: Date, turn: CoachTurn): Effect.Effect<string>;
   }
->()('gloups/coaching/CoachThreads') {}
+>()('@gloups/server/coaching/application/coach-ports/CoachThreads') {}
 
 /** The coach's side of a conversation. */
 export class CoachMind extends Context.Service<
@@ -71,7 +83,7 @@ export class CoachMind extends Context.Service<
       requestId: string,
     ): Effect.Effect<CoachMeal, CoachUpstream>;
   }
->()('gloups/coaching/CoachMind') {}
+>()('@gloups/server/coaching/application/coach-ports/CoachMind') {}
 
 /** The questions a person may still ask this week. */
 export class CoachQuestions extends Context.Service<
@@ -80,4 +92,4 @@ export class CoachQuestions extends Context.Service<
     consume(userId: UserId, now: Date): Effect.Effect<QuotaState, CoachUpstream>;
     release(userId: UserId, now: Date): Effect.Effect<void>;
   }
->()('gloups/coaching/CoachQuestions') {}
+>()('@gloups/server/coaching/application/coach-ports/CoachQuestions') {}

@@ -42,7 +42,7 @@ export const kitchenColumns = {
 export function readKitchen(db: Pick<Database['Service'], 'select'>, userId: string) {
   return Effect.gen(function* () {
     const [account] = yield* db.select(kitchenColumns).from(user).where(eq(user.id, userId));
-    if (!account) return yield* new AccountGone();
+    if (!account) return yield* AccountGone.make({});
     return {
       equipment: equipmentColumn(account.equipment ?? []),
       household: account.household,

@@ -35,7 +35,7 @@ export class Quota extends Context.Service<
     /** The weekly counterpart: a question the model never answered costs nothing. */
     releaseCoach(userId: UserId, now: Date): Effect.Effect<void>;
   }
->()('gloups/account/Quota') {
+>()('@gloups/server/account/application/quota') {
   static layer(limits: QuotaLimits) {
     return Layer.effect(
       Quota,
@@ -44,12 +44,13 @@ export class Quota extends Context.Service<
 
         const account = Effect.fnUntraced(function* (userId: UserId, lock: boolean) {
           const found = yield* ledger.read(userId, lock);
-          if (found === undefined) return yield* new AccountGone();
+          if (found === undefined) return yield* AccountGone.make({});
           return found;
         });
 
         const peek = Effect.fn('Quota.peek')(function* (userId: UserId, now: Date) {
-          return dailyState(yield* account(userId, false), now, limits.freeAnalysesPerDay);
+          const found = yield* account(userId, false);
+          return dailyState(found, now, limits.freeAnalysesPerDay);
         });
 
         const consume = Effect.fn('Quota.consume')(function* (userId: UserId, now: Date) {
@@ -60,14 +61,15 @@ export class Quota extends Context.Service<
                 yield* ledger.lockHouse;
                 const used = yield* ledger.usedToday(today);
                 if (used >= limits.dailyAnalysesMax) {
-                  return yield* new HouseFull({ resetsAt: startOfNextDay(now) });
+                  return yield* HouseFull.make({ resetsAt: startOfNextDay(now) });
                 }
               }
 
-              const state = dailyState(yield* account(userId, true), now, limits.freeAnalysesPerDay);
+              const found = yield* account(userId, true);
+              const state = dailyState(found, now, limits.freeAnalysesPerDay);
               if (state.limit === null) return state;
               if (state.used >= state.limit) {
-                return yield* new QuotaExhausted({ resetsAt: startOfNextDay(now) });
+                return yield* QuotaExhausted.make({ resetsAt: startOfNextDay(now) });
               }
 
               const used = state.used + 1;
@@ -82,16 +84,18 @@ export class Quota extends Context.Service<
         });
 
         const peekCoach = Effect.fn('Quota.peekCoach')(function* (userId: UserId, now: Date) {
-          return weeklyState(yield* account(userId, false), now, limits.freeCoachPerWeek);
+          const found = yield* account(userId, false);
+          return weeklyState(found, now, limits.freeCoachPerWeek);
         });
 
         const consumeCoach = Effect.fn('Quota.consumeCoach')(function* (userId: UserId, now: Date) {
           return yield* ledger.transact(
             Effect.gen(function* () {
-              const state = weeklyState(yield* account(userId, true), now, limits.freeCoachPerWeek);
+              const found = yield* account(userId, true);
+              const state = weeklyState(found, now, limits.freeCoachPerWeek);
               if (state.limit === null) return state;
               if (state.used >= state.limit) {
-                return yield* new QuotaExhausted({ resetsAt: startOfNextWeek(now) });
+                return yield* QuotaExhausted.make({ resetsAt: startOfNextWeek(now) });
               }
 
               const used = state.used + 1;

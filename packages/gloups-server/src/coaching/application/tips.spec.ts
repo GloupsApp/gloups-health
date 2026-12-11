@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { DaySummary, Meal } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { DateTime, Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { InvalidTipAction } from '../domain/tips';
 import { TipJournal, TipWriter, type MealToTip } from './tip-ports';
@@ -9,7 +9,7 @@ import { TipMealNotFound, Tips } from './tips';
 const user = UserId.make('user-1');
 const line = { id: 'a', name: 'Riz', quantity: 200, unit: 'g', kcal: 400, proteinG: 20, hidden: false, alternatives: [] };
 const stored: MealToTip = {
-  eatenAt: new Date(),
+  eatenAt: DateTime.toDate(DateTime.nowUnsafe()),
   title: 'Déjeuner',
   totalKcal: 400,
   status: 'analyzed',
@@ -52,12 +52,7 @@ const memory = Layer.merge(
 );
 
 const run = <A, E>(use: (tips: Tips['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(Tips).pipe(
-      Effect.flatMap(use),
-      Effect.provide(Tips.layer.pipe(Layer.provide(memory))),
-    ),
-  );
+  Effect.service(Tips).pipe(Effect.flatMap(use), Effect.provide(Tips.layer.pipe(Layer.provide(memory))));
 
 beforeEach(() => {
   meal = stored;
@@ -66,39 +61,47 @@ beforeEach(() => {
 });
 
 describe('Tips.suggest', () => {
-  it('refuses a meal it cannot find', async () => {
-    meal = undefined;
+  it('refuses a meal it cannot find', () =>
+    Effect.gen(function* () {
+      meal = undefined;
 
-    expect(await run((tips) => Effect.flip(tips.suggest(user, 'meal-1', 'fr')))).toBeInstanceOf(TipMealNotFound);
-  });
+      const error = yield* run((tips) => Effect.flip(tips.suggest(user, 'meal-1', 'fr')));
+      expect(error).toBeInstanceOf(TipMealNotFound);
+    }).pipe(Effect.runPromise));
 
-  it('asks the model nothing about a meal still being analysed', async () => {
-    meal = { ...stored, status: 'pending' };
+  it('asks the model nothing about a meal still being analysed', () =>
+    Effect.gen(function* () {
+      meal = { ...stored, status: 'pending' };
 
-    expect(await run((tips) => tips.suggest(user, 'meal-1', 'fr'))).toEqual([]);
-    expect(asked).toBe(0);
-  });
+      const tips = yield* run((service) => service.suggest(user, 'meal-1', 'fr'));
+      expect(tips).toEqual([]);
+      expect(asked).toBe(0);
+    }).pipe(Effect.runPromise));
 
-  it('never proposes to trim fat that was only assumed', async () => {
-    meal = { ...stored, items: [{ ...line, hidden: true }] };
+  it('never proposes to trim fat that was only assumed', () =>
+    Effect.gen(function* () {
+      meal = { ...stored, items: [{ ...line, hidden: true }] };
 
-    expect(await run((tips) => tips.suggest(user, 'meal-1', 'fr'))).toEqual([]);
-    expect(asked).toBe(0);
-  });
+      const tips = yield* run((service) => service.suggest(user, 'meal-1', 'fr'));
+      expect(tips).toEqual([]);
+      expect(asked).toBe(0);
+    }).pipe(Effect.runPromise));
 });
 
 describe('Tips.apply', () => {
-  it('routes each gesture to the journal', async () => {
-    await run((tips) => tips.apply(user, 'meal-1', { kind: 'remove', itemId: 'a' }));
-    await run((tips) => tips.apply(user, 'meal-1', { kind: 'resize', itemId: 'a', quantity: 100 }));
-    await run((tips) => tips.apply(user, 'meal-1', { kind: 'swap', itemId: 'a', name: 'Vin' }));
+  it('routes each gesture to the journal', () =>
+    Effect.gen(function* () {
+      yield* run((tips) => tips.apply(user, 'meal-1', { kind: 'remove', itemId: 'a' }));
+      yield* run((tips) => tips.apply(user, 'meal-1', { kind: 'resize', itemId: 'a', quantity: 100 }));
+      yield* run((tips) => tips.apply(user, 'meal-1', { kind: 'swap', itemId: 'a', name: 'Vin' }));
 
-    expect(calls).toEqual(['remove', 'resize', 'swap']);
-  });
+      expect(calls).toEqual(['remove', 'resize', 'swap']);
+    }).pipe(Effect.runPromise));
 
-  it('refuses a gesture missing what it needs', async () => {
-    const error = await run((tips) => Effect.flip(tips.apply(user, 'meal-1', { kind: 'resize', itemId: 'a' })));
+  it('refuses a gesture missing what it needs', () =>
+    Effect.gen(function* () {
+      const error = yield* run((tips) => Effect.flip(tips.apply(user, 'meal-1', { kind: 'resize', itemId: 'a' })));
 
-    expect(error).toBeInstanceOf(InvalidTipAction);
-  });
+      expect(error).toBeInstanceOf(InvalidTipAction);
+    }).pipe(Effect.runPromise));
 });
