@@ -11,7 +11,7 @@ export class ProgressReports extends Context.Service<
     /** The days alone, for the coach, which asks for any window up to three months. */
     days(userId: UserId, count: number): Effect.Effect<DayPoint[]>;
   }
->()('gloups/progress/ProgressReports') {
+>()('@gloups/server/progress/application/progress-reports/ProgressReports') {
   static readonly layer = Layer.effect(
     ProgressReports,
     Effect.gen(function* () {
@@ -19,12 +19,14 @@ export class ProgressReports extends Context.Service<
 
       const get = Effect.fn('ProgressReports.get')(function* (userId: UserId, at?: Date) {
         const now = at ?? (yield* DateTime.nowAsDate);
-        return progressReport(yield* records.read(userId, REPORT_LOOKBACK_DAYS, now), now);
+        const snapshot = yield* records.read(userId, REPORT_LOOKBACK_DAYS, now);
+        return progressReport(snapshot, now);
       });
 
       const days = Effect.fn('ProgressReports.days')(function* (userId: UserId, count: number) {
         const now = yield* DateTime.nowAsDate;
-        return progressDays(yield* records.read(userId, count, now), count, now);
+        const snapshot = yield* records.read(userId, count, now);
+        return progressDays(snapshot, count, now);
       });
 
       return ProgressReports.of({ get, days });

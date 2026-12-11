@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { Array as Arr } from 'effect';
 import { describePortions, learnedPortions, type PortionFix } from './portions';
 
 const fix = (name: string, said: number, real: number, unit = 'g'): PortionFix => ({
@@ -40,7 +41,7 @@ describe('learnedPortions', () => {
       fix('Pain', 2, 1, 'tranche'),
     ]);
 
-    expect(learned.map((portion) => portion.unit).sort()).toEqual(['g', 'tranche']);
+    expect(Arr.map(learned, (portion) => portion.unit).sort()).toEqual(['g', 'tranche']);
   });
 
   it('learns nothing about how much is served from a food taken out', () => {

@@ -1,3 +1,4 @@
+import { Array as Arr, DateTime } from 'effect';
 import type { Kitchen, MealType } from '@gloups/contracts';
 import { describeKitchen } from '../../account/domain/kitchen';
 
@@ -57,7 +58,7 @@ export function buildIdeasMessage(input: {
   kitchen: Kitchen;
 }): string {
   const lines = [
-    `Moment: ${SLOT[input.mealType]}, en ${MONTH.format(new Date(`${input.date}T00:00:00Z`))}.`,
+    `Moment: ${SLOT[input.mealType]}, en ${DateTime.formatIntl(DateTime.makeUnsafe(`${input.date}T00:00:00Z`), MONTH)}.`,
     `Il lui reste ${input.remainingKcal} calories pour la journée, dont environ ${input.mealKcal} pour ce repas.`,
     `Pour ce repas, vise environ ${Math.round(input.meal.proteinG)} g de protéines, ${Math.round(
       input.meal.carbG,
@@ -72,9 +73,9 @@ export function buildIdeasMessage(input: {
   lines.push(...describeKitchen(input.kitchen, { equipment: true }));
 
   if (input.recentTitles.length > 0) {
-    lines.push(`Déjà mangé ou prévu ces derniers jours, à ne pas reproposer: ${input.recentTitles.join(', ')}.`);
+    lines.push(`Déjà mangé ou prévu ces derniers jours, à ne pas reproposer: ${Arr.join(input.recentTitles, ', ')}.`);
   }
   if (input.inspiration !== null) lines.push(input.inspiration);
 
-  return lines.join('\n');
+  return Arr.join(lines, '\n');
 }

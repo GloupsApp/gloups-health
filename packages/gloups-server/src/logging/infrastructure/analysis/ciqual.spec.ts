@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { Effect } from 'effect';
+import { Array as Arr, Effect, String as Str } from 'effect';
 import { byCode, CIQUAL_TOOL, ciqualTool, describeCandidates, ground, groundItem, search } from './ciqual';
 
 describe('ciqual search', () => {
   it('finds a cooked food from plain words, accents or not', () => {
-    const names = search('patate douce cuite').map((food) => food.name);
+    const names = Arr.map(search('patate douce cuite'), (food) => food.name);
     expect(names[0]).toBe('Patate douce, cuite');
   });
 
@@ -13,7 +13,7 @@ describe('ciqual search', () => {
   });
 
   it('reads the feta the model spells its own way', () => {
-    expect(search('féta émiettée').some((food) => /feta/i.test(food.name))).toBe(true);
+    expect(Arr.some(search('féta émiettée'), (food) => /feta/i.test(food.name))).toBe(true);
   });
 
   it('carries the figures per hundred grams', () => {
@@ -29,7 +29,7 @@ describe('ciqual search', () => {
   });
 
   it('carries no food it would ground to zero', () => {
-    expect(search('vin doux').every((food) => food.kcal > 0)).toBe(true);
+    expect(Arr.every(search('vin doux'), (food) => food.kcal > 0)).toBe(true);
   });
 
   it('describes candidates the way the tool answers', () => {
@@ -70,10 +70,13 @@ describe('ciqual search in English', () => {
     expect(ciqualTool('en').description).toContain('in English, with how it is cooked');
   });
 
-  it('answers the English tool in English', async () => {
-    const answer = await Effect.runPromise(ciqualTool('en').handler({ names: ['cooked sweet potato'] }));
-    expect(answer).toContain('Sweet potato, cooked');
-  });
+  it('answers the English tool in English', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const answer = yield* ciqualTool('en').handler({ names: ['cooked sweet potato'] });
+        expect(answer).toContain('Sweet potato, cooked');
+      }),
+    ));
 });
 
 /** A photo line matched to white rice, its figures left to the table. */
@@ -139,10 +142,10 @@ describe('ciqual grounding', () => {
 
   it('puts the food itself before dishes made with it, in English', () => {
     expect(search('butter', 4, 'en')[0]?.nameEn).toMatch(/^Butter,/);
-    expect(search('cooked rice', 4, 'en').every((food) => food.nameEn.startsWith('Rice'))).toBe(true);
+    expect(Arr.every(search('cooked rice', 4, 'en'), (food) => Str.startsWith(food.nameEn, 'Rice'))).toBe(true);
   });
 
   it('keeps the French order as it was', () => {
-    expect(search('beurre', 4, 'fr').map((food) => food.code)).toEqual([20195, 16400, 16403, 16030]);
+    expect(Arr.map(search('beurre', 4, 'fr'), (food) => food.code)).toEqual([20195, 16400, 16403, 16030]);
   });
 });

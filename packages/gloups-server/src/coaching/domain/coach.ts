@@ -1,3 +1,4 @@
+import { Array as Arr, DateTime, Function, Number as Num, String as Str } from 'effect';
 import {
   dayKey,
   leverWeek,
@@ -69,15 +70,16 @@ export function threadWindow(
   for (const message of past) {
     // What a turn did to the journal travels with its words, so "annule ça"
     // has something to point at.
-    const done = message.meals
-      .map((meal) => `${ACTION_LABEL[meal.action]}: ${meal.title}, ${meal.totalKcal} kcal`)
-      .join('; ');
+    const done = Arr.join(
+      Arr.map(message.meals, (meal) => `${ACTION_LABEL[meal.action]}: ${meal.title}, ${meal.totalKcal} kcal`),
+      '; ',
+    );
     const line = `${message.role === 'user' ? 'Elle' : 'Toi'}: ${message.content}${done === '' ? '' : ` [${done}]`}`;
     if (line.length > budget) break;
     budget -= line.length;
     kept.unshift(line);
   }
-  return kept.join('\n\n');
+  return Arr.join(kept, '\n\n');
 }
 
 /** The same words, for a person who reads English. */
@@ -92,24 +94,31 @@ const ACTION_LABEL_EN: Record<CoachMeal['action'], string> = {
  * have done what was asked. This one the person reads as it is, so it is
  * written in their language.
  */
-export function replyOf(
-  answer: string,
-  touched: readonly CoachMeal[],
-  language: Language,
-  showedPlate = false,
-): string {
+export const replyOf: {
+  (touched: readonly CoachMeal[], language: Language, showedPlate?: boolean): (answer: string) => string;
+  (answer: string, touched: readonly CoachMeal[], language: Language, showedPlate?: boolean): string;
+} = Function.dual(
+  (args) => typeof args[0] === 'string',
+  (answer: string, touched: readonly CoachMeal[], language: Language, showedPlate: boolean = false): string => {
   if (answer.length > 0) return answer;
   if (language === 'fr') {
     if (touched.length > 0) {
-      return touched.map((meal) => `${meal.title} ${ACTION_LABEL[meal.action]}, ${meal.totalKcal} kcal.`).join(' ');
+      return Arr.join(
+        Arr.map(touched, (meal) => `${meal.title} ${ACTION_LABEL[meal.action]}, ${meal.totalKcal} kcal.`),
+        ' ',
+      );
     }
     return showedPlate ? 'Voici une idée, avec les quantités juste en dessous.' : "Je n'ai pas réussi à aller au bout, reformule ?";
   }
   if (touched.length > 0) {
-    return touched.map((meal) => `${meal.title} ${ACTION_LABEL_EN[meal.action]}, ${meal.totalKcal} cal.`).join(' ');
+    return Arr.join(
+      Arr.map(touched, (meal) => `${meal.title} ${ACTION_LABEL_EN[meal.action]}, ${meal.totalKcal} cal.`),
+      ' ',
+    );
   }
   return showedPlate ? "Here's an idea, with the amounts just below." : "I couldn't get to the end of that. Could you rephrase?";
-}
+  },
+);
 
 /**
  * A plate card's quantity as the person reads it. The prompts keep unit codes
@@ -117,31 +126,37 @@ export function replyOf(
  * app shows as it is, so "1 c. à c." becomes "1 tsp" here. Anything that is not
  * a number then a known code is left alone.
  */
-export function plateQuantity(quantity: string, language: Language): string {
+export const plateQuantity: {
+  (language: Language): (quantity: string) => string;
+  (quantity: string, language: Language): string;
+} = Function.dual(2, (quantity: string, language: Language): string => {
   if (language === 'fr') return quantity;
-  const match = /^(\d+(?:[.,]\d+)?)\s+(.+)$/u.exec(quantity.trim());
+  const match = /^(\d+(?:[.,]\d+)?)\s+(.+)$/u.exec(Str.trim(quantity));
   if (match === null) return quantity;
   const [, number = '', unit = ''] = match;
-  const english = number.replace(',', '.');
+  const english = Str.replace(number, ',', '.');
   const label = unitLabel(unit, Number(english), language);
   return label === unit ? quantity : `${english} ${label}`;
-}
+});
 
 /** Where the week's lever stands, or the invitation to choose one. */
-export function leverLine(lever: Lever | null, days: DayPoint[], today: string): string {
+export const leverLine: {
+  (days: DayPoint[], today: string): (lever: Lever | null) => string;
+  (lever: Lever | null, days: DayPoint[], today: string): string;
+} = Function.dual(3, (lever: Lever | null, days: DayPoint[], today: string): string => {
   const thisWeek = mondayOf(today);
   if (lever === null) {
     return "Pas encore de défi de la semaine: quand elle demande un conseil de fond, propose-lui une habitude à tenir cette semaine et fixe-la avec set_lever si elle l'accepte.";
   }
   const week = leverWeek(lever, days, today);
-  const kept = week.filter((one) => one === 'kept').length;
+  const kept = Arr.filter(week, (one) => one === 'kept').length;
   const rule = `${lever.title} (${LEVER_RULE[lever.kind](lever.target)})`;
   if (lever.weekOf === thisWeek) {
-    const past = week.filter((one) => one !== 'ahead').length;
+    const past = Arr.filter(week, (one) => one !== 'ahead').length;
     return `Défi de cette semaine: ${rule}, tenu ${kept} ${kept === 1 ? 'jour' : 'jours'} sur ${past} déjà passés. Parles-en quand c'est utile, sans le ressasser.`;
   }
   return `Défi de la semaine du ${lever.weekOf}: ${rule}, tenu ${kept} jours sur 7. Rien de fixé cette semaine: propose de le garder, de le monter d'un cran ou d'en changer quand elle demande un conseil.`;
-}
+});
 
 const NO_DATE: Record<string, string> = {
   reached: 'objectif déjà atteint',
@@ -177,7 +192,7 @@ export function overview(progress: Progress): string[] {
   const finished = progress.month.slice(-29, -1);
   for (let week = 3; week >= 0; week -= 1) {
     const days = finished.slice(week * 7, week * 7 + 7);
-    const counted = days.filter((one) => one.logged && one.complete);
+    const counted = Arr.filter(days, (one) => one.logged && one.complete);
     const label = `Semaine du ${days[0]?.date ?? '?'}`;
     if (counted.length === 0) {
       lines.push(`${label}: rien de complet noté.`);
@@ -188,9 +203,9 @@ export function overview(progress: Progress): string[] {
     );
   }
 
-  const counted = finished.filter((one) => one.logged && one.complete);
-  const weekend = counted.filter((one) => isWeekend(one.date));
-  const weekdays = counted.filter((one) => !isWeekend(one.date));
+  const counted = Arr.filter(finished, (one) => one.logged && one.complete);
+  const weekend = Arr.filter(counted, (one) => isWeekend(one.date));
+  const weekdays = Arr.filter(counted, (one) => !isWeekend(one.date));
   if (weekend.length >= 2 && weekdays.length >= 4) {
     const gap = (days: DayPoint[]) => average(days, (one) => one.consumedKcal - one.budgetKcal);
     lines.push(
@@ -201,7 +216,7 @@ export function overview(progress: Progress): string[] {
   if (progress.balance !== null) {
     const observed = progress.balance.observedKgPerWeek;
     lines.push(
-      `Bilan sur quatre semaines: dépense estimée ${progress.balance.spentKcal} kcal par jour, mangé ${progress.balance.eatenKcal}, soit ${signed(progress.balance.expectedKgPerWeek)} kg par semaine attendus${observed === null ? '' : `, ${signed(Math.round(observed * 10) / 10)} kg observés sur la balance`}.`,
+      `Bilan sur quatre semaines: dépense estimée ${progress.balance.spentKcal} kcal par jour, mangé ${progress.balance.eatenKcal}, soit ${signed(progress.balance.expectedKgPerWeek)} kg par semaine attendus${observed === null ? '' : `, ${signed(Num.round(observed, 1))} kg observés sur la balance`}.`,
     );
   }
 
@@ -233,7 +248,7 @@ function average(days: DayPoint[], value: (day: DayPoint) => number): number {
 }
 
 function isWeekend(date: string): boolean {
-  const weekday = new Date(`${date}T12:00:00.000Z`).getUTCDay();
+  const weekday = DateTime.getPartUtc(DateTime.makeUnsafe(`${date}T12:00:00.000Z`), 'weekDay');
   return weekday === 0 || weekday === 6;
 }
 
@@ -245,15 +260,21 @@ function signed(value: number): string {
  * When a meal was eaten, from what she said: a day back and a time on her own
  * clock. Nothing said is now; a time still ahead today is now too.
  */
-export function eatenAt(now: Date, timeZone: string, daysAgo: number, time: string | undefined): Date {
+export const eatenAt: {
+  (timeZone: string, daysAgo: number, time: string | undefined): (now: Date) => Date;
+  (now: Date, timeZone: string, daysAgo: number, time: string | undefined): Date;
+} = Function.dual(4, (now: Date, timeZone: string, daysAgo: number, time: string | undefined): Date => {
   if (daysAgo === 0 && time === undefined) return now;
-  const [hours, minutes] = (time ?? '12:00').split(':').map(Number);
+  const [hours, minutes] = Arr.map(Str.split(time ?? '12:00', ':'), Number);
   const at = atWallClock(daysBefore(dayKey(now, timeZone), daysAgo), hours * 60 + minutes, timeZone);
   return at > now ? now : at;
-}
+});
 
 /** One average per period, oldest first, for readings already in time order. */
-export function averageBy(entries: { measuredAt: Date; kg: number }[], period: (date: Date) => string): string[] {
+export const averageBy: {
+  (period: (date: Date) => string): (entries: { measuredAt: Date; kg: number }[]) => string[];
+  (entries: { measuredAt: Date; kg: number }[], period: (date: Date) => string): string[];
+} = Function.dual(2, (entries: { measuredAt: Date; kg: number }[], period: (date: Date) => string): string[] => {
   const sums = new Map<string, { total: number; count: number }>();
   for (const entry of entries) {
     const key = period(entry.measuredAt);
@@ -264,5 +285,5 @@ export function averageBy(entries: { measuredAt: Date; kg: number }[], period: (
       sum.count += 1;
     }
   }
-  return [...sums].map(([key, sum]) => `${key}: ${Math.round((sum.total / sum.count) * 10) / 10} kg`);
-}
+  return Arr.map([...sums], ([key, sum]) => `${key}: ${Num.round(sum.total / sum.count, 1)} kg`);
+});

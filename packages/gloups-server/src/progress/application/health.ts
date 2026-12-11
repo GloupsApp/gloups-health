@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Array as Arr, Clock, Context, Effect, Layer } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { WeightNotFound } from '../domain/errors';
 import {
@@ -35,7 +35,7 @@ export class Health extends Context.Service<
      */
     deleteWeight(userId: UserId, id: WeightEntryId): Effect.Effect<void, WeightNotFound>;
   }
->()('gloups/progress/Health') {
+>()('@gloups/server/progress/application/health') {
   static readonly layer = Layer.effect(
     Health,
     Effect.gen(function* () {
@@ -48,14 +48,14 @@ export class Health extends Context.Service<
         return yield* weights.withWeightLock(
           userId,
           Effect.gen(function* () {
-            const days = [...new Map(input.activity.map((day) => [day.date, day])).values()];
+            const days = [...new Map(Arr.map(input.activity, (day) => [day.date, day] as const)).values()];
             if (days.length > 0) yield* weights.saveActivity(userId, days);
 
             let skipped = 0;
             if (input.weights.length > 0) {
               const { stored, deleted } = yield* weights.readingsAt(
                 userId,
-                input.weights.map((reading) => reading.measuredAt),
+                Arr.map(input.weights, (reading) => reading.measuredAt),
               );
               const plan = weightsToWrite(input.weights, stored, deleted);
               skipped = plan.skipped;
@@ -97,7 +97,7 @@ export class Health extends Context.Service<
           userId,
           Effect.gen(function* () {
             const entry = yield* weights.edit(userId, id, kg);
-            if (entry === undefined) return yield* new WeightNotFound();
+            if (entry === undefined) return yield* WeightNotFound.make({});
             yield* weights.refreshProfile(userId);
             return entry;
           }),
@@ -109,7 +109,7 @@ export class Health extends Context.Service<
           userId,
           Effect.gen(function* () {
             const removed = yield* weights.remove(userId, id);
-            if (!removed) return yield* new WeightNotFound();
+            if (!removed) return yield* WeightNotFound.make({});
             yield* weights.refreshProfile(userId);
           }),
         );

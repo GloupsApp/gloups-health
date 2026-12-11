@@ -3,27 +3,38 @@
  * on disk yet. The photos stay out of git:
  *   bun run --filter @gloups/server eval:photos
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { BunServices } from '@effect/platform-bun';
+import { Console, Effect, FileSystem, Path, Schema } from 'effect';
+import { FetchHttpClient, HttpClient } from 'effect/http';
+import { fromJson } from '../src/shared/domain/json';
 
 const OVERHEAD = 'https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead';
 
-async function main(): Promise<void> {
-  const { cases } = JSON.parse(readFileSync(resolve(__dirname, 'photo-dataset.json'), 'utf8')) as {
-    cases: { id: string }[];
-  };
-  const folder = resolve(__dirname, 'photos');
-  mkdirSync(folder, { recursive: true });
+class PhotoNotFetched extends Schema.TaggedError<PhotoNotFetched, { readonly brand: unique symbol }>()(
+  'PhotoNotFetched',
+  { message: Schema.String },
+) {}
+
+const main = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const text = yield* fs.readFileString(path.resolve(__dirname, 'photo-dataset.json'));
+  const { cases } = (yield* fromJson(text)) as { cases: { id: string }[] };
+  const folder = path.resolve(__dirname, 'photos');
+  yield* fs.makeDirectory(folder, { recursive: true });
 
   for (const { id } of cases) {
-    const target = resolve(folder, `${id}.png`);
-    if (existsSync(target)) continue;
+    const target = path.resolve(folder, `${id}.png`);
+    if (yield* fs.exists(target)) continue;
 
-    const response = await fetch(`${OVERHEAD}/${id}/rgb.png`);
-    if (!response.ok) throw new Error(`${id}: ${response.status}`);
-    writeFileSync(target, Buffer.from(await response.arrayBuffer()));
-    console.log(`${id} fetched`);
+    const response = yield* HttpClient.get(`${OVERHEAD}/${id}/rgb.png`);
+    if (response.status < 200 || response.status >= 300) {
+      return yield* PhotoNotFetched.make({ message: `${id}: ${response.status}` });
+    }
+    const body = yield* response.arrayBuffer;
+    yield* fs.writeFile(target, new Uint8Array(body));
+    yield* Console.log(`${id} fetched`);
   }
-}
+});
 
-void main();
+await main.pipe(Effect.provide([BunServices.layer, FetchHttpClient.layer]), Effect.runPromise);

@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Array as Arr, Effect } from 'effect';
 import type { Database } from '../../../db/database';
 import { describeHabits, frequentHabits, matchingHabits } from '../../domain/habits';
 import { describePortions, learnedPortions } from '../../domain/portions';
@@ -77,7 +77,7 @@ export const personalContext = Effect.fn('personalContext')(function* (
   return {
     timeZone,
     portions: describePortions(learnedPortions(fixes)),
-    corrections: corrections.map((correction) => correction.text),
+    corrections: Arr.map(corrections, (correction) => correction.text),
     habits: describeHabits(text === undefined ? frequentHabits(meals) : matchingHabits(meals, text)),
   };
 });

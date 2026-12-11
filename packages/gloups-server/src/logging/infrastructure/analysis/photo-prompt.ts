@@ -1,3 +1,5 @@
+import { Array as Arr } from 'effect';
+import { pipe } from 'effect/Function';
 import { ESTIMATION_SYSTEM_PROMPT } from './prompt';
 
 export const PHOTO_SYSTEM_PROMPT = `${ESTIMATION_SYSTEM_PROMPT}
@@ -27,9 +29,10 @@ export function buildPhotoMessage(input: {
   portions: string;
 }): string {
   // The note fills in what a picture cannot show; it never stands for the whole plate.
-  const note = input.note
-    ? `\n\nCe que la personne précise, en plus de la photo: ${input.note}\nC'est un complément, la photo reste ta source. Sers-t'en pour ce que l'image ne dit pas (une quantité, un ingrédient caché, une cuisson, une sauce) ou pour corriger ce qu'elle montre mal, et garde tout ce qui est visible même si la précision n'en parle pas.`
-    : '';
+  const note =
+    input.note !== undefined && input.note !== ''
+      ? `\n\nCe que la personne précise, en plus de la photo: ${input.note}\nC'est un complément, la photo reste ta source. Sers-t'en pour ce que l'image ne dit pas (une quantité, un ingrédient caché, une cuisson, une sauce) ou pour corriger ce qu'elle montre mal, et garde tout ce qui est visible même si la précision n'en parle pas.`
+      : '';
 
   // A plate is shot from a forearm away: a reading past that is the sensor seeing the room,
   // and handed over as a measurement it would scale every portion by the room.
@@ -42,9 +45,10 @@ export function buildPhotoMessage(input: {
 
   // A measurement rather than a guess: the sensor says how wide the frame is
   // at the plate, so a plate that fills four fifths of it has a known size.
-  const depth = measured
-    ? `\n\nMesure du capteur de profondeur: la photo a été prise à ${Math.round(measured.distanceCm)} cm, et la largeur de l'image au niveau de l'assiette est de ${Math.round(measured.frameWidthCm)} cm. C'est une mesure, pas une estimation: c'est ta référence d'échelle avant toute autre, et scale doit le dire ("capteur: image large de ${Math.round(measured.frameWidthCm)} cm").`
-    : '';
+  const depth =
+    measured !== undefined
+      ? `\n\nMesure du capteur de profondeur: la photo a été prise à ${Math.round(measured.distanceCm)} cm, et la largeur de l'image au niveau de l'assiette est de ${Math.round(measured.frameWidthCm)} cm. C'est une mesure, pas une estimation: c'est ta référence d'échelle avant toute autre, et scale doit le dire ("capteur: image large de ${Math.round(measured.frameWidthCm)} cm").`
+      : '';
 
   // The same lines the typed path gets. A photo names nothing, so these are
   // the plates that come back most often: the usual assiette is more likely
@@ -64,9 +68,11 @@ export function buildPhotoMessage(input: {
 
   const corrections =
     input.recentCorrections.length > 0
-      ? `\n\nCorrections récentes de cette personne, à prendre en compte:\n${input.recentCorrections
-          .map((correction) => `- ${correction}`)
-          .join('\n')}`
+      ? `\n\nCorrections récentes de cette personne, à prendre en compte:\n${pipe(
+          input.recentCorrections,
+          Arr.map((correction) => `- ${correction}`),
+          Arr.join('\n'),
+        )}`
       : '';
 
   return `Heure du repas: ${input.eatenAtLabel}\n\nEstime ce repas depuis la photo.${note}${depth}${habits}${portions}${corrections}`;

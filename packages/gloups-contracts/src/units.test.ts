@@ -1,3 +1,4 @@
+import * as Arr from 'effect/Array';
 import { PICKABLE_UNITS, formatPortion, formatQuantity, isCountedUnit, quantityInUnit, quantityStep, unitLabel, unitName } from './units';
 
 describe('quantityStep', () => {
@@ -121,7 +122,7 @@ describe('unitLabel', () => {
   });
 
   it('names every pickable unit in English and leaves weights alone', () => {
-    for (const unit of PICKABLE_UNITS.filter((code) => code !== 'g' && code !== 'ml')) {
+    for (const unit of Arr.filter(PICKABLE_UNITS, (code) => code !== 'g' && code !== 'ml')) {
       expect(unitLabel(unit, 2, 'en')).not.toBe(unit);
     }
     expect(unitLabel('g', 180, 'en')).toBe('g');

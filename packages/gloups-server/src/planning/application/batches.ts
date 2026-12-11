@@ -1,6 +1,6 @@
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import { dealBoxes, type Batch, type BatchAnswer, type BatchRecipe, type BatchRequest } from '@gloups/contracts';
-import { Clock, Context, DateTime, Effect, Layer } from 'effect';
+import { Array as Arr, Clock, Context, DateTime, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -65,7 +65,7 @@ export class Batches extends Context.Service<
     /** Called off: the boxes not yet eaten leave the week, the shopping stays. */
     remove(userId: UserId, id: BatchId): Effect.Effect<void, BatchNotFound>;
   }
->()('gloups/planning/Batches') {
+>()('@gloups/server/planning/application/batches') {
   static readonly layer = Layer.effect(
     Batches,
     Effect.gen(function* () {
@@ -113,7 +113,7 @@ export class Batches extends Context.Service<
         );
         if (written === null) {
           if (quota.limit !== null) yield* allowance.release(userId, now);
-          return yield* new BatchNotWritten();
+          return yield* BatchNotWritten.make({});
         }
 
         const clean = withoutStraySteps(written);
@@ -127,7 +127,7 @@ export class Batches extends Context.Service<
               return yield* sessions.replaceDrafts(userId, { ...request, minutes, plan, boxes });
             }
             const updated = yield* sessions.updateDraft(userId, swap.id, plan, boxes);
-            if (updated === undefined) return yield* new BatchNotFound();
+            if (updated === undefined) return yield* BatchNotFound.make({});
             return updated;
           }),
         );
@@ -151,16 +151,16 @@ export class Batches extends Context.Service<
         emit: Emit,
       ) {
         const draft = yield* sessions.findDraft(userId, id);
-        if (draft === undefined) return yield* new BatchNotFound();
+        if (draft === undefined) return yield* BatchNotFound.make({});
         const { batch, slots } = draft;
-        if (index >= batch.recipes.length) return yield* new RecipeNotFound();
+        if (index >= batch.recipes.length) return yield* RecipeNotFound.make({});
 
         yield* write(
           userId,
           {
             cookDate: batch.cookDate,
             // A session from before slots were kept deals over the boxes it had.
-            slots: slots.length > 0 ? slots : batch.boxes.map(({ date, mealType }) => ({ date, mealType })),
+            slots: slots.length > 0 ? slots : Arr.map(batch.boxes, ({ date, mealType }) => ({ date, mealType })),
             people: batch.people,
             inBox: batch.inBox,
           },
@@ -186,10 +186,11 @@ export class Batches extends Context.Service<
           userId,
           Effect.gen(function* () {
             const batch = yield* sessions.lock(userId, id);
-            if (batch === undefined) return yield* new BatchNotFound();
+            if (batch === undefined) return yield* BatchNotFound.make({});
             if (batch.confirmed) return batch;
 
-            const { fresh, joining } = sessionShopping(batch, yield* items.waiting(userId), stocked);
+            const waiting = yield* items.waiting(userId);
+            const { fresh, joining } = sessionShopping(batch, waiting, stocked);
             yield* sessions.placeBoxes(userId, batch, language);
             if (fresh.length > 0) yield* sessions.addLines(userId, id, fresh);
             yield* sessions.joinLines(userId, id, joining);
@@ -204,7 +205,7 @@ export class Batches extends Context.Service<
           userId,
           Effect.gen(function* () {
             const held = yield* sessions.hold(userId, id);
-            if (!held) return yield* new BatchNotFound();
+            if (!held) return yield* BatchNotFound.make({});
             yield* sessions.remove(userId, id);
           }),
         );

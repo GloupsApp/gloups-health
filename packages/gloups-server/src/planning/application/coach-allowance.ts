@@ -10,4 +10,4 @@ export class CoachAllowance extends Context.Service<
     consume(userId: UserId, now: Date): Effect.Effect<QuotaState, AccountGone | QuotaExhausted>;
     release(userId: UserId, now: Date): Effect.Effect<void>;
   }
->()('gloups/planning/CoachAllowance') {}
+>()('@gloups/server/planning/application/coach-allowance/CoachAllowance') {}

@@ -17,8 +17,8 @@ const silent = Layer.succeed(
 );
 
 describe('macroWriterLayer', () => {
-  it('lets the product go without the line when the model does not answer', async () => {
-    const seen = await Effect.runPromise(
+  it('lets the product go without the line when the model does not answer', () =>
+    Effect.runPromise(
       Effect.gen(function* () {
         const writer = yield* MacroWriter;
         const filling = yield* Effect.forkChild(writer.complete({ barcode: '1', name: 'Pain', brand: null, kcalPer100: 250, proteinPer100: 9, carbPer100: 45, fatPer100: 3, fiberPer100: 0, ingredients: null } as CatalogProduct, ['fiberG']));
@@ -26,9 +26,11 @@ describe('macroWriterLayer', () => {
         const early = filling.pollUnsafe();
         yield* TestClock.adjust('1 second');
         return { early, late: yield* Fiber.join(filling) };
-      }).pipe(Effect.provide(Layer.merge(macroWriterLayer.pipe(Layer.provide(silent)), TestClock.layer()))),
-    );
-
-    expect(seen).toEqual({ early: undefined, late: null });
-  });
+      }).pipe(
+        Effect.provide(Layer.merge(macroWriterLayer.pipe(Layer.provide(silent)), TestClock.layer())),
+        Effect.map((seen) => {
+          expect(seen).toEqual({ early: undefined, late: null });
+        }),
+      ),
+    ));
 });

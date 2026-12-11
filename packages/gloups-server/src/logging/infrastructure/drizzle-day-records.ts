@@ -1,9 +1,10 @@
 import { USUAL_WINDOW_DAYS, type MealType } from '@gloups/contracts';
 import { and, eq } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
+import { dateAt } from '../../shared/domain/wall-clock';
 import type { UserId } from '../../shared/domain/user-id';
 import { DayRecords, type HistoryOptions } from '../application/day-records';
 import { toDomainMeal } from '../domain/meal';
@@ -41,7 +42,7 @@ export const dayRecordsLayer = Layer.effect(
         );
 
     const day = (userId: UserId, date: string, start: Date, end: Date) => {
-      const midnight = new Date(`${date}T00:00:00.000Z`);
+      const midnight = dateAt(`${date}T00:00:00.000Z`);
       return Effect.all(
         [
           // Activity days are keyed by the calendar date the phone read them under;
@@ -49,7 +50,7 @@ export const dayRecordsLayer = Layer.effect(
           db.query.activityDay.findMany({
             where: {
               userId,
-              date: { gte: new Date(midnight.getTime() - USUAL_WINDOW_DAYS * DAY_MS), lte: midnight },
+              date: { gte: dateAt(midnight.getTime() - USUAL_WINDOW_DAYS * DAY_MS), lte: midnight },
             },
             columns: { date: true, activeKcal: true, steps: true },
           }),
@@ -71,9 +72,9 @@ export const dayRecordsLayer = Layer.effect(
       ).pipe(
         Effect.map(([readings, meals, hunger, fasted]) => ({
           readings,
-          meals: meals.map(toDomainMeal),
+          meals: Arr.map(meals, toDomainMeal),
           hunger: hunger?.level,
-          fasted: fasted.map(({ mealType }) => mealType),
+          fasted: Arr.map(fasted, ({ mealType }) => mealType),
         })),
         Effect.orDie,
       );
@@ -103,7 +104,7 @@ export const dayRecordsLayer = Layer.effect(
           Effect.map((rows) => {
             const kept = rows.slice(0, options.limit);
             return {
-              meals: kept.map(toDomainMeal),
+              meals: Arr.map(kept, toDomainMeal),
               nextBefore: rows.length > options.limit ? (kept.at(-1)?.eatenAt.toISOString() ?? null) : null,
             };
           }),
@@ -129,8 +130,8 @@ export const dayRecordsLayer = Layer.effect(
             where: {
               userId,
               date: {
-                gte: new Date(Date.parse(`${span[0]}T00:00:00.000Z`) - USUAL_WINDOW_DAYS * DAY_MS),
-                lte: new Date(`${span[span.length - 1]}T00:00:00.000Z`),
+                gte: dateAt(Date.parse(`${span[0]}T00:00:00.000Z`) - USUAL_WINDOW_DAYS * DAY_MS),
+                lte: dateAt(`${span[span.length - 1]}T00:00:00.000Z`),
               },
             },
             columns: { date: true, activeKcal: true },

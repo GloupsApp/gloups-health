@@ -5,8 +5,9 @@
  *
  *   bun run --filter @gloups/server build:ciqual data/ciqual-src
  */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { BunServices } from '@effect/platform-bun';
+import { Array as Arr, Console, Effect, FileSystem, Path, pipe, String as Str } from 'effect';
+import { toJson } from '../src/shared/domain/json';
 
 /**
  * Constituent codes in the Ciqual export. Energy comes in two flavours and a
@@ -35,31 +36,35 @@ interface Row {
 
 function text(block: string, tag: string): string {
   const match = new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(block);
-  return match === null ? '' : match[1].trim();
+  return match === null ? '' : Str.trim(match[1]);
 }
 
 /** "< 0,5" and "traces" both mean nothing worth counting. */
 function figure(raw: string): number {
-  const cleaned = raw.replace(',', '.').replace(/[<>]/g, '').trim();
+  const cleaned = pipe(raw, Str.replace(',', '.'), Str.replace(/[<>]/g, ''), Str.trim);
   const value = Number(cleaned);
   return Number.isFinite(value) ? value : 0;
 }
 
-function main(): void {
-  const dir = resolve(process.argv[2] ?? 'data/ciqual-src');
+const main = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const dir = path.resolve(process.argv[2] ?? 'data/ciqual-src');
   const decode = (file: string) =>
-    new TextDecoder('windows-1252').decode(readFileSync(resolve(dir, file)));
+    fs.readFile(path.resolve(dir, file)).pipe(Effect.map((bytes) => new TextDecoder('windows-1252').decode(bytes)));
 
+  const foods = yield* decode('alim_2020_07_07.xml');
   const names = new Map<number, { fr: string; en: string }>();
-  for (const block of decode('alim_2020_07_07.xml').split('<ALIM>').slice(1)) {
+  for (const block of Str.split(foods, '<ALIM>').slice(1)) {
     names.set(Number(text(block, 'alim_code')), {
       fr: text(block, 'alim_nom_fr'),
       en: text(block, 'alim_nom_eng'),
     });
   }
 
+  const compositions = yield* decode('compo_2020_07_07.xml');
   const rows = new Map<number, Row>();
-  for (const block of decode('compo_2020_07_07.xml').split('<COMPO>').slice(1)) {
+  for (const block of Str.split(compositions, '<COMPO>').slice(1)) {
     const code = Number(text(block, 'alim_code'));
     const constituent = Number(text(block, 'const_code'));
     const value = figure(text(block, 'teneur'));
@@ -97,11 +102,12 @@ function main(): void {
       );
     }
   }
-  const table = [...rows.values()]
-    .filter((row) => row.name !== '' && row.kcal > 0)
-    .sort((a, b) => a.code - b.code);
-  writeFileSync(resolve('data/ciqual.json'), JSON.stringify(table));
-  console.log(`${table.length} aliments écrits dans data/ciqual.json`);
-}
+  const table = Arr.filter([...rows.values()], (row) => row.name !== '' && row.kcal > 0).sort(
+    (a, b) => a.code - b.code,
+  );
+  const written = yield* toJson(table);
+  yield* fs.writeFileString(path.resolve('data/ciqual.json'), written);
+  yield* Console.log(`${table.length} aliments écrits dans data/ciqual.json`);
+});
 
-main();
+await main.pipe(Effect.provide(BunServices.layer), Effect.runPromise);

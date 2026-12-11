@@ -1,5 +1,5 @@
 import { dayKey, usualActivity, USUAL_WINDOW_DAYS, type Kitchen } from '@gloups/contracts';
-import { Context, DateTime, Effect, Layer } from 'effect';
+import { Array as Arr, Context, DateTime, Effect, Layer, String as Str } from 'effect';
 import type { UserId } from '../../shared/domain/user-id';
 import { isPaid } from '../domain/billing';
 import { AccountGone, GoalRefused } from '../domain/errors';
@@ -39,7 +39,7 @@ export class Profiles extends Context.Service<
      */
     forget(userId: UserId): Effect.Effect<void>;
   }
->()('gloups/account/Profiles') {
+>()('@gloups/server/account/application/profiles') {
   static readonly layer = Layer.effect(
     Profiles,
     Effect.gen(function* () {
@@ -52,24 +52,20 @@ export class Profiles extends Context.Service<
           dateAt(now.getTime() - (USUAL_WINDOW_DAYS + 1) * DAY_MS),
         );
         return usualActivity(
-          days.map((day) => ({ date: day.date.toISOString().slice(0, 10), activeKcal: day.activeKcal })),
+          Arr.map(days, (day) => ({ date: Str.slice(day.date.toISOString(), 0, 10), activeKcal: day.activeKcal })),
           dayKey(now, timeZone),
         ).usualKcal;
       });
 
       const save = Effect.fn('Profiles.save')(function* (userId: UserId, input: ProfileInput) {
         const reason = goalRefusal(input);
-        if (reason !== null) return yield* new GoalRefused({ reason });
+        if (reason !== null) return yield* GoalRefused.make({ reason });
 
         const now = yield* DateTime.nowAsDate;
         const data = toStored(input);
         const adjustKcal = yield* store.save(userId, data, now);
-        return profileView(
-          { ...input, targetWeightKg: data.targetWeightKg },
-          yield* usual(userId, input.timeZone, now),
-          adjustKcal,
-          now,
-        );
+        const usualMovingKcal = yield* usual(userId, input.timeZone, now);
+        return profileView({ ...input, targetWeightKg: data.targetWeightKg }, usualMovingKcal, adjustKcal, now);
       });
 
       const get = Effect.fn('Profiles.get')(function* (userId: UserId) {
@@ -77,18 +73,15 @@ export class Profiles extends Context.Service<
         if (stored === undefined) return null;
 
         const now = yield* DateTime.nowAsDate;
-        return profileView(
-          fromStored(stored),
-          yield* usual(userId, stored.timeZone, now),
-          stored.budgetAdjustKcal,
-          now,
-        );
+        const usualMovingKcal = yield* usual(userId, stored.timeZone, now);
+        return profileView(fromStored(stored), usualMovingKcal, stored.budgetAdjustKcal, now);
       });
 
       const tier = Effect.fn('Profiles.tier')(function* (userId: UserId) {
         const found = yield* store.tier(userId);
-        if (found === undefined) return yield* new AccountGone();
-        return isPaid(found.tier, found.paidUntil, yield* DateTime.nowAsDate) ? ('paid' as const) : ('free' as const);
+        if (found === undefined) return yield* AccountGone.make({});
+        const now = yield* DateTime.nowAsDate;
+        return isPaid(found.tier, found.paidUntil, now) ? ('paid' as const) : ('free' as const);
       });
 
       const kitchen = Effect.fn('Profiles.kitchen')(function* (userId: UserId) {
@@ -98,7 +91,7 @@ export class Profiles extends Context.Service<
       const saveKitchen = Effect.fn('Profiles.saveKitchen')(function* (userId: UserId, input: Kitchen) {
         const tidy = normalizeKitchen(input);
         const saved = yield* store.saveKitchen(userId, tidy);
-        if (!saved) return yield* new AccountGone();
+        if (!saved) return yield* AccountGone.make({});
         return tidy;
       });
 
@@ -109,7 +102,7 @@ export class Profiles extends Context.Service<
       const saveHealthConsent = Effect.fn('Profiles.saveHealthConsent')(function* (userId: UserId, version: number) {
         const consent = { version, givenAt: yield* DateTime.nowAsDate };
         const saved = yield* store.saveHealthConsent(userId, consent);
-        if (!saved) return yield* new AccountGone();
+        if (!saved) return yield* AccountGone.make({});
         return consent;
       });
 

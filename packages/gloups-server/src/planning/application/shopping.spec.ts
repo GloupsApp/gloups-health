@@ -76,11 +76,9 @@ const memory = Layer.mergeAll(
 );
 
 const run = <A, E>(use: (shopping: Shopping['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(Shopping).pipe(
-      Effect.flatMap(use),
-      Effect.provide(Shopping.layer.pipe(Layer.provide(memory))),
-    ),
+  Effect.service(Shopping).pipe(
+    Effect.flatMap(use),
+    Effect.provide(Shopping.layer.pipe(Layer.provide(memory))),
   );
 
 beforeEach(() => {
@@ -92,47 +90,50 @@ beforeEach(() => {
 });
 
 describe('Shopping', () => {
-  it('adds only what is not already waiting, under the plan lock', async () => {
-    lines = [
-      { name: 'Riz', quantity: null, alternative: null },
-      { name: 'Citron', quantity: null, alternative: null },
-    ];
-    waiting = ['riz'];
-    await run((shopping) => shopping.addFromPlanned(user, plan));
+  it('adds only what is not already waiting, under the plan lock', () =>
+    Effect.gen(function* () {
+      lines = [
+        { name: 'Riz', quantity: null, alternative: null },
+        { name: 'Citron', quantity: null, alternative: null },
+      ];
+      waiting = ['riz'];
+      yield* run((shopping) => shopping.addFromPlanned(user, plan));
 
-    expect(added).toEqual([[{ name: 'Citron', quantity: null, alternative: null }]]);
-    expect(addedOutsideLock).toBe(0);
-  });
+      expect(added).toEqual([[{ name: 'Citron', quantity: null, alternative: null }]]);
+      expect(addedOutsideLock).toBe(0);
+    }).pipe(Effect.runPromise));
 
-  it('writes nothing when the list already has it all', async () => {
-    lines = [{ name: 'Riz', quantity: null, alternative: null }];
-    waiting = ['Riz'];
-    await run((shopping) => shopping.addFromPlanned(user, plan));
+  it('writes nothing when the list already has it all', () =>
+    Effect.gen(function* () {
+      lines = [{ name: 'Riz', quantity: null, alternative: null }];
+      waiting = ['Riz'];
+      yield* run((shopping) => shopping.addFromPlanned(user, plan));
 
-    expect(added).toHaveLength(0);
-  });
+      expect(added).toHaveLength(0);
+    }).pipe(Effect.runPromise));
 
-  it('refuses a planned meal it cannot find', async () => {
-    lines = undefined;
-    const error = await run((shopping) => Effect.flip(shopping.addFromPlanned(user, plan)));
+  it('refuses a planned meal it cannot find', () =>
+    Effect.gen(function* () {
+      lines = undefined;
+      const error = yield* run((shopping) => Effect.flip(shopping.addFromPlanned(user, plan)));
 
-    expect(error).toBeInstanceOf(PlannedMealNotFound);
-  });
+      expect(error).toBeInstanceOf(PlannedMealNotFound);
+    }).pipe(Effect.runPromise));
 
-  it('refuses to tick or remove a line it cannot find', async () => {
-    const missing = ShoppingItemId.make('missing');
+  it('refuses to tick or remove a line it cannot find', () =>
+    Effect.gen(function* () {
+      const missing = ShoppingItemId.make('missing');
 
-    expect(await run((shopping) => Effect.flip(shopping.check(user, missing, true)))).toBeInstanceOf(
-      ShoppingItemNotFound,
-    );
-    expect(await run((shopping) => Effect.flip(shopping.remove(user, missing)))).toBeInstanceOf(
-      ShoppingItemNotFound,
-    );
-  });
+      const checkError = yield* run((shopping) => Effect.flip(shopping.check(user, missing, true)));
+      expect(checkError).toBeInstanceOf(ShoppingItemNotFound);
+      const removeError = yield* run((shopping) => Effect.flip(shopping.remove(user, missing)));
+      expect(removeError).toBeInstanceOf(ShoppingItemNotFound);
+    }).pipe(Effect.runPromise));
 
-  it('ticks a line it can find', async () => {
-    const ticked = await run((shopping) => shopping.check(user, ShoppingItemId.make('known'), true));
+  it('ticks a line it can find', () =>
+    Effect.gen(function* () {
+      const ticked = yield* run((shopping) => shopping.check(user, ShoppingItemId.make('known'), true));
 
-    expect(ticked.checked).toBe(true);
-  });
+      expect(ticked.checked).toBe(true);
+    }).pipe(Effect.runPromise));
 });

@@ -1,7 +1,7 @@
 import type { MealType, PlannedMeal } from '@gloups/contracts';
 import { plannedIngredientSchema, list, orElse, parse } from '@gloups/contracts';
 import { and, between, eq, inArray, isNull, notExists, or } from 'drizzle-orm';
-import { Effect, Layer, Schema } from 'effect';
+import { Array as Arr, DateTime, Effect, Layer, Schema } from 'effect';
 import { SqlError } from 'effect/sql';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
@@ -36,7 +36,7 @@ const steps = orElse(list(Schema.String), []);
 function toDomain(row: Row): PlannedMeal {
   return {
     id: row.id,
-    date: row.date.toISOString().slice(0, 10),
+    date: DateTime.formatIsoDateUtc(DateTime.fromDateUnsafe(row.date)),
     mealType: row.mealType as MealType,
     title: row.title,
     totalKcal: row.totalKcal,
@@ -56,7 +56,7 @@ function toDomain(row: Row): PlannedMeal {
 
 /** A Postgres date column holds midnight UTC, whatever the person's clock says. */
 export function dateColumn(date: string): Date {
-  return new Date(`${date}T00:00:00.000Z`);
+  return DateTime.toDateUtc(DateTime.makeUnsafe(`${date}T00:00:00.000Z`));
 }
 
 /**
@@ -75,7 +75,7 @@ export const plannedMealsLayer = Layer.effect(
           orderBy: { date: 'asc', mealType: 'asc' },
         })
         .pipe(
-          Effect.map((rows) => rows.map(toDomain)),
+          Effect.map(Arr.map(toDomain)),
           Effect.orDie,
         );
 
@@ -134,7 +134,7 @@ export const plannedMealsLayer = Layer.effect(
           .selectDistinct({ batchId: plannedMeal.batchId })
           .from(plannedMeal)
           .where(uneaten);
-        const batches = rows.flatMap(({ batchId }) => (batchId === null ? [] : [batchId]));
+        const batches = Arr.flatMap(rows, ({ batchId }) => (batchId === null ? [] : [batchId]));
         const plans = db.select({ id: plannedMeal.id }).from(plannedMeal).where(uneaten);
 
         yield* db

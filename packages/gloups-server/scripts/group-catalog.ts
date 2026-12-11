@@ -11,9 +11,10 @@
  */
 import { inArray } from 'drizzle-orm';
 import { catalogEntry } from '../src/db/schema';
-import { Effect } from 'effect';
-import { withDatabase, type Database } from '../src/db/database';
+import { Array as Arr, Clock, Console, Effect, pipe, String as Str } from 'effect';
+import { Database } from '../src/db/database';
 import { resolveGroups, type Entry } from '../src/catalog/domain/grouping';
+import { scriptDatabaseLayer } from './script-database';
 
 /** Rows are compared inside a brand, and only there. */
 const PAGE = 20_000;
@@ -21,15 +22,18 @@ const PAGE = 20_000;
 const CROWD = 600;
 
 function brandKey(brand: string | null): string {
-  return (brand ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+  return pipe(
+    brand ?? '',
+    Str.normalize('NFD'),
+    Str.replace(/[̀-ͯ]/g, ''),
+    Str.toLowerCase,
+    Str.replace(/[^a-z0-9]/g, ''),
+  );
 }
 
-async function main(db: Database['Service']): Promise<void> {
-  const started = Date.now();
+const main = Effect.gen(function* () {
+  const db = yield* Database;
+  const started = yield* Clock.currentTimeMillis;
 
   const blocks = new Map<string, Entry[]>();
   let cursor: string | undefined;
@@ -37,27 +41,25 @@ async function main(db: Database['Service']): Promise<void> {
 
   // Read once, in barcode order, and keep only what the comparison needs.
   for (;;) {
-    const rows = await Effect.runPromise(
-      db.query.catalogEntry.findMany({
-        limit: PAGE,
-        where: cursor === undefined ? undefined : { barcode: { gt: cursor } },
-        orderBy: { barcode: 'asc' },
-        columns: {
-          barcode: true,
-          name: true,
-          brand: true,
-          kcal: true,
-          sugars: true,
-          salt: true,
-          grade: true,
-          nova: true,
-          servingG: true,
-          packageG: true,
-          imageUrl: true,
-          scans: true,
-        },
-      }),
-    );
+    const rows = yield* db.query.catalogEntry.findMany({
+      limit: PAGE,
+      where: cursor === undefined ? undefined : { barcode: { gt: cursor } },
+      orderBy: { barcode: 'asc' },
+      columns: {
+        barcode: true,
+        name: true,
+        brand: true,
+        kcal: true,
+        sugars: true,
+        salt: true,
+        grade: true,
+        nova: true,
+        servingG: true,
+        packageG: true,
+        imageUrl: true,
+        scans: true,
+      },
+    });
     if (rows.length === 0) break;
 
     for (const row of rows) {
@@ -69,14 +71,14 @@ async function main(db: Database['Service']): Promise<void> {
 
     read += rows.length;
     cursor = rows[rows.length - 1]!.barcode;
-    if (read % 100_000 < PAGE) console.log(`${read} lues`);
+    if (read % 100_000 < PAGE) yield* Console.log(`${read} lues`);
   }
 
   let groups = 0;
   let merged = 0;
   let writes: { barcode: string; canonicalId: string }[] = [];
 
-  const flush = async (): Promise<void> => {
+  const flush = Effect.gen(function* () {
     // One statement per canonical fiche: the members of a group share a value.
     const byCanonical = new Map<string, string[]>();
     for (const write of writes) {
@@ -85,16 +87,14 @@ async function main(db: Database['Service']): Promise<void> {
       byCanonical.set(write.canonicalId, kept);
     }
     for (const [canonicalId, barcodes] of byCanonical) {
-      await Effect.runPromise(
-        db.update(catalogEntry).set({ canonicalId }).where(inArray(catalogEntry.barcode, barcodes)),
-      );
+      yield* db.update(catalogEntry).set({ canonicalId }).where(inArray(catalogEntry.barcode, barcodes));
     }
     writes = [];
-  };
+  });
 
   for (const [key, block] of blocks) {
     // An empty brand is not a brand: those rows stand for themselves.
-    const parts = key === '' || block.length > CROWD ? block.map((row) => [row]) : [block];
+    const parts = key === '' || block.length > CROWD ? Arr.map(block, (row) => [row]) : [block];
 
     for (const part of parts) {
       for (const { kept, members } of resolveGroups(part)) {
@@ -103,14 +103,15 @@ async function main(db: Database['Service']): Promise<void> {
         for (const row of members) writes.push({ barcode: row.barcode, canonicalId: kept.barcode });
       }
     }
-    if (writes.length > 5_000) await flush();
+    if (writes.length > 5_000) yield* flush;
   }
-  await flush();
+  yield* flush;
 
-  console.log(
+  const finished = yield* Clock.currentTimeMillis;
+  yield* Console.log(
     `${read.toLocaleString('fr-FR')} fiches, ${groups.toLocaleString('fr-FR')} produits, ` +
-      `${merged.toLocaleString('fr-FR')} doublons repliés, ${Math.round((Date.now() - started) / 1000)} s`,
+      `${merged.toLocaleString('fr-FR')} doublons repliés, ${Math.round((finished - started) / 1000)} s`,
   );
-}
+});
 
-await withDatabase(main);
+await main.pipe(Effect.provide(scriptDatabaseLayer), Effect.runPromise);

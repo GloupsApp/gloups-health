@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { SqlError } from 'effect/sql';
 import { Database } from '../../db/database';
 import { activityDay, profile, weightEntry, weightTombstone } from '../../db/schema';
@@ -7,6 +7,7 @@ import type { UserId } from '../../shared/domain/user-id';
 import { WeightHistory } from '../application/weight-history';
 import type { DailyActivity, WeightEntryId, WeightReading } from '../domain/health';
 import { lockWeightHistory } from './weight-lock';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 const weighInColumns = {
   id: weightEntry.id,
@@ -25,9 +26,9 @@ export const weightHistoryLayer = Layer.effect(
       db
         .insert(activityDay)
         .values(
-          days.map((day): typeof activityDay.$inferInsert => ({
+          Arr.map(days, (day): typeof activityDay.$inferInsert => ({
             userId,
-            date: new Date(`${day.date}T00:00:00.000Z`),
+            date: dateAt(`${day.date}T00:00:00.000Z`),
             activeKcal: day.activeKcal,
             steps: day.steps,
             source: 'health',
@@ -60,14 +61,14 @@ export const weightHistoryLayer = Layer.effect(
           .where(
             and(eq(weightTombstone.userId, userId), inArray(weightTombstone.measuredAt, [...instants])),
           );
-        return { stored, deleted: tombstones.map(({ measuredAt }) => measuredAt) };
+        return { stored, deleted: Arr.map(tombstones, ({ measuredAt }) => measuredAt) };
       }).pipe(Effect.orDie);
 
     const saveSynced = (userId: UserId, readings: readonly WeightReading[]) =>
       db
         .insert(weightEntry)
         .values(
-          readings.map((reading): typeof weightEntry.$inferInsert => ({
+          Arr.map(readings, (reading): typeof weightEntry.$inferInsert => ({
             userId,
             ...reading,
             source: 'health',
@@ -114,7 +115,7 @@ export const weightHistoryLayer = Layer.effect(
           .delete(weightEntry)
           .where(and(eq(weightEntry.userId, userId), eq(weightEntry.id, id)))
           .returning({ measuredAt: weightEntry.measuredAt });
-        if (!entry) return false;
+        if (entry === undefined) return false;
         yield* db
           .insert(weightTombstone)
           .values({ userId, measuredAt: entry.measuredAt })
@@ -130,7 +131,9 @@ export const weightHistoryLayer = Layer.effect(
           .where(eq(weightEntry.userId, userId))
           .orderBy(desc(weightEntry.measuredAt))
           .limit(1);
-        if (latest) yield* db.update(profile).set({ weightKg: latest.kg }).where(eq(profile.userId, userId));
+        if (latest !== undefined) {
+          yield* db.update(profile).set({ weightKg: latest.kg }).where(eq(profile.userId, userId));
+        }
       }).pipe(Effect.orDie);
 
     const withWeightLock = <A, E, R>(userId: UserId, effect: Effect.Effect<A, E, R>) =>

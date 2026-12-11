@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer, String as Str } from 'effect';
+import { pipe } from 'effect/Function';
 import { Database } from '../../db/database';
 import * as tables from '../../db/schema';
 import { Products } from '../application/products';
@@ -12,7 +13,8 @@ import {
 
 /** A pattern that matches the words as typed: a percent sign, an underscore or a backslash stops being a wildcard. */
 export function containsPattern(query: string): string {
-  return `%${query.toLowerCase().replaceAll(/[\\%_]/g, (character) => `\\${character}`)}%`;
+  // `$&` is the character matched, so each one comes out behind a backslash.
+  return `%${pipe(query, Str.toLowerCase, Str.replaceAll(/[\\%_]/g, '\\$&'))}%`;
 }
 
 function toRow(product: CatalogProduct) {
@@ -114,7 +116,7 @@ export const productsLayer = Layer.effect(
 
     const knownAdditives = (codes: readonly string[]) =>
       db.query.additive.findMany({ where: { code: { in: [...codes] } } }).pipe(
-        Effect.map((rows): AdditiveFacts[] => rows.map((row) => ({ ...row, risk: row.risk as AdditiveFacts['risk'] }))),
+        Effect.map((rows): AdditiveFacts[] => Arr.map(rows, (row) => ({ ...row, risk: row.risk as AdditiveFacts['risk'] }))),
         Effect.orDie,
       );
 

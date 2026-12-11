@@ -1,13 +1,14 @@
 import { USUAL_WINDOW_DAYS } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { DateTime, Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
 import type { UserId } from '../../shared/domain/user-id';
 import { ProgressRecords } from '../application/progress-records';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 const DAY_MS = 86_400_000;
 
-function startOfDay(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+function startOfDay(date: Date): number {
+  return DateTime.fromDateUnsafe(date).pipe(DateTime.removeTime, DateTime.toEpochMillis);
 }
 
 export const progressRecordsLayer = Layer.effect(
@@ -16,7 +17,7 @@ export const progressRecordsLayer = Layer.effect(
     const db = yield* Database;
 
     const read = (userId: UserId, lookbackDays: number, now: Date) => {
-      const from = new Date(startOfDay(now).getTime() - (lookbackDays + 1) * DAY_MS);
+      const from = dateAt(startOfDay(now) - (lookbackDays + 1) * DAY_MS);
       return Effect.all(
         [
           db.query.profile.findFirst({
@@ -37,7 +38,7 @@ export const progressRecordsLayer = Layer.effect(
           }),
           // The fortnight before the first day too, for its usual day.
           db.query.activityDay.findMany({
-            where: { userId, date: { gte: new Date(from.getTime() - USUAL_WINDOW_DAYS * DAY_MS) } },
+            where: { userId, date: { gte: dateAt(from.getTime() - USUAL_WINDOW_DAYS * DAY_MS) } },
           }),
           // The whole history: the trend and each day's body read readings from before the install too.
           db.query.weightEntry.findMany({

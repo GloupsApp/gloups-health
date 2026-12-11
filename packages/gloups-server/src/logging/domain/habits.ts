@@ -1,3 +1,6 @@
+import { Array as Arr, pipe, String as Str } from 'effect';
+import { dual } from 'effect/Function';
+
 /**
  * What this person eats again and again. Their own past lines go into the
  * prompt so a habit is reproduced with the values they already accepted,
@@ -33,12 +36,14 @@ const NOISE = new Set([
 ]);
 
 export function significantWords(text: string): Set<string> {
-  const words = text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((word) => word.length >= 3 && !NOISE.has(word));
+  const words = pipe(
+    text,
+    Str.normalize('NFD'),
+    Str.replace(/[\u0300-\u036f]/g, ''),
+    Str.toLowerCase,
+    Str.split(/[^a-z0-9]+/),
+    Arr.filter((word) => word.length >= 3 && !NOISE.has(word)),
+  );
 
   return new Set(words);
 }
@@ -49,13 +54,16 @@ export function significantWords(text: string): Set<string> {
  * A meal counts as the same habit when its title matches word for word, which
  * is how the model titles a repeat of the same dish.
  */
-export function matchingHabits(meals: PastMeal[], text: string, limit = 3): Habit[] {
+export const matchingHabits: {
+  (text: string, limit?: number): (meals: PastMeal[]) => Habit[];
+  (meals: PastMeal[], text: string, limit?: number): Habit[];
+} = dual((args) => Arr.isArray(args[0]), (meals: PastMeal[], text: string, limit = 3): Habit[] => {
   const asked = significantWords(text);
   if (asked.size === 0) return [];
 
   const grouped = new Map<string, Habit>();
   for (const meal of meals) {
-    const key = [...significantWords(meal.title)].sort().join(' ');
+    const key = Arr.join([...significantWords(meal.title)].sort(), ' ');
     const seen = grouped.get(key);
     // Meals arrive newest first, so the first one carries the current values.
     if (seen === undefined) grouped.set(key, { ...meal, times: 1 });
@@ -66,7 +74,7 @@ export function matchingHabits(meals: PastMeal[], text: string, limit = 3): Habi
   for (const habit of grouped.values()) {
     // Item names count too: people name the brand they buy as often as the dish.
     const words = significantWords(
-      [habit.title, ...habit.items.map((item) => item.name)].join(' '),
+      Arr.join([habit.title, ...Arr.map(habit.items, (item) => item.name)], ' '),
     );
     let overlap = 0;
     for (const word of words) {
@@ -79,21 +87,24 @@ export function matchingHabits(meals: PastMeal[], text: string, limit = 3): Habi
     scored.push({ habit, overlap });
   }
 
-  return scored
-    .sort((a, b) => b.overlap - a.overlap || b.habit.times - a.habit.times)
-    .slice(0, limit)
-    .map((entry) => entry.habit);
-}
+  return Arr.map(
+    scored.sort((a, b) => b.overlap - a.overlap || b.habit.times - a.habit.times).slice(0, limit),
+    (entry) => entry.habit,
+  );
+});
 
 /**
  * What this person eats most often, whatever they are logging now. A photo
  * carries no words to match against, so the usual plates travel with it and
  * the model recognises its own past answer instead of guessing again.
  */
-export function frequentHabits(meals: PastMeal[], limit = 4): Habit[] {
+export const frequentHabits: {
+  (limit?: number): (meals: PastMeal[]) => Habit[];
+  (meals: PastMeal[], limit?: number): Habit[];
+} = dual((args) => Arr.isArray(args[0]), (meals: PastMeal[], limit = 4): Habit[] => {
   const grouped = new Map<string, Habit>();
   for (const meal of meals) {
-    const key = [...significantWords(meal.title)].sort().join(' ');
+    const key = Arr.join([...significantWords(meal.title)].sort(), ' ');
     if (key === '') continue;
     const seen = grouped.get(key);
     // Meals arrive newest first, so the first one carries the current values.
@@ -101,25 +112,27 @@ export function frequentHabits(meals: PastMeal[], limit = 4): Habit[] {
     else seen.times += 1;
   }
 
-  return [...grouped.values()]
-    .filter((habit) => habit.times > 1)
+  return Arr.filter([...grouped.values()], (habit) => habit.times > 1)
     .sort((a, b) => b.times - a.times)
     .slice(0, limit);
-}
+});
 
 export function describeHabits(habits: Habit[]): string {
-  return habits
-    .map((habit) => {
-      const lines = habit.items
-        .map(
+  return Arr.join(
+    Arr.map(habits, (habit) => {
+      const lines = Arr.join(
+        Arr.map(
+          habit.items,
           (item) =>
             `  - ${item.name}: ${item.quantity} ${item.unit}, ${item.kcal} kcal, ` +
             `${item.proteinG} g de protéines, ${item.carbG} g de glucides, ` +
             `${item.fatG} g de lipides, ${item.fiberG} g de fibres`,
-        )
-        .join('\n');
+        ),
+        '\n',
+      );
 
       return `- ${habit.title}${habit.times > 1 ? ` (${habit.times} fois)` : ''}:\n${lines}`;
-    })
-    .join('\n');
+    }),
+    '\n',
+  );
 }

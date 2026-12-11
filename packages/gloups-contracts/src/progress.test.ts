@@ -1,3 +1,6 @@
+import * as Arr from 'effect/Array';
+import * as DateTime from 'effect/DateTime';
+import * as Str from 'effect/String';
 import {
   averageOfLogged,
   hungerFactor,
@@ -75,7 +78,7 @@ describe('smoothWeights', () => {
 
 describe('weightTrend', () => {
   const series = (kgs: number[]) =>
-    kgs.map((kg, index) => ({ date: `2026-09-${String(index + 1).padStart(2, '0')}`, kg }));
+    Arr.map(kgs, (kg, index) => ({ date: `2026-09-${Str.padStart(String(index + 1), 2, '0')}`, kg }));
 
   it('reads a steady loss as kilos per week', () => {
     const trend = weightTrend(series(Array.from({ length: 15 }, (_, index) => 76 - index * 0.06)));
@@ -122,7 +125,7 @@ describe('weightTrend', () => {
 });
 
 describe('project', () => {
-  const from = new Date('2026-09-10T00:00:00.000Z');
+  const from = DateTime.toDateUtc(DateTime.makeUnsafe('2026-09-10T00:00:00.000Z'));
 
   it('dates the moment the target is reached', () => {
     expect(project(74.2, -0.43, 72, 'light', from)?.onDate).toBe('2026-10-17');
@@ -194,7 +197,7 @@ describe('averageOfLogged', () => {
 });
 
 describe('projectRange', () => {
-  const from = new Date('2026-09-10T00:00:00.000Z');
+  const from = DateTime.toDateUtc(DateTime.makeUnsafe('2026-09-10T00:00:00.000Z'));
   const base = { kg: 74.2, targetKg: 72, activityLevel: 'light' as const, from };
 
   it('brackets the central date with the trend uncertainty', () => {
@@ -244,7 +247,7 @@ describe('milestones', () => {
   });
 
   it('climbs for a gain', () => {
-    expect(milestones([{ date: '2026-09-01', kg: 62.4, smoothedKg: 62.1 }], 60.5, 66).map((step) => step.kg)).toEqual([
+    expect(Arr.map(milestones([{ date: '2026-09-01', kg: 62.4, smoothedKg: 62.1 }], 60.5, 66), (step) => step.kg)).toEqual([
       62, 64,
     ]);
   });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { DateTime } from 'effect';
 import {
   fromEntry,
   isFresh,
@@ -15,7 +16,7 @@ const DAY = 86_400_000;
 const cached = (version: number, age: number) => ({
   product: {} as CatalogProduct,
   version,
-  fetchedAt: new Date(1_000 * DAY - age),
+  fetchedAt: DateTime.makeUnsafe(1_000 * DAY - age).pipe(DateTime.toDateUtc),
   macrosFilled: false,
 });
 
@@ -95,7 +96,7 @@ describe('fromEntry', () => {
 });
 
 describe('productMeal moment', () => {
-  const scanned = new Date('2026-09-10T18:30:00Z');
+  const scanned = DateTime.makeUnsafe('2026-09-10T18:30:00Z').pipe(DateTime.toDateUtc);
   const product = { name: 'Skyr', brand: null, kcalPer100: 64 } as ProductView;
 
   it('reads the hour on the person’s clock, not the server’s', () => {
@@ -118,7 +119,8 @@ describe('productMeal', () => {
   } as ProductView;
 
   it('weighs the figures out to the grams eaten', () => {
-    const meal = productMeal(product, 150, new Date('2026-09-10T12:00:00Z'), 'snack', 'Europe/Paris');
+    const eatenAt = DateTime.makeUnsafe('2026-09-10T12:00:00Z').pipe(DateTime.toDateUtc);
+    const meal = productMeal(product, 150, eatenAt, 'snack', 'Europe/Paris');
 
     expect(meal).toMatchObject({ mealType: 'snack', totalKcal: 96, proteinG: 16.5, fatG: 0.3 });
     expect(meal.line).toMatchObject({ name: 'Skyr (Danone)', quantity: 150, unit: 'g', grams: 150 });

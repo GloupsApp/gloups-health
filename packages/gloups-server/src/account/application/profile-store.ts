@@ -32,4 +32,4 @@ export class ProfileStore extends Context.Service<
     /** The row cascades to meals, weights and tokens. */
     remove(userId: UserId): Effect.Effect<void>;
   }
->()('gloups/account/ProfileStore') {}
+>()('@gloups/server/account/application/profile-store/ProfileStore') {}

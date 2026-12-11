@@ -1,4 +1,5 @@
 import { Effect, Layer, Scope } from 'effect';
+import { dual } from 'effect/Function';
 import { Digest, SecureRandom } from 'effect/crypto';
 import { FetchHttpClient, HttpClient } from 'effect/http';
 import { Agent } from './ai/agent';
@@ -93,15 +94,21 @@ export function outboundLayer(fetch: typeof globalThis.fetch | undefined) {
   );
 }
 
-/** Everything the routes need, runtime-agnostic so both Bun and Cloudflare Workers share it. */
-export function servicesLayer<R = never>(
-  config: ServicesConfig,
-  storage: StorageLayers<R>,
-  agent?: Agent['Service'],
-) {
+type Services<R> = ReturnType<typeof buildServices<R>>;
+
+/**
+ * Everything the routes need, runtime-agnostic so both Bun and Cloudflare
+ * Workers share it. Without an agent, the configured model answers.
+ */
+export const servicesLayer: {
+  <R = never>(storage: StorageLayers<R>, agent: Agent['Service'] | undefined): (config: ServicesConfig) => Services<R>;
+  <R = never>(config: ServicesConfig, storage: StorageLayers<R>, agent: Agent['Service'] | undefined): Services<R>;
+} = dual(3, buildServices);
+
+function buildServices<R = never>(config: ServicesConfig, storage: StorageLayers<R>, agent: Agent['Service'] | undefined) {
   const foundations = Layer.mergeAll(
     agent === undefined ? claudeAgentLayer(config.agent) : Layer.succeed(Agent, agent),
-    Layer.effect(EventProducerScope, Effect.service(Scope.Scope)),
+    Scope.Scope.pipe(Effect.service, Layer.effect(EventProducerScope)),
     Digest.layerWebCrypto,
     SecureRandom.layerWebCrypto,
     storage.photoStorage,

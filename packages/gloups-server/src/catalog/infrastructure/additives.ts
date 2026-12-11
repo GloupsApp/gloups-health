@@ -1,4 +1,5 @@
-import { Effect, Schema } from 'effect';
+import { Array as Arr, Effect, Record as Rec, Schema, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import type { HttpClient } from 'effect/http';
 import { openFoodFactsJson } from './openfoodfacts';
 import type { AdditiveRisk } from '@gloups/contracts';
@@ -29,21 +30,28 @@ export const fetchAdditives = Effect.fn('fetchAdditives')(function* (
 ) {
   if (codes.length === 0) return [];
 
-  const tags = codes.map((code) => `en:${code}`).join(',');
+  const tags = Arr.join(
+    Arr.map(codes, (code) => `en:${code}`),
+    ',',
+  );
   const body = yield* openFoodFactsJson(client, `${TAXONOMY_URL}?tagtype=additives&tags=${tags}`, taxonomySchema, 'additives');
-  return Object.entries(body ?? {}).map(([tag, entry]) => toFacts(tag, entry));
+  return Arr.map(Rec.toEntries(body ?? {}), ([tag, entry]) => toFacts(tag, entry));
 });
 
-export function toFacts(tag: string, entry: TaxonomyEntry): AdditiveFacts {
-  const code = tag.replace('en:', '');
+export const toFacts: {
+  (entry: TaxonomyEntry): (tag: string) => AdditiveFacts;
+  (tag: string, entry: TaxonomyEntry): AdditiveFacts;
+} = dual(2, (tag: string, entry: TaxonomyEntry): AdditiveFacts => {
+  const code = Str.replace(tag, 'en:', '');
+  const name = entry.name?.en;
   return {
     code,
-    name: entry.name?.en?.replace(/^E\d+[a-z]* - /i, '') ?? code.toUpperCase(),
+    name: name === undefined ? Str.toUpperCase(code) : Str.replace(name, /^E\d+[a-z]* - /i, ''),
     risk: toRisk(entry.efsa_evaluation_overexposure_risk?.en),
     adi: entry.efsa_evaluation_adi?.en ?? null,
     sourceUrl: entry.efsa_evaluation_url?.en ?? null,
   };
-}
+});
 
 function toRisk(value: string | undefined): AdditiveRisk {
   switch (value) {

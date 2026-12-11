@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { MIN_BUDGET_KCAL } from '@gloups/contracts';
+import { Array as Arr } from 'effect';
+import { dateAt } from '../../shared/domain/wall-clock';
 import {
   reviewBudget,
   reviewSchedule,
@@ -9,10 +11,10 @@ import {
 } from './budget-review';
 
 const DAY = 86_400_000;
-const now = new Date(Date.UTC(2026, 8, 30, 12));
+const now = dateAt(Date.UTC(2026, 8, 30, 12));
 const account: ReviewAccount = {
-  createdAt: new Date(now.getTime() - 120 * DAY),
-  reviewAfter: new Date(now.getTime() - DAY),
+  createdAt: dateAt(now.getTime() - 120 * DAY),
+  reviewAfter: dateAt(now.getTime() - DAY),
   budgetAdjustKcal: 0,
 };
 const profile: ReviewProfile = {
@@ -29,11 +31,11 @@ const profile: ReviewProfile = {
 
 /** Twenty-eight full days at this intake, with a scale moving at this pace. */
 function weeks(kcalPerDay: number, kgPerWeek: number, hungry = 0): ReviewWindow {
-  const days = Array.from({ length: 28 }, (_, index) => new Date(now.getTime() - (index + 1) * DAY));
+  const days = Array.from({ length: 28 }, (_, index) => dateAt(now.getTime() - (index + 1) * DAY));
   return {
-    weights: [...days].reverse().map((measuredAt, index) => ({ measuredAt, kg: 75 + (kgPerWeek * index) / 7 })),
-    meals: days.flatMap((eatenAt) =>
-      (['breakfast', 'lunch', 'dinner'] as const).map((mealType) => ({
+    weights: Arr.map([...days].reverse(), (measuredAt, index) => ({ measuredAt, kg: 75 + (kgPerWeek * index) / 7 })),
+    meals: Arr.flatMap(days, (eatenAt) =>
+      Arr.map(['breakfast', 'lunch', 'dinner'] as const, (mealType) => ({
         eatenAt,
         mealType,
         totalKcal: kcalPerDay / 3,
@@ -56,7 +58,7 @@ describe('reviewSchedule', () => {
   });
 
   it('never reads the settling week', () => {
-    const young = { ...account, createdAt: new Date(now.getTime() - 20 * DAY) };
+    const young = { ...account, createdAt: dateAt(now.getTime() - 20 * DAY) };
 
     expect(reviewSchedule(young, now).windowDays).toBe(13);
   });
@@ -154,7 +156,7 @@ describe('reviewBudget', () => {
 
   it('counts a skipped moment as covered, not as a gap in the logging', () => {
     const window = weeks(2400, 0.75);
-    const noBreakfast = { ...window, meals: window.meals.filter(({ mealType }) => mealType !== 'breakfast') };
+    const noBreakfast = { ...window, meals: Arr.filter(window.meals, ({ mealType }) => mealType !== 'breakfast') };
 
     expect(review(noBreakfast, { ...profile, skippedMoments: ['breakfast'] }).verdict).toBeDefined();
   });

@@ -1,5 +1,5 @@
 import { dayKey, type MealType } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { recentTitles } from '../../ai/variety';
 import { Days } from '../../logging/application/days';
 import { Database } from '../../db/database';
@@ -26,7 +26,7 @@ export const cookingContextLayer = Layer.effect(
           ],
           { concurrency: 'unbounded' },
         );
-        const skipped = (profile?.skippedMoments ?? []).map((one) => one as MealType);
+        const skipped = Arr.map(profile?.skippedMoments ?? [], (one) => one as MealType);
         const today = dayKey(now, profile?.timeZone ?? 'Europe/Paris');
         const summary = yield* days.getDay(userId, today, now);
         return {
@@ -58,7 +58,7 @@ export const cookingContextLayer = Layer.effect(
       ).pipe(
         Effect.map(([summaries, profile, kitchen, recent]) => ({
           kitchen,
-          skipped: profile?.skippedMoments?.map((one) => one as MealType) ?? [],
+          skipped: Arr.map(profile?.skippedMoments ?? [], (one) => one as MealType),
           timeZone: profile?.timeZone ?? 'Europe/Paris',
           summaries,
           recentTitles: recent,

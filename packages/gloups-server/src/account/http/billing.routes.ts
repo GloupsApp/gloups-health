@@ -18,13 +18,13 @@ function assertAuthentic(config: BillingConfig, authorization: string | undefine
       // An unsigned webhook that grants paid tiers is an open door, so it is
       // only tolerated outside production.
       if (config.environment === 'production') {
-        return yield* new Unauthorized({ message: 'webhook_secret_not_configured' });
+        return yield* Unauthorized.make({ message: 'webhook_secret_not_configured' });
       }
       return;
     }
 
     if (!Mac.timingSafeEqual(utf8.encode(authorization ?? ''), utf8.encode(expected))) {
-      return yield* new Unauthorized({ message: 'invalid_signature' });
+      return yield* Unauthorized.make({ message: 'invalid_signature' });
     }
   });
 }

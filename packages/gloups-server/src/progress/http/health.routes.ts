@@ -1,4 +1,4 @@
-import { DateTime, Effect } from 'effect';
+import { Array as Arr, DateTime, Effect, Number as Num } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { NotFound } from '../../http/errors';
@@ -9,7 +9,7 @@ import type { WeighIn } from '../domain/health';
 
 /** The one place a health failure takes on an HTTP shape. */
 function weightNotFound<A, R>(effect: Effect.Effect<A, WeightNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFound({ message: 'weight_not_found' }));
+  return Effect.mapError(effect, () => NotFound.make({ message: 'weight_not_found' }));
 }
 
 /** The app reads a reading's source in capitals, whatever the database calls it. */
@@ -35,8 +35,8 @@ export const healthRoutes = HttpApiBuilder.group(
       )
       .handle('weights', ({ query }) =>
         CurrentUser.use((userId) => {
-          const window = Math.min(365, Math.max(7, Number(query.days ?? '365') || 365));
-          return Effect.map(health.history(userId, window), (weights) => ({ weights: weights.map(wire) }));
+          const window = Num.clamp(Number(query.days ?? '365') || 365, { minimum: 7, maximum: 365 });
+          return Effect.map(health.history(userId, window), (weights) => ({ weights: Arr.map(weights, wire) }));
         }),
       )
       .handle('edit', ({ params, payload }) =>

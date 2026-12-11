@@ -5,7 +5,26 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "noEmit": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "effect",
+          "@effect/ai-anthropic",
+          "@effect/platform-bun",
+          "@effect/sql-pg",
+          "@effect/platform-node-shared"
+        ],
+        "allowedExperimentalApis": [
+          "effect",
+          "@effect/ai-anthropic",
+          "@effect/platform-bun",
+          "@effect/sql-pg",
+          "@effect/platform-node-shared"
+        ]
+      }
+    ]
   },
   "include": ["src/**/*.ts", "vite.config.ts"],
   "exclude": ["node_modules", "dist"]

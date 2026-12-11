@@ -1,5 +1,5 @@
 import { dayKey, type Meal, type MealTip, type TipAction } from '@gloups/contracts';
-import { Context, DateTime, Effect, Layer, Schema } from 'effect';
+import { Array as Arr, Context, DateTime, Effect, Layer, Schema } from 'effect';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import { InvalidTipAction, tipsWorthShowing } from '../domain/tips';
@@ -22,7 +22,7 @@ export class Tips extends Context.Service<
       action: TipAction,
     ): Effect.Effect<Meal, InvalidTipAction | TipUpstream>;
   }
->()('gloups/coaching/Tips') {
+>()('@gloups/server/coaching/application/tips') {
   static readonly layer = Layer.effect(
     Tips,
     Effect.gen(function* () {
@@ -32,11 +32,11 @@ export class Tips extends Context.Service<
       const suggest = Effect.fn('Tips.suggest')(function* (userId: UserId, mealId: string, language: Language) {
         const now = yield* DateTime.nowAsDate;
         const meal = yield* journal.meal(userId, mealId);
-        if (meal === undefined) return yield* new TipMealNotFound();
+        if (meal === undefined) return yield* TipMealNotFound.make({});
 
         // Fat the estimate only assumed is still being asked about: trimming it
         // before the answer proposes to cut what may not be on the plate.
-        const lines = meal.items.filter((item) => !item.hidden);
+        const lines = Arr.filter(meal.items, (item) => !item.hidden);
         if (meal.status !== 'analyzed' || lines.length === 0) return [];
 
         const day = yield* journal.day(userId, dayKey(meal.eatenAt, meal.timeZone ?? 'Europe/Paris'), now);
@@ -52,7 +52,7 @@ export class Tips extends Context.Service<
         if (action.kind === 'swap' && action.name !== undefined) {
           return yield* journal.swapItem(userId, mealId, action.itemId, action.name);
         }
-        return yield* new InvalidTipAction();
+        return yield* InvalidTipAction.make({});
       });
 
       return Tips.of({ suggest, apply });

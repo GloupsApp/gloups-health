@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { AiAnswerError } from '../../ai/errors';
 import { eventStream, typedEvent } from '../../ai/sse';
@@ -33,13 +33,13 @@ export const ideasRoutes = HttpApiBuilder.group(
                     Effect.catch((error) =>
                       error._tag === 'AccountGone' || error._tag === 'QuotaExhausted'
                         ? refuseUpstream(error)
-                        : Effect.die(new AiAnswerError({ workflow: 'ideas' })),
+                        : Effect.die(AiAnswerError.make({ workflow: 'ideas' })),
                     ),
                   ),
               {
                 heartbeat: 'still thinking',
                 onError(error) {
-                  return error instanceof Forbidden ? error.code : 'stream_failed';
+                  return Schema.is(Forbidden)(error) ? error.code : 'stream_failed';
                 },
               },
             ),

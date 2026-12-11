@@ -1,4 +1,9 @@
+import * as Arr from 'effect/Array';
+import * as Num from 'effect/Number';
+import * as Option from 'effect/Option';
+import * as Rec from 'effect/Record';
 import * as Schema from 'effect/Schema';
+import * as Str from 'effect/String';
 import { integerBetween } from './schema';
 
 /**
@@ -54,36 +59,38 @@ const PROCESSING_POINTS: Record<number, number> = { 1: 10, 2: 7, 3: 3, 4: 0 };
 
 export function scoreProduct(input: ScoreInput): ProductScore | null {
   // Without the official nutrition rating there is no honest figure to give.
-  const grade = input.nutriscoreGrade?.toLowerCase();
-  if (grade === undefined || !Object.hasOwn(NUTRITION_POINTS, grade)) return null;
+  if (input.nutriscoreGrade === null) return null;
+  const grade = Str.toLowerCase(input.nutriscoreGrade);
+  if (!Rec.has(NUTRITION_POINTS, grade)) return null;
   const nutrition = NUTRITION_POINTS[grade];
 
-  const high = input.additives.find((additive) => additive.risk === 'high') ?? null;
-  const moderates = input.additives.filter((additive) => additive.risk === 'moderate').length;
+  const high = Option.getOrNull(Arr.findFirst(input.additives, (additive) => additive.risk === 'high'));
+  const moderates = Arr.filter(input.additives, (additive) => additive.risk === 'moderate').length;
   // An unread verdict weighs as an unknown one: the figure does not move when a
   // fetch fails, and the fiche says the additive is unchecked.
-  const unknowns = input.additives.filter(
+  const unknowns = Arr.filter(
+    input.additives,
     (additive) => additive.risk === 'unknown' || additive.risk === 'unread',
   ).length;
 
-  const additives = high
-    ? 0
-    : Math.round(
-        clamp(
-          MAX_ADDITIVES -
-            moderates * MODERATE_PENALTY -
-            Math.min(UNKNOWN_PENALTY_FLOOR, unknowns * UNKNOWN_PENALTY),
-          0,
-          MAX_ADDITIVES,
-        ),
-      );
+  const additives =
+    high !== null
+      ? 0
+      : Math.round(
+          Num.clamp(
+            MAX_ADDITIVES -
+              moderates * MODERATE_PENALTY -
+              Math.min(UNKNOWN_PENALTY_FLOOR, unknowns * UNKNOWN_PENALTY),
+            { minimum: 0, maximum: MAX_ADDITIVES },
+          ),
+        );
 
   const processing =
     input.novaGroup === null ? MAX_PROCESSING : (PROCESSING_POINTS[input.novaGroup] ?? 0);
   const organic = input.organic ? MAX_ORGANIC : 0;
 
   const raw = nutrition + additives + processing + organic;
-  const value = high ? Math.min(raw, HIGH_RISK_CEILING) : raw;
+  const value = high !== null ? Math.min(raw, HIGH_RISK_CEILING) : raw;
 
   return {
     value,
@@ -92,7 +99,7 @@ export function scoreProduct(input: ScoreInput): ProductScore | null {
     additives,
     processing,
     organic,
-    cappedBy: high && raw > HIGH_RISK_CEILING ? high.code : null,
+    cappedBy: high !== null && raw > HIGH_RISK_CEILING ? high.code : null,
   };
 }
 
@@ -101,8 +108,4 @@ function bandFor(value: number): ProductScore['band'] {
   if (value >= 50) return 'good';
   if (value >= 25) return 'poor';
   return 'bad';
-}
-
-function clamp(value: number, low: number, high: number): number {
-  return Math.min(high, Math.max(low, value));
 }

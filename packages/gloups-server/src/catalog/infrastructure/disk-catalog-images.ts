@@ -69,7 +69,7 @@ function diskCatalogImages(
 
   const open = Effect.fn('CatalogImages.open')(function* (barcode: string, full: boolean = false) {
     const stored = yield* fetchOnce(barcode, full).pipe(Effect.orDie);
-    if (stored === null) return yield* new ImageNotFound();
+    if (stored === null) return yield* ImageNotFound.make();
     return { _tag: 'File' as const, path: stored };
   });
 
@@ -102,7 +102,8 @@ export function catalogImagesLayer(config: CatalogConfig) {
       const scope = yield* Scope.Scope;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const client = catalogImageClient(yield* HttpClient.HttpClient, config);
+      const http = yield* HttpClient.HttpClient;
+      const client = catalogImageClient(http, config);
       return CatalogImages.of(diskCatalogImages(db, config, scope, fs, path, client));
     }),
   );

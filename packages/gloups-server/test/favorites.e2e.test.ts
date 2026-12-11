@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { startTestApi, type TestApi } from './test-api';
+import { makeTestApi, testEffect, type TestApi } from './test-api';
 import { Effect } from 'effect';
 import { like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
@@ -7,7 +7,7 @@ import { request } from './http';
 import type { Estimation } from '@gloups/contracts';
 import type { Database } from '../src/db/database';
 import { AgentStub } from './agent-stub';
-import { signInAs } from './sign-in';
+import { signIn } from './sign-in';
 
 const salad: Estimation = {
   title: 'Salade grecque',
@@ -56,143 +56,173 @@ describe('favorites', () => {
   let db: Database['Service'];
   let claude: AgentStub;
 
-  beforeAll(async () => {
-    claude = new AgentStub();
-    claude.next = salad;
-    app = await startTestApi(claude);
-    db = app.db;
-  });
+  beforeAll(
+    testEffect(function* () {
+      claude = new AgentStub();
+      claude.next = salad;
+      app = yield* makeTestApi({ agent: claude });
+      db = app.db;
+    }),
+  );
 
-  afterAll(async () => {
-    await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-favorites-%')));
-      await Effect.runPromise(db.delete(tables.analysisCache));
-    });
-  });
+  afterAll(
+    testEffect(function* () {
+      yield* app?.closeEffect(
+        Effect.gen(function* () {
+          yield* db.delete(tables.user).where(like(tables.user.email, 'test-favorites-%'));
+          yield* db.delete(tables.analysisCache);
+        }),
+      ) ?? Effect.void;
+    }),
+  );
 
   /** A synthetic person of its own who ate the Greek salad, so no favourite of another scenario shows. */
-  async function withSalad(label: string) {
-    const { accessToken } = (await signInAs(app.url, `test-favorites-${label}`)).body;
+  const withSalad = Effect.fnUntraced(function* (label: string) {
+    const { accessToken } = (yield* signIn(app.url, `test-favorites-${label}`)).body;
     const auth = () => ({ Authorization: `Bearer ${accessToken}` });
-    const created = await request(app.url)
+    const created = yield* request(app.url)
       .post('/analysis/text')
       .set(auth())
       .send({ text: 'une salade grecque', eatenAt: '2026-09-10T12:30:00.000Z' });
     return { auth, mealId: created.body.meal.id as string, itemId: created.body.meal.items[0].id as string };
-  }
+  });
 
   /** The same, with the whole salad pinned. */
-  async function withPinnedSalad(label: string) {
-    const person = await withSalad(label);
-    await request(app.url).post('/favorites').set(person.auth()).send({ mealId: person.mealId }).expect(201);
+  const withPinnedSalad = Effect.fnUntraced(function* (label: string) {
+    const person = yield* withSalad(label);
+    yield* request(app.url).post('/favorites').set(person.auth()).send({ mealId: person.mealId }).expect(201);
     return person;
-  }
-
-  it('pins a whole meal, lines and all', async () => {
-    const { auth, mealId } = await withSalad('whole');
-    const pinned = await request(app.url).post('/favorites').set(auth()).send({ mealId }).expect(201);
-
-    expect(pinned.body).toMatchObject({ kind: 'meal', title: 'Salade grecque', totalKcal: 123 });
-    expect(pinned.body.items).toHaveLength(2);
-    expect(pinned.body.sourceMealId).toBe(mealId);
   });
 
-  it('pins one food of a meal on its own', async () => {
-    const { auth, mealId, itemId } = await withSalad('one-food');
-    const pinned = await request(app.url).post('/favorites').set(auth()).send({ mealId, itemId }).expect(201);
+  it(
+    'pins a whole meal, lines and all',
+    testEffect(function* () {
+      const { auth, mealId } = yield* withSalad('whole');
+      const pinned = yield* request(app.url).post('/favorites').set(auth()).send({ mealId }).expect(201);
 
-    expect(pinned.body).toMatchObject({ kind: 'food', title: 'Feta', totalKcal: 105 });
-    expect(pinned.body.items).toHaveLength(1);
-    expect(pinned.body.sourceItemId).toBe(itemId);
-  });
+      expect(pinned.body).toMatchObject({ kind: 'meal', title: 'Salade grecque', totalKcal: 123 });
+      expect(pinned.body.items).toHaveLength(2);
+      expect(pinned.body.sourceMealId).toBe(mealId);
+    }),
+  );
 
-  it('keeps a favourite when the meal it came from is deleted', async () => {
-    const other = await signInAs(app.url, 'test-favorites-2');
-    const theirAuth = { Authorization: `Bearer ${other.body.accessToken}` };
+  it(
+    'pins one food of a meal on its own',
+    testEffect(function* () {
+      const { auth, mealId, itemId } = yield* withSalad('one-food');
+      const pinned = yield* request(app.url).post('/favorites').set(auth()).send({ mealId, itemId }).expect(201);
 
-    const meal = await request(app.url)
-      .post('/analysis/text')
-      .set(theirAuth)
-      .send({ text: 'une salade grecque du midi' });
+      expect(pinned.body).toMatchObject({ kind: 'food', title: 'Feta', totalKcal: 105 });
+      expect(pinned.body.items).toHaveLength(1);
+      expect(pinned.body.sourceItemId).toBe(itemId);
+    }),
+  );
 
-    await request(app.url).post('/favorites').set(theirAuth).send({ mealId: meal.body.meal.id }).expect(201);
+  it(
+    'keeps a favourite when the meal it came from is deleted',
+    testEffect(function* () {
+      const other = yield* signIn(app.url, 'test-favorites-2');
+      const theirAuth = { Authorization: `Bearer ${other.body.accessToken}` };
 
-    await request(app.url).delete(`/meals/${meal.body.meal.id}`).set(theirAuth).expect(204);
+      const meal = yield* request(app.url)
+        .post('/analysis/text')
+        .set(theirAuth)
+        .send({ text: 'une salade grecque du midi' });
 
-    const left = await request(app.url).get('/favorites').set(theirAuth).expect(200);
-    expect(left.body).toHaveLength(1);
-    expect(left.body[0].items).toHaveLength(2);
-  });
+      yield* request(app.url).post('/favorites').set(theirAuth).send({ mealId: meal.body.meal.id }).expect(201);
 
-  it('logs a favourite meal with no model and no quota', async () => {
-    const { auth } = await withPinnedSalad('log');
-    const favorites = await request(app.url).get('/favorites').set(auth());
-    const favorite = favorites.body.find((one: { kind: string }) => one.kind === 'meal');
-    const before = claude.calls;
+      yield* request(app.url).delete(`/meals/${meal.body.meal.id}`).set(theirAuth).expect(204);
 
-    const logged = await request(app.url)
-      .post('/meals')
-      .set(auth())
-      .send({ title: favorite.title, items: favorite.items })
-      .expect(201);
+      const left = yield* request(app.url).get('/favorites').set(theirAuth).expect(200);
+      expect(left.body).toHaveLength(1);
+      expect(left.body[0].items).toHaveLength(2);
+    }),
+  );
 
-    expect(claude.calls).toBe(before);
-    expect(logged.body.meal.title).toBe('Salade grecque');
-    expect(logged.body.meal.totalKcal).toBe(123);
-  });
+  it(
+    'logs a favourite meal with no model and no quota',
+    testEffect(function* () {
+      const { auth } = yield* withPinnedSalad('log');
+      const favorites = yield* request(app.url).get('/favorites').set(auth());
+      const favorite = favorites.body.find((one: { kind: string }) => one.kind === 'meal');
+      const before = claude.calls;
 
-  it('offers the pinned foods first, then what was eaten lately', async () => {
-    const { auth, mealId, itemId } = await withSalad('foods');
-    await request(app.url).post('/favorites').set(auth()).send({ mealId, itemId }).expect(201);
-    const foods = await request(app.url).get('/foods').set(auth()).expect(200);
+      const logged = yield* request(app.url)
+        .post('/meals')
+        .set(auth())
+        .send({ title: favorite.title, items: favorite.items })
+        .expect(201);
 
-    expect(foods.body[0]).toMatchObject({ name: 'Feta', favoriteId: expect.any(String) });
-    expect(foods.body.map((food: { name: string }) => food.name)).toContain('Concombre');
-    // One line per food, however often it was eaten.
-    const names = foods.body.map((food: { name: string }) => food.name);
-    expect(new Set(names).size).toBe(names.length);
-  });
+      expect(claude.calls).toBe(before);
+      expect(logged.body.meal.title).toBe('Salade grecque');
+      expect(logged.body.meal.totalKcal).toBe(123);
+    }),
+  );
 
-  it('narrows the foods to what is being typed', async () => {
-    const { auth } = await withSalad('narrow');
-    const foods = await request(app.url).get('/foods?q=con').set(auth()).expect(200);
+  it(
+    'offers the pinned foods first, then what was eaten lately',
+    testEffect(function* () {
+      const { auth, mealId, itemId } = yield* withSalad('foods');
+      yield* request(app.url).post('/favorites').set(auth()).send({ mealId, itemId }).expect(201);
+      const foods = yield* request(app.url).get('/foods').set(auth()).expect(200);
 
-    expect(foods.body.map((food: { name: string }) => food.name)).toEqual(['Concombre']);
-  });
+      expect(foods.body[0]).toMatchObject({ name: 'Feta', favoriteId: expect.any(String) });
+      expect(foods.body.map((food: { name: string }) => food.name)).toContain('Concombre');
+      // One line per food, however often it was eaten.
+      const names = foods.body.map((food: { name: string }) => food.name);
+      expect(new Set(names).size).toBe(names.length);
+    }),
+  );
 
-  it('retouches a favourite: a new name, fewer lines, the total follows', async () => {
-    const { auth } = await withPinnedSalad('retouch');
-    const favorites = await request(app.url).get('/favorites').set(auth());
-    const pinned = favorites.body.find((one: { kind: string }) => one.kind === 'meal');
+  it(
+    'narrows the foods to what is being typed',
+    testEffect(function* () {
+      const { auth } = yield* withSalad('narrow');
+      const foods = yield* request(app.url).get('/foods?q=con').set(auth()).expect(200);
 
-    const retouched = await request(app.url)
-      .patch(`/favorites/${pinned.id}`)
-      .set(auth())
-      .send({ title: 'Ma salade', items: [pinned.items[0]] })
-      .expect(200);
+      expect(foods.body.map((food: { name: string }) => food.name)).toEqual(['Concombre']);
+    }),
+  );
 
-    expect(retouched.body.title).toBe('Ma salade');
-    expect(retouched.body.items).toHaveLength(1);
-    expect(retouched.body.totalKcal).toBe(105);
+  it(
+    'retouches a favourite: a new name, fewer lines, the total follows',
+    testEffect(function* () {
+      const { auth } = yield* withPinnedSalad('retouch');
+      const favorites = yield* request(app.url).get('/favorites').set(auth());
+      const pinned = favorites.body.find((one: { kind: string }) => one.kind === 'meal');
 
-    await request(app.url).patch(`/favorites/${pinned.id}`).set(auth()).send({}).expect(400);
-  });
+      const retouched = yield* request(app.url)
+        .patch(`/favorites/${pinned.id}`)
+        .set(auth())
+        .send({ title: 'Ma salade', items: [pinned.items[0]] })
+        .expect(200);
 
-  it('unpins, and refuses to unpin what belongs to someone else', async () => {
-    const { auth } = await withPinnedSalad('unpin');
-    const other = await signInAs(app.url, 'test-favorites-3');
+      expect(retouched.body.title).toBe('Ma salade');
+      expect(retouched.body.items).toHaveLength(1);
+      expect(retouched.body.totalKcal).toBe(105);
 
-    const favorites = await request(app.url).get('/favorites').set(auth());
-    const target = favorites.body[0].id;
+      yield* request(app.url).patch(`/favorites/${pinned.id}`).set(auth()).send({}).expect(400);
+    }),
+  );
 
-    await request(app.url)
-      .delete(`/favorites/${target}`)
-      .set({ Authorization: `Bearer ${other.body.accessToken}` })
-      .expect(404);
+  it(
+    'unpins, and refuses to unpin what belongs to someone else',
+    testEffect(function* () {
+      const { auth } = yield* withPinnedSalad('unpin');
+      const other = yield* signIn(app.url, 'test-favorites-3');
 
-    await request(app.url).delete(`/favorites/${target}`).set(auth()).expect(204);
+      const favorites = yield* request(app.url).get('/favorites').set(auth());
+      const target = favorites.body[0].id;
 
-    const left = await request(app.url).get('/favorites').set(auth());
-    expect(left.body.map((one: { id: string }) => one.id)).not.toContain(target);
-  });
+      yield* request(app.url)
+        .delete(`/favorites/${target}`)
+        .set({ Authorization: `Bearer ${other.body.accessToken}` })
+        .expect(404);
+
+      yield* request(app.url).delete(`/favorites/${target}`).set(auth()).expect(204);
+
+      const left = yield* request(app.url).get('/favorites').set(auth());
+      expect(left.body.map((one: { id: string }) => one.id)).not.toContain(target);
+    }),
+  );
 });

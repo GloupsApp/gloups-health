@@ -23,7 +23,7 @@ export class Shopping extends Context.Service<
     /** Emptying the list is the person's gesture, never a timer's. */
     clear(userId: UserId, onlyChecked: boolean): Effect.Effect<void>;
   }
->()('gloups/planning/Shopping') {
+>()('@gloups/server/planning/application/shopping') {
   static readonly layer = Layer.effect(
     Shopping,
     Effect.gen(function* () {
@@ -47,10 +47,11 @@ export class Shopping extends Context.Service<
           userId,
           Effect.gen(function* () {
             const lines = yield* items.plannedLines(userId, id);
-            if (lines === undefined) return yield* new PlannedMealNotFound();
+            if (lines === undefined) return yield* PlannedMealNotFound.make({});
 
             const waiting = yield* items.waiting(userId);
-            const fresh = linesToBuy(lines, waiting, yield* pantry.read(userId));
+            const stocked = yield* pantry.read(userId);
+            const fresh = linesToBuy(lines, waiting, stocked);
             if (fresh.length > 0) yield* items.addPlannedLines(userId, id, fresh);
             return yield* items.list(userId);
           }),
@@ -63,13 +64,13 @@ export class Shopping extends Context.Service<
         checked: boolean,
       ) {
         const item = yield* items.check(userId, id, checked);
-        if (item === undefined) return yield* new ShoppingItemNotFound();
+        if (item === undefined) return yield* ShoppingItemNotFound.make({});
         return item;
       });
 
       const remove = Effect.fn('Shopping.remove')(function* (userId: UserId, id: ShoppingItemId) {
         const removed = yield* items.remove(userId, id);
-        if (!removed) return yield* new ShoppingItemNotFound();
+        if (!removed) return yield* ShoppingItemNotFound.make({});
       });
 
       const clear = Effect.fn('Shopping.clear')(function* (userId: UserId, onlyChecked: boolean) {

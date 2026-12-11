@@ -1,4 +1,4 @@
-import { Clock, Effect, Redacted } from 'effect';
+import { Clock, Effect, pipe, Redacted, String as Str } from 'effect';
 import { toJson } from '../../shared/domain/json';
 
 /** Apple refuses a client secret meant to last longer than six months. */
@@ -15,10 +15,12 @@ const base64url = (bytes: ArrayBuffer | Uint8Array) => Buffer.from(bytes as Arra
 
 /** The PKCS #8 key Apple hands out, as a PEM file or with its newlines escaped, as bytes. */
 export function pemBody(pem: string) {
-  const body = pem
-    .replaceAll(String.raw`\n`, '\n')
-    .replace(/-----(BEGIN|END) PRIVATE KEY-----/gu, '')
-    .replaceAll(/\s/gu, '');
+  const body = pipe(
+    pem,
+    Str.replaceAll(String.raw`\n`, '\n'),
+    Str.replace(/-----(BEGIN|END) PRIVATE KEY-----/gu, ''),
+    Str.replaceAll(/\s/gu, ''),
+  );
   return Buffer.from(body, 'base64');
 }
 
@@ -37,16 +39,20 @@ export const appleClientSecret = Effect.fn('AppleClientSecret.sign')(function* (
     aud: 'https://appleid.apple.com',
     sub: key.serviceId,
   };
-  const signingInput = `${base64url(Buffer.from(yield* toJson(header)))}.${base64url(Buffer.from(yield* toJson(claims)))}`;
-  const signature = yield* Effect.promise(async () => {
-    const cryptoKey = await crypto.subtle.importKey(
+  const headerJson = yield* toJson(header);
+  const claimsJson = yield* toJson(claims);
+  const signingInput = `${base64url(Buffer.from(headerJson))}.${base64url(Buffer.from(claimsJson))}`;
+  const cryptoKey = yield* Effect.promise(() =>
+    crypto.subtle.importKey(
       'pkcs8',
-      pemBody(Redacted.value(key.privateKey)),
+      key.privateKey.pipe(Redacted.value, pemBody),
       { name: 'ECDSA', namedCurve: 'P-256' },
       false,
       ['sign'],
-    );
-    return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, cryptoKey, new TextEncoder().encode(signingInput));
-  });
+    ),
+  );
+  const signature = yield* Effect.promise(() =>
+    crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, cryptoKey, new TextEncoder().encode(signingInput)),
+  );
   return `${signingInput}.${base64url(signature)}`;
 });

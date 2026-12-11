@@ -1,5 +1,5 @@
 import { safeParse, nonNegative, modelSchema } from '@gloups/contracts';
-import { Effect, Layer, Schema } from 'effect';
+import { Array as Arr, Effect, Layer, Schema, String as Str } from 'effect';
 import { Agent } from '../../ai/agent';
 import { MacroWriter } from '../application/macro-writer';
 import { knownMacros } from '../domain/macros';
@@ -47,15 +47,17 @@ export const macroWriterLayer = Layer.unwrap(
       Effect.gen(function* () {
         if (!agent.available()) return null;
 
-        const known = [
+        const lines = [
           `Produit: ${product.name}${product.brand === null ? '' : ` (${product.brand})`}.`,
           `Calories pour 100 g: ${Math.round(product.kcalPer100)}.`,
           `Connu pour 100 g: ${knownMacros(product)}.`,
-          `Manque: ${missing.join(', ')}.`,
-          product.ingredients === null ? '' : `Ingrédients: ${product.ingredients.slice(0, 400)}.`,
-        ]
-          .filter((line) => line.length > 0)
-          .join('\n');
+          `Manque: ${Arr.join(missing, ', ')}.`,
+          product.ingredients === null ? '' : `Ingrédients: ${Str.slice(product.ingredients, 0, 400)}.`,
+        ];
+        const known = Arr.join(
+          Arr.filter(lines, (line) => line.length > 0),
+          '\n',
+        );
 
         const answer = yield* agent.run<unknown>({
           system: SYSTEM_PROMPT,

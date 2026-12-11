@@ -1,3 +1,5 @@
+import * as Arr from 'effect/Array';
+import * as Option from 'effect/Option';
 import { assessNutrients, type NutrientInput } from './nutrient-levels';
 
 const nutella: NutrientInput = {
@@ -12,7 +14,7 @@ const nutella: NutrientInput = {
 };
 
 const find = (input: NutrientInput, key: string) =>
-  assessNutrients(input).find((finding) => finding.key === key);
+  Option.getOrUndefined(Arr.findFirst(assessNutrients(input), (finding) => finding.key === key));
 
 describe('assessNutrients', () => {
   it('calls out what is too high and credits what is low', () => {
@@ -23,7 +25,7 @@ describe('assessNutrients', () => {
 
   it('puts the faults before the merits', () => {
     // Calories, sugars, saturated fat and fat all over the line; only salt for it.
-    expect(assessNutrients(nutella).map((finding) => finding.key)).toEqual([
+    expect(Arr.map(assessNutrients(nutella), (finding) => finding.key)).toEqual([
       'energy',
       'sugars',
       'saturatedFat',
@@ -45,8 +47,8 @@ describe('assessNutrients', () => {
       beverage: false,
     };
 
-    expect(assessNutrients(oil).some((finding) => finding.key === 'fiber')).toBe(false);
-    expect(assessNutrients(oil).some((finding) => finding.key === 'protein')).toBe(false);
+    expect(Arr.some(assessNutrients(oil), (finding) => finding.key === 'fiber')).toBe(false);
+    expect(Arr.some(assessNutrients(oil), (finding) => finding.key === 'protein')).toBe(false);
   });
 
   it('judges a drink on half the thresholds', () => {
@@ -98,6 +100,6 @@ describe('assessNutrients', () => {
       beverage: false,
     };
 
-    expect(assessNutrients(sparse).map((finding) => finding.key)).toEqual(['energy']);
+    expect(Arr.map(assessNutrients(sparse), (finding) => finding.key)).toEqual(['energy']);
   });
 });

@@ -1,4 +1,5 @@
-import { Effect, Result } from 'effect';
+import { Array as Arr, Effect, Result, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import { IpNetwork, NetAddress } from 'effect/net';
 
 /** Shared edge rate-limit check (e.g. Cloudflare Workers Rate Limit bindings). */
@@ -28,18 +29,21 @@ function parseIp(value: string): NetAddress.IpAddress | undefined {
  * proxy, read from the nearest one back, and an IPv6 client is its whole /64:
  * one host holds enough of those addresses to walk around any limit.
  */
-export function clientIp(peer: string, forwarded: string | undefined): string {
-  let address = parseIp(peer.split('%')[0]);
+export const clientIp: {
+  (forwarded: string | undefined): (peer: string) => string;
+  (peer: string, forwarded: string | undefined): string;
+} = dual(2, (peer: string, forwarded: string | undefined): string => {
+  let address = parseIp(Arr.headNonEmpty(Str.split(peer, '%')));
   if (address === undefined) return peer;
-  for (const hop of (forwarded ?? '').split(',').reverse()) {
-    const next = parseIp(hop.trim());
+  for (const hop of Arr.reverse(Str.split(forwarded ?? '', ','))) {
+    const next = parseIp(Str.trim(hop));
     if (!NetAddress.isLoopback(address) || next === undefined) break;
     address = next;
   }
   return NetAddress.isIpv6Address(address) && !NetAddress.isLoopback(address)
     ? IpNetwork.format(IpNetwork.fromAddressUnsafe(address, 64))
     : NetAddress.formatIp(address);
-}
+});
 
 /** Keys kept per isolate: a few megabytes at most. */
 export const MAX_BUCKETS = 10_000;
@@ -96,7 +100,7 @@ export class RateLimiter {
         if (
           bucket.expiresAt <= now &&
           bucket.blockedUntil <= now &&
-          !bucket.hits.some((hit) => hit > now)
+          !Arr.some(bucket.hits, (hit) => hit > now)
         ) {
           this.buckets.delete(key);
         }
@@ -106,7 +110,7 @@ export class RateLimiter {
 
     for (const name of ['short', 'long'] as const) {
       const limit: Limit = throttle?.[name] ?? defaults[name];
-      const tracker = limit.byUser ? (userId ?? ip) : ip;
+      const tracker = limit.byUser === true ? (userId ?? ip) : ip;
       const key = `${route} ${name} ${tracker}`;
       let bucket = this.buckets.get(key);
       if (bucket === undefined) {
@@ -114,7 +118,7 @@ export class RateLimiter {
         this.buckets.set(key, bucket);
         // A flood of new addresses cannot grow memory without end: the least recently seen key goes.
         const oldest = this.buckets.keys().next();
-        if (this.buckets.size > MAX_BUCKETS && !oldest.done) this.buckets.delete(oldest.value);
+        if (this.buckets.size > MAX_BUCKETS && oldest.done !== true) this.buckets.delete(oldest.value);
       } else {
         this.buckets.delete(key);
         this.buckets.set(key, bucket);
@@ -125,7 +129,7 @@ export class RateLimiter {
         bucket.blockedUntil = 0;
       }
       if (bucket.blockedUntil === 0) {
-        bucket.hits = bucket.hits.filter((hit) => hit > now);
+        bucket.hits = Arr.filter(bucket.hits, (hit) => hit > now);
         bucket.hits.push(now + limit.ttl);
         if (bucket.hits.length > limit.limit) bucket.blockedUntil = now + limit.ttl;
       }

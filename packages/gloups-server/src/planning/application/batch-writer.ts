@@ -28,4 +28,4 @@ export class BatchWriter extends Context.Service<
       onRecipe: (recipe: BatchRecipe) => Effect.Effect<void>,
     ): Effect.Effect<BatchAnswer | null>;
   }
->()('gloups/planning/BatchWriter') {}
+>()('@gloups/server/planning/application/batch-writer/BatchWriter') {}

@@ -16,6 +16,8 @@ import {
   type PlannedMeal,
   type Sex,
 } from '@gloups/contracts';
+import { Array as Arr, Option, Record as Rec, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import { adjustAt, weightAt } from '../../shared/domain/body-history';
 import { localHour } from '../../shared/domain/local-hour';
 
@@ -89,12 +91,14 @@ export function daySummary(input: DayInput): DaySummary {
   const { readings, meals, planned, fasted } = input.record;
   const hungerRow = input.record.hunger === undefined ? undefined : { level: input.record.hunger };
   const goneWithout = [...(profile?.skippedMoments ?? []), ...fasted];
-  const lastMoment = LAST_FIRST.find((moment) => !goneWithout.includes(moment));
+  const lastMoment = Option.getOrUndefined(Arr.findFirst(LAST_FIRST, (moment) => !goneWithout.includes(moment)));
 
-  const activity = readings.find((reading) => reading.date.toISOString().slice(0, 10) === date) ?? null;
+  const activity = Option.getOrNull(
+    Arr.findFirst(readings, (reading) => Str.slice(reading.date.toISOString(), 0, 10) === date),
+  );
   const usual = usualActivity(
-    readings.map((reading) => ({
-      date: reading.date.toISOString().slice(0, 10),
+    Arr.map(readings, (reading) => ({
+      date: Str.slice(reading.date.toISOString(), 0, 10),
       activeKcal: reading.activeKcal,
     })),
     date,
@@ -144,14 +148,14 @@ export function daySummary(input: DayInput): DaySummary {
     adjustKcal: objective.adjustKcal,
     adjustment: input.adjustment,
     hunger: hungerRow === undefined ? null : LEVELS[hungerRow.level],
-    fasted: fasted.map((one) => one as MealType),
+    fasted: Arr.map(fasted, (one) => one as MealType),
     // Asked once the day's last meal is in, when the day can be judged and
     // the phone is in hand anyway, or late in the evening whatever was noted.
     // Never twice, never on a day already answered for.
     asksHunger:
       today &&
       hungerRow === undefined &&
-      (meals.some((meal) => meal.status !== 'failed' && meal.mealType === lastMoment) ||
+      (Arr.some(meals, (meal) => meal.status !== 'failed' && meal.mealType === lastMoment) ||
         localHour(now, timeZone) >= LATE_HOUR),
     steps: activity?.steps ?? 0,
     objectiveSource: objective.source,
@@ -179,27 +183,28 @@ export interface HistoryRecord {
 }
 
 /** The dates these meals fall on, for the person's clock. */
-export function mealDates(meals: readonly Meal[], timeZone: string): string[] {
-  return [...new Set(meals.map((meal) => dayKey(meal.eatenAt, timeZone)))];
-}
+export const mealDates: {
+  (timeZone: string): (meals: readonly Meal[]) => string[];
+  (meals: readonly Meal[], timeZone: string): string[];
+} = dual(2, (meals: readonly Meal[], timeZone: string): string[] => [
+  ...new Set(Arr.map(meals, (meal) => dayKey(meal.eatenAt, timeZone))),
+]);
 
 /** What each of these days asked of the person, so a day's total has its objective beside it. */
-export function dayObjectives(
-  profile: HistoryProfile,
-  record: HistoryRecord,
-  dates: readonly string[],
-  now: Date,
-): Record<string, number> {
+export const dayObjectives: {
+  (record: HistoryRecord, dates: readonly string[], now: Date): (profile: HistoryProfile) => Record<string, number>;
+  (profile: HistoryProfile, record: HistoryRecord, dates: readonly string[], now: Date): Record<string, number>;
+} = dual(4, (profile: HistoryProfile, record: HistoryRecord, dates: readonly string[], now: Date) => {
   const { weights, adjustments } = record;
   const timeZone = profile.timeZone;
-  const readings = record.activity.map((day) => ({
-    date: day.date.toISOString().slice(0, 10),
+  const readings = Arr.map(record.activity, (day) => ({
+    date: Str.slice(day.date.toISOString(), 0, 10),
     activeKcal: day.activeKcal,
   }));
-  const byDate = new Map(readings.map((reading) => [reading.date, reading.activeKcal]));
+  const byDate = new Map(Arr.map(readings, (reading) => [reading.date, reading.activeKcal] as const));
 
-  return Object.fromEntries(
-    dates.map((date) => {
+  return Rec.fromEntries(
+    Arr.map(dates, (date) => {
       const end = dayWindow(date, timeZone).end;
       // A day still running reads the profile, as the day screen does.
       const weightKg =
@@ -214,7 +219,7 @@ export function dayObjectives(
         measuredKcal: byDate.get(date) ?? null,
         usualMovingKcal: usualActivity(readings, date).usualKcal,
       });
-      return [date, objective.baseKcal + objective.activeKcal];
+      return [date, objective.baseKcal + objective.activeKcal] as const;
     }),
   );
-}
+});

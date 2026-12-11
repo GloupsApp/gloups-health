@@ -1,5 +1,6 @@
 import { modelSchema } from '@gloups/contracts';
-import { Context, Effect, Schema } from 'effect';
+import { Array as Arr, Context, Effect, Option, Record as Rec, Schema, String as Str } from 'effect';
+import { pipe } from 'effect/Function';
 import type { Language } from '../shared/domain/language';
 import type { AgentError } from './errors';
 
@@ -69,10 +70,13 @@ export function defineAgentTool<Fields extends Schema.Struct.Fields>(spec: {
 
 /** Tools are told, unlike answers, that nothing beyond the fields listed is expected. */
 function closed(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(closed);
+  if (Arr.isArray(node)) return Arr.map(node, closed);
   if (typeof node !== 'object' || node === null) return node;
-  const entries = Object.entries(node).map(([key, value]) => [key, closed(value)]);
-  return Object.fromEntries('properties' in node ? [...entries, ['additionalProperties', false]] : entries);
+  const entries = Arr.map(Rec.toEntries(node as Record<string, unknown>), ([key, value]): [string, unknown] => [
+    key,
+    closed(value),
+  ]);
+  return Rec.fromEntries('properties' in node ? [...entries, ['additionalProperties', false] as const] : entries);
 }
 
 /** A tool's input as the model is told about it. */
@@ -103,17 +107,12 @@ export class Agent extends Context.Service<
       emit: (event: AgentConversationEvent) => Effect.Effect<void, E, R>,
     ): Effect.Effect<{ text: string; model: string }, AgentError | E, R>;
   }
->()('gloups/ai/Agent') {}
+>()('@gloups/server/ai/agent') {}
+
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /** The model answers with the schema, but sometimes wrapped in a fenced block. */
 export function parseAnswer<T>(text: string): T | null {
-  const body = text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '');
-  try {
-    return JSON.parse(body) as T;
-  } catch {
-    return null;
-  }
+  const body = pipe(text, Str.trim, Str.replace(/^```(?:json)?\s*/i, ''), Str.replace(/\s*```$/, ''));
+  return decodeJson(body).pipe(Option.getOrNull) as T | null;
 }

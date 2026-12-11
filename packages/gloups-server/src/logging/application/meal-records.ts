@@ -81,4 +81,4 @@ export class MealRecords extends Context.Service<
       realKcal: number,
     ): Effect.Effect<void>;
   }
->()('gloups/logging/MealRecords') {}
+>()('@gloups/server/logging/application/meal-records/MealRecords') {}

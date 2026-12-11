@@ -1,9 +1,11 @@
+import * as Arr from 'effect/Array';
+import * as DateTime from 'effect/DateTime';
 import { groupByMoment } from './moment';
 import type { Meal, MealType } from './meal';
 
 const meal = (mealType: MealType, hour: number, totalKcal: number, title: string = mealType): Meal => ({
   id: `${mealType}-${hour}`,
-  eatenAt: new Date(2026, 8, 13, hour, 0),
+  eatenAt: DateTime.toDateUtc(DateTime.makeUnsafe({ year: 2026, month: 9, day: 13, hour, minute: 0 })),
   mealType,
   source: 'photo',
   status: 'analyzed',
@@ -35,7 +37,7 @@ describe('groupByMoment', () => {
     ]);
 
     // Latest first: the dinner just eaten is the first thing read.
-    expect(groups.map((group) => group.mealType)).toEqual(['dinner', 'lunch', 'breakfast']);
+    expect(Arr.map(groups, (group) => group.mealType)).toEqual(['dinner', 'lunch', 'breakfast']);
   });
 
   it('leaves a snack where its clock puts it', () => {
@@ -47,7 +49,7 @@ describe('groupByMoment', () => {
       meal('dinner', 19, 512),
     ]);
 
-    expect(groups.map((group) => group.mealType)).toEqual([
+    expect(Arr.map(groups, (group) => group.mealType)).toEqual([
       'dinner',
       'snack',
       'lunch',
@@ -74,7 +76,7 @@ describe('groupByMoment', () => {
 
   it('keeps a late snack after the dinner it followed', () => {
     const groups = groupByMoment([meal('dinner', 19, 512), meal('snack', 22, 120)]);
-    expect(groups.map((group) => group.mealType)).toEqual(['snack', 'dinner']);
+    expect(Arr.map(groups, (group) => group.mealType)).toEqual(['snack', 'dinner']);
   });
 
   it('leaves out what never came back from the model', () => {
@@ -84,7 +86,7 @@ describe('groupByMoment', () => {
 
   it('keeps the snacks after a lunch above a breakfast noted later still', () => {
     const groups = groupByMoment([meal('lunch', 12, 532), meal('snack', 14, 72), meal('breakfast', 15, 412)]);
-    expect(groups.map((group) => group.mealType)).toEqual(['snack', 'lunch', 'breakfast']);
+    expect(Arr.map(groups, (group) => group.mealType)).toEqual(['snack', 'lunch', 'breakfast']);
   });
 
   it('reads the same day whatever order the meals come in', () => {
@@ -97,22 +99,22 @@ describe('groupByMoment', () => {
     ];
     const expected = ['dinner', 'snack', 'lunch', 'snack', 'breakfast'];
 
-    expect(groupByMoment(day).map((group) => group.mealType)).toEqual(expected);
-    expect(groupByMoment([...day].reverse()).map((group) => group.mealType)).toEqual(expected);
+    expect(Arr.map(groupByMoment(day), (group) => group.mealType)).toEqual(expected);
+    expect(Arr.map(groupByMoment([...day].reverse()), (group) => group.mealType)).toEqual(expected);
   });
 
   it('gives a moment one section, its meals still apart, and the snack between them after it', () => {
     const groups = groupByMoment([meal('breakfast', 7, 300), meal('snack', 9, 80), meal('breakfast', 11, 200)]);
 
-    expect(groups.map((group) => group.mealType)).toEqual(['snack', 'breakfast']);
-    expect(groups[1].meals.map((each) => each.totalKcal)).toEqual([200, 300]);
+    expect(Arr.map(groups, (group) => group.mealType)).toEqual(['snack', 'breakfast']);
+    expect(Arr.map(groups[1].meals, (each) => each.totalKcal)).toEqual([200, 300]);
     expect(groups[1].totalKcal).toBe(500);
   });
 
   it('places a meal still being read like any other', () => {
     const pending = { ...meal('lunch', 12, 0), status: 'pending' as const };
     const groups = groupByMoment([meal('snack', 16, 58), pending, meal('breakfast', 8, 412)]);
-    expect(groups.map((group) => group.mealType)).toEqual(['snack', 'lunch', 'breakfast']);
+    expect(Arr.map(groups, (group) => group.mealType)).toEqual(['snack', 'lunch', 'breakfast']);
   });
 
   it('keeps meals noted the same minute as separate meals', () => {
@@ -120,7 +122,7 @@ describe('groupByMoment', () => {
     const second = { ...meal('snack', 16, 42, 'Yaourt'), id: 'b' };
     const groups = groupByMoment([first, meal('lunch', 16, 532), second]);
 
-    expect(groups.map((group) => group.mealType)).toEqual(['lunch', 'snack']);
-    expect(groups[1].meals.map((each) => each.id)).toEqual(['b', 'a']);
+    expect(Arr.map(groups, (group) => group.mealType)).toEqual(['lunch', 'snack']);
+    expect(Arr.map(groups[1].meals, (each) => each.id)).toEqual(['b', 'a']);
   });
 });

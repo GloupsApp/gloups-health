@@ -36,11 +36,11 @@ export function refuseMeal(
     case 'ItemNotFound':
     case 'ItemNotMeasurable':
     case 'MealNotFound':
-      return Effect.fail(new NotFound({ message: MEAL_FAILURE_CODE[error._tag] }));
+      return Effect.fail(NotFound.make({ message: MEAL_FAILURE_CODE[error._tag] }));
     case 'LastItem':
     case 'NotFood':
     case 'NothingMeasured':
     case 'WholeMeal':
-      return Effect.fail(new BadRequest({ message: MEAL_FAILURE_CODE[error._tag] }));
+      return Effect.fail(BadRequest.make({ message: MEAL_FAILURE_CODE[error._tag] }));
   }
 }

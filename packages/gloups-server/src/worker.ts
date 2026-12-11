@@ -2,7 +2,7 @@ import * as Axiom from '@alchemy.run/axiom';
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Drizzle from '@alchemy.run/drizzle/Postgres';
 import * as Alchemy from 'alchemy';
-import { Config, Context, Effect, FileSystem, Layer, Option, Path } from 'effect';
+import { Config, Context, Effect, FileSystem, Layer, Option, Path, String as Str } from 'effect';
 import { Etag, HttpPlatform, HttpRouter, HttpServerResponse } from 'effect/http';
 import { KeepProducerAlive } from './ai/sse';
 import { r2CatalogImagesLayer } from './catalog/infrastructure/r2-catalog-images';
@@ -105,14 +105,14 @@ export default class Api extends Cloudflare.Worker<Api>()(
 
     const defaultWebUrl = prod
       ? Option.some(new URL(PROD_WEB_URL))
-      : stage.startsWith('dev')
+      : Str.startsWith(stage, 'dev')
         ? Option.some(new URL(DEV_WEB_URL))
         : // A preview's web address follows from the API's, so it cannot be told it.
           Option.none<URL>();
 
     // A preview answers at its own workers.dev address, unknown until deployed and empty while planning.
     const ownUrl: string | undefined = yield* (yield* Cloudflare.Worker.URL).pipe(withWorkerRuntime);
-    const apiUrl = prod ? PROD_API_URL : stage.startsWith('dev') || ownUrl === undefined ? DEV_API_URL : ownUrl;
+    const apiUrl = prod ? PROD_API_URL : Str.startsWith(stage, 'dev') || ownUrl === undefined ? DEV_API_URL : ownUrl;
 
     const auth = yield* authConfig({
       baseUrl: new URL(apiUrl),
@@ -132,12 +132,13 @@ export default class Api extends Cloudflare.Worker<Api>()(
       offlineCatalog: r2OfflineCatalogLayer(catalogBucket),
     };
 
-    const httpPlatform = Context.get(yield* Layer.build(HttpPlatformWeb), HttpPlatform.HttpPlatform);
+    const platform = yield* Layer.build(HttpPlatformWeb);
+    const httpPlatform = Context.get(platform, HttpPlatform.HttpPlatform);
 
     const routes = apiRoutes(billing, true, Option.getOrUndefined(auth.webUrl)?.origin, edgeLimit).pipe(
       Layer.provide(
         Layer.mergeAll(
-          servicesLayer({ agent, auth, catalog, quota }, storage),
+          servicesLayer({ agent, auth, catalog, quota }, storage, undefined),
           analyticsEngineMobileEventSinkLayer(mobileEvents),
           // A stream the client left keeps saving, and refunding, after the response ends.
           Layer.succeed(KeepProducerAlive, (work) => Cloudflare.waitUntil(work).pipe(withWorkerRuntime)),
@@ -175,22 +176,21 @@ export default class Api extends Cloudflare.Worker<Api>()(
       Cloudflare.Images.ImagesBinding,
       Cloudflare.AnalyticsEngine.WriteDatasetBinding,
       Cloudflare.Workers.RateLimitBinding,
-      globalThis.__ALCHEMY_RUNTIME__
+      globalThis.__ALCHEMY_RUNTIME__ === true
         ? Layer.empty
-        : Layer.unwrap(
-            Effect.serviceOption(Alchemy.Stack).pipe(
-              Effect.map((stack) =>
-                Option.isSome(stack) && stack.value.stage === 'prod'
-                  ? Axiom.Telemetry({
-                      token: AxiomIngest,
-                      traces: AxiomTraces,
-                      logs: AxiomLogs,
-                      metrics: AxiomMetrics,
-                      serviceName: 'gloups-api',
-                    })
-                  : Layer.empty,
-              ),
+        : Effect.serviceOption(Alchemy.Stack).pipe(
+            Effect.map((stack) =>
+              Option.isSome(stack) && stack.value.stage === 'prod'
+                ? Axiom.Telemetry({
+                    token: AxiomIngest,
+                    traces: AxiomTraces,
+                    logs: AxiomLogs,
+                    metrics: AxiomMetrics,
+                    serviceName: 'gloups-api',
+                  })
+                : Layer.empty,
             ),
+            Layer.unwrap,
           ),
     ]),
   ),

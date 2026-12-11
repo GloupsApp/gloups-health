@@ -1,3 +1,5 @@
+import { Function } from 'effect';
+
 const ENTITLING = new Set([
   'INITIAL_PURCHASE',
   'RENEWAL',
@@ -26,13 +28,27 @@ export interface BillingEvent {
 }
 
 /** Paid until the store's end date: a missed expiry webhook does not leave the app unlocked. */
-export function isPaid(tier: string, paidUntil: Date | null, now: Date): boolean {
-  return tier === 'paid' && (paidUntil === null || paidUntil.getTime() > now.getTime());
-}
+export const isPaid: {
+  (paidUntil: Date | null, now: Date): (tier: string) => boolean;
+  (tier: string, paidUntil: Date | null, now: Date): boolean;
+} = Function.dual(
+  3,
+  (tier: string, paidUntil: Date | null, now: Date): boolean =>
+    tier === 'paid' && (paidUntil === null || paidUntil.getTime() > now.getTime()),
+);
 
-export function billingAction(type: string, expiresAtMs?: number | null): 'grant' | 'revoke' | 'none' {
-  if (ENTITLING.has(type)) return 'grant';
-  if (type === BOUNDED) return typeof expiresAtMs === 'number' ? 'grant' : 'none';
-  if (REVOKING.has(type)) return 'revoke';
-  return 'none';
-}
+type BillingAction = 'grant' | 'revoke' | 'none';
+
+/** The event type comes first; the data-last form takes only the end date, which is never a string. */
+export const billingAction: {
+  (expiresAtMs?: number | null): (type: string) => BillingAction;
+  (type: string, expiresAtMs?: number | null): BillingAction;
+} = Function.dual(
+  (args) => typeof args[0] === 'string',
+  (type: string, expiresAtMs?: number | null): BillingAction => {
+    if (ENTITLING.has(type)) return 'grant';
+    if (type === BOUNDED) return typeof expiresAtMs === 'number' ? 'grant' : 'none';
+    if (REVOKING.has(type)) return 'revoke';
+    return 'none';
+  },
+);

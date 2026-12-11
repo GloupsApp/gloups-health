@@ -1,3 +1,4 @@
+import * as DateTime from 'effect/DateTime';
 import {
   KCAL_PER_KG,
   ageFromBirthYear,
@@ -189,8 +190,8 @@ describe('safeRateKgPerWeek on nothing', () => {
 
 describe('ageFromBirthYear', () => {
   it('reads the year in UTC, wherever it runs', () => {
-    expect(ageFromBirthYear(1990, new Date('2026-12-31T23:30:00.000Z'))).toBe(36);
-    expect(ageFromBirthYear(1990, new Date('2027-01-01T00:30:00.000Z'))).toBe(37);
+    expect(ageFromBirthYear(1990, DateTime.toDateUtc(DateTime.makeUnsafe('2026-12-31T23:30:00.000Z')))).toBe(36);
+    expect(ageFromBirthYear(1990, DateTime.toDateUtc(DateTime.makeUnsafe('2027-01-01T00:30:00.000Z')))).toBe(37);
   });
 });
 

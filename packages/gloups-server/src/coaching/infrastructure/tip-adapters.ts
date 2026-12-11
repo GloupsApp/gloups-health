@@ -1,5 +1,5 @@
 import { tipAnswerSchema, safeParse, modelSchema } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { Agent } from '../../ai/agent';
 import { Database } from '../../db/database';
 import { Days } from '../../logging/application/days';
@@ -21,7 +21,7 @@ function tipsJsonSchema(): Record<string, unknown> {
 }
 
 function upstream(cause: Error) {
-  return new TipUpstream({ cause: asUpstream(cause) });
+  return TipUpstream.make({ cause: asUpstream(cause) });
 }
 
 export const tipJournalLayer = Layer.effect(
@@ -47,7 +47,7 @@ export const tipJournalLayer = Layer.effect(
             ? undefined
             : {
                 ...row,
-                items: row.items.map((item) => ({
+                items: Arr.map(row.items, (item) => ({
                   ...item,
                   alternatives: readAlternatives(item.alternatives),
                 })),
@@ -90,7 +90,7 @@ export const tipWriterLayer = Layer.unwrap(
             ],
             title: meal.title,
             totalKcal: meal.totalKcal,
-            lines: lines.map((line) => ({
+            lines: Arr.map(lines, (line) => ({
               name: line.name,
               quantity: line.quantity,
               unit: line.unit,

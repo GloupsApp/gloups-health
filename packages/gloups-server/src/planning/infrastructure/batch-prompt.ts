@@ -1,3 +1,4 @@
+import { Array as Arr, DateTime } from 'effect';
 import type { BatchMoment, Kitchen } from '@gloups/contracts';
 import type { BatchMomentTarget } from '../domain/batch';
 import { describeKitchen } from '../../account/domain/kitchen';
@@ -55,9 +56,10 @@ export function buildBatchMessage(input: {
   inspiration: string | null;
 }): string {
   const lines = [
-    `Mois de la session: ${MONTH.format(new Date(`${input.cookDate}T00:00:00Z`))}.`,
+    `Mois de la session: ${DateTime.formatIntl(DateTime.makeUnsafe(`${input.cookDate}T00:00:00Z`), MONTH)}.`,
     'Boîtes à remplir:',
-    ...input.moments.map(
+    ...Arr.map(
+      input.moments,
       (moment) =>
         `- ${MOMENT_NAME[moment.mealType]}: ${moment.boxes} boîtes, dont ${moment.fridgeBoxes} mangées dans les trois jours, en ${moment.dishes} ${moment.dishes === 1 ? 'plat' : 'plats'}. Chaque boîte vise ${moment.kcalPerBox} calories, ${moment.proteinPerBox} g de protéines, ${moment.carbPerBox} g de glucides, ${moment.fatPerBox} g de lipides et au moins ${moment.fiberPerBox} g de fibres.`,
     ),
@@ -69,8 +71,8 @@ export function buildBatchMessage(input: {
     ...describeKitchen(input.kitchen, { equipment: true }),
   ];
   if (input.recentTitles.length > 0) {
-    lines.push(`Déjà mangé ou prévu ces derniers jours, à ne pas reproposer: ${input.recentTitles.join(', ')}.`);
+    lines.push(`Déjà mangé ou prévu ces derniers jours, à ne pas reproposer: ${Arr.join(input.recentTitles, ', ')}.`);
   }
   if (input.inspiration !== null) lines.push(input.inspiration);
-  return lines.join('\n');
+  return Arr.join(lines, '\n');
 }

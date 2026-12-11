@@ -1,7 +1,7 @@
 import { text, list, orElse, parse, safeParse, withDefault } from '@gloups/contracts';
 import type { ShoppingInput, ShoppingItem } from '@gloups/contracts';
 import { and, eq } from 'drizzle-orm';
-import { Effect, Layer, Schema } from 'effect';
+import { Array as Arr, DateTime, Effect, Layer, Schema } from 'effect';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
@@ -35,7 +35,7 @@ function toDomain(row: Row): ShoppingItem {
     quantity: row.quantity,
     checked: row.checked,
     plannedMealId: row.plannedMealId,
-    plannedDate: row.planned === null ? null : row.planned.date.toISOString().slice(0, 10),
+    plannedDate: row.planned === null ? null : DateTime.formatIsoDateUtc(DateTime.fromDateUnsafe(row.planned.date)),
     usedFor: row.usedFor ?? row.planned?.title ?? null,
     batchId: row.batchId,
     alternative: row.alternative,
@@ -44,7 +44,7 @@ function toDomain(row: Row): ShoppingItem {
 
 /** A line the model wrote badly is left out, and the others still reach the list. */
 function readLines(ingredients: unknown): ShoppingLine[] {
-  return parse(orElse(list(Schema.Unknown), []), ingredients).flatMap((ingredient) => {
+  return Arr.flatMap(parse(orElse(list(Schema.Unknown), []), ingredients), (ingredient) => {
     const parsed = safeParse(shoppingIngredient, ingredient);
     return parsed.success ? [parsed.data] : [];
   });
@@ -63,7 +63,7 @@ export const shoppingItemsLayer = Layer.effect(
           with: { planned: { columns: { date: true, title: true } } },
         })
         .pipe(
-          Effect.map((rows) => rows.map(toDomain)),
+          Effect.map(Arr.map(toDomain)),
           Effect.orDie,
         );
 
@@ -87,14 +87,14 @@ export const shoppingItemsLayer = Layer.effect(
 
     const waiting = (userId: UserId) =>
       db.query.shoppingItem.findMany({ where: { userId, checked: false }, columns: { name: true } }).pipe(
-        Effect.map((rows) => rows.map(({ name }) => name)),
+        Effect.map(Arr.map(({ name }) => name)),
         Effect.orDie,
       );
 
     const addPlannedLines = (userId: UserId, id: PlannedMealId, lines: readonly ShoppingLine[]) =>
       db
         .insert(tables.shoppingItem)
-        .values(lines.map((line) => ({ userId, plannedMealId: id, ...line })))
+        .values(Arr.map(lines, (line) => ({ userId, plannedMealId: id, ...line })))
         .pipe(Effect.asVoid, Effect.orDie);
 
     const check = (userId: UserId, id: ShoppingItemId, checked: boolean) =>
@@ -106,7 +106,7 @@ export const shoppingItemsLayer = Layer.effect(
               .set({ checked })
               .where(and(eq(tables.shoppingItem.id, id), eq(tables.shoppingItem.userId, userId)))
               .returning({ id: tables.shoppingItem.id });
-            if (!updated) return undefined;
+            if (updated === undefined) return undefined;
             const row = yield* tx.query.shoppingItem.findFirst({
               where: { id, userId },
               with: { planned: { columns: { date: true, title: true } } },

@@ -3,7 +3,5 @@
   "extends": [
     "../gloups-server/.oxlintrc.json"
   ],
-  "rules": {
-    "effecttsgo/prefer-barrel-import": "off"
-  }
+  "rules": {}
 }

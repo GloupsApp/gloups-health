@@ -23,7 +23,7 @@ export interface MeView {
 }
 
 function accountGone<A, R>(effect: Effect.Effect<A, AccountGone, R>) {
-  return Effect.mapError(effect, () => new Unauthorized({ message: 'user_no_longer_exists' }));
+  return Effect.mapError(effect, () => Unauthorized.make({ message: 'user_no_longer_exists' }));
 }
 
 export const profileRoutes = HttpApiBuilder.group(
@@ -83,7 +83,7 @@ export const profileRoutes = HttpApiBuilder.group(
           CurrentUser.use((userId) =>
             profile
               .save(userId, payload)
-              .pipe(Effect.mapError((error) => new BadRequest({ message: error.reason }))),
+              .pipe(Effect.mapError((error) => BadRequest.make({ message: error.reason }))),
           ),
         )
     );

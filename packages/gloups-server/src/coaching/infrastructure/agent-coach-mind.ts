@@ -1,4 +1,4 @@
-import { Clock, DateTime, Effect, Layer, Schema } from 'effect';
+import { Array as Arr, Clock, DateTime, Effect, Layer, Schema, String as Str } from 'effect';
 import * as tables from '../../db/schema';
 import { Database } from '../../db/database';
 import { defineAgentTool, Agent } from '../../ai/agent';
@@ -69,12 +69,12 @@ const NO_ANALYSIS_LEFT =
   "Plus d'analyse gratuite aujourd'hui, rien n'a été noté: dis-le-lui, le compteur repart demain et elle peut noter le repas à la main dans le journal.";
 
 function upstream(cause: Error) {
-  return new CoachUpstream({ cause: asUpstream(cause) });
+  return CoachUpstream.make({ cause: asUpstream(cause) });
 }
 
 /** Spent quota aside, a tool that fails tells the model what went wrong in a word. */
 function toolFailure(error: Error & { readonly _tag?: string }): Error {
-  if (error instanceof MealUpstream) return error.cause;
+  if (Schema.is(MealUpstream)(error)) return error.cause;
   const code = MEAL_FAILURE_CODE[error._tag as keyof typeof MEAL_FAILURE_CODE];
   return code === undefined ? error : new Error(code);
 }
@@ -110,7 +110,7 @@ class CoachMindAdapter {
         limit: HISTORY_TURNS,
       });
 
-      const history = threadWindow(past.map((message) => ({ ...message, meals: readMeals(message.meals) })));
+      const history = threadWindow(Arr.map(past, (message) => ({ ...message, meals: readMeals(message.meals) })));
 
       const touched: CoachMeal[] = [];
       let chosen: Lever | null = null;
@@ -127,13 +127,17 @@ class CoachMindAdapter {
           return latest?.id ?? null;
         });
 
-      const text = [
-        history.length > 0 ? `Ce que vous vous êtes déjà dit:\n\n${history}` : '',
-        `Où elle en est:\n\n${context}`,
-        `Sa question:\n\n${question}`,
-      ]
-        .filter((part) => part.length > 0)
-        .join('\n\n---\n\n');
+      const text = Arr.join(
+        Arr.filter(
+          [
+            history.length > 0 ? `Ce que vous vous êtes déjà dit:\n\n${history}` : '',
+            `Où elle en est:\n\n${context}`,
+            `Sa question:\n\n${question}`,
+          ],
+          (part) => part.length > 0,
+        ),
+        '\n\n---\n\n',
+      );
 
       // The loop belongs to the SDK: it calls the tools and comes back with the
       // answer, so nothing here has to shuttle tool results by hand.
@@ -188,7 +192,7 @@ class CoachMindAdapter {
                     Effect.catch((error) =>
                       error._tag === 'MealUpstream' && spentQuota(error.cause)
                         ? Effect.succeed(NO_ANALYSIS_LEFT)
-                        : Effect.fail(toolFailure(error)),
+                        : error.pipe(toolFailure, Effect.fail),
                     ),
                   ),
             }),
@@ -221,7 +225,7 @@ class CoachMindAdapter {
                     if (error._tag === 'MealUpstream' && spentQuota(error.cause)) {
                       return Effect.succeed(NO_ANALYSIS_LEFT);
                     }
-                    return Effect.fail(toolFailure(error));
+                    return error.pipe(toolFailure, Effect.fail);
                   }),
                 ),
             }),
@@ -243,7 +247,7 @@ class CoachMindAdapter {
                     where: { id, userId },
                     columns: { title: true, totalKcal: true },
                   });
-                  if (!meal) return "Ce repas n'existe pas.";
+                  if (meal === undefined) return "Ce repas n'existe pas.";
                   yield* this.meals.remove(userId, id);
                   touched.push({ id, title: meal.title, totalKcal: meal.totalKcal, action: 'removed' });
                   return `Retiré: ${meal.title}.`;
@@ -279,7 +283,7 @@ class CoachMindAdapter {
                   if (!parsed.success) return 'Carte refusée: vérifie les aliments et les quantités.';
                   plate = {
                     ...parsed.data,
-                    items: parsed.data.items.map((item) => ({ ...item, quantity: plateQuantity(item.quantity, language) })),
+                    items: Arr.map(parsed.data.items, (item) => ({ ...item, quantity: plateQuantity(item.quantity, language) })),
                   };
                   return 'Carte affichée. Écris quand même une ou deux phrases sur ce repas, sans répéter les quantités ni dire où se trouve la carte.';
                 }),
@@ -304,7 +308,8 @@ class CoachMindAdapter {
               },
               handler: (input) =>
                 Effect.gen({ self: this }, function* () {
-                  const weekOf = mondayOf(dayKey(yield* DateTime.nowAsDate, timeZone));
+                  const now = yield* DateTime.nowAsDate;
+                  const weekOf = mondayOf(dayKey(now, timeZone));
                   const lever: Lever = {
                     weekOf,
                     title: input.title,
@@ -330,12 +335,14 @@ class CoachMindAdapter {
               handler: ({ days }) =>
                 Effect.gen({ self: this }, function* () {
                   const recent = yield* this.progress.days(UserId.make(userId), days);
-                  return recent
-                    .map(
+                  return Arr.join(
+                    Arr.map(
+                      recent,
                       (day) =>
                         `${day.date}: ${day.logged ? `${day.consumedKcal} kcal sur ${day.budgetKcal}, ${Math.round(day.proteinG)} g de protéines` : 'rien noté'}`,
-                    )
-                    .join('\n');
+                    ),
+                    '\n',
+                  );
                 }),
             }),
             defineAgentTool({
@@ -354,10 +361,13 @@ class CoachMindAdapter {
                     columns: { measuredAt: true, kg: true },
                   });
                   if (entries.length === 0) return 'Aucune pesée sur cette période.';
-                  return averageBy(entries, (date) => {
-                    const monday = new Date(date.getTime() - ((date.getUTCDay() + 6) % 7) * DAY_MS);
-                    return `semaine du ${monday.toISOString().slice(0, 10)}`;
-                  }).join('\n');
+                  const weekly = averageBy(entries, (date) => {
+                    const monday = DateTime.toDate(
+                      DateTime.makeUnsafe(date.getTime() - ((date.getUTCDay() + 6) % 7) * DAY_MS),
+                    );
+                    return `semaine du ${Str.slice(monday.toISOString(), 0, 10)}`;
+                  });
+                  return Arr.join(weekly, '\n');
                 }),
             }),
           ],
@@ -421,30 +431,38 @@ class CoachMindAdapter {
         latestWeightDay: lastWeighIn === undefined ? null : calendar.format(lastWeighIn.measuredAt),
         weightRateKgPerWeek: progress.trend?.ratePerWeekKg ?? null,
         weightRateErrorKg: progress.trend?.rateErrorKg ?? null,
-        weightMonths: averageBy(weights, (date) => date.toISOString().slice(0, 7)),
-        recentDays: progress.month.slice(-7).map((one) => ({
+        weightMonths: averageBy(weights, (date) => Str.slice(date.toISOString(), 0, 7)),
+        recentDays: Arr.map(progress.month.slice(-7), (one) => ({
           date: one.date,
           consumedKcal: one.consumedKcal,
           budgetKcal: one.budgetKcal,
           logged: one.logged,
         })),
         overview: [...overview(progress), leverLine(lever, progress.month, today)],
-        todayMeals: day.meals.map(
+        todayMeals: Arr.map(
+          day.meals,
           (meal) =>
             `${MOMENT_LABEL[meal.mealType]} à ${clock.format(meal.eatenAt)} (id ${meal.id}): ${meal.title}, ${meal.totalKcal} kcal`,
         ),
-        planned: day.planned.map(
+        planned: Arr.map(
+          day.planned,
           (meal) => `${MOMENT_LABEL[meal.mealType]}: ${meal.title}, ${meal.totalKcal} kcal`,
         ),
         habits: personal.habits,
         table: [
           ...(profile !== undefined && (profile.skippedMoments?.length ?? 0) > 0
             ? [
-                `Elle saute d'habitude: ${(profile.skippedMoments ?? []).map((moment) => MOMENT_LABEL[moment]).join(', ')}. C'est voulu, en jeûne par exemple: ne lui propose pas ce repas, et une journée sans lui est complète.`,
+                `Elle saute d'habitude: ${Arr.join(
+                  Arr.map(profile.skippedMoments ?? [], (moment) => MOMENT_LABEL[moment]),
+                  ', ',
+                )}. C'est voulu, en jeûne par exemple: ne lui propose pas ce repas, et une journée sans lui est complète.`,
               ]
             : []),
           ...(day.fasted.length > 0
-            ? [`Aujourd'hui elle a sauté: ${day.fasted.map((moment) => MOMENT_LABEL[moment]).join(', ')}.`]
+            ? [`Aujourd'hui elle a sauté: ${Arr.join(
+                Arr.map(day.fasted, (moment) => MOMENT_LABEL[moment]),
+                ', ',
+              )}.`]
             : []),
           ...(profile?.expecting === true
             ? [

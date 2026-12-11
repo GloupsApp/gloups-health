@@ -1,11 +1,12 @@
 import { USUAL_WINDOW_DAYS } from '@gloups/contracts';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Number as Num } from 'effect';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
 import type { UserId } from '../../shared/domain/user-id';
 import { BudgetReviews } from '../application/budget-reviews';
+import { dateAt } from '../../shared/domain/wall-clock';
 import type { Adjustment, ReviewAccount, ReviewOutcome } from '../domain/budget-review';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -73,7 +74,7 @@ export const budgetReviewsLayer = Layer.effect(
               })
               .where(and(eq(tables.budgetAdjustment.id, move.id), isNull(tables.budgetAdjustment.undoneAt)))
               .returning({ id: tables.budgetAdjustment.id });
-            if (!undone) return false;
+            if (undone === undefined) return false;
 
             yield* tx
               .update(tables.user)
@@ -115,7 +116,7 @@ export const budgetReviewsLayer = Layer.effect(
             columns: { date: true, mealType: true },
           }),
           db.query.activityDay.findMany({
-            where: { userId, date: { gte: new Date(now.getTime() - (USUAL_WINDOW_DAYS + 1) * DAY_MS) } },
+            where: { userId, date: { gte: dateAt(now.getTime() - (USUAL_WINDOW_DAYS + 1) * DAY_MS) } },
             columns: { date: true, activeKcal: true },
           }),
         ],
@@ -149,13 +150,13 @@ export const budgetReviewsLayer = Layer.effect(
                 ),
               )
               .returning({ id: tables.user.id });
-            if (!updated || !verdict) return false;
+            if (updated === undefined || verdict === undefined) return false;
 
             yield* tx.insert(tables.budgetAdjustment).values({
               userId,
               deltaKcal: verdict.deltaKcal,
               budgetKcal: verdict.budgetKcal,
-              observedKgPerWeek: Math.round(verdict.observed * 100) / 100,
+              observedKgPerWeek: Num.round(verdict.observed, 2),
               askedKgPerWeek: verdict.asked,
               daysLogged: verdict.daysLogged,
               weighIns: verdict.weighIns,

@@ -1,4 +1,5 @@
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import { HttpRouter, HttpServerError, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { agentsPreflight, agentsRoutes } from '../account/http/agents.routes';
@@ -49,11 +50,31 @@ const groups = Layer.mergeAll(
   weekRoutes,
 );
 
-export function apiRoutes(
+type ApiRoutes = ReturnType<typeof routesFor>;
+
+/**
+ * Every route, behind its middleware. The web's origin and the edge check are
+ * passed even when there is none, so the pipeable form reads the same.
+ */
+export const apiRoutes: {
+  (
+    throttleRequests: boolean,
+    webOrigin: string | undefined,
+    edgeLimit: EdgeRateCheck | undefined,
+  ): (billing: BillingConfig) => ApiRoutes;
+  (
+    billing: BillingConfig,
+    throttleRequests: boolean,
+    webOrigin: string | undefined,
+    edgeLimit: EdgeRateCheck | undefined,
+  ): ApiRoutes;
+} = dual(4, routesFor);
+
+function routesFor(
   billing: BillingConfig,
   throttleRequests: boolean,
-  webOrigin?: string,
-  edgeLimit?: EdgeRateCheck,
+  webOrigin: string | undefined,
+  edgeLimit: EdgeRateCheck | undefined,
 ) {
   // One limiter for every route, or none when requests are not counted.
   const limiter = throttleRequests ? new RateLimiter(edgeLimit) : undefined;
@@ -75,7 +96,7 @@ export function apiRoutes(
             )
               return Effect.fail(error);
             const { method, url } = error.reason.request;
-            const path = url.split('?')[0];
+            const path = Arr.headNonEmpty(Str.split(url, '?'));
             return Effect.succeed(
               HttpServerResponse.jsonUnsafe(
                 {

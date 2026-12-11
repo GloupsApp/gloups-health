@@ -15,4 +15,4 @@ export class PhotoStorage extends Context.Service<
     /** Opens the photo (or a resized thumbnail) for an HTTP response, on disk or in object storage. */
     open(key: string, width?: string): Effect.Effect<BinarySource, PhotoMissing | PhotoStorageError>;
   }
->()('gloups/logging/PhotoStorage') {}
+>()('@gloups/server/logging/application/photo-storage/PhotoStorage') {}

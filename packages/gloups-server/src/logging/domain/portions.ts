@@ -1,3 +1,6 @@
+import { Array as Arr, Number as Num, String as Str } from 'effect';
+import { dual } from 'effect/Function';
+
 /**
  * What this person keeps putting right. A correction made by hand is the only
  * ground truth the app ever gets for free, and a food corrected the same way
@@ -29,15 +32,18 @@ const MIN_AGREEING = 2;
  */
 const PLAUSIBLE = { min: 0.2, max: 5 };
 
-export function learnedPortions(fixes: PortionFix[], limit = 8): LearnedPortion[] {
+export const learnedPortions: {
+  (limit?: number): (fixes: PortionFix[]) => LearnedPortion[];
+  (fixes: PortionFix[], limit?: number): LearnedPortion[];
+} = dual((args) => Arr.isArray(args[0]), (fixes: PortionFix[], limit = 8): LearnedPortion[] => {
   const byFood = new Map<string, PortionFix[]>();
   for (const fix of fixes) {
     // A food taken out says nothing about how much of it is served.
     if (fix.realQuantity <= 0) continue;
 
     const ratio = fix.saidQuantity / fix.realQuantity;
-    if (ratio < PLAUSIBLE.min || ratio > PLAUSIBLE.max) continue;
-    const key = `${fix.name.toLowerCase()}|${fix.unit}`;
+    if (!Num.between(ratio, { minimum: PLAUSIBLE.min, maximum: PLAUSIBLE.max })) continue;
+    const key = `${Str.toLowerCase(fix.name)}|${fix.unit}`;
     byFood.set(key, [...(byFood.get(key) ?? []), fix]);
   }
 
@@ -45,23 +51,23 @@ export function learnedPortions(fixes: PortionFix[], limit = 8): LearnedPortion[
   for (const group of byFood.values()) {
     if (group.length < MIN_AGREEING) continue;
 
-    const real = median(group.map((fix) => fix.realQuantity));
-    const said = median(group.map((fix) => fix.saidQuantity));
+    const real = median(Arr.map(group, (fix) => fix.realQuantity));
+    const said = median(Arr.map(group, (fix) => fix.saidQuantity));
     learned.push({
       name: group[0].name,
       unit: group[0].unit,
-      quantity: Math.round(real * 10) / 10,
+      quantity: Num.round(real, 1),
       times: group.length,
-      drift: said === 0 ? 1 : Math.round((said / real) * 100) / 100,
+      drift: said === 0 ? 1 : Num.round(said / real, 2),
     });
   }
 
   return learned.sort((a, b) => b.times - a.times).slice(0, limit);
-}
+});
 
 export function describePortions(portions: LearnedPortion[]): string {
-  return portions
-    .map((portion) => {
+  return Arr.join(
+    Arr.map(portions, (portion) => {
       const off =
         portion.drift >= 1.2
           ? `, tu la surestimes d'environ ${Math.round((portion.drift - 1) * 100)} %`
@@ -73,13 +79,14 @@ export function describePortions(portions: LearnedPortion[]): string {
         `- ${portion.name}: ${portion.quantity} ${portion.unit} chez elle${off}` +
         `${portion.times > 2 ? ` (rectifié ${portion.times} fois)` : ''}`
       );
-    })
-    .join('\n');
+    }),
+    '\n',
+  );
 }
 
 /** The middle of what was said, which one wild correction cannot move. */
 function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = Arr.sort(values, Num.Order);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
 }

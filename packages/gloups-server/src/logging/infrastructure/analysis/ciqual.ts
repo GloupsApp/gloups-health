@@ -1,4 +1,5 @@
-import { Effect } from 'effect';
+import { Array as Arr, Effect, Number as Num, Option, String as Str, Struct } from 'effect';
+import { dual, pipe } from 'effect/Function';
 import ciqual from '../../../../data/ciqual.json';
 import {
   COUNTED_CONFIDENCE,
@@ -38,32 +39,31 @@ let table: Indexed[] | null = null;
 
 /** Accents and case out, so "féta émiettée" finds "Feta". */
 export function normalise(text: string): string[] {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length >= 2);
+  return pipe(
+    text,
+    Str.normalize('NFD'),
+    Str.replace(/[̀-ͯ]/g, ''),
+    Str.toLowerCase,
+    Str.split(/[^a-z0-9]+/),
+    Arr.filter((token) => token.length >= 2),
+  );
 }
 
 function load(): Indexed[] {
   if (table === null) {
-    table = ciqual.map((row) => ({ ...row, tokens: normalise(row.name), tokensEn: normalise(row.nameEn) }));
+    table = Arr.map(ciqual, (row) => ({ ...row, tokens: normalise(row.name), tokensEn: normalise(row.nameEn) }));
   }
   return table;
 }
 
 export function byCode(code: number): CiqualFood | null {
-  const row = load().find((candidate) => candidate.code === code);
-  if (row === undefined) return null;
-  return strip(row);
+  return Arr.findFirst(load(), (candidate) => candidate.code === code).pipe(
+    Option.match({ onNone: () => null, onSome: strip }),
+  );
 }
 
 function strip(row: Indexed): CiqualFood {
-  const { tokens, tokensEn, ...food } = row;
-  void tokens;
-  void tokensEn;
-  return food;
+  return Struct.omit(row, ['tokens', 'tokensEn']);
 }
 
 /**
@@ -81,12 +81,18 @@ const ENGLISH_FILLERS = new Set(['an', 'and', 'in', 'of', 'on', 'or', 'the', 'to
  * In English, the table's English names are searched, and its French ones when
  * none of them is close: the model can still write "feta" or "ratatouille".
  */
-export function search(query: string, limit = 4, language: Language = 'fr'): CiqualFood[] {
+const searchTable = (query: string, limit = 4, language: Language = 'fr'): CiqualFood[] => {
   if (language === 'fr') return closest(normalise(query), (row) => row.tokens, (row) => row.name, limit, false);
-  const asked = normalise(query).filter((word) => !ENGLISH_FILLERS.has(word));
+  const asked = Arr.filter(normalise(query), (word) => !ENGLISH_FILLERS.has(word));
   const found = closest(asked, (row) => row.tokensEn, (row) => row.nameEn, limit, true);
   return found.length > 0 ? found : closest(asked, (row) => row.tokens, (row) => row.name, limit, false);
-}
+};
+
+/** Data-first when the query comes first; otherwise the query is piped in. */
+export const search: {
+  (limit?: number, language?: Language): (query: string) => CiqualFood[];
+  (query: string, limit?: number, language?: Language): CiqualFood[];
+} = dual((args) => typeof args[0] === 'string', searchTable);
 
 function closest(
   asked: string[],
@@ -112,51 +118,65 @@ function closest(
       if (tokens.includes(word)) {
         hits += 1;
         whole += 1;
-      } else if (tokens.some((token) => token.startsWith(word) || word.startsWith(token))) {
+      } else if (Arr.some(tokens, (token) => Str.startsWith(token, word) || Str.startsWith(word, token))) {
         hits += 1;
       }
     }
     if (hits > 0) scored.push({ row, hits, whole, leads: asked.includes(tokens[0] ?? '') });
   }
 
-  return scored
-    .sort(
-      (a, b) =>
-        b.hits - a.hits ||
-        (exact ? b.whole - a.whole || Number(b.leads) - Number(a.leads) : 0) ||
-        nameOf(a.row).length - nameOf(b.row).length,
-    )
-    .slice(0, limit)
-    .map(({ row }) => strip(row));
+  const ranked = scored
+    .sort((a, b) => {
+      const byHits = b.hits - a.hits;
+      if (byHits !== 0) return byHits;
+      if (exact) {
+        const byWhole = b.whole - a.whole;
+        if (byWhole !== 0) return byWhole;
+        const byLead = Number(b.leads) - Number(a.leads);
+        if (byLead !== 0) return byLead;
+      }
+      return nameOf(a.row).length - nameOf(b.row).length;
+    })
+    .slice(0, limit);
+  return Arr.map(ranked, ({ row }) => strip(row));
 }
 
 /**
  * What the tool hands back: enough to choose, little enough to read. French
  * reads the French names, English the English ones.
  */
-export function describeCandidates(queries: string[], language: Language = 'fr'): string {
-  return queries
-    .map((query) => {
+const describeAll = (queries: string[], language: Language = 'fr'): string =>
+  pipe(
+    queries,
+    Arr.map((query) => {
       const found = search(query, 4, language);
       if (language === 'fr') {
         if (found.length === 0) return `${query}: rien de proche dans Ciqual`;
-        const lines = found.map(
+        const lines = Arr.map(
+          found,
           (food) =>
             `  - code ${food.code}: ${food.name} (${food.kcal} kcal, ` +
             `${food.proteinG} g prot, ${food.carbG} g gluc, ${food.fatG} g lip, ${food.fiberG} g fibres pour 100 g)`,
         );
-        return `${query}:\n${lines.join('\n')}`;
+        return `${query}:\n${Arr.join(lines, '\n')}`;
       }
       if (found.length === 0) return `${query}: nothing close in Ciqual`;
-      const lines = found.map(
+      const lines = Arr.map(
+        found,
         (food) =>
           `  - code ${food.code}: ${food.nameEn} (${food.kcal} kcal, ` +
           `${food.proteinG} g protein, ${food.carbG} g carbs, ${food.fatG} g fat, ${food.fiberG} g fiber per 100 g)`,
       );
-      return `${query}:\n${lines.join('\n')}`;
-    })
-    .join('\n');
-}
+      return `${query}:\n${Arr.join(lines, '\n')}`;
+    }),
+    Arr.join('\n'),
+  );
+
+/** Data-first when the queries come first; otherwise they are piped in. */
+export const describeCandidates: {
+  (language?: Language): (queries: string[]) => string;
+  (queries: string[], language?: Language): string;
+} = dual((args) => Arr.isArray(args[0]), describeAll);
 
 const NAMES = { names: list(text(1, 60), { min: 1, max: 20 }) };
 
@@ -201,7 +221,7 @@ export const CIQUAL_TOOL = ciqualTool('fr');
  * how much of it; the calories per gram are a thing to look up.
  */
 export function ground(estimation: PhotoEstimation): Estimation {
-  return { ...estimation, items: estimation.items.map(groundItem) };
+  return { ...estimation, items: Arr.map(estimation.items, groundItem) };
 }
 
 /** One line of it, so a food streams with its table values already in place. */
@@ -222,7 +242,8 @@ export function groundItem(item: PhotoEstimationItem): EstimationItem {
     };
   }
 
-  const complete = [item.kcal, item.proteinG, item.carbG, item.fatG, item.fiberG, item.alcoholG].every(
+  const complete = Arr.every(
+    [item.kcal, item.proteinG, item.carbG, item.fatG, item.fiberG, item.alcoholG],
     (value) => value !== null,
   );
   return {
@@ -241,5 +262,5 @@ export function groundItem(item: PhotoEstimationItem): EstimationItem {
 }
 
 function round1(value: number): number {
-  return Math.round(value * 10) / 10;
+  return Num.round(value, 1);
 }

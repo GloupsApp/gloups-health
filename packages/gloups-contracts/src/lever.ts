@@ -1,3 +1,6 @@
+import * as Arr from 'effect/Array';
+import * as DateTime from 'effect/DateTime';
+import { dual } from 'effect/Function';
 import * as Schema from 'effect/Schema';
 import type { DayPoint } from './progress';
 
@@ -23,21 +26,25 @@ const DAY_MS = 86_400_000;
 
 /** The Monday of the week a calendar day belongs to. */
 export function mondayOf(date: string): string {
-  const noon = new Date(`${date}T12:00:00.000Z`);
-  return new Date(noon.getTime() - ((noon.getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10);
+  const noon = DateTime.makeUnsafe(`${date}T12:00:00.000Z`);
+  const weekday = DateTime.getPartUtc(noon, 'weekDay');
+  return DateTime.formatIsoDateUtc(DateTime.makeUnsafe(DateTime.toEpochMillis(noon) - ((weekday + 6) % 7) * DAY_MS));
 }
 
 /**
  * The lever's week, day by day. Today counts once it is kept and stays ahead
  * until then: a day still being eaten has not missed anything yet.
  */
-export function leverWeek(lever: Lever, days: DayPoint[], today: string): LeverDay[] {
-  const byDate = new Map(days.map((day) => [day.date, day]));
-  const start = new Date(`${lever.weekOf}T12:00:00.000Z`).getTime();
+export const leverWeek: {
+  (days: DayPoint[], today: string): (lever: Lever) => LeverDay[];
+  (lever: Lever, days: DayPoint[], today: string): LeverDay[];
+} = dual(3, (lever: Lever, days: DayPoint[], today: string): LeverDay[] => {
+  const byDate = new Map(Arr.map(days, (day) => [day.date, day] as const));
+  const start = Date.parse(`${lever.weekOf}T12:00:00.000Z`);
   const week: LeverDay[] = [];
 
   for (let offset = 0; offset < 7; offset += 1) {
-    const date = new Date(start + offset * DAY_MS).toISOString().slice(0, 10);
+    const date = DateTime.formatIsoDateUtc(DateTime.makeUnsafe(start + offset * DAY_MS));
     if (date > today) {
       week.push('ahead');
       continue;
@@ -64,4 +71,4 @@ export function leverWeek(lever: Lever, days: DayPoint[], today: string): LeverD
   }
 
   return week;
-}
+});

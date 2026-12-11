@@ -20,4 +20,4 @@ export class PlannedMeals extends Context.Service<
     /** One transaction, alone on this person's plan: a failure undoes all of it. */
     withPlanLock<A, E, R>(userId: UserId, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R>;
   }
->()('gloups/planning/PlannedMeals') {}
+>()('@gloups/server/planning/application/planned-meals/PlannedMeals') {}

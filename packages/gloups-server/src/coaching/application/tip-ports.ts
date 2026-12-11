@@ -1,11 +1,23 @@
-import type { Upstream } from '../../shared/domain/refusals';
 import type { DaySummary, ItemAlternative, Meal, TipAnswer, Goal } from '@gloups/contracts';
-import { Context, Data, type Effect } from 'effect';
+import { Context, type Effect, Schema } from 'effect';
+import {
+  AccountGone,
+  AiUnavailable,
+  HouseFull,
+  QuotaExhausted,
+  UnexpectedFailure,
+} from '../../shared/domain/refusals';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 
+/** Any refusal another context may answer with, as `Upstream` names them. */
+const Upstream = Schema.Union([AccountGone, AiUnavailable, HouseFull, QuotaExhausted, Schema.instanceOf(UnexpectedFailure)]);
+
 /** A refusal from the journal, carried whole. */
-export class TipUpstream extends Data.TaggedError('TipUpstream')<{ readonly cause: Upstream }> {}
+export class TipUpstream extends Schema.TaggedError<TipUpstream, { readonly brand: unique symbol }>()(
+  'TipUpstream',
+  { cause: Upstream },
+) {}
 
 export interface MealToTip {
   readonly eatenAt: Date;
@@ -45,7 +57,7 @@ export class TipJournal extends Context.Service<
     resize(userId: UserId, mealId: string, itemId: string, quantity: number): Effect.Effect<Meal, TipUpstream>;
     swapItem(userId: UserId, mealId: string, itemId: string, name: string): Effect.Effect<Meal, TipUpstream>;
   }
->()('gloups/coaching/TipJournal') {}
+>()('@gloups/server/coaching/application/tip-ports/TipJournal') {}
 
 /** Asks the model what could make a meal lighter. */
 export class TipWriter extends Context.Service<
@@ -54,4 +66,4 @@ export class TipWriter extends Context.Service<
     /** Answers an empty list when nothing can be read: a tip is never owed. */
     write(brief: TipBrief): Effect.Effect<TipAnswer['tips']>;
   }
->()('gloups/coaching/TipWriter') {}
+>()('@gloups/server/coaching/application/tip-ports/TipWriter') {}

@@ -1,3 +1,7 @@
+import * as Arr from 'effect/Array';
+import * as DateTime from 'effect/DateTime';
+import { dual, pipe } from 'effect/Function';
+import * as Num from 'effect/Number';
 import * as Schema from 'effect/Schema';
 
 export const sexSchema = Schema.Literals(['male', 'female']);
@@ -85,10 +89,13 @@ export function computeBasalMetabolicRate(body: BodyInput): number {
 }
 
 /** What the goal asks of a single day, negative when losing weight. */
-export function dailyDeltaKcal(goal: Goal, rateKgPerWeek: number): number {
+export const dailyDeltaKcal: {
+  (rateKgPerWeek: number): (goal: Goal) => number;
+  (goal: Goal, rateKgPerWeek: number): number;
+} = dual(2, (goal: Goal, rateKgPerWeek: number): number => {
   const daily = (rateKgPerWeek * KCAL_PER_KG) / 7;
   return goal === 'lose' ? -daily : goal === 'gain' ? daily : 0;
-}
+});
 
 /** The ordinary day, through the same arithmetic as the day screen so the two never differ. */
 export function computeDailyBudget(input: BudgetInput): DailyBudget {
@@ -110,32 +117,35 @@ export function computeDailyBudget(input: BudgetInput): DailyBudget {
   };
 }
 
+/** The macros `macroTargets` cuts from a day's budget. */
+type DayMacroTargets = Omit<DailyBudget, 'baseKcal' | 'maintenanceKcal'>;
+
 /**
  * Protein first, then a floor of fat, and carbohydrates take what is left:
  * they are the only one of the three a body has no strict need for. Past
  * them, fat gives way, under its floor if it must: the macros never add up to
  * more than the day holds.
  */
-export function macroTargets(
-  budgetKcal: number,
-  body: BodyInput,
-  targetWeightKg: number | null,
-): Omit<DailyBudget, 'baseKcal' | 'maintenanceKcal'> {
+export const macroTargets: {
+  (body: BodyInput, targetWeightKg: number | null): (budgetKcal: number) => DayMacroTargets;
+  (budgetKcal: number, body: BodyInput, targetWeightKg: number | null): DayMacroTargets;
+} = dual(3, (budgetKcal: number, body: BodyInput, targetWeightKg: number | null): DayMacroTargets => {
   const forWeight =
     targetWeightKg ?? Math.min(body.weightKg, REFERENCE_BMI * (body.heightCm / 100) ** 2);
-  const proteinG = Math.max(0, Math.min(Math.round(forWeight * PROTEIN_G_PER_KG), Math.floor(budgetKcal / 4)));
-  const fatG = Math.max(
-    0,
-    Math.min(
-      Math.round(Math.max(forWeight * MIN_FAT_G_PER_KG, (budgetKcal * FAT_RATIO_OF_KCAL) / 9)),
-      Math.floor((budgetKcal - proteinG * 4) / 9),
-    ),
-  );
+  // A cap under zero leaves nothing, as it did before the floor was applied.
+  const proteinG = Num.clamp(Math.round(forWeight * PROTEIN_G_PER_KG), {
+    minimum: 0,
+    maximum: Math.max(0, Math.floor(budgetKcal / 4)),
+  });
+  const fatG = Num.clamp(Math.round(Math.max(forWeight * MIN_FAT_G_PER_KG, (budgetKcal * FAT_RATIO_OF_KCAL) / 9)), {
+    minimum: 0,
+    maximum: Math.max(0, Math.floor((budgetKcal - proteinG * 4) / 9)),
+  });
   const carbG = Math.max(0, Math.round((budgetKcal - proteinG * 4 - fatG * 9) / 4));
   const fiberG = Math.max(MIN_FIBER_G, Math.round((budgetKcal / 1000) * FIBER_G_PER_1000_KCAL));
 
   return { proteinG, carbG, fatG, fiberG };
-}
+});
 
 /**
  * The fastest weekly loss that keeps the deficit inside a quarter of what the
@@ -148,9 +158,13 @@ export function safeRateKgPerWeek(maintenanceKcal: number): number {
 }
 
 /** In UTC, so the phone and the server agree on the age. */
-export function ageFromBirthYear(birthYear: number, now: Date = new Date()): number {
-  return now.getUTCFullYear() - birthYear;
-}
+export const ageFromBirthYear: {
+  (now?: Date): (birthYear: number) => number;
+  (birthYear: number, now?: Date): number;
+} = dual(
+  (args) => typeof args[0] === 'number',
+  (birthYear: number, now: Date = DateTime.toDateUtc(DateTime.nowUnsafe())): number => now.getUTCFullYear() - birthYear,
+);
 
 export interface ObjectiveInput {
   sex: Sex;
@@ -207,34 +221,48 @@ export interface ActivityReading {
   activeKcal: number;
 }
 
+/** The days `usualActivity` read, and the ordinary day they average to. */
+export interface UsualActivity {
+  usualKcal: number | null;
+  days: (ActivityReading & { worn: boolean })[];
+}
+
 /**
  * The fortnight before `date`, one entry per day, each marked worn or not,
  * and the ordinary day the worn ones average to.
  */
-export function usualActivity(
-  readings: ActivityReading[],
-  date: string,
-): { usualKcal: number | null; days: (ActivityReading & { worn: boolean })[] } {
-  const byDate = new Map(readings.map((reading) => [reading.date, reading.activeKcal]));
+export const usualActivity: {
+  (date: string): (readings: ActivityReading[]) => UsualActivity;
+  (readings: ActivityReading[], date: string): UsualActivity;
+} = dual(2, (readings: ActivityReading[], date: string): UsualActivity => {
+  const byDate = new Map(Arr.map(readings, (reading) => [reading.date, reading.activeKcal] as const));
   const start = Date.parse(`${date}T00:00:00.000Z`);
   const window = Array.from({ length: USUAL_WINDOW_DAYS }, (_, index) => {
-    const day = new Date(start - (USUAL_WINDOW_DAYS - index) * 86_400_000).toISOString().slice(0, 10);
+    const day = DateTime.formatIsoDateUtc(DateTime.makeUnsafe(start - (USUAL_WINDOW_DAYS - index) * 86_400_000));
     return { date: day, activeKcal: byDate.get(day) ?? 0 };
   });
 
-  const sorted = window.map((day) => day.activeKcal).filter((kcal) => kcal > 0).sort((a, b) => a - b);
+  const sorted = pipe(
+    window,
+    Arr.map((day) => day.activeKcal),
+    Arr.filter((kcal) => kcal > 0),
+    Arr.sort(Num.Order),
+  );
   const median = sorted.length === 0 ? 0 : sorted[Math.floor(sorted.length / 2)];
-  const days = window.map((day) => ({ ...day, worn: day.activeKcal > 0 && day.activeKcal >= median * WORN_SHARE }));
-  const worn = days.filter((day) => day.worn);
+  const days = Arr.map(window, (day) => ({
+    ...day,
+    worn: day.activeKcal > 0 && day.activeKcal >= median * WORN_SHARE,
+  }));
+  const worn = Arr.filter(days, (day) => day.worn);
 
   return {
     usualKcal:
       worn.length < USUAL_MIN_DAYS
         ? null
-        : Math.round(worn.reduce((total, day) => total + day.activeKcal, 0) / worn.length),
+        : Math.round(Num.sumAll(Arr.map(worn, (day) => day.activeKcal)) / worn.length),
     days,
   };
-}
+});
 
 /**
  * The usual day sets the objective and a watch can only raise it, once the

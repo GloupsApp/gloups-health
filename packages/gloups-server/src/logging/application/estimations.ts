@@ -55,7 +55,7 @@ export class EstimationCache extends Context.Service<
     read(key: string): Effect.Effect<EstimateRecord | null>;
     write(key: string, record: EstimateRecord): Effect.Effect<void>;
   }
->()('gloups/logging/EstimationCache') {}
+>()('@gloups/server/logging/application/estimations/EstimationCache') {}
 
 /** What this person has already taught the model. */
 export class PersonalContexts extends Context.Service<
@@ -64,7 +64,7 @@ export class PersonalContexts extends Context.Service<
     /** Given a sentence, the habits its words point at; given none, the plates that come back most. */
     read(userId: UserId, text?: string): Effect.Effect<PersonalContext>;
   }
->()('gloups/logging/PersonalContexts') {}
+>()('@gloups/server/logging/application/estimations/PersonalContexts') {}
 
 /** Asks the model what is on the plate. */
 export class EstimationWriter extends Context.Service<
@@ -81,7 +81,7 @@ export class EstimationWriter extends Context.Service<
       onItem: (item: EstimationItem) => Effect.Effect<void>,
     ): Effect.Effect<EstimateRecord, MealUpstream>;
   }
->()('gloups/logging/EstimationWriter') {}
+>()('@gloups/server/logging/application/estimations/EstimationWriter') {}
 
 /** A saved meal, and whether a twin send with the same request id had already made it. */
 export interface SavedMeal {
@@ -97,4 +97,4 @@ export class EstimatedMeals extends Context.Service<
     /** Keeps the photo with the meal, and never a photo without one. */
     savePhoto(request: PhotoRequest, record: EstimateRecord): Effect.Effect<SavedMeal>;
   }
->()('gloups/logging/EstimatedMeals') {}
+>()('@gloups/server/logging/application/estimations/EstimatedMeals') {}

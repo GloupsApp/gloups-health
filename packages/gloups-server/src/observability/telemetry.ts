@@ -16,10 +16,9 @@ function tracesLayer(config: TelemetryConfig) {
       attributes: { 'deployment.environment.name': config.environment },
     },
   });
-  return Layer.effect(
-    Tracer.Tracer,
-    Effect.map(exporting, (tracer) => privateTracer(tracer, config.sampleRatio)),
-  ).pipe(
+  return exporting.pipe(
+    Effect.map((tracer) => privateTracer(tracer, config.sampleRatio)),
+    Layer.effect(Tracer.Tracer),
     Layer.provideMerge(OtlpExporter.layerFlusher),
     Layer.provide(OtlpSerialization.layerJson),
     Layer.provide(FetchHttpClient.layer),

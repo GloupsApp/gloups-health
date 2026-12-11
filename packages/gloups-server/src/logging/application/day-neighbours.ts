@@ -11,4 +11,4 @@ export class DayNeighbours extends Context.Service<
     pendingAdjustment(userId: UserId): Effect.Effect<Parameters<typeof summariseDay>[0]['adjustment']>;
     planned(userId: UserId, date: string): Effect.Effect<PlannedMeal[]>;
   }
->()('gloups/logging/DayNeighbours') {}
+>()('@gloups/server/logging/application/day-neighbours/DayNeighbours') {}

@@ -9,4 +9,4 @@ export class Subscriptions extends Context.Service<
     grant(userId: string, productId: string, expiresAt: Date | null, eventAt: Date): Effect.Effect<boolean>;
     revoke(userId: string, eventAt: Date): Effect.Effect<boolean>;
   }
->()('gloups/account/Subscriptions') {}
+>()('@gloups/server/account/application/subscriptions') {}

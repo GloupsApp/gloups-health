@@ -10,4 +10,4 @@ export interface AccountExportData {
 export class AccountExport extends Context.Service<
   AccountExport,
   { read(userId: string): Effect.Effect<AccountExportData, AccountGone> }
->()('gloups/account/AccountExport') {}
+>()('@gloups/server/account/application/account-export/AccountExport') {}

@@ -1,4 +1,4 @@
-import { Effect, Schema } from 'effect';
+import { DateTime, Effect, Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import {
   ADULT_AGE,
@@ -18,7 +18,7 @@ import { BadRequestBody, UnauthorizedBody } from '../../http/errors';
 
 const Profile = Schema.Struct({
   sex: sexSchema,
-  birthYear: integerBetween(1920, new Date().getFullYear() - ADULT_AGE),
+  birthYear: integerBetween(1920, DateTime.toDate(DateTime.nowUnsafe()).getFullYear() - ADULT_AGE),
   heightCm: integerBetween(100, 250),
   weightKg: between(30, 400),
   activityLevel: activityLevelSchema,

@@ -1,7 +1,7 @@
 import { UnexpectedFailure } from '../../shared/domain/refusals';
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { CoachPlate } from '@gloups/contracts';
-import { Effect, Exit, Layer } from 'effect';
+import { Array as Arr, DateTime, Effect, Exit, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import type { CoachMeal } from '../domain/coach';
 import { Coach, PlateNotFound } from './coach';
@@ -14,7 +14,7 @@ const message = (extra: Partial<CoachMessage> = {}): CoachMessage => ({
   id: 'message-1',
   role: 'assistant',
   content: 'Voilà',
-  createdAt: new Date(),
+  createdAt: DateTime.toDate(DateTime.nowUnsafe()),
   meals: [],
   plate: null,
   ...extra,
@@ -49,7 +49,7 @@ const memory = Layer.mergeAll(
     CoachMind,
     CoachMind.of({
       converse: () => {
-        if (turn === 'fails') return Effect.fail(new CoachUpstream({ cause: new UnexpectedFailure({ cause: 'model' }) }));
+        if (turn === 'fails') return Effect.fail(CoachUpstream.make({ cause: UnexpectedFailure.make({ cause: 'model' }) }));
         if (turn === 'dies') return Effect.die('database');
         return note('converse').pipe(Effect.as({ text: 'Oui', meals: [], lever: null, plate: null }));
       },
@@ -68,7 +68,6 @@ const memory = Layer.mergeAll(
 const provided = <A, E>(use: (coach: Coach['Service']) => Effect.Effect<A, E>) =>
   Effect.service(Coach).pipe(Effect.flatMap(use), Effect.provide(Coach.layer.pipe(Layer.provide(memory))));
 
-const run = <A, E>(use: (coach: Coach['Service']) => Effect.Effect<A, E>) => Effect.runPromise(provided(use));
 const ask = (coach: Coach['Service']) => coach.ask(user, 'Que manger ?', 'fr', () => Effect.void);
 
 beforeEach(() => {
@@ -81,75 +80,91 @@ beforeEach(() => {
 });
 
 describe('Coach.ask', () => {
-  it('spends a question, answers, then keeps the turn', async () => {
-    const reply = await run(ask);
+  it('spends a question, answers, then keeps the turn', () =>
+    Effect.gen(function* () {
+      const reply = yield* provided(ask);
 
-    expect(reply).toMatchObject({ text: 'Oui', messageId: 'answer-1' });
-    expect(calls).toEqual(['consume', 'converse', 'saveTurn']);
-  });
+      expect(reply).toMatchObject({ text: 'Oui', messageId: 'answer-1' });
+      expect(calls).toEqual(['consume', 'converse', 'saveTurn']);
+    }).pipe(Effect.runPromise));
 
-  it('gives the question back when the turn fails, and keeps nothing', async () => {
-    turn = 'fails';
-    await Effect.runPromiseExit(provided(ask));
+  it('gives the question back when the turn fails, and keeps nothing', () =>
+    Effect.gen(function* () {
+      turn = 'fails';
+      yield* Effect.exit(provided(ask));
 
-    expect(calls).toEqual(['consume', 'release']);
-  });
+      expect(calls).toEqual(['consume', 'release']);
+    }).pipe(Effect.runPromise));
 
-  it('gives the question back on a defect too', async () => {
-    turn = 'dies';
-    const exit = await Effect.runPromiseExit(provided(ask));
+  it('gives the question back on a defect too', () =>
+    Effect.gen(function* () {
+      turn = 'dies';
+      const exit = yield* Effect.exit(provided(ask));
 
-    expect(Exit.isFailure(exit)).toBe(true);
-    expect(calls).toEqual(['consume', 'release']);
-  });
+      expect(Exit.isFailure(exit)).toBe(true);
+      expect(calls).toEqual(['consume', 'release']);
+    }).pipe(Effect.runPromise));
 
-  it('gives nothing back to someone without a limit', async () => {
-    limit = null;
-    turn = 'fails';
-    await Effect.runPromiseExit(provided(ask));
+  it('gives nothing back to someone without a limit', () =>
+    Effect.gen(function* () {
+      limit = null;
+      turn = 'fails';
+      yield* Effect.exit(provided(ask));
 
-    expect(calls).toEqual(['consume']);
-  });
+      expect(calls).toEqual(['consume']);
+    }).pipe(Effect.runPromise));
 });
 
 describe('Coach.history', () => {
-  it('reads oldest first', async () => {
-    recent = [message({ id: 'new' }), message({ id: 'old' })];
-    const thread = await run((coach) => coach.history(user));
+  it('reads oldest first', () =>
+    Effect.gen(function* () {
+      recent = [message({ id: 'new' }), message({ id: 'old' })];
+      const thread = yield* provided((coach) => coach.history(user));
 
-    expect(thread.map(({ id }) => id)).toEqual(['old', 'new']);
-  });
+      expect(Arr.map(thread, ({ id }) => id)).toEqual(['old', 'new']);
+    }).pipe(Effect.runPromise));
 
-  it('marks an addition taken back since', async () => {
-    recent = [message({ meals: [noted, { ...noted, id: 'meal-2' }] })];
-    kept = ['meal-2'];
-    const [first] = await run((coach) => coach.history(user));
+  it('marks an addition taken back since', () =>
+    Effect.gen(function* () {
+      recent = [message({ meals: [noted, { ...noted, id: 'meal-2' }] })];
+      kept = ['meal-2'];
+      const [first] = yield* provided((coach) => coach.history(user));
 
-    expect(first?.meals.map(({ undone }) => undone)).toEqual([true, undefined]);
-  });
+      expect(first === undefined ? undefined : Arr.map(first.meals, ({ undone }) => undone)).toEqual([
+        true,
+        undefined,
+      ]);
+    }).pipe(Effect.runPromise));
 });
 
 describe('Coach.notePlate', () => {
-  it('refuses an answer without a plate', async () => {
-    expect(await run((coach) => Effect.flip(coach.notePlate(user, 'message-1', 'fr')))).toBeInstanceOf(PlateNotFound);
-  });
+  it('refuses an answer without a plate', () =>
+    Effect.gen(function* () {
+      const error = yield* provided((coach) => Effect.flip(coach.notePlate(user, 'message-1', 'fr')));
 
-  it('notes the plate once', async () => {
-    stored = message({ plate });
-    expect(await run((coach) => coach.notePlate(user, 'message-1', 'fr'))).toEqual(noted);
-    expect(calls).toEqual(['logPlate coach-plate:message-1', 'notePlate']);
+      expect(error).toBeInstanceOf(PlateNotFound);
+    }).pipe(Effect.runPromise));
 
-    calls = [];
-    stored = message({ plate: { ...plate, mealId: 'meal-1' }, meals: [noted] });
-    kept = ['meal-1'];
-    expect(await run((coach) => coach.notePlate(user, 'message-1', 'fr'))).toEqual(noted);
-    expect(calls).toEqual([]);
-  });
+  it('notes the plate once', () =>
+    Effect.gen(function* () {
+      stored = message({ plate });
+      const first = yield* provided((coach) => coach.notePlate(user, 'message-1', 'fr'));
+      expect(first).toEqual(noted);
+      expect(calls).toEqual(['logPlate coach-plate:message-1', 'notePlate']);
 
-  it('notes it again when the meal it made was deleted', async () => {
-    stored = message({ plate: { ...plate, mealId: 'meal-1' }, meals: [noted] });
-    await run((coach) => coach.notePlate(user, 'message-1', 'fr'));
+      calls = [];
+      stored = message({ plate: { ...plate, mealId: 'meal-1' }, meals: [noted] });
+      kept = ['meal-1'];
+      const again = yield* provided((coach) => coach.notePlate(user, 'message-1', 'fr'));
+      expect(again).toEqual(noted);
+      expect(calls).toEqual([]);
+    }).pipe(Effect.runPromise));
 
-    expect(calls).toEqual(['logPlate coach-plate:message-1', 'notePlate']);
-  });
+  it('notes it again when the meal it made was deleted', () =>
+    Effect.gen(function* () {
+      stored = message({ plate: { ...plate, mealId: 'meal-1' }, meals: [noted] });
+      yield* provided((coach) => coach.notePlate(user, 'message-1', 'fr'));
+
+      expect(calls).toEqual(['logPlate coach-plate:message-1', 'notePlate']);
+    }).pipe(Effect.runPromise));
 });

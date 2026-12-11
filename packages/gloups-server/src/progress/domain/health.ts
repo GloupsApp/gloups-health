@@ -1,4 +1,5 @@
-import { Schema } from 'effect';
+import { Array as Arr, Schema } from 'effect';
+import { dual } from 'effect/Function';
 
 export const WeightEntryId = Schema.String.pipe(Schema.brand('WeightEntryId'));
 export type WeightEntryId = typeof WeightEntryId.Type;
@@ -37,13 +38,14 @@ export interface StoredWeight {
  * What a sync may change. A reading the person typed or put right is their word,
  * and one they deleted stays deleted: the store on the phone never overrules them.
  */
-export function weightsToWrite(
-  readings: readonly WeightReading[],
-  stored: readonly StoredWeight[],
-  deleted: readonly Date[],
-): { readonly writes: WeightReading[]; readonly skipped: number } {
-  const byInstant = new Map(stored.map((entry) => [entry.measuredAt.getTime(), entry]));
-  const gone = new Set(deleted.map((instant) => instant.getTime()));
+type WeightPlan = { readonly writes: WeightReading[]; readonly skipped: number };
+
+export const weightsToWrite: {
+  (stored: readonly StoredWeight[], deleted: readonly Date[]): (readings: readonly WeightReading[]) => WeightPlan;
+  (readings: readonly WeightReading[], stored: readonly StoredWeight[], deleted: readonly Date[]): WeightPlan;
+} = dual(3, (readings: readonly WeightReading[], stored: readonly StoredWeight[], deleted: readonly Date[]) => {
+  const byInstant = new Map(Arr.map(stored, (entry) => [entry.measuredAt.getTime(), entry] as const));
+  const gone = new Set(Arr.map(deleted, (instant) => instant.getTime()));
 
   let skipped = 0;
   const writes = new Map<number, WeightReading>();
@@ -52,9 +54,9 @@ export function weightsToWrite(
     const entry = byInstant.get(instant);
     if (entry?.source === 'manual' || gone.has(instant)) {
       skipped += 1;
-    } else if (entry ? entry.kg !== reading.kg : !writes.has(instant)) {
+    } else if (entry === undefined ? !writes.has(instant) : entry.kg !== reading.kg) {
       writes.set(instant, reading);
     }
   }
   return { writes: [...writes.values()], skipped };
-}
+});

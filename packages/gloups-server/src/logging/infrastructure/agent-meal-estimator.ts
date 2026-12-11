@@ -1,5 +1,5 @@
 import { estimationSchema, safeParse } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { Agent } from '../../ai/agent';
 import { ciqualTool, ground } from './analysis/ciqual';
 import { localMoment } from './analysis/clock';
@@ -17,7 +17,7 @@ import { toEstimation, type StoredMeal } from '../domain/meal';
 import { zoneOf } from './meal-slot';
 
 function upstream(cause: Error) {
-  return new MealUpstream({ cause: asUpstream(cause) });
+  return MealUpstream.make({ cause: asUpstream(cause) });
 }
 
 export const mealEstimatorLayer = Layer.effect(
@@ -54,7 +54,7 @@ export const mealEstimatorLayer = Layer.effect(
         const estimation = safeParse(estimationSchema, answer.parsed);
         if (!estimation.success || estimation.data.notFood) return null;
 
-        return ground(estimation.data).items.map((item) => ({
+        return Arr.map(ground(estimation.data).items, (item) => ({
           name: item.name,
           quantity: item.quantity,
           unit: item.unit,
@@ -78,15 +78,16 @@ export const mealEstimatorLayer = Layer.effect(
     ) =>
       Effect.gen(function* () {
         const timeZone = yield* zoneOf(db, userId);
+        const message = yield* buildCorrectionMessage({
+          previous: toEstimation(meal),
+          correction: text,
+          eatenAtLabel: localMoment(meal.eatenAt, timeZone),
+          photo: image !== undefined,
+        });
         const ask = agent.run<unknown>({
           system: CORRECTION_SYSTEM_PROMPT,
           image,
-          text: buildCorrectionMessage({
-            previous: toEstimation(meal),
-            correction: text,
-            eatenAtLabel: localMoment(meal.eatenAt, timeZone),
-            photo: image !== undefined,
-          }),
+          text: message,
           schema: estimationJsonSchema(),
           tools: [ciqualTool(language)],
           effort: 'low',
@@ -99,7 +100,7 @@ export const mealEstimatorLayer = Layer.effect(
         // rare, and the second one almost never is.
         if (!corrected.success) corrected = safeParse(estimationSchema, (yield* ask).parsed);
         if (!corrected.success) {
-          return yield* new UnparseableEstimation({ message: 'correction_unparseable' });
+          return yield* UnparseableEstimation.make({ message: 'correction_unparseable' });
         }
         return ground(corrected.data);
       }).pipe(Effect.mapError(upstream));

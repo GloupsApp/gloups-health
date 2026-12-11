@@ -1,6 +1,6 @@
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import type { MealIdea, MealType } from '@gloups/contracts';
-import { Context, DateTime, Effect, Layer } from 'effect';
+import { Array as Arr, Context, DateTime, Effect, Layer } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -34,7 +34,7 @@ export class Ideas extends Context.Service<
       emit: (event: IdeasEvent) => Effect.Effect<void>,
     ): Effect.Effect<void, AccountGone | IdeasNotWritten | QuotaExhausted>;
   }
->()('gloups/planning/Ideas') {
+>()('@gloups/server/planning/application/ideas') {
   static readonly layer = Layer.effect(
     Ideas,
     Effect.gen(function* () {
@@ -92,12 +92,12 @@ export class Ideas extends Context.Service<
           if (ideas === null) {
             yield* Effect.logError('Model returned no parseable ideas');
             if (quota.limit !== null) yield* allowance.release(userId, now);
-            return yield* new IdeasNotWritten();
+            return yield* IdeasNotWritten.make({});
           }
           yield* Effect.forEach(
-            ideas.filter((idea) => idea.totalKcal <= ceiling),
+            Arr.filter(ideas, (idea) => idea.totalKcal <= ceiling),
             (idea) => emit({ type: 'idea', idea }),
-            { discard: true },
+            { concurrency: 1, discard: true },
           );
         }
 

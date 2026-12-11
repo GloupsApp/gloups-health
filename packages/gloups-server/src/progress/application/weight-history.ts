@@ -30,4 +30,4 @@ export class WeightHistory extends Context.Service<
     /** One transaction, alone on this person's weights: a failure undoes all of it. */
     withWeightLock<A, E, R>(userId: UserId, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R>;
   }
->()('gloups/progress/WeightHistory') {}
+>()('@gloups/server/progress/application/weight-history/WeightHistory') {}

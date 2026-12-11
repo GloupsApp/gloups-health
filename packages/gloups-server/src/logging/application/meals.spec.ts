@@ -1,7 +1,7 @@
 import { UnexpectedFailure } from '../../shared/domain/refusals';
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { Estimation, FavoriteLine, Meal } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { DateTime, Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import {
   AlternativeNotFound,
@@ -20,7 +20,7 @@ import { MealRecords } from './meal-records';
 import { Meals } from './meals';
 
 const user = UserId.make('user-1');
-const now = new Date(Date.UTC(2026, 8, 10, 12));
+const now = DateTime.toDateUtc(DateTime.makeUnsafe(Date.UTC(2026, 8, 10, 12)));
 
 const line = (id: string, extra: Partial<StoredLine> = {}): StoredLine => ({
   id,
@@ -81,7 +81,7 @@ const food: FavoriteLine = {
 };
 
 const meal = { id: 'meal-1' } as Meal;
-const refused = new MealUpstream({ cause: new UnexpectedFailure({ cause: 'quota spent' }) });
+const refused = MealUpstream.make({ cause: UnexpectedFailure.make({ cause: 'quota spent' }) });
 
 let found: StoredMeal | undefined;
 let limit: number | null;
@@ -148,12 +148,7 @@ const memory = Layer.mergeAll(
 );
 
 const run = <A, E>(use: (meals: Meals['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(Meals).pipe(
-      Effect.flatMap(use),
-      Effect.provide(Meals.layer.pipe(Layer.provide(memory))),
-    ),
-  );
+  Effect.service(Meals).pipe(Effect.flatMap(use), Effect.provide(Meals.layer.pipe(Layer.provide(memory))));
 
 const failure = <A, E>(use: (meals: Meals['Service']) => Effect.Effect<A, E>) =>
   run((meals) => Effect.flip(use(meals)));
@@ -168,154 +163,224 @@ beforeEach(() => {
 });
 
 describe('analyses', () => {
-  it('spends nothing to add known values', async () => {
-    await run((meals) => meals.addItems(user, 'meal-1', { items: [food] }, 'fr'));
+  it('spends nothing to add known values', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((meals) => meals.addItems(user, 'meal-1', { items: [food] }, 'fr'));
 
-    expect(calls).toEqual(['addLines']);
-  });
+        expect(calls).toEqual(['addLines']);
+      }),
+    ));
 
-  it('spends an analysis to read a sentence', async () => {
-    await run((meals) => meals.addItems(user, 'meal-1', { text: 'un naan' }, 'fr'));
+  it('spends an analysis to read a sentence', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((meals) => meals.addItems(user, 'meal-1', { text: 'un naan' }, 'fr'));
 
-    expect(calls).toEqual(['consume', 'addLines']);
-  });
+        expect(calls).toEqual(['consume', 'addLines']);
+      }),
+    ));
 
-  it('gives the analysis back when the sentence names no food', async () => {
-    foods = null;
-    const error = await failure((meals) => meals.addItems(user, 'meal-1', { text: 'bonjour' }, 'fr'));
+  it('gives the analysis back when the sentence names no food', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        foods = null;
+        const error = yield* failure((meals) => meals.addItems(user, 'meal-1', { text: 'bonjour' }, 'fr'));
 
-    expect(error).toBeInstanceOf(NotFood);
-    expect(calls).toEqual(['consume', 'release']);
-  });
+        expect(error).toBeInstanceOf(NotFood);
+        expect(calls).toEqual(['consume', 'release']);
+      }),
+    ));
 
-  it('gives the analysis back when the model fails, keeping the failure whole', async () => {
-    estimatorFails = true;
-    const error = await failure((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
+  it('gives the analysis back when the model fails, keeping the failure whole', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        estimatorFails = true;
+        const error = yield* failure((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
 
-    expect(error).toBe(refused);
-    expect(calls).toEqual(['consume', 'release']);
-  });
+        expect(error).toBe(refused);
+        expect(calls).toEqual(['consume', 'release']);
+      }),
+    ));
 
-  it('gives nothing back to someone without a limit', async () => {
-    limit = null;
-    estimatorFails = true;
-    await failure((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
+  it('gives nothing back to someone without a limit', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        limit = null;
+        estimatorFails = true;
+        yield* failure((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
 
-    expect(calls).toEqual(['consume']);
-  });
+        expect(calls).toEqual(['consume']);
+      }),
+    ));
 
-  it('keeps a spent quota whole, and asks the model nothing', async () => {
-    consumeFails = true;
+  it('keeps a spent quota whole, and asks the model nothing', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        consumeFails = true;
 
-    expect(await failure((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'))).toBe(refused);
-    expect(calls).toEqual([]);
-  });
+        const correctRefusal = yield* failure((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
+        expect(correctRefusal).toBe(refused);
+        expect(calls).toEqual([]);
+      }),
+    ));
 
-  it('shows the model the plate before spending an analysis', async () => {
-    found = stored([line('a')], {
-      photos: [{ id: 'photo-1', key: 'key-1', position: 0, takenAt: now }],
-    });
-    await run((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
+  it('shows the model the plate before spending an analysis', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        found = stored([line('a')], {
+          photos: [{ id: 'photo-1', key: 'key-1', position: 0, takenAt: now }],
+        });
+        yield* run((meals) => meals.correct(user, 'meal-1', 'plus de riz', 'fr'));
 
-    expect(calls).toEqual(['readPhoto', 'consume', 'replaceEstimation']);
-  });
+        expect(calls).toEqual(['readPhoto', 'consume', 'replaceEstimation']);
+      }),
+    ));
 });
 
 describe('lines', () => {
-  it('refuses a meal or a line it cannot find', async () => {
-    expect(await failure((meals) => meals.confirmItem(user, 'meal-1', 'x'))).toBeInstanceOf(ItemNotFound);
+  it('refuses a meal or a line it cannot find', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const confirmItemRefusal = yield* failure((meals) => meals.confirmItem(user, 'meal-1', 'x'));
+        expect(confirmItemRefusal).toBeInstanceOf(ItemNotFound);
 
-    found = undefined;
-    expect(await failure((meals) => meals.get(user, 'meal-1'))).toBeInstanceOf(MealNotFound);
-  });
+        found = undefined;
+        const getRefusal = yield* failure((meals) => meals.get(user, 'meal-1'));
+        expect(getRefusal).toBeInstanceOf(MealNotFound);
+      }),
+    ));
 
-  it('refuses an alternative the model never offered', async () => {
-    expect(await failure((meals) => meals.swapItem(user, 'meal-1', 'a', 'Vin'))).toBeInstanceOf(
-      AlternativeNotFound,
-    );
-  });
+  it('refuses an alternative the model never offered', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const swapItemRefusal = yield* failure((meals) => meals.swapItem(user, 'meal-1', 'a', 'Vin'));
+        expect(swapItemRefusal).toBeInstanceOf(
+          AlternativeNotFound,
+        );
+      }),
+    ));
 
-  it('learns from a swap, unless told not to', async () => {
-    const alternatives = [{ name: 'Vin', kcal: 1, proteinG: 0, carbG: 0, fatG: 0, fiberG: 0, alcoholG: 1 }];
-    found = stored([line('a', { alternatives }), line('b')]);
+  it('learns from a swap, unless told not to', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const alternatives = [{ name: 'Vin', kcal: 1, proteinG: 0, carbG: 0, fatG: 0, fiberG: 0, alcoholG: 1 }];
+        found = stored([line('a', { alternatives }), line('b')]);
 
-    await run((meals) => meals.swapItem(user, 'meal-1', 'a', 'Vin'));
-    expect(calls).toEqual(['changeLine', 'noteCorrection']);
+        yield* run((meals) => meals.swapItem(user, 'meal-1', 'a', 'Vin'));
+        expect(calls).toEqual(['changeLine', 'noteCorrection']);
 
-    calls = [];
-    await run((meals) => meals.swapItem(user, 'meal-1', 'a', 'Vin', false));
-    expect(calls).toEqual(['changeLine']);
-  });
+        calls = [];
+        yield* run((meals) => meals.swapItem(user, 'meal-1', 'a', 'Vin', false));
+        expect(calls).toEqual(['changeLine']);
+      }),
+    ));
 
-  it('cannot resize a line with no quantity', async () => {
-    found = stored([line('a', { quantity: 0 })]);
+  it('cannot resize a line with no quantity', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        found = stored([line('a', { quantity: 0 })]);
 
-    expect(await failure((meals) => meals.resize(user, 'meal-1', 'a', 10))).toBeInstanceOf(ItemNotMeasurable);
-  });
+        const resizeRefusal = yield* failure((meals) => meals.resize(user, 'meal-1', 'a', 10));
+        expect(resizeRefusal).toBeInstanceOf(ItemNotMeasurable);
+      }),
+    ));
 
-  it('learns from more of a food, not from the same portion in other words', async () => {
-    await run((meals) => meals.resize(user, 'meal-1', 'a', 150));
-    expect(calls).toEqual(['changeLine', 'notePortionFix']);
+  it('learns from more of a food, not from the same portion in other words', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((meals) => meals.resize(user, 'meal-1', 'a', 150));
+        expect(calls).toEqual(['changeLine', 'notePortionFix']);
 
-    calls = [];
-    await run((meals) => meals.resize(user, 'meal-1', 'a', 3, 'tranches'));
-    expect(calls).toEqual(['changeLine']);
-  });
+        calls = [];
+        yield* run((meals) => meals.resize(user, 'meal-1', 'a', 3, 'tranches'));
+        expect(calls).toEqual(['changeLine']);
+      }),
+    ));
 
-  it('keeps at least one line', async () => {
-    found = stored([line('a')]);
+  it('keeps at least one line', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        found = stored([line('a')]);
 
-    expect(await failure((meals) => meals.removeItem(user, 'meal-1', 'a'))).toBeInstanceOf(LastItem);
-  });
+        const removeItemRefusal = yield* failure((meals) => meals.removeItem(user, 'meal-1', 'a'));
+        expect(removeItemRefusal).toBeInstanceOf(LastItem);
+      }),
+    ));
 
-  it('says in words what it invented when it was unsure', async () => {
-    found = stored([line('a', { confidence: 0.2 }), line('b')]);
-    await run((meals) => meals.removeItem(user, 'meal-1', 'a'));
+  it('says in words what it invented when it was unsure', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        found = stored([line('a', { confidence: 0.2 }), line('b')]);
+        yield* run((meals) => meals.removeItem(user, 'meal-1', 'a'));
 
-    expect(calls).toEqual(['removeLines', 'notePortionFix', 'noteCorrection']);
-  });
+        expect(calls).toEqual(['removeLines', 'notePortionFix', 'noteCorrection']);
+      }),
+    ));
 
-  it('never splits off a whole meal', async () => {
-    expect(await failure((meals) => meals.split(user, 'meal-1', ['a', 'b']))).toBeInstanceOf(WholeMeal);
-    expect(await failure((meals) => meals.split(user, 'meal-1', ['x']))).toBeInstanceOf(ItemNotFound);
-  });
+  it('never splits off a whole meal', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const wholeMeal = yield* failure((meals) => meals.split(user, 'meal-1', ['a', 'b']));
+        expect(wholeMeal).toBeInstanceOf(WholeMeal);
+        const unknownLine = yield* failure((meals) => meals.split(user, 'meal-1', ['x']));
+        expect(unknownLine).toBeInstanceOf(ItemNotFound);
+      }),
+    ));
 });
 
 describe('the plate', () => {
-  it('has nothing to rescale without a reference', async () => {
-    found = stored([line('a')], { scale: null });
+  it('has nothing to rescale without a reference', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        found = stored([line('a')], { scale: null });
 
-    expect(await failure((meals) => meals.rescale(user, 'meal-1', 'smaller'))).toBeInstanceOf(NothingMeasured);
-  });
+        const rescaleRefusal = yield* failure((meals) => meals.rescale(user, 'meal-1', 'smaller'));
+        expect(rescaleRefusal).toBeInstanceOf(NothingMeasured);
+      }),
+    ));
 
-  it('writes nothing when the answer does not change', async () => {
-    await run((meals) => meals.rescale(user, 'meal-1', 'asIs'));
-    await run((meals) => meals.setEatenShare(user, 'meal-1', 'all'));
+  it('writes nothing when the answer does not change', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((meals) => meals.rescale(user, 'meal-1', 'asIs'));
+        yield* run((meals) => meals.setEatenShare(user, 'meal-1', 'all'));
 
-    expect(calls).toEqual([]);
-  });
+        expect(calls).toEqual([]);
+      }),
+    ));
 
-  it('settles the assumed fat, or removes it and learns', async () => {
-    found = stored([line('a'), line('oil', { hidden: true })]);
+  it('settles the assumed fat, or removes it and learns', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        found = stored([line('a'), line('oil', { hidden: true })]);
 
-    await run((meals) => meals.confirmCooking(user, 'meal-1', true));
-    expect(calls).toEqual(['settleHidden']);
+        yield* run((meals) => meals.confirmCooking(user, 'meal-1', true));
+        expect(calls).toEqual(['settleHidden']);
 
-    calls = [];
-    await run((meals) => meals.confirmCooking(user, 'meal-1', false));
-    expect(calls).toEqual(['removeLines', 'notePortionFix']);
-  });
+        calls = [];
+        yield* run((meals) => meals.confirmCooking(user, 'meal-1', false));
+        expect(calls).toEqual(['removeLines', 'notePortionFix']);
+      }),
+    ));
 
-  it('never leaves a meal without lines over cooking', async () => {
-    found = stored([line('oil', { hidden: true })]);
+  it('never leaves a meal without lines over cooking', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        found = stored([line('oil', { hidden: true })]);
 
-    expect(await failure((meals) => meals.confirmCooking(user, 'meal-1', false))).toBeInstanceOf(LastItem);
-  });
+        const confirmCookingRefusal = yield* failure((meals) => meals.confirmCooking(user, 'meal-1', false));
+        expect(confirmCookingRefusal).toBeInstanceOf(LastItem);
+      }),
+    ));
 
-  it('removes the rows before the pictures', async () => {
-    found = stored([line('a')], { photos: [{ id: 'photo-1', key: 'key-1', position: 0, takenAt: now }] });
-    await run((meals) => meals.remove(user, 'meal-1'));
+  it('removes the rows before the pictures', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        found = stored([line('a')], { photos: [{ id: 'photo-1', key: 'key-1', position: 0, takenAt: now }] });
+        yield* run((meals) => meals.remove(user, 'meal-1'));
 
-    expect(calls).toEqual(['remove', 'removePhoto key-1']);
-  });
+        expect(calls).toEqual(['remove', 'removePhoto key-1']);
+      }),
+    ));
 });

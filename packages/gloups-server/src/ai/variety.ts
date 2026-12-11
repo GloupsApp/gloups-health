@@ -1,4 +1,4 @@
-import { Effect, Random } from 'effect';
+import { Array as Arr, Effect, Random } from 'effect';
 import type { Database } from '../db/database';
 import { dateAt } from '../shared/domain/wall-clock';
 
@@ -59,7 +59,7 @@ export const recentTitles = Effect.fnUntraced(function* (db: Database['Service']
     ],
     { concurrency: 'unbounded' },
   );
-  return [...new Set([...planned, ...eaten].map((row) => row.title))].slice(0, MAX_TITLES);
+  return [...new Set(Arr.map([...planned, ...eaten], (row) => row.title))].slice(0, MAX_TITLES);
 });
 
 /**

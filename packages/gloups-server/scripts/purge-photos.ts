@@ -5,54 +5,56 @@
  *   bun run --filter @gloups/server purge:photos            (reads and reports)
  *   bun run --filter @gloups/server purge:photos -- --apply
  */
-import { Effect } from 'effect';
-import { withDatabase, type Database } from '../src/db/database';
-import { readdir, rm, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { BunServices } from '@effect/platform-bun';
+import { Array as Arr, Config, Console, Effect, FileSystem, Path, String as Str } from 'effect';
+import { Database } from '../src/db/database';
+import { scriptDatabaseLayer } from './script-database';
 
 const apply = process.argv.includes('--apply');
 
-async function main(db: Database['Service']): Promise<void> {
-  const root = resolve(process.env.GLOUPS_PHOTO_DIR ?? '.photos');
+const main = Effect.gen(function* () {
+  const db = yield* Database;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const photoDir = yield* Config.String('GLOUPS_PHOTO_DIR').pipe(Config.withDefault('.photos'));
+  const root = path.resolve(photoDir);
 
-  const users = new Set(
-    (await Effect.runPromise(db.query.user.findMany({ columns: { id: true } }))).map((user) => user.id),
-  );
-  const keys = new Set(
-    (await Effect.runPromise(db.query.mealPhoto.findMany({ columns: { key: true } }))).map(
-      (photo) => photo.key,
-    ),
-  );
+  const userRows = yield* db.query.user.findMany({ columns: { id: true } });
+  const users = new Set(Arr.map(userRows, (user) => user.id));
+  const photoRows = yield* db.query.mealPhoto.findMany({ columns: { key: true } });
+  const keys = new Set(Arr.map(photoRows, (photo) => photo.key));
+  const sizeOf = (file: string) => fs.stat(file).pipe(Effect.map((info) => Number(info.size)));
 
   let orphans = 0;
   let bytes = 0;
-  for (const folder of await readdir(root).catch(() => [] as string[])) {
-    const dir = join(root, folder);
-    if (!(await stat(dir)).isDirectory()) continue;
+  const folders = yield* fs.readDirectory(root).pipe(Effect.orElseSucceed((): string[] => []));
+  for (const folder of folders) {
+    const dir = path.join(root, folder);
+    if ((yield* fs.stat(dir)).type !== 'Directory') continue;
 
     if (!users.has(folder)) {
-      const files = await readdir(dir);
-      for (const file of files) bytes += (await stat(join(dir, file))).size;
+      const files = yield* fs.readDirectory(dir);
+      for (const file of files) bytes += yield* sizeOf(path.join(dir, file));
       orphans += files.length;
-      console.log(`${folder}: personne partie, ${files.length} fichiers`);
-      if (apply) await rm(dir, { recursive: true, force: true });
+      yield* Console.log(`${folder}: personne partie, ${files.length} fichiers`);
+      if (apply) yield* fs.remove(dir, { recursive: true, force: true });
       continue;
     }
 
-    for (const file of await readdir(dir)) {
+    for (const file of yield* fs.readDirectory(dir)) {
       // A smaller copy lives as long as the photo it was made from.
-      const key = `${folder}/${file}`.replace(/\.w\d+\.jpg$/, '');
+      const key = Str.replace(`${folder}/${file}`, /\.w\d+\.jpg$/, '');
       if (keys.has(key)) continue;
-      bytes += (await stat(join(dir, file))).size;
+      bytes += yield* sizeOf(path.join(dir, file));
       orphans += 1;
-      console.log(`${key}: aucun repas`);
-      if (apply) await rm(join(dir, file), { force: true });
+      yield* Console.log(`${key}: aucun repas`);
+      if (apply) yield* fs.remove(path.join(dir, file), { force: true });
     }
   }
 
-  console.log(
+  yield* Console.log(
     `${orphans} fichiers, ${(bytes / 1024 / 1024).toFixed(1)} Mo ${apply ? 'supprimés' : 'à supprimer, relance avec --apply'}.`,
   );
-}
+});
 
-await withDatabase(main);
+await main.pipe(Effect.provide([scriptDatabaseLayer, BunServices.layer]), Effect.runPromise);

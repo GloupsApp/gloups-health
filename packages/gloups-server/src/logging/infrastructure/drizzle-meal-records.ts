@@ -1,6 +1,6 @@
 import { totalsFromEstimation, type Estimation, type MealType } from '@gloups/contracts';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { alreadyLogged, isDuplicateSend, twinMeal } from './analysis/persist';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
@@ -118,7 +118,7 @@ export const mealRecordsLayer = Layer.effect(
           Effect.gen(function* () {
             yield* tx
               .insert(tables.mealItem)
-              .values(lines.map((line) => ({ ...line, mealId })) as never)
+              .values(Arr.map(lines, (line) => ({ ...line, mealId })) as never)
               .returning();
             return yield* updateMeal(tx, mealId, totals);
           }),
@@ -195,16 +195,17 @@ export const mealRecordsLayer = Layer.effect(
             requireRow(rows[0]);
             if (lines.length > 0 && fields.length > 0) {
               // One statement for the whole meal, however many lines it holds.
-              const columns = fields.map((field) => tables.mealItem[field]);
+              const columns = Arr.map(fields, (field) => tables.mealItem[field]);
               const names = sql.join(
-                columns.map((column) => sql.identifier(column.name)),
+                Arr.map(columns, (column) => sql.identifier(column.name)),
                 sql`, `,
               );
               const values = sql.join(
-                lines.map(
+                Arr.map(
+                  lines,
                   (line) =>
                     sql`(${line.id}, ${sql.join(
-                      fields.map((field, index) => sql`${line[field]}::${sql.raw(columns[index].getSQLType())}`),
+                      Arr.map(fields, (field, index) => sql`${line[field]}::${sql.raw(columns[index].getSQLType())}`),
                       sql`, `,
                     )})`,
                 ),
@@ -212,7 +213,7 @@ export const mealRecordsLayer = Layer.effect(
               );
               const written = yield* tx.execute<{ id: string }>(
                 sql`update ${tables.mealItem} set ${sql.join(
-                  columns.map((column) => sql`${sql.identifier(column.name)} = v.${sql.identifier(column.name)}`),
+                  Arr.map(columns, (column) => sql`${sql.identifier(column.name)} = v.${sql.identifier(column.name)}`),
                   sql`, `,
                 )} from (values ${values}) as v(id, ${names}) where ${and(
                   sql`${tables.mealItem.id} = v.id`,
@@ -246,7 +247,7 @@ export const mealRecordsLayer = Layer.effect(
                 title: estimation.title,
                 mealType: estimation.mealType as MealTypeRow,
               },
-              estimation.items.map((item, position) => ({ ...item, position })),
+              Arr.map(estimation.items, (item, position) => ({ ...item, position })),
             );
           }),
         )

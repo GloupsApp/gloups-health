@@ -28,7 +28,7 @@ export class Planning extends Context.Service<
     /** Eating a plan twice answers the same meal instead of logging another. */
     eaten(userId: UserId, id: PlannedMealId): Effect.Effect<Meal, PlannedMealNotFound>;
   }
->()('gloups/planning/Planning') {
+>()('@gloups/server/planning/application/planning') {
   static readonly layer = Layer.effect(
     Planning,
     Effect.gen(function* () {
@@ -49,7 +49,7 @@ export class Planning extends Context.Service<
         input: Slot & { readonly mealId: string },
       ) {
         const meal = yield* journal.findSource(userId, input.mealId);
-        if (meal === undefined) return yield* new SourceMealNotFound();
+        if (meal === undefined) return yield* SourceMealNotFound.make({});
         return yield* plan(userId, inputFromMeal({ date: input.date, mealType: input.mealType }, meal));
       });
 
@@ -59,7 +59,7 @@ export class Planning extends Context.Service<
 
       const remove = Effect.fn('Planning.remove')(function* (userId: UserId, id: PlannedMealId) {
         const removed = yield* plans.withPlanLock(userId, plans.remove(userId, id));
-        if (!removed) return yield* new PlannedMealNotFound();
+        if (!removed) return yield* PlannedMealNotFound.make({});
       });
 
       const eaten = Effect.fn('Planning.eaten')(function* (userId: UserId, id: PlannedMealId) {
@@ -68,7 +68,7 @@ export class Planning extends Context.Service<
           userId,
           Effect.gen(function* () {
             const planned = yield* plans.find(userId, id);
-            if (planned === undefined) return yield* new PlannedMealNotFound();
+            if (planned === undefined) return yield* PlannedMealNotFound.make({});
 
             if (planned.doneMealId !== null) {
               const existing = yield* journal.find(userId, planned.doneMealId);
@@ -77,7 +77,7 @@ export class Planning extends Context.Service<
 
             const meal = yield* journal.record(userId, mealFromPlan(planned), now);
             const marked = yield* plans.markEaten(userId, id, meal.id);
-            if (!marked) return yield* new PlannedMealNotFound();
+            if (!marked) return yield* PlannedMealNotFound.make({});
             return meal;
           }),
         );

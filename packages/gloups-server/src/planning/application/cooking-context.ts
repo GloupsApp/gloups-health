@@ -26,4 +26,4 @@ export class CookingContext extends Context.Service<
     read(userId: UserId, now: Date): Effect.Effect<CookingBrief>;
     readDays(userId: UserId, dates: readonly string[], now: Date): Effect.Effect<DaysBrief>;
   }
->()('gloups/planning/CookingContext') {}
+>()('@gloups/server/planning/application/cooking-context/CookingContext') {}

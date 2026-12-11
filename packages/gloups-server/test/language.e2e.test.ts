@@ -41,63 +41,96 @@ describe('the language of an answer', () => {
   let claude: AgentStub;
   let accessToken: string;
 
-  beforeAll(async () => {
-    claude = new AgentStub();
-    claude.next = estimation;
-    app = await startTestApi(claude, { GLOUPS_FREE_ANALYSES_PER_DAY: '20', GLOUPS_FREE_COACH_PER_WEEK: '20' });
-    db = app.db;
-    accessToken = (await signInAs(app.url, 'test-language-1')).body.accessToken;
-  });
+  beforeAll(() =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        claude = new AgentStub();
+        claude.next = estimation;
+        app = yield* Effect.promise(() =>
+          startTestApi(claude, { GLOUPS_FREE_ANALYSES_PER_DAY: '20', GLOUPS_FREE_COACH_PER_WEEK: '20' }),
+        );
+        db = app.db;
+        accessToken = (yield* Effect.promise(() => signInAs(app.url, 'test-language-1'))).body.accessToken;
+      }),
+    ),
+  );
 
-  afterAll(async () => {
-    await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-language-%')));
-      await Effect.runPromise(db.delete(tables.analysisCache));
-    });
-  });
+  afterAll(() =>
+    app?.close(() =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          yield* db.delete(tables.user).where(like(tables.user.email, 'test-language-%'));
+          yield* db.delete(tables.analysisCache);
+        }),
+      ),
+    ),
+  );
 
   const auth = () => ({ Authorization: `Bearer ${accessToken}` });
 
   /** Each sentence is new, so no cached answer stands in for the model. */
-  const analyse = async (text: string, headers: Record<string, string> = {}) => {
-    await request(app.url)
-      .post('/analysis/text')
-      .set({ ...auth(), ...headers })
-      .send({ text, eatenAt: '2026-09-10T07:20:00.000Z' })
-      .expect(201);
+  const analyse = Effect.fnUntraced(function* (text: string, headers: Record<string, string> = {}) {
+    yield* Effect.promise(() =>
+      request(app.url)
+        .post('/analysis/text')
+        .set({ ...auth(), ...headers })
+        .send({ text, eatenAt: '2026-09-10T07:20:00.000Z' })
+        .expect(201),
+    );
     return claude.languages.at(-1);
-  };
-
-  it('reaches the model in the language the app asks for', async () => {
-    expect(await analyse('two scrambled eggs', { 'accept-language': 'en' })).toBe('en');
-    expect(await analyse('deux œufs brouillés', { 'accept-language': 'fr' })).toBe('fr');
-    expect(await analyse('trois œufs brouillés', { 'accept-language': 'fr-CA, en;q=0.5' })).toBe('fr');
   });
 
-  it('speaks English to a request that names no language', async () => {
-    expect(await analyse('four scrambled eggs')).toBe('en');
-    expect(await analyse('five scrambled eggs', { 'accept-language': 'de-DE' })).toBe('en');
-  });
+  it('reaches the model in the language the app asks for', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const english = yield* analyse('two scrambled eggs', { 'accept-language': 'en' });
+        expect(english).toBe('en');
+        const french = yield* analyse('deux œufs brouillés', { 'accept-language': 'fr' });
+        expect(french).toBe('fr');
+        const canadian = yield* analyse('trois œufs brouillés', { 'accept-language': 'fr-CA, en;q=0.5' });
+        expect(canadian).toBe('fr');
+      }),
+    ));
 
-  it('carries the language into the coach and the meals it notes', async () => {
-    claude.toolCalls = [{ name: 'log_meal', input: { description: 'six scrambled eggs' } }];
-    claude.reply = 'Logged.';
-    const before = claude.languages.length;
-    await request(app.url)
-      .post('/coach/messages')
-      .set({ ...auth(), 'accept-language': 'en' })
-      .send({ text: 'I had six scrambled eggs' })
-      .expect(200);
+  it('speaks English to a request that names no language', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const unnamed = yield* analyse('four scrambled eggs');
+        expect(unnamed).toBe('en');
+        const german = yield* analyse('five scrambled eggs', { 'accept-language': 'de-DE' });
+        expect(german).toBe('en');
+      }),
+    ));
 
-    // The conversation, then the analysis its tool ran.
-    expect(claude.languages.slice(before)).toEqual(['en', 'en']);
-  });
+  it('carries the language into the coach and the meals it notes', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        claude.toolCalls = [{ name: 'log_meal', input: { description: 'six scrambled eggs' } }];
+        claude.reply = 'Logged.';
+        const before = claude.languages.length;
+        yield* Effect.promise(() =>
+          request(app.url)
+            .post('/coach/messages')
+            .set({ ...auth(), 'accept-language': 'en' })
+            .send({ text: 'I had six scrambled eggs' })
+            .expect(200),
+        );
 
-  it('writes its own words in the language asked for', async () => {
-    claude.toolCalls = [];
-    claude.reply = '';
-    const turn = await request(app.url).post('/coach/messages').set(auth()).send({ text: 'endless loop?' }).expect(200);
+        // The conversation, then the analysis its tool ran.
+        expect(claude.languages.slice(before)).toEqual(['en', 'en']);
+      }),
+    ));
 
-    expect(turn.text).toContain('Could you rephrase?');
-  });
+  it('writes its own words in the language asked for', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        claude.toolCalls = [];
+        claude.reply = '';
+        const turn = yield* Effect.promise(() =>
+          request(app.url).post('/coach/messages').set(auth()).send({ text: 'endless loop?' }).expect(200),
+        );
+
+        expect(turn.text).toContain('Could you rephrase?');
+      }),
+    ));
 });

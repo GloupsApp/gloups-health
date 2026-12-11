@@ -1,4 +1,5 @@
 import { Cause, Data, Exit, Option, Tracer } from 'effect';
+import { dual } from 'effect/Function';
 
 /**
  * Everything a span may say. Effect records the URL with its query, the user
@@ -108,20 +109,26 @@ class PrivateSpan implements Tracer.Span {
  * context sent by a client is ignored: it would let anyone choose a trace or
  * turn sampling off, so every request starts its own trace.
  */
-export function privateTracer(tracer: Tracer.Tracer, sampleRatio: number, draw = Math.random) {
-  return Tracer.make({
-    span(options) {
-      const remote = Option.isSome(options.parent) && options.parent.value._tag === 'ExternalSpan';
-      const root = remote || Option.isNone(options.parent);
-      return new PrivateSpan(
-        tracer.span({
-          ...options,
-          parent: remote ? Option.none() : options.parent,
-          links: [],
-          sampled: root ? (remote || options.sampled) && draw() < sampleRatio : options.sampled,
-        }),
-      );
-    },
-    context: tracer.context,
-  });
-}
+export const privateTracer: {
+  (tracer: Tracer.Tracer, sampleRatio: number, draw?: () => number): Tracer.Tracer;
+  (sampleRatio: number, draw?: () => number): (tracer: Tracer.Tracer) => Tracer.Tracer;
+} = dual(
+  // Only the pipeable form starts with the ratio.
+  (args) => typeof args[0] !== 'number',
+  (tracer: Tracer.Tracer, sampleRatio: number, draw: () => number = Math.random): Tracer.Tracer =>
+    Tracer.make({
+      span(options) {
+        const remote = Option.isSome(options.parent) && options.parent.value._tag === 'ExternalSpan';
+        const root = remote || Option.isNone(options.parent);
+        return new PrivateSpan(
+          tracer.span({
+            ...options,
+            parent: remote ? Option.none() : options.parent,
+            links: [],
+            sampled: root ? (remote || options.sampled) && draw() < sampleRatio : options.sampled,
+          }),
+        );
+      },
+      context: tracer.context,
+    }),
+);

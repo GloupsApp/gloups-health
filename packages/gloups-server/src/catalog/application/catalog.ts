@@ -1,5 +1,5 @@
 import type { Meal, MealType } from '@gloups/contracts';
-import { Clock, Context, Effect, Layer, Option, Result } from 'effect';
+import { Array as Arr, Clock, Context, Effect, Layer, Option, Result } from 'effect';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
 import { type CatalogUnavailable, ProductNotFound } from '../domain/errors';
@@ -58,7 +58,7 @@ export class Catalog extends Context.Service<
     ): Effect.Effect<ServedAlternative[], ProductNotFound | CatalogUnavailable>;
     logProduct(input: ProductLog): Effect.Effect<{ meal: Meal }, ProductNotFound | CatalogUnavailable>;
   }
->()('gloups/catalog/Catalog') {
+>()('@gloups/server/catalog/application/catalog') {
   static readonly layer = Layer.effect(
     Catalog,
     Effect.gen(function* () {
@@ -77,7 +77,7 @@ export class Catalog extends Context.Service<
         if (codes.length === 0) return { known: [] as AdditiveFacts[], unread: none };
 
         const known = yield* products.knownAdditives(codes);
-        const missing = codes.filter((code) => !known.some((row) => row.code === code));
+        const missing = Arr.filter(codes, (code) => !Arr.some(known, (row) => row.code === code));
         if (missing.length === 0) return { known, unread: none };
 
         // A fiche without the verdicts is still a fiche, so a failure here only
@@ -92,7 +92,8 @@ export class Catalog extends Context.Service<
         rateProduct(product, orderFacts(product.additives, facts.known, facts.unread));
 
       const rate = Effect.fnUntraced(function* (product: CatalogProduct) {
-        return rated(product, yield* additiveFacts(product.additives));
+        const facts = yield* additiveFacts(product.additives);
+        return rated(product, facts);
       });
 
       /**
@@ -122,7 +123,8 @@ export class Catalog extends Context.Service<
         const now = yield* Clock.currentTimeMillis;
         const cached = yield* products.findCached(barcode);
         if (cached !== undefined && isFresh(cached, now)) {
-          return yield* rate(yield* fill(cached.product, cached.macrosFilled));
+          const filled = yield* fill(cached.product, cached.macrosFilled);
+          return yield* rate(filled);
         }
 
         const answer = yield* Effect.result(source.fetchProduct(barcode));
@@ -137,7 +139,7 @@ export class Catalog extends Context.Service<
 
           // Only a source that answered can say a product does not exist.
           if (Result.isFailure(answer)) return yield* answer.failure;
-          return yield* new ProductNotFound();
+          return yield* ProductNotFound.make();
         }
 
         const fresh = answer.success;
@@ -151,11 +153,11 @@ export class Catalog extends Context.Service<
 
       const search = Effect.fn('Catalog.search')(function* (query: string, language: Language) {
         const rows = yield* products.searchEntries(query);
-        const found = rankEntries(rows, 20).map(fromEntry);
+        const found = Arr.map(rankEntries(rows, 20), (row) => fromEntry(row));
         // A taxonomy call spends the allowance barcode reads depend on, so the whole
         // page asks about each additive once.
-        const facts = yield* additiveFacts([...new Set(found.flatMap((product) => product.additives))]);
-        return found.map((product) => named(rated(product, facts), language));
+        const facts = yield* additiveFacts([...new Set(Arr.flatMap(found, (product) => product.additives))]);
+        return Arr.map(found, (product) => named(rated(product, facts), language));
       });
 
       const alternatives = Effect.fn('Catalog.alternatives')(function* (barcode: string, language: Language) {
@@ -166,9 +168,10 @@ export class Catalog extends Context.Service<
         const better = yield* source
           .fetchAlternatives(product.categories, product.nutriscoreGrade)
           .pipe(Effect.orElseSucceed((): Alternative[] => []));
-        return better
-          .filter((candidate) => candidate.barcode !== barcode)
-          .map((candidate) => named(candidate, language));
+        return Arr.map(
+          Arr.filter(better, (candidate) => candidate.barcode !== barcode),
+          (candidate) => named(candidate, language),
+        );
       });
 
       const logProduct = Effect.fn('Catalog.logProduct')(function* (input: ProductLog) {

@@ -2,18 +2,42 @@
   "$schema": "../../node_modules/@effect/tsgo/schema.json",
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["bun", "node"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "bun",
+      "node"
+    ],
     "noEmit": true,
     "rootDir": ".",
     "plugins": [
       {
         "name": "@effect/language-service",
-        "diagnosticSeverity": {
-          "unstableApiUsage": "off"
-        }
+        "allowedUnstableApis": [
+          "effect",
+          "@effect/ai-anthropic",
+          "@effect/platform-bun",
+          "@effect/sql-pg",
+          "@effect/platform-node-shared"
+        ],
+        "allowedExperimentalApis": [
+          "effect",
+          "@effect/ai-anthropic",
+          "@effect/platform-bun",
+          "@effect/sql-pg",
+          "@effect/platform-node-shared"
+        ]
       }
     ]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "eval/**/*.ts", "drizzle.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "scripts/**/*.ts",
+    "eval/**/*.ts",
+    "drizzle.config.ts"
+  ]
 }

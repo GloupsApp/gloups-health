@@ -1,5 +1,6 @@
 import type { Favorite, FavoriteLine, FoodSuggestion } from '@gloups/contracts';
-import { Schema } from 'effect';
+import { Array as Arr, Schema, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 
 export const FavoriteId = Schema.String.pipe(Schema.brand('FavoriteId'));
 export type FavoriteId = typeof FavoriteId.Type;
@@ -27,7 +28,7 @@ export interface NewFavorite {
 }
 
 export function totalKcal(items: readonly FavoriteLine[]): number {
-  return Math.round(items.reduce((total, item) => total + item.kcal, 0));
+  return Math.round(Arr.reduce(items, 0, (total, item) => total + item.kcal));
 }
 
 function toLine(item: FavoriteLine): FavoriteLine {
@@ -51,11 +52,14 @@ function toLine(item: FavoriteLine): FavoriteLine {
  * can be edited or deleted afterwards without touching the favourite. Answers
  * null when the food is not on that meal.
  */
-export function snapshot(meal: PinnableMeal, itemId: string | undefined): NewFavorite | null {
-  const lines = itemId === undefined ? meal.items : meal.items.filter((item) => item.id === itemId);
+export const snapshot: {
+  (itemId: string | undefined): (meal: PinnableMeal) => NewFavorite | null;
+  (meal: PinnableMeal, itemId: string | undefined): NewFavorite | null;
+} = dual(2, (meal: PinnableMeal, itemId: string | undefined): NewFavorite | null => {
+  const lines = itemId === undefined ? meal.items : Arr.filter(meal.items, (item) => item.id === itemId);
   if (lines.length === 0) return null;
 
-  const items = lines.map(toLine);
+  const items = Arr.map(lines, toLine);
   return {
     kind: itemId === undefined ? 'meal' : 'food',
     title: itemId === undefined ? meal.title : items[0].name,
@@ -64,33 +68,32 @@ export function snapshot(meal: PinnableMeal, itemId: string | undefined): NewFav
     sourceMealId: meal.id,
     sourceItemId: itemId ?? null,
   };
-}
+});
 
 /**
  * What can be added to a meal without the model: the pinned foods first, then
  * what this person has eaten lately, one line per food.
  */
-export function foodSuggestions(
-  pinned: readonly Favorite[],
-  recent: readonly FavoriteLine[],
-  query: string | undefined,
-): FoodSuggestion[] {
-  const needle = query?.toLowerCase() ?? '';
+export const foodSuggestions: {
+  (recent: readonly FavoriteLine[], query: string | undefined): (pinned: readonly Favorite[]) => FoodSuggestion[];
+  (pinned: readonly Favorite[], recent: readonly FavoriteLine[], query: string | undefined): FoodSuggestion[];
+} = dual(3, (pinned: readonly Favorite[], recent: readonly FavoriteLine[], query: string | undefined) => {
+  const needle = query === undefined ? '' : Str.toLowerCase(query);
   const found = new Map<string, FoodSuggestion>();
 
   for (const favorite of pinned) {
     const line = favorite.items[0];
     if (line === undefined) continue;
-    if (!line.name.toLowerCase().includes(needle)) continue;
-    found.set(line.name.toLowerCase(), { ...line, favoriteId: favorite.id });
+    if (!Str.includes(Str.toLowerCase(line.name), needle)) continue;
+    found.set(Str.toLowerCase(line.name), { ...line, favoriteId: favorite.id });
   }
 
   for (const item of recent) {
-    const key = item.name.toLowerCase();
+    const key = Str.toLowerCase(item.name);
     if (found.has(key)) continue;
     found.set(key, { ...toLine(item), favoriteId: null });
     if (found.size >= SUGGESTIONS) break;
   }
 
   return [...found.values()].slice(0, SUGGESTIONS);
-}
+});

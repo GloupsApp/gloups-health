@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   pgTable,
   pgEnum,
@@ -16,6 +15,8 @@ import {
   primaryKey,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import { DateTime } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 
 export const tier = pgEnum('tier', ['free', 'paid']);
 export const sex = pgEnum('sex', ['male', 'female']);
@@ -100,7 +101,7 @@ export const additive = pgTable('additive', {
 export const aiSpend = pgTable(
   'ai_spend',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id'),
     purpose: text().notNull(),
     model: text().notNull(),
@@ -141,7 +142,7 @@ export const analysisCache = pgTable('analysis_cache', {
 export const batchCook = pgTable(
   'batch_cook',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     cookDate: date('cook_date', { mode: 'date' }).notNull(),
     minutes: integer().notNull(),
@@ -170,7 +171,7 @@ export const batchCook = pgTable(
 export const budgetAdjustment = pgTable(
   'budget_adjustment',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     createdAt: timestamp('created_at', { precision: 3 })
       .default(sql`CURRENT_TIMESTAMP`)
@@ -232,7 +233,7 @@ export const catalogEntry = pgTable(
 export const coachLever = pgTable(
   'coach_lever',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     weekOf: text('week_of').notNull(),
     title: text().notNull(),
@@ -257,7 +258,7 @@ export const coachLever = pgTable(
 export const coachMessage = pgTable(
   'coach_message',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     /** Written order, which a timestamp cannot give within one millisecond. */
     sequence: bigint({ mode: 'number' }).generatedAlwaysAsIdentity(),
     userId: text('user_id').notNull(),
@@ -284,7 +285,7 @@ export const coachMessage = pgTable(
 export const correction = pgTable(
   'correction',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     mealId: text('meal_id'),
     text: text().notNull(),
@@ -307,7 +308,7 @@ export const correction = pgTable(
 export const fastedMoment = pgTable(
   'fasted_moment',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     date: date({ mode: 'date' }).notNull(),
     mealType: mealType('meal_type').notNull(),
@@ -330,7 +331,7 @@ export const fastedMoment = pgTable(
 export const favorite = pgTable(
   'favorite',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     kind: favoriteKind().notNull(),
     title: text().notNull(),
@@ -358,7 +359,7 @@ export const favorite = pgTable(
 export const hungerDay = pgTable(
   'hunger_day',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     date: date({ mode: 'date' }).notNull(),
     level: integer().notNull(),
@@ -381,7 +382,7 @@ export const hungerDay = pgTable(
 export const meal = pgTable(
   'meal',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     eatenAt: timestamp('eaten_at', { precision: 3 }).notNull(),
     mealType: mealType('meal_type').notNull(),
@@ -421,7 +422,7 @@ export const meal = pgTable(
 export const mealItem = pgTable(
   'meal_item',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     mealId: text('meal_id').notNull(),
     name: text().notNull(),
     quantity: doublePrecision().notNull(),
@@ -461,7 +462,7 @@ export const mealItem = pgTable(
 export const mealPhoto = pgTable(
   'meal_photo',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     mealId: text('meal_id').notNull(),
     key: text().notNull(),
     takenAt: timestamp('taken_at', { precision: 3 })
@@ -484,7 +485,7 @@ export const mealPhoto = pgTable(
 export const plannedMeal = pgTable(
   'planned_meal',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     date: date({ mode: 'date' }).notNull(),
     mealType: mealType('meal_type').notNull(),
@@ -529,7 +530,7 @@ export const plannedMeal = pgTable(
 export const portionFix = pgTable(
   'portion_fix',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     source: mealSource().notNull(),
     name: text().notNull(),
@@ -600,7 +601,7 @@ export const profile = pgTable(
     rateKgPerWeek: doublePrecision('rate_kg_per_week').notNull(),
     updatedAt: timestamp('updated_at', { precision: 3 })
       .notNull()
-      .$onUpdateFn(() => new Date()),
+      .$onUpdateFn(() => DateTime.toDateUtc(DateTime.nowUnsafe())),
     targetWeightKg: doublePrecision('target_weight_kg'),
     timeZone: text('time_zone').default('Europe/Paris').notNull(),
     expecting: boolean().default(false).notNull(),
@@ -652,7 +653,7 @@ export const session = pgTable(
 export const shoppingItem = pgTable(
   'shopping_item',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     name: text().notNull(),
     quantity: text(),
@@ -700,7 +701,7 @@ export const subscription = pgTable(
     expiresAt: timestamp('expires_at', { precision: 3 }),
     updatedAt: timestamp('updated_at', { precision: 3 })
       .notNull()
-      .$onUpdateFn(() => new Date()),
+      .$onUpdateFn(() => DateTime.toDateUtc(DateTime.nowUnsafe())),
     /** When the store said what the row holds: an older event arriving late changes nothing. */
     lastEventAt: timestamp('last_event_at', { precision: 3 }),
   },
@@ -718,7 +719,7 @@ export const subscription = pgTable(
 export const user = pgTable(
   'users',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     /** Null only for an account made before sign-in existed, which nobody can sign in to. */
     email: text(),
     emailVerified: boolean('email_verified').default(false).notNull(),
@@ -779,7 +780,7 @@ export const verification = pgTable(
 export const weightEntry = pgTable(
   'weight_entry',
   {
-    id: text().primaryKey().$defaultFn(randomUUID),
+    id: text().primaryKey().$defaultFn(() => SecureRandom.uuidV4Unsafe()),
     userId: text('user_id').notNull(),
     measuredAt: timestamp('measured_at', { precision: 3 }).notNull(),
     kg: doublePrecision().notNull(),

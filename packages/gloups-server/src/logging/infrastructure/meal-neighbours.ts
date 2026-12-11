@@ -6,7 +6,7 @@ import { MealAllowance, MealPhotos } from '../application/meal-neighbours';
 import { MealUpstream } from '../domain/errors';
 
 function upstream(cause: Error) {
-  return new MealUpstream({ cause: asUpstream(cause) });
+  return MealUpstream.make({ cause: asUpstream(cause) });
 }
 
 export const mealAllowanceLayer = Layer.effect(

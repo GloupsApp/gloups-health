@@ -1,5 +1,5 @@
 import type { MealType } from '@gloups/contracts';
-import { Effect } from 'effect';
+import { Array as Arr, Effect } from 'effect';
 import type { Database } from '../../db/database';
 import { clockAgrees, dayStartOf, LEARN_FROM, usualPlace } from '../domain/meal';
 
@@ -57,7 +57,7 @@ export const placeInSlot = Effect.fn('placeInSlot')(function* (
   return usualPlace(
     mealType,
     loggedAt,
-    before.map((meal) => meal.eatenAt),
+    Arr.map(before, (meal) => meal.eatenAt),
     timeZone,
   );
 });

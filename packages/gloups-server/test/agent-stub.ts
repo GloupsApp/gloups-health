@@ -1,12 +1,6 @@
 import { AiProviderError, type AgentError } from '../src/ai/errors';
-import { Effect } from 'effect';
-import type {
-  Agent,
-  AgentAnswer,
-  AgentConversation,
-  AgentConversationEvent,
-  AgentRequest,
-} from '../src/ai/agent';
+import { Array as Arr, Effect, Option, String as Str } from 'effect';
+import type { Agent, AgentAnswer, AgentConversation, AgentConversationEvent, AgentRequest } from '../src/ai/agent';
 import type { Estimation } from '@gloups/contracts';
 import type { Language } from '../src/shared/domain/language';
 import { toJson } from '../src/shared/domain/json';
@@ -50,7 +44,7 @@ export class AgentStub implements AgentService {
 
       if (this.failNext) {
         this.failNext = false;
-        return yield* new AiProviderError({ cause: undefined, message: 'model_unavailable' });
+        return yield* AiProviderError.make({ cause: undefined, message: 'model_unavailable' });
       }
 
       return { parsed: this.next as T, model: this.model };
@@ -68,13 +62,13 @@ export class AgentStub implements AgentService {
 
       if (this.failNext) {
         this.failNext = false;
-        return yield* new AiProviderError({ cause: undefined, message: 'model_unavailable' });
+        return yield* AiProviderError.make({ cause: undefined, message: 'model_unavailable' });
       }
 
       const json = yield* toJson(this.next);
       for (let at = 0; at < json.length; at += 24) {
         if (at > 0 && this.streamDelayMs > 0) yield* Effect.sleep(this.streamDelayMs);
-        yield* emit(json.slice(at, at + 24));
+        yield* emit(Str.slice(json, at, at + 24));
       }
       return { parsed: this.next as T, model: this.model };
     });
@@ -95,21 +89,18 @@ export class AgentStub implements AgentService {
 
       yield* this.beforeConversation;
       for (const call of this.toolCalls) {
-        const tool = request.tools.find((candidate) => candidate.name === call.name);
-        if (tool === undefined) continue;
+        const found = Arr.findFirst(request.tools, (candidate) => candidate.name === call.name);
+        if (Option.isNone(found)) continue;
         yield* emit({ tool: call.name });
         this.seen.push(call.name);
-        this.results.push(
-          yield* tool
-            .handler(call.input)
-            .pipe(
-              Effect.mapError((cause) => new AiProviderError({ cause, message: 'Tool call failed' })),
-            ),
-        );
+        const result = yield* found.value
+          .handler(call.input)
+          .pipe(Effect.mapError((cause) => AiProviderError.make({ cause, message: 'Tool call failed' })));
+        this.results.push(result);
       }
 
       for (let at = 0; at < this.reply.length; at += 12) {
-        yield* emit(this.reply.slice(at, at + 12));
+        yield* emit(Str.slice(this.reply, at, at + 12));
       }
 
       return { text: this.reply, model: this.model };

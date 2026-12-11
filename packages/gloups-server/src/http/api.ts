@@ -1,3 +1,4 @@
+import { Config, Effect } from 'effect';
 import { HttpApi, OpenApi } from 'effect/http-api';
 import { agentsApi } from '../account/http/agents.api';
 import { billingApi } from '../account/http/billing.api';
@@ -18,6 +19,9 @@ import { healthApi } from '../progress/http/health.api';
 import { progressApi } from '../progress/http/progress.api';
 import { mobileEventsApi } from '../observability/mobile-events.api';
 import { Ingress } from './middleware';
+
+/** Read once, when the module loads: the annotation below is fixed from then on. */
+const underTest = Effect.runSync(Config.String('NODE_ENV').pipe(Config.withDefault(''))) === 'test';
 
 /** `Ingress` is added last, so it wraps every other middleware. */
 export const GloupsApi = HttpApi.make('gloups')
@@ -49,5 +53,5 @@ export const GloupsApi = HttpApi.make('gloups')
    */
   .annotate(HttpApi.SuccessParseOptions, {
     disableChecks: true,
-    onExcessProperty: process.env.NODE_ENV === 'test' ? 'error' : 'ignore',
+    onExcessProperty: underTest ? 'error' : 'ignore',
   });
