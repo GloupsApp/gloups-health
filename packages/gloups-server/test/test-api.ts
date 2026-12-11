@@ -114,7 +114,12 @@ export const startTestApi: {
  * `bun:test` waits for. It may call the API with the `HttpClient`, which
  * sends with `fetch`.
  */
-export const testEffect =
-  <A, E>(body: () => Generator<Effect.Effect<unknown, E, HttpClient.HttpClient>, A, never>) =>
-  (): Promise<A> =>
-    Effect.gen(body).pipe(Effect.provide(FetchHttpClient.layer), Effect.runPromise);
+export function testEffect<Eff extends Effect.Effect<unknown, unknown, HttpClient.HttpClient>, A>(
+  body: () => Generator<Eff, A, never>,
+): () => Promise<A>;
+export function testEffect<E>(
+  body: () => Generator<Effect.Effect<unknown, E, HttpClient.HttpClient>, unknown, never>,
+): () => Promise<unknown> {
+  // A failure rejects the promise with the error itself, as a thrown error would.
+  return () => Effect.gen(body).pipe(Effect.orDie, Effect.provide(FetchHttpClient.layer), Effect.runPromise);
+}
