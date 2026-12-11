@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { eq, like } from 'drizzle-orm';
-import { Effect } from 'effect';
+import { Array as Arr, Effect, Option, String as Str } from 'effect';
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 import * as tables from '../src/db/schema';
-import { SYNTHETIC_PASSWORD, emailFor, signInAs } from './sign-in';
-import { startTestApi, type TestApi } from './test-api';
+import { fromJson } from '../src/shared/domain/json';
+import { SYNTHETIC_PASSWORD, emailFor, signIn } from './sign-in';
+import { makeTestApi, testEffect, type TestApi } from './test-api';
 
 const WEB = 'http://localhost:3001';
 const REDIRECT = 'http://127.0.0.1:8976/callback';
@@ -11,18 +13,63 @@ const ALL = 'meals:read meals:write body:read body:write plan:read plan:write of
 
 const base64url = (bytes: ArrayBuffer | Uint8Array) => Buffer.from(bytes as ArrayBuffer).toString('base64url');
 
+/** What a test sends: a method, headers and at most one body, as `fetch` would take them. */
+interface Call {
+  readonly method?: 'GET' | 'POST' | 'DELETE' | 'OPTIONS';
+  readonly headers?: Readonly<Record<string, string>>;
+  /** Sent as `application/json`. */
+  readonly json?: unknown;
+  /** Sent as is, under `contentType`, or as plain text. */
+  readonly text?: string;
+  readonly contentType?: string;
+  /** Sent as `application/x-www-form-urlencoded`. */
+  readonly form?: Readonly<Record<string, string>>;
+  /** Hands back a redirect instead of following it. */
+  readonly manual?: boolean;
+}
+
+/** One request to the API through the `HttpClient`, whatever its status. */
+const send = Effect.fnUntraced(function* (url: string | URL, call: Call = {}) {
+  let request = HttpClientRequest.make(call.method ?? 'GET')(url, { headers: call.headers ?? {} });
+  if (call.json !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, call.json);
+  if (call.text !== undefined) request = HttpClientRequest.bodyText(request, call.text, call.contentType);
+  if (call.form !== undefined) request = HttpClientRequest.bodyUrlParams(request, call.form);
+  const response = HttpClient.execute(request);
+  return yield* call.manual === true
+    ? response.pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: 'manual' }))
+    : response;
+});
+
+/** A header as `Headers.get` reads it: `null` when the response has none. */
+const header = (response: HttpClientResponse.HttpClientResponse, name: string) => response.headers[name] ?? null;
+
+/** Each `Set-Cookie` line, as `Headers.getSetCookie` reads them. */
+const setCookies = (response: HttpClientResponse.HttpClientResponse) =>
+  HttpClientResponse.toWeb(response).pipe(
+    Option.match({
+      onNone: (): string[] => [],
+      onSome: (web) => web.headers.getSetCookie(),
+    }),
+  );
+
+/** The body read as JSON, untyped as `Response.json` gives it. */
+const bodyOf = (response: HttpClientResponse.HttpClientResponse) => Effect.map(response.json, (body): any => body);
+
 /** A browser's cookie jar, kept by hand. */
 class Jar {
   private readonly cookies = new Map<string, string>();
-  keep(response: Response) {
-    for (const line of response.headers.getSetCookie()) {
-      const [pair = ''] = line.split(';');
-      const [name = '', ...value] = pair.split('=');
-      this.cookies.set(name.trim(), value.join('='));
+  keep(response: HttpClientResponse.HttpClientResponse) {
+    for (const line of setCookies(response)) {
+      const [pair] = Str.split(line, ';');
+      const [name, ...value] = Str.split(pair, '=');
+      this.cookies.set(Str.trim(name), Arr.join(value, '='));
     }
   }
   get header() {
-    return [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; ');
+    return Arr.join(
+      Arr.map(Arr.fromIterable(this.cookies), ([name, value]) => `${name}=${value}`),
+      '; ',
+    );
   }
   get size() {
     return this.cookies.size;
@@ -37,33 +84,35 @@ describe('agents', () => {
   const at = (url: string) => `${app.url}${path(url)}`;
 
   /** What an agent does to get a token, with a person agreeing on the web in between. */
-  async function connect(label: string, scope: string) {
-    const metadata = await (await fetch(`${app.url}/.well-known/oauth-authorization-server/api/auth`)).json();
-    const registered = await fetch(at(metadata.registration_endpoint), {
+  const connect = Effect.fnUntraced(function* (label: string, scope: string) {
+    const metadata = yield* send(`${app.url}/.well-known/oauth-authorization-server/api/auth`).pipe(
+      Effect.flatMap(bodyOf),
+    );
+    const registered = yield* send(at(metadata.registration_endpoint), {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+      json: {
         client_name: `Synthetic agent ${label}`,
         redirect_uris: [REDIRECT],
         token_endpoint_auth_method: 'none',
         grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],
-      }),
+      },
     });
     expect(registered.status).toBe(201);
-    const client = await registered.json();
+    const client = yield* bodyOf(registered);
 
     const jar = new Jar();
-    const signedIn = await fetch(`${app.url}/api/auth/sign-in/email`, {
+    const signedIn = yield* send(`${app.url}/api/auth/sign-in/email`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: WEB },
-      body: JSON.stringify({ email: emailFor(label), password: SYNTHETIC_PASSWORD }),
+      headers: { origin: WEB },
+      json: { email: emailFor(label), password: SYNTHETIC_PASSWORD },
     });
     expect(signedIn.status).toBe(200);
     jar.keep(signedIn);
 
     const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
-    const challenge = base64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    const digest = yield* Effect.promise(() => crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    const challenge = base64url(digest);
     const authorize = new URL(at(metadata.authorization_endpoint));
     authorize.search = new URLSearchParams({
       response_type: 'code',
@@ -75,307 +124,387 @@ describe('agents', () => {
       code_challenge_method: 'S256',
       resource,
     }).toString();
-    const sent = await fetch(authorize, { redirect: 'manual', headers: { cookie: jar.header } });
-    const consentPage = new URL(sent.headers.get('location') ?? '');
+    const sent = yield* send(authorize, { manual: true, headers: { cookie: jar.header } });
+    const consentPage = new URL(sent.headers.location ?? '');
     expect(consentPage.origin).toBe(WEB);
     expect(consentPage.pathname).toBe('/consent');
 
-    const agreed = await fetch(`${app.url}/api/auth/oauth2/consent`, {
+    const agreed = yield* send(`${app.url}/api/auth/oauth2/consent`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: WEB, cookie: jar.header },
-      body: JSON.stringify({ accept: true, oauth_query: consentPage.search.slice(1) }),
+      headers: { origin: WEB, cookie: jar.header },
+      json: { accept: true, oauth_query: Str.slice(consentPage.search, 1) },
     });
     expect(agreed.status).toBe(200);
-    const back = new URL((await agreed.json()).url);
+    const back = new URL((yield* bodyOf(agreed)).url);
     expect(back.searchParams.get('state')).toBe('synthetic-state');
 
-    const exchanged = await fetch(at(metadata.token_endpoint), {
+    const exchanged = yield* send(at(metadata.token_endpoint), {
       method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
+      form: {
         grant_type: 'authorization_code',
         code: back.searchParams.get('code') ?? '',
         redirect_uri: REDIRECT,
         client_id: client.client_id,
         code_verifier: verifier,
         resource,
-      }),
+      },
     });
     expect(exchanged.status).toBe(200);
-    const tokens = await exchanged.json();
+    const tokens = yield* bodyOf(exchanged);
     return { clientId: client.client_id as string, tokens, metadata };
-  }
+  });
 
   /** One MCP session, as an agent opens it. */
-  async function session(token: string) {
+  const session = Effect.fnUntraced(function* (token: string) {
     let sessionId: string | null = null;
     let id = 0;
     const post = (body: unknown) =>
-      fetch(`${app.url}/mcp`, {
+      send(`${app.url}/mcp`, {
         method: 'POST',
         headers: {
-          'content-type': 'application/json',
           accept: 'application/json, text/event-stream',
           authorization: `Bearer ${token}`,
           'mcp-protocol-version': '2025-11-25',
           ...(sessionId === null ? {} : { 'mcp-session-id': sessionId }),
         },
-        body: JSON.stringify(body),
+        json: body,
       });
-    const opened = await post({
+    const opened = yield* post({
       jsonrpc: '2.0',
       id: ++id,
       method: 'initialize',
       params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'synthetic', version: '0' } },
     });
     expect(opened.status).toBe(200);
-    sessionId = opened.headers.get('mcp-session-id');
-    await post({ jsonrpc: '2.0', method: 'notifications/initialized' });
+    sessionId = header(opened, 'mcp-session-id');
+    yield* post({ jsonrpc: '2.0', method: 'notifications/initialized' });
     return {
-      async call(name: string, args: Record<string, unknown>) {
-        const response = await post({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } });
-        const text = await response.text();
-        const line = text.startsWith('{') ? text : (text.split('\n').find((l) => l.startsWith('data:'))?.slice(5) ?? '');
-        return { status: response.status, body: JSON.parse(line) };
-      },
-      async tools() {
-        const response = await post({ jsonrpc: '2.0', id: ++id, method: 'tools/list' });
-        return (await response.json()).result.tools as { name: string; annotations: Record<string, unknown> }[];
-      },
+      call: Effect.fnUntraced(function* (name: string, args: Record<string, unknown>) {
+        const response = yield* post({
+          jsonrpc: '2.0',
+          id: ++id,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        });
+        const text = yield* response.text;
+        const line = Str.startsWith(text, '{')
+          ? text
+          : Option.match(
+              Arr.findFirst(Str.split(text, '\n'), (l) => Str.startsWith(l, 'data:')),
+              { onNone: () => '', onSome: (data) => Str.slice(data, 5) },
+            );
+        const body: any = yield* fromJson(line);
+        return { status: response.status, body };
+      }),
+      tools: Effect.fnUntraced(function* () {
+        const response = yield* post({ jsonrpc: '2.0', id: ++id, method: 'tools/list' });
+        return (yield* bodyOf(response)).result.tools as { name: string; annotations: Record<string, unknown> }[];
+      }),
     };
-  }
-
-  beforeAll(async () => {
-    app = await startTestApi(undefined, { GLOUPS_WEB_URL: WEB });
-    resource = (await (await fetch(`${app.url}/.well-known/oauth-protected-resource/mcp`)).json()).resource;
   });
 
-  afterAll(async () => {
-    await app?.close(async () => {
-      await Effect.runPromise(app.db.delete(tables.oauthClient).where(like(tables.oauthClient.name, 'Synthetic agent %')));
-      await Effect.runPromise(app.db.delete(tables.user).where(like(tables.user.email, 'test-agent-%')));
-    });
-  });
+  beforeAll(
+    testEffect(function* () {
+      app = yield* makeTestApi({ overrides: { GLOUPS_WEB_URL: WEB } });
+      resource = (yield* send(`${app.url}/.well-known/oauth-protected-resource/mcp`).pipe(Effect.flatMap(bodyOf)))
+        .resource;
+    }),
+  );
 
-  it('points an agent with no token to where it can get one', async () => {
-    const response = await fetch(`${app.url}/mcp`, { method: 'POST', body: '{}' });
+  afterAll(
+    testEffect(function* () {
+      yield* app?.closeEffect(
+        Effect.gen(function* () {
+          yield* app.db.delete(tables.oauthClient).where(like(tables.oauthClient.name, 'Synthetic agent %'));
+          yield* app.db.delete(tables.user).where(like(tables.user.email, 'test-agent-%'));
+        }),
+      ) ?? Effect.void;
+    }),
+  );
 
-    expect(response.status).toBe(401);
-    expect(response.headers.get('www-authenticate')).toBe(
-      'Bearer resource_metadata="http://localhost:3000/.well-known/oauth-protected-resource/mcp"',
-    );
-  });
+  it(
+    'points an agent with no token to where it can get one',
+    testEffect(function* () {
+      const response = yield* send(`${app.url}/mcp`, { method: 'POST', text: '{}' });
 
-  it('describes the MCP endpoint without inviting proof-of-possession', async () => {
-    const metadata = await (await fetch(`${app.url}/.well-known/oauth-protected-resource/mcp`)).json();
+      expect(response.status).toBe(401);
+      expect(header(response, 'www-authenticate')).toBe(
+        'Bearer resource_metadata="http://localhost:3000/.well-known/oauth-protected-resource/mcp"',
+      );
+    }),
+  );
 
-    expect(metadata.resource).toBe('http://localhost:3000/mcp');
-    expect(metadata.authorization_servers).toEqual(['http://localhost:3000/api/auth']);
-    expect(metadata.dpop_signing_alg_values_supported).toBeUndefined();
-  });
+  it(
+    'describes the MCP endpoint without inviting proof-of-possession',
+    testEffect(function* () {
+      const metadata = yield* send(`${app.url}/.well-known/oauth-protected-resource/mcp`).pipe(Effect.flatMap(bodyOf));
 
-  it('offers no OpenID scope, so an agent never learns the address someone signs in with', async () => {
-    const metadata = await (await fetch(`${app.url}/.well-known/oauth-authorization-server/api/auth`)).json();
+      expect(metadata.resource).toBe('http://localhost:3000/mcp');
+      expect(metadata.authorization_servers).toEqual(['http://localhost:3000/api/auth']);
+      expect(metadata.dpop_signing_alg_values_supported).toBeUndefined();
+    }),
+  );
 
-    expect(metadata.scopes_supported).not.toContain('openid');
-    expect(metadata.scopes_supported).not.toContain('email');
-    expect(metadata.code_challenge_methods_supported).toEqual(['S256']);
-  });
+  it(
+    'offers no OpenID scope, so an agent never learns the address someone signs in with',
+    testEffect(function* () {
+      const metadata = yield* send(`${app.url}/.well-known/oauth-authorization-server/api/auth`).pipe(
+        Effect.flatMap(bodyOf),
+      );
 
-  it('lets a connected agent log a meal and read the day back', async () => {
-    await signInAs(app.url, 'test-agent-logs');
-    const { tokens } = await connect('test-agent-logs', ALL);
-    const mcp = await session(tokens.access_token);
+      expect(metadata.scopes_supported).not.toContain('openid');
+      expect(metadata.scopes_supported).not.toContain('email');
+      expect(metadata.code_challenge_methods_supported).toEqual(['S256']);
+    }),
+  );
 
-    const logged = await mcp.call('log_meal', {
-      title: 'Synthetic eggs on toast',
-      items: [
-        { name: 'Egg', quantity: 2, unit: 'egg', grams: 100, kcal: 143, proteinG: 12.6, carbG: 0.7, fatG: 9.5 },
-        { name: 'Sourdough', quantity: 1, unit: 'slice', grams: 50, kcal: 130, proteinG: 4.5, carbG: 25, fatG: 0.8 },
-      ],
-    });
-    expect(logged.body.result.isError).toBe(false);
-    const meal = logged.body.result.structuredContent.meal;
-    expect(meal.totalKcal).toBe(273);
+  it(
+    'lets a connected agent log a meal and read the day back',
+    testEffect(function* () {
+      yield* signIn(app.url, 'test-agent-logs');
+      const { tokens } = yield* connect('test-agent-logs', ALL);
+      const mcp = yield* session(tokens.access_token);
 
-    const day = await mcp.call('get_day', { date: meal.eatenAt.slice(0, 10) });
-    expect(day.body.result.isError).toBe(false);
-    expect(day.body.result.structuredContent.meals.map((m: { id: string }) => m.id)).toContain(meal.id);
-  });
+      const logged = yield* mcp.call('log_meal', {
+        title: 'Synthetic eggs on toast',
+        items: [
+          { name: 'Egg', quantity: 2, unit: 'egg', grams: 100, kcal: 143, proteinG: 12.6, carbG: 0.7, fatG: 9.5 },
+          {
+            name: 'Sourdough',
+            quantity: 1,
+            unit: 'slice',
+            grams: 50,
+            kcal: 130,
+            proteinG: 4.5,
+            carbG: 25,
+            fatG: 0.8,
+          },
+        ],
+      });
+      expect(logged.body.result.isError).toBe(false);
+      const meal = logged.body.result.structuredContent.meal;
+      expect(meal.totalKcal).toBe(273);
 
-  it('marks which tools only read', async () => {
-    await signInAs(app.url, 'test-agent-hints');
-    const { tokens } = await connect('test-agent-hints', 'meals:read');
-    const tools = await (await session(tokens.access_token)).tools();
+      const day = yield* mcp.call('get_day', { date: meal.eatenAt.slice(0, 10) });
+      expect(day.body.result.isError).toBe(false);
+      expect(day.body.result.structuredContent.meals.map((m: { id: string }) => m.id)).toContain(meal.id);
+    }),
+  );
 
-    expect(tools.find((tool) => tool.name === 'get_day')?.annotations.readOnlyHint).toBe(true);
-    expect(tools.find((tool) => tool.name === 'log_meal')?.annotations.readOnlyHint).toBe(false);
-  });
+  it(
+    'marks which tools only read',
+    testEffect(function* () {
+      yield* signIn(app.url, 'test-agent-hints');
+      const { tokens } = yield* connect('test-agent-hints', 'meals:read');
+      const mcp = yield* session(tokens.access_token);
+      const tools = yield* mcp.tools();
 
-  it('refuses a write the person did not allow', async () => {
-    await signInAs(app.url, 'test-agent-reader');
-    const { tokens } = await connect('test-agent-reader', 'meals:read');
-    const mcp = await session(tokens.access_token);
+      const hint = (name: string) =>
+        Option.getOrUndefined(Arr.findFirst(tools, (tool) => tool.name === name))?.annotations.readOnlyHint;
+      expect(hint('get_day')).toBe(true);
+      expect(hint('log_meal')).toBe(false);
+    }),
+  );
 
-    const refused = await mcp.call('record_weight', { kg: 72.4 });
+  it(
+    'refuses a write the person did not allow',
+    testEffect(function* () {
+      yield* signIn(app.url, 'test-agent-reader');
+      const { tokens } = yield* connect('test-agent-reader', 'meals:read');
+      const mcp = yield* session(tokens.access_token);
 
-    expect(refused.body.result.isError).toBe(true);
-    expect(refused.body.result.structuredContent ?? JSON.parse(refused.body.result.content[0].text)).toMatchObject({
-      reason: 'scope_missing',
-    });
-  });
+      const refused = yield* mcp.call('record_weight', { kg: 72.4 });
 
-  it('never lets the app’s own session token through the MCP endpoint', async () => {
-    const { body } = await signInAs(app.url, 'test-agent-session');
+      expect(refused.body.result.isError).toBe(true);
+      const reason = refused.body.result.structuredContent ?? (yield* fromJson(refused.body.result.content[0].text));
+      expect(reason).toMatchObject({ reason: 'scope_missing' });
+    }),
+  );
 
-    const response = await fetch(`${app.url}/mcp`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${body.accessToken}`, 'content-type': 'application/json' },
-      body: '{}',
-    });
+  it(
+    'never lets the app’s own session token through the MCP endpoint',
+    testEffect(function* () {
+      const { body } = yield* signIn(app.url, 'test-agent-session');
 
-    expect(response.status).toBe(401);
-  });
+      const response = yield* send(`${app.url}/mcp`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${body.accessToken}` },
+        text: '{}',
+        contentType: 'application/json',
+      });
 
-  it('ends an agent’s access at once when the person disconnects it', async () => {
-    const { body } = await signInAs(app.url, 'test-agent-gone');
-    const { clientId, tokens, metadata } = await connect('test-agent-gone', ALL);
-    await session(tokens.access_token);
+      expect(response.status).toBe(401);
+    }),
+  );
 
-    await Effect.runPromise(
-      app.db
+  it(
+    'ends an agent’s access at once when the person disconnects it',
+    testEffect(function* () {
+      const { body } = yield* signIn(app.url, 'test-agent-gone');
+      const { clientId, tokens, metadata } = yield* connect('test-agent-gone', ALL);
+      yield* session(tokens.access_token);
+
+      yield* app.db
         .select()
         .from(tables.oauthConsent)
         .where(eq(tables.oauthConsent.clientId, clientId))
-        .pipe(Effect.tap((rows) => Effect.sync(() => expect(rows).toHaveLength(1)))),
-    );
-    const disconnected = await fetch(`${app.url}/me/agents/${clientId}`, {
-      method: 'DELETE',
-      headers: { authorization: `Bearer ${body.accessToken}` },
-    });
-    expect(disconnected.status).toBe(204);
-
-    const after = await fetch(`${app.url}/mcp`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${tokens.access_token}`, 'content-type': 'application/json' },
-      body: '{}',
-    });
-    expect(after.status).toBe(401);
-    const refreshed = await fetch(at(metadata.token_endpoint), {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId, resource }),
-    });
-    expect(refreshed.status).toBe(400);
-  });
-
-  it('withholds the consent edits that would leave tokens working, and client administration', async () => {
-    for (const path of ['/api/auth/oauth2/delete-consent', '/api/auth/oauth2/update-consent', '/api/auth/admin/oauth2/create-client']) {
-      const response = await fetch(`${app.url}${path}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin: WEB },
-        body: '{}',
+        .pipe(Effect.tap((rows) => Effect.sync(() => expect(rows).toHaveLength(1))));
+      const disconnected = yield* send(`${app.url}/me/agents/${clientId}`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${body.accessToken}` },
       });
-      expect(response.status).toBe(404);
-    }
-  });
+      expect(disconnected.status).toBe(204);
+
+      const after = yield* send(`${app.url}/mcp`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${tokens.access_token}` },
+        text: '{}',
+        contentType: 'application/json',
+      });
+      expect(after.status).toBe(401);
+      const refreshed = yield* send(at(metadata.token_endpoint), {
+        method: 'POST',
+        form: {
+          grant_type: 'refresh_token',
+          refresh_token: tokens.refresh_token,
+          client_id: clientId,
+          resource,
+        },
+      });
+      expect(refreshed.status).toBe(400);
+    }),
+  );
+
+  it(
+    'withholds the consent edits that would leave tokens working, and client administration',
+    testEffect(function* () {
+      for (const path of [
+        '/api/auth/oauth2/delete-consent',
+        '/api/auth/oauth2/update-consent',
+        '/api/auth/admin/oauth2/create-client',
+      ]) {
+        const response = yield* send(`${app.url}${path}`, {
+          method: 'POST',
+          headers: { origin: WEB },
+          text: '{}',
+          contentType: 'application/json',
+        });
+        expect(response.status).toBe(404);
+      }
+    }),
+  );
 
   /** The web's own session: signed in from its Origin, kept in a cookie. */
-  async function webSession(label: string) {
+  const webSession = Effect.fnUntraced(function* (label: string) {
     const jar = new Jar();
-    const signedIn = await fetch(`${app.url}/api/auth/sign-in/email`, {
+    const signedIn = yield* send(`${app.url}/api/auth/sign-in/email`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: WEB },
-      body: JSON.stringify({ email: emailFor(label), password: SYNTHETIC_PASSWORD }),
+      headers: { origin: WEB },
+      json: { email: emailFor(label), password: SYNTHETIC_PASSWORD },
     });
     expect(signedIn.status).toBe(200);
     jar.keep(signedIn);
     return jar;
-  }
-
-  it('lets the web list and disconnect agents with its cookie', async () => {
-    await signInAs(app.url, 'test-agent-web-list');
-    const { clientId, tokens } = await connect('test-agent-web-list', 'meals:read');
-    const jar = await webSession('test-agent-web-list');
-
-    const listed = await fetch(`${app.url}/me/agents`, { headers: { origin: WEB, cookie: jar.header } });
-    expect(listed.status).toBe(200);
-    expect(listed.headers.get('access-control-allow-origin')).toBe(WEB);
-    expect(listed.headers.get('access-control-allow-credentials')).toBe('true');
-    expect((await listed.json()).agents.map((agent: { clientId: string }) => agent.clientId)).toEqual([clientId]);
-
-    const gone = await fetch(`${app.url}/me/agents/${clientId}`, {
-      method: 'DELETE',
-      headers: { origin: WEB, cookie: jar.header },
-    });
-    expect(gone.status).toBe(204);
-    const after = await fetch(`${app.url}/mcp`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${tokens.access_token}`, 'content-type': 'application/json' },
-      body: '{}',
-    });
-    expect(after.status).toBe(401);
   });
 
-  it('refuses the cookie from anywhere but the web', async () => {
-    await signInAs(app.url, 'test-agent-web-elsewhere');
-    const jar = await webSession('test-agent-web-elsewhere');
+  it(
+    'lets the web list and disconnect agents with its cookie',
+    testEffect(function* () {
+      yield* signIn(app.url, 'test-agent-web-list');
+      const { clientId, tokens } = yield* connect('test-agent-web-list', 'meals:read');
+      const jar = yield* webSession('test-agent-web-list');
 
-    const bare = await fetch(`${app.url}/me/agents`, { headers: { cookie: jar.header } });
-    const elsewhere = await fetch(`${app.url}/me/agents`, {
-      headers: { origin: 'https://elsewhere.example', cookie: jar.header },
-    });
+      const listed = yield* send(`${app.url}/me/agents`, { headers: { origin: WEB, cookie: jar.header } });
+      expect(listed.status).toBe(200);
+      expect(header(listed, 'access-control-allow-origin')).toBe(WEB);
+      expect(header(listed, 'access-control-allow-credentials')).toBe('true');
+      expect((yield* bodyOf(listed)).agents.map((agent: { clientId: string }) => agent.clientId)).toEqual([clientId]);
 
-    expect(bare.status).toBe(401);
-    expect(elsewhere.status).toBe(401);
-    expect(elsewhere.headers.get('access-control-allow-origin')).toBeNull();
-  });
+      const gone = yield* send(`${app.url}/me/agents/${clientId}`, {
+        method: 'DELETE',
+        headers: { origin: WEB, cookie: jar.header },
+      });
+      expect(gone.status).toBe(204);
+      const after = yield* send(`${app.url}/mcp`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${tokens.access_token}` },
+        text: '{}',
+        contentType: 'application/json',
+      });
+      expect(after.status).toBe(401);
+    }),
+  );
 
-  it('answers the web’s preflight, and no one else’s', async () => {
-    const ask = (origin: string) =>
-      fetch(`${app.url}/me/agents/some-client`, {
-        method: 'OPTIONS',
-        headers: { origin, 'access-control-request-method': 'DELETE' },
+  it(
+    'refuses the cookie from anywhere but the web',
+    testEffect(function* () {
+      yield* signIn(app.url, 'test-agent-web-elsewhere');
+      const jar = yield* webSession('test-agent-web-elsewhere');
+
+      const bare = yield* send(`${app.url}/me/agents`, { headers: { cookie: jar.header } });
+      const elsewhere = yield* send(`${app.url}/me/agents`, {
+        headers: { origin: 'https://elsewhere.example', cookie: jar.header },
       });
 
-    const web = await ask(WEB);
-    const elsewhere = await ask('https://elsewhere.example');
+      expect(bare.status).toBe(401);
+      expect(elsewhere.status).toBe(401);
+      expect(header(elsewhere, 'access-control-allow-origin')).toBeNull();
+    }),
+  );
 
-    expect(web.status).toBe(204);
-    expect(web.headers.get('access-control-allow-methods')).toContain('DELETE');
-    expect(elsewhere.status).toBe(403);
-  });
+  it(
+    'answers the web’s preflight, and no one else’s',
+    testEffect(function* () {
+      const ask = (origin: string) =>
+        send(`${app.url}/me/agents/some-client`, {
+          method: 'OPTIONS',
+          headers: { origin, 'access-control-request-method': 'DELETE' },
+        });
 
-  it('sets no cookie for the app, which signs in without an Origin', async () => {
-    const response = await fetch(`${app.url}/api/auth/sign-up/email`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: emailFor('test-agent-phone'), password: SYNTHETIC_PASSWORD, name: '' }),
-    });
+      const web = yield* ask(WEB);
+      const elsewhere = yield* ask('https://elsewhere.example');
 
-    expect(response.status).toBe(200);
-    expect(response.headers.getSetCookie()).toEqual([]);
-  });
+      expect(web.status).toBe(204);
+      expect(header(web, 'access-control-allow-methods')).toContain('DELETE');
+      expect(elsewhere.status).toBe(403);
+    }),
+  );
 
-  it('keeps the web’s session in a cookie, for the web’s origin only', async () => {
-    const jar = new Jar();
-    const response = await fetch(`${app.url}/api/auth/sign-up/email`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: WEB },
-      body: JSON.stringify({ email: emailFor('test-agent-web'), password: SYNTHETIC_PASSWORD, name: '' }),
-    });
-    jar.keep(response);
+  it(
+    'sets no cookie for the app, which signs in without an Origin',
+    testEffect(function* () {
+      const response = yield* send(`${app.url}/api/auth/sign-up/email`, {
+        method: 'POST',
+        json: { email: emailFor('test-agent-phone'), password: SYNTHETIC_PASSWORD, name: '' },
+      });
 
-    expect(jar.size).toBeGreaterThan(0);
-    expect(response.headers.get('access-control-allow-origin')).toBe(WEB);
-    expect(response.headers.get('access-control-allow-credentials')).toBe('true');
+      expect(response.status).toBe(200);
+      expect(setCookies(response)).toEqual([]);
+    }),
+  );
 
-    const elsewhere = await fetch(`${app.url}/api/auth/sign-in/email`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: 'https://elsewhere.example' },
-      body: JSON.stringify({ email: emailFor('test-agent-web'), password: SYNTHETIC_PASSWORD }),
-    });
-    expect(elsewhere.headers.getSetCookie()).toEqual([]);
-    expect(elsewhere.headers.get('access-control-allow-origin')).toBeNull();
-  });
+  it(
+    'keeps the web’s session in a cookie, for the web’s origin only',
+    testEffect(function* () {
+      const jar = new Jar();
+      const response = yield* send(`${app.url}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { origin: WEB },
+        json: { email: emailFor('test-agent-web'), password: SYNTHETIC_PASSWORD, name: '' },
+      });
+      jar.keep(response);
+
+      expect(jar.size).toBeGreaterThan(0);
+      expect(header(response, 'access-control-allow-origin')).toBe(WEB);
+      expect(header(response, 'access-control-allow-credentials')).toBe('true');
+
+      const elsewhere = yield* send(`${app.url}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: { origin: 'https://elsewhere.example' },
+        json: { email: emailFor('test-agent-web'), password: SYNTHETIC_PASSWORD },
+      });
+      expect(setCookies(elsewhere)).toEqual([]);
+      expect(header(elsewhere, 'access-control-allow-origin')).toBeNull();
+    }),
+  );
 });
