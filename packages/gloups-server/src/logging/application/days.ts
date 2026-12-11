@@ -31,7 +31,7 @@ export class Days extends Context.Service<
     setFasted(userId: UserId, date: string, mealType: MealType, fasted: boolean): Effect.Effect<void>;
     getDay(userId: UserId, date: string, now?: Date): Effect.Effect<DaySummary>;
   }
->()('gloups/logging/Days') {
+>()('@gloups/server/logging/application/days') {
   static readonly layer = Layer.effect(
     Days,
     Effect.gen(function* () {

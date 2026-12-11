@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { Array as Arr } from 'effect';
 import { describeHabits, matchingHabits, type PastMeal } from './habits';
 
 const item = (name: string, kcal: number) => ({
@@ -28,7 +29,7 @@ describe('matchingHabits', () => {
 
     expect(habits).toHaveLength(1);
     expect(habits[0].title).toBe('Chocolat chaud au lait demi-écrémé');
-    expect(habits[0].items.map((line) => line.name)).toEqual([
+    expect(Arr.map(habits[0].items, (line) => line.name)).toEqual([
       'Chocolat en poudre Nesquik',
       'Lait demi-écrémé',
     ]);

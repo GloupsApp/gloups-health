@@ -19,7 +19,7 @@ export class MealAllowance extends Context.Service<
     consume(userId: UserId, now: Date): Effect.Effect<QuotaState, MealUpstream>;
     release(userId: UserId, now: Date): Effect.Effect<void>;
   }
->()('gloups/logging/MealAllowance') {}
+>()('@gloups/server/logging/application/meal-neighbours/MealAllowance') {}
 
 /** Asks the model about food. */
 export class MealEstimator extends Context.Service<
@@ -40,7 +40,7 @@ export class MealEstimator extends Context.Service<
       language: Language,
     ): Effect.Effect<Estimation, MealUpstream>;
   }
->()('gloups/logging/MealEstimator') {}
+>()('@gloups/server/logging/application/meal-neighbours/MealEstimator') {}
 
 /** The pictures of the journal. */
 export class MealPhotos extends Context.Service<
@@ -50,4 +50,4 @@ export class MealPhotos extends Context.Service<
     read(key: string): Effect.Effect<MealImage | undefined>;
     remove(key: string): Effect.Effect<void>;
   }
->()('gloups/logging/MealPhotos') {}
+>()('@gloups/server/logging/application/meal-neighbours/MealPhotos') {}

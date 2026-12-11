@@ -1,4 +1,4 @@
-import { Data, Schema } from 'effect';
+import { Schema } from 'effect';
 import {
   estimationItemSchema,
   estimationSchema,
@@ -44,6 +44,9 @@ export function photoEstimationJsonSchema(): Record<string, unknown> {
   return cachedPhoto;
 }
 
-export class UnparseableEstimation extends Data.TaggedError('UnparseableEstimation')<{
-  readonly message: 'estimation_unparseable' | 'correction_unparseable';
-}> {}
+export class UnparseableEstimation extends Schema.TaggedError<
+  UnparseableEstimation,
+  { readonly brand: unique symbol }
+>()('UnparseableEstimation', {
+  message: Schema.Literals(['estimation_unparseable', 'correction_unparseable']),
+}) {}

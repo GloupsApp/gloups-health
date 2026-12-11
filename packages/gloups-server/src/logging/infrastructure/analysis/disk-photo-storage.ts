@@ -1,4 +1,4 @@
-import { Clock, Effect, FileSystem, Layer, Path } from 'effect';
+import { Array as Arr, Clock, Effect, FileSystem, Layer, Path } from 'effect';
 import { SecureRandom } from 'effect/crypto';
 import { Hex } from 'effect/encoding';
 import sharp from 'sharp';
@@ -6,7 +6,7 @@ import { PhotoStorage } from '../../application/photo-storage';
 import { PhotoMissing, PhotoStorageError, THUMBNAIL_WIDTHS } from '../../domain/photo';
 
 function failed(operation: PhotoStorageError['operation']) {
-  return (cause: unknown) => new PhotoStorageError({ operation, cause });
+  return (cause: unknown) => PhotoStorageError.make({ operation, cause });
 }
 
 /**
@@ -48,7 +48,7 @@ export function photoStorageLayer(directory: string) {
         Effect.suspend(() => {
           const target = pathFor(key);
           return Effect.forEach(
-            [target, ...THUMBNAIL_WIDTHS.map((width) => `${target}.w${width}.jpg`)],
+            [target, ...Arr.map(THUMBNAIL_WIDTHS, (width) => `${target}.w${width}.jpg`)],
             (one) => fs.remove(one, { force: true }).pipe(Effect.mapError(failed('remove'))),
             { concurrency: 'unbounded', discard: true },
           );
@@ -65,7 +65,7 @@ export function photoStorageLayer(directory: string) {
         if (yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false))) {
           return { _tag: 'File' as const, path: target };
         }
-        if (target === original) return yield* new PhotoMissing();
+        if (target === original) return yield* PhotoMissing.make({});
 
         // Written aside and moved, so a reader never opens a half-written copy.
         const part = `${target}.${yield* randomHex(4)}.part`;
@@ -76,7 +76,7 @@ export function photoStorageLayer(directory: string) {
               .resize({ width: Number(width), withoutEnlargement: true })
               .jpeg({ quality: 80, mozjpeg: true })
               .toFile(part),
-          catch: () => new PhotoMissing(),
+          catch: () => PhotoMissing.make({}),
         }).pipe(
           Effect.andThen(fs.rename(part, target).pipe(Effect.mapError(failed('save')))),
           Effect.tapError(() => discard(part)),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { Array as Arr, DateTime } from 'effect';
 import {
   clockAgrees,
   dayStartOf,
@@ -14,6 +15,8 @@ import {
   totalsFor,
   usualPlace,
 } from './meal';
+
+const date = (input: string | number) => DateTime.toDateUtc(DateTime.makeUnsafe(input));
 
 const line = {
   confidence: 1,
@@ -40,7 +43,7 @@ describe('frequentMeals', () => {
   it('leaves out what was eaten only once, and keeps the commonest first', () => {
     const recent = [meal('a', 'Soupe'), meal('b', 'Riz'), meal('c', 'Riz'), meal('d', 'Riz'), meal('e', 'Soupe'), meal('f', 'Pomme')];
 
-    expect(frequentMeals(recent, 4).map(({ title }) => title)).toEqual(['Riz', 'Soupe']);
+    expect(Arr.map(frequentMeals(recent, 4), ({ title }) => title)).toEqual(['Riz', 'Soupe']);
   });
 });
 
@@ -111,7 +114,7 @@ describe('swappedAlternatives', () => {
   it('makes the line replaced the way back', () => {
     const next = swappedAlternatives({ ...line, name: 'Bière' }, [alternative('Cidre'), alternative('Vin')], 'Vin');
 
-    expect(next.map(({ name }) => name)).toEqual(['Cidre', 'Bière']);
+    expect(Arr.map(next, ({ name }) => name)).toEqual(['Cidre', 'Bière']);
   });
 });
 
@@ -135,14 +138,14 @@ describe('toEstimation', () => {
     });
 
     expect(estimation.mealType).toBe('lunch');
-    expect(estimation.items.map(({ name }) => name)).toEqual(['Premier', 'Second']);
+    expect(Arr.map(estimation.items, ({ name }) => name)).toEqual(['Premier', 'Second']);
     expect(estimation.items[1]?.grams).toBe(0);
   });
 });
 
 describe('placement', () => {
   const PARIS = 'Europe/Paris';
-  const at = (hour: number, minute = 0) => new Date(Date.UTC(2026, 8, 10, hour - 2, minute));
+  const at = (hour: number, minute = 0) => date(Date.UTC(2026, 8, 10, hour - 2, minute));
 
   it('trusts the clock when it agrees with the moment', () => {
     expect(clockAgrees('dinner', at(20, 30), PARIS)).toBe(true);
@@ -168,20 +171,20 @@ describe('placement around a clock change', () => {
   const PARIS = 'Europe/Paris';
 
   it('keeps breakfast at 8:30 on the day the clocks go forward', () => {
-    const noon = new Date('2026-03-29T10:00:00.000Z');
+    const noon = date('2026-03-29T10:00:00.000Z');
 
     expect(usualPlace('breakfast', noon, [], PARIS).toISOString()).toBe('2026-03-29T06:30:00.000Z');
   });
 
   it('keeps breakfast at 8:30 on the day the clocks go back', () => {
-    const noon = new Date('2026-10-25T11:00:00.000Z');
+    const noon = date('2026-10-25T11:00:00.000Z');
 
     expect(usualPlace('breakfast', noon, [], PARIS).toISOString()).toBe('2026-10-25T07:30:00.000Z');
   });
 });
 
 describe('placement on another clock', () => {
-  const noon = new Date('2026-09-10T16:00:00Z');
+  const noon = date('2026-09-10T16:00:00Z');
   const NEW_YORK = 'America/New_York';
 
   it('reads the moment on the person’s clock, not the server’s', () => {
@@ -199,19 +202,19 @@ describe('placement on another clock', () => {
   });
 
   it('learns the hour they keep on their clock', () => {
-    const before = ['2026-09-07T11:00:00Z', '2026-09-08T11:00:00Z', '2026-09-09T11:00:00Z'].map(
-      (instant) => new Date(instant),
+    const before = Arr.map(['2026-09-07T11:00:00Z', '2026-09-08T11:00:00Z', '2026-09-09T11:00:00Z'], (instant) =>
+      date(instant),
     );
 
     expect(usualPlace('breakfast', noon, before, NEW_YORK).toISOString()).toBe('2026-09-10T11:00:00.000Z');
   });
 
   it('keeps the half hour of a zone that has one', () => {
-    const before = ['2026-09-07T03:00:00Z', '2026-09-08T03:00:00Z', '2026-09-09T03:00:00Z'].map(
-      (instant) => new Date(instant),
+    const before = Arr.map(['2026-09-07T03:00:00Z', '2026-09-08T03:00:00Z', '2026-09-09T03:00:00Z'], (instant) =>
+      date(instant),
     );
 
-    expect(usualPlace('breakfast', new Date('2026-09-10T07:00:00Z'), before, 'Asia/Kolkata').toISOString()).toBe(
+    expect(usualPlace('breakfast', date('2026-09-10T07:00:00Z'), before, 'Asia/Kolkata').toISOString()).toBe(
       '2026-09-10T03:00:00.000Z',
     );
   });

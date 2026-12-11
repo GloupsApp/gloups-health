@@ -39,4 +39,4 @@ export class DayRecords extends Context.Service<
     saveHunger(userId: UserId, date: Date, level: number): Effect.Effect<void>;
     setFasted(userId: UserId, date: Date, mealType: MealType, fasted: boolean): Effect.Effect<void>;
   }
->()('gloups/logging/DayRecords') {}
+>()('@gloups/server/logging/application/day-records/DayRecords') {}

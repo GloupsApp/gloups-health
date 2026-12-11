@@ -13,6 +13,8 @@ import {
   list,
   safeParse,
 } from '@gloups/contracts';
+import { Array as Arr, Number as Num, Option, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import { localHour, localMinuteOfDay } from '../../shared/domain/local-hour';
 import { atWallClock } from '../../shared/domain/wall-clock';
 
@@ -85,17 +87,19 @@ export interface StoredMeal {
 }
 
 export function round1(value: number): number {
-  return Math.round(value * 10) / 10;
+  return Num.round(value, 1);
 }
 
 /** What this person eats again and again, from their recent meals, newest first. */
-export function frequentMeals(
-  recent: readonly { id: string; title: string; totalKcal: number }[],
-  limit: number,
-): FrequentMeal[] {
+type RecentMeal = { id: string; title: string; totalKcal: number };
+
+export const frequentMeals: {
+  (limit: number): (recent: readonly RecentMeal[]) => FrequentMeal[];
+  (recent: readonly RecentMeal[], limit: number): FrequentMeal[];
+} = dual(2, (recent: readonly RecentMeal[], limit: number): FrequentMeal[] => {
   const byTitle = new Map<string, FrequentMeal>();
   for (const meal of recent) {
-    const key = meal.title.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const key = Str.replace(Str.toLowerCase(meal.title), /[^a-z0-9]+/g, '');
     const seen = byTitle.get(key);
     // Newest first, so the first one carries the id worth repeating.
     if (seen === undefined) {
@@ -105,21 +109,17 @@ export function frequentMeals(
     }
   }
 
-  return [...byTitle.values()]
-    .filter((meal) => meal.times > 1)
+  return Arr.filter([...byTitle.values()], (meal) => meal.times > 1)
     .sort((a, b) => b.times - a.times)
     .slice(0, limit);
-}
+});
 
 /**
  * A meal is the sum of the lines it can name. The range keeps the width it
  * had: editing a line changes how much was eaten, not how sure the estimate
  * was.
  */
-export function totalsFor(
-  meal: { totalKcal: number; kcalLow: number; kcalHigh: number },
-  all: readonly MacroLine[],
-): {
+interface MealTotals {
   totalKcal: number;
   kcalLow: number;
   kcalHigh: number;
@@ -128,11 +128,22 @@ export function totalsFor(
   fatG: number;
   fiberG: number;
   alcoholG: number;
-} {
-  const sum = (pick: (line: MacroLine) => number) => all.reduce((total, line) => total + pick(line), 0);
+}
+
+interface MealRange {
+  totalKcal: number;
+  kcalLow: number;
+  kcalHigh: number;
+}
+
+export const totalsFor: {
+  (all: readonly MacroLine[]): (meal: MealRange) => MealTotals;
+  (meal: MealRange, all: readonly MacroLine[]): MealTotals;
+} = dual(2, (meal: MealRange, all: readonly MacroLine[]): MealTotals => {
+  const sum = (pick: (line: MacroLine) => number) => Arr.reduce(all, 0, (total, line) => total + pick(line));
 
   const totalKcal = Math.round(sum((line) => line.kcal));
-  const ratio = meal.totalKcal === 0 ? 1 : totalKcal / meal.totalKcal;
+  const ratio = Option.getOrElse(Num.divide(totalKcal, meal.totalKcal), () => 1);
 
   return {
     totalKcal,
@@ -144,20 +155,35 @@ export function totalsFor(
     fiberG: round1(sum((line) => line.fiberG)),
     alcoholG: round1(sum((line) => line.alcoholG)),
   };
-}
+});
 
 /** The values are declared rather than guessed, so the meal carries no range. */
 export function declaredTotals(items: readonly FavoriteLine[]) {
-  const totalKcal = Math.round(items.reduce((total, item) => total + item.kcal, 0));
+  const totalKcal = Math.round(Arr.reduce(items, 0, (total, item) => total + item.kcal));
   return {
     totalKcal,
     kcalLow: totalKcal,
     kcalHigh: totalKcal,
-    proteinG: round1(items.reduce((total, item) => total + item.proteinG, 0)),
-    carbG: round1(items.reduce((total, item) => total + item.carbG, 0)),
-    fatG: round1(items.reduce((total, item) => total + item.fatG, 0)),
-    fiberG: round1(items.reduce((total, item) => total + item.fiberG, 0)),
-    alcoholG: round1(items.reduce((total, item) => total + item.alcoholG, 0)),
+    proteinG: round1(Arr.reduce(items, 0, (total, item) => total + item.proteinG)),
+    carbG: round1(Arr.reduce(items, 0, (total, item) => total + item.carbG)),
+    fatG: round1(Arr.reduce(items, 0, (total, item) => total + item.fatG)),
+    fiberG: round1(Arr.reduce(items, 0, (total, item) => total + item.fiberG)),
+    alcoholG: round1(Arr.reduce(items, 0, (total, item) => total + item.alcoholG)),
+  };
+}
+
+interface ResizedLine {
+  factor: number;
+  scaled: {
+    quantity: number;
+    unit: string;
+    grams: number | null;
+    kcal: number;
+    proteinG: number;
+    carbG: number;
+    fatG: number;
+    fiberG: number;
+    alcoholG: number;
   };
 }
 
@@ -178,7 +204,10 @@ interface Measured {
  * 3 squares), so the values stay put; the same unit means more or less of it,
  * and everything scales.
  */
-export function resizedLine(item: Measured, quantity: number, unit: string | undefined) {
+export const resizedLine: {
+  (quantity: number, unit: string | undefined): (item: Measured) => ResizedLine;
+  (item: Measured, quantity: number, unit: string | undefined): ResizedLine;
+} = dual(3, (item: Measured, quantity: number, unit: string | undefined): ResizedLine => {
   const factor = unit !== undefined && unit !== item.unit ? 1 : quantity / item.quantity;
   return {
     factor,
@@ -194,29 +223,31 @@ export function resizedLine(item: Measured, quantity: number, unit: string | und
       alcoholG: round1(item.alcoholG * factor),
     },
   };
-}
+});
 
 /** The reference was wrong: the figures move, the portion as named does not. */
-export function rescaledLine<T extends Omit<Measured, 'quantity' | 'unit' | 'grams'>>(item: T, factor: number): T {
-  return {
-    ...item,
-    kcal: Math.round(item.kcal * factor),
-    proteinG: round1(item.proteinG * factor),
-    carbG: round1(item.carbG * factor),
-    fatG: round1(item.fatG * factor),
-    fiberG: round1(item.fiberG * factor),
-    alcoholG: round1(item.alcoholG * factor),
-  };
-}
+export const rescaledLine: {
+  (factor: number): <T extends Omit<Measured, 'quantity' | 'unit' | 'grams'>>(item: T) => T;
+  <T extends Omit<Measured, 'quantity' | 'unit' | 'grams'>>(item: T, factor: number): T;
+} = dual(2, <T extends Omit<Measured, 'quantity' | 'unit' | 'grams'>>(item: T, factor: number): T => ({
+  ...item,
+  kcal: Math.round(item.kcal * factor),
+  proteinG: round1(item.proteinG * factor),
+  carbG: round1(item.carbG * factor),
+  fatG: round1(item.fatG * factor),
+  fiberG: round1(item.fiberG * factor),
+  alcoholG: round1(item.alcoholG * factor),
+}));
 
 /** Less of it was eaten: the portion moves with the figures. */
-export function servedLine<T extends Omit<Measured, 'unit'>>(item: T, factor: number): T {
-  return {
-    ...rescaledLine(item, factor),
-    quantity: round1(item.quantity * factor),
-    grams: item.grams === null ? null : round1(item.grams * factor),
-  };
-}
+export const servedLine: {
+  (factor: number): <T extends Omit<Measured, 'unit'>>(item: T) => T;
+  <T extends Omit<Measured, 'unit'>>(item: T, factor: number): T;
+} = dual(2, <T extends Omit<Measured, 'unit'>>(item: T, factor: number): T => ({
+  ...rescaledLine(item, factor),
+  quantity: round1(item.quantity * factor),
+  grams: item.grams === null ? null : round1(item.grams * factor),
+}));
 
 /** Written by an older analysis, or by a schema since changed: treat as none. */
 export function readAlternatives(value: unknown): ItemAlternative[] {
@@ -225,11 +256,12 @@ export function readAlternatives(value: unknown): ItemAlternative[] {
 }
 
 /** The line it replaces becomes the way back, so the choice stays reversible. */
-export function swappedAlternatives(
-  item: Pick<MacroLine, 'kcal' | 'proteinG' | 'carbG' | 'fatG' | 'fiberG' | 'alcoholG'> & { name: string },
-  alternatives: readonly ItemAlternative[],
-  chosen: string,
-): ItemAlternative[] {
+type SwappedLine = Pick<MacroLine, 'kcal' | 'proteinG' | 'carbG' | 'fatG' | 'fiberG' | 'alcoholG'> & { name: string };
+
+export const swappedAlternatives: {
+  (alternatives: readonly ItemAlternative[], chosen: string): (item: SwappedLine) => ItemAlternative[];
+  (item: SwappedLine, alternatives: readonly ItemAlternative[], chosen: string): ItemAlternative[];
+} = dual(3, (item: SwappedLine, alternatives: readonly ItemAlternative[], chosen: string): ItemAlternative[] => {
   const wasHere = {
     name: item.name,
     kcal: item.kcal,
@@ -239,12 +271,13 @@ export function swappedAlternatives(
     fiberG: item.fiberG,
     alcoholG: item.alcoholG,
   };
-  return [...alternatives.filter((one) => one.name !== chosen), wasHere];
-}
+  return [...Arr.filter(alternatives, (one) => one.name !== chosen), wasHere];
+});
 
-export function swapCorrection(was: string, is: string): string {
-  return `Ce qui ressemblait à « ${was} » était en fait « ${is} ».`;
-}
+export const swapCorrection: {
+  (is: string): (was: string) => string;
+  (was: string, is: string): string;
+} = dual(2, (was: string, is: string): string => `Ce qui ressemblait à « ${was} » était en fait « ${is} ».`);
 
 export function removalCorrection(name: string): string {
   return `Il n'y avait pas de « ${name} », ne le compte pas.`;
@@ -273,10 +306,9 @@ export function toEstimation(meal: {
   mealType: string;
   items: readonly StoredItem[];
 }): Estimation {
-  const items = meal.items
-    .slice()
-    .sort((a, b) => a.position - b.position)
-    .map((item) => ({
+  const items = Arr.map(
+    meal.items.slice().sort((a, b) => a.position - b.position),
+    (item) => ({
       name: item.name,
       quantity: item.quantity,
       unit: item.unit,
@@ -291,7 +323,8 @@ export function toEstimation(meal: {
       alcoholG: item.alcoholG,
       alternatives: readAlternatives(item.alternatives),
       confidence: item.confidence,
-    }));
+    }),
+  );
 
   return {
     title: meal.title,
@@ -304,42 +337,49 @@ export function toEstimation(meal: {
 }
 
 function median(values: number[]): number {
-  const sorted = values.slice().sort((a, b) => a - b);
+  const sorted = Arr.sort(values, Num.Order);
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-export function dayStartOf(loggedAt: Date, timeZone: string): Date {
-  return dayWindow(dayKey(loggedAt, timeZone), timeZone).start;
-}
+export const dayStartOf: {
+  (timeZone: string): (loggedAt: Date) => Date;
+  (loggedAt: Date, timeZone: string): Date;
+} = dual(2, (loggedAt: Date, timeZone: string): Date => dayWindow(dayKey(loggedAt, timeZone), timeZone).start);
 
 /** The moment of the day on the person's own clock. */
-export function mealTypeAt(at: Date, timeZone: string): MealType {
-  return mealTypeForHour(localHour(at, timeZone));
-}
+export const mealTypeAt: {
+  (timeZone: string): (at: Date) => MealType;
+  (at: Date, timeZone: string): MealType;
+} = dual(2, (at: Date, timeZone: string): MealType => mealTypeForHour(localHour(at, timeZone)));
 
 /** The clock agrees with the moment, so it was eaten about now. */
-export function clockAgrees(mealType: MealType, loggedAt: Date, timeZone: string): boolean {
-  return mealTypeAt(loggedAt, timeZone) === mealType;
-}
+export const clockAgrees: {
+  (loggedAt: Date, timeZone: string): (mealType: MealType) => boolean;
+  (mealType: MealType, loggedAt: Date, timeZone: string): boolean;
+} = dual(
+  3,
+  (mealType: MealType, loggedAt: Date, timeZone: string): boolean => mealTypeAt(loggedAt, timeZone) === mealType,
+);
 
 /**
  * The hour this person usually keeps for the meal, or a sensible one. Only
  * ever earlier: nothing gets moved into the future.
  */
-export function usualPlace(
-  mealType: Exclude<MealType, 'snack'>,
-  loggedAt: Date,
-  before: readonly Date[],
-  timeZone: string,
-): Date {
-  const minutes =
-    before.length >= 3
-      ? median(before.map((eatenAt) => localMinuteOfDay(eatenAt, timeZone)))
-      : DEFAULT_MINUTES[mealType];
+export const usualPlace: {
+  (loggedAt: Date, before: readonly Date[], timeZone: string): (mealType: Exclude<MealType, 'snack'>) => Date;
+  (mealType: Exclude<MealType, 'snack'>, loggedAt: Date, before: readonly Date[], timeZone: string): Date;
+} = dual(
+  4,
+  (mealType: Exclude<MealType, 'snack'>, loggedAt: Date, before: readonly Date[], timeZone: string): Date => {
+    const minutes =
+      before.length >= 3
+        ? median(Arr.map(before, (eatenAt) => localMinuteOfDay(eatenAt, timeZone)))
+        : DEFAULT_MINUTES[mealType];
 
-  const placed = atWallClock(dayKey(loggedAt, timeZone), minutes, timeZone);
-  return placed < loggedAt ? placed : loggedAt;
-}
+    const placed = atWallClock(dayKey(loggedAt, timeZone), minutes, timeZone);
+    return placed < loggedAt ? placed : loggedAt;
+  },
+);
 
 export function toDomainMeal(meal: StoredMeal): Meal {
   return {
@@ -350,10 +390,10 @@ export function toDomainMeal(meal: StoredMeal): Meal {
     status: meal.status as MealStatus,
     title: meal.title,
     hasPhoto: (meal.photos ?? []).length > 0,
-    photos: (meal.photos ?? [])
-      .slice()
-      .sort((a, b) => a.position - b.position)
-      .map((photo) => ({ id: photo.id, takenAt: photo.takenAt })),
+    photos: Arr.map(
+      (meal.photos ?? []).slice().sort((a, b) => a.position - b.position),
+      (photo) => ({ id: photo.id, takenAt: photo.takenAt }),
+    ),
     totalKcal: meal.totalKcal,
     kcalLow: meal.kcalLow,
     kcalHigh: meal.kcalHigh,
@@ -366,10 +406,9 @@ export function toDomainMeal(meal: StoredMeal): Meal {
     scale: meal.scale,
     scaleFactor: meal.scaleFactor,
     eatenShare: meal.eatenShare,
-    items: meal.items
-      .slice()
-      .sort((a, b) => a.position - b.position)
-      .map((item) => ({
+    items: Arr.map(
+      meal.items.slice().sort((a, b) => a.position - b.position),
+      (item) => ({
         id: item.id,
         name: item.name,
         quantity: item.quantity,
@@ -385,6 +424,7 @@ export function toDomainMeal(meal: StoredMeal): Meal {
         alternatives: readAlternatives(item.alternatives),
         confidence: item.confidence,
         photoId: item.photoId,
-      })),
+      }),
+    ),
   };
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { mealSchema, parse, type Meal } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { DateTime, Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import type { DayProfile, HistoryProfile } from '../domain/day';
 import { DayNeighbours } from './day-neighbours';
@@ -8,7 +8,7 @@ import { DayRecords } from './day-records';
 import { Days } from './days';
 
 const user = UserId.make('user-1');
-const now = new Date(Date.UTC(2026, 8, 16, 21));
+const now = DateTime.toDateUtc(DateTime.makeUnsafe(Date.UTC(2026, 8, 16, 21)));
 const profile: DayProfile = {
   sex: 'female',
   birthYear: 1990,
@@ -72,12 +72,7 @@ const memory = Layer.merge(
 );
 
 const run = <A, E>(use: (days: Days['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(Days).pipe(
-      Effect.flatMap(use),
-      Effect.provide(Days.layer.pipe(Layer.provide(memory))),
-    ),
-  );
+  Effect.service(Days).pipe(Effect.flatMap(use), Effect.provide(Days.layer.pipe(Layer.provide(memory))));
 
 beforeEach(() => {
   skipped = [];
@@ -91,54 +86,75 @@ beforeEach(() => {
 });
 
 describe('Days.getDay', () => {
-  it('lets the review run when today is read', async () => {
-    await run((days) => days.getDay(user, '2026-09-16', now));
+  it('lets the review run when today is read', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((days) => days.getDay(user, '2026-09-16', now));
 
-    expect(reviews).toBe(1);
-    expect(pendingReads).toBe(1);
-  });
+        expect(reviews).toBe(1);
+        expect(pendingReads).toBe(1);
+      }),
+    ));
 
-  it('never moves anything when reading back through the journal', async () => {
-    await run((days) => days.getDay(user, '2026-09-10', now));
+  it('never moves anything when reading back through the journal', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((days) => days.getDay(user, '2026-09-10', now));
 
-    expect(reviews).toBe(0);
-    expect(pendingReads).toBe(0);
-  });
+        expect(reviews).toBe(0);
+        expect(pendingReads).toBe(0);
+      }),
+    ));
 
-  it('reads a past day with the body it had', async () => {
-    await run((days) => days.getDay(user, '2026-09-10', now));
+  it('reads a past day with the body it had', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((days) => days.getDay(user, '2026-09-10', now));
 
-    expect(weightReads).toBe(1);
-  });
+        expect(weightReads).toBe(1);
+      }),
+    ));
 
-  it('reads a day to come with today’s body', async () => {
-    await run((days) => days.getDay(user, '2026-09-20', now));
+  it('reads a day to come with today’s body', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((days) => days.getDay(user, '2026-09-20', now));
 
-    expect(weightReads).toBe(0);
-  });
+        expect(weightReads).toBe(0);
+      }),
+    ));
 
-  it('asks about hunger in the evening, once', async () => {
-    expect((await run((days) => days.getDay(user, '2026-09-16', now))).asksHunger).toBe(true);
+  it('asks about hunger in the evening, once', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const evening = yield* run((days) => days.getDay(user, '2026-09-16', now));
+        expect(evening.asksHunger).toBe(true);
 
-    hunger = 1;
-    const answered = await run((days) => days.getDay(user, '2026-09-16', now));
+        hunger = 1;
+        const answered = yield* run((days) => days.getDay(user, '2026-09-16', now));
 
-    expect(answered.asksHunger).toBe(false);
-    expect(answered.hunger).toBe('hungry');
-  });
+        expect(answered.asksHunger).toBe(false);
+        expect(answered.hunger).toBe('hungry');
+      }),
+    ));
 
-  it('does not ask before the evening, or about another day', async () => {
-    const morning = new Date(Date.UTC(2026, 8, 16, 7));
+  it('does not ask before the evening, or about another day', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const morning = DateTime.toDateUtc(DateTime.makeUnsafe(Date.UTC(2026, 8, 16, 7)));
 
-    expect((await run((days) => days.getDay(user, '2026-09-16', morning))).asksHunger).toBe(false);
-    expect((await run((days) => days.getDay(user, '2026-09-10', now))).asksHunger).toBe(false);
-  });
+        const early = yield* run((days) => days.getDay(user, '2026-09-16', morning));
+        expect(early.asksHunger).toBe(false);
+        const past = yield* run((days) => days.getDay(user, '2026-09-10', now));
+        expect(past.asksHunger).toBe(false);
+      }),
+    ));
 
   describe('once the last meal is in', () => {
     // Paris in September is UTC+2.
-    const at = (hour: number) => new Date(Date.UTC(2026, 8, 16, hour - 2));
-    const asks = async (when: Date) =>
-      (await run((days) => days.getDay(user, '2026-09-16', when))).asksHunger;
+    const at = (hour: number) => DateTime.toDateUtc(DateTime.makeUnsafe(Date.UTC(2026, 8, 16, hour - 2)));
+    const asks = (when: Date) =>
+      run((days) => days.getDay(user, '2026-09-16', when)).pipe(Effect.map((day) => day.asksHunger));
     const eaten = (mealType: Meal['mealType'], status: Meal['status'] = 'analyzed') =>
       parse(mealSchema, {
         id: `meal-${mealType}`,
@@ -156,46 +172,72 @@ describe('Days.getDay', () => {
         items: [],
       });
 
-    it('waits for dinner, then asks', async () => {
-      dayMeals = [eaten('lunch')];
-      expect(await asks(at(20))).toBe(false);
+    it('waits for dinner, then asks', () =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          dayMeals = [eaten('lunch')];
+          const at20 = yield* asks(at(20));
+          expect(at20).toBe(false);
 
-      dayMeals = [eaten('lunch'), eaten('dinner')];
-      expect(await asks(at(20))).toBe(true);
-    });
+          dayMeals = [eaten('lunch'), eaten('dinner')];
+          const afterDinner = yield* asks(at(20));
+          expect(afterDinner).toBe(true);
+        }),
+      ));
 
-    it('does not count a dinner that failed', async () => {
-      dayMeals = [eaten('dinner', 'failed')];
-      expect(await asks(at(20))).toBe(false);
-    });
+    it('does not count a dinner that failed', () =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          dayMeals = [eaten('dinner', 'failed')];
+          const at20 = yield* asks(at(20));
+          expect(at20).toBe(false);
+        }),
+      ));
 
-    it('asks after lunch when dinner is usually skipped', async () => {
-      skipped = ['dinner'];
-      expect(await asks(at(12))).toBe(false);
+    it('asks after lunch when dinner is usually skipped', () =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          skipped = ['dinner'];
+          const at12 = yield* asks(at(12));
+          expect(at12).toBe(false);
 
-      dayMeals = [eaten('lunch')];
-      expect(await asks(at(13))).toBe(true);
-    });
+          dayMeals = [eaten('lunch')];
+          const at13 = yield* asks(at(13));
+          expect(at13).toBe(true);
+        }),
+      ));
 
-    it('asks late in the evening even with nothing noted', async () => {
-      expect(await asks(new Date(Date.UTC(2026, 8, 16, 18, 59)))).toBe(false);
-      expect(await asks(at(21))).toBe(true);
-    });
+    it('asks late in the evening even with nothing noted', () =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const lateEvening = DateTime.toDateUtc(DateTime.makeUnsafe(Date.UTC(2026, 8, 16, 18, 59)));
+          const beforeSeven = yield* asks(lateEvening);
+          expect(beforeSeven).toBe(false);
+          const at21 = yield* asks(at(21));
+          expect(at21).toBe(true);
+        }),
+      ));
   });
 });
 
 describe('Days.setHunger', () => {
-  it('keeps the word as its stored number', async () => {
-    await run((days) => days.setHunger(user, 'veryHungry'));
+  it('keeps the word as its stored number', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((days) => days.setHunger(user, 'veryHungry'));
 
-    expect(savedHunger[0]?.level).toBe(2);
-  });
+        expect(savedHunger[0]?.level).toBe(2);
+      }),
+    ));
 });
 
 describe('Days.history', () => {
-  it('has no objectives without a profile', async () => {
-    const page = await run((days) => days.history(user, { limit: 30 }));
+  it('has no objectives without a profile', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const page = yield* run((days) => days.history(user, { limit: 30 }));
 
-    expect(page).toEqual({ meals: [], nextBefore: null, objectives: {} });
-  });
+        expect(page).toEqual({ meals: [], nextBefore: null, objectives: {} });
+      }),
+    ));
 });

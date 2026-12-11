@@ -8,7 +8,7 @@ import {
   type MealType,
   type ScaleSize,
 } from '@gloups/contracts';
-import { Context, DateTime, Effect, Layer } from 'effect';
+import { Array as Arr, Context, DateTime, Effect, Layer, Option } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -202,7 +202,7 @@ export class Meals extends Context.Service<
       language: Language,
     ): Effect.Effect<{ meal: Meal; quota: QuotaState }, MealNotFound | MealUpstream>;
   }
->()('gloups/logging/Meals') {
+>()('@gloups/server/logging/application/meals') {
   static readonly layer = Layer.effect(
     Meals,
     Effect.gen(function* () {
@@ -213,15 +213,15 @@ export class Meals extends Context.Service<
 
       const load = Effect.fnUntraced(function* (userId: UserId, mealId: string) {
         const meal = yield* records.find(userId, mealId);
-        if (meal === undefined) return yield* new MealNotFound();
+        if (meal === undefined) return yield* MealNotFound.make({});
         return meal;
       });
 
       const loadLine = Effect.fnUntraced(function* (userId: UserId, mealId: string, itemId: string) {
         const meal = yield* load(userId, mealId);
-        const item = meal.items.find((candidate) => candidate.id === itemId);
-        if (item === undefined) return yield* new ItemNotFound();
-        return { meal, item };
+        const item = Arr.findFirst(meal.items, (candidate) => candidate.id === itemId);
+        if (Option.isNone(item)) return yield* ItemNotFound.make({});
+        return { meal, item: item.value };
       });
 
       /** Spends an analysis on this work, and gives it back when the work fails. */
@@ -242,7 +242,8 @@ export class Meals extends Context.Service<
         mealType?: MealType,
         limit: number = 4,
       ) {
-        return frequentMeals(yield* records.recent(userId, mealType), limit);
+        const recent = yield* records.recent(userId, mealType);
+        return frequentMeals(recent, limit);
       });
 
       const repeat = Effect.fn('Meals.repeat')(function* (
@@ -256,7 +257,8 @@ export class Meals extends Context.Service<
         if (already !== null) return already;
 
         const source = yield* load(userId, mealId);
-        const moment = mealType ?? mealTypeAt(now, yield* records.timeZone(userId));
+        const moment =
+          mealType ?? (yield* records.timeZone(userId).pipe(Effect.map((timeZone) => mealTypeAt(now, timeZone))));
         return yield* records.insert(
           userId,
           {
@@ -274,12 +276,13 @@ export class Meals extends Context.Service<
             fiberG: source.fiberG,
             alcoholG: source.alcoholG,
           },
-          inOrder(source.items).map(copyLine),
+          Arr.map(inOrder(source.items), copyLine),
         );
       });
 
       const get = Effect.fn('Meals.get')(function* (userId: UserId, mealId: string) {
-        return toDomainMeal(yield* load(userId, mealId));
+        const meal = yield* load(userId, mealId);
+        return toDomainMeal(meal);
       });
 
       const photoKey = Effect.fn('Meals.photoKey')(function* (
@@ -288,7 +291,7 @@ export class Meals extends Context.Service<
         photoId?: string,
       ) {
         const key = yield* records.photoKey(userId, mealId, photoId);
-        if (key === undefined) return yield* new MealNotFound();
+        if (key === undefined) return yield* MealNotFound.make({});
         return key;
       });
 
@@ -331,10 +334,11 @@ export class Meals extends Context.Service<
       ) {
         const { meal, item } = yield* loadLine(userId, mealId, itemId);
         const alternatives = readAlternatives(item.alternatives);
-        const chosen = alternatives.find((candidate) => candidate.name === name);
-        if (chosen === undefined) return yield* new AlternativeNotFound();
+        const found = Arr.findFirst(alternatives, (candidate) => candidate.name === name);
+        if (Option.isNone(found)) return yield* AlternativeNotFound.make({});
+        const chosen = found.value;
 
-        const swapped = meal.items.map((candidate) =>
+        const swapped = Arr.map(meal.items, (candidate) =>
           candidate.id === itemId ? { ...candidate, ...chosen, confidence: 1 } : candidate,
         );
         const updated = yield* records.changeLine(
@@ -355,7 +359,7 @@ export class Meals extends Context.Service<
         itemId: string,
       ) {
         const { meal } = yield* loadLine(userId, mealId, itemId);
-        const settled = meal.items.map((candidate) =>
+        const settled = Arr.map(meal.items, (candidate) =>
           candidate.id === itemId ? { ...candidate, confidence: 1 } : candidate,
         );
         return yield* records.changeLine(mealId, itemId, { confidence: 1 }, totalsFor(meal, settled));
@@ -370,10 +374,10 @@ export class Meals extends Context.Service<
         learn: boolean = true,
       ) {
         const { meal, item } = yield* loadLine(userId, mealId, itemId);
-        if (item.quantity <= 0) return yield* new ItemNotMeasurable();
+        if (item.quantity <= 0) return yield* ItemNotMeasurable.make({});
 
         const { factor, scaled } = resizedLine(item, quantity, unit);
-        const lines = meal.items.map((line) => (line.id === itemId ? { ...line, ...scaled } : line));
+        const lines = Arr.map(meal.items, (line) => (line.id === itemId ? { ...line, ...scaled } : line));
         const updated = yield* records.changeLine(mealId, itemId, scaled, totalsFor(meal, lines));
 
         // Saying the same portion in other words is not a correction; saying there
@@ -390,7 +394,9 @@ export class Meals extends Context.Service<
         if (already !== null) return { meal: already };
 
         const eatenAt = input.eatenAt ?? now;
-        const mealType = input.mealType ?? mealTypeAt(eatenAt, yield* records.timeZone(userId));
+        const mealType =
+          input.mealType ??
+          (yield* records.timeZone(userId).pipe(Effect.map((timeZone) => mealTypeAt(eatenAt, timeZone))));
         return {
           meal: yield* records.insert(
             userId,
@@ -402,7 +408,7 @@ export class Meals extends Context.Service<
               title: input.title ?? input.items[0].name,
               ...declaredTotals(input.items),
             },
-            input.items.map((item, position) => ({ ...item, confidence: 1, position })),
+            Arr.map(input.items, (item, position) => ({ ...item, confidence: 1, position })),
           ),
         };
       });
@@ -425,7 +431,7 @@ export class Meals extends Context.Service<
             estimator.foods(userId, input.text, meal.eatenAt, language).pipe(
               Effect.filterOrFail(
                 (foods): foods is FavoriteLine[] => foods !== null,
-                () => new NotFood(),
+                () => NotFood.make({}),
               ),
             ),
           );
@@ -434,11 +440,11 @@ export class Meals extends Context.Service<
         }
 
         // Added by hand or from a favourite: known values, nothing to vouch for.
-        const lines = [...meal.items, ...added.map((item) => ({ ...item, confidence: 1 }))];
+        const lines = [...meal.items, ...Arr.map(added, (item) => ({ ...item, confidence: 1 }))];
         const start = meal.items.length;
         const updated = yield* records.addLines(
           mealId,
-          added.map((item, index) => ({ ...item, confidence: 1, position: start + index })),
+          Arr.map(added, (item, index) => ({ ...item, confidence: 1, position: start + index })),
           totalsFor(meal, lines),
         );
         return { meal: updated, quota };
@@ -451,9 +457,9 @@ export class Meals extends Context.Service<
         learn: boolean = true,
       ) {
         const { meal, item } = yield* loadLine(userId, mealId, itemId);
-        if (meal.items.length === 1) return yield* new LastItem();
+        if (meal.items.length === 1) return yield* LastItem.make({});
 
-        const lines = meal.items.filter((line) => line.id !== itemId);
+        const lines = Arr.filter(meal.items, (line) => line.id !== itemId);
         const updated = yield* records.removeLines(mealId, [itemId], totalsFor(meal, lines));
         if (!learn) return updated;
 
@@ -471,15 +477,15 @@ export class Meals extends Context.Service<
       const split = Effect.fn('Meals.split')(function* (userId: UserId, mealId: string, itemIds: string[]) {
         const meal = yield* load(userId, mealId);
         const ordered = inOrder(meal.items);
-        const taken = ordered.filter((item) => itemIds.includes(item.id));
-        const kept = ordered.filter((item) => !itemIds.includes(item.id));
-        if (taken.length === 0) return yield* new ItemNotFound();
-        if (kept.length === 0) return yield* new WholeMeal();
+        const taken = Arr.filter(ordered, (item) => itemIds.includes(item.id));
+        const kept = Arr.filter(ordered, (item) => !itemIds.includes(item.id));
+        if (taken.length === 0) return yield* ItemNotFound.make({});
+        if (kept.length === 0) return yield* WholeMeal.make({});
 
         return yield* records.split(
           userId,
           mealId,
-          taken.map((item) => item.id),
+          Arr.map(taken, (item) => item.id),
           totalsFor(meal, kept),
           {
             eatenAt: dateAt(meal.eatenAt.getTime() + 60_000),
@@ -489,18 +495,18 @@ export class Meals extends Context.Service<
             model: meal.model,
             ...totalsFor(meal, taken),
           },
-          taken.map(copyLine),
+          Arr.map(taken, copyLine),
         );
       });
 
       const rescale = Effect.fn('Meals.rescale')(function* (userId: UserId, mealId: string, size: ScaleSize) {
         const meal = yield* load(userId, mealId);
-        if (meal.scale === null) return yield* new NothingMeasured();
+        if (meal.scale === null) return yield* NothingMeasured.make({});
 
         const factor = scaleSizes[size] / meal.scaleFactor;
         if (factor === 1) return toDomainMeal(meal);
 
-        const scaled = meal.items.map((item) => rescaledLine(item, factor));
+        const scaled = Arr.map(meal.items, (item) => rescaledLine(item, factor));
         return yield* records.rewrite(
           mealId,
           { ...totalsFor(meal, scaled), scaleFactor: scaleSizes[size] },
@@ -515,14 +521,14 @@ export class Meals extends Context.Service<
         fat: boolean,
       ) {
         const meal = yield* load(userId, mealId);
-        const assumed = meal.items.filter((item) => item.hidden);
+        const assumed = Arr.filter(meal.items, (item) => item.hidden);
         if (assumed.length === 0) return toDomainMeal(meal);
 
-        const ids = assumed.map((item) => item.id);
+        const ids = Arr.map(assumed, (item) => item.id);
         if (fat) return yield* records.settleHidden(mealId, ids);
 
-        const kept = meal.items.filter((item) => !item.hidden);
-        if (kept.length === 0) return yield* new LastItem();
+        const kept = Arr.filter(meal.items, (item) => !item.hidden);
+        if (kept.length === 0) return yield* LastItem.make({});
 
         const updated = yield* records.removeLines(mealId, ids, totalsFor(meal, kept));
         for (const item of assumed) yield* records.notePortionFix(userId, meal.source, item, 0, 0);
@@ -541,7 +547,7 @@ export class Meals extends Context.Service<
         const factor = eatenShares[share] / meal.eatenShare;
         if (factor === 1) return toDomainMeal(meal);
 
-        const scaled = meal.items.map((item) => servedLine(item, factor));
+        const scaled = Arr.map(meal.items, (item) => servedLine(item, factor));
         return yield* records.rewrite(
           mealId,
           { ...totalsFor(meal, scaled), eatenShare: eatenShares[share] },

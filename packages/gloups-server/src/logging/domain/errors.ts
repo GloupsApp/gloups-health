@@ -1,5 +1,11 @@
-import { Data, Schema } from 'effect';
-import type { Upstream } from '../../shared/domain/refusals';
+import { Schema } from 'effect';
+import {
+  AccountGone,
+  AiUnavailable,
+  HouseFull,
+  QuotaExhausted,
+  UnexpectedFailure,
+} from '../../shared/domain/refusals';
 
 export class FavoriteNotFound extends Schema.TaggedError<
   FavoriteNotFound,
@@ -40,7 +46,12 @@ export class NothingMeasured extends Schema.TaggedError<
 export class NotFood extends Schema.TaggedError<NotFood, { readonly brand: unique symbol }>()('NotFood', {}) {}
 
 /** A refusal from outside Logging, kept whole so whoever asked can tell one from the other. */
-export class MealUpstream extends Data.TaggedError('MealUpstream')<{ readonly cause: Upstream }> {}
+export class MealUpstream extends Schema.TaggedError<MealUpstream, { readonly brand: unique symbol }>()(
+  'MealUpstream',
+  {
+    cause: Schema.Union([AccountGone, AiUnavailable, HouseFull, QuotaExhausted, Schema.instanceOf(UnexpectedFailure)]),
+  },
+) {}
 
 /** What the app, and the coach reading its tools, call each way a meal can be refused. */
 export const MEAL_FAILURE_CODE = {
