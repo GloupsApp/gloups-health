@@ -7,6 +7,8 @@ import {
   type NutrientFinding,
   type ProductScore,
 } from '@gloups/contracts';
+import { Array as Arr, Number as Num, Option, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import type { Language } from '../../shared/domain/language';
 import { localHour } from '../../shared/domain/local-hour';
 import { groupProducts, type Entry } from './grouping';
@@ -128,17 +130,25 @@ export interface CatalogEntry extends Entry {
  * The product as one person reads it: its name in their language, the
  * French one when there is no other. The other name stays here.
  */
-export function named<T extends { name: string; nameEn: string | null }>(
-  product: T,
-  language: Language,
-): Omit<T, 'nameEn'> {
-  const { nameEn, ...rest } = product;
-  return language === 'en' && nameEn ? { ...rest, name: nameEn } : rest;
-}
+export const named: {
+  (language: Language): <T extends { name: string; nameEn: string | null }>(product: T) => Omit<T, 'nameEn'>;
+  <T extends { name: string; nameEn: string | null }>(product: T, language: Language): Omit<T, 'nameEn'>;
+} = dual(
+  2,
+  <T extends { name: string; nameEn: string | null }>(product: T, language: Language): Omit<T, 'nameEn'> => {
+    const { nameEn, ...rest } = product;
+    return language === 'en' && nameEn !== null && nameEn !== '' ? { ...rest, name: nameEn } : rest;
+  },
+);
 
-export function isFresh(cached: CachedProduct, now: number): boolean {
-  return cached.version >= PRODUCT_VERSION && now - cached.fetchedAt.getTime() < CACHE_TTL_MS;
-}
+export const isFresh: {
+  (now: number): (cached: CachedProduct) => boolean;
+  (cached: CachedProduct, now: number): boolean;
+} = dual(
+  2,
+  (cached: CachedProduct, now: number): boolean =>
+    cached.version >= PRODUCT_VERSION && now - cached.fetchedAt.getTime() < CACHE_TTL_MS,
+);
 
 /** A barcode is 8, 12, 13 or 14 digits depending on the standard. */
 export function isValidBarcode(code: string): boolean {
@@ -155,7 +165,10 @@ function rank(row: { grade: string | null; nova: number | null; brand: string | 
  * product; what it has not seen yet is compared here, on the handful of rows
  * this search returned.
  */
-export function rankEntries<T extends CatalogEntry>(rows: readonly T[], limit: number): T[] {
+export const rankEntries: {
+  (limit: number): <T extends CatalogEntry>(rows: readonly T[]) => T[];
+  <T extends CatalogEntry>(rows: readonly T[], limit: number): T[];
+} = dual(2, <T extends CatalogEntry>(rows: readonly T[], limit: number): T[] => {
   const settled = new Map<string, T>();
   const loose: T[] = [];
   const audience = new Map<string, number>();
@@ -173,7 +186,7 @@ export function rankEntries<T extends CatalogEntry>(rows: readonly T[], limit: n
   }
 
   return groupProducts([
-    ...[...settled.values()].map((row) => ({
+    ...Arr.map([...settled.values()], (row) => ({
       ...row,
       scans: audience.get(row.canonicalId ?? '') ?? row.scans,
     })),
@@ -186,7 +199,7 @@ export function rankEntries<T extends CatalogEntry>(rows: readonly T[], limit: n
         left.name.length - right.name.length,
     )
     .slice(0, limit);
-}
+});
 
 /**
  * A row of the French export as a product. It carries no picture, no shelves
@@ -195,10 +208,10 @@ export function rankEntries<T extends CatalogEntry>(rows: readonly T[], limit: n
  */
 export function fromEntry(entry: CatalogEntry): CatalogProduct {
   const list = (value: string | null) =>
-    (value ?? '')
-      .split(',')
-      .map((one) => one.trim().replace(/^[a-z]{2}:/, ''))
-      .filter((one) => one.length > 0);
+    Arr.filter(
+      Arr.map(Str.split(value ?? '', ','), (one) => Str.replace(Str.trim(one), /^[a-z]{2}:/, '')),
+      (one) => one.length > 0,
+    );
 
   return {
     barcode: entry.barcode,
@@ -236,21 +249,28 @@ export function fromEntry(entry: CatalogEntry): CatalogProduct {
  * about. A code in `unread` could not be asked about, which is not the same as
  * the EFSA having nothing to say.
  */
-export function orderFacts(
-  codes: readonly string[],
-  known: readonly AdditiveFacts[],
-  unread: ReadonlySet<string> = new Set(),
-): AdditiveFacts[] {
-  return codes.map((code) => {
-    const row = known.find((candidate) => candidate.code === code);
-    if (row) return { code, name: row.name, risk: row.risk as AdditiveRisk, adi: row.adi, sourceUrl: row.sourceUrl };
-    const risk: AdditiveRisk = unread.has(code) ? 'unread' : 'unknown';
-    return { code, name: code.toUpperCase(), risk, adi: null, sourceUrl: null };
-  });
-}
+export const orderFacts: {
+  (known: readonly AdditiveFacts[], unread?: ReadonlySet<string>): (codes: readonly string[]) => AdditiveFacts[];
+  (codes: readonly string[], known: readonly AdditiveFacts[], unread?: ReadonlySet<string>): AdditiveFacts[];
+} = dual(
+  // The codes and the known facts are both lists; the unread codes are a set.
+  (args) => Arr.isArray(args[1]),
+  (codes: readonly string[], known: readonly AdditiveFacts[], unread: ReadonlySet<string> = new Set()): AdditiveFacts[] =>
+    Arr.map(codes, (code) => {
+      const found = Arr.findFirst(known, (candidate) => candidate.code === code);
+      if (Option.isSome(found)) {
+        const row = found.value;
+        return { code, name: row.name, risk: row.risk as AdditiveRisk, adi: row.adi, sourceUrl: row.sourceUrl };
+      }
+      const risk: AdditiveRisk = unread.has(code) ? 'unread' : 'unknown';
+      return { code, name: Str.toUpperCase(code), risk, adi: null, sourceUrl: null };
+    }),
+);
 
-export function rateProduct(product: CatalogProduct, facts: AdditiveFacts[]): ProductView {
-  return {
+export const rateProduct: {
+  (facts: AdditiveFacts[]): (product: CatalogProduct) => ProductView;
+  (product: CatalogProduct, facts: AdditiveFacts[]): ProductView;
+} = dual(2, (product: CatalogProduct, facts: AdditiveFacts[]): ProductView => ({
     ...withPortions(product),
     additiveFacts: facts,
     nutrients: assessNutrients({
@@ -266,11 +286,10 @@ export function rateProduct(product: CatalogProduct, facts: AdditiveFacts[]): Pr
     score: scoreProduct({
       nutriscoreGrade: product.nutriscoreGrade,
       novaGroup: product.novaGroup,
-      additives: facts.map((fact) => ({ code: fact.code, risk: fact.risk })),
+      additives: Arr.map(facts, (fact) => ({ code: fact.code, risk: fact.risk })),
       organic: product.organic,
     }),
-  };
-}
+}));
 
 export interface ProductMeal {
   readonly title: string;
@@ -295,13 +314,27 @@ export interface ProductMeal {
 }
 
 /** The product as a meal of the journal, weighed out to the grams eaten. */
-export function productMeal(
+export const productMeal: {
+  (
+    grams: number,
+    eatenAt: Date,
+    mealType: MealType | undefined,
+    timeZone: string,
+  ): (product: Omit<ProductView, 'nameEn'>) => ProductMeal;
+  (
+    product: Omit<ProductView, 'nameEn'>,
+    grams: number,
+    eatenAt: Date,
+    mealType: MealType | undefined,
+    timeZone: string,
+  ): ProductMeal;
+} = dual(5, (
   product: Omit<ProductView, 'nameEn'>,
   grams: number,
   eatenAt: Date,
   mealType: MealType | undefined,
   timeZone: string,
-): ProductMeal {
+): ProductMeal => {
   const ratio = grams / 100;
   const kcal = Math.round(product.kcalPer100 * ratio);
   const proteinG = round1(product.proteinPer100 * ratio);
@@ -317,7 +350,7 @@ export function productMeal(
     fatG,
     fiberG,
     line: {
-      name: product.brand ? `${product.name} (${product.brand})` : product.name,
+      name: product.brand !== null && product.brand !== '' ? `${product.name} (${product.brand})` : product.name,
       quantity: grams,
       unit: 'g',
       grams,
@@ -329,7 +362,7 @@ export function productMeal(
       alcoholG: round1(product.alcoholPer100 * ratio),
     },
   };
-}
+});
 
 /**
  * Four taps, no keypad: the portions people actually eat, ordered small to
@@ -338,10 +371,10 @@ export function productMeal(
 export function withPortions(product: CatalogProduct): PortionedProduct {
   const candidates: PortionSuggestion[] = [{ label: '100 g', grams: 100 }];
 
-  if (product.servingG) {
+  if (weighed(product.servingG)) {
     candidates.push({ label: `${format(product.servingG)} g`, grams: product.servingG });
   }
-  if (product.packageG) {
+  if (weighed(product.packageG)) {
     candidates.push({ label: `${format(product.packageG)} g`, grams: product.packageG });
     if (product.packageG >= 200) {
       const half = Math.round(product.packageG / 2);
@@ -360,10 +393,15 @@ export function withPortions(product: CatalogProduct): PortionedProduct {
   };
 }
 
+/** A weight the label gives: neither missing, nor zero, nor unreadable. */
+function weighed(grams: number | null): grams is number {
+  return grams !== null && grams !== 0 && !Number.isNaN(grams);
+}
+
 function format(grams: number): string {
-  return Number.isInteger(grams) ? String(grams) : grams.toFixed(1).replace('.', ',');
+  return Number.isInteger(grams) ? String(grams) : Str.replace(grams.toFixed(1), '.', ',');
 }
 
 function round1(value: number): number {
-  return Math.round(value * 10) / 10;
+  return Num.round(value, 1);
 }

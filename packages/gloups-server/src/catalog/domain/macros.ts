@@ -1,3 +1,5 @@
+import { Array as Arr } from 'effect';
+import { dual } from 'effect/Function';
 import type { CatalogProduct } from './product';
 
 export interface Macros {
@@ -23,23 +25,28 @@ export function missingMacros(product: CatalogProduct): string[] {
 }
 
 export function knownMacros(product: CatalogProduct): string {
-  const known = [
+  const figures = [
     product.proteinPer100 > 0 ? `${product.proteinPer100} g de protéines` : '',
     product.carbPer100 > 0 ? `${product.carbPer100} g de glucides` : '',
     product.fatPer100 > 0 ? `${product.fatPer100} g de lipides` : '',
     product.fiberPer100 > 0 ? `${product.fiberPer100} g de fibres` : '',
-  ].filter((one) => one.length > 0);
+  ];
+  const known = Arr.filter(figures, (one) => one.length > 0);
 
-  return known.length === 0 ? 'rien' : known.join(', ');
+  return known.length === 0 ? 'rien' : Arr.join(known, ', ');
 }
 
 /** Only what the label left out: a declared figure is never overwritten. */
-export function withMacros(product: CatalogProduct, missing: readonly string[], macros: Macros): CatalogProduct {
-  return {
+export const withMacros: {
+  (missing: readonly string[], macros: Macros): (product: CatalogProduct) => CatalogProduct;
+  (product: CatalogProduct, missing: readonly string[], macros: Macros): CatalogProduct;
+} = dual(
+  3,
+  (product: CatalogProduct, missing: readonly string[], macros: Macros): CatalogProduct => ({
     ...product,
     proteinPer100: missing.includes('protéines') ? macros.proteinG : product.proteinPer100,
     carbPer100: missing.includes('glucides') ? macros.carbG : product.carbPer100,
     fatPer100: missing.includes('lipides') ? macros.fatG : product.fatPer100,
     fiberPer100: missing.includes('fibres') ? macros.fiberG : product.fiberPer100,
-  };
-}
+  }),
+);

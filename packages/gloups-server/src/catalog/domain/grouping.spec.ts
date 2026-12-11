@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { Array as Arr } from 'effect';
 import { groupProducts, sameProduct, tokensOf, type Entry } from './grouping';
 
 function entry(name: string, extra: Partial<Entry> = {}): Entry {
@@ -144,7 +145,7 @@ describe('groupProducts', () => {
     ]);
 
     expect(chained).toHaveLength(2);
-    expect(chained.map((row) => row.name).sort()).toEqual([
+    expect(Arr.map(chained, (row) => row.name).sort()).toEqual([
       'Juiced Monster - Ripper',
       'Juiced Monster Mango',
     ]);
