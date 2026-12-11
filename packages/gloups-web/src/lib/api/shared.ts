@@ -1,5 +1,5 @@
 import { agentScopeSchema } from "@gloups/contracts";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Function, Layer, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { Query, UiSchema } from "effect/ui";
 
@@ -84,8 +84,7 @@ export const ConnectedAgentsResponseSchema = Schema.Struct({
 
 export const AgentsTag = Query.Tag("gloups/agents");
 
-/** Sends a credentialed request to the API without trace propagation headers. */
-export const sendApi = (method: "GET" | "DELETE", path: string) =>
+const send = (method: "GET" | "DELETE", path: string) =>
   HttpClient.execute(HttpClientRequest.make(method)(`${API_URL}${path}`)).pipe(
     Effect.mapError(() => authRefused("NETWORK")),
     Effect.flatMap((response) => {
@@ -98,6 +97,12 @@ export const sendApi = (method: "GET" | "DELETE", path: string) =>
         : Effect.fail(authRefused(`HTTP_${response.status}`));
     })
   );
+
+/** Sends a credentialed request to the API without trace propagation headers. */
+export const sendApi: {
+  (path: string): (method: "GET" | "DELETE") => ReturnType<typeof send>;
+  (method: "GET" | "DELETE", path: string): ReturnType<typeof send>;
+} = Function.dual(2, send);
 
 /** HTTP client layer for browser calls to the API with session cookies and no cross-origin trace headers. */
 export const WebApiHttpLayer = FetchHttpClient.layer.pipe(

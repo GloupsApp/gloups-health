@@ -1,5 +1,6 @@
 import type { AgentScope } from "@gloups/contracts";
 import { AGENT_SCOPES, OFFLINE_ACCESS } from "@gloups/contracts";
+import { Array as Arr, Function, String as Str } from "effect";
 
 interface ScopeCopy {
   readonly title: string;
@@ -43,17 +44,20 @@ export const SCOPE_COPY: Record<AgentScope, ScopeCopy> = {
 
 /** The permissions in a requested scope string, in a stable order, without the plumbing ones. */
 export const requestedScopes = (scope: string | null) => {
-  const asked = new Set((scope ?? "").split(" "));
+  const asked = new Set(Str.split(scope ?? "", " "));
 
-  return AGENT_SCOPES.filter((name) => asked.has(name));
+  return Arr.filter(AGENT_SCOPES, (name) => asked.has(name));
 };
 
 /** The scope string to send back: what the person kept, plus staying connected if it was asked. */
-export const grantedScope = (
-  kept: readonly AgentScope[],
-  scope: string | null
-) => {
-  const offline = (scope ?? "").split(" ").includes(OFFLINE_ACCESS);
+export const grantedScope: {
+  (scope: string | null): (kept: readonly AgentScope[]) => string;
+  (kept: readonly AgentScope[], scope: string | null): string;
+} = Function.dual(
+  2,
+  (kept: readonly AgentScope[], scope: string | null): string => {
+    const offline = Str.split(scope ?? "", " ").includes(OFFLINE_ACCESS);
 
-  return [...kept, ...(offline ? [OFFLINE_ACCESS] : [])].join(" ");
-};
+    return Arr.join([...kept, ...(offline ? [OFFLINE_ACCESS] : [])], " ");
+  }
+);

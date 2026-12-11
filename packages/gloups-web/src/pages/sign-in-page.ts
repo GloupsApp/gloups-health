@@ -1,5 +1,5 @@
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@gloups/contracts";
-import { Layer, Redacted, Schema } from "effect";
+import { Array as Arr, Layer, Redacted, Schema } from "effect";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -132,7 +132,7 @@ const SignInPageBase = Html.component({
                     h.div
                       .class("grid gap-3")
                       .children(
-                        SOCIAL_PROVIDERS.map((provider) =>
+                        Arr.map(SOCIAL_PROVIDERS, (provider) =>
                           h.button
                             .key(provider)
                             .class(buttonClass("outline"))
