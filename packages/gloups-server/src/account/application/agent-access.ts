@@ -32,7 +32,7 @@ export class AgentAccess extends Context.Service<
     authorizationServerMetadata: Identity['Service']['authorizationServerMetadata'];
     protectedResourceMetadata: Identity['Service']['protectedResourceMetadata'];
   }
->()('gloups/account/AgentAccess') {
+>()('@gloups/server/account/application/agent-access/AgentAccess') {
   static readonly layer = Layer.effect(
     AgentAccess,
     Effect.gen(function* () {
@@ -40,12 +40,12 @@ export class AgentAccess extends Context.Service<
 
       const authenticate = Effect.fn('AgentAccess.authenticate')(function* (token: string) {
         const grant = yield* identity.agentGrant(token);
-        if (grant === null) return yield* new InvalidAgentToken();
+        if (grant === null) return yield* InvalidAgentToken.make({});
         return grant;
       });
 
       const require = Effect.fn('AgentAccess.require')(function* (grant: AgentGrant, scope: AgentScope) {
-        if (!grant.scopes.includes(scope)) return yield* new MissingAgentScope({ scope });
+        if (!grant.scopes.includes(scope)) return yield* MissingAgentScope.make({ scope });
       });
 
       return AgentAccess.of({

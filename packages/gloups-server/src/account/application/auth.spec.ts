@@ -19,24 +19,36 @@ const identity = Layer.succeed(Identity)({
 });
 
 const run = <A, E>(effect: Effect.Effect<A, E, Auth>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(Auth.layer.pipe(Layer.provide(identity)))));
+  effect.pipe(Effect.provide(Auth.layer.pipe(Layer.provide(identity))), Effect.runPromise);
 
 describe('Auth', () => {
-  it('answers who holds a live session', async () => {
-    expect(await run(Auth.use((auth) => auth.authenticate('live-token')))).toBe(UserId.make('user-1'));
-  });
+  it('answers who holds a live session', () =>
+    run(
+      Effect.gen(function* () {
+        const owner = yield* Auth.use((auth) => auth.authenticate('live-token'));
 
-  it('refuses a token that opens no session', async () => {
-    const failure = await run(Auth.use((auth) => Effect.flip(auth.authenticate('unknown-token'))));
+        expect(owner).toBe(UserId.make('user-1'));
+      }),
+    ));
 
-    expect(failure._tag).toBe('InvalidSession');
-  });
+  it('refuses a token that opens no session', () =>
+    run(
+      Effect.gen(function* () {
+        const failure = yield* Auth.use((auth) => Effect.flip(auth.authenticate('unknown-token')));
 
-  it('hands sign-in requests to the identity provider', async () => {
-    const response = await run(
-      Auth.use((auth) => auth.signIn(new Request('http://localhost/api/auth/sign-in/email', { method: 'POST' }))),
-    );
+        expect(failure._tag).toBe('InvalidSession');
+      }),
+    ));
 
-    expect(await response.text()).toBe('answered /api/auth/sign-in/email');
-  });
+  it('hands sign-in requests to the identity provider', () =>
+    run(
+      Effect.gen(function* () {
+        const response = yield* Auth.use((auth) =>
+          auth.signIn(new Request('http://localhost/api/auth/sign-in/email', { method: 'POST' })),
+        );
+        const text = yield* Effect.promise(() => response.text());
+
+        expect(text).toBe('answered /api/auth/sign-in/email');
+      }),
+    ));
 });

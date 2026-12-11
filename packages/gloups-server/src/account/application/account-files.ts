@@ -7,4 +7,4 @@ export class AccountFiles extends Context.Service<
   {
     removeAll(userId: UserId): Effect.Effect<void>;
   }
->()('gloups/account/AccountFiles') {}
+>()('@gloups/server/account/application/account-files/AccountFiles') {}

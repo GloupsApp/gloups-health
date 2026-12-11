@@ -17,7 +17,7 @@ const Event = Schema.Struct({
     type: Schema.String,
     app_user_id: Schema.NonEmptyString,
     product_id: Schema.optionalKey(Schema.String),
-    expiration_at_ms: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+    expiration_at_ms: Schema.optionalKey(Schema.Finite.pipe(Schema.NullOr)),
     event_timestamp_ms: Schema.optionalKey(Schema.Finite),
   }),
 });

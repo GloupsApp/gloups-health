@@ -4,7 +4,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@gloups/contracts';
 import { betterAuth } from 'better-auth';
 import { isAPIError } from 'better-auth/api';
 import { bearer } from 'better-auth/plugins';
-import { Clock, Effect, Layer, Option, Redacted } from 'effect';
+import { Array as Arr, Clock, Effect, Function, Layer, Option, Redacted, String as Str } from 'effect';
 import type { AuthConfig } from '../../config';
 import { Database } from '../../db/database';
 import { UserId } from '../../shared/domain/user-id';
@@ -23,11 +23,14 @@ const HOUR_SECONDS = 3_600;
  * gloups.app for my.gloups.app and api.gloups.app. None on one host, as in
  * development, where a host's cookie already reaches every port.
  */
-export function sharedCookieDomain(api: URL, web: URL) {
+export const sharedCookieDomain: {
+  (web: URL): (api: URL) => string | undefined;
+  (api: URL, web: URL): string | undefined;
+} = Function.dual(2, (api: URL, web: URL): string | undefined => {
   if (api.hostname === web.hostname) return undefined;
-  const parent = web.hostname.split('.').slice(1).join('.');
-  return parent.includes('.') && api.hostname.endsWith(`.${parent}`) ? parent : undefined;
-}
+  const parent = Arr.join(Str.split(web.hostname, '.').slice(1), '.');
+  return Str.includes(parent, '.') && Str.endsWith(api.hostname, `.${parent}`) ? parent : undefined;
+});
 
 /**
  * Agents register themselves, then send people to sign in on the web and say
@@ -100,7 +103,7 @@ const APPLE_SECRET_RENEWAL_MS = 30 * DAY_SECONDS * 1000;
 /** Signs the Apple secret lazily on sign-in, then renews it every month on demand. */
 function appleWebSecret(config: AuthConfig): AppleWebSecret | undefined {
   const { serviceId, teamId, keyId, privateKey } = config.appleWeb;
-  if ([serviceId, teamId, keyId, Redacted.value(privateKey)].some((value) => value === '')) return undefined;
+  if (Arr.some([serviceId, teamId, keyId, Redacted.value(privateKey)], (value) => value === '')) return undefined;
   const key = { serviceId, teamId, keyId, privateKey };
   let secret = '';
   let signedAt = Number.NEGATIVE_INFINITY;
@@ -148,15 +151,15 @@ export function identityLayer(config: AuthConfig) {
         session: { expiresIn: config.sessionTtlDays * DAY_SECONDS, updateAge: DAY_SECONDS },
         databaseHooks: {
           user: {
-            create: { before: async (user) => ({ data: withoutPersona(user) }) },
-            update: { before: async (user) => ({ data: withoutPersona(user) }) },
+            create: { before: (user) => Promise.resolve({ data: withoutPersona(user) }) },
+            update: { before: (user) => Promise.resolve({ data: withoutPersona(user) }) },
           },
           session: {
-            create: { before: async (session) => ({ data: withoutWhereabouts(session) }) },
+            create: { before: (session) => Promise.resolve({ data: withoutWhereabouts(session) }) },
           },
           account: {
-            create: { before: async (account) => ({ data: withoutProviderTokens(account) }) },
-            update: { before: async (account) => ({ data: withoutProviderTokens(account) }) },
+            create: { before: (account) => Promise.resolve({ data: withoutProviderTokens(account) }) },
+            update: { before: (account) => Promise.resolve({ data: withoutProviderTokens(account) }) },
           },
         },
         plugins: [

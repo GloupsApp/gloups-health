@@ -13,7 +13,7 @@ export class Auth extends Context.Service<
     /** Sign-up, sign-in and sign-out, answered by the identity provider. */
     signIn(request: Request): Effect.Effect<Response>;
   }
->()('gloups/account/Auth') {
+>()('@gloups/server/account/application/auth') {
   static readonly layer = Layer.effect(
     Auth,
     Effect.gen(function* () {
@@ -21,13 +21,13 @@ export class Auth extends Context.Service<
 
       const authenticate = Effect.fn('Auth.authenticate')(function* (token: string) {
         const userId = yield* identity.sessionOwner(token);
-        if (userId === null) return yield* new InvalidSession();
+        if (userId === null) return yield* InvalidSession.make({});
         return userId;
       });
 
       const authenticateCookie = Effect.fn('Auth.authenticateCookie')(function* (cookie: string) {
         const userId = yield* identity.cookieOwner(cookie);
-        if (userId === null) return yield* new InvalidSession();
+        if (userId === null) return yield* InvalidSession.make({});
         return userId;
       });
 

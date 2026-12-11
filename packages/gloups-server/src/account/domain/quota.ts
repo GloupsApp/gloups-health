@@ -1,4 +1,4 @@
-import { DateTime } from 'effect';
+import { DateTime, Function } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import { isPaid } from './billing';
 
@@ -14,21 +14,31 @@ export interface QuotaAccount {
 
 const UNLIMITED: QuotaState = { used: 0, limit: null, remaining: null };
 
-export function metered(used: number, limit: number): QuotaState {
-  return { used, limit, remaining: Math.max(0, limit - used) };
-}
+export const metered: {
+  (limit: number): (used: number) => QuotaState;
+  (used: number, limit: number): QuotaState;
+} = Function.dual(
+  2,
+  (used: number, limit: number): QuotaState => ({ used, limit, remaining: Math.max(0, limit - used) }),
+);
 
-export function dailyState(account: QuotaAccount, now: Date, limit: number): QuotaState {
+export const dailyState: {
+  (now: Date, limit: number): (account: QuotaAccount) => QuotaState;
+  (account: QuotaAccount, now: Date, limit: number): QuotaState;
+} = Function.dual(3, (account: QuotaAccount, now: Date, limit: number): QuotaState => {
   if (isPaid(account.tier, account.paidUntil, now)) return UNLIMITED;
   const used = sameDay(account.quotaDate, now) ? account.quotaUsed : 0;
   return metered(used, limit);
-}
+});
 
-export function weeklyState(account: QuotaAccount, now: Date, limit: number): QuotaState {
+export const weeklyState: {
+  (now: Date, limit: number): (account: QuotaAccount) => QuotaState;
+  (account: QuotaAccount, now: Date, limit: number): QuotaState;
+} = Function.dual(3, (account: QuotaAccount, now: Date, limit: number): QuotaState => {
   if (isPaid(account.tier, account.paidUntil, now)) return UNLIMITED;
   const used = sameWeek(account.coachWeek, now) ? account.coachUsed : 0;
   return metered(used, limit);
-}
+});
 
 /** Quotas turn over at midnight UTC, and their weeks start on a Monday. */
 function utcStartOf(date: Date, part: 'day' | 'week') {
@@ -45,11 +55,11 @@ export function startOfWeek(date: Date): Date {
 }
 
 export function startOfNextDay(date: Date): Date {
-  return DateTime.toDate(DateTime.add(utcStartOf(date, 'day'), { days: 1 }));
+  return utcStartOf(date, 'day').pipe(DateTime.add({ days: 1 }), DateTime.toDate);
 }
 
 export function startOfNextWeek(date: Date): Date {
-  return DateTime.toDate(DateTime.add(utcStartOf(date, 'week'), { weeks: 1 }));
+  return utcStartOf(date, 'week').pipe(DateTime.add({ weeks: 1 }), DateTime.toDate);
 }
 
 function sameDay(stored: Date | null, now: Date): boolean {

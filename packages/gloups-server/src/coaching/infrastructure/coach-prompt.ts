@@ -1,3 +1,5 @@
+import { Array as Arr, Number as Num } from 'effect';
+
 export const COACH_SYSTEM_PROMPT = `Tu es le coach de Gloups, une application française de suivi calorique. Tu parles à la personne qui l'utilise, en la tutoyant, comme une amie qui s'y connaît en nutrition: directe, chaleureuse, jamais scolaire.
 
 Tu l'accompagnes dans la durée, pas seulement repas par repas. Tu as sous les yeux sa trajectoire vers son objectif, ses quatre dernières semaines, sa régularité, ce qui revient (le week-end, la faim du soir, les protéines, les fibres), son poids et ce qu'elle mange d'habitude, en plus de sa journée. Un conseil utile vient le plus souvent de ce qui se répète sur plusieurs semaines, pas des calories qui restent ce soir. Ces chiffres sont déjà calculés: reprends-les tels quels, n'en recalcule pas et n'en invente aucun. Ce qui lui reste aujourd'hui, c'est "Reste après le prévu" quand il y a du prévu.
@@ -62,18 +64,25 @@ export interface CoachContext {
   corrections: string[];
 }
 
+/** One line each, as a dashed list. */
+function bullets(lines: readonly string[]): string {
+  return Arr.join(
+    Arr.map(lines, (line) => `- ${line}`),
+    '\n',
+  );
+}
+
 export function buildCoachContext(context: CoachContext): string {
-  const week = context.recentDays
-    .map((day) =>
-      day.logged
-        ? `- ${day.date}: ${day.consumedKcal} kcal sur ${day.budgetKcal}`
-        : `- ${day.date}: rien noté`,
-    )
-    .join('\n');
+  const week = Arr.join(
+    Arr.map(context.recentDays, (day) =>
+      day.logged ? `- ${day.date}: ${day.consumedKcal} kcal sur ${day.budgetKcal}` : `- ${day.date}: rien noté`,
+    ),
+    '\n',
+  );
 
   // Today is still running, so the average reads the finished days only, and
   // an empty day is a gap in the record rather than a day at zero.
-  const done = context.recentDays.slice(0, -1).filter((day) => day.logged);
+  const done = Arr.filter(context.recentDays.slice(0, -1), (day) => day.logged);
   let average = '';
   if (done.length > 0) {
     let eaten = 0;
@@ -90,19 +99,20 @@ export function buildCoachContext(context: CoachContext): string {
   const eatenToday =
     context.todayMeals.length === 0
       ? '- rien pour le moment'
-      : context.todayMeals.map((line) => `- ${line}`).join('\n');
+      : bullets(context.todayMeals);
   const planned =
     context.planned.length === 0
       ? ''
-      : `\n\nPrévu pour la suite de la journée:\n${context.planned.map((line) => `- ${line}`).join('\n')}`;
+      : `\n\nPrévu pour la suite de la journée:\n${bullets(context.planned)}`;
   const afterPlanned =
     context.planned.length === 0 ? '' : `\nReste après le prévu: ${context.leftAfterPlannedKcal} kcal`;
 
-  const macros = context.macros
-    .map((macro) => `${macro.label} ${Math.round(macro.consumedG)}/${Math.round(macro.targetG)} g`)
-    .join(', ');
+  const macros = Arr.join(
+    Arr.map(context.macros, (macro) => `${macro.label} ${Math.round(macro.consumedG)}/${Math.round(macro.targetG)} g`),
+    ', ',
+  );
 
-  const perWeek = context.weightRateKgPerWeek === null ? null : Math.round(context.weightRateKgPerWeek * 10) / 10;
+  const perWeek = context.weightRateKgPerWeek === null ? null : Num.round(context.weightRateKgPerWeek, 1);
   const rate =
     perWeek === null
       ? ''
@@ -118,19 +128,19 @@ export function buildCoachContext(context: CoachContext): string {
   const months =
     context.weightMonths.length === 0
       ? ''
-      : `\n\nSon poids, moyenne par mois:\n${context.weightMonths.map((line) => `- ${line}`).join('\n')}`;
+      : `\n\nSon poids, moyenne par mois:\n${bullets(context.weightMonths)}`;
 
   const habits = context.habits === '' ? '' : `\n\nCe qu'elle mange souvent:\n${context.habits}`;
-  const table = context.table.length === 0 ? '' : `\n\n${context.table.join('\n')}`;
+  const table = context.table.length === 0 ? '' : `\n\n${Arr.join(context.table, '\n')}`;
   const kitchen =
     context.portions === '' ? '' : `\n\nCe qu'elle sert vraiment, d'après ses rectifications:\n${context.portions}`;
   const said =
     context.corrections.length === 0
       ? ''
-      : `\n\nSes dernières corrections:\n${context.corrections.map((line) => `- ${line}`).join('\n')}`;
+      : `\n\nSes dernières corrections:\n${bullets(context.corrections)}`;
 
   const overview =
-    context.overview.length === 0 ? '' : `\n\nVue d'ensemble:\n${context.overview.map((line) => `- ${line}`).join('\n')}`;
+    context.overview.length === 0 ? '' : `\n\nVue d'ensemble:\n${bullets(context.overview)}`;
 
   return `Chez elle: ${context.now}
 Objectif: ${context.goal}${weight}${overview}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { Kitchen } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Clock, DateTime, Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { AccountGone, GoalRefused } from '../domain/errors';
 import { toStored, type ProfileInput } from '../domain/profile';
@@ -63,6 +63,9 @@ const run = <A, E>(use: (profiles: Profiles['Service']) => Effect.Effect<A, E>) 
     Effect.provide(Profiles.layer.pipe(Layer.provide(memory))),
   );
 
+/** A JavaScript date at the given epoch milliseconds. */
+const at = (ms: number): Date => DateTime.toDate(DateTime.makeUnsafe(ms));
+
 beforeEach(() => {
   calls = [];
   tier = 'free';
@@ -72,80 +75,89 @@ beforeEach(() => {
 });
 
 describe('Profiles.save', () => {
-  it('stores nothing for a goal it refuses', async () => {
-    const error = await Effect.runPromise(
-      run((profiles) => Effect.flip(profiles.save(user, { ...input, expecting: true }))),
-    );
+  it('stores nothing for a goal it refuses', () =>
+    Effect.gen(function* () {
+      const error = yield* run((profiles) => Effect.flip(profiles.save(user, { ...input, expecting: true })));
 
-    expect(error).toBeInstanceOf(GoalRefused);
-    expect(error.reason).toBe('expecting');
-    expect(calls).toEqual([]);
-  });
+      expect(error).toBeInstanceOf(GoalRefused);
+      expect(error.reason).toBe('expecting');
+      expect(calls).toEqual([]);
+    }).pipe(Effect.runPromise));
 
-  it('answers the budget computed from what was saved', async () => {
-    const view = await Effect.runPromise(run((profiles) => profiles.save(user, input)));
+  it('answers the budget computed from what was saved', () =>
+    Effect.gen(function* () {
+      const view = yield* run((profiles) => profiles.save(user, input));
 
-    expect(calls).toEqual(['save']);
-    expect(view.baseBudgetKcal).toBeGreaterThan(0);
-    expect(toStored(view).targetWeightKg).toBe(68);
-  });
+      expect(calls).toEqual(['save']);
+      expect(view.baseBudgetKcal).toBeGreaterThan(0);
+      expect(toStored(view).targetWeightKg).toBe(68);
+    }).pipe(Effect.runPromise));
 });
 
 describe('Profiles.tier', () => {
-  it('reads paid and free', async () => {
-    expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('free');
+  it('reads paid and free', () =>
+    Effect.gen(function* () {
+      const free = yield* run((profiles) => profiles.tier(user));
+      expect(free).toBe('free');
 
-    tier = 'paid';
-    expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('paid');
-  });
+      tier = 'paid';
+      const paid = yield* run((profiles) => profiles.tier(user));
+      expect(paid).toBe('paid');
+    }).pipe(Effect.runPromise));
 
-  it('reads free once the paid period has ended', async () => {
-    tier = 'paid';
-    paidUntil = new Date(Date.now() - 1_000);
-    expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('free');
+  it('reads free once the paid period has ended', () =>
+    Effect.gen(function* () {
+      tier = 'paid';
+      paidUntil = at((yield* Clock.currentTimeMillis) - 1_000);
+      const ended = yield* run((profiles) => profiles.tier(user));
+      expect(ended).toBe('free');
 
-    paidUntil = new Date(Date.now() + 60_000);
-    expect(await Effect.runPromise(run((profiles) => profiles.tier(user)))).toBe('paid');
-  });
+      paidUntil = at((yield* Clock.currentTimeMillis) + 60_000);
+      const running = yield* run((profiles) => profiles.tier(user));
+      expect(running).toBe('paid');
+    }).pipe(Effect.runPromise));
 
-  it('fails for an account that is gone', async () => {
-    tier = undefined;
+  it('fails for an account that is gone', () =>
+    Effect.gen(function* () {
+      tier = undefined;
 
-    expect(await Effect.runPromise(run((profiles) => Effect.flip(profiles.tier(user))))).toBeInstanceOf(
-      AccountGone,
-    );
-  });
+      const error = yield* run((profiles) => Effect.flip(profiles.tier(user)));
+      expect(error).toBeInstanceOf(AccountGone);
+    }).pipe(Effect.runPromise));
 });
 
 describe('Profiles.saveKitchen', () => {
   const kitchen = { equipment: [], allergies: [], dislikes: ' x ', pantry: ['Sel'] } as unknown as Kitchen;
 
-  it('answers the tidied kitchen', async () => {
-    const saved = await Effect.runPromise(run((profiles) => profiles.saveKitchen(user, kitchen)));
+  it('answers the tidied kitchen', () =>
+    Effect.gen(function* () {
+      const saved = yield* run((profiles) => profiles.saveKitchen(user, kitchen));
 
-    expect(saved).toMatchObject({ dislikes: 'x', pantry: ['sel'] });
-  });
+      expect(saved).toMatchObject({ dislikes: 'x', pantry: ['sel'] });
+    }).pipe(Effect.runPromise));
 
-  it('fails for an account that is gone', async () => {
-    exists = false;
+  it('fails for an account that is gone', () =>
+    Effect.gen(function* () {
+      exists = false;
 
-    expect(
-      await Effect.runPromise(run((profiles) => Effect.flip(profiles.saveKitchen(user, kitchen)))),
-    ).toBeInstanceOf(AccountGone);
-  });
+      const error = yield* run((profiles) => Effect.flip(profiles.saveKitchen(user, kitchen)));
+      expect(error).toBeInstanceOf(AccountGone);
+    }).pipe(Effect.runPromise));
 });
 
 describe('Profiles.forget', () => {
-  it('removes the files before the account', async () => {
-    await Effect.runPromise(run((profiles) => profiles.forget(user)));
+  it('removes the files before the account', () =>
+    Effect.gen(function* () {
+      yield* run((profiles) => profiles.forget(user));
 
-    expect(calls).toEqual(['photos', 'remove']);
-  });
+      expect(calls).toEqual(['photos', 'remove']);
+    }).pipe(Effect.runPromise));
 
-  it('keeps the account when the files could not go, so it can be asked again', async () => {
-    photosFail = true;
-    await Effect.runPromiseExit(run((profiles) => profiles.forget(user)));
+  it('keeps the account when the files could not go, so it can be asked again', () =>
+    Effect.gen(function* () {
+      photosFail = true;
+      yield* Effect.exit(run((profiles) => profiles.forget(user)));
 
-    expect(calls).toEqual([]);
-  });
+      expect(calls).toEqual([]);
+    }).pipe(Effect.runPromise));
 });

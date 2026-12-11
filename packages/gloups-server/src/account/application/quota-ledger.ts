@@ -18,4 +18,4 @@ export class QuotaLedger extends Context.Service<
     releaseDaily(userId: UserId, today: Date): Effect.Effect<void>;
     releaseWeekly(userId: UserId, week: Date): Effect.Effect<void>;
   }
->()('gloups/account/QuotaLedger') {}
+>()('@gloups/server/account/application/quota-ledger/QuotaLedger') {}

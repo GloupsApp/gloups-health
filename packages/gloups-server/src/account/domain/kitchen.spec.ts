@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { Array as Arr, Option, String as Str } from 'effect';
 import type { Kitchen } from '@gloups/contracts';
 import { describeKitchen, normalizeKitchen } from './kitchen';
 
@@ -26,7 +27,9 @@ describe('normalizeKitchen', () => {
 
 describe('describeKitchen', () => {
   it('writes an allergy as a rule covering sauces and toppings', () => {
-    const allergy = describeKitchen(kitchen, { equipment: false }).find((line) => line.startsWith('Allergies'));
+    const allergy = Option.getOrUndefined(
+      Arr.findFirst(describeKitchen(kitchen, { equipment: false }), Str.startsWith('Allergies')),
+    );
 
     expect(allergy).toContain('sauce et garniture comprises');
     expect(allergy).toContain('fruits à coque');
@@ -35,7 +38,7 @@ describe('describeKitchen', () => {
   it('says nothing of a diet with no rule, or of a kitchen not asked for', () => {
     const lines = describeKitchen(kitchen, { equipment: false });
 
-    expect(lines.some((line) => line.startsWith('Régime'))).toBe(false);
-    expect(lines.some((line) => line.startsWith('Sa cuisine'))).toBe(false);
+    expect(Arr.some(lines, Str.startsWith('Régime'))).toBe(false);
+    expect(Arr.some(lines, Str.startsWith('Sa cuisine'))).toBe(false);
   });
 });
