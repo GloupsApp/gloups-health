@@ -1,5 +1,5 @@
 import type { MealTip, TipAnswer } from '@gloups/contracts';
-import { Schema } from 'effect';
+import { Array as Arr, Function, Number as Num, Option, Schema } from 'effect';
 
 /** Below both of these, a proposal moves nothing anyone would notice. */
 const MIN_KCAL = 30;
@@ -31,8 +31,13 @@ function afterTip(
     return { kcal: Math.round(line.kcal * factor), proteinG: line.proteinG * factor };
   }
   if (tip.kind === 'remove') return lineCount > 1 ? { kcal: 0, proteinG: 0 } : null;
-  const chosen = line.alternatives.find((other) => other.name === tip.name);
-  return chosen === undefined ? null : { kcal: chosen.kcal, proteinG: chosen.proteinG };
+  return Option.match(
+    Arr.findFirst(line.alternatives, (other) => other.name === tip.name),
+    {
+      onNone: () => null,
+      onSome: (chosen) => ({ kcal: chosen.kcal, proteinG: chosen.proteinG }),
+    },
+  );
 }
 
 /**
@@ -40,20 +45,19 @@ function afterTip(
  * figures are worked out here, by the same arithmetic that applies it, so the
  * tap does what the chip said.
  */
-export function tipsWorthShowing(
-  proposed: TipAnswer['tips'],
-  lines: readonly TipLine[],
-  lineCount: number,
-): MealTip[] {
+export const tipsWorthShowing: {
+  (lines: readonly TipLine[], lineCount: number): (proposed: TipAnswer['tips']) => MealTip[];
+  (proposed: TipAnswer['tips'], lines: readonly TipLine[], lineCount: number): MealTip[];
+} = Function.dual(3, (proposed: TipAnswer['tips'], lines: readonly TipLine[], lineCount: number): MealTip[] => {
   const tips: MealTip[] = [];
   for (const tip of proposed) {
     const line = lines[tip.line - 1];
-    if (line === undefined || tips.some((kept) => kept.action.itemId === line.id)) continue;
+    if (line === undefined || Arr.some(tips, (kept) => kept.action.itemId === line.id)) continue;
     const after = afterTip(line, tip, lineCount);
     if (after === null) continue;
 
     const deltaKcal = after.kcal - line.kcal;
-    const deltaProteinG = Math.round((after.proteinG - line.proteinG) * 10) / 10;
+    const deltaProteinG = Num.round(after.proteinG - line.proteinG, 1);
     if (Math.abs(deltaKcal) < MIN_KCAL && Math.abs(deltaProteinG) < MIN_PROTEIN_G) continue;
 
     tips.push({
@@ -69,4 +73,4 @@ export function tipsWorthShowing(
     });
   }
   return tips;
-}
+});

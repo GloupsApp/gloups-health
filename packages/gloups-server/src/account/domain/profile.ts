@@ -1,3 +1,4 @@
+import { Array as Arr, Function } from 'effect';
 import {
   activityLevelSchema,
   ageFromBirthYear,
@@ -90,7 +91,7 @@ export function fromStored(stored: StoredProfile): ProfileInput {
     targetWeightKg: stored.targetWeightKg,
     timeZone: stored.timeZone,
     expecting: stored.expecting,
-    skippedMoments: (stored.skippedMoments ?? []).map((moment) => parse(mealTypeSchema, moment)),
+    skippedMoments: Arr.map(stored.skippedMoments ?? [], (moment) => parse(mealTypeSchema, moment)),
   };
 }
 
@@ -109,12 +110,10 @@ export function goalRefusal(input: ProfileInput): 'underweight' | 'expecting' | 
   return input.expecting ? 'expecting' : null;
 }
 
-export function profileView(
-  input: ProfileInput,
-  usualMovingKcal: number | null,
-  adjustKcal: number,
-  now: Date,
-): ProfileView {
+export const profileView: {
+  (usualMovingKcal: number | null, adjustKcal: number, now: Date): (input: ProfileInput) => ProfileView;
+  (input: ProfileInput, usualMovingKcal: number | null, adjustKcal: number, now: Date): ProfileView;
+} = Function.dual(4, (input: ProfileInput, usualMovingKcal: number | null, adjustKcal: number, now: Date): ProfileView => {
   const body = {
     sex: input.sex,
     ageYears: ageFromBirthYear(input.birthYear, now),
@@ -144,5 +143,5 @@ export function profileView(
     usualMovingKcal,
     adjustKcal,
   };
-}
+});
 

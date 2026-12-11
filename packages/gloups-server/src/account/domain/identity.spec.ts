@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { DateTime } from 'effect';
 import { withoutPersona, withoutProviderTokens, withoutWhereabouts } from './identity';
 
 describe('what an account keeps', () => {
@@ -14,7 +15,7 @@ describe('what an account keeps', () => {
   });
 
   it('keeps when a session ends and drops where it was opened from', () => {
-    const expiresAt = new Date('2026-12-01T00:00:00Z');
+    const expiresAt = DateTime.toDate(DateTime.makeUnsafe('2026-12-01T00:00:00Z'));
     const kept = withoutWhereabouts({
       token: 'synthetic',
       expiresAt,
