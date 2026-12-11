@@ -7,12 +7,11 @@ import { fetchAdditives } from './additives';
 import { fetchAlternatives, fetchProduct } from './openfoodfacts';
 
 /** Why it failed is already counted where the call is made; past here it is one thing. */
-const unavailable = Effect.mapError(() => new CatalogUnavailable());
+const unavailable = Effect.mapError(() => CatalogUnavailable.make());
 
 export function productSourceLayer(config: CatalogConfig) {
-  return Layer.effect(
-    ProductSource,
-    Effect.map(HttpClient.HttpClient, (http) => {
+  return HttpClient.HttpClient.pipe(
+    Effect.map((http) => {
       const client = HttpClient.mapRequest(http, HttpClientRequest.setHeader('user-agent', config.lookupUserAgent));
       return ProductSource.of({
         fetchProduct: (barcode) => fetchProduct(barcode, client).pipe(unavailable),
@@ -20,5 +19,6 @@ export function productSourceLayer(config: CatalogConfig) {
         fetchAdditives: (codes) => fetchAdditives(codes, client).pipe(unavailable),
       });
     }),
+    Layer.effect(ProductSource),
   );
 }

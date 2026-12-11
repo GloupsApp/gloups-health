@@ -1,4 +1,5 @@
-import { Effect } from 'effect';
+import { Effect, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 import type { CatalogConfig } from '../../config';
 import type { Database } from '../../db/database';
@@ -16,9 +17,14 @@ export function noImage(barcode: string) {
   return Effect.logWarning(`no image for ${barcode}`).pipe(Effect.annotateLogs('component', 'CatalogImages'));
 }
 
-export function catalogImageClient(http: HttpClient.HttpClient, config: CatalogConfig) {
-  return HttpClient.mapRequest(http, HttpClientRequest.setHeader('user-agent', config.imageUserAgent));
-}
+export const catalogImageClient: {
+  (config: CatalogConfig): (http: HttpClient.HttpClient) => HttpClient.HttpClient;
+  (http: HttpClient.HttpClient, config: CatalogConfig): HttpClient.HttpClient;
+} = dual(
+  2,
+  (http: HttpClient.HttpClient, config: CatalogConfig): HttpClient.HttpClient =>
+    HttpClient.mapRequest(http, HttpClientRequest.setHeader('user-agent', config.imageUserAgent)),
+);
 
 /** Resolves a barcode's image URL from Drizzle and downloads its JPEG bytes from Open Food Facts. */
 export const downloadCatalogImage = Effect.fn('CatalogImages.downloadBytes')(function* (
@@ -38,15 +44,13 @@ export const downloadCatalogImage = Effect.fn('CatalogImages.downloadBytes')(fun
       columns: { imageUrl: true },
     }))?.imageUrl ??
     null;
-  if (!thumbnail) return null;
+  if (thumbnail === null || thumbnail === '') return null;
 
   // Open Food Facts names every cut of a shot alike and ends it with its size.
-  const source = (full ? thumbnail.replace(/\.(100|200|400)\.jpg$/, '.full.jpg') : thumbnail).replace(
-    SLOW_HOST,
-    FAST_HOST,
-  );
+  const cut = full ? Str.replace(thumbnail, /\.(100|200|400)\.jpg$/, '.full.jpg') : thumbnail;
+  const source = Str.replace(cut, SLOW_HOST, FAST_HOST);
   // The address comes from imported data: the server fetches nothing but Open Food Facts' own images.
-  if (!source.startsWith(FAST_HOST)) return yield* noImage(barcode).pipe(Effect.as(null));
+  if (!Str.startsWith(source, FAST_HOST)) return yield* noImage(barcode).pipe(Effect.as(null));
   return yield* client.get(source).pipe(
     Effect.flatMap(
       HttpClientResponse.matchStatus({

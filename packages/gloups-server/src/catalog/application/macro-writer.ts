@@ -9,4 +9,4 @@ export class MacroWriter extends Context.Service<
     /** Answers null when no figure can be had: the product stands without them. */
     complete(product: CatalogProduct, missing: readonly string[]): Effect.Effect<Macros | null>;
   }
->()('gloups/catalog/MacroWriter') {}
+>()('@gloups/server/catalog/application/macro-writer/MacroWriter') {}

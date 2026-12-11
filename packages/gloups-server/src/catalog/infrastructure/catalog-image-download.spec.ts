@@ -32,44 +32,60 @@ const answering = (response: () => Response) =>
   );
 
 const download = (db: Database['Service'], respond: () => Response, full = false) =>
-  Effect.runPromise(downloadCatalogImage(db, answering(respond), BARCODE, full));
+  downloadCatalogImage(db, answering(respond), BARCODE, full);
 
 describe('downloadCatalogImage', () => {
-  it('takes the product table when the catalogue has no shot', async () => {
-    const bytes = await download(
-      database(null, 'https://images.openfoodfacts.org/images/products/303/front_fr.4.400.jpg'),
-      () => new Response(BYTES),
-    );
+  it('takes the product table when the catalogue has no shot', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const bytes = yield* download(
+          database(null, 'https://images.openfoodfacts.org/images/products/303/front_fr.4.400.jpg'),
+          () => new Response(BYTES),
+        );
 
-    expect(bytes).toEqual(BYTES);
-    expect(asked).toEqual(['https://static.openfoodfacts.org/images/products/303/front_fr.4.400.jpg']);
-  });
+        expect(bytes).toEqual(BYTES);
+        expect(asked).toEqual(['https://static.openfoodfacts.org/images/products/303/front_fr.4.400.jpg']);
+      }),
+    ));
 
-  it('asks the full cut of a shot from the fast host', async () => {
-    await download(
-      database('https://images.openfoodfacts.org/images/products/303/front_fr.12.200.jpg'),
-      () => new Response(BYTES),
-      true,
-    );
+  it('asks the full cut of a shot from the fast host', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* download(
+          database('https://images.openfoodfacts.org/images/products/303/front_fr.12.200.jpg'),
+          () => new Response(BYTES),
+          true,
+        );
 
-    expect(asked).toEqual(['https://static.openfoodfacts.org/images/products/303/front_fr.12.full.jpg']);
-  });
+        expect(asked).toEqual(['https://static.openfoodfacts.org/images/products/303/front_fr.12.full.jpg']);
+      }),
+    ));
 
   it.each([
     'https://attacker.example/images/products/303/front_fr.12.200.jpg',
     'http://169.254.169.254/latest/meta-data',
     'https://attacker.example/https://images.openfoodfacts.org/x.jpg',
     'https://static.openfoodfacts.org.attacker.example/x.jpg',
-  ])('fetches nothing from %s', async (url) => {
-    expect(await download(database(url), () => new Response(BYTES))).toBeNull();
-    expect(asked).toEqual([]);
-  });
+  ])('fetches nothing from %s', (url) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const bytes = yield* download(database(url), () => new Response(BYTES));
+        expect(bytes).toBeNull();
+        expect(asked).toEqual([]);
+      }),
+    ));
 
-  it('has no image without an address, a good answer or a body', async () => {
-    const shot = 'https://static.openfoodfacts.org/images/products/303/front_fr.12.200.jpg';
+  it('has no image without an address, a good answer or a body', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const shot = 'https://static.openfoodfacts.org/images/products/303/front_fr.12.200.jpg';
 
-    expect(await download(database(null), () => new Response(BYTES))).toBeNull();
-    expect(await download(database(shot), () => new Response('', { status: 404 }))).toBeNull();
-    expect(await download(database(shot), () => new Response(new Uint8Array()))).toBeNull();
-  });
+        const unknown = yield* download(database(null), () => new Response(BYTES));
+        expect(unknown).toBeNull();
+        const refused = yield* download(database(shot), () => new Response('', { status: 404 }));
+        expect(refused).toBeNull();
+        const empty = yield* download(database(shot), () => new Response(new Uint8Array()));
+        expect(empty).toBeNull();
+      }),
+    ));
 });

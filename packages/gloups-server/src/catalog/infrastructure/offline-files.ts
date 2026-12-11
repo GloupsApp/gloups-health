@@ -1,5 +1,6 @@
 import { withDefault } from '@gloups/contracts';
-import { Schema } from 'effect';
+import { Array as Arr, Option, Schema, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import { DEFAULT_OFFLINE_COUNTRY, type OfflineCountry, readOfflineCountry } from '../domain/offline-country';
 
 /** How the Open Food Facts export tags a product sold in each country. */
@@ -20,7 +21,9 @@ const offlineManifestSchema = Schema.Struct({
   delta: withDefault(Schema.NullOr(Schema.Struct({ from: Schema.String, bytes: Schema.Finite })), null),
 });
 
-export const decodeOfflineManifest = Schema.decodeEffect(Schema.fromJsonString(offlineManifestSchema));
+const decodeManifest = Schema.decodeEffect(Schema.fromJsonString(offlineManifestSchema));
+
+export const decodeOfflineManifest = (input: string) => decodeManifest(input);
 
 /**
  * Where a country's build lands, named the same way by the build that writes
@@ -38,18 +41,28 @@ export function offlineFiles(country: OfflineCountry) {
  * Whether the export lists the product as sold in the country. Matched tag by
  * tag, so a country whose tag starts another one's never takes its products.
  */
-export function soldIn(countriesTags: string, country: OfflineCountry): boolean {
+export const soldIn: {
+  (country: OfflineCountry): (countriesTags: string) => boolean;
+  (countriesTags: string, country: OfflineCountry): boolean;
+} = dual(2, (countriesTags: string, country: OfflineCountry): boolean => {
   const wanted = EXPORT_TAG[country];
-  return countriesTags.split(',').some((tag) => tag.trim() === wanted);
-}
+  return Arr.some(Str.split(countriesTags, ','), (tag) => Str.trim(tag) === wanted);
+});
 
 /** The country a build was asked for with `--country fr|us`, France when none is named. */
 export function countryArgument(argv: readonly string[]): OfflineCountry {
-  const at = argv.findIndex((argument) => argument === '--country' || argument.startsWith('--country='));
-  if (at === -1) return DEFAULT_OFFLINE_COUNTRY;
+  const found = Arr.findFirstIndex(
+    argv,
+    (argument) => argument === '--country' || Str.startsWith(argument, '--country='),
+  );
+  if (Option.isNone(found)) return DEFAULT_OFFLINE_COUNTRY;
+  const at = found.value;
 
   const argument = argv[at] ?? '';
-  const value = argument.includes('=') ? argument.slice(argument.indexOf('=') + 1) : argv[at + 1];
+  const value = Option.match(Str.indexOf(argument, '='), {
+    onNone: () => argv[at + 1],
+    onSome: (equals) => Str.slice(argument, equals + 1),
+  });
   const country = value === undefined ? null : readOfflineCountry(value);
   if (country === null) throw new Error(`unknown_country_${value ?? 'missing'}`);
   return country;

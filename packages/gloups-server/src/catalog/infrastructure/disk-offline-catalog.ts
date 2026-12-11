@@ -20,7 +20,7 @@ export function offlineCatalogLayer(directory: string) {
         const target = path.resolve(directory, name);
         return fs.stat(target).pipe(
           Effect.as({ _tag: 'File' as const, path: target }),
-          Effect.mapError(() => new OfflineFileMissing({ file })),
+          Effect.mapError(() => OfflineFileMissing.make({ file })),
         );
       };
 
@@ -29,7 +29,7 @@ export function offlineCatalogLayer(directory: string) {
         manifest: (country: OfflineCountry) =>
           fs.readFileString(path.resolve(directory, offlineFiles(country).manifest)).pipe(
             Effect.flatMap(decodeOfflineManifest),
-            Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' })),
+            Effect.mapError(() => OfflineFileMissing.make({ file: 'catalog' })),
           ),
         openCatalog: (country: OfflineCountry) => openFile(offlineFiles(country).catalog, 'catalog'),
         openDelta: (country: OfflineCountry) => openFile(offlineFiles(country).delta, 'delta'),

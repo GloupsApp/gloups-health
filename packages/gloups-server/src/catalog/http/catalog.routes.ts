@@ -1,4 +1,4 @@
-import { DateTime, Effect } from 'effect';
+import { Array as Arr, DateTime, Effect, String as Str } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { sendBinary } from '../../http/binary';
@@ -101,12 +101,18 @@ export const catalogRoutes = HttpApiBuilder.group(
         /** Products by name, out of the French export kept in our own database. */
         .handle('search', ({ query }) =>
           Effect.gen(function* () {
-            const trimmed = (query.q ?? '').trim();
+            const trimmed = Str.trim(query.q ?? '');
             if (trimmed.length < 2) return yield* new BadRequest({ message: 'query_too_short' });
 
-            const products = yield* catalog.search(trimmed, yield* RequestLanguage);
+            const language = yield* RequestLanguage;
+            const products = yield* catalog.search(trimmed, language);
             // Their pictures are pulled while the person reads the names.
-            yield* images.warm(products.filter((one) => one.imageUrl !== null).map((one) => one.barcode));
+            yield* images.warm(
+              Arr.map(
+                Arr.filter(products, (one) => one.imageUrl !== null),
+                (one) => one.barcode,
+              ),
+            );
             return { products };
           }),
         )

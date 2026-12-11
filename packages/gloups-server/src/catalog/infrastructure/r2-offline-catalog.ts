@@ -18,10 +18,10 @@ export function r2OfflineCatalogLayer(bucket: Cloudflare.R2.ReadWriteBucketClien
   const openObject = (name: string, file: 'catalog' | 'delta') =>
     bucket.get(keyFor(name)).pipe(
       withWorkerRuntime,
-      Effect.mapError(() => new OfflineFileMissing({ file })),
+      Effect.mapError(() => OfflineFileMissing.make({ file })),
       Effect.flatMap((object) =>
         object === null
-          ? Effect.fail(new OfflineFileMissing({ file }))
+          ? Effect.fail(OfflineFileMissing.make({ file }))
           : Effect.succeed({ _tag: 'Stream' as const, stream: object.body, contentLength: object.size }),
       ),
     );
@@ -32,14 +32,14 @@ export function r2OfflineCatalogLayer(bucket: Cloudflare.R2.ReadWriteBucketClien
       manifest: (country: OfflineCountry) =>
         bucket.get(keyFor(offlineFiles(country).manifest)).pipe(
           withWorkerRuntime,
-          Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' })),
+          Effect.mapError(() => OfflineFileMissing.make({ file: 'catalog' })),
           Effect.flatMap((object) =>
             object === null
-              ? Effect.fail(new OfflineFileMissing({ file: 'catalog' }))
-              : object.text().pipe(Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' }))),
+              ? Effect.fail(OfflineFileMissing.make({ file: 'catalog' }))
+              : object.text().pipe(Effect.mapError(() => OfflineFileMissing.make({ file: 'catalog' }))),
           ),
           Effect.flatMap(decodeOfflineManifest),
-          Effect.mapError(() => new OfflineFileMissing({ file: 'catalog' })),
+          Effect.mapError(() => OfflineFileMissing.make({ file: 'catalog' })),
         ),
       openCatalog: (country: OfflineCountry) => openObject(offlineFiles(country).catalog, 'catalog'),
       openDelta: (country: OfflineCountry) => openObject(offlineFiles(country).delta, 'delta'),

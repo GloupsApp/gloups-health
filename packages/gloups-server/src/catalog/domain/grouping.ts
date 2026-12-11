@@ -10,6 +10,9 @@
  * labels for one drink differ by a rounding step.
  */
 
+import { Array as Arr, String as Str } from 'effect';
+import { dual, pipe } from 'effect/Function';
+
 /** Words that describe a box rather than what is in it. */
 const PACKAGING = new Set([
   'bte', 'bt', 'boite', 'briq', 'brique', 'pqt', 'paquet', 'sch', 'sachet', 'pack', 'lot',
@@ -55,10 +58,10 @@ export interface Entry {
  * one, so the names alone decide there.
  */
 function sameBrand(left: string | null, right: string | null): boolean {
-  const ours = fold(left ?? '').replace(/[^a-z0-9]/g, '');
-  const theirs = fold(right ?? '').replace(/[^a-z0-9]/g, '');
+  const ours = Str.replace(fold(left ?? ''), /[^a-z0-9]/g, '');
+  const theirs = Str.replace(fold(right ?? ''), /[^a-z0-9]/g, '');
   if (ours === '' || theirs === '') return true;
-  return ours.startsWith(theirs) || theirs.startsWith(ours);
+  return Str.startsWith(ours, theirs) || Str.startsWith(theirs, ours);
 }
 
 /**
@@ -71,29 +74,30 @@ function meaningful(entry: Entry): string[] {
 }
 
 function fold(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+  return pipe(value, Str.normalize('NFD'), Str.replace(/[̀-ͯ]/g, ''), Str.toLowerCase);
 }
 
 /** What the name says once the box, the size and the brand are taken off it. */
-export function tokensOf(name: string, brand: string | null): string[] {
-  const owned = new Set(fold(brand ?? '').split(/[^a-z0-9]+/).filter((word) => word.length > 1));
+export const tokensOf: {
+  (brand: string | null): (name: string) => string[];
+  (name: string, brand: string | null): string[];
+} = dual(2, (name: string, brand: string | null): string[] => {
+  const owned = new Set(
+    Arr.filter(Str.split(fold(brand ?? ''), /[^a-z0-9]+/), (word) => word.length > 1),
+  );
 
-  return fold(name)
-    .split(/[^a-z0-9]+/)
-    .filter(
-      (word) =>
-        word.length > 1 &&
-        !owned.has(word) &&
-        !PACKAGING.has(word) &&
-        !COMMON.has(word) &&
-        !SIZE.test(word) &&
-        !COUNT.test(word) &&
-        !/^\d+$/.test(word),
-    );
-}
+  return Arr.filter(
+    Str.split(fold(name), /[^a-z0-9]+/),
+    (word) =>
+      word.length > 1 &&
+      !owned.has(word) &&
+      !PACKAGING.has(word) &&
+      !COMMON.has(word) &&
+      !SIZE.test(word) &&
+      !COUNT.test(word) &&
+      !/^\d+$/.test(word),
+  );
+});
 
 /**
  * Two words are the same word when one is the start of the other: retail
@@ -103,14 +107,14 @@ function alike(left: string, right: string): boolean {
   if (left === right) return true;
   const short = left.length < right.length ? left : right;
   const long = short === left ? right : left;
-  return short.length >= 3 && long.startsWith(short);
+  return short.length >= 3 && Str.startsWith(long, short);
 }
 
 /** The size printed on the pack, when the name or the fields say it plainly. */
 function size(entry: Entry): number | null {
   const written = /(\d+([.,]\d+)?)\s*(cl|ml|l|g|kg)\b/.exec(fold(entry.name));
   if (written !== null) {
-    const value = Number.parseFloat(written[1]!.replace(',', '.'));
+    const value = Number.parseFloat(Str.replace(written[1]!, ',', '.'));
     const unit = written[3]!;
     if (Number.isFinite(value)) {
       if (unit === 'l' || unit === 'kg') return value * 1000;
@@ -126,27 +130,30 @@ function size(entry: Entry): number | null {
  * only forbid: a different declared size is a different product by the GS1
  * rules, and energy that far apart is a different food whatever the words say.
  */
-export function sameProduct(left: Entry, right: Entry): boolean {
+export const sameProduct: {
+  (right: Entry): (left: Entry) => boolean;
+  (left: Entry, right: Entry): boolean;
+} = dual(2, (left: Entry, right: Entry): boolean => {
   if (!sameBrand(left.brand, right.brand)) return false;
 
   const ours = meaningful(left);
   const theirs = meaningful(right);
   if (ours.length === 0 || theirs.length === 0) return false;
 
-  const shared = ours.filter((word) => theirs.some((other) => alike(word, other)));
+  const shared = Arr.filter(ours, (word) => Arr.some(theirs, (other) => alike(word, other)));
   const longer = ours.length >= theirs.length ? ours : theirs;
   // A name of one word says little: "coca cola zero" and "coca cola cherry
   // zero" share all of the shorter one, and are two drinks. Only a word that
   // qualifies a product may be the difference.
   if (Math.min(ours.length, theirs.length) === 1) {
-    const extra = longer.filter((word) => !shared.some((word2) => alike(word, word2)));
-    if (extra.some((word) => !MODIFIERS.has(word))) return false;
+    const extra = Arr.filter(longer, (word) => !Arr.some(shared, (word2) => alike(word, word2)));
+    if (Arr.some(extra, (word) => !MODIFIERS.has(word))) return false;
   }
   // More than half the shorter name, and at least one word that names this
   // product rather than its category: "ultra red" and "ultra violet" share
   // exactly half their words, and are two drinks.
   if (shared.length / Math.min(ours.length, theirs.length) < 0.6) return false;
-  if (!shared.some((word) => word.length >= 4)) return false;
+  if (!Arr.some(shared, (word) => word.length >= 4)) return false;
 
   if (conflicting(left, right)) return false;
 
@@ -155,11 +162,14 @@ export function sameProduct(left: Entry, right: Entry): boolean {
   if (ourSize !== null && theirSize !== null && Math.abs(ourSize - theirSize) > 1) return false;
 
   return Math.abs(left.kcal - right.kcal) <= Math.max(5, 0.15 * Math.max(left.kcal, right.kcal));
-}
+});
 
 /** The words of one name that the other does not have, flavours and ranges. */
 function unmatched(ours: readonly string[], theirs: readonly string[]): string[] {
-  return ours.filter((word) => !MODIFIERS.has(word) && !theirs.some((other) => alike(word, other)));
+  return Arr.filter(
+    ours,
+    (word) => !MODIFIERS.has(word) && !Arr.some(theirs, (other) => alike(word, other)),
+  );
 }
 
 /**
@@ -167,14 +177,17 @@ function unmatched(ours: readonly string[], theirs: readonly string[]): string[]
  * "juiced monster ripper" and "juiced monster mango" are a chain waiting to
  * happen, and one such chain swallowed a whole range.
  */
-export function conflicting(left: Entry, right: Entry): boolean {
+export const conflicting: {
+  (right: Entry): (left: Entry) => boolean;
+  (left: Entry, right: Entry): boolean;
+} = dual(2, (left: Entry, right: Entry): boolean => {
   const ours = meaningful(left);
   const theirs = meaningful(right);
   return (
-    unmatched(ours, theirs).some((word) => word.length >= 4) &&
-    unmatched(theirs, ours).some((word) => word.length >= 4)
+    Arr.some(unmatched(ours, theirs), (word) => word.length >= 4) &&
+    Arr.some(unmatched(theirs, ours), (word) => word.length >= 4)
   );
-}
+});
 
 /** How much of a fiche is filled in, which is what a group keeps. */
 function filled(entry: Entry): number {
@@ -190,11 +203,12 @@ function filled(entry: Entry): number {
 
 /** A name someone would recognise: not shouted, not a box, not cut short. */
 function readable(entry: Entry): boolean {
-  const letters = entry.name.replace(/[^a-zA-Z]/g, '');
-  if (letters.length > 3 && letters === letters.toUpperCase()) return false;
-  return !fold(entry.name)
-    .split(/[^a-z0-9]+/)
-    .some((word) => PACKAGING.has(word) || SIZE.test(word) || COUNT.test(word));
+  const letters = Str.replace(entry.name, /[^a-zA-Z]/g, '');
+  if (letters.length > 3 && letters === Str.toUpperCase(letters)) return false;
+  return !Arr.some(
+    Str.split(fold(entry.name), /[^a-z0-9]+/),
+    (word) => PACKAGING.has(word) || SIZE.test(word) || COUNT.test(word),
+  );
 }
 
 /**
@@ -204,7 +218,7 @@ function readable(entry: Entry): boolean {
  * the Nutri-Score but not a name anyone would recognise.
  */
 export function groupProducts<T extends Entry>(rows: readonly T[]): T[] {
-  return resolveGroups(rows).map((group) => group.kept);
+  return Arr.map(resolveGroups(rows), (group) => group.kept);
 }
 
 /**
@@ -219,17 +233,18 @@ export function resolveGroups<T extends Entry>(rows: readonly T[]): { kept: T; m
     // label often meet only through the wordy fiche that shares both.
     // It has to look like one member and contradict none of them: joining on a
     // single resemblance is how a wordy fiche chains two flavours together.
-    const matching = groups.filter(
-      (group) =>
-        group.some((other) => sameProduct(row, other)) &&
-        !group.some((other) => conflicting(row, other)),
+    const matching = Arr.filter(
+      groups,
+      (group): boolean =>
+        Arr.some(group, (other) => sameProduct(row, other)) &&
+        !Arr.some(group, (other) => conflicting(row, other)),
     );
     for (const group of matching.slice(1)) groups.splice(groups.indexOf(group), 1);
     if (matching.length === 0) groups.push([row]);
     else matching[0]!.push(row, ...matching.slice(1).flat());
   }
 
-  return groups.map((group) => {
+  return Arr.map(groups, (group) => {
     const sorted = [...group].sort(
       (left, right) =>
         Number(readable(right)) - Number(readable(left)) ||
@@ -250,7 +265,7 @@ export function resolveGroups<T extends Entry>(rows: readonly T[]): { kept: T; m
       packageG: kept.packageG ?? richest.packageG,
       imageUrl: kept.imageUrl ?? richest.imageUrl,
       // The group's own audience, so the shelf's favourite still ranks first.
-      scans: group.reduce((total, row) => total + (row.scans ?? 0), 0),
+      scans: Arr.reduce(group, 0, (total, row) => total + (row.scans ?? 0)),
     } as T;
 
     return { kept: filledIn, members: group };

@@ -23,4 +23,4 @@ export class OfflineCatalog extends Context.Service<
     readonly openCatalog: (country: OfflineCountry) => Effect.Effect<BinarySource, OfflineFileMissing>;
     readonly openDelta: (country: OfflineCountry) => Effect.Effect<BinarySource, OfflineFileMissing>;
   }
->()('gloups/catalog/OfflineCatalog') {}
+>()('@gloups/server/catalog/application/offline-catalog/OfflineCatalog') {}

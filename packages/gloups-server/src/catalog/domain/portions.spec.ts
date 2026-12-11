@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { Array as Arr } from 'effect';
 import { withPortions, type CatalogProduct } from './product';
 
 const base: CatalogProduct = {
@@ -36,12 +37,12 @@ describe('withPortions', () => {
 
   it('adds the declared serving and the whole package, smallest first', () => {
     const portions = withPortions({ ...base, servingG: 150, packageG: 450 }).portions;
-    expect(portions.map((portion) => portion.grams)).toEqual([100, 150, 225, 450]);
+    expect(Arr.map(portions, (portion) => portion.grams)).toEqual([100, 150, 225, 450]);
   });
 
   it('skips the half package when the package is small', () => {
     const portions = withPortions({ ...base, packageG: 125 }).portions;
-    expect(portions.map((portion) => portion.grams)).toEqual([100, 125]);
+    expect(Arr.map(portions, (portion) => portion.grams)).toEqual([100, 125]);
   });
 
   it('never repeats the same amount twice', () => {

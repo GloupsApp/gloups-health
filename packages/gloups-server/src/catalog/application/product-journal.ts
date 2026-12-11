@@ -22,4 +22,4 @@ export class ProductJournal extends Context.Service<
     storePackaging(userId: UserId, barcode: string): Effect.Effect<string | undefined>;
     log(entry: LoggedProduct): Effect.Effect<Meal>;
   }
->()('gloups/catalog/ProductJournal') {}
+>()('@gloups/server/catalog/application/product-journal/ProductJournal') {}

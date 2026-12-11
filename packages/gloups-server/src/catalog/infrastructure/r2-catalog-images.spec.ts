@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type * as Cloudflare from '@alchemy.run/cloudflare';
-import { Data, Effect, Layer, Stream } from 'effect';
+import { Effect, Layer, Schema, Stream } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
 import type { CatalogConfig } from '../../config';
 import { Database } from '../../db/database';
@@ -36,10 +36,13 @@ const database = (imageUrl: string | null) =>
     },
   }) as unknown as Database['Service'];
 
-class DatabaseDown extends Data.TaggedError('DatabaseDown') {}
+class DatabaseDown extends Schema.TaggedError<DatabaseDown, { readonly brand: unique symbol }>()(
+  'DatabaseDown',
+  {},
+) {}
 
 const broken = {
-  query: { catalogEntry: { findFirst: () => Effect.fail(new DatabaseDown()) } },
+  query: { catalogEntry: { findFirst: () => Effect.fail(DatabaseDown.make()) } },
 } as unknown as Database['Service'];
 
 let downloads = 0;
@@ -55,39 +58,47 @@ const run = <A, E>(
   db: Database['Service'],
   use: (images: CatalogImages['Service']) => Effect.Effect<A, E>,
 ) =>
-  Effect.runPromise(
-    Effect.flatMap(Effect.service(CatalogImages), use).pipe(
-      Effect.provide(
-        r2CatalogImagesLayer(config, bucket).pipe(
-          Layer.provide(
-            Layer.merge(Layer.succeed(Database, db), Layer.succeed(HttpClient.HttpClient, openFoodFacts)),
-          ),
+  CatalogImages.use(use).pipe(
+    Effect.provide(
+      r2CatalogImagesLayer(config, bucket).pipe(
+        Layer.provide(
+          Layer.merge(Layer.succeed(Database, db), Layer.succeed(HttpClient.HttpClient, openFoodFacts)),
         ),
       ),
     ),
   );
 
 describe('the catalogue images in R2', () => {
-  it('downloads a shot once, then serves it from the bucket', async () => {
-    downloads = 0;
-    const bucket = fakeBucket();
+  it('downloads a shot once, then serves it from the bucket', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        downloads = 0;
+        const bucket = fakeBucket();
 
-    const first = await run(bucket.client, database(THUMBNAIL), (images) => images.open(BARCODE));
-    const second = await run(bucket.client, database(THUMBNAIL), (images) => images.open(BARCODE));
+        const first = yield* run(bucket.client, database(THUMBNAIL), (images) => images.open(BARCODE));
+        const second = yield* run(bucket.client, database(THUMBNAIL), (images) => images.open(BARCODE));
 
-    expect(first).toEqual({ _tag: 'Bytes', bytes: BYTES });
-    expect(second._tag).toBe('Stream');
-    expect([...bucket.store.keys()]).toEqual([`images/${BARCODE}.jpg`]);
-    expect(downloads).toBe(1);
-  });
+        expect(first).toEqual({ _tag: 'Bytes', bytes: BYTES });
+        expect(second._tag).toBe('Stream');
+        expect([...bucket.store.keys()]).toEqual([`images/${BARCODE}.jpg`]);
+        expect(downloads).toBe(1);
+      }),
+    ));
 
-  it('has no image for a barcode without a shot', async () => {
-    const failure = await run(fakeBucket().client, database(null), (images) => Effect.flip(images.open(BARCODE)));
+  it('has no image for a barcode without a shot', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const failure = yield* run(fakeBucket().client, database(null), (images) => Effect.flip(images.open(BARCODE)));
 
-    expect(failure).toBeInstanceOf(ImageNotFound);
-  });
+        expect(failure).toBeInstanceOf(ImageNotFound);
+      }),
+    ));
 
-  it('answers no bytes, rather than failing the meal, when the database is down', async () => {
-    expect(await run(fakeBucket().client, broken, (images) => images.bytes(BARCODE))).toBeNull();
-  });
+  it('answers no bytes, rather than failing the meal, when the database is down', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const bytes = yield* run(fakeBucket().client, broken, (images) => images.bytes(BARCODE));
+        expect(bytes).toBeNull();
+      }),
+    ));
 });
