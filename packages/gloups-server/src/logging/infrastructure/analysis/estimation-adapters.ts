@@ -1,5 +1,6 @@
 import { estimationSchema, safeParse } from '@gloups/contracts';
-import { Bytes, Effect, Layer } from 'effect';
+import { Array as Arr, Bytes, Effect, Layer, Schema, String as Str } from 'effect';
+import { pipe } from 'effect/Function';
 import { Digest } from 'effect/crypto';
 import { Agent } from '../../../ai/agent';
 import { Database } from '../../../db/database';
@@ -37,7 +38,7 @@ import {
 const utf8 = new TextEncoder();
 
 function upstream(cause: Error) {
-  return new MealUpstream({ cause: asUpstream(cause) });
+  return MealUpstream.make({ cause: asUpstream(cause) });
 }
 
 /**
@@ -52,18 +53,24 @@ function upstream(cause: Error) {
  * named in it; French keeps the keys it had before there was a choice.
  */
 function textKeyInput(text: string, hour: number, context: PersonalContext, language: Language): Uint8Array {
-  const normalised = text.trim().toLowerCase().replace(/\s+/g, ' ');
+  const normalised = pipe(text, Str.trim, Str.toLowerCase, Str.replace(/\s+/g, ' '));
   // Everything personal that reaches the prompt reaches the key, or two people
   // with different kitchens would share one answer.
-  const personal = `${context.habits}|${context.portions}|${context.corrections.join('|')}`;
+  const personal = `${context.habits}|${context.portions}|${Arr.join(context.corrections, '|')}`;
   const spoken = language === 'fr' ? '' : `|${language}`;
   return utf8.encode(`${normalised}|${hour}|${personal}${spoken}`);
 }
 
-function photoKeyInput(request: PhotoRequest): Uint8Array {
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
+function photoKeyInput(request: PhotoRequest): Effect.Effect<Uint8Array> {
   const asked = [request.note ?? '', request.depth?.distanceCm ?? null, request.depth?.frameWidthCm ?? null];
   if (request.language !== 'fr') asked.push(request.language);
-  return Bytes.concat([request.image, utf8.encode(JSON.stringify(asked))]);
+  // Plain data always encodes; a failure here would be a defect, as JSON.stringify throwing was.
+  return encodeJson(asked).pipe(
+    Effect.orDie,
+    Effect.map((json) => Bytes.concat([request.image, utf8.encode(json)])),
+  );
 }
 
 export const estimationCacheLayer = Layer.effect(
@@ -74,7 +81,8 @@ export const estimationCacheLayer = Layer.effect(
     return EstimationCache.of({
       textKey: (text, hour, context, language) =>
         digest.digestHex(Digest.sha256, textKeyInput(text, hour, context, language)),
-      photoKey: (request) => digest.digestHex(Digest.sha256, photoKeyInput(request)),
+      photoKey: (request) =>
+        photoKeyInput(request).pipe(Effect.flatMap((input) => digest.digestHex(Digest.sha256, input))),
       read: (key) => readCachedEstimation(db, key).pipe(Effect.orDie),
       write: (key, record) =>
         writeCachedEstimation(db, key, record.estimation, record.model).pipe(Effect.orDie),
@@ -123,7 +131,7 @@ export const estimationWriterLayer = Layer.unwrap(
         }
         if (!parsed.success) {
           yield* Effect.logError('Model returned no parseable estimation');
-          return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
+          return yield* UnparseableEstimation.make({ message: 'estimation_unparseable' });
         }
         return { estimation: ground(parsed.data), model: answer.model };
       }).pipe(Effect.mapError(upstream));
@@ -166,7 +174,7 @@ export const estimationWriterLayer = Layer.unwrap(
 
         const estimation = safeParse(photoEstimationSchema, answer.parsed);
         if (!estimation.success) {
-          return yield* new UnparseableEstimation({ message: 'estimation_unparseable' });
+          return yield* UnparseableEstimation.make({ message: 'estimation_unparseable' });
         }
         return { estimation: ground(estimation.data), model: answer.model };
       }).pipe(Effect.mapError(upstream));

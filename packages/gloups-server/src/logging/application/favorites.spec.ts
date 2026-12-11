@@ -58,12 +58,7 @@ const memory = Layer.succeed(
 );
 
 const run = <A, E>(use: (favorites: Favorites['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(Favorites).pipe(
-      Effect.flatMap(use),
-      Effect.provide(Favorites.layer.pipe(Layer.provide(memory))),
-    ),
-  );
+  Effect.service(Favorites).pipe(Effect.flatMap(use), Effect.provide(Favorites.layer.pipe(Layer.provide(memory))));
 
 beforeEach(() => {
   meal = { id: 'meal-1', title: 'Déjeuner', items: [] };
@@ -73,30 +68,46 @@ beforeEach(() => {
 });
 
 describe('Favorites', () => {
-  it('refuses to pin from a meal it cannot find', async () => {
-    meal = undefined;
+  it('refuses to pin from a meal it cannot find', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        meal = undefined;
 
-    expect(await run((favorites) => Effect.flip(favorites.pin(user, { mealId: 'x' })))).toBeInstanceOf(MealNotFound);
-  });
+        const pinRefusal = yield* run((favorites) => Effect.flip(favorites.pin(user, { mealId: 'x' })));
+        expect(pinRefusal).toBeInstanceOf(MealNotFound);
+      }),
+    ));
 
-  it('refuses to pin a food not on the meal', async () => {
-    const error = await run((favorites) => Effect.flip(favorites.pin(user, { mealId: 'x', itemId: 'y' })));
+  it('refuses to pin a food not on the meal', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const error = yield* run((favorites) => Effect.flip(favorites.pin(user, { mealId: 'x', itemId: 'y' })));
 
-    expect(error).toBeInstanceOf(ItemNotFound);
-  });
+        expect(error).toBeInstanceOf(ItemNotFound);
+      }),
+    ));
 
-  it('keeps the lines when only the name changes', async () => {
-    await run((favorites) => favorites.retouch(user, id, { title: 'Riz cuit' }));
+  it('keeps the lines when only the name changes', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run((favorites) => favorites.retouch(user, id, { title: 'Riz cuit' }));
 
-    expect(updates).toEqual([expect.objectContaining({ title: 'Riz cuit', totalKcal: 100 })]);
-  });
+        expect(updates).toEqual([expect.objectContaining({ title: 'Riz cuit', totalKcal: 100 })]);
+      }),
+    ));
 
-  it('refuses to edit, unpin, or count a favourite it cannot find', async () => {
-    found = undefined;
-    exists = false;
+  it('refuses to edit, unpin, or count a favourite it cannot find', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        found = undefined;
+        exists = false;
 
-    expect(await run((favorites) => Effect.flip(favorites.retouch(user, id, {})))).toBeInstanceOf(FavoriteNotFound);
-    expect(await run((favorites) => Effect.flip(favorites.unpin(user, id)))).toBeInstanceOf(FavoriteNotFound);
-    expect(await run((favorites) => Effect.flip(favorites.used(user, id)))).toBeInstanceOf(FavoriteNotFound);
-  });
+        const retouchRefusal = yield* run((favorites) => Effect.flip(favorites.retouch(user, id, {})));
+        expect(retouchRefusal).toBeInstanceOf(FavoriteNotFound);
+        const unpinRefusal = yield* run((favorites) => Effect.flip(favorites.unpin(user, id)));
+        expect(unpinRefusal).toBeInstanceOf(FavoriteNotFound);
+        const usedRefusal = yield* run((favorites) => Effect.flip(favorites.used(user, id)));
+        expect(usedRefusal).toBeInstanceOf(FavoriteNotFound);
+      }),
+    ));
 });

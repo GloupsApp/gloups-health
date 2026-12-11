@@ -1,4 +1,5 @@
-import { Effect } from 'effect';
+import { Array as Arr, Effect } from 'effect';
+import { dual } from 'effect/Function';
 import { eq } from 'drizzle-orm';
 import * as tables from '../../../db/schema';
 import { insertMeal } from '../meal-records';
@@ -54,14 +55,18 @@ export function isDuplicateSend(error: unknown): boolean {
 }
 
 /** The meal a twin send made, for a write that lost the race to it. */
-export function twinMeal(db: Database['Service'], userId: string, requestId: string | null | undefined) {
-  return alreadyLogged(db, userId, requestId ?? undefined).pipe(
+const twinOf = (db: Database['Service'], userId: string, requestId: string | null | undefined) =>
+  alreadyLogged(db, userId, requestId ?? undefined).pipe(
     Effect.filterOrElse(
       (meal) => meal !== null,
       () => Effect.die(new Error('Twin send left no meal')),
     ),
   );
-}
+
+export const twinMeal: {
+  (userId: string, requestId: string | null | undefined): (db: Database['Service']) => ReturnType<typeof twinOf>;
+  (db: Database['Service'], userId: string, requestId: string | null | undefined): ReturnType<typeof twinOf>;
+} = dual(3, twinOf);
 
 export const persistEstimation = Effect.fn('persistEstimation')(function* (
   db: Database['Service'],
@@ -72,13 +77,13 @@ export const persistEstimation = Effect.fn('persistEstimation')(function* (
 
   const totals = totalsFromEstimation(input.estimation);
   const mealType = input.estimation.notFood
-    ? mealTypeAt(input.eatenAt, yield* zoneOf(db, input.userId))
+    ? yield* Effect.map(zoneOf(db, input.userId), (timeZone) => mealTypeAt(input.eatenAt, timeZone))
     : input.estimation.mealType;
   // The moment comes from the food, so the hour has to follow it: a breakfast
   // noted at noon belongs to this morning, beside the one already there.
   const eatenAt = yield* placeInSlot(db, input.userId, mealType, input.eatenAt);
 
-  const lines = input.estimation.items.map((item, position) => ({
+  const lines = Arr.map(input.estimation.items, (item, position) => ({
     name: item.name,
     quantity: item.quantity,
     unit: item.unit,
@@ -136,7 +141,7 @@ export const persistEstimation = Effect.fn('persistEstimation')(function* (
         return {
           meal: toDomainMeal({
             ...meal,
-            items: meal.items.map((item) => ({ ...item, photoId: shot.id })),
+            items: Arr.map(meal.items, (item) => ({ ...item, photoId: shot.id })),
           }),
           photoStored: true,
           replayed: false,

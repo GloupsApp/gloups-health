@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { DateTime, Effect, Number as Num, Option, String as Str } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { isoDateSchema, safeParse } from '@gloups/contracts';
 import { GloupsApi } from '../../http/api';
@@ -31,14 +31,15 @@ export const daysRoutes = HttpApiBuilder.group(
          */
         .handle('history', ({ query }) =>
           CurrentUser.use((userId) => {
-            const cursor = query.before === undefined ? undefined : new Date(query.before);
-            if (cursor !== undefined && Number.isNaN(cursor.getTime())) {
+            const parsed = query.before === undefined ? undefined : DateTime.make(query.before);
+            if (parsed !== undefined && Option.isNone(parsed)) {
               return Effect.fail(new BadRequest({ message: 'invalid_cursor' }));
             }
-            const needle = query.q?.trim() ?? '';
+            const cursor = parsed === undefined ? undefined : DateTime.toDateUtc(parsed.value);
+            const needle = query.q === undefined ? '' : Str.trim(query.q);
             return days.history(userId, {
               before: cursor,
-              limit: Math.min(100, Math.max(10, Number(query.limit ?? '30') || 30)),
+              limit: Num.clamp(Number(query.limit ?? '30') || 30, { minimum: 10, maximum: 100 }),
               query: needle.length < 2 ? undefined : needle,
             });
           }),

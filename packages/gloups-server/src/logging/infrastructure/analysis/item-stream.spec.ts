@@ -62,14 +62,17 @@ describe('IncrementalItemParser', () => {
     expect(parser.push('"items":[{"name":"Riz","kcal":240}')).toEqual([{ name: 'Riz', kcal: 240 }]);
   });
 
-  it('starts over with a fresh parser when the answer does', async () => {
-    const found: unknown[] = [];
-    const read = streamItems('items', (item) => Effect.sync(() => void found.push(item)));
+  it('starts over with a fresh parser when the answer does', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const found: unknown[] = [];
+        const read = streamItems('items', (item) => Effect.sync(() => void found.push(item)));
 
-    await Effect.runPromise(read('{"items":[{"a":1},{"b":"unfinis'));
-    await Effect.runPromise(read(null));
-    await Effect.runPromise(read('{"items":[{"c":3}]}'));
+        yield* read('{"items":[{"a":1},{"b":"unfinis');
+        yield* read(null);
+        yield* read('{"items":[{"c":3}]}');
 
-    expect(found).toEqual([{ a: 1 }, { c: 3 }]);
-  });
+        expect(found).toEqual([{ a: 1 }, { c: 3 }]);
+      }),
+    ));
 });

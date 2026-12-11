@@ -6,7 +6,7 @@ import {
   safeParse,
 } from '@gloups/contracts';
 import { and, eq, sql } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
@@ -45,7 +45,7 @@ export const favoriteStoreLayer = Layer.effect(
       db.query.favorite
         .findMany({ where: { userId }, orderBy: { uses: 'desc', createdAt: 'desc' } })
         .pipe(
-          Effect.map((rows) => rows.map(toDomainFavorite)),
+          Effect.map((rows) => Arr.map(rows, toDomainFavorite)),
           Effect.orDie,
         );
 
@@ -116,7 +116,7 @@ export const favoriteStoreLayer = Layer.effect(
           orderBy: { uses: 'desc', createdAt: 'desc' },
         })
         .pipe(
-          Effect.map((rows) => rows.map(toDomainFavorite)),
+          Effect.map((rows) => Arr.map(rows, toDomainFavorite)),
           Effect.orDie,
         );
 

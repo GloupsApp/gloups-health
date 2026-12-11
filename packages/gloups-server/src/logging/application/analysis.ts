@@ -38,7 +38,7 @@ export class Analysis extends Context.Service<
       emit: (event: AnalysisItem) => Effect.Effect<void>,
     ): Effect.Effect<PhotoAnalysis, MealUpstream>;
   }
->()('gloups/logging/Analysis') {
+>()('@gloups/server/logging/application/analysis') {
   static readonly layer = Layer.effect(
     Analysis,
     Effect.gen(function* () {
@@ -74,7 +74,7 @@ export class Analysis extends Context.Service<
         // should not cost an analysis either.
         if (answer.estimation.notFood) {
           yield* release;
-          return yield* new NotFood();
+          return yield* NotFood.make({});
         }
         // The model recorded is the one that actually answered, which is not always
         // the configured one once a fallback kicks in.

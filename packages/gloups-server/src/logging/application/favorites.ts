@@ -24,7 +24,7 @@ export class Favorites extends Context.Service<
     used(userId: UserId, id: FavoriteId): Effect.Effect<void, FavoriteNotFound>;
     foods(userId: UserId, query?: string): Effect.Effect<FoodSuggestion[]>;
   }
->()('gloups/logging/Favorites') {
+>()('@gloups/server/logging/application/favorites') {
   static readonly layer = Layer.effect(
     Favorites,
     Effect.gen(function* () {
@@ -39,10 +39,10 @@ export class Favorites extends Context.Service<
         input: { mealId: string; itemId?: string },
       ) {
         const meal = yield* store.meal(userId, input.mealId);
-        if (meal === undefined) return yield* new MealNotFound();
+        if (meal === undefined) return yield* MealNotFound.make({});
 
         const favorite = snapshot(meal, input.itemId);
-        if (favorite === null) return yield* new ItemNotFound();
+        if (favorite === null) return yield* ItemNotFound.make({});
         return yield* store.add(userId, favorite);
       });
 
@@ -52,7 +52,7 @@ export class Favorites extends Context.Service<
         patch: { readonly title?: string; readonly items?: readonly FavoriteLine[] },
       ) {
         const existing = yield* store.find(userId, id);
-        if (existing === undefined) return yield* new FavoriteNotFound();
+        if (existing === undefined) return yield* FavoriteNotFound.make({});
 
         const items = patch.items ?? existing.items;
         return yield* store.update(userId, id, {
@@ -63,11 +63,11 @@ export class Favorites extends Context.Service<
       });
 
       const unpin = Effect.fn('Favorites.unpin')(function* (userId: UserId, id: FavoriteId) {
-        if (!(yield* store.remove(userId, id))) return yield* new FavoriteNotFound();
+        if (!(yield* store.remove(userId, id))) return yield* FavoriteNotFound.make({});
       });
 
       const used = Effect.fn('Favorites.used')(function* (userId: UserId, id: FavoriteId) {
-        if (!(yield* store.countUse(userId, id))) return yield* new FavoriteNotFound();
+        if (!(yield* store.countUse(userId, id))) return yield* FavoriteNotFound.make({});
       });
 
       const foods = Effect.fn('Favorites.foods')(function* (userId: UserId, query?: string) {

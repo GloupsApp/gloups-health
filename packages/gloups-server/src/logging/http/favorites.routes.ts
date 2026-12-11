@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, String as Str } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
 import { NotFound } from '../../http/errors';
@@ -26,35 +26,39 @@ export const favoritesRoutes = HttpApiBuilder.group(
     return handlers
       .handle('list', () =>
         Effect.gen(function* () {
-          return yield* favorites.list(yield* CurrentUser);
+          const userId = yield* CurrentUser;
+          return yield* favorites.list(userId);
         }),
       )
       .handle('pin', ({ payload }) =>
         Effect.gen(function* () {
-          return yield* favorites.pin(yield* CurrentUser, payload).pipe(Effect.mapError(httpFailure));
+          const userId = yield* CurrentUser;
+          return yield* favorites.pin(userId, payload).pipe(Effect.mapError(httpFailure));
         }),
       )
       .handle('retouch', ({ params, payload }) =>
         Effect.gen(function* () {
-          return yield* favorites
-            .retouch(yield* CurrentUser, params.id, payload)
-            .pipe(Effect.mapError(httpFailure));
+          const userId = yield* CurrentUser;
+          return yield* favorites.retouch(userId, params.id, payload).pipe(Effect.mapError(httpFailure));
         }),
       )
       .handle('used', ({ params }) =>
         Effect.gen(function* () {
-          yield* favorites.used(yield* CurrentUser, params.id).pipe(Effect.mapError(httpFailure));
+          const userId = yield* CurrentUser;
+          yield* favorites.used(userId, params.id).pipe(Effect.mapError(httpFailure));
         }),
       )
       .handle('unpin', ({ params }) =>
         Effect.gen(function* () {
-          yield* favorites.unpin(yield* CurrentUser, params.id).pipe(Effect.mapError(httpFailure));
+          const userId = yield* CurrentUser;
+          yield* favorites.unpin(userId, params.id).pipe(Effect.mapError(httpFailure));
         }),
       )
       .handle('foods', ({ query }) =>
         Effect.gen(function* () {
-          const needle = query.q?.trim() ?? '';
-          return yield* favorites.foods(yield* CurrentUser, needle.length < 2 ? undefined : needle);
+          const needle = query.q === undefined ? '' : Str.trim(query.q);
+          const userId = yield* CurrentUser;
+          return yield* favorites.foods(userId, needle.length < 2 ? undefined : needle);
         }),
       );
   }),

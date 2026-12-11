@@ -1,3 +1,6 @@
+import { Array as Arr } from 'effect';
+import { pipe } from 'effect/Function';
+
 /**
  * Kept byte-stable so it sits in front of the prompt cache breakpoint. Anything
  * that varies per user goes in the message, never here.
@@ -68,9 +71,11 @@ export function buildEstimationMessage(input: {
 
   const corrections =
     input.recentCorrections.length > 0
-      ? `\n\nCorrections récentes de cette personne, à prendre en compte:\n${input.recentCorrections
-          .map((correction) => `- ${correction}`)
-          .join('\n')}`
+      ? `\n\nCorrections récentes de cette personne, à prendre en compte:\n${pipe(
+          input.recentCorrections,
+          Arr.map((correction) => `- ${correction}`),
+          Arr.join('\n'),
+        )}`
       : '';
 
   return `Heure du repas: ${input.eatenAtLabel}\n\nRepas décrit: ${input.text}${habits}${portions}${corrections}`;

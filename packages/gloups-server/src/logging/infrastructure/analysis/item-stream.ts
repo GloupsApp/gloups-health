@@ -1,4 +1,7 @@
-import { Effect } from 'effect';
+import { Effect, Option, Schema, String as Str } from 'effect';
+import { dual } from 'effect/Function';
+
+const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /**
  * Pulls complete objects out of the `items` array while the model is still
@@ -51,14 +54,12 @@ export class IncrementalItemParser {
       } else if (character === '}') {
         this.depth -= 1;
         if (this.depth === 0 && this.objectStart !== -1) {
-          const raw = this.buffer.slice(this.objectStart, this.cursor);
+          const raw = Str.slice(this.buffer, this.objectStart, this.cursor);
           this.objectStart = -1;
-          try {
-            found.push(JSON.parse(raw));
-          } catch {
-            // A truncated object means the model is still writing; skip it and
-            // let the final parse be the source of truth.
-          }
+          const parsed = parseJson(raw);
+          // A truncated object means the model is still writing; skip it and
+          // let the final parse be the source of truth.
+          if (Option.isSome(parsed)) found.push(parsed.value);
         }
       } else if (character === ']' && this.depth === 0) {
         this.finished = true;
@@ -70,9 +71,10 @@ export class IncrementalItemParser {
   }
 
   private findArrayStart(): number {
-    const key = this.buffer.indexOf(`"${this.key}"`);
-    if (key === -1) return -1;
-    return this.buffer.indexOf('[', key);
+    return Str.indexOf(this.buffer, `"${this.key}"`).pipe(
+      Option.flatMap((key) => Str.indexOf(this.buffer, '[', key)),
+      Option.getOrElse(() => -1),
+    );
   }
 }
 
@@ -80,13 +82,23 @@ export class IncrementalItemParser {
  * Reads an agent's stream with a parser of its own, started afresh when the
  * agent starts its answer over (a null delta).
  */
-export function streamItems<E, R>(key: string, onItem: (found: unknown) => Effect.Effect<void, E, R>) {
+const itemReader = <E, R>(
+  key: string,
+  onItem: (found: unknown) => Effect.Effect<void, E, R>,
+): ((delta: string | null) => Effect.Effect<void, E, R>) => {
   let parser = new IncrementalItemParser(key);
   return (delta: string | null): Effect.Effect<void, E, R> => {
     if (delta === null) {
       parser = new IncrementalItemParser(key);
       return Effect.void;
     }
-    return Effect.forEach(parser.push(delta), onItem, { discard: true });
+    return Effect.forEach(parser.push(delta), onItem, { concurrency: 1, discard: true });
   };
-}
+};
+
+export const streamItems: {
+  <E, R>(
+    onItem: (found: unknown) => Effect.Effect<void, E, R>,
+  ): (key: string) => (delta: string | null) => Effect.Effect<void, E, R>;
+  <E, R>(key: string, onItem: (found: unknown) => Effect.Effect<void, E, R>): (delta: string | null) => Effect.Effect<void, E, R>;
+} = dual(2, itemReader);

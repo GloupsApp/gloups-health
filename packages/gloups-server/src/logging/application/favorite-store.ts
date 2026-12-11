@@ -23,4 +23,4 @@ export class FavoriteStore extends Context.Service<
     pinnedFoods(userId: UserId): Effect.Effect<Favorite[]>;
     recentLines(userId: UserId, query: string | undefined): Effect.Effect<FavoriteLine[]>;
   }
->()('gloups/logging/FavoriteStore') {}
+>()('@gloups/server/logging/application/favorite-store/FavoriteStore') {}

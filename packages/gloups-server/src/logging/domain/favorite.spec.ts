@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { Favorite, FavoriteLine } from '@gloups/contracts';
+import { Array as Arr } from 'effect';
 import { foodSuggestions, snapshot, totalKcal, type MealLine } from './favorite';
 
 const line = (name: string, kcal = 100): FavoriteLine => ({
@@ -54,12 +55,12 @@ describe('foodSuggestions', () => {
   it('puts pinned foods first, one line per food whatever its case', () => {
     const found = foodSuggestions([pinned('Riz')], [line('riz'), line('Pomme')], undefined);
 
-    expect(found.map(({ name }) => name)).toEqual(['Riz', 'Pomme']);
-    expect(found.map(({ favoriteId }) => favoriteId)).toEqual(['fav-1', null]);
+    expect(Arr.map(found, ({ name }) => name)).toEqual(['Riz', 'Pomme']);
+    expect(Arr.map(found, ({ favoriteId }) => favoriteId)).toEqual(['fav-1', null]);
   });
 
   it('filters pinned foods by what was typed', () => {
-    expect(foodSuggestions([pinned('Riz'), pinned('Pomme', 'fav-2')], [], 'POM').map(({ name }) => name)).toEqual([
+    expect(Arr.map(foodSuggestions([pinned('Riz'), pinned('Pomme', 'fav-2')], [], 'POM'), ({ name }) => name)).toEqual([
       'Pomme',
     ]);
   });
