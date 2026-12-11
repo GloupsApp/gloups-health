@@ -22,7 +22,7 @@ export function analyticsEngineMobileEventSinkLayer(dataset: Cloudflare.Analytic
               blobs: [event.name, event.operation, event.outcome, event.platform, event.release],
               doubles: [event.count ?? 1, event.durationMs ?? 0],
             }),
-          { discard: true },
+          { concurrency: 1, discard: true },
         ).pipe(
           withWorkerRuntime,
           Effect.mapError(() => new MobileEventsNotStored()),

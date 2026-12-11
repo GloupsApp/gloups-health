@@ -1,15 +1,27 @@
+import { BunServices } from '@effect/platform-bun';
 import { describe, expect, it } from 'bun:test';
-import { resolve } from 'node:path';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import { OpenApi } from 'effect/http-api';
 import { GloupsApi } from './api';
+
+const Json = Schema.fromJsonString(Schema.Unknown);
 
 describe('the API documentation', () => {
   const generated = OpenApi.fromApi(GloupsApi);
 
-  it('matches the endpoints', async () => {
-    const committed: unknown = await Bun.file(resolve(import.meta.dir, '../../openapi.json')).json();
-    expect(committed).toEqual(JSON.parse(JSON.stringify(generated)));
-  });
+  it('matches the endpoints', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const text = yield* fs.readFileString(path.resolve(import.meta.dir, '../../openapi.json'));
+        const committed = yield* Schema.decodeEffect(Json)(text);
+        // A round trip through JSON, as the committed file went through one.
+        const encoded = yield* Schema.encodeEffect(Json)(generated);
+        const expected = yield* Schema.decodeEffect(Json)(encoded);
+        expect(committed).toEqual(expected);
+      }).pipe(Effect.provide(BunServices.layer)),
+    ));
 
   it('says which routes need a token', () => {
     expect(generated.paths['/favorites']?.get?.security).toEqual([{ bearer: [] }]);

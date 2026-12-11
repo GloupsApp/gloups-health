@@ -99,66 +99,80 @@ describe('the rate limiter', () => {
     expect(ask(limiter, NOW, { throttle, userId: 'user-2', ip: '203.0.113.2' }).allowed).toBe(true);
   });
 
-  it('rejects immediately when the shared edge limiter denies the request', async () => {
-    const seen: { key: string; maxPerMinute: number }[] = [];
-    const limiter = new RateLimiter((key, maxPerMinute) => {
-      seen.push({ key, maxPerMinute });
-      return Effect.succeed(false);
-    });
-    const headers: Record<string, string> = {};
+  it('rejects immediately when the shared edge limiter denies the request', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const seen: { key: string; maxPerMinute: number }[] = [];
+        const limiter = new RateLimiter((key, maxPerMinute) => {
+          seen.push({ key, maxPerMinute });
+          return Effect.succeed(false);
+        });
+        const headers: Record<string, string> = {};
 
-    const allowed = await Effect.runPromise(
-      limiter.checkAsync(NOW, 'POST /api/auth/sign-in/email', '203.0.113.1', undefined, headers, {
-        short: { ttl: 60_000, limit: 5 },
+        const allowed = yield* limiter.checkAsync(NOW, 'POST /api/auth/sign-in/email', '203.0.113.1', undefined, headers, {
+          short: { ttl: 60_000, limit: 5 },
+        });
+
+        expect(allowed).toBe(false);
+        expect(headers['retry-after-short']).toBe('60');
+        expect(seen).toEqual([{ key: 'POST /api/auth/sign-in/email 203.0.113.1', maxPerMinute: 5 }]);
       }),
-    );
+    ));
 
-    expect(allowed).toBe(false);
-    expect(headers['retry-after-short']).toBe('60');
-    expect(seen).toEqual([{ key: 'POST /api/auth/sign-in/email 203.0.113.1', maxPerMinute: 5 }]);
-  });
+  it('counts locally too when the edge lets the request through', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const limiter = new RateLimiter(() => Effect.succeed(true));
+        const asked = () => {
+          const headers: Record<string, string> = {};
+          return limiter
+            .checkAsync(NOW, ROUTE, ADDRESS, undefined, headers, twoPerSecond)
+            .pipe(Effect.map((allowed) => ({ allowed, headers })));
+        };
 
-  it('counts locally too when the edge lets the request through', async () => {
-    const limiter = new RateLimiter(() => Effect.succeed(true));
-    const asked = () => {
-      const headers: Record<string, string> = {};
-      return Effect.runPromise(limiter.checkAsync(NOW, ROUTE, ADDRESS, undefined, headers, twoPerSecond)).then(
-        (allowed) => ({ allowed, headers }),
-      );
-    };
+        const first = yield* asked();
+        expect(first.allowed).toBe(true);
+        const second = yield* asked();
+        expect(second.headers['x-ratelimit-remaining-short']).toBe('0');
+        const third = yield* asked();
+        expect(third).toEqual({ allowed: false, headers: { 'retry-after-short': '1' } });
+      }),
+    ));
 
-    expect((await asked()).allowed).toBe(true);
-    expect((await asked()).headers['x-ratelimit-remaining-short']).toBe('0');
-    expect(await asked()).toEqual({ allowed: false, headers: { 'retry-after-short': '1' } });
-  });
+  it('keys the edge by person on a route that counts by person', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const seen: string[] = [];
+        const limiter = new RateLimiter((key) => {
+          seen.push(key);
+          return Effect.succeed(true);
+        });
 
-  it('keys the edge by person on a route that counts by person', async () => {
-    const seen: string[] = [];
-    const limiter = new RateLimiter((key) => {
-      seen.push(key);
-      return Effect.succeed(true);
-    });
+        yield* limiter.checkAsync(NOW, 'GET /me/export', ADDRESS, 'user-1', {}, {
+          long: { ttl: 3_600_000, limit: 3, byUser: true },
+        });
 
-    await Effect.runPromise(
-      limiter.checkAsync(NOW, 'GET /me/export', ADDRESS, 'user-1', {}, { long: { ttl: 3_600_000, limit: 3, byUser: true } }),
-    );
+        expect(seen).toEqual(['GET /me/export user-1']);
+      }),
+    ));
 
-    expect(seen).toEqual(['GET /me/export user-1']);
-  });
+  it('refuses a caller already over its local limit without asking the edge', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        let edgeCalls = 0;
+        const limiter = new RateLimiter(() => {
+          edgeCalls += 1;
+          return Effect.succeed(true);
+        });
+        const check = () => limiter.checkAsync(NOW, ROUTE, ADDRESS, undefined, {}, twoPerSecond);
 
-  it('refuses a caller already over its local limit without asking the edge', async () => {
-    let edgeCalls = 0;
-    const limiter = new RateLimiter(() => {
-      edgeCalls += 1;
-      return Effect.succeed(true);
-    });
-    const check = () => Effect.runPromise(limiter.checkAsync(NOW, ROUTE, ADDRESS, undefined, {}, twoPerSecond));
-
-    await check();
-    await check();
-    expect(await check()).toBe(false);
-    expect(edgeCalls).toBe(2);
-  });
+        yield* check();
+        yield* check();
+        const third = yield* check();
+        expect(third).toBe(false);
+        expect(edgeCalls).toBe(2);
+      }),
+    ));
 
   it('forgets the oldest key once it holds as many as it may', () => {
     const limiter = new RateLimiter();

@@ -1,4 +1,5 @@
 import { Cause, Clock, Console, Context, DateTime, Effect, Exit, Metric, Option } from 'effect';
+import { dual } from 'effect/Function';
 import { failureKind } from './private-tracer';
 import { toJson } from '../shared/domain/json';
 
@@ -68,8 +69,10 @@ function writeLine(line: OperationalLine) {
       onNone: () => ({}),
       onSome: ({ spanId, traceId }) => ({ span_id: spanId, trace_id: traceId }),
     });
-    const timestamp = DateTime.formatIso(yield* DateTime.now);
-    yield* Console.log(yield* toJson({ observability: true, timestamp, ...deployment, ...trace, ...line }));
+    const now = yield* DateTime.now;
+    const timestamp = DateTime.formatIso(now);
+    const json = yield* toJson({ observability: true, timestamp, ...deployment, ...trace, ...line });
+    yield* Console.log(json);
   });
 }
 
@@ -77,12 +80,15 @@ const secondsSince = (startedAt: number) =>
   Effect.map(Clock.currentTimeMillis, (now) => (now - startedAt) / 1000);
 
 /** Counts an answered request by its route, so no path or query reaches a label. */
-export function recordRequest(method: string, route: string, status: number, startedAt: number) {
-  return Effect.gen(function* () {
+export const recordRequest: {
+  (route: string, status: number, startedAt: number): (method: string) => Effect.Effect<void>;
+  (method: string, route: string, status: number, startedAt: number): Effect.Effect<void>;
+} = dual(4, (method: string, route: string, status: number, startedAt: number): Effect.Effect<void> =>
+  Effect.gen(function* () {
     const seconds = yield* secondsSince(startedAt);
     const attributes = { method, route, status_code: String(status) };
-    yield* Metric.update(Metric.withAttributes(requests, attributes), 1);
-    yield* Metric.update(Metric.withAttributes(requestDuration, attributes), seconds);
+    yield* requests.pipe(Metric.withAttributes(attributes), Metric.update(1));
+    yield* requestDuration.pipe(Metric.withAttributes(attributes), Metric.update(seconds));
     yield* writeLine({
       event: 'HTTP_COMPLETED',
       level: 'info',
@@ -91,25 +97,31 @@ export function recordRequest(method: string, route: string, status: number, sta
       status_code: status,
       duration_seconds: seconds,
     });
-  });
-}
+  }),
+);
 
-export function recordFailure(component: string, cause: Cause.Cause<unknown>) {
-  return Effect.gen(function* () {
+export const recordFailure: {
+  (cause: Cause.Cause<unknown>): (component: string) => Effect.Effect<void>;
+  (component: string, cause: Cause.Cause<unknown>): Effect.Effect<void>;
+} = dual(2, (component: string, cause: Cause.Cause<unknown>): Effect.Effect<void> =>
+  Effect.gen(function* () {
     const errorKind = failureKind(cause);
-    yield* Metric.update(Metric.withAttributes(failures, { component, error_kind: errorKind }), 1);
+    yield* failures.pipe(Metric.withAttributes({ component, error_kind: errorKind }), Metric.update(1));
     yield* writeLine({ event: 'API_FAILURE', level: 'error', component, error_kind: errorKind });
-  });
-}
+  }),
+);
 
 /**
  * Counts a model round by how it ended. Each label is a closed list. A round that
  * failed is not here: it shows as a dependency error. `none` is a stream that
  * closed without a reason, and a stop with no usage had an end marker and no reason.
  */
-export function recordModelRound(operation: string, reason: string, usage: 'reported' | 'missing') {
-  return Metric.update(Metric.withAttributes(modelRounds, { operation, reason, usage }), 1);
-}
+export const recordModelRound: {
+  (reason: string, usage: 'reported' | 'missing'): (operation: string) => Effect.Effect<void>;
+  (operation: string, reason: string, usage: 'reported' | 'missing'): Effect.Effect<void>;
+} = dual(3, (operation: string, reason: string, usage: 'reported' | 'missing'): Effect.Effect<void> =>
+  modelRounds.pipe(Metric.withAttributes({ operation, reason, usage }), Metric.update(1)),
+);
 
 export const recordDatabaseReady = (ready: boolean) => Metric.update(databaseReady, ready ? 1 : 0);
 
@@ -132,8 +144,8 @@ export function observeDependency({ dependency, operation, provider }: Dependenc
             const seconds = yield* secondsSince(startedAt);
             const attributes = { dependency, operation, provider, outcome };
             yield* Effect.annotateCurrentSpan('dependency.outcome', outcome);
-            yield* Metric.update(Metric.withAttributes(dependencyOperations, attributes), 1);
-            yield* Metric.update(Metric.withAttributes(dependencyDuration, attributes), seconds);
+            yield* dependencyOperations.pipe(Metric.withAttributes(attributes), Metric.update(1));
+            yield* dependencyDuration.pipe(Metric.withAttributes(attributes), Metric.update(seconds));
             yield* writeLine({
               event: 'DEPENDENCY_COMPLETED',
               level: outcome === 'ok' ? 'info' : 'error',

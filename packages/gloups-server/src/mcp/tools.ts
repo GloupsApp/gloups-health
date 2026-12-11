@@ -14,6 +14,7 @@ import type { AgentScope } from '../account/domain/agent-access';
 import { Days } from '../logging/application/days';
 import { Meals } from '../logging/application/meals';
 import { Health } from '../progress/application/health';
+import { dateAt } from '../shared/domain/wall-clock';
 import { CurrentAgent } from './current-agent';
 
 /**
@@ -30,8 +31,9 @@ const moment = Schema.String.check(
   Schema.makeFilter((value) => !Number.isNaN(Date.parse(value)) || 'expected an ISO 8601 date and time'),
 ).annotate({ description: 'ISO 8601 date and time with its offset, such as 2026-11-09T12:30:00+01:00' });
 
+/** As `new Date(value)` reads it: a time without an offset is on the server's clock. */
 function at(value: string | undefined, now: Date) {
-  return value === undefined ? now : new Date(value);
+  return value === undefined ? now : dateAt(Date.parse(value));
 }
 
 const KG_MIN = 20;

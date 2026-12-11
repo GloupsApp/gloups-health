@@ -1,10 +1,16 @@
 import { Effect } from 'effect';
-import { HttpServerResponse } from 'effect/http';
+import { dual } from 'effect/Function';
+import { type HttpPlatform, HttpServerResponse } from 'effect/http';
 import type { BinarySource } from '../shared/domain/binary';
 import { NotFound } from './errors';
 
 /** Sends a binary source from either local disk or an object-storage stream. */
-export function sendBinary(source: BinarySource, headers: Record<string, string>, message: string) {
+type Sent = Effect.Effect<HttpServerResponse.HttpServerResponse, NotFound, HttpPlatform.HttpPlatform>;
+
+export const sendBinary: {
+  (headers: Record<string, string>, message: string): (source: BinarySource) => Sent;
+  (source: BinarySource, headers: Record<string, string>, message: string): Sent;
+} = dual(3, (source: BinarySource, headers: Record<string, string>, message: string): Sent => {
   switch (source._tag) {
     case 'File':
       return HttpServerResponse.file(source.path, { headers }).pipe(Effect.mapError(() => new NotFound({ message })));
@@ -18,4 +24,4 @@ export function sendBinary(source: BinarySource, headers: Record<string, string>
         }),
       );
   }
-}
+});

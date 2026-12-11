@@ -5,7 +5,7 @@ import { analyticsEngineMobileEventSinkLayer } from './analytics-engine-mobile-e
 import { MobileEventSink } from './mobile-events';
 
 describe('analytics engine mobile event sink', () => {
-  it('writes each anonymous mobile event as a data point', async () => {
+  it('writes each anonymous mobile event as a data point', () => {
     const written: Cloudflare.AnalyticsEngine.DataPoint[] = [];
     const dataset = {
       writeDataPoint: (point: Cloudflare.AnalyticsEngine.DataPoint) =>
@@ -14,7 +14,7 @@ describe('analytics engine mobile event sink', () => {
         }),
     } as unknown as Cloudflare.AnalyticsEngine.DatasetClient;
 
-    await Effect.runPromise(
+    return Effect.runPromise(
       Effect.gen(function* () {
         const sink = yield* MobileEventSink;
         yield* sink.write([
@@ -30,14 +30,14 @@ describe('analytics engine mobile event sink', () => {
           },
         ]);
       }).pipe(Effect.provide(analyticsEngineMobileEventSinkLayer(dataset))),
-    );
-
-    expect(written).toEqual([
-      {
-        indexes: ['ios'],
-        blobs: ['http', 'meal', 'http_2xx', 'ios', '1.0.0'],
-        doubles: [2, 240],
-      },
-    ]);
+    ).then(() => {
+      expect(written).toEqual([
+        {
+          indexes: ['ios'],
+          blobs: ['http', 'meal', 'http_2xx', 'ios', '1.0.0'],
+          doubles: [2, 240],
+        },
+      ]);
+    });
   });
 });

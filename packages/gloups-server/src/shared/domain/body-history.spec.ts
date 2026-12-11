@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { adjustAt, weightAt } from './body-history';
+import { dateAt } from './wall-clock';
 
-const at = (day: number) => new Date(Date.UTC(2026, 8, day, 12));
+const at = (day: number) => dateAt(Date.UTC(2026, 8, day, 12));
 
 describe('weightAt', () => {
   const weights = [

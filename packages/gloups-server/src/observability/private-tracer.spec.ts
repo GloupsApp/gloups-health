@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { Data, Effect, Option, Tracer } from 'effect';
+import { Array as Arr, Effect, Option, Schema, String as Str, Tracer } from 'effect';
 import { privateTracer } from './private-tracer';
 
 interface Recorded {
@@ -28,95 +28,115 @@ function recordingTracer() {
   return { native, spans };
 }
 
+/** Runs the effect under the tracer, whether it succeeds or fails. */
 const traced = <A, E>(tracer: Tracer.Tracer, effect: Effect.Effect<A, E>) =>
-  Effect.runPromiseExit(effect.pipe(Effect.provideService(Tracer.Tracer, tracer)));
+  effect.pipe(Effect.provideService(Tracer.Tracer, tracer), Effect.exit);
+
+class SyntheticFailure extends Schema.TaggedError<SyntheticFailure, { readonly brand: unique symbol }>()(
+  'SyntheticFailure',
+  { message: Schema.String },
+) {}
 
 describe('the private tracer', () => {
-  it('lets only the listed attributes through', async () => {
-    const { native, spans } = recordingTracer();
-    await traced(
-      privateTracer(native, 1),
-      Effect.void.pipe(
-        Effect.withSpan('call', {
-          attributes: {
-            'http.route': '/meals/:id',
-            'http.response.status_code': 200,
-            'url.full': 'https://api.gloups.app/foods?q=synthetic',
-            'db.query.text': 'select 1',
-            'gen_ai.prompt': 'synthetic',
-          },
-        }),
-      ),
-    );
-    expect([...(spans[0]?.attributes.keys() ?? [])].sort()).toEqual([
-      'http.response.status_code',
-      'http.route',
-    ]);
-  });
-
-  it('keeps what a model call cost and how it ended, and nothing it said', async () => {
-    const { native, spans } = recordingTracer();
-    await traced(
-      privateTracer(native, 1),
-      Effect.void.pipe(
-        Effect.withSpan('call', {
-          attributes: {
-            'dependency.finish_reason': 'length',
-            'gen_ai.usage.input_tokens': 120,
-            'gen_ai.usage.output_tokens': 30,
-            'gen_ai.prompt': 'synthetic',
-            'gen_ai.response.id': 'synthetic',
-            'gen_ai.response.model': 'synthetic',
-          },
-        }),
-      ),
-    );
-    expect([...(spans[0]?.attributes.keys() ?? [])].sort()).toEqual([
-      'dependency.finish_reason',
-      'gen_ai.usage.input_tokens',
-      'gen_ai.usage.output_tokens',
-    ]);
-  });
-
-  it('refuses a listed attribute that holds a long or structured value', async () => {
-    const { native, spans } = recordingTracer();
-    await traced(
-      privateTracer(native, 1),
-      Effect.void.pipe(
-        Effect.withSpan('call', {
-          attributes: { 'http.route': 'x'.repeat(129), 'gloups.outcome': { text: 'synthetic' } },
-        }),
-      ),
-    );
-    expect(spans[0]?.attributes.size).toBe(0);
-  });
-
-  it('drops span events', async () => {
-    const { native, spans } = recordingTracer();
-    await traced(
-      privateTracer(native, 1),
+  it('lets only the listed attributes through', () =>
+    Effect.runPromise(
       Effect.gen(function* () {
-        const span = yield* Effect.currentSpan;
-        span.event('synthetic', 0n);
-      }).pipe(Effect.withSpan('call')),
-    );
-    expect(spans[0]?.events).toEqual([]);
-  });
+        const { native, spans } = recordingTracer();
+        yield* traced(
+          privateTracer(native, 1),
+          Effect.void.pipe(
+            Effect.withSpan('call', {
+              attributes: {
+                'http.route': '/meals/:id',
+                'http.response.status_code': 200,
+                'url.full': 'https://api.gloups.app/foods?q=synthetic',
+                'db.query.text': 'select 1',
+                'gen_ai.prompt': 'synthetic',
+              },
+            }),
+          ),
+        );
+        expect([...(spans[0]?.attributes.keys() ?? [])].sort()).toEqual([
+          'http.response.status_code',
+          'http.route',
+        ]);
+      }),
+    ));
 
-  it('reports a failure by its kind and loses its message', async () => {
-    const { native, spans } = recordingTracer();
-    class SyntheticFailure extends Data.TaggedError('SyntheticFailure')<{ readonly message: string }> {}
-    await traced(
-      privateTracer(native, 1),
-      Effect.fail(new SyntheticFailure({ message: 'the meal text' })).pipe(Effect.withSpan('call')),
-    );
-    expect(spans[0]?.attributes.get('error.type')).toBe('SyntheticFailure');
-    expect(Bun.inspect(spans[0]?.exit)).not.toContain('the meal text');
-  });
+  it('keeps what a model call cost and how it ended, and nothing it said', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { native, spans } = recordingTracer();
+        yield* traced(
+          privateTracer(native, 1),
+          Effect.void.pipe(
+            Effect.withSpan('call', {
+              attributes: {
+                'dependency.finish_reason': 'length',
+                'gen_ai.usage.input_tokens': 120,
+                'gen_ai.usage.output_tokens': 30,
+                'gen_ai.prompt': 'synthetic',
+                'gen_ai.response.id': 'synthetic',
+                'gen_ai.response.model': 'synthetic',
+              },
+            }),
+          ),
+        );
+        expect([...(spans[0]?.attributes.keys() ?? [])].sort()).toEqual([
+          'dependency.finish_reason',
+          'gen_ai.usage.input_tokens',
+          'gen_ai.usage.output_tokens',
+        ]);
+      }),
+    ));
+
+  it('refuses a listed attribute that holds a long or structured value', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { native, spans } = recordingTracer();
+        yield* traced(
+          privateTracer(native, 1),
+          Effect.void.pipe(
+            Effect.withSpan('call', {
+              attributes: { 'http.route': Str.repeat('x', 129), 'gloups.outcome': { text: 'synthetic' } },
+            }),
+          ),
+        );
+        expect(spans[0]?.attributes.size).toBe(0);
+      }),
+    ));
+
+  it('drops span events', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { native, spans } = recordingTracer();
+        yield* traced(
+          privateTracer(native, 1),
+          Effect.gen(function* () {
+            const span = yield* Effect.currentSpan;
+            span.event('synthetic', 0n);
+          }).pipe(Effect.withSpan('call')),
+        );
+        expect(spans[0]?.events).toEqual([]);
+      }),
+    ));
+
+  it('reports a failure by its kind and loses its message', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { native, spans } = recordingTracer();
+        yield* traced(
+          privateTracer(native, 1),
+          Effect.fail(SyntheticFailure.make({ message: 'the meal text' })).pipe(Effect.withSpan('call')),
+        );
+        expect(spans[0]?.attributes.get('error.type')).toBe('SyntheticFailure');
+        expect(Bun.inspect(spans[0]?.exit)).not.toContain('the meal text');
+      }),
+    ));
 
   it('starts its own trace when a client sends one', () => {
     const { native, spans } = recordingTracer();
-    const remote = Tracer.externalSpan({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: false });
+    const remote = Tracer.externalSpan({ traceId: Str.repeat('a', 32), spanId: Str.repeat('b', 16), sampled: false });
     const span = privateTracer(native, 1).span({
       name: 'POST',
       parent: Option.some(remote),
@@ -128,17 +148,20 @@ describe('the private tracer', () => {
       sampled: false,
     });
     expect(Option.isNone(span.parent)).toBe(true);
-    expect(span.traceId).not.toBe('a'.repeat(32));
+    expect(span.traceId).not.toBe(Str.repeat('a', 32));
     expect(span.sampled).toBe(true);
     expect(spans).toHaveLength(1);
   });
 
-  it('samples whole traces at the root', async () => {
-    const { native, spans } = recordingTracer();
-    await traced(
-      privateTracer(native, 0.5, () => 0.9),
-      Effect.void.pipe(Effect.withSpan('child'), Effect.withSpan('root')),
-    );
-    expect(spans.map((one) => one.options.sampled)).toEqual([false, false]);
-  });
+  it('samples whole traces at the root', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { native, spans } = recordingTracer();
+        yield* traced(
+          privateTracer(native, 0.5, () => 0.9),
+          Effect.void.pipe(Effect.withSpan('child'), Effect.withSpan('root')),
+        );
+        expect(Arr.map(spans, (one) => one.options.sampled)).toEqual([false, false]);
+      }),
+    ));
 });

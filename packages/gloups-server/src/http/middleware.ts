@@ -1,4 +1,5 @@
-import { Clock, Context, Effect, Layer, Option } from 'effect';
+import { Clock, Context, Effect, Layer, Option, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { type HttpApiEndpoint, HttpApiMiddleware, HttpApiSecurity } from 'effect/http-api';
 import { EventProducerScope } from '../ai/sse';
@@ -19,10 +20,14 @@ import {
 import { RateLimiter, type Throttle, clientIp } from './rate-limit';
 import { parseBody, settleFailure } from './request';
 
-export class CurrentUser extends Context.Service<CurrentUser, UserId>()('gloups/CurrentUser') {}
+export class CurrentUser extends Context.Service<CurrentUser, UserId>()(
+  '@gloups/server/http/middleware/CurrentUser',
+) {}
 
 /** A route's own limits, where the defaults do not suit it. */
-export class Throttled extends Context.Service<Throttled, Throttle>()('gloups/Throttled') {}
+export class Throttled extends Context.Service<Throttled, Throttle>()(
+  '@gloups/server/http/middleware/Throttled',
+) {}
 
 /**
  * Wraps every route. Bodies are read here, before the token, so a malformed
@@ -85,36 +90,38 @@ function replay(request: HttpServerRequest.HttpServerRequest, text: string | und
   ).modify({ peerAddress: request.peerAddress, remoteAddress: request.remoteAddress });
 }
 
+type Throttling = Effect.Effect<void, TooManyRequests, HttpServerRequest.HttpServerRequest>;
+
 /** Counts the request against its route's limits, by address or by person. */
-export function throttle(
-  limiter: RateLimiter | undefined,
-  route: string,
-  limits: Throttle | undefined,
-  userId?: UserId,
-) {
-  return Effect.gen(function* () {
-    if (limiter === undefined) return;
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const headers: Record<string, string> = {};
-    yield* HttpEffect.appendPreResponseHandler((_request, response) =>
-      Effect.succeed(HttpServerResponse.setHeaders(response, headers)),
-    );
-    const allowed = yield* limiter.checkAsync(
-      yield* Clock.currentTimeMillis,
-      route,
-      clientIp(
-        Option.getOrElse(request.peerAddress, () => request.headers['cf-connecting-ip'] ?? 'unknown'),
-        request.headers['x-forwarded-for'],
-      ),
-      userId,
-      headers,
-      limits,
-    );
-    if (!allowed) {
-      return yield* new TooManyRequests({ message: 'ThrottlerException: Too Many Requests' });
-    }
-  });
-}
+export const throttle: {
+  (limiter: RateLimiter | undefined, route: string, limits: Throttle | undefined, userId?: UserId): Throttling;
+  (route: string, limits: Throttle | undefined, userId?: UserId): (limiter: RateLimiter | undefined) => Throttling;
+} = dual(
+  // The pipeable form starts with the route; the direct one with the limiter, or none.
+  (args) => typeof args[0] !== 'string',
+  (limiter: RateLimiter | undefined, route: string, limits: Throttle | undefined, userId?: UserId): Throttling =>
+    Effect.gen(function* () {
+      if (limiter === undefined) return;
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const headers: Record<string, string> = {};
+      yield* HttpEffect.appendPreResponseHandler((_request, response) =>
+        Effect.succeed(response.pipe(HttpServerResponse.setHeaders(headers))),
+      );
+      const now = yield* Clock.currentTimeMillis;
+      const peer = Option.getOrElse(request.peerAddress, () => request.headers['cf-connecting-ip'] ?? 'unknown');
+      const allowed = yield* limiter.checkAsync(
+        now,
+        route,
+        clientIp(peer, request.headers['x-forwarded-for']),
+        userId,
+        headers,
+        limits,
+      );
+      if (!allowed) {
+        return yield* new TooManyRequests({ message: 'ThrottlerException: Too Many Requests' });
+      }
+    }),
+);
 
 function count(limiter: RateLimiter | undefined, endpoint: HttpApiEndpoint.Top, userId?: UserId) {
   return throttle(
@@ -125,11 +132,17 @@ function count(limiter: RateLimiter | undefined, endpoint: HttpApiEndpoint.Top, 
   );
 }
 
+type Middleware = Layer.Layer<Authenticated | Ingress | Public | SignedIn, never, Auth | EventProducerScope>;
+
 /** Every route shares one limiter, or none when requests are not counted. */
-export function middlewareLayer(limiter: RateLimiter | undefined, webOrigin?: string) {
-  return Layer.unwrap(
+export const middlewareLayer: {
+  (limiter: RateLimiter | undefined, webOrigin: string | undefined): Middleware;
+  (webOrigin: string | undefined): (limiter: RateLimiter | undefined) => Middleware;
+} = dual(2, (limiter: RateLimiter | undefined, webOrigin: string | undefined): Middleware =>
+  Layer.unwrap(
     Effect.gen(function* () {
-      const auth = authenticator(yield* Auth);
+      const authService = yield* Auth;
+      const auth = authenticator(authService);
       const producerScope = yield* EventProducerScope;
       return Layer.mergeAll(
         Layer.succeed(Ingress)((handle, { endpoint }) =>
@@ -159,10 +172,10 @@ export function middlewareLayer(limiter: RateLimiter | undefined, webOrigin?: st
           bearer: (handle, { endpoint }) =>
             Effect.gen(function* () {
               const { authorization } = (yield* HttpServerRequest.HttpServerRequest).headers;
-              if (!authorization?.startsWith('Bearer ')) {
+              if (authorization === undefined || !Str.startsWith(authorization, 'Bearer ')) {
                 return yield* new Unauthorized({ message: 'missing_access_token' });
               }
-              const userId = yield* auth.authenticate(authorization.slice('Bearer '.length));
+              const userId = yield* auth.authenticate(Str.slice(authorization, 'Bearer '.length));
               yield* count(limiter, endpoint, userId);
               return yield* handle.pipe(Effect.provideService(CurrentUser, userId));
             }),
@@ -173,12 +186,12 @@ export function middlewareLayer(limiter: RateLimiter | undefined, webOrigin?: st
             const fromWeb = webOrigin !== undefined && origin === webOrigin;
             if (fromWeb) {
               yield* HttpEffect.appendPreResponseHandler((_request, response) =>
-                Effect.succeed(HttpServerResponse.setHeaders(response, webCorsHeaders(webOrigin))),
+                Effect.succeed(response.pipe(HttpServerResponse.setHeaders(webCorsHeaders(webOrigin)))),
               );
             }
             let userId: UserId;
-            if (authorization?.startsWith('Bearer ')) {
-              userId = yield* auth.authenticate(authorization.slice('Bearer '.length));
+            if (authorization !== undefined && Str.startsWith(authorization, 'Bearer ')) {
+              userId = yield* auth.authenticate(Str.slice(authorization, 'Bearer '.length));
             } else if (fromWeb && cookie !== undefined) {
               userId = yield* auth.authenticateCookie(cookie);
             } else {
@@ -193,5 +206,5 @@ export function middlewareLayer(limiter: RateLimiter | undefined, webOrigin?: st
         ),
       );
     }),
-  );
-}
+  ),
+);
