@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { PICKABLE_UNITS } from '@gloups/contracts';
+import { Array as Arr, String as Str } from 'effect';
 import { languageInstruction, UNIT_CODES } from './language-instruction';
 import { ESTIMATION_SYSTEM_PROMPT } from '../logging/infrastructure/analysis/prompt';
 
@@ -11,7 +12,7 @@ describe('languageInstruction', () => {
   const english = languageInstruction('en');
 
   it('starts on a block of its own, so it can follow any prompt', () => {
-    expect(english.startsWith('\n\n# Output language\n')).toBe(true);
+    expect(Str.startsWith(english, '\n\n# Output language\n')).toBe(true);
   });
 
   it('asks for American English and says the French above is not for the person', () => {
@@ -44,7 +45,7 @@ describe('languageInstruction', () => {
     for (const unit of PICKABLE_UNITS) expect(codes).toContain(unit);
     for (const unit of ['poignée', 'boule', 'cuillère']) expect(codes).toContain(unit);
     const allowed = /Les unités sont françaises et concrètes: ([^\n]+)$/m.exec(ESTIMATION_SYSTEM_PROMPT)?.[1];
-    for (const unit of allowed?.split(', ') ?? ['missing']) expect(codes).toContain(unit);
-    expect(english).toContain(UNIT_CODES.join(', '));
+    for (const unit of allowed === undefined ? ['missing'] : Str.split(allowed, ', ')) expect(codes).toContain(unit);
+    expect(english).toContain(Arr.join(UNIT_CODES, ', '));
   });
 });
