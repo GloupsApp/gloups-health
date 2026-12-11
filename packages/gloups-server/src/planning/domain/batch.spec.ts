@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { Batch, BatchAnswer, BatchRecipe } from '@gloups/contracts';
+import { Array as Arr, Option, String as Str } from 'effect';
 import {
   boxContent,
   momentTargets,
@@ -72,14 +73,14 @@ describe('replaceDish', () => {
   });
 
   it('puts the new steps where the old ones were', () => {
-    expect(swapped.steps.map(({ text }) => text)).toEqual(['Couper', 'Cuire', 'Mettre en boîtes']);
+    expect(Arr.map(swapped.steps, ({ text }) => text)).toEqual(['Couper', 'Cuire', 'Mettre en boîtes']);
     expect(swapped.steps[1]?.recipe).toBe(1);
   });
 
   it('puts them before the boxing when the old dish had none', () => {
     const silent = { ...plan, steps: [step('Couper', 0), step('Mettre en boîtes', null)] };
 
-    expect(replaceDish(silent, 1, dish).steps.map(({ text }) => text)).toEqual([
+    expect(Arr.map(replaceDish(silent, 1, dish).steps, ({ text }) => text)).toEqual([
       'Couper',
       'Cuire',
       'Mettre en boîtes',
@@ -87,14 +88,14 @@ describe('replaceDish', () => {
   });
 
   it('drops what only the old dish needed and adds what the new one does', () => {
-    const names = swapped.shopping.map(({ name }) => name);
+    const names = Arr.map(swapped.shopping, ({ name }) => name);
 
     expect(names).not.toContain('Pois chiches');
     expect(names).toContain('Lentilles');
   });
 
   it('merges a line the two dishes share', () => {
-    expect(swapped.shopping.find(({ name }) => name === 'Oignon')).toMatchObject({
+    expect(Option.getOrUndefined(Arr.findFirst(swapped.shopping, ({ name }) => name === 'Oignon'))).toMatchObject({
       recipes: [0, 1],
       quantity: '2',
     });
@@ -105,7 +106,7 @@ describe('withoutStraySteps', () => {
   it('removes a step that names a dish that does not exist', () => {
     const written = { ...plan, steps: [step('Couper', 0), step('Fantôme', 5), step('Fin', null)] };
 
-    expect(withoutStraySteps(written).steps.map(({ text }) => text)).toEqual(['Couper', 'Fin']);
+    expect(Arr.map(withoutStraySteps(written).steps, ({ text }) => text)).toEqual(['Couper', 'Fin']);
   });
 });
 
@@ -117,7 +118,7 @@ describe('momentTargets', () => {
   ];
 
   it('leaves out the moments with no box', () => {
-    expect(momentTargets(slots, '2026-09-06', budget, []).map(({ mealType }) => mealType)).toEqual(['lunch']);
+    expect(Arr.map(momentTargets(slots, '2026-09-06', budget, []), ({ mealType }) => mealType)).toEqual(['lunch']);
   });
 
   it('counts only the boxes eaten soon enough for the fridge', () => {
@@ -155,9 +156,10 @@ describe('boxContent', () => {
   it('writes the lid in English for a person who reads English', () => {
     const note = boxContent(batch, box, 'en').note ?? '';
 
-    expect(note.startsWith('In the freezer. Move it to the fridge the night before. ')).toBe(true);
+    expect(Str.startsWith(note, 'In the freezer. Move it to the fridge the night before. ')).toBe(true);
     expect(note).not.toContain('Au ');
-    expect(boxContent(batch, { ...box, storage: 'fridge' }, 'en').note?.startsWith('In the fridge. ')).toBe(true);
+    const fridgeNote = boxContent(batch, { ...box, storage: 'fridge' }, 'en').note ?? '';
+    expect(Str.startsWith(fridgeNote, 'In the fridge. ')).toBe(true);
   });
 
   it('leaves what the slot says of the dish alone', () => {
@@ -170,8 +172,8 @@ describe('sessionShopping', () => {
   it('splits what to buy from what is already waiting, and skips the pantry', () => {
     const { fresh, joining } = sessionShopping(batch, ['oignon'], ['riz']);
 
-    expect(fresh.map(({ name }) => name)).toEqual(['Pois chiches']);
-    expect(joining.map(({ name }) => name)).toEqual(['Oignon']);
+    expect(Arr.map(fresh, ({ name }) => name)).toEqual(['Pois chiches']);
+    expect(Arr.map(joining, ({ name }) => name)).toEqual(['Oignon']);
     expect(joining[0]?.usedFor).toBe('Chili sin carne, Curry de pois chiches');
   });
 });
@@ -186,8 +188,8 @@ describe('sessionShopping in English', () => {
   it('splits what to buy from what is already waiting, and skips the pantry', () => {
     const { fresh, joining } = sessionShopping(english, ['onion'], ['rice']);
 
-    expect(fresh.map(({ name }) => name)).toEqual(['Chickpeas']);
-    expect(joining.map(({ name }) => name)).toEqual(['Onion']);
+    expect(Arr.map(fresh, ({ name }) => name)).toEqual(['Chickpeas']);
+    expect(Arr.map(joining, ({ name }) => name)).toEqual(['Onion']);
     expect(joining[0]?.usedFor).toBe('Chili sin carne, Chickpea curry');
   });
 });

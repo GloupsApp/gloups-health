@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { DaySummary, MealIdea } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { IdeasNotWritten } from '../domain/errors';
 import { CoachAllowance } from './coach-allowance';
@@ -67,17 +67,17 @@ const memory = Layer.mergeAll(
       write: (_, onIdea) =>
         broken
           ? Effect.die('model down')
-          : Effect.forEach(streamed, onIdea, { discard: true }).pipe(Effect.andThen(Effect.sync(() => whole))),
+          : Effect.forEach(streamed, onIdea, { concurrency: 1, discard: true }).pipe(
+              Effect.andThen(Effect.sync(() => whole)),
+            ),
     }),
   ),
 );
 
 const run = <A, E>(use: (ideas: Ideas['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(Ideas).pipe(
-      Effect.flatMap(use),
-      Effect.provide(Ideas.layer.pipe(Layer.provide(memory))),
-    ),
+  Effect.service(Ideas).pipe(
+    Effect.flatMap(use),
+    Effect.provide(Ideas.layer.pipe(Layer.provide(memory))),
   );
 
 const emit = (event: IdeasEvent) =>
@@ -86,7 +86,7 @@ const emit = (event: IdeasEvent) =>
   });
 
 const ask = (ideas: Ideas['Service']) => ideas.stream(user, 'dinner', '2030-09-10', 'fr', emit);
-const titles = () => events.flatMap((event) => (event.type === 'idea' ? [event.idea.title] : []));
+const titles = () => Arr.flatMap(events, (event) => (event.type === 'idea' ? [event.idea.title] : []));
 
 beforeEach(() => {
   remaining = 2000;
@@ -99,57 +99,64 @@ beforeEach(() => {
 });
 
 describe('Ideas', () => {
-  it('says the day is full without spending a question', async () => {
-    remaining = 0;
-    await run(ask);
+  it('says the day is full without spending a question', () =>
+    Effect.gen(function* () {
+      remaining = 0;
+      yield* run(ask);
 
-    expect(events).toEqual([{ type: 'full' }]);
-    expect(consumed).toBe(0);
-  });
+      expect(events).toEqual([{ type: 'full' }]);
+      expect(consumed).toBe(0);
+    }).pipe(Effect.runPromise));
 
-  it('hands over no more than three ideas', async () => {
-    streamed = ['a', 'b', 'c', 'd'].map((title) => idea(title, 400));
-    await run(ask);
+  it('hands over no more than three ideas', () =>
+    Effect.gen(function* () {
+      streamed = Arr.map(['a', 'b', 'c', 'd'], (title) => idea(title, 400));
+      yield* run(ask);
 
-    expect(titles()).toEqual(['a', 'b', 'c']);
-  });
+      expect(titles()).toEqual(['a', 'b', 'c']);
+    }).pipe(Effect.runPromise));
 
-  it('leaves out an idea that does not fit', async () => {
-    streamed = [idea('Trop', 1900), idea('Juste', 400)];
-    await run(ask);
+  it('leaves out an idea that does not fit', () =>
+    Effect.gen(function* () {
+      streamed = [idea('Trop', 1900), idea('Juste', 400)];
+      yield* run(ask);
 
-    expect(titles()).toEqual(['Juste']);
-  });
+      expect(titles()).toEqual(['Juste']);
+    }).pipe(Effect.runPromise));
 
-  it('falls back on the whole answer when nothing came through the stream', async () => {
-    whole = [idea('Soupe', 400), idea('Trop', 1900)];
-    await run(ask);
+  it('falls back on the whole answer when nothing came through the stream', () =>
+    Effect.gen(function* () {
+      whole = [idea('Soupe', 400), idea('Trop', 1900)];
+      yield* run(ask);
 
-    expect(titles()).toEqual(['Soupe']);
-  });
+      expect(titles()).toEqual(['Soupe']);
+    }).pipe(Effect.runPromise));
 
-  it('gives the question back when nothing can be read', async () => {
-    whole = null;
-    const error = await run((ideas) => Effect.flip(ask(ideas)));
+  it('gives the question back when nothing can be read', () =>
+    Effect.gen(function* () {
+      whole = null;
+      const error = yield* run((ideas) => Effect.flip(ask(ideas)));
 
-    expect(error).toBeInstanceOf(IdeasNotWritten);
-    expect(released).toBe(1);
-  });
+      expect(error).toBeInstanceOf(IdeasNotWritten);
+      expect(released).toBe(1);
+    }).pipe(Effect.runPromise));
 
-  it('gives the question back when the model breaks', async () => {
-    broken = true;
-    await run((ideas) => Effect.exit(ask(ideas)));
+  it('gives the question back when the model breaks', () =>
+    Effect.gen(function* () {
+      broken = true;
+      yield* run((ideas) => Effect.exit(ask(ideas)));
 
-    expect(consumed).toBe(1);
-    expect(released).toBe(1);
-  });
+      expect(consumed).toBe(1);
+      expect(released).toBe(1);
+    }).pipe(Effect.runPromise));
 
-  it('keeps what came through even if the whole answer cannot be read', async () => {
-    streamed = [idea('Soupe', 400)];
-    whole = null;
-    await run(ask);
+  it('keeps what came through even if the whole answer cannot be read', () =>
+    Effect.gen(function* () {
+      streamed = [idea('Soupe', 400)];
+      whole = null;
+      yield* run(ask);
 
-    expect(released).toBe(0);
-    expect(events.at(-1)?.type).toBe('done');
-  });
+      expect(released).toBe(0);
+      expect(events.at(-1)?.type).toBe('done');
+    }).pipe(Effect.runPromise));
 });

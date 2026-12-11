@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import { dateAt } from '../../shared/domain/wall-clock';
 import { weightsToWrite } from './health';
 
-const at = (hour: number) => new Date(Date.UTC(2026, 8, 10, hour));
+const at = (hour: number) => dateAt(Date.UTC(2026, 8, 10, hour));
 const reading = (hour: number, kg: number) => ({ measuredAt: at(hour), kg });
 
 describe('weightsToWrite', () => {
