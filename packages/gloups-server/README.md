@@ -272,10 +272,10 @@ follow the layered structure. Model new code on those, not on folders that have
 not moved yet.
 
 After `bun install --frozen-lockfile`, the published TypeScript source is under
-`packages/gloups-server/node_modules/effect/src`,
-`packages/gloups-server/node_modules/@effect/platform-bun/src`,
-`packages/gloups-server/node_modules/@effect/sql-pg/src`, and
-`packages/gloups-server/node_modules/@effect/ai-anthropic/src`.
+`node_modules/effect/src`,
+`node_modules/@effect/platform-bun/src`,
+`node_modules/@effect/sql-pg/src`, and
+`node_modules/@effect/ai-anthropic/src`.
 Point `rg --no-ignore` at the relevant source directory.
 
 For upstream tests and examples, reuse the checkout for the API's pinned
