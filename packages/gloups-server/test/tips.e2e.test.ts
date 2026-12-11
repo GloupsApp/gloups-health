@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { startTestApi, type TestApi } from './test-api';
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { eq, like } from 'drizzle-orm';
 import * as tables from '../src/db/schema';
 import { request } from './http';
@@ -57,28 +57,39 @@ describe('tips', () => {
   let db: Database['Service'];
   let claude: AgentStub;
 
-  beforeAll(async () => {
-    claude = new AgentStub();
-    app = await startTestApi(claude);
-    db = app.db;
-  });
+  beforeAll(() =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        claude = new AgentStub();
+        app = yield* Effect.promise(() => startTestApi(claude));
+        db = app.db;
+      }),
+    ),
+  );
 
-  afterAll(async () => {
-    await app?.close(async () => {
-      await Effect.runPromise(db.delete(tables.user).where(like(tables.user.email, 'test-tips-%')));
-      await Effect.runPromise(db.delete(tables.analysisCache));
-    });
-  });
+  afterAll(() =>
+    app?.close(() =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          yield* db.delete(tables.user).where(like(tables.user.email, 'test-tips-%'));
+          yield* db.delete(tables.analysisCache);
+        }),
+      ),
+    ),
+  );
 
   /** A synthetic person of its own, with the carbonara of tonight logged. */
-  async function withCarbonara(label: string) {
-    const { accessToken, userId } = (await signInAs(app.url, `test-tips-${label}`)).body;
+  const withCarbonara = Effect.fnUntraced(function* (label: string) {
+    const { accessToken, userId } = (yield* Effect.promise(() => signInAs(app.url, `test-tips-${label}`))).body;
     const auth = () => ({ Authorization: `Bearer ${accessToken}` });
     claude.next = carbonara as never;
-    const created = await request(app.url)
-      .post('/analysis/text')
-      .set(auth())
-      .send({ text: 'pâtes carbonara', eatenAt: new Date().toISOString() });
+    const now = yield* DateTime.now;
+    const created = yield* Effect.promise(() =>
+      request(app.url)
+        .post('/analysis/text')
+        .set(auth())
+        .send({ text: 'pâtes carbonara', eatenAt: DateTime.formatIso(now) }),
+    );
     const mealId: string = created.body.meal.id;
     const itemIds: string[] = created.body.meal.items.map((item: { id: string }) => item.id);
     const ask = (answer: TipAnswer) => {
@@ -86,79 +97,108 @@ describe('tips', () => {
       return request(app.url).post(`/meals/${mealId}/tips`).set(auth()).expect(201);
     };
     return { auth, userId, mealId, itemIds, ask };
-  }
-
-  it('counts what a proposal moves itself, and drops what cannot be done', async () => {
-    const { ask, itemIds } = await withCarbonara('counts');
-    const response = await ask({
-      tips: [
-        tip({ text: 'Moitié de sauce.', kind: 'resize', line: 2, quantity: 60 }),
-        tip({ kind: 'swap', line: 1, name: 'Riz blanc' }),
-        tip({ kind: 'remove', line: 9 }),
-      ],
-    });
-
-    expect(response.body.tips).toEqual([
-      {
-        text: 'Moitié de sauce.',
-        action: { kind: 'resize', itemId: itemIds[1], quantity: 60 },
-        deltaKcal: -180,
-        deltaProteinG: -6,
-      },
-    ]);
   });
 
-  it('keeps quiet about a gesture nobody would notice, or a portion made bigger', async () => {
-    const { ask } = await withCarbonara('quiet');
-    const response = await ask({
-      tips: [
-        tip({ text: 'Sauce tomate plutôt.', kind: 'swap', line: 2, name: 'Sauce tomate' }),
-        tip({ kind: 'remove', line: 4 }),
-        tip({ kind: 'resize', line: 3, quantity: 30 }),
-      ],
-    });
+  it('counts what a proposal moves itself, and drops what cannot be done', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { ask, itemIds } = yield* withCarbonara('counts');
+        const response = yield* Effect.promise(() =>
+          ask({
+            tips: [
+              tip({ text: 'Moitié de sauce.', kind: 'resize', line: 2, quantity: 60 }),
+              tip({ kind: 'swap', line: 1, name: 'Riz blanc' }),
+              tip({ kind: 'remove', line: 9 }),
+            ],
+          }),
+        );
 
-    expect(response.body.tips).toHaveLength(1);
-    expect(response.body.tips[0]).toMatchObject({ deltaKcal: -280, deltaProteinG: -10 });
-  });
+        expect(response.body.tips).toEqual([
+          {
+            text: 'Moitié de sauce.',
+            action: { kind: 'resize', itemId: itemIds[1], quantity: 60 },
+            deltaKcal: -180,
+            deltaProteinG: -6,
+          },
+        ]);
+      }),
+    ));
 
-  it('says nothing when the model has nothing to say', async () => {
-    const { ask } = await withCarbonara('nothing');
-    expect((await ask({ tips: [] })).body.tips).toEqual([]);
-  });
+  it('keeps quiet about a gesture nobody would notice, or a portion made bigger', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { ask } = yield* withCarbonara('quiet');
+        const response = yield* Effect.promise(() =>
+          ask({
+            tips: [
+              tip({ text: 'Sauce tomate plutôt.', kind: 'swap', line: 2, name: 'Sauce tomate' }),
+              tip({ kind: 'remove', line: 4 }),
+              tip({ kind: 'resize', line: 3, quantity: 30 }),
+            ],
+          }),
+        );
 
-  it('applies a proposal without teaching the estimate it was wrong', async () => {
-    const { auth, userId, mealId, itemIds } = await withCarbonara('apply');
-    const resized = await request(app.url)
-      .post(`/meals/${mealId}/tips/apply`)
-      .set(auth())
-      .send({ kind: 'resize', itemId: itemIds[1], quantity: 60 })
-      .expect(201);
-    expect(resized.body.totalKcal).toBe(850 - 180);
+        expect(response.body.tips).toHaveLength(1);
+        expect(response.body.tips[0]).toMatchObject({ deltaKcal: -280, deltaProteinG: -10 });
+      }),
+    ));
 
-    const swapped = await request(app.url)
-      .post(`/meals/${mealId}/tips/apply`)
-      .set(auth())
-      .send({ kind: 'swap', itemId: itemIds[1], name: 'Sauce tomate' })
-      .expect(201);
-    expect(swapped.body.items[1].name).toBe('Sauce tomate');
+  it('says nothing when the model has nothing to say', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { ask } = yield* withCarbonara('nothing');
+        expect((yield* Effect.promise(() => ask({ tips: [] }))).body.tips).toEqual([]);
+      }),
+    ));
 
-    await request(app.url)
-      .post(`/meals/${mealId}/tips/apply`)
-      .set(auth())
-      .send({ kind: 'remove', itemId: itemIds[3] })
-      .expect(201);
+  it('applies a proposal without teaching the estimate it was wrong', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { auth, userId, mealId, itemIds } = yield* withCarbonara('apply');
+        const resized = yield* Effect.promise(() =>
+          request(app.url)
+            .post(`/meals/${mealId}/tips/apply`)
+            .set(auth())
+            .send({ kind: 'resize', itemId: itemIds[1], quantity: 60 })
+            .expect(201),
+        );
+        expect(resized.body.totalKcal).toBe(850 - 180);
 
-    expect(await Effect.runPromise(db.$count(tables.portionFix, eq(tables.portionFix.userId, userId)))).toBe(0);
-    expect(await Effect.runPromise(db.$count(tables.correction, eq(tables.correction.userId, userId)))).toBe(0);
-  });
+        const swapped = yield* Effect.promise(() =>
+          request(app.url)
+            .post(`/meals/${mealId}/tips/apply`)
+            .set(auth())
+            .send({ kind: 'swap', itemId: itemIds[1], name: 'Sauce tomate' })
+            .expect(201),
+        );
+        expect(swapped.body.items[1].name).toBe('Sauce tomate');
 
-  it('refuses a proposal with nothing to apply', async () => {
-    const { auth, mealId, itemIds } = await withCarbonara('refuse');
-    await request(app.url)
-      .post(`/meals/${mealId}/tips/apply`)
-      .set(auth())
-      .send({ kind: 'resize', itemId: itemIds[0] })
-      .expect(400);
-  });
+        yield* Effect.promise(() =>
+          request(app.url)
+            .post(`/meals/${mealId}/tips/apply`)
+            .set(auth())
+            .send({ kind: 'remove', itemId: itemIds[3] })
+            .expect(201),
+        );
+
+        const portionFixes = yield* db.$count(tables.portionFix, eq(tables.portionFix.userId, userId));
+        expect(portionFixes).toBe(0);
+        const corrections = yield* db.$count(tables.correction, eq(tables.correction.userId, userId));
+        expect(corrections).toBe(0);
+      }),
+    ));
+
+  it('refuses a proposal with nothing to apply', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { auth, mealId, itemIds } = yield* withCarbonara('refuse');
+        yield* Effect.promise(() =>
+          request(app.url)
+            .post(`/meals/${mealId}/tips/apply`)
+            .set(auth())
+            .send({ kind: 'resize', itemId: itemIds[0] })
+            .expect(400),
+        );
+      }),
+    ));
 });
