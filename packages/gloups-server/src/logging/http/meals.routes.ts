@@ -27,14 +27,14 @@ export const mealsRoutes = HttpApiBuilder.group(
       width: string | undefined,
     ) {
       if (width !== undefined && !THUMBNAIL_WIDTHS.includes(width)) {
-        return yield* new BadRequest({ message: 'invalid_width' });
+        return yield* BadRequest.make({ message: 'invalid_width' });
       }
       const key = yield* meals.photoKey(userId, mealId, photoId).pipe(Effect.catch(refuseMeal));
-      if (key === null) return yield* new NotFound({ message: 'no_photo' });
+      if (key === null) return yield* NotFound.make({ message: 'no_photo' });
 
       const source = yield* photos.open(key, width).pipe(
         Effect.catchTags({
-          PhotoMissing: () => Effect.fail(new NotFound({ message: 'photo_missing' })),
+          PhotoMissing: () => Effect.fail(NotFound.make({ message: 'photo_missing' })),
           PhotoStorageError: Effect.die,
         }),
       );

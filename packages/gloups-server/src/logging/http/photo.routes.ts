@@ -15,9 +15,9 @@ const readPhoto = Effect.fn('readPhoto')(function* (
   request: AnalysePhotoRequest,
 ) {
   const image = Buffer.from(request.image, 'base64');
-  if (image.byteLength === 0) return yield* new BadRequest({ message: 'invalid_image' });
+  if (image.byteLength === 0) return yield* BadRequest.make({ message: 'invalid_image' });
   if (image.byteLength > MAX_IMAGE_BYTES)
-    return yield* new BadRequest({ message: 'image_too_large' });
+    return yield* BadRequest.make({ message: 'image_too_large' });
   return { ...request, userId, language, image, eatenAt: request.eatenAt ?? (yield* DateTime.nowAsDate) };
 });
 
@@ -32,9 +32,9 @@ export const analysePhoto = Effect.fn('POST /analysis/photo-blocking')(function*
   if (result.type === 'done') return { meal: result.meal };
 
   const code = result.code;
-  if (code === 'quota_exhausted') return yield* new Forbidden({ code });
-  if (code === 'no_food') return yield* new Rejected({ code });
-  return yield* new Unavailable({ code });
+  if (code === 'quota_exhausted') return yield* Forbidden.make({ code });
+  if (code === 'no_food') return yield* Rejected.make({ code });
+  return yield* Unavailable.make({ code });
 });
 
 export const analysePhotoStream = Effect.fn('POST /analysis/photo')(function* (

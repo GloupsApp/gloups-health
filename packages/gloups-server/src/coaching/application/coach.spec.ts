@@ -49,7 +49,7 @@ const memory = Layer.mergeAll(
     CoachMind,
     CoachMind.of({
       converse: () => {
-        if (turn === 'fails') return Effect.fail(CoachUpstream.make({ cause: new UnexpectedFailure({ cause: 'model' }) }));
+        if (turn === 'fails') return Effect.fail(CoachUpstream.make({ cause: UnexpectedFailure.make({ cause: 'model' }) }));
         if (turn === 'dies') return Effect.die('database');
         return note('converse').pipe(Effect.as({ text: 'Oui', meals: [], lever: null, plate: null }));
       },

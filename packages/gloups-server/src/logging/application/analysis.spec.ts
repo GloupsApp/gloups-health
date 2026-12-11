@@ -88,11 +88,11 @@ const memory = Layer.mergeAll(
     EstimationWriter.of({
       text: () =>
         writerFails
-          ? Effect.fail(MealUpstream.make({ cause: new UnexpectedFailure({ cause: 'model' }) }))
+          ? Effect.fail(MealUpstream.make({ cause: UnexpectedFailure.make({ cause: 'model' }) }))
           : note('model').pipe(Effect.andThen(Effect.sync(() => written))),
       photo: (_, __, onItem) =>
         writerFails
-          ? Effect.fail(MealUpstream.make({ cause: new UnexpectedFailure({ cause: 'model' }) }))
+          ? Effect.fail(MealUpstream.make({ cause: UnexpectedFailure.make({ cause: 'model' }) }))
           : note('model').pipe(
               Effect.andThen(onItem(item)),
               Effect.andThen(Effect.sync(() => written)),
@@ -275,7 +275,7 @@ describe('Analysis.analysePhoto', () => {
   it('reads a spent quota as exhausted, and the shared ceiling as a busy server', () =>
     Effect.runPromise(
       Effect.gen(function* () {
-        refusal = MealUpstream.make({ cause: new UnexpectedFailure({ cause: 'spent' }) });
+        refusal = MealUpstream.make({ cause: UnexpectedFailure.make({ cause: 'spent' }) });
         const spent = yield* run((analysis) => analysis.analysePhoto(photo, emit));
         expect(spent).toEqual({
           type: 'error',

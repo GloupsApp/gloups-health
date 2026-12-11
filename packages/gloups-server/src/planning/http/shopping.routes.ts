@@ -7,11 +7,11 @@ import { Shopping } from '../application/shopping';
 import type { PlannedMealNotFound, ShoppingItemNotFound } from '../domain/errors';
 
 function plannedNotFound<A, R>(effect: Effect.Effect<A, PlannedMealNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFound({ message: 'planned_not_found' }));
+  return Effect.mapError(effect, () => NotFound.make({ message: 'planned_not_found' }));
 }
 
 function itemNotFound<A, R>(effect: Effect.Effect<A, ShoppingItemNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFound({ message: 'item_not_found' }));
+  return Effect.mapError(effect, () => NotFound.make({ message: 'item_not_found' }));
 }
 
 export const shoppingRoutes = HttpApiBuilder.group(

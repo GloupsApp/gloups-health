@@ -138,7 +138,7 @@ describe('profile and billing', () => {
       Effect.gen(function* () {
         const { auth } = yield* freshUser('day-budget', { onboard: true });
         const now = yield* DateTime.now;
-        const today = dayKey(DateTime.toDateUtc(now), 'Europe/Paris');
+        const today = now.pipe(DateTime.toDateUtc, dayKey('Europe/Paris'));
         const day = yield* Effect.promise(() => request(app.url).get(`/days/${today}`).set(auth()).expect(200));
         expect(day.body.baseBudgetKcal).toBe(2101);
       }),

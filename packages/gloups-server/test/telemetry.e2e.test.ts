@@ -499,7 +499,7 @@ describe('telemetry', () => {
           const dataset = {
             writeDataPoint: (point: Cloudflare.AnalyticsEngine.DataPoint) =>
               failWrite
-                ? Effect.fail(new MobileEventsNotStored())
+                ? Effect.fail(MobileEventsNotStored.make())
                 : Effect.sync(() => {
                     written.push(point);
                   }),

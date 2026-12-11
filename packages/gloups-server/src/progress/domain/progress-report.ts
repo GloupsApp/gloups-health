@@ -192,10 +192,9 @@ function reportOf(snapshot: ProgressSnapshot, now: Date) {
     milestones:
       target === null || first === undefined
         ? []
-        : milestones(
-            Option.match(sinceStart, { onNone: () => [], onSome: (index) => smoothed.slice(index) }),
-            first.kg,
-            target,
+        : sinceStart.pipe(
+            Option.match({ onNone: () => [], onSome: (index) => smoothed.slice(index) }),
+            milestones(first.kg, target),
           ),
     consistency: {
       logged: Arr.filter(recent, (day) => day.logged).length,

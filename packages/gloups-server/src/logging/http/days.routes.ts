@@ -20,7 +20,7 @@ export const daysRoutes = HttpApiBuilder.group(
         .handle('fasted', ({ params, payload }) =>
           CurrentUser.use((userId) => {
             if (!safeParse(isoDateSchema, params.date).success) {
-              return Effect.fail(new BadRequest({ message: 'invalid_body' }));
+              return Effect.fail(BadRequest.make({ message: 'invalid_body' }));
             }
             return days.setFasted(userId, params.date, payload.mealType, payload.fasted);
           }),
@@ -33,7 +33,7 @@ export const daysRoutes = HttpApiBuilder.group(
           CurrentUser.use((userId) => {
             const parsed = query.before === undefined ? undefined : DateTime.make(query.before);
             if (parsed !== undefined && Option.isNone(parsed)) {
-              return Effect.fail(new BadRequest({ message: 'invalid_cursor' }));
+              return Effect.fail(BadRequest.make({ message: 'invalid_cursor' }));
             }
             const cursor = parsed === undefined ? undefined : DateTime.toDateUtc(parsed.value);
             const needle = query.q === undefined ? '' : Str.trim(query.q);
@@ -47,7 +47,7 @@ export const daysRoutes = HttpApiBuilder.group(
         .handle('day', ({ params }) =>
           CurrentUser.use((userId) => {
             if (!safeParse(isoDateSchema, params.date).success) {
-              return Effect.fail(new BadRequest({ message: 'invalid_date' }));
+              return Effect.fail(BadRequest.make({ message: 'invalid_date' }));
             }
             return days.getDay(userId, params.date);
           }),

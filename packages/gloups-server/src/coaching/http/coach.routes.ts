@@ -20,7 +20,7 @@ function refuseCoach(
 ): Effect.Effect<never, Forbidden | NotFound | Unauthorized | Unavailable> {
   return error._tag === 'CoachUpstream'
     ? refuseUpstream(error.cause)
-    : Effect.fail(new NotFound({ message: 'plate_not_found' }));
+    : Effect.fail(NotFound.make({ message: 'plate_not_found' }));
 }
 
 function refuseTip(
@@ -28,7 +28,7 @@ function refuseTip(
 ): Effect.Effect<never, BadRequest | Forbidden | Unauthorized | Unavailable> {
   return error._tag === 'TipUpstream'
     ? refuseUpstream(error.cause)
-    : Effect.fail(new BadRequest({ message: 'invalid_action' }));
+    : Effect.fail(BadRequest.make({ message: 'invalid_action' }));
 }
 
 export const coachRoutes = HttpApiBuilder.group(
@@ -94,7 +94,7 @@ export const coachRoutes = HttpApiBuilder.group(
               tips.suggest(userId, params.id, language).pipe(
                 Effect.mapBoth({
                   onSuccess: (list) => ({ tips: list }),
-                  onFailure: () => new NotFound({ message: 'meal_not_found' }),
+                  onFailure: () => NotFound.make({ message: 'meal_not_found' }),
                 }),
               ),
             ),

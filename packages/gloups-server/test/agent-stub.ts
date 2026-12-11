@@ -44,7 +44,7 @@ export class AgentStub implements AgentService {
 
       if (this.failNext) {
         this.failNext = false;
-        return yield* new AiProviderError({ cause: undefined, message: 'model_unavailable' });
+        return yield* AiProviderError.make({ cause: undefined, message: 'model_unavailable' });
       }
 
       return { parsed: this.next as T, model: this.model };
@@ -62,7 +62,7 @@ export class AgentStub implements AgentService {
 
       if (this.failNext) {
         this.failNext = false;
-        return yield* new AiProviderError({ cause: undefined, message: 'model_unavailable' });
+        return yield* AiProviderError.make({ cause: undefined, message: 'model_unavailable' });
       }
 
       const json = yield* toJson(this.next);
@@ -95,7 +95,7 @@ export class AgentStub implements AgentService {
         this.seen.push(call.name);
         const result = yield* found.value
           .handler(call.input)
-          .pipe(Effect.mapError((cause) => new AiProviderError({ cause, message: 'Tool call failed' })));
+          .pipe(Effect.mapError((cause) => AiProviderError.make({ cause, message: 'Tool call failed' })));
         this.results.push(result);
       }
 

@@ -9,7 +9,7 @@ import type { WeighIn } from '../domain/health';
 
 /** The one place a health failure takes on an HTTP shape. */
 function weightNotFound<A, R>(effect: Effect.Effect<A, WeightNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFound({ message: 'weight_not_found' }));
+  return Effect.mapError(effect, () => NotFound.make({ message: 'weight_not_found' }));
 }
 
 /** The app reads a reading's source in capitals, whatever the database calls it. */

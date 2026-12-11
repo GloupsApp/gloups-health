@@ -299,7 +299,7 @@ describe('days', () => {
   it(
     'takes one evening answer, and asks nothing more that day',
     testEffect(function* () {
-      const today = dayKey(DateTime.toDateUtc(yield* DateTime.now), 'Europe/Paris');
+      const today = yield* DateTime.now.pipe(Effect.map(DateTime.toDateUtc), Effect.map(dayKey('Europe/Paris')));
 
       yield* request(app.url)
         .post('/days/hunger')

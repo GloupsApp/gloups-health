@@ -19,25 +19,25 @@ import { type OfflineCountry, readOfflineCountry } from '../domain/offline-count
 function catalogFailure<A, R>(effect: Effect.Effect<A, ProductNotFound | CatalogUnavailable, R>) {
   return Effect.mapError(effect, (failure) =>
     failure._tag === 'CatalogUnavailable'
-      ? new Unavailable({ code: 'catalog_unavailable' })
-      : new NotFound({ message: 'product_not_found' }),
+      ? Unavailable.make({ code: 'catalog_unavailable' })
+      : NotFound.make({ message: 'product_not_found' }),
   );
 }
 
 function missingFile({ file }: OfflineFileMissing) {
-  return Effect.fail(new NotFound({ message: `${file}_not_built` }));
+  return Effect.fail(NotFound.make({ message: `${file}_not_built` }));
 }
 
 /** An unknown country is refused rather than served France: the phone asked for something else. */
 function offlineCountry(query: { readonly country?: string }): Effect.Effect<OfflineCountry, BadRequest> {
   const country = readOfflineCountry(query.country);
-  return country === null ? Effect.fail(new BadRequest({ message: 'unknown_country' })) : Effect.succeed(country);
+  return country === null ? Effect.fail(BadRequest.make({ message: 'unknown_country' })) : Effect.succeed(country);
 }
 
 function readBarcode(code: string): Effect.Effect<string, BadRequest> {
   return isValidBarcode(code)
     ? Effect.succeed(code)
-    : Effect.fail(new BadRequest({ message: 'invalid_barcode' }));
+    : Effect.fail(BadRequest.make({ message: 'invalid_barcode' }));
 }
 
 export const catalogRoutes = HttpApiBuilder.group(
@@ -85,7 +85,7 @@ export const catalogRoutes = HttpApiBuilder.group(
           Effect.fn('/catalog/offline/delta.json')(function* ({ query }) {
             const country = yield* offlineCountry(query);
             const manifest = yield* offline.manifest(country).pipe(Effect.catch(missingFile));
-            if (manifest.delta === null) return yield* new NotFound({ message: 'delta_not_built' });
+            if (manifest.delta === null) return yield* NotFound.make({ message: 'delta_not_built' });
             const source = yield* offline.openDelta(country).pipe(Effect.catch(missingFile));
             return yield* sendBinary(
               source,
@@ -102,7 +102,7 @@ export const catalogRoutes = HttpApiBuilder.group(
         .handle('search', ({ query }) =>
           Effect.gen(function* () {
             const trimmed = Str.trim(query.q ?? '');
-            if (trimmed.length < 2) return yield* new BadRequest({ message: 'query_too_short' });
+            if (trimmed.length < 2) return yield* BadRequest.make({ message: 'query_too_short' });
 
             const language = yield* RequestLanguage;
             const products = yield* catalog.search(trimmed, language);
@@ -125,7 +125,7 @@ export const catalogRoutes = HttpApiBuilder.group(
             const code = yield* readBarcode(params.code);
             const source = yield* images
               .open(code, query.size === 'full')
-              .pipe(Effect.mapError(() => new NotFound({ message: 'image_not_found' })));
+              .pipe(Effect.mapError(() => NotFound.make({ message: 'image_not_found' })));
             return yield* sendBinary(
               source,
               {
@@ -152,7 +152,7 @@ export const catalogRoutes = HttpApiBuilder.group(
         )
         .handle('log', ({ payload }) =>
           Effect.gen(function* () {
-            if (!isValidBarcode(payload.barcode)) return yield* new BadRequest({ message: 'invalid_body' });
+            if (!isValidBarcode(payload.barcode)) return yield* BadRequest.make({ message: 'invalid_body' });
             return yield* catalog
               .logProduct({
                 userId: yield* CurrentUser,

@@ -9,11 +9,11 @@ import type { PlannedMealNotFound, SourceMealNotFound } from '../domain/errors';
 
 /** The one place a planning failure takes on an HTTP shape. */
 function plannedNotFound<A, R>(effect: Effect.Effect<A, PlannedMealNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFound({ message: 'planned_not_found' }));
+  return Effect.mapError(effect, () => NotFound.make({ message: 'planned_not_found' }));
 }
 
 function sourceNotFound<A, R>(effect: Effect.Effect<A, SourceMealNotFound, R>) {
-  return Effect.mapError(effect, () => new NotFound({ message: 'meal_not_found' }));
+  return Effect.mapError(effect, () => NotFound.make({ message: 'meal_not_found' }));
 }
 
 function readRange(query: { readonly from?: string | undefined; readonly to?: string | undefined }) {
@@ -24,7 +24,7 @@ function readRange(query: { readonly from?: string | undefined; readonly to?: st
     !safeParse(isoDateSchema, from).success ||
     !safeParse(isoDateSchema, to).success
   ) {
-    return Effect.fail(new BadRequest({ message: 'invalid_range' }));
+    return Effect.fail(BadRequest.make({ message: 'invalid_range' }));
   }
   return Effect.succeed({ from, to });
 }
@@ -56,7 +56,7 @@ export const plannedRoutes = HttpApiBuilder.group(
 
             const parsed = safeParse(plannedMealInputSchema, payload);
             if (!parsed.success || !safeParse(isoDateSchema, parsed.data.date).success) {
-              return yield* new BadRequest({ message: 'invalid_body' });
+              return yield* BadRequest.make({ message: 'invalid_body' });
             }
             return yield* planned.plan(userId, parsed.data);
           }),

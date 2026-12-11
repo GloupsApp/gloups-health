@@ -12,7 +12,7 @@ describe('shopping list', () => {
   let app: TestApi;
   let db: Database['Service'];
 
-  const today = dayKey(DateTime.toDateUtc(DateTime.nowUnsafe()), 'Europe/Paris');
+  const today = DateTime.nowUnsafe().pipe(DateTime.toDateUtc, dayKey('Europe/Paris'));
 
   beforeAll(() =>
     Effect.runPromise(

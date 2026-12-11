@@ -14,7 +14,7 @@ const CODE = {
 
 /** The one place a favourite failure takes on an HTTP shape. */
 function httpFailure(error: FavoriteNotFound | ItemNotFound | MealNotFound) {
-  return new NotFound({ message: CODE[error._tag] });
+  return NotFound.make({ message: CODE[error._tag] });
 }
 
 export const favoritesRoutes = HttpApiBuilder.group(

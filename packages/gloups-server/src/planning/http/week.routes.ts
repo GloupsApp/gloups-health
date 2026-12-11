@@ -20,9 +20,9 @@ function refuseWeek(
     case 'QuotaExhausted':
       return refuseUpstream(error);
     case 'WeekFull':
-      return Effect.fail(new UnprocessableEntity({ message: 'week_full' }));
+      return Effect.fail(UnprocessableEntity.make({ message: 'week_full' }));
     case 'WeekNotWritten':
-      return Effect.die(new AiAnswerError({ workflow: 'week' }));
+      return Effect.die(AiAnswerError.make({ workflow: 'week' }));
   }
 }
 

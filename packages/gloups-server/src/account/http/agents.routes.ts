@@ -21,7 +21,7 @@ export const agentsRoutes = HttpApiBuilder.group(
           Effect.gen(function* () {
             const agents = yield* access.connected(userId);
             if (!Arr.some(agents, (agent) => agent.clientId === params.clientId)) {
-              return yield* new NotFound({ message: 'agent_not_found' });
+              return yield* NotFound.make({ message: 'agent_not_found' });
             }
             yield* access.disconnect(userId, params.clientId);
           }),

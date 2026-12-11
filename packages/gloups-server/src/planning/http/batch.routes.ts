@@ -22,11 +22,11 @@ function refuseBatch(
     case 'QuotaExhausted':
       return refuseUpstream(error);
     case 'BatchNotFound':
-      return Effect.fail(new NotFound({ message: 'batch_not_found' }));
+      return Effect.fail(NotFound.make({ message: 'batch_not_found' }));
     case 'RecipeNotFound':
-      return Effect.fail(new NotFound({ message: 'recipe_not_found' }));
+      return Effect.fail(NotFound.make({ message: 'recipe_not_found' }));
     case 'BatchNotWritten':
-      return Effect.die(new AiAnswerError({ workflow: 'batch' }));
+      return Effect.die(AiAnswerError.make({ workflow: 'batch' }));
   }
 }
 

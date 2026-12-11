@@ -81,7 +81,7 @@ const food: FavoriteLine = {
 };
 
 const meal = { id: 'meal-1' } as Meal;
-const refused = MealUpstream.make({ cause: new UnexpectedFailure({ cause: 'quota spent' }) });
+const refused = MealUpstream.make({ cause: UnexpectedFailure.make({ cause: 'quota spent' }) });
 
 let found: StoredMeal | undefined;
 let limit: number | null;

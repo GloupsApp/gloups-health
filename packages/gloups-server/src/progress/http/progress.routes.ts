@@ -20,7 +20,7 @@ export const progressRoutes = HttpApiBuilder.group(
         CurrentUser.use((userId) =>
           objective
             .undo(userId)
-            .pipe(Effect.mapError(() => new NotFound({ message: 'adjustment_not_found' }))),
+            .pipe(Effect.mapError(() => NotFound.make({ message: 'adjustment_not_found' }))),
         ).pipe(Effect.asVoid),
       );
   }),
