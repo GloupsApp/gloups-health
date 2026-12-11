@@ -7,7 +7,7 @@
     "build": "astro build",
     "dev": "astro dev",
     "preview": "astro preview",
-    "typecheck": "astro check"
+    "typecheck": "node --import ./scripts/astro-ts6.mjs ../../node_modules/.bin/astro check"
   },
   "dependencies": {
     "@gloups/ui": "workspace:*",

@@ -1,3 +1,9 @@
+[install]
+# One copy of each package. The isolated layout gives the expo and @expo/cli
+# cycle several store entries, and Expo autolinking then finds duplicate
+# native modules.
+linker = "hoisted"
+
 # `bun fmt` reads this section. Every option is set, because the defaults
 # change with what package.json installs: oxfmt's while vite-plus is there,
 # Bun's own after.
