@@ -8,9 +8,8 @@
  * The headline number is the mean absolute percentage error on calories. The
  * spec's exit criterion for batch two is under 20 percent.
  */
-import { readFile } from 'node:fs/promises';
-import { Console, Effect, Result } from 'effect';
-import { resolve } from 'node:path';
+import { BunServices } from '@effect/platform-bun';
+import { Array as Arr, Console, Effect, FileSystem, Number as Num, Option, Path, Result, String as Str } from 'effect';
 import { modelConfig } from '../src/config';
 import { estimationSchema, totalsFromEstimation, safeParse } from '@gloups/contracts';
 import { ESTIMATION_SYSTEM_PROMPT, buildEstimationMessage } from '../src/logging/infrastructure/analysis/prompt';
@@ -34,7 +33,7 @@ interface EvalCase {
 
 const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase: EvalCase) {
   // Paris is two hours ahead of UTC in September.
-  const eatenAt = dateAt(`2026-09-10T${String(testCase.hour).padStart(2, '0')}:00:00+02:00`);
+  const eatenAt = dateAt(`2026-09-10T${Str.padStart(String(testCase.hour), 2, '0')}:00:00+02:00`);
 
   const asked = agent.run<unknown>({
     system: ESTIMATION_SYSTEM_PROMPT,
@@ -64,7 +63,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase
 
   const totals = totalsFromEstimation(ground(parsed.data));
   const error = (actual: number, expected: number) =>
-    expected === 0 ? 0 : Math.abs(actual - expected) / expected;
+    Option.getOrElse(Num.divide(Math.abs(actual - expected), expected), () => 0);
 
   return {
     id: testCase.id,
@@ -80,29 +79,33 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase
 });
 
 const main = Effect.gen(function* () {
-  const dataset = (yield* Effect.promise(() => readFile(resolve(__dirname, 'dataset.json'), 'utf8')).pipe(
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const dataset = (yield* fs.readFileString(path.resolve(__dirname, 'dataset.json')).pipe(
     Effect.flatMap(fromJson),
   )) as { cases: EvalCase[] };
-  const agent = makeClaudeAgent(yield* modelConfig);
+  const config = yield* modelConfig;
+  const agent = makeClaudeAgent(config);
   const results = [];
 
   for (const testCase of dataset.cases) {
     const result = yield* scoreCase(agent, testCase);
     results.push(result);
     if (result.failed) {
-      yield* Console.log(`${result.id.padEnd(20)} FAILED ${result.reason}`);
+      yield* Console.log(`${Str.padEnd(result.id, 20)} FAILED ${result.reason}`);
       continue;
     }
     yield* Console.log(
-      `${result.id.padEnd(20)} ${String(result.predictedKcal).padStart(5)} vs ${String(
-        result.expectedKcal,
-      ).padStart(5)}  ${(result.kcalError * 100).toFixed(1).padStart(5)}%`,
+      `${Str.padEnd(result.id, 20)} ${Str.padStart(String(result.predictedKcal), 5)} vs ${Str.padStart(
+        String(result.expectedKcal),
+        5,
+      )}  ${Str.padStart((result.kcalError * 100).toFixed(1), 5)}%`,
     );
   }
 
-  const scored = results.filter((result) => !result.failed);
+  const scored = Arr.filter(results, (result) => !result.failed);
   const mean = (pick: (r: (typeof scored)[number]) => number) =>
-    scored.reduce((total, r) => total + pick(r), 0) / scored.length;
+    Arr.reduce(scored, 0, (total, r) => total + pick(r)) / scored.length;
 
   yield* Console.log('\n--- summary ---');
   yield* Console.log(`cases scored     ${scored.length}/${results.length}`);
@@ -113,4 +116,4 @@ const main = Effect.gen(function* () {
   yield* Console.log(`model            ${scored[0]?.model ?? 'none'}`);
 });
 
-await Effect.runPromise(Effect.scoped(main));
+await main.pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise);

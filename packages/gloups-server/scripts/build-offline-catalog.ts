@@ -13,19 +13,30 @@
  *
  * Requires SQLite with FTS5 support.
  */
-import { createInterface } from 'node:readline';
-import { createWriteStream } from 'node:fs';
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { pipeline } from 'node:stream/promises';
-import { createReadStream } from 'node:fs';
 import { createGunzip, createGzip } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
-import { resolve } from 'node:path';
-import { Readable } from 'node:stream';
-import { Schema } from 'effect';
+import { BunServices } from '@effect/platform-bun';
+import {
+  Array as Arr,
+  Clock,
+  Config,
+  Console,
+  DateTime,
+  Effect,
+  FileSystem,
+  Path,
+  pipe,
+  Record as Rec,
+  Schema,
+  Stream,
+  String as Str,
+} from 'effect';
+import { FetchHttpClient, HttpClient, type HttpClientResponse } from 'effect/http';
 import type { OfflineCountry } from '../src/catalog/domain/offline-country';
 import { taxonomySchema, toFacts } from '../src/catalog/infrastructure/additives';
 import { countryArgument, offlineFiles, soldIn } from '../src/catalog/infrastructure/offline-files';
+import { toJson } from '../src/shared/domain/json';
+import { throughZlib } from './zlib-stream';
 
 const EXPORT_URL = 'https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz';
 /** The whole additive taxonomy, EFSA verdicts included, in one file. */
@@ -121,18 +132,26 @@ create table additives (
 );
 `;
 
+/** Why a build stopped, in the words the log has always used. */
+class BuildStopped extends Schema.TaggedError<BuildStopped, { readonly brand: unique symbol }>()('BuildStopped', {
+  message: Schema.String,
+}) {}
+
+const isOk = (response: HttpClientResponse.HttpClientResponse) => response.status >= 200 && response.status < 300;
+
 /**
  * Fetched before the products: a catalogue without verdicts would show every
  * additive as unread, so the build stops rather than ship one.
  */
-async function additiveFacts() {
-  const response = await fetch(ADDITIVES_URL);
-  if (!response.ok) throw new Error(`additives_unavailable_${response.status}`);
-  const taxonomy = Schema.decodeUnknownSync(taxonomySchema)(await response.json());
-  const facts = Object.entries(taxonomy).map(([tag, entry]) => toFacts(tag, entry));
-  if (facts.length === 0) throw new Error('additives_empty');
+const additiveFacts = Effect.gen(function* () {
+  const response = yield* HttpClient.get(ADDITIVES_URL);
+  if (!isOk(response)) return yield* BuildStopped.make({ message: `additives_unavailable_${response.status}` });
+  const body = yield* response.json;
+  const taxonomy = yield* Schema.decodeUnknownEffect(taxonomySchema)(body);
+  const facts = Arr.map(Rec.toEntries(taxonomy), ([tag, entry]) => toFacts(tag, entry));
+  if (facts.length === 0) return yield* BuildStopped.make({ message: 'additives_empty' });
   return facts;
-}
+});
 
 function number(value: string): number | null {
   if (value === '') return null;
@@ -142,46 +161,34 @@ function number(value: string): number | null {
 
 /** Tags come prefixed by language; the app only ever shows the bare word. */
 function tags(value: string, prefix: RegExp): string | null {
-  const list = value
-    .split(',')
-    .map((tag) => tag.trim().replace(prefix, ''))
-    .filter((tag) => tag.length > 0);
-  return list.length === 0 ? null : list.join(',');
+  const list = pipe(
+    Str.split(value, ','),
+    Arr.map((tag) => Str.replace(Str.trim(tag), prefix, '')),
+    Arr.filter((tag) => tag.length > 0),
+  );
+  return list.length === 0 ? null : Arr.join(list, ',');
 }
 
 /** The export's lines, inflated as they arrive and never held whole. */
-async function exportLines(): Promise<AsyncIterable<string>> {
-  const response = await fetch(EXPORT_URL);
-  if (!response.ok || response.body === null) {
-    throw new Error(`export_unavailable_${response.status}`);
-  }
+const exportLines = Effect.gen(function* () {
+  const response = yield* HttpClient.get(EXPORT_URL);
+  if (!isOk(response)) return yield* BuildStopped.make({ message: `export_unavailable_${response.status}` });
+  return response.stream.pipe(
+    throughZlib(createGunzip),
+    Stream.decodeText(),
+    Stream.splitLines,
+  );
+});
 
-  const reader = response.body.getReader();
-  return createInterface({
-    input: Readable.from(
-      (async function* () {
-        try {
-          for (;;) {
-            const chunk = await reader.read();
-            if (chunk.done) break;
-            yield chunk.value;
-          }
-        } finally {
-          await reader.cancel();
-          reader.releaseLock();
-        }
-      })(),
-    ).pipe(createGunzip()),
-    crlfDelay: Infinity,
-  });
+/** What a build reads: where to write, for which country, the export's lines and the additive verdicts. */
+export interface BuildInput<E, R> {
+  readonly target: string;
+  readonly country: OfflineCountry;
+  readonly lines: Stream.Stream<string, E, R>;
+  readonly facts: readonly ReturnType<typeof toFacts>[];
 }
 
-export async function build(
-  target: string,
-  country: OfflineCountry,
-  lines: AsyncIterable<string>,
-  facts: readonly ReturnType<typeof toFacts>[],
-): Promise<{ products: number; skipped: number }> {
+export const build = Effect.fnUntraced(function* <E, R>({ target, country, lines, facts }: BuildInput<E, R>) {
   const database = new DatabaseSync(target);
   database.exec('pragma journal_mode = off');
   database.exec('pragma synchronous = off');
@@ -203,37 +210,38 @@ export async function build(
   let products = 0;
   let skipped = 0;
 
-  database.exec('begin');
-  for await (const line of lines) {
-    const cells = line.split('\t');
+  /** Reads one line of the export, and names the column the header lacks, if one does. */
+  const readLine = (line: string): string | undefined => {
+    const cells = Str.split(line, '\t');
 
     if (index === null) {
-      index = Object.fromEntries(cells.map((name, position) => [name, position]));
+      index = Rec.fromEntries(Arr.map(cells, (name, position) => [name, position] as const));
       for (const column of COLUMNS) {
-        if (index[column] === undefined) throw new Error(`missing_column_${column}`);
+        if (index[column] === undefined) return column;
       }
-      continue;
+      return undefined;
     }
 
-    const at = (column: (typeof COLUMNS)[number]) => cells[index![column]] ?? '';
+    const header = index;
+    const at = (column: (typeof COLUMNS)[number]) => cells[header[column]] ?? '';
 
-    if (!soldIn(at('countries_tags'), country)) continue;
+    if (!soldIn(at('countries_tags'), country)) return undefined;
 
-    const barcode = at('code').trim();
-    const name = at('product_name').trim();
+    const barcode = Str.trim(at('code'));
+    const name = Str.trim(at('product_name'));
     const kcal = number(at('energy-kcal_100g'));
     const scans = number(at('unique_scans_n'));
 
     // A product without a name or without calories cannot fill a fiche.
     if (barcode === '' || name === '' || kcal === null) {
       skipped += 1;
-      continue;
+      return undefined;
     }
 
     insert.run(
       barcode,
-      name.slice(0, 80),
-      at('brands').split(',')[0]?.trim().slice(0, 40) || null,
+      Str.slice(name, 0, 80),
+      Str.slice(Str.trim(Str.split(at('brands'), ',')[0]), 0, 40) || null,
       kcal,
       number(at('proteins_100g')),
       number(at('carbohydrates_100g')),
@@ -246,10 +254,10 @@ export async function build(
       number(at('nova_group')),
       tags(at('additives_tags'), /^en:/),
       tags(at('allergens'), /^[a-z]{2}:/),
-      at('labels_tags').includes('organic') ? 1 : 0,
+      Str.includes(at('labels_tags'), 'organic') ? 1 : 0,
       number(at('serving_quantity')),
       number(at('product_quantity')),
-      at('image_small_url').trim() || null,
+      Str.trim(at('image_small_url')) || null,
       // How many phones have scanned it: the shelf's own answer to which of
       // three identical fiches is the real one.
       scans === null ? null : Math.round(scans),
@@ -262,69 +270,85 @@ export async function build(
       database.exec('begin');
       process.stdout.write(`\r${products.toLocaleString('fr-FR')} produits`);
     }
-  }
+    return undefined;
+  };
+
+  database.exec('begin');
+  yield* Stream.runForEachArray(lines, (chunk) =>
+    Effect.suspend(() => {
+      for (const line of chunk) {
+        const missing = readLine(line);
+        if (missing !== undefined) return Effect.fail(BuildStopped.make({ message: `missing_column_${missing}` }));
+      }
+      return Effect.void;
+    }),
+  );
   database.exec('commit');
 
   // Built in one pass once every row is in: cheaper than a trigger per insert.
   database.exec(SEARCH_INDEX);
   database.exec("insert into products_fts (products_fts) values ('optimize')");
 
+  const builtNow = yield* DateTime.now;
+  const builtAt = DateTime.formatIso(builtNow);
   database.prepare('insert into meta (key, value) values (?, ?)').run('country', country);
-  database
-    .prepare('insert into meta (key, value) values (?, ?)')
-    .run('builtAt', new Date().toISOString());
+  database.prepare('insert into meta (key, value) values (?, ?)').run('builtAt', builtAt);
   database.prepare('insert into meta (key, value) values (?, ?)').run('products', String(products));
   database.exec('vacuum');
   database.close();
 
   return { products, skipped };
-}
+});
 
-async function main(): Promise<void> {
+const main = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const country = countryArgument(process.argv.slice(2));
   const files = offlineFiles(country);
-  const directory = resolve(process.env.GLOUPS_CATALOG_DIR ?? '.catalog');
-  await mkdir(directory, { recursive: true });
+  const catalogDir = yield* Config.String('GLOUPS_CATALOG_DIR').pipe(Config.withDefault('.catalog'));
+  const directory = path.resolve(catalogDir);
+  yield* fs.makeDirectory(directory, { recursive: true });
 
   // One working file per country, so a build of one never clobbers the other's.
-  const working = resolve(directory, `building-${country}.sqlite`);
-  await rm(working, { force: true });
+  const working = path.resolve(directory, `building-${country}.sqlite`);
+  yield* fs.remove(working, { force: true });
 
-  const started = Date.now();
-  const facts = await additiveFacts();
-  const { products, skipped } = await build(working, country, await exportLines(), facts);
+  const started = yield* Clock.currentTimeMillis;
+  const facts = yield* additiveFacts;
+  const lines = yield* exportLines;
+  const { products, skipped } = yield* build({ target: working, country, lines, facts });
 
-  const { size: plain } = await stat(working);
-  const packed = resolve(directory, files.catalog);
-  await pipeline(
-    createReadStream(working),
-    createGzip({ level: 9 }),
-    createWriteStream(`${packed}.tmp`),
+  const plain = Number((yield* fs.stat(working)).size);
+  const packed = path.resolve(directory, files.catalog);
+  yield* fs.stream(working).pipe(
+    throughZlib(() => createGzip({ level: 9 })),
+    Stream.run(fs.sink(`${packed}.tmp`)),
   );
   // Swapped in one move so a download never catches a half-written file.
-  await rename(`${packed}.tmp`, packed);
-  await rm(working, { force: true });
+  yield* fs.rename(`${packed}.tmp`, packed);
+  yield* fs.remove(working, { force: true });
 
-  const { size } = await stat(packed);
-  await writeFile(
-    resolve(directory, files.manifest),
-    JSON.stringify({
-      version: new Date().toISOString(),
-      products,
-      bytes: size,
-      // What lands on the phone once inflated: a download bar counts the bytes
-      // written to disk, and the transport hides how many were sent.
-      plainBytes: plain,
-      delta: null,
-      country,
-    }),
-  );
+  const size = Number((yield* fs.stat(packed)).size);
+  const packedAt = yield* DateTime.now;
+  const version = DateTime.formatIso(packedAt);
+  const manifest = yield* toJson({
+    version,
+    products,
+    bytes: size,
+    // What lands on the phone once inflated: a download bar counts the bytes
+    // written to disk, and the transport hides how many were sent.
+    plainBytes: plain,
+    delta: null,
+    country,
+  });
+  yield* fs.writeFileString(path.resolve(directory, files.manifest), manifest);
 
-  console.log(
+  const finished = yield* Clock.currentTimeMillis;
+  yield* Console.log(
     `\n${country} : ${products.toLocaleString('fr-FR')} produits, ${skipped.toLocaleString('fr-FR')} écartés, ` +
-      `${(size / 1024 / 1024).toFixed(1)} Mo, ${Math.round((Date.now() - started) / 1000)} s`,
+      `${(size / 1024 / 1024).toFixed(1)} Mo, ${Math.round((finished - started) / 1000)} s`,
   );
-}
+});
 
 // Imported by a test or a one-off check, it builds nothing on its own.
-if (import.meta.main) void main();
+if (import.meta.main) await main.pipe(Effect.provide([BunServices.layer, FetchHttpClient.layer]), Effect.runPromise);
