@@ -1,4 +1,4 @@
-import { ByteSize, Clock, Effect, Layer } from 'effect';
+import { Array as Arr, ByteSize, Clock, Effect, Function, Layer, Record, String as Str } from 'effect';
 import { HttpEffect, HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { throttle } from '../../http/middleware';
 import type { RateLimiter, Throttle } from '../../http/rate-limit';
@@ -42,7 +42,7 @@ export function isWithheld(path: string) {
   return (
     path === `${SIGN_IN_PATH}/oauth2/delete-consent` ||
     path === `${SIGN_IN_PATH}/oauth2/update-consent` ||
-    path.startsWith(`${SIGN_IN_PATH}/admin/`)
+    Str.startsWith(path, `${SIGN_IN_PATH}/admin/`)
   );
 }
 
@@ -66,10 +66,13 @@ const browserPaths = [`${SIGN_IN_PATH}/oauth2/authorize`, `${SIGN_IN_PATH}/callb
  * The web is the exception: its pages, and the redirects a browser follows
  * while signing in there, keep the session in a cookie.
  */
-export function speaksCookies(webOrigin: string | undefined, origin: string | undefined, path: string) {
+export const speaksCookies: {
+  (origin: string | undefined, path: string): (webOrigin: string | undefined) => boolean;
+  (webOrigin: string | undefined, origin: string | undefined, path: string): boolean;
+} = Function.dual(3, (webOrigin: string | undefined, origin: string | undefined, path: string): boolean => {
   if (webOrigin === undefined) return false;
-  return origin === webOrigin || browserPaths.some((browserPath) => path.startsWith(browserPath));
-}
+  return origin === webOrigin || Arr.some(browserPaths, (browserPath) => Str.startsWith(path, browserPath));
+});
 
 function withoutCookies(response: Response) {
   const headers = new Headers(response.headers);
@@ -91,7 +94,7 @@ function corsHeaders(webOrigin: string) {
 
 function withCors(response: Response, webOrigin: string) {
   const headers = new Headers(response.headers);
-  for (const [name, value] of Object.entries(corsHeaders(webOrigin))) headers.set(name, value);
+  for (const [name, value] of Record.toEntries(corsHeaders(webOrigin))) headers.set(name, value);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -115,7 +118,8 @@ const answer = (auth: Auth['Service'], limiter: RateLimiter | undefined, webOrig
       }
       yield* throttle(limiter, `${request.method} ${route}`, routes[route]);
 
-      const encoding = request.headers['content-encoding']?.toLowerCase() ?? 'identity';
+      const sent = request.headers['content-encoding'];
+      const encoding = sent === undefined ? 'identity' : Str.toLowerCase(sent);
       if (encoding !== 'identity') return refused(415, `unsupported content encoding "${encoding}"`);
 
       const body = yield* request.arrayBuffer.pipe(
@@ -145,11 +149,14 @@ const answer = (auth: Auth['Service'], limiter: RateLimiter | undefined, webOrig
     );
   });
 
-/** Better Auth's endpoints, under the API's own limits and metrics. */
-export function signInRoutes(limiter: RateLimiter | undefined, webOrigin: string | undefined) {
+function routesFor(limiter: RateLimiter | undefined, webOrigin: string | undefined) {
   return Layer.unwrap(
-    Effect.map(Effect.service(Auth), (auth) =>
-      HttpRouter.add('*', `${SIGN_IN_PATH}/*`, answer(auth, limiter, webOrigin)),
-    ),
+    Auth.pipe(Effect.map((auth) => HttpRouter.add('*', `${SIGN_IN_PATH}/*`, answer(auth, limiter, webOrigin)))),
   );
 }
+
+/** Better Auth's endpoints, under the API's own limits and metrics. */
+export const signInRoutes: {
+  (webOrigin: string | undefined): (limiter: RateLimiter | undefined) => ReturnType<typeof routesFor>;
+  (limiter: RateLimiter | undefined, webOrigin: string | undefined): ReturnType<typeof routesFor>;
+} = Function.dual(2, routesFor);

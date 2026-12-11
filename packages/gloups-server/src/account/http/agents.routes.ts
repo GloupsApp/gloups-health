@@ -1,4 +1,4 @@
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { GloupsApi } from '../../http/api';
@@ -14,13 +14,13 @@ export const agentsRoutes = HttpApiBuilder.group(
 
     return handlers
       .handle('list', () =>
-        CurrentUser.use((userId) => Effect.map(access.connected(userId), (agents) => ({ agents: agents.map((agent) => ({ ...agent, scopes: [...agent.scopes] })) }))),
+        CurrentUser.use((userId) => Effect.map(access.connected(userId), (agents) => ({ agents: Arr.map(agents, (agent) => ({ ...agent, scopes: [...agent.scopes] })) }))),
       )
       .handle('disconnect', ({ params }) =>
         CurrentUser.use((userId) =>
           Effect.gen(function* () {
             const agents = yield* access.connected(userId);
-            if (!agents.some((agent) => agent.clientId === params.clientId)) {
+            if (!Arr.some(agents, (agent) => agent.clientId === params.clientId)) {
               return yield* new NotFound({ message: 'agent_not_found' });
             }
             yield* access.disconnect(userId, params.clientId);
