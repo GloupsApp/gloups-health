@@ -1,5 +1,6 @@
 import { safeParse, list, orElse } from '@gloups/contracts';
-import { Data, Effect, Schema } from 'effect';
+import { Array as Arr, Effect, Number as Num, Schema, String as Str } from 'effect';
+import { dual, pipe } from 'effect/Function';
 import { type HttpClient, HttpClientResponse } from 'effect/http';
 import { observeDependency } from '../../observability/operations';
 import type { Alternative, CatalogProduct } from '../domain/product';
@@ -59,18 +60,24 @@ const productResponseSchema = Schema.Struct({
 });
 
 const searchResponseSchema = Schema.Struct({
-  products: Schema.optionalKey(list(Schema.Unknown)),
+  products: Schema.Unknown.pipe(list, Schema.optionalKey),
 });
 
 const shelfProductSchema = Schema.Struct({
   ...offProductSchema.fields, code: Schema.optionalKey(Schema.String) });
 
-export class OpenFoodFactsError extends Data.TaggedError('OpenFoodFactsError')<{
-  readonly cause: unknown;
-}> {}
+export class OpenFoodFactsError extends Schema.TaggedError<
+  OpenFoodFactsError,
+  { readonly brand: unique symbol }
+>()('OpenFoodFactsError', { cause: Schema.Unknown }) {}
 
 /** It answered, but not with the data: a throttle or an outage on its side. */
-export class OpenFoodFactsRefused extends Data.TaggedError('OpenFoodFactsRefused') {}
+export class OpenFoodFactsRefused extends Schema.TaggedError<
+  OpenFoodFactsRefused,
+  { readonly brand: unique symbol }
+>()('OpenFoodFactsRefused', {}) {}
+
+const isRefused = Schema.is(OpenFoodFactsRefused);
 
 /**
  * How long each kind of call may take. A product or a taxonomy read comes back
@@ -90,12 +97,12 @@ export type OpenFoodFactsCall = keyof typeof CALLS;
  * fails: a refusal, a timeout or a page that is not the API, so the caller can
  * tell an outage from an unknown barcode.
  */
-export function openFoodFactsJson<A>(
+function jsonOf<A>(
   client: HttpClient.HttpClient,
   url: string,
   schema: Schema.Decoder<A>,
   operation: OpenFoodFactsCall,
-) {
+): Effect.Effect<A | null, OpenFoodFactsError | OpenFoodFactsRefused> {
   const { deadline, missing } = CALLS[operation];
   const decode = Schema.decodeUnknownEffect(schema);
   return client.get(url).pipe(
@@ -104,17 +111,31 @@ export function openFoodFactsJson<A>(
         '2xx': (response) => Effect.flatMap(response.json, decode),
         // Only a product read can be told "no such thing". The taxonomy answers
         // 200 {} for a tag it does not know, so a 404 there is the endpoint gone.
-        404: () => (missing === 'null' ? Effect.succeed(null) : Effect.fail(new OpenFoodFactsRefused())),
-        orElse: () => Effect.fail(new OpenFoodFactsRefused()),
+        404: () => (missing === 'null' ? Effect.succeed(null) : Effect.fail(OpenFoodFactsRefused.make())),
+        orElse: () => Effect.fail(OpenFoodFactsRefused.make()),
       }),
     ),
     Effect.timeout(deadline),
     Effect.mapError((cause) =>
-      cause instanceof OpenFoodFactsRefused ? cause : new OpenFoodFactsError({ cause }),
+      isRefused(cause) ? cause : OpenFoodFactsError.make({ cause }),
     ),
     observeDependency({ dependency: 'catalog', operation, provider: 'open-food-facts' }),
   );
 }
+
+export const openFoodFactsJson: {
+  <A>(
+    url: string,
+    schema: Schema.Decoder<A>,
+    operation: OpenFoodFactsCall,
+  ): (client: HttpClient.HttpClient) => Effect.Effect<A | null, OpenFoodFactsError | OpenFoodFactsRefused>;
+  <A>(
+    client: HttpClient.HttpClient,
+    url: string,
+    schema: Schema.Decoder<A>,
+    operation: OpenFoodFactsCall,
+  ): Effect.Effect<A | null, OpenFoodFactsError | OpenFoodFactsRefused>;
+} = dual(4, jsonOf);
 
 const BASE_URL = 'https://world.openfoodfacts.org/api/v2/product';
 const SEARCH_URL = 'https://world.openfoodfacts.org/api/v2/search';
@@ -131,7 +152,7 @@ const BEVERAGE_TAGS = new Set([
   'en:hot-beverages',
   'en:alcoholic-beverages',
 ]);
-const FIELDS = [
+const FIELDS = Arr.join([
   'product_name',
   'product_name_fr',
   'product_name_en',
@@ -151,7 +172,7 @@ const FIELDS = [
   'image_front_small_url',
   'image_front_url',
   'image_url',
-].join(',');
+], ',');
 
 export const fetchProduct = Effect.fn('fetchProduct')(function* (
   barcode: string,
@@ -164,18 +185,26 @@ export const fetchProduct = Effect.fn('fetchProduct')(function* (
     'product',
   );
   if (body?.status !== 1) return null;
-  if (!body.product) return yield* new OpenFoodFactsError({ cause: 'found, with no product' });
+  if (body.product === undefined) return yield* OpenFoodFactsError.make({ cause: 'found, with no product' });
 
   return toCatalogProduct(barcode, body.product);
 });
 
-export function toCatalogProduct(barcode: string, product: OffProduct): CatalogProduct | null {
-  const name = product.product_name_fr?.trim() || product.product_name?.trim();
+/** The text without its surrounding spaces, when there is any. */
+function trimmed(value: string | undefined): string | undefined {
+  return value === undefined ? undefined : Str.trim(value);
+}
+
+export const toCatalogProduct: {
+  (product: OffProduct): (barcode: string) => CatalogProduct | null;
+  (barcode: string, product: OffProduct): CatalogProduct | null;
+} = dual(2, (barcode: string, product: OffProduct): CatalogProduct | null => {
+  const name = trimmed(product.product_name_fr) || trimmed(product.product_name);
   const kcal = product.nutriments?.['energy-kcal_100g'];
 
   // A product without a name or without calories is useless to us: better to
   // fall back on the AI path than to log a nameless zero.
-  if (!name || typeof kcal !== 'number') return null;
+  if (name === undefined || name === '' || typeof kcal !== 'number') return null;
 
   return {
     barcode,
@@ -188,29 +217,29 @@ export function toCatalogProduct(barcode: string, product: OffProduct): CatalogP
     fatPer100: product.nutriments?.fat_100g ?? 0,
     fiberPer100: product.nutriments?.fiber_100g ?? 0,
     // Percent by volume into grams: ethanol weighs 0.789 g a millilitre.
-    alcoholPer100: Math.round((product.nutriments?.alcohol_100g ?? 0) * 0.789 * 10) / 10,
+    alcoholPer100: Num.round((product.nutriments?.alcohol_100g ?? 0) * 0.789, 1),
     sugarsPer100: product.nutriments?.sugars_100g ?? null,
     satFatPer100: product.nutriments?.['saturated-fat_100g'] ?? null,
     saltPer100: product.nutriments?.salt_100g ?? null,
     nutriscoreGrade: grade_(product.nutriscore_grade),
     nutriscorePoints: typeof product.nutriscore_score === 'number' ? product.nutriscore_score : null,
     novaGroup: typeof product.nova_group === 'number' ? product.nova_group : null,
-    additives: (product.additives_tags ?? []).map((tag) => tag.replace('en:', '')),
-    organic: (product.labels_tags ?? []).some((tag) => tag.includes('organic')),
-    allergens: (product.allergens_tags ?? []).map((tag) => tag.replace(/^[a-z]{2}:/, '')),
-    ingredients: product.ingredients_text_fr?.trim() || product.ingredients_text?.trim() || null,
+    additives: Arr.map(product.additives_tags ?? [], (tag) => Str.replace(tag, 'en:', '')),
+    organic: Arr.some(product.labels_tags ?? [], (tag) => Str.includes(tag, 'organic')),
+    allergens: Arr.map(product.allergens_tags ?? [], (tag) => Str.replace(tag, /^[a-z]{2}:/, '')),
+    ingredients: trimmed(product.ingredients_text_fr) || trimmed(product.ingredients_text) || null,
     categories: shelvesOf(product.categories_tags),
-    beverage: (product.categories_tags ?? []).some((tag) => BEVERAGE_TAGS.has(tag)),
+    beverage: Arr.some(product.categories_tags ?? [], (tag) => BEVERAGE_TAGS.has(tag)),
     servingG: toGrams(product.serving_quantity),
     packageG: toGrams(product.product_quantity),
     // The small front image is enough for a thumbnail and a tenth of the weight.
     imageUrl: product.image_front_small_url ?? product.image_front_url ?? product.image_url ?? null,
   };
-}
+});
 
 /** The name for English: the English one, else the label's own. Null leaves the French one. */
 function englishName(product: OffProduct): string | null {
-  return product.product_name_en?.trim() || product.product_name?.trim() || null;
+  return trimmed(product.product_name_en) || trimmed(product.product_name) || null;
 }
 
 /**
@@ -219,7 +248,7 @@ function englishName(product: OffProduct): string | null {
  * search cannot match it.
  */
 export function shelvesOf(tags?: string[]): string[] {
-  return (tags ?? []).filter((tag) => /^en:[a-z0-9-]+$/.test(tag)).reverse();
+  return Arr.filter(tags ?? [], (tag) => /^en:[a-z0-9-]+$/.test(tag)).reverse();
 }
 
 /** Anything but the five letters means the rating could not be computed. */
@@ -228,15 +257,15 @@ function grade_(value?: string): string | null {
 }
 
 function firstBrand(brands?: string): string | null {
-  const first = brands?.split(',')[0]?.trim();
-  return first && first.length > 0 ? first : null;
+  const first = brands === undefined ? undefined : Str.trim(Str.split(brands, ',')[0]);
+  return first !== undefined && first.length > 0 ? first : null;
 }
 
 function toGrams(value: number | string | undefined): number | null {
   if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : null;
   if (typeof value !== 'string') return null;
 
-  const parsed = Number.parseFloat(value.replace(',', '.'));
+  const parsed = Number.parseFloat(Str.replace(value, ',', '.'));
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
@@ -279,7 +308,7 @@ const searchShelf = Effect.fn('searchShelf')(function* (
   });
 
   const body = yield* openFoodFactsJson(client, `${SEARCH_URL}?${query.toString()}`, searchResponseSchema, 'shelf');
-  const products = (body?.products ?? []).flatMap((entry) => {
+  const products = Arr.flatMap(body?.products ?? [], (entry) => {
     const parsed = safeParse(shelfProductSchema, entry);
     return parsed.success ? [parsed.data] : [];
   });
@@ -291,33 +320,38 @@ const searchShelf = Effect.fn('searchShelf')(function* (
  * then what people actually buy. One line per product, whatever the number of
  * barcodes the same jar is sold under.
  */
-export function pickAlternatives(
-  products: (OffProduct & { code?: string })[],
-  betterThan: string,
-  limit: number = 3,
-): Alternative[] {
-  const seen = new Set<string>();
-  const found: Alternative[] = [];
+export const pickAlternatives: {
+  (betterThan: string, limit?: number): (products: (OffProduct & { code?: string })[]) => Alternative[];
+  (products: (OffProduct & { code?: string })[], betterThan: string, limit?: number): Alternative[];
+} = dual(
+  // The shelf comes first as a list; the pipeable form starts with the grade.
+  (args) => Arr.isArray(args[0]),
+  (products: (OffProduct & { code?: string })[], betterThan: string, limit: number = 3): Alternative[] => {
+    const seen = new Set<string>();
+    const found: Alternative[] = [];
 
-  for (const product of products) {
-    const alternative = toAlternative(product);
-    if (alternative === null || alternative.nutriscoreGrade >= betterThan) continue;
+    for (const product of products) {
+      const alternative = toAlternative(product);
+      if (alternative === null || alternative.nutriscoreGrade >= betterThan) continue;
 
-    // One line per brand: three sugar-free colas are one suggestion, not three.
-    const key = (alternative.brand ?? alternative.name).toLowerCase().replace(/[^a-z0-9]+/g, '');
-    if (seen.has(key)) continue;
+      // One line per brand: three sugar-free colas are one suggestion, not three.
+      const key = pipe(alternative.brand ?? alternative.name, Str.toLowerCase, Str.replace(/[^a-z0-9]+/g, ''));
+      if (seen.has(key)) continue;
 
-    seen.add(key);
-    found.push(alternative);
-  }
+      seen.add(key);
+      found.push(alternative);
+    }
 
-  return found.sort((a, b) => a.nutriscoreGrade.localeCompare(b.nutriscoreGrade)).slice(0, limit);
-}
+    return found.sort((a, b) => Str.localeCompare(a.nutriscoreGrade, b.nutriscoreGrade)).slice(0, limit);
+  },
+);
 
 export function toAlternative(product: OffProduct & { code?: string }): Alternative | null {
-  const name = product.product_name_fr?.trim() || product.product_name?.trim();
+  const name = trimmed(product.product_name_fr) || trimmed(product.product_name);
   const grade = grade_(product.nutriscore_grade);
-  if (!product.code || !name || grade === null) return null;
+  if (product.code === undefined || product.code === '' || name === undefined || name === '' || grade === null) {
+    return null;
+  }
 
   return {
     barcode: product.code,
