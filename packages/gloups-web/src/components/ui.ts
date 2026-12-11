@@ -1,3 +1,4 @@
+import { Array as Arr, Function, pipe } from "effect";
 import type { Html } from "effect/ui/html";
 
 export type ButtonVariant =
@@ -27,14 +28,26 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
   sm: "h-8 rounded-lg px-3 text-xs",
 };
 
+/** The classes that are there: an empty or missing one adds nothing. */
+const isClass = (value: string | undefined): value is string =>
+  value !== undefined && value !== "";
+
+/**
+ * Every argument is optional, and the first two are strings like the last, so
+ * no pipeable form could tell them apart: they come as one rest parameter.
+ */
 export const buttonClass = (
-  variant: ButtonVariant = "default",
-  size: ButtonSize = "default",
-  extra?: string
+  ...[variant = "default", size = "default", extra]: [
+    variant?: ButtonVariant,
+    size?: ButtonSize,
+    extra?: string,
+  ]
 ) =>
-  [BUTTON_BASE, BUTTON_VARIANTS[variant], BUTTON_SIZES[size], extra]
-    .filter(Boolean)
-    .join(" ");
+  pipe(
+    [BUTTON_BASE, BUTTON_VARIANTS[variant], BUTTON_SIZES[size], extra],
+    Arr.filter(isClass),
+    Arr.join(" ")
+  );
 
 export const Wordmark = <M>(h: Html.H<M>) =>
   h.p
@@ -61,10 +74,23 @@ export const CardContent = <M>(h: Html.H<M>) => h.div.class("px-6");
 export const CardFooter = <M>(h: Html.H<M>) =>
   h.footer.class("flex items-center gap-2 px-6");
 
-export const Separator = <M>(h: Html.H<M>, extra?: string) =>
+const separator = <M>(h: Html.H<M>, extra?: string) =>
   h.hr.class(
-    ["bg-border h-px w-full border-0", extra].filter(Boolean).join(" ")
+    pipe(
+      ["bg-border h-px w-full border-0", extra],
+      Arr.filter(isClass),
+      Arr.join(" ")
+    )
   );
+
+/** A rule between two parts, `Separator(h)`, or `Separator(extra)(h)` in a pipe. */
+export const Separator: {
+  (extra?: string): <M>(h: Html.H<M>) => ReturnType<typeof separator<M>>;
+  <M>(h: Html.H<M>, extra?: string): ReturnType<typeof separator<M>>;
+} = Function.dual(
+  (args) => args[0] !== undefined && typeof args[0] !== "string",
+  separator
+);
 
 export const InputClass =
   "border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-10 w-full rounded-xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50";

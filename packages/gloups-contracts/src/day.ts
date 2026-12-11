@@ -1,3 +1,5 @@
+import * as Arr from 'effect/Array';
+import * as Num from 'effect/Number';
 import * as Schema from 'effect/Schema';
 import { nonNegative, nonNegativeInt, list, withDefault } from './schema';
 import { mealSchema, mealTypeSchema, type Meal, type MealType } from './meal';
@@ -96,15 +98,15 @@ export interface DayInput {
 }
 
 export function summariseDay(input: DayInput): DaySummary {
-  const counted = input.meals.filter((meal) => meal.status === 'analyzed');
+  const counted = Arr.filter(input.meals, (meal) => meal.status === 'analyzed');
   // To the tenth, so 0.1 g and 0.2 g read 0.3 g and not float dust.
   const sum = (pick: (meal: Meal) => number) =>
-    Math.round(counted.reduce((total, meal) => total + pick(meal), 0) * 10) / 10;
+    Num.round(Num.sumAll(Arr.map(counted, pick)), 1);
 
   const budgetKcal = input.baseBudgetKcal + input.activeKcal;
   const consumedKcal = sum((meal) => meal.totalKcal);
   // A plan already eaten is a meal like any other: it must not be counted twice.
-  const waiting = input.planned.filter((meal) => meal.doneMealId === null);
+  const waiting = Arr.filter(input.planned, (meal) => meal.doneMealId === null);
 
   return {
     budgetKcal,
@@ -121,7 +123,7 @@ export function summariseDay(input: DayInput): DaySummary {
     adjustKcal: input.adjustKcal,
     adjustment: input.adjustment,
     planned: waiting,
-    plannedKcal: waiting.reduce((total, meal) => total + meal.totalKcal, 0),
+    plannedKcal: Num.sumAll(Arr.map(waiting, (meal) => meal.totalKcal)),
     hunger: input.hunger,
     fasted: input.fasted,
     asksHunger: input.asksHunger,
@@ -134,7 +136,7 @@ export function summariseDay(input: DayInput): DaySummary {
     fat: { consumedG: sum((m) => m.fatG), targetG: input.targets.fatG },
     fiber: { consumedG: sum((m) => m.fiberG), targetG: input.targets.fiberG },
     alcoholG: sum((m) => m.alcoholG),
-    pendingCount: input.meals.filter((meal) => meal.status === 'pending').length,
+    pendingCount: Arr.filter(input.meals, (meal) => meal.status === 'pending').length,
     meals: input.meals,
   };
 }

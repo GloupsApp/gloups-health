@@ -1,3 +1,5 @@
+import * as Arr from 'effect/Array';
+import * as DateTime from 'effect/DateTime';
 import { summariseDay } from './day';
 import type { Meal, MealStatus } from './meal';
 
@@ -14,7 +16,7 @@ const meal = (
   scale: null,
   scaleFactor: 1,
   eatenShare: 1,
-  eatenAt: new Date('2026-09-09T12:00:00Z'),
+  eatenAt: DateTime.toDateUtc(DateTime.makeUnsafe('2026-09-09T12:00:00Z')),
   mealType: 'lunch',
   source: 'photo',
   status,
@@ -213,7 +215,7 @@ describe('summariseDay rounding', () => {
       fasted: [],
       meals: [meal(100, 0.1, 0.1, 0.1, 0.1), meal(200, 0.2, 0.2, 0.2, 0.2)],
     });
-    expect([summary.protein, summary.carb, summary.fat, summary.fiber].map((macro) => macro.consumedG)).toEqual([
+    expect(Arr.map([summary.protein, summary.carb, summary.fat, summary.fiber], (macro) => macro.consumedG)).toEqual([
       0.3, 0.3, 0.3, 0.3,
     ]);
   });

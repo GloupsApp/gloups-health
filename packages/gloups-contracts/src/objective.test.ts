@@ -1,3 +1,5 @@
+import * as Arr from 'effect/Array';
+import * as DateTime from 'effect/DateTime';
 import { computeDayObjective, usualActivity, type ObjectiveInput } from './nutrition';
 
 const base: ObjectiveInput = {
@@ -97,7 +99,7 @@ describe('computeDayObjective', () => {
 describe('usualActivity', () => {
   const fortnight = (kcal: (index: number) => number) =>
     Array.from({ length: 14 }, (_, index) => ({
-      date: new Date(Date.UTC(2026, 8, 19 + index)).toISOString().slice(0, 10),
+      date: DateTime.formatIsoDateUtc(DateTime.makeUnsafe(Date.UTC(2026, 8, 19 + index))),
       activeKcal: kcal(index),
     }));
 
@@ -113,7 +115,7 @@ describe('usualActivity', () => {
     const usual = usualActivity(fortnight((index) => (index % 2 === 0 ? 500 : 20)), '2026-10-03');
 
     expect(usual.usualKcal).toBe(500);
-    expect(usual.days.filter((day) => !day.worn)).toHaveLength(7);
+    expect(Arr.filter(usual.days, (day) => !day.worn)).toHaveLength(7);
   });
 
   it('knows no usual day under a week of watch', () => {

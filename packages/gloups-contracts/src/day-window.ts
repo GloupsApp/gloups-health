@@ -1,4 +1,7 @@
+import * as DateTime from 'effect/DateTime';
+import { dual } from 'effect/Function';
 import * as Schema from 'effect/Schema';
+import * as Str from 'effect/String';
 import { text } from './schema';
 
 /**
@@ -11,7 +14,7 @@ import { text } from './schema';
 const CLOCKS = new Map<string, Intl.DateTimeFormat>();
 const CALENDARS = new Map<string, Intl.DateTimeFormat>();
 
-function offsetMs(at: Date, timeZone: string): number {
+function offsetMs(at: number, timeZone: string): number {
   let clock = CLOCKS.get(timeZone);
   if (clock === undefined) {
     clock = new Intl.DateTimeFormat('en-US', {
@@ -41,46 +44,57 @@ function offsetMs(at: Date, timeZone: string): number {
     else if (part.type === 'minute') minute = Number(part.value);
     else if (part.type === 'second') second = Number(part.value);
   }
-  return Date.UTC(year, month - 1, day, hour, minute, second) - Math.floor(at.getTime() / 1000) * 1000;
+  return Date.UTC(year, month - 1, day, hour, minute, second) - Math.floor(at / 1000) * 1000;
+}
+
+/** The instant as a `Date`, which is what callers store and compare. */
+function dateAt(epochMillis: number): Date {
+  return DateTime.toDateUtc(DateTime.makeUnsafe(epochMillis));
 }
 
 /** The first instant of a calendar day, given as its UTC midnight. */
 function dayStart(naive: number, timeZone: string): number {
   // Two passes: the offset itself can differ on either side of a clock change.
-  const guess = naive - offsetMs(new Date(naive), timeZone);
-  const start = naive - offsetMs(new Date(guess), timeZone);
+  const guess = naive - offsetMs(naive, timeZone);
+  const start = naive - offsetMs(guess, timeZone);
   // Where the clock jumps over midnight, that lands in the evening before:
   // the day then starts at the jump, which midnight on the old offset is.
-  const offset = offsetMs(new Date(start), timeZone);
+  const offset = offsetMs(start, timeZone);
   return start + offset < naive ? naive - offset : start;
 }
 
 /** The instants a calendar day spans for someone in that zone. */
-export function dayWindow(date: string, timeZone: string): { start: Date; end: Date } {
+export const dayWindow: {
+  (timeZone: string): (date: string) => { start: Date; end: Date };
+  (date: string, timeZone: string): { start: Date; end: Date };
+} = dual(2, (date: string, timeZone: string): { start: Date; end: Date } => {
   const naive = Date.parse(`${date}T00:00:00.000Z`);
   return {
-    start: new Date(dayStart(naive, timeZone)),
-    end: new Date(dayStart(naive + 86_400_000, timeZone) - 1),
+    start: dateAt(dayStart(naive, timeZone)),
+    end: dateAt(dayStart(naive + 86_400_000, timeZone) - 1),
   };
-}
+});
 
 /** Which calendar day an instant falls on for someone in that zone. */
-export function dayKey(at: Date, timeZone: string): string {
+export const dayKey: {
+  (timeZone: string): (at: Date) => string;
+  (at: Date, timeZone: string): string;
+} = dual(2, (at: Date, timeZone: string): string => {
   let calendar = CALENDARS.get(timeZone);
   if (calendar === undefined) {
     calendar = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
     CALENDARS.set(timeZone, calendar);
   }
   return calendar.format(at);
-}
+});
 
 /** A calendar day, YYYY-MM-DD, that exists: no 2026-02-30. */
 export const isoDateSchema = Schema.String.check(
   Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/),
   Schema.makeFilter(
     (date) => {
-      const at = new Date(`${date}T00:00:00.000Z`);
-      return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(date);
+      const at = Date.parse(`${date}T00:00:00.000Z`);
+      return !Number.isNaN(at) && DateTime.makeUnsafe(at).pipe(DateTime.formatIso, Str.startsWith(date));
     },
     { message: 'invalid_date' },
   ),

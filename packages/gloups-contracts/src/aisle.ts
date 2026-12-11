@@ -1,3 +1,7 @@
+import * as Arr from 'effect/Array';
+import { dual, pipe } from 'effect/Function';
+import * as Str from 'effect/String';
+
 /** Store aisles, in the order a French supermarket walks them. */
 export const AISLES = [
   'produce',
@@ -61,29 +65,35 @@ const WORDS: [Aisle, AisleLanguage, string[]][] = [
 ];
 
 export function normalise(text: string): string {
-  return ` ${text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/œ/g, 'oe')
-    .replace(/[^a-z0-9 ]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()} `;
+  return ` ${pipe(
+    Str.toLowerCase(text),
+    Str.normalize('NFD'),
+    Str.replace(/[̀-ͯ]/g, ''),
+    Str.replace(/œ/g, 'oe'),
+    Str.replace(/[^a-z0-9 ]/g, ' '),
+    Str.replace(/\s+/g, ' '),
+    Str.trim,
+  )} `;
 }
 
 function rules(rows: typeof WORDS) {
-  return rows.map(
-    ([aisle, , words]) => [aisle, new RegExp(` (?:${words.join('|')})(?:e|s|es|x)? `)] as const,
+  return Arr.map(
+    rows,
+    ([aisle, , words]) => [aisle, new RegExp(` (?:${Arr.join(words, '|')})(?:e|s|es|x)? `)] as const,
   );
 }
 
 const RULES: Record<AisleLanguage, ReturnType<typeof rules>> = {
-  fr: rules(WORDS.filter(([, language]) => language === 'fr')),
+  fr: rules(Arr.filter(WORDS, ([, language]) => language === 'fr')),
   en: rules(WORDS),
 };
 
-/** The aisle of a shopping line, read in the language it was written in. */
-export function aisleFor(name: string, language: AisleLanguage = 'fr'): Aisle {
+/**
+ * The aisle of a shopping line, read in the language it was written in. The
+ * language is optional and a string like the name, so no pipeable form could
+ * tell the two apart: the rest parameter keeps the call as it is.
+ */
+export function aisleFor(name: string, ...[language = 'fr']: [language?: AisleLanguage]): Aisle {
   const text = normalise(name);
   for (const [aisle, pattern] of RULES[language]) {
     if (pattern.test(text)) return aisle;
@@ -95,10 +105,13 @@ export function aisleFor(name: string, language: AisleLanguage = 'fr'): Aisle {
  * Whether a line is something kept at home: "riz" covers "riz basmati", the
  * pantry word has to start one of the line's words, accents and case aside.
  */
-export function inPantry(name: string, pantry: string[]): boolean {
+export const inPantry: {
+  (pantry: string[]): (name: string) => boolean;
+  (name: string, pantry: string[]): boolean;
+} = dual(2, (name: string, pantry: string[]): boolean => {
   const text = normalise(name);
-  return pantry.some((entry) => {
-    const word = normalise(entry).trim();
-    return word.length > 0 && text.includes(` ${word}`);
+  return Arr.some(pantry, (entry) => {
+    const word = Str.trim(normalise(entry));
+    return word.length > 0 && Str.includes(text, ` ${word}`);
   });
-}
+});

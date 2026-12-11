@@ -1,5 +1,9 @@
+import * as DateTime from 'effect/DateTime';
 import { safeParse } from './schema';
 import { dayKey, dayWindow, isoDateSchema, timeZoneSchema } from './day-window';
+
+/** An instant from its ISO string, as the meals and the server hold it. */
+const at = (iso: string): Date => DateTime.toDateUtc(DateTime.makeUnsafe(iso));
 
 const PARIS = 'Europe/Paris';
 
@@ -27,11 +31,11 @@ describe('dayWindow', () => {
 describe('dayKey', () => {
   it('puts a meal eaten after midnight in Paris on the new day', () => {
     // Half past midnight in Paris is half past ten the evening before in UTC.
-    expect(dayKey(new Date('2026-09-10T22:30:00.000Z'), PARIS)).toBe('2026-09-11');
+    expect(dayKey(at('2026-09-10T22:30:00.000Z'), PARIS)).toBe('2026-09-11');
   });
 
   it('keeps an ordinary afternoon where it belongs', () => {
-    expect(dayKey(new Date('2026-09-10T12:00:00.000Z'), PARIS)).toBe('2026-09-10');
+    expect(dayKey(at('2026-09-10T12:00:00.000Z'), PARIS)).toBe('2026-09-10');
   });
 });
 
@@ -52,7 +56,7 @@ describe('dayWindow across clock changes', () => {
     const { start, end } = dayWindow(date, zone);
 
     expect(dayKey(start, zone)).toBe(date);
-    expect(dayKey(new Date(start.getTime() - 1), zone)).toBe(before);
+    expect(dayKey(DateTime.makeUnsafe(start.getTime() - 1).pipe(DateTime.toDateUtc), zone)).toBe(before);
     expect(dayKey(end, zone)).toBe(date);
   });
 

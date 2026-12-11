@@ -1,3 +1,6 @@
+import * as Arr from 'effect/Array';
+import { dual, pipe } from 'effect/Function';
+import * as Str from 'effect/String';
 import * as Schema from 'effect/Schema';
 import { text, nonNegative, nonNegativeInt, positiveInt, integerBetween, list, withDefault } from './schema';
 import { mealTypeSchema, type MealType } from './meal';
@@ -84,7 +87,7 @@ export const batchRequestSchema = Schema.Struct({
   /** Boxes filled raw or half done and cooked in the box on the day: a shorter session. */
   inBox: withDefault(Schema.Boolean, false),
 }).check(
-  Schema.makeFilter((request) => request.slots.every((slot) => slot.date >= request.cookDate), {
+  Schema.makeFilter((request) => Arr.every(request.slots, (slot) => slot.date >= request.cookDate), {
     message: 'slot_before_cooking',
   }),
 );
@@ -115,10 +118,13 @@ export type Batch = typeof batchSchema.Type;
  * How many dishes fill a moment's boxes: one up to three boxes, two beyond,
  * and a single dessert whatever the count.
  */
-export function dishesFor(mealType: BatchMoment, boxes: number): number {
+export const dishesFor: {
+  (boxes: number): (mealType: BatchMoment) => number;
+  (mealType: BatchMoment, boxes: number): number;
+} = dual(2, (mealType: BatchMoment, boxes: number): number => {
   if (boxes === 0) return 0;
   return mealType === 'snack' || boxes <= 3 ? 1 : 2;
-}
+});
 
 /**
  * Deals the boxes out over the slots, in time order: each dish only fills the
@@ -127,12 +133,15 @@ export function dishesFor(mealType: BatchMoment, boxes: number): number {
  * FRIDGE_DAYS after the session goes to the freezer, or is not made at all
  * when its dish does not freeze.
  */
-export function dealBoxes(recipes: BatchRecipe[], slots: BatchSlot[], cookDate: string): BatchBox[] {
-  const left = recipes.map((recipe) => recipe.portions);
+export const dealBoxes: {
+  (slots: BatchSlot[], cookDate: string): (recipes: BatchRecipe[]) => BatchBox[];
+  (recipes: BatchRecipe[], slots: BatchSlot[], cookDate: string): BatchBox[];
+} = dual(3, (recipes: BatchRecipe[], slots: BatchSlot[], cookDate: string): BatchBox[] => {
+  const left = Arr.map(recipes, (recipe) => recipe.portions);
   const cooked = Date.parse(`${cookDate}T00:00:00Z`);
   const order = { breakfast: 0, lunch: 1, snack: 2, dinner: 3 };
   const sorted = [...slots].sort(
-    (a, b) => a.date.localeCompare(b.date) || order[a.mealType] - order[b.mealType],
+    (a, b) => Str.localeCompare(a.date, b.date) || order[a.mealType] - order[b.mealType],
   );
 
   const boxes: BatchBox[] = [];
@@ -141,24 +150,26 @@ export function dealBoxes(recipes: BatchRecipe[], slots: BatchSlot[], cookDate: 
     // Nothing cooked yet to put in it.
     if (slot.date < cookDate) continue;
     const late = (Date.parse(`${slot.date}T00:00:00Z`) - cooked) / 86_400_000 > FRIDGE_DAYS;
-    const open = recipes
-      .map((recipe, index) => index)
-      .filter((index) => {
+    const open = pipe(
+      recipes,
+      Arr.map((_recipe, index) => index),
+      Arr.filter((index) => {
         const moment = recipes[index].mealType;
         return (
           left[index] > 0 &&
           (!late || recipes[index].freezes) &&
           (moment === null ? slot.mealType !== 'snack' : moment === slot.mealType)
         );
-      });
-    const fresh = open.filter((index) => index !== previous.get(slot.mealType));
+      }),
+    );
+    const fresh = Arr.filter(open, (index) => index !== previous.get(slot.mealType));
     const pool = fresh.length > 0 ? fresh : open;
     if (pool.length === 0) continue;
     // The dish with the most boxes left, other than the same moment's last one when possible.
-    const pick = pool.reduce((best, index) => (left[index] > left[best] ? index : best));
+    const pick = Arr.reduce(pool, pool[0], (best, index) => (left[index] > left[best] ? index : best));
     left[pick] -= 1;
     previous.set(slot.mealType, pick);
     boxes.push({ ...slot, recipe: pick, storage: late ? 'freezer' : 'fridge' });
   }
   return boxes;
-}
+});

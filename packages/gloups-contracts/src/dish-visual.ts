@@ -1,3 +1,6 @@
+import * as Arr from 'effect/Array';
+import { pipe } from 'effect/Function';
+import * as Str from 'effect/String';
 import type { MealType } from './meal';
 
 /** The drawings a dish can be shown with when it has no photo. */
@@ -51,21 +54,27 @@ for (const [visual, words] of WORDS) {
  * match, and at one place the first alternative that fits, so the longer word.
  */
 const PATTERN = new RegExp(
-  `(^|[^a-z])(${[...VISUALS.keys()].sort((left, right) => right.length - left.length).join('|')})(?=$|[^a-z])`,
+  `(^|[^a-z])(${Arr.join(
+    [...VISUALS.keys()].sort((left, right) => right.length - left.length),
+    '|',
+  )})(?=$|[^a-z])`,
 );
 
 /**
  * The drawing for a dish, read from its title as it is written: the first
  * word that names a dish wins, the longer one on a tie, so "gratin de
  * coquillettes" is a gratin and "chocolat chaud" a drink. Without one, the
- * moment decides.
+ * moment decides. The moment is optional and a string like the title, so no
+ * pipeable form could tell the two apart: the rest parameter keeps the call
+ * as it is.
  */
-export function dishVisual(title: string, mealType?: MealType): DishVisual {
-  const text = title
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/œ/g, 'oe');
+export function dishVisual(title: string, ...[mealType]: [mealType?: MealType]): DishVisual {
+  const text = pipe(
+    Str.toLowerCase(title),
+    Str.normalize('NFD'),
+    Str.replace(/[̀-ͯ]/g, ''),
+    Str.replace(/œ/g, 'oe'),
+  );
 
   const match = PATTERN.exec(text);
   if (match !== null) return VISUALS.get(match[2]) as DishVisual;

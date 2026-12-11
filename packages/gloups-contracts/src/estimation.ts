@@ -1,3 +1,6 @@
+import * as Arr from 'effect/Array';
+import { dual } from 'effect/Function';
+import * as Num from 'effect/Number';
 import * as Schema from 'effect/Schema';
 import { text, maxText, positive, between, integerBetween, list, withDefault } from './schema';
 import { itemAlternativeSchema } from './meal';
@@ -68,24 +71,26 @@ export interface EstimationTotals {
  * the same uncertainty as the big one. The floor keeps the range honest about
  * which model did the work.
  */
-export function totalsFromEstimation(
-  estimation: Estimation,
-  minUncertainty = 0,
-): EstimationTotals {
-  const sum = (pick: (item: EstimationItem) => number) =>
-    estimation.items.reduce((total, item) => total + pick(item), 0);
+export const totalsFromEstimation: {
+  (minUncertainty?: number): (estimation: Estimation) => EstimationTotals;
+  (estimation: Estimation, minUncertainty?: number): EstimationTotals;
+} = dual(
+  (args) => typeof args[0] === 'object',
+  (estimation: Estimation, minUncertainty = 0): EstimationTotals => {
+    const sum = (pick: (item: EstimationItem) => number) => Num.sumAll(Arr.map(estimation.items, pick));
 
-  const totalKcal = Math.round(sum((item) => item.kcal));
-  const spread = Math.round(totalKcal * Math.max(estimation.uncertainty, minUncertainty));
+    const totalKcal = Math.round(sum((item) => item.kcal));
+    const spread = Math.round(totalKcal * Math.max(estimation.uncertainty, minUncertainty));
 
-  return {
-    totalKcal,
-    kcalLow: Math.max(0, totalKcal - spread),
-    kcalHigh: totalKcal + spread,
-    proteinG: Math.round(sum((item) => item.proteinG) * 10) / 10,
-    carbG: Math.round(sum((item) => item.carbG) * 10) / 10,
-    fatG: Math.round(sum((item) => item.fatG) * 10) / 10,
-    fiberG: Math.round(sum((item) => item.fiberG) * 10) / 10,
-    alcoholG: Math.round(sum((item) => item.alcoholG) * 10) / 10,
-  };
-}
+    return {
+      totalKcal,
+      kcalLow: Math.max(0, totalKcal - spread),
+      kcalHigh: totalKcal + spread,
+      proteinG: Num.round(sum((item) => item.proteinG), 1),
+      carbG: Num.round(sum((item) => item.carbG), 1),
+      fatG: Num.round(sum((item) => item.fatG), 1),
+      fiberG: Num.round(sum((item) => item.fiberG), 1),
+      alcoholG: Num.round(sum((item) => item.alcoholG), 1),
+    };
+  },
+);

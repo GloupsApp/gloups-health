@@ -1,4 +1,4 @@
-import { Layer, Schema } from "effect";
+import { Array as Arr, Layer, pipe, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -139,18 +139,20 @@ const AgentsPageBase = Html.component({
             .children(SparklesIcon(h)),
           h.span.class("grid flex-1 gap-1").children(
             h.span.class("font-medium").children(agent.name),
-            h.span
-              .class("text-muted-foreground text-sm")
-              .children(
-                [host, connectedLabel]
-                  .filter((part): part is string => part !== null)
-                  .join(" · ")
-              ),
-            h.span
-              .class("text-muted-foreground text-sm")
-              .children(
-                agent.scopes.map((scope) => SCOPE_COPY[scope].title).join(", ")
-              ),
+            h.span.class("text-muted-foreground text-sm").children(
+              pipe(
+                [host, connectedLabel],
+                Arr.filter((part): part is string => part !== null),
+                Arr.join(" · ")
+              )
+            ),
+            h.span.class("text-muted-foreground text-sm").children(
+              pipe(
+                agent.scopes,
+                Arr.map((scope) => SCOPE_COPY[scope].title),
+                Arr.join(", ")
+              )
+            ),
             asking
               ? h.span.class("mt-2 flex flex-wrap items-center gap-2").children(
                   h.span
@@ -238,7 +240,7 @@ const AgentsPageBase = Html.component({
             AsyncResult.isSuccess(agents) && agents.value.length > 0
               ? h.ul
                   .class("divide-border divide-y")
-                  .children(agents.value.map(renderRow))
+                  .children(Arr.map(agents.value, renderRow))
               : null
           ),
         Separator(h),

@@ -1,6 +1,6 @@
 import type { AgentScope } from "@gloups/contracts";
 import { agentScopeSchema } from "@gloups/contracts";
-import { Layer, Schema } from "effect";
+import { Array as Arr, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -89,8 +89,8 @@ const ConsentPageBase = Html.component({
       return $.evolve({
         kept: (current) =>
           checked
-            ? asked.filter((s) => s === scope || current.includes(s))
-            : current.filter((s) => s !== scope),
+            ? Arr.filter(asked, (s) => s === scope || current.includes(s))
+            : Arr.filter(current, (s) => s !== scope),
       });
     },
   },
@@ -174,7 +174,7 @@ const ConsentPageBase = Html.component({
                 h.legend
                   .class("mb-1 text-sm font-medium")
                   .children("It asks to"),
-                asked.map((scopeName: AgentScope) => {
+                Arr.map(asked, (scopeName: AgentScope) => {
                   const copy = SCOPE_COPY[scopeName];
                   const isChecked = model.kept.includes(scopeName);
 
