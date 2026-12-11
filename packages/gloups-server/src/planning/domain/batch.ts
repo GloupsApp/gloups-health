@@ -11,7 +11,8 @@ import {
   type MealType,
 } from '@gloups/contracts';
 import type { Language } from '../../shared/domain/language';
-import { Schema } from 'effect';
+import { Array as Arr, Option, pipe, Schema, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import type { SlotContent } from './planned-meal';
 
 export const BatchId = Schema.String.pipe(Schema.brand('BatchId'));
@@ -58,15 +59,13 @@ export interface BatchLine {
   readonly usedFor: string | null;
 }
 
-export function momentTargets(
-  slots: readonly BatchSlot[],
-  cookDate: string,
-  budget: DayBudget,
-  skipped: MealType[],
-): BatchMomentTarget[] {
+export const momentTargets: {
+  (cookDate: string, budget: DayBudget, skipped: MealType[]): (slots: readonly BatchSlot[]) => BatchMomentTarget[];
+  (slots: readonly BatchSlot[], cookDate: string, budget: DayBudget, skipped: MealType[]): BatchMomentTarget[];
+} = dual(4, (slots: readonly BatchSlot[], cookDate: string, budget: DayBudget, skipped: MealType[]) => {
   const cooked = Date.parse(`${cookDate}T00:00:00Z`);
-  return MOMENTS.map((mealType) => {
-    const own = slots.filter((slot) => slot.mealType === mealType);
+  const moments = Arr.map(MOMENTS, (mealType) => {
+    const own = Arr.filter(slots, (slot) => slot.mealType === mealType);
     // A box is the size of the same meal cooked on the day: its part of an ordinary day.
     const base = budget.baseBudgetKcal;
     const kcal = mealTargetKcal({ mealType, budgetKcal: base, remainingKcal: base, settled: [], skipped });
@@ -74,7 +73,8 @@ export function momentTargets(
     return {
       mealType,
       boxes: own.length,
-      fridgeBoxes: own.filter(
+      fridgeBoxes: Arr.filter(
+        own,
         (slot) => (Date.parse(`${slot.date}T00:00:00Z`) - cooked) / DAY_MS <= FRIDGE_DAYS,
       ).length,
       dishes: dishesFor(mealType, own.length),
@@ -84,31 +84,40 @@ export function momentTargets(
       fatPerBox: Math.round(budget.fatG * part),
       fiberPerBox: Math.round(budget.fiberG * part),
     };
-  }).filter((moment) => moment.boxes > 0);
-}
+  });
+  return Arr.filter(moments, (moment) => moment.boxes > 0);
+});
 
-export function sessionMinutes(moments: readonly BatchMomentTarget[], inBox: boolean): number {
-  const dishes = moments.reduce((total, moment) => total + moment.dishes, 0);
+export const sessionMinutes: {
+  (inBox: boolean): (moments: readonly BatchMomentTarget[]) => number;
+  (moments: readonly BatchMomentTarget[], inBox: boolean): number;
+} = dual(2, (moments: readonly BatchMomentTarget[], inBox: boolean): number => {
+  const dishes = Arr.reduce(moments, 0, (total, moment) => total + moment.dishes);
   return Math.min(MAX_MINUTES, MINUTES_AROUND + dishes * (inBox ? MINUTES_PER_DISH_IN_BOX : MINUTES_PER_DISH));
-}
+});
 
 /** A step pointing past the dishes would name one that does not exist. */
 export function withoutStraySteps(answer: BatchAnswer): BatchAnswer {
   return {
     ...answer,
-    steps: answer.steps.filter((one) => one.recipe === null || one.recipe < answer.recipes.length),
+    steps: Arr.filter(answer.steps, (one) => one.recipe === null || one.recipe < answer.recipes.length),
   };
 }
 
 /** The dishes a line goes into, as the list shows them under its name. */
-export function usedFor(batch: Batch, recipes: number[]): string | null {
-  const titles = [...new Set(recipes)]
-    .map((index) => batch.recipes[index]?.title)
-    .filter((title): title is string => title !== undefined)
+export const usedFor: {
+  (recipes: number[]): (batch: Batch) => string | null;
+  (batch: Batch, recipes: number[]): string | null;
+} = dual(2, (batch: Batch, recipes: number[]): string | null => {
+  const titles = pipe(
+    [...new Set(recipes)],
+    Arr.map((index) => batch.recipes[index]?.title),
+    Arr.filter((title): title is string => title !== undefined),
     // "Chili sin carne, riz" reads as "Chili sin carne" once it is a tag.
-    .map((title) => title.split(',')[0].trim());
-  return titles.length === 0 ? null : titles.join(', ');
-}
+    Arr.map((title) => Str.trim(Str.split(title, ',')[0])),
+  );
+  return titles.length === 0 ? null : Arr.join(titles, ', ');
+});
 
 const BOX_WORDS: Record<Language, { freezer: string; fridge: string; finish: string }> = {
   fr: {
@@ -129,8 +138,8 @@ const BOX_WORDS: Record<Language, { freezer: string; fridge: string; finish: str
  */
 function boxNote(recipe: BatchRecipe, storage: 'fridge' | 'freezer', language: Language): string {
   const words = BOX_WORDS[language];
-  const finish = recipe.finish === null ? '' : ` ${words.finish}: ${recipe.finish.replace(/\.$/, '')}.`;
-  return `${words[storage]} ${recipe.reheat.replace(/\.$/, '')}.${finish}`;
+  const finish = recipe.finish === null ? '' : ` ${words.finish}: ${Str.replace(recipe.finish, /\.$/, '')}.`;
+  return `${words[storage]} ${Str.replace(recipe.reheat, /\.$/, '')}.${finish}`;
 }
 
 /**
@@ -138,41 +147,55 @@ function boxNote(recipe: BatchRecipe, storage: 'fridge' | 'freezer', language: L
  * the thread, and its shopping joins the list. A line the old dish shared with
  * another keeps its quantity, which may leave a little extra in the basket.
  */
-export function replaceDish(plan: BatchAnswer, index: number, dish: BatchAnswer): BatchAnswer {
+export const replaceDish: {
+  (index: number, dish: BatchAnswer): (plan: BatchAnswer) => BatchAnswer;
+  (plan: BatchAnswer, index: number, dish: BatchAnswer): BatchAnswer;
+} = dual(3, (plan: BatchAnswer, index: number, dish: BatchAnswer): BatchAnswer => {
   const old = plan.recipes[index];
-  const recipes = plan.recipes.map((recipe, at) =>
+  const recipes = Arr.map(plan.recipes, (recipe, at) =>
     at === index ? { ...dish.recipes[0], mealType: old.mealType, portions: old.portions } : recipe,
   );
 
-  const kept = plan.steps.filter((step) => step.recipe !== index);
-  const first = plan.steps.findIndex((step) => step.recipe === index);
+  const kept = Arr.filter(plan.steps, (step) => step.recipe !== index);
   // No step of its own before: the new ones go ahead of the boxing, which comes last.
-  const at = first === -1 ? Math.max(0, kept.length - 1) : first;
-  const own = dish.steps.map((step) => ({ ...step, recipe: index }));
+  const at = Option.getOrElse(
+    Arr.findFirstIndex(plan.steps, (step) => step.recipe === index),
+    () => Math.max(0, kept.length - 1),
+  );
+  const own = Arr.map(dish.steps, (step) => ({ ...step, recipe: index }));
   const steps = [...kept.slice(0, at), ...own, ...kept.slice(at)];
 
-  const shopping = plan.shopping
-    .filter((line) => line.recipes.length === 0 || line.recipes.some((one) => one !== index))
-    .map((line) => ({ ...line, recipes: line.recipes.filter((one) => one !== index) }));
+  const shopping = pipe(
+    plan.shopping,
+    Arr.filter((line) => line.recipes.length === 0 || Arr.some(line.recipes, (one) => one !== index)),
+    Arr.map((line) => ({ ...line, recipes: Arr.filter(line.recipes, (one) => one !== index) })),
+  );
   for (const line of dish.shopping) {
-    const same = shopping.find((one) => one.name.toLowerCase() === line.name.toLowerCase());
+    const name = Str.toLowerCase(line.name);
+    const same = Option.getOrUndefined(Arr.findFirst(shopping, (one) => Str.toLowerCase(one.name) === name));
     if (same === undefined) {
       shopping.push({ ...line, recipes: [index] });
       continue;
     }
     same.recipes.push(index);
-    same.quantity = [same.quantity, line.quantity].filter((part) => part !== null).join(' + ') || null;
+    same.quantity =
+      Arr.join(
+        Arr.filter([same.quantity, line.quantity], (part): part is string => part !== null),
+        ' + ',
+      ) || null;
   }
 
   return { recipes, steps, shopping };
-}
+});
 
 /** What a box puts in its slot. What the slot already says of the dish stays. */
-export function boxContent(
-  batch: Batch,
-  box: Batch['boxes'][number],
-  language: Language,
-): Omit<SlotContent, 'description' | 'steps'> {
+type Box = Batch['boxes'][number];
+type BoxContent = Omit<SlotContent, 'description' | 'steps'>;
+
+export const boxContent: {
+  (box: Box, language: Language): (batch: Batch) => BoxContent;
+  (batch: Batch, box: Box, language: Language): BoxContent;
+} = dual(3, (batch: Batch, box: Box, language: Language): BoxContent => {
   const recipe = batch.recipes[box.recipe];
   return {
     title: recipe.title,
@@ -188,28 +211,32 @@ export function boxContent(
     batchId: batch.id,
     note: boxNote(recipe, box.storage, language),
   };
-}
+});
 
 /**
  * What the session adds to the list, and what is already waiting there and
  * joins it rather than being bought twice. The pantry stays out of both.
  */
-export function sessionShopping(
-  batch: Batch,
-  waiting: readonly string[],
-  pantry: Parameters<typeof inPantry>[1],
-): { readonly fresh: BatchLine[]; readonly joining: BatchLine[] } {
-  const known = new Set(waiting.map((name) => name.toLowerCase()));
-  const lines = batch.shopping
-    .filter((line) => !inPantry(line.name, pantry))
-    .map((line) => ({
+type Pantry = Parameters<typeof inPantry>[1];
+type SessionShopping = { readonly fresh: BatchLine[]; readonly joining: BatchLine[] };
+
+export const sessionShopping: {
+  (waiting: readonly string[], pantry: Pantry): (batch: Batch) => SessionShopping;
+  (batch: Batch, waiting: readonly string[], pantry: Pantry): SessionShopping;
+} = dual(3, (batch: Batch, waiting: readonly string[], pantry: Pantry): SessionShopping => {
+  const known = new Set(Arr.map(waiting, Str.toLowerCase));
+  const lines = pipe(
+    batch.shopping,
+    Arr.filter((line) => !inPantry(line.name, pantry)),
+    Arr.map((line) => ({
       name: line.name,
       quantity: line.quantity,
       alternative: line.alternative,
       usedFor: usedFor(batch, line.recipes),
-    }));
+    })),
+  );
   return {
-    fresh: lines.filter((line) => !known.has(line.name.toLowerCase())),
-    joining: lines.filter((line) => known.has(line.name.toLowerCase())),
+    fresh: Arr.filter(lines, (line) => !known.has(Str.toLowerCase(line.name))),
+    joining: Arr.filter(lines, (line) => known.has(Str.toLowerCase(line.name))),
   };
-}
+});

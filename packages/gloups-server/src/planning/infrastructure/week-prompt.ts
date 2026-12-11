@@ -1,3 +1,4 @@
+import { Array as Arr, DateTime } from 'effect';
 import type { Kitchen, MealType } from '@gloups/contracts';
 import { describeKitchen } from '../../account/domain/kitchen';
 import type { SlotTarget } from '../domain/slot-target';
@@ -51,11 +52,12 @@ export function buildWeekMessage(input: {
   kitchen: Kitchen;
 }): string {
   const lines = [
-    `Mois: ${MONTH.format(new Date(`${input.slots[0].date}T00:00:00Z`))}.`,
+    `Mois: ${DateTime.formatIntl(DateTime.makeUnsafe(`${input.slots[0].date}T00:00:00Z`), MONTH)}.`,
     'Repas à prévoir:',
-    ...input.slots.map(
+    ...Arr.map(
+      input.slots,
       ({ date, mealType, target }, index) =>
-        `${index}. ${WEEKDAY.format(new Date(`${date}T00:00:00Z`))}, ${MOMENT[mealType]}: ${target.kcal} calories, ${Math.round(target.proteinG)} g de protéines, ${Math.round(target.carbG)} g de glucides, ${Math.round(target.fatG)} g de lipides, ${Math.round(target.fiberG)} g de fibres.`,
+        `${index}. ${DateTime.formatIntl(DateTime.makeUnsafe(`${date}T00:00:00Z`), WEEKDAY)}, ${MOMENT[mealType]}: ${target.kcal} calories, ${Math.round(target.proteinG)} g de protéines, ${Math.round(target.carbG)} g de glucides, ${Math.round(target.fatG)} g de lipides, ${Math.round(target.fiberG)} g de fibres.`,
     ),
   ];
 
@@ -65,9 +67,9 @@ export function buildWeekMessage(input: {
   lines.push(...describeKitchen(input.kitchen, { equipment: true }));
 
   if (input.recentTitles.length > 0) {
-    lines.push(`Déjà mangé ou prévu ces derniers jours, à ne pas reproposer: ${input.recentTitles.join(', ')}.`);
+    lines.push(`Déjà mangé ou prévu ces derniers jours, à ne pas reproposer: ${Arr.join(input.recentTitles, ', ')}.`);
   }
   if (input.inspiration !== null) lines.push(input.inspiration);
 
-  return lines.join('\n');
+  return Arr.join(lines, '\n');
 }

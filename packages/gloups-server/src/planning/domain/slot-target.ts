@@ -1,4 +1,6 @@
 import { dayKey, mealTargetKcal, mealTypeForHour, type DaySummary, type MealType } from '@gloups/contracts';
+import { Array as Arr, Option, pipe } from 'effect';
+import { dual } from 'effect/Function';
 import { localHour } from '../../shared/domain/local-hour';
 
 const MAIN_MOMENTS: MealType[] = ['breakfast', 'lunch', 'dinner'];
@@ -6,6 +8,16 @@ const MAIN_MOMENTS: MealType[] = ['breakfast', 'lunch', 'dinner'];
 export const MIN_KCAL = 150;
 /** How far past its part a meal may go before it eats into the dessert. */
 const OVERSHOOT = 1.1;
+
+interface SlotInput {
+  date: string;
+  mealType: MealType;
+  now: Date;
+  timeZone: string;
+  skipped: MealType[];
+  /** The other moments of that day planned in the same breath: still open, whatever was eaten. */
+  planning?: MealType[];
+}
 
 export interface SlotTarget {
   /** What the day has left, the meal being replaced counted back in. */
@@ -22,19 +34,13 @@ export interface SlotTarget {
  * the one being replaced, so its calories count back in; today, the moments
  * the clock has left behind are over.
  */
-export function slotTarget(
-  summary: DaySummary,
-  input: {
-    date: string;
-    mealType: MealType;
-    now: Date;
-    timeZone: string;
-    skipped: MealType[];
-    /** The other moments of that day planned in the same breath: still open, whatever was eaten. */
-    planning?: MealType[];
-  },
-): SlotTarget {
-  const replaced = summary.planned.find((meal) => meal.mealType === input.mealType)?.totalKcal ?? 0;
+export const slotTarget: {
+  (input: SlotInput): (summary: DaySummary) => SlotTarget;
+  (summary: DaySummary, input: SlotInput): SlotTarget;
+} = dual(2, (summary: DaySummary, input: SlotInput): SlotTarget => {
+  const replaced =
+    Option.getOrUndefined(Arr.findFirst(summary.planned, (meal) => meal.mealType === input.mealType))?.totalKcal ??
+    0;
   const remainingKcal = summary.remainingKcal - summary.plannedKcal + replaced;
   const moment =
     input.date === dayKey(input.now, input.timeZone)
@@ -46,12 +52,19 @@ export function slotTarget(
     mealType: input.mealType,
     budgetKcal: summary.budgetKcal,
     remainingKcal,
-    settled: [
-      ...MAIN_MOMENTS.slice(0, past),
-      ...summary.meals.filter((meal) => meal.status !== 'failed').map((meal) => meal.mealType),
-      ...summary.planned.map((meal) => meal.mealType),
-      ...summary.fasted,
-    ].filter((moment) => !(input.planning ?? []).includes(moment)),
+    settled: Arr.filter(
+      [
+        ...MAIN_MOMENTS.slice(0, past),
+        ...pipe(
+          summary.meals,
+          Arr.filter((meal) => meal.status !== 'failed'),
+          Arr.map((meal) => meal.mealType),
+        ),
+        ...Arr.map(summary.planned, (meal) => meal.mealType),
+        ...summary.fasted,
+      ],
+      (moment) => !(input.planning ?? []).includes(moment),
+    ),
     skipped: input.skipped,
   });
   const part = summary.budgetKcal > 0 ? kcal / summary.budgetKcal : 0;
@@ -64,7 +77,7 @@ export function slotTarget(
     fatG: summary.fat.targetG * part,
     fiberG: summary.fiber.targetG * part,
   };
-}
+});
 
 /** The most a meal may bring: a meal that does not fit is not a plan, whatever the model believes. */
 export function ceilingKcal(target: SlotTarget): number {

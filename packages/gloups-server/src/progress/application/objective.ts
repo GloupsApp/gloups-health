@@ -31,7 +31,7 @@ export class Objective extends Context.Service<
      */
     review(userId: UserId, now: Date): Effect.Effect<void>;
   }
->()('gloups/progress/Objective') {
+>()('@gloups/server/progress/application/objective') {
   static readonly layer = Layer.effect(
     Objective,
     Effect.gen(function* () {
@@ -42,15 +42,17 @@ export class Objective extends Context.Service<
       });
 
       const acknowledge = Effect.fn('Objective.acknowledge')(function* (userId: UserId) {
-        yield* reviews.acknowledge(userId, yield* DateTime.nowAsDate);
+        const now = yield* DateTime.nowAsDate;
+        yield* reviews.acknowledge(userId, now);
       });
 
       const undo = Effect.fn('Objective.undo')(function* (userId: UserId) {
         const move = yield* reviews.latestMove(userId);
-        if (move === undefined) return yield* new AdjustmentNotFound();
+        if (move === undefined) return yield* AdjustmentNotFound.make({});
 
-        const undone = yield* reviews.undo(userId, move, yield* DateTime.nowAsDate);
-        if (!undone) return yield* new AdjustmentNotFound();
+        const now = yield* DateTime.nowAsDate;
+        const undone = yield* reviews.undo(userId, move, now);
+        if (!undone) return yield* AdjustmentNotFound.make({});
       });
 
       const review = Effect.fn('Objective.review')(function* (userId: UserId, now: Date) {

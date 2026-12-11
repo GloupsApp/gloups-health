@@ -11,4 +11,4 @@ export class MealJournal extends Context.Service<
     findSource(userId: UserId, mealId: string): Effect.Effect<SourceMeal | undefined>;
     record(userId: UserId, entry: MealEntry, now: Date): Effect.Effect<Meal>;
   }
->()('gloups/planning/MealJournal') {}
+>()('@gloups/server/planning/application/meal-journal/MealJournal') {}

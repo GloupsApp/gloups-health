@@ -23,4 +23,4 @@ export class WeekWriter extends Context.Service<
       onMeal: (meal: WeekMeal) => Effect.Effect<void>,
     ): Effect.Effect<WeekMeal[] | null>;
   }
->()('gloups/planning/WeekWriter') {}
+>()('@gloups/server/planning/application/week-writer/WeekWriter') {}

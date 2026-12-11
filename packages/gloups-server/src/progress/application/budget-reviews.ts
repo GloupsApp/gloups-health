@@ -32,4 +32,4 @@ export class BudgetReviews extends Context.Service<
      */
     finish(userId: UserId, previous: ReviewAccount, outcome: ReviewOutcome): Effect.Effect<boolean>;
   }
->()('gloups/progress/BudgetReviews') {}
+>()('@gloups/server/progress/application/budget-reviews/BudgetReviews') {}

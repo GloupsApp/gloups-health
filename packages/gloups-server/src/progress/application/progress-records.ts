@@ -8,4 +8,4 @@ export class ProgressRecords extends Context.Service<
   {
     read(userId: UserId, lookbackDays: number, now: Date): Effect.Effect<ProgressSnapshot>;
   }
->()('gloups/progress/ProgressRecords') {}
+>()('@gloups/server/progress/application/progress-records/ProgressRecords') {}

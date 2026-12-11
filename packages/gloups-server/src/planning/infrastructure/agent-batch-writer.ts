@@ -6,7 +6,7 @@ import {
   safeParse,
   modelSchema,
 } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { Agent } from '../../ai/agent';
 import { inspiration } from '../../ai/variety';
 import { streamItems } from '../../logging/infrastructure/analysis/item-stream';
@@ -24,14 +24,15 @@ function answerJsonSchema(): Record<string, unknown> {
 
 function swapInstruction(message: string, swap: NonNullable<BatchBrief['swap']>): string {
   const old = swap.plan.recipes[swap.index];
-  return `${message}\n\nPlats déjà retenus, que tu gardes tels quels:\n${swap.plan.recipes
-    .map(
+  const kept = Arr.join(
+    Arr.map(
+      swap.plan.recipes,
       (recipe, index) =>
         `${index}. ${recipe.title} (${recipe.mealType ?? 'lunch ou dinner'}), ${recipe.portions} portions`,
-    )
-    .join(
-      '\n',
-    )}\nÉcris un seul plat, qui remplace le plat ${swap.index} sans lui ressembler: mealType ${old.mealType ?? 'lunch'}, ${old.portions} portions, et il cuit à côté des autres avec les appareils qui restent libres. recipes ne contient que lui; steps ne donne que ses étapes, sans la mise en boîtes, qui existe déjà; shopping ne liste que ses ingrédients.`;
+    ),
+    '\n',
+  );
+  return `${message}\n\nPlats déjà retenus, que tu gardes tels quels:\n${kept}\nÉcris un seul plat, qui remplace le plat ${swap.index} sans lui ressembler: mealType ${old.mealType ?? 'lunch'}, ${old.portions} portions, et il cuit à côté des autres avec les appareils qui restent libres. recipes ne contient que lui; steps ne donne que ses étapes, sans la mise en boîtes, qui existe déjà; shopping ne liste que ses ingrédients.`;
 }
 
 export const batchWriterLayer = Layer.unwrap(

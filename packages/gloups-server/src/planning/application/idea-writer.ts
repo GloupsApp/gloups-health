@@ -24,4 +24,4 @@ export class IdeaWriter extends Context.Service<
       onIdea: (idea: MealIdea) => Effect.Effect<void>,
     ): Effect.Effect<MealIdea[] | null>;
   }
->()('gloups/planning/IdeaWriter') {}
+>()('@gloups/server/planning/application/idea-writer/IdeaWriter') {}

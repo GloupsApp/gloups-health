@@ -26,6 +26,8 @@ import {
   type WeekRecap,
   usualActivity,
 } from '@gloups/contracts';
+import { Array as Arr, DateTime, Number as Num, Option, pipe, Record as Rec } from 'effect';
+import { dual } from 'effect/Function';
 import { adjustAt, weightAt } from '../../shared/domain/body-history';
 import { MIN_LOGGED_SHARE, MIN_WEIGH_INS, WINDOW_DAYS } from './budget-review';
 
@@ -92,13 +94,25 @@ export interface ProgressSnapshot {
 
 type ProgressRead = ReturnType<typeof readSnapshot>;
 
-/** The days alone, for the coach, which asks for any window up to three months. */
-export function progressDays(snapshot: ProgressSnapshot, count: number, now: Date): DayPoint[] {
+function daysOf(snapshot: ProgressSnapshot, count: number, now: Date): DayPoint[] {
   const read = readSnapshot(snapshot, now);
-  return range(count).map((offset) => read.point(read.shift(read.today, offset - count + 1)));
+  return Arr.map(range(count), (offset) => read.point(read.shift(read.today, offset - count + 1)));
 }
 
-export function progressReport(snapshot: ProgressSnapshot, now: Date) {
+/** The days alone, for the coach, which asks for any window up to three months. */
+export const progressDays: {
+  (count: number, now: Date): (snapshot: ProgressSnapshot) => DayPoint[];
+  (snapshot: ProgressSnapshot, count: number, now: Date): DayPoint[];
+} = dual(3, daysOf);
+
+export const progressReport: {
+  (now: Date): (snapshot: ProgressSnapshot) => ProgressReport;
+  (snapshot: ProgressSnapshot, now: Date): ProgressReport;
+} = dual(2, reportOf);
+
+type ProgressReport = ReturnType<typeof reportOf>;
+
+function reportOf(snapshot: ProgressSnapshot, now: Date) {
   const read = readSnapshot(snapshot, now);
   const { profile, today, startedOn, shift, point, weights, evenings } = read;
   const goal = (profile?.goal ?? 'maintain') as Goal;
@@ -106,24 +120,24 @@ export function progressReport(snapshot: ProgressSnapshot, now: Date) {
   // One reading per day, the last of the day, so a curious morning does not count twice.
   const daily = new Map<string, number>();
   for (const entry of weights) daily.set(dayKey(entry.measuredAt, read.timeZone), entry.kg);
-  const samples = [...daily.entries()].map(([date, kg]) => ({ date, kg }));
+  const samples = Arr.map([...daily.entries()], ([date, kg]) => ({ date, kg }));
   const smoothed = smoothWeights(samples);
   const windowFrom = shift(today, -(WINDOW_DAYS - 1));
-  const windowSamples = samples.filter((sample) => sample.date >= windowFrom);
+  const windowSamples = Arr.filter(samples, (sample) => sample.date >= windowFrom);
   const trend = weightTrend(windowSamples);
 
-  const month = range(MONTH_DAYS).map((offset) => point(shift(today, offset - MONTH_DAYS + 1)));
+  const month = Arr.map(range(MONTH_DAYS), (offset) => point(shift(today, offset - MONTH_DAYS + 1)));
   const recent = month.slice(-RECENT_DAYS);
 
   // Evenings are keyed on the calendar day they were answered for.
   const recentFrom = shift(today, -(RECENT_DAYS - 1));
-  const recentEvenings = evenings.filter((evening) => isoDay(evening.date) >= recentFrom);
+  const recentEvenings = Arr.filter(evenings, (evening) => isoDay(evening.date) >= recentFrom);
   const proteinTarget =
     profile === undefined
       ? 0
       : dailyProteinTarget(profile, read.usualKcal(today), profile.user.budgetAdjustKcal, now);
   const factor = hungerFactor(
-    recentEvenings.map((evening) => {
+    Arr.map(recentEvenings, (evening) => {
       const date = isoDay(evening.date);
       return {
         hungry: evening.level > 0,
@@ -135,8 +149,11 @@ export function progressReport(snapshot: ProgressSnapshot, now: Date) {
 
   const target = goal === 'maintain' || profile === undefined ? null : targetWeight(profile);
   // The road starts at the first reading since the install; Health's older history is not part of it.
-  const sinceStart = smoothed.findIndex((reading) => reading.date >= startedOn);
-  const first = sinceStart === -1 ? smoothed.at(-1) : smoothed[sinceStart];
+  const sinceStart = Arr.findFirstIndex(smoothed, (reading) => reading.date >= startedOn);
+  const first = Option.match(sinceStart, {
+    onNone: () => smoothed.at(-1),
+    onSome: (index) => smoothed[index],
+  });
   const trajectory = projectionFor({
     goal,
     target,
@@ -146,11 +163,12 @@ export function progressReport(snapshot: ProgressSnapshot, now: Date) {
     now,
   });
 
-  const monday = shift(today, -((new Date(`${today}T12:00:00.000Z`).getUTCDay() + 6) % 7));
-  const week = range(7).map((offset) => point(shift(monday, offset)));
-  const soFar = week.filter((day) => day.date <= today);
+  const weekDay = DateTime.getPartUtc(DateTime.makeUnsafe(`${today}T12:00:00.000Z`), 'weekDay');
+  const monday = shift(today, -((weekDay + 6) % 7));
+  const week = Arr.map(range(7), (offset) => point(shift(monday, offset)));
+  const soFar = Arr.filter(week, (day) => day.date <= today);
   // Today is still being eaten: counted whole, it would pull the average down.
-  const counted = soFar.filter((day) => day.date !== today && day.logged && day.complete);
+  const counted = Arr.filter(soFar, (day) => day.date !== today && day.logged && day.complete);
 
   return {
     goal,
@@ -174,15 +192,19 @@ export function progressReport(snapshot: ProgressSnapshot, now: Date) {
     milestones:
       target === null || first === undefined
         ? []
-        : milestones(sinceStart === -1 ? [] : smoothed.slice(sinceStart), first.kg, target),
+        : milestones(
+            Option.match(sinceStart, { onNone: () => [], onSome: (index) => smoothed.slice(index) }),
+            first.kg,
+            target,
+          ),
     consistency: {
-      logged: recent.filter((day) => day.logged).length,
+      logged: Arr.filter(recent, (day) => day.logged).length,
       of: RECENT_DAYS,
     },
     balance: balance(read, month, trend),
     hunger: {
       answered: recentEvenings.length,
-      hungry: recentEvenings.filter((evening) => evening.level > 0).length,
+      hungry: Arr.filter(recentEvenings, (evening) => evening.level > 0).length,
       factor,
     },
     corrections: correctionStats(snapshot.portionFixes),
@@ -190,7 +212,7 @@ export function progressReport(snapshot: ProgressSnapshot, now: Date) {
       days: week,
       averageKcal: averageOfLogged(counted),
       // Read against the same days as the average; with none yet, the line still needs a height.
-      budgetKcal: Math.round(mean((counted.length > 0 ? counted : soFar).map((day) => day.budgetKcal))),
+      budgetKcal: Math.round(mean(Arr.map(counted.length > 0 ? counted : soFar, (day) => day.budgetKcal))),
     },
     recap: recap(read, monday, smoothed, goal, factor),
     month,
@@ -202,9 +224,9 @@ function readSnapshot(snapshot: ProgressSnapshot, now: Date) {
   const timeZone = profile?.timeZone ?? 'Europe/Paris';
   const today = dayKey(now, timeZone);
   const shift = (date: string, offset: number) =>
-    isoDay(new Date(Date.parse(`${date}T00:00:00.000Z`) + offset * DAY_MS));
-  const byDate = new Map(activity.map((day) => [isoDay(day.date), day]));
-  const readings = activity.map((day) => ({
+    DateTime.formatIsoDateUtc(DateTime.makeUnsafe(Date.parse(`${date}T00:00:00.000Z`) + offset * DAY_MS));
+  const byDate = new Map(Arr.map(activity, (day) => [isoDay(day.date), day] as const));
+  const readings = Arr.map(activity, (day) => ({
     date: isoDay(day.date),
     activeKcal: day.activeKcal,
   }));
@@ -286,7 +308,7 @@ function readSnapshot(snapshot: ProgressSnapshot, now: Date) {
     consumed.set(key, day);
   }
 
-  const skipped = (profile?.skippedMoments ?? []).map((moment) => moment as MealType);
+  const skipped = Arr.map(profile?.skippedMoments ?? [], (moment) => moment as MealType);
   const points = new Map<string, DayPoint>();
   const point = (date: string): DayPoint => {
     const known = points.get(date);
@@ -379,20 +401,21 @@ function balance(
   trend: { ratePerWeekKg: number } | null,
 ): Progress['balance'] {
   if (read.profile === undefined) return null;
-  const window = month.slice(-WINDOW_DAYS - 1, -1).filter((day) => day.complete && day.logged);
+  const window = Arr.filter(month.slice(-WINDOW_DAYS - 1, -1), (day) => day.complete && day.logged);
   if (window.length < MIN_BALANCE_DAYS) return null;
 
-  const eatenKcal = Math.round(mean(window.map((day) => day.consumedKcal)));
+  const eatenKcal = Math.round(mean(Arr.map(window, (day) => day.consumedKcal)));
   const spentKcal = Math.round(
     mean(
-      window.map((day) => {
+      Arr.map(window, (day) => {
         const objective = read.objectiveFor(day.date)!;
         return objective.restingKcal + objective.movingKcal;
       }),
     ),
   );
   const windowFrom = read.shift(read.today, -WINDOW_DAYS);
-  const weighIns = read.weights.filter(
+  const weighIns = Arr.filter(
+    read.weights,
     (entry) => dayKey(entry.measuredAt, read.timeZone) >= windowFrom,
   ).length;
   const thick = window.length >= WINDOW_DAYS * MIN_LOGGED_SHARE && weighIns >= MIN_WEIGH_INS;
@@ -400,7 +423,7 @@ function balance(
   return {
     spentKcal,
     eatenKcal,
-    expectedKgPerWeek: Math.round((((eatenKcal - spentKcal) * 7) / KCAL_PER_KG) * 100) / 100,
+    expectedKgPerWeek: Num.round(((eatenKcal - spentKcal) * 7) / KCAL_PER_KG, 2),
     observedKgPerWeek: thick && trend !== null ? trend.ratePerWeekKg : null,
     nextReview: read.profile.user.reviewAfter === null ? null : isoDay(read.profile.user.reviewAfter),
   };
@@ -415,19 +438,19 @@ function recap(
   factor: 'snack' | 'protein' | null,
 ): WeekRecap | null {
   const weekOf = (weeksBack: number) =>
-    range(7).map((offset) => read.point(read.shift(monday, offset - 7 * weeksBack)));
+    Arr.map(range(7), (offset) => read.point(read.shift(monday, offset - 7 * weeksBack)));
   const last = weekOf(1);
-  const loggedDays = last.filter((day) => day.logged).length;
+  const loggedDays = Arr.filter(last, (day) => day.logged).length;
   if (loggedDays === 0) return null;
 
-  const complete = last.filter((day) => day.logged && day.complete);
+  const complete = Arr.filter(last, (day) => day.logged && day.complete);
   const proteinOf = (days: DayPoint[]) => {
-    const counted = days.filter((day) => day.logged && day.complete);
-    return counted.length === 0 ? null : mean(counted.map((day) => day.proteinG));
+    const counted = Arr.filter(days, (day) => day.logged && day.complete);
+    return counted.length === 0 ? null : mean(Arr.map(counted, (day) => day.proteinG));
   };
   // The trend on the last reading at or before a day.
   const trendOn = (date: string) =>
-    smoothed.filter((point) => point.date <= date).at(-1)?.smoothedKg ?? null;
+    Arr.filter(smoothed, (point) => point.date <= date).at(-1)?.smoothedKg ?? null;
   const deltaOf = (weeksBack: number) => {
     const end = trendOn(read.shift(monday, -1 - 7 * (weeksBack - 1)));
     const start = trendOn(read.shift(monday, -1 - 7 * weeksBack));
@@ -436,7 +459,7 @@ function recap(
 
   const start = read.shift(monday, -7);
   const averageKcal = averageOfLogged(last);
-  const budgetKcal = Math.round(mean(last.map((day) => day.budgetKcal)));
+  const budgetKcal = Math.round(mean(Arr.map(last, (day) => day.budgetKcal)));
   const facts = {
     goal,
     completeDays: complete.length,
@@ -444,10 +467,11 @@ function recap(
     averageKcal,
     budgetKcal,
     proteinG: proteinOf(last) ?? 0,
-    previousProteinG: [2, 3, 4].map((weeksBack) => proteinOf(weekOf(weeksBack))),
+    previousProteinG: Arr.map([2, 3, 4], (weeksBack) => proteinOf(weekOf(weeksBack))),
     trendDeltaKg: deltaOf(1),
     previousTrendDeltaKg: deltaOf(2),
-    hungryEvenings: read.evenings.filter(
+    hungryEvenings: Arr.filter(
+      read.evenings,
       (evening) => evening.level > 0 && isoDay(evening.date) >= start && isoDay(evening.date) < monday,
     ).length,
     hungerFactor: factor,
@@ -465,7 +489,7 @@ function recap(
     strength: complete.length >= RECAP_MIN_DAYS ? recapStrength(facts) : null,
     suggestion,
     suggestionMoment: suggestion === 'over_budget' ? heaviestMoment(read, complete, budgetKcal) : null,
-    previous: [2, 3, 4].map(deltaOf),
+    previous: Arr.map([2, 3, 4], deltaOf),
   };
 }
 
@@ -476,8 +500,8 @@ function heaviestMoment(
   budgetKcal: number,
 ): MealType | null {
   let heaviest: { moment: MealType; over: number } | null = null;
-  for (const moment of Object.keys(MEAL_SHARE) as MealType[]) {
-    const eaten = mean(days.map((day) => read.byMoment(day.date).get(moment) ?? 0));
+  for (const moment of Rec.keys(MEAL_SHARE)) {
+    const eaten = mean(Arr.map(days, (day) => read.byMoment(day.date).get(moment) ?? 0));
     const over = eaten / (budgetKcal * MEAL_SHARE[moment]);
     if (heaviest === null || over > heaviest.over) heaviest = { moment, over };
   }
@@ -518,16 +542,18 @@ function dailyProteinTarget(
 
 /** Ten corrections is where a pattern starts to show through the noise. */
 function correctionStats(fixes: ProgressSnapshot['portionFixes']) {
-  const ratios = fixes
-    .map((fix) => fix.saidQuantity / fix.realQuantity - 1)
+  const ratios = pipe(
+    fixes,
+    Arr.map((fix) => fix.saidQuantity / fix.realQuantity - 1),
     // A fix nobody could have meant says nothing about the model.
-    .filter((ratio) => ratio > -0.8 && ratio < 4);
+    Arr.filter((ratio) => ratio > -0.8 && ratio < 4),
+  );
   if (ratios.length < 10) return null;
 
   return {
     count: ratios.length,
-    bias: Math.round(mean(ratios) * 100) / 100,
-    spread: Math.round(mean(ratios.map(Math.abs)) * 100) / 100,
+    bias: Num.round(mean(ratios), 2),
+    spread: Num.round(mean(Arr.map(ratios, Math.abs)), 2),
   };
 }
 
@@ -551,13 +577,13 @@ function range(count: number): number[] {
 }
 
 function mean(values: number[]): number {
-  return values.length === 0 ? 0 : values.reduce((total, value) => total + value, 0) / values.length;
+  return Option.getOrElse(Num.divide(Num.sumAll(values), values.length), () => 0);
 }
 
 function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return DateTime.formatIsoDateUtc(DateTime.fromDateUnsafe(date));
 }
 
 function round1(value: number): number {
-  return Math.round(value * 10) / 10;
+  return Num.round(value, 1);
 }
