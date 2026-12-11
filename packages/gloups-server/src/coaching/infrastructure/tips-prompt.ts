@@ -1,3 +1,5 @@
+import { Array as Arr } from 'effect';
+
 export const TIPS_SYSTEM_PROMPT = `Tu regardes un repas que la personne vient de noter dans Gloups, une application française de suivi calorique, et tu décides s'il vaut la peine de lui proposer de l'ajuster avant qu'elle le mange.
 
 La plupart du temps, la bonne réponse est de ne rien proposer: renvoie une liste vide. Propose seulement quand un geste simple sur une ligne change vraiment sa journée: ce repas lui fait dépasser son budget ou en mange presque tout le reste, une sauce ou un accompagnement pèse lourd pour ce qu'il apporte, ou, quand elle veut perdre du poids ou prendre du muscle, un échange lui apporte nettement plus de protéines.
@@ -30,20 +32,26 @@ export interface TipsMessage {
 }
 
 export function buildTipsMessage(input: TipsMessage): string {
-  const macros = input.macros
-    .map((macro) => `${macro.label} ${Math.round(macro.consumedG)}/${Math.round(macro.targetG)} g`)
-    .join(', ');
-  const lines = input.lines
-    .map((line, index) => {
+  const macros = Arr.join(
+    Arr.map(input.macros, (macro) => `${macro.label} ${Math.round(macro.consumedG)}/${Math.round(macro.targetG)} g`),
+    ', ',
+  );
+  const lines = Arr.join(
+    Arr.map(input.lines, (line, index) => {
       const others =
         line.alternatives.length === 0
           ? ''
-          : `\n   alternatives: ${line.alternatives
-              .map((other) => `${other.name} (${other.kcal} kcal, ${Math.round(other.proteinG)} g de protéines)`)
-              .join('; ')}`;
+          : `\n   alternatives: ${Arr.join(
+              Arr.map(
+                line.alternatives,
+                (other) => `${other.name} (${other.kcal} kcal, ${Math.round(other.proteinG)} g de protéines)`,
+              ),
+              '; ',
+            )}`;
       return `${index + 1}. ${line.name}, ${line.quantity} ${line.unit}: ${line.kcal} kcal, ${Math.round(line.proteinG)} g de protéines${others}`;
-    })
-    .join('\n');
+    }),
+    '\n',
+  );
 
   return `Objectif: ${input.goal}
 Budget du jour: ${input.budgetKcal} kcal

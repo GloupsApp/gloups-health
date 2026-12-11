@@ -1,6 +1,6 @@
 import { coachPlateSchema, leverSchema, type CoachPlate, safeParse, list } from '@gloups/contracts';
 import { eq } from 'drizzle-orm';
-import { Effect, Layer, Schema } from 'effect';
+import { Array as Arr, Effect, Layer, Schema } from 'effect';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import * as tables from '../../db/schema';
@@ -66,7 +66,7 @@ export const coachThreadsLayer = Layer.effect(
         })
         .pipe(
           Effect.map((rows) =>
-            rows.map((message) => ({
+            Arr.map(rows, (message) => ({
               id: message.id,
               role: message.role,
               content: message.content,
@@ -80,7 +80,7 @@ export const coachThreadsLayer = Layer.effect(
 
     const stillLogged = (userId: UserId, mealIds: readonly string[]) =>
       db.query.meal.findMany({ where: { userId, id: { in: [...mealIds] } }, columns: { id: true } }).pipe(
-        Effect.map((rows) => rows.map(({ id }) => id)),
+        Effect.map((rows) => Arr.map(rows, ({ id }) => id)),
         Effect.orDie,
       );
 
