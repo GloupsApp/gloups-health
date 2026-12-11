@@ -1,3 +1,4 @@
+import { Array as Arr } from 'effect';
 import type { Language } from '../shared/domain/language';
 
 /**
@@ -31,7 +32,7 @@ Name foods, dishes, recipes, ingredients and shopping items in English.
 
 Keep JSON keys, enum values, ids and tool names exactly as specified. Write tool arguments in English too, food names for the food table lookup included.
 
-Units stay these codes, untranslated, because the app translates them: ${UNIT_CODES.join(', ')}.`;
+Units stay these codes, untranslated, because the app translates them: ${Arr.join(UNIT_CODES, ', ')}.`;
 
 /**
  * What a system prompt ends with for a person who reads another language than

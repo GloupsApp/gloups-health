@@ -9,10 +9,22 @@
  * Nutrition5k is a US cafeteria shot from above: the absolute error says little
  * about a French plate, the difference between two prompts says a lot.
  */
-import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { Clock, Config, Console, Data, Effect, Result } from 'effect';
-import { resolve } from 'node:path';
+import { BunServices } from '@effect/platform-bun';
+import {
+  Array as Arr,
+  Clock,
+  Config,
+  Console,
+  Effect,
+  FileSystem,
+  Number as Num,
+  Option,
+  Path,
+  Result,
+  Schema,
+  String as Str,
+} from 'effect';
+import { FetchHttpClient } from 'effect/http';
 import { modelConfig } from '../src/config';
 import { totalsFromEstimation, safeParse } from '@gloups/contracts';
 import type { Agent } from '../src/ai/agent';
@@ -42,24 +54,30 @@ const OVERHEAD_DEPTH = { distanceCm: 35.9, frameWidthCm: 640 * Math.sqrt(5.957e-
  * are counted apart from the rest of the input.
  */
 const used = { calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
-const realFetch = globalThis.fetch;
-globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
-  const response = await realFetch(...args);
-  if (response.body === null) return response;
-  const [ours, theirs] = response.body.tee();
-  used.calls += 1;
-  void new Response(ours).text().then((stream) => {
-    const last = (field: string) =>
-      Number([...stream.matchAll(new RegExp(`"${field}":(\\d+)`, 'g'))].at(-1)?.[1] ?? 0);
-    used.input += last('input_tokens');
-    used.cacheWrite += last('cache_creation_input_tokens');
-    used.cacheRead += last('cache_read_input_tokens');
-    used.output += last('output_tokens');
-  });
-  return new Response(theirs, response);
-}) as typeof fetch;
 
-class PhotoEvalError extends Data.TaggedError('PhotoEvalError')<{ readonly message: string }> {}
+/** The fetch the HTTP client sends with, reading each answer's usage on the way back. */
+function countingUsage(send: typeof globalThis.fetch): typeof globalThis.fetch {
+  return ((...args: Parameters<typeof globalThis.fetch>) =>
+    send(...args).then((response) => {
+      if (response.body === null) return response;
+      const [ours, theirs] = response.body.tee();
+      used.calls += 1;
+      void new Response(ours).text().then((stream) => {
+        const last = (field: string) =>
+          Number([...Str.matchAll(stream, new RegExp(`"${field}":(\\d+)`, 'g'))].at(-1)?.[1] ?? 0);
+        used.input += last('input_tokens');
+        used.cacheWrite += last('cache_creation_input_tokens');
+        used.cacheRead += last('cache_read_input_tokens');
+        used.output += last('output_tokens');
+      });
+      return new Response(theirs, response);
+    })) as typeof globalThis.fetch;
+}
+
+class PhotoEvalError extends Schema.TaggedError<PhotoEvalError, { readonly brand: unique symbol }>()(
+  'PhotoEvalError',
+  { message: Schema.String },
+) {}
 
 interface PhotoCase {
   id: string;
@@ -72,15 +90,17 @@ interface PhotoCase {
 }
 
 const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase: PhotoCase) {
-  const file = resolve(__dirname, 'photos', `${testCase.id}.png`);
-  if (!existsSync(file))
-    return yield* new PhotoEvalError({ message: `${testCase.id}: photo missing, run eval:photos first` });
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = path.resolve(__dirname, 'photos', `${testCase.id}.png`);
+  if (!(yield* fs.exists(file)))
+    return yield* PhotoEvalError.make({ message: `${testCase.id}: photo missing, run eval:photos first` });
 
   const started = yield* Clock.currentTimeMillis;
   let firstItemMs: number | null = null;
   let parser = new IncrementalItemParser();
 
-  const image = yield* Effect.promise(() => readFile(file));
+  const image = yield* fs.readFile(file);
   const effort = yield* Config.String('EVAL_EFFORT').pipe(Config.withDefault('medium'));
   const depth = yield* Config.String('EVAL_DEPTH').pipe(Config.withDefault(''));
   const asked = agent.stream<unknown>(
@@ -97,7 +117,7 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase
         habits: '',
         portions: '',
       }),
-      image: { base64: image.toString('base64'), mediaType: 'image/png' },
+      image: { base64: Buffer.from(image).toString('base64'), mediaType: 'image/png' },
       schema: photoEstimationJsonSchema(),
       tools: [CIQUAL_TOOL],
     },
@@ -131,9 +151,9 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase
 
   const totals = totalsFromEstimation(ground(parsed.data));
   // Every line counts toward the weight, doubtful ones too: the scale weighed the whole plate.
-  const grams = parsed.data.items.reduce((total, item) => total + item.grams, 0);
+  const grams = Arr.reduce(parsed.data.items, 0, (total, item) => total + item.grams);
   const error = (actual: number, expected: number) =>
-    expected === 0 ? 0 : Math.abs(actual - expected) / expected;
+    Option.getOrElse(Num.divide(Math.abs(actual - expected), expected), () => 0);
 
   return {
     id: testCase.id,
@@ -154,19 +174,22 @@ const scoreCase = Effect.fnUntraced(function* (agent: Agent['Service'], testCase
 });
 
 function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = Arr.sort(values, Num.Order);
   return sorted.length === 0 ? 0 : sorted[Math.floor(sorted.length / 2)];
 }
 
 const main = Effect.gen(function* () {
   const runs = Math.max(1, Number(process.argv[2] ?? 1));
-  const dataset = (yield* Effect.promise(() => readFile(resolve(__dirname, 'photo-dataset.json'), 'utf8')).pipe(
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const dataset = (yield* fs.readFileString(path.resolve(__dirname, 'photo-dataset.json')).pipe(
     Effect.flatMap(fromJson),
   )) as { cases: PhotoCase[] };
-  const agent = makeClaudeAgent(yield* modelConfig);
+  const config = yield* modelConfig;
+  const agent = makeClaudeAgent(config);
   // Without a token every call ends before any answer, and each dish would read as a failure.
   if (!agent.available()) {
-    return yield* new PhotoEvalError({
+    return yield* PhotoEvalError.make({
       message:
         'no model token: set ANTHROPIC_API_KEY in packages/gloups-server/.env',
     });
@@ -178,22 +201,23 @@ const main = Effect.gen(function* () {
       const result = yield* scoreCase(agent, testCase);
       results.push(result);
       if (result.failed) {
-        yield* Console.log(`${run} ${result.id.padEnd(18)} ${result.reason.toUpperCase()}`);
+        yield* Console.log(`${run} ${Str.padEnd(result.id, 18)} ${Str.toUpperCase(result.reason)}`);
         continue;
       }
       yield* Console.log(
-        `${run} ${result.id.padEnd(18)} ${String(result.predictedKcal).padStart(5)} vs ${String(
-          Math.round(result.expectedKcal),
-        ).padStart(5)}  ${(result.kcalError * 100).toFixed(1).padStart(5)}%  first ${
+        `${run} ${Str.padEnd(result.id, 18)} ${Str.padStart(String(result.predictedKcal), 5)} vs ${Str.padStart(
+          String(Math.round(result.expectedKcal)),
+          5,
+        )}  ${Str.padStart((result.kcalError * 100).toFixed(1), 5)}%  first ${
           result.firstItemMs ?? '-'
         } ms  total ${result.totalMs} ms  mass ${result.predictedMassG} vs ${Math.round(testCase.massG)} g`,
       );
     }
   }
 
-  const scored = results.filter((result) => !result.failed);
+  const scored = Arr.filter(results, (result) => !result.failed);
   const mean = (pick: (r: (typeof scored)[number]) => number) =>
-    scored.reduce((total, r) => total + pick(r), 0) / scored.length;
+    Arr.reduce(scored, 0, (total, r) => total + pick(r)) / scored.length;
 
   yield* Console.log('\n--- summary ---');
   yield* Console.log(`runs             ${runs}`);
@@ -212,10 +236,16 @@ const main = Effect.gen(function* () {
   );
   yield* Console.log(`mass bias        ${(mean((r) => r.massBias) * 100).toFixed(1)}%`);
   yield* Console.log(
-    `first item p50   ${median(scored.flatMap((r) => (r.firstItemMs === null ? [] : [r.firstItemMs])))} ms`,
+    `first item p50   ${median(Arr.flatMap(scored, (r) => (r.firstItemMs === null ? [] : [r.firstItemMs])))} ms`,
   );
-  yield* Console.log(`total p50        ${median(scored.map((r) => r.totalMs))} ms`);
+  yield* Console.log(`total p50        ${median(Arr.map(scored, (r) => r.totalMs))} ms`);
   yield* Console.log(`model            ${scored[0]?.model ?? 'none'}`);
 });
 
-await Effect.runPromise(Effect.scoped(main));
+/** Every call the agent sends goes through the counting fetch. */
+const counted = Effect.gen(function* () {
+  const send = yield* FetchHttpClient.Fetch;
+  return yield* main.pipe(Effect.provideService(FetchHttpClient.Fetch, countingUsage(send)));
+});
+
+await counted.pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise);

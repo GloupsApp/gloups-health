@@ -1,4 +1,3 @@
-import path from 'node:path';
 import * as Axiom from '@alchemy.run/axiom';
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Neon from '@alchemy.run/neon';
@@ -6,9 +5,14 @@ import * as Alchemy from 'alchemy';
 import { adopt } from 'alchemy/AdoptPolicy';
 import * as Output from 'alchemy/Output';
 import * as RemovalPolicy from 'alchemy/RemovalPolicy';
-import { Config, Effect } from 'effect';
+import { Config, Context, Effect, Layer, Path, pipe, String as Str } from 'effect';
 
-const migrationsDir = path.resolve(import.meta.dirname, '../../drizzle');
+/** Resolved when the module loads, as before any runtime exists, with Effect's POSIX path. */
+const migrationsDir = Layer.build(Path.layer).pipe(
+  Effect.map((context) => Context.get(context, Path.Path).resolve(import.meta.dirname, '../../drizzle')),
+  Effect.scoped,
+  Effect.runSync,
+);
 
 /** Targeted EU placement co-locating Workers in Frankfurt alongside Neon and EU R2. */
 export const EU_PLACEMENT = {
@@ -17,7 +21,7 @@ export const EU_PLACEMENT = {
 } as const;
 
 function stageSlug(stage: string) {
-  return stage.replaceAll(/[^a-zA-Z0-9-]/g, '-').toLowerCase();
+  return pipe(stage, Str.replaceAll(/[^a-zA-Z0-9-]/g, '-'), Str.toLowerCase);
 }
 
 /**

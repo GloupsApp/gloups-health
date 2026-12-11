@@ -1,29 +1,33 @@
 import { PgClient } from '@effect/sql-pg';
 import { sql } from 'drizzle-orm';
 import { makeWithDefaults } from 'drizzle-orm/effect-postgres';
-import { Context, Data, Effect, Layer, Redacted } from 'effect';
-import { databaseUrl } from '../config';
+import { Array as Arr, Context, Effect, Layer, Redacted, Schema } from 'effect';
 import { relations } from './relations';
 
 const makeDatabase = makeWithDefaults({ relations });
 
-export class Database extends Context.Service<Database, Effect.Success<typeof makeDatabase>>()('gloups/db/Database') {}
+export class Database extends Context.Service<Database, Effect.Success<typeof makeDatabase>>()(
+  '@gloups/server/db/database',
+) {}
 
-export class DatabaseUrlError extends Data.TaggedError('DatabaseUrlError')<{ readonly message: string }> {}
+export class DatabaseUrlError extends Schema.TaggedError<DatabaseUrlError, { readonly brand: unique symbol }>()(
+  'DatabaseUrlError',
+  { message: Schema.String },
+) {}
 
 export function databaseLayer(url: Redacted.Redacted<string>) {
   const client = Layer.unwrap(
     Effect.gen(function* () {
       const parsed = yield* Effect.try({
         try: () => new URL(Redacted.value(url)),
-        catch: () => new DatabaseUrlError({ message: 'DATABASE_URL must be a valid PostgreSQL URL' }),
+        catch: () => DatabaseUrlError.make({ message: 'DATABASE_URL must be a valid PostgreSQL URL' }),
       });
       if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
-        return yield* new DatabaseUrlError({ message: 'DATABASE_URL must be a valid PostgreSQL URL' });
+        return yield* DatabaseUrlError.make({ message: 'DATABASE_URL must be a valid PostgreSQL URL' });
       }
       const schemas = parsed.searchParams.getAll('schema');
-      if (schemas.some((schema) => schema !== 'public')) {
-        return yield* new DatabaseUrlError({ message: 'DATABASE_URL must use the public schema' });
+      if (Arr.some(schemas, (schema) => schema !== 'public')) {
+        return yield* DatabaseUrlError.make({ message: 'DATABASE_URL must use the public schema' });
       }
       if (!parsed.searchParams.has('sslmode')) parsed.searchParams.set('sslmode', 'prefer');
       return PgClient.layer({
@@ -34,17 +38,4 @@ export function databaseLayer(url: Redacted.Redacted<string>) {
   );
   const connectedDatabase = Effect.tap(makeDatabase, (db) => db.execute(sql`select 1`));
   return Layer.effect(Database, connectedDatabase).pipe(Layer.provide(client));
-}
-
-export function withDatabase<A>(use: (database: Database['Service']) => Promise<A>): Promise<A> {
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      const url = yield* databaseUrl;
-      return yield* Database.pipe(
-        // A script's own failure is not something to recover from here.
-        Effect.flatMap((database) => Effect.promise(() => use(database))),
-        Effect.provide(databaseLayer(url)),
-      );
-    }),
-  );
 }

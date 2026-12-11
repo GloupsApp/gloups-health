@@ -1,9 +1,10 @@
-import { Cause, Context, Deferred, Effect, Fiber, Queue, Scope, Stream } from 'effect';
+import { Cause, Context, Deferred, Effect, Fiber, Predicate, Queue, Result, Schema, Scope, Stream } from 'effect';
+import { dual } from 'effect/Function';
 import { HttpServerResponse } from 'effect/http';
 import { recordFailure } from '../observability/operations';
 
 export class EventProducerScope extends Context.Service<EventProducerScope, Scope.Scope>()(
-  'gloups/ai/EventProducerScope',
+  '@gloups/server/ai/sse/EventProducerScope',
 ) {}
 
 /**
@@ -25,82 +26,96 @@ interface EventStreamOptions {
 
 const encoder = new TextEncoder();
 
-export function event(name: string, data: unknown): string {
-  return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
-}
+const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
+
+export const event: {
+  (data: unknown): (name: string) => string;
+  (name: string, data: unknown): string;
+} = dual(2, (name: string, data: unknown): string => {
+  const json = Result.getOrThrow(encodeJson(data));
+  return `event: ${name}\ndata: ${json}\n\n`;
+});
 
 export function typedEvent(value: { type: string }): string {
   return event(value.type, value);
 }
 
-export function eventStream<E>(
-  run: (send: Send) => Effect.Effect<void, E>,
-  options: EventStreamOptions = {},
-): Effect.Effect<HttpServerResponse.HttpServerResponse, E, Scope.Scope | EventProducerScope> {
-  return Effect.gen(function* () {
-    const producerScope = yield* EventProducerScope;
-    const queue = yield* Queue.bounded<string, Cause.Done>(16);
-    const ready = yield* Deferred.make<void, E>();
-    const disconnected = yield* Deferred.make<void>();
-    yield* Effect.addFinalizer(() => Deferred.succeed(disconnected, undefined).pipe(Effect.asVoid));
+type EventStreamResponse<E> = Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  E,
+  Scope.Scope | EventProducerScope
+>;
 
-    const offer: Send = (frame) =>
-      Effect.gen(function* () {
-        if (yield* Deferred.isDone(disconnected)) return;
-        yield* Queue.offer(queue, frame).pipe(Effect.raceFirst(Deferred.await(disconnected)));
-      });
+export const eventStream: {
+  <E>(run: (send: Send) => Effect.Effect<void, E>, options?: EventStreamOptions): EventStreamResponse<E>;
+  (options?: EventStreamOptions): <E>(run: (send: Send) => Effect.Effect<void, E>) => EventStreamResponse<E>;
+} = dual(
+  (args) => Predicate.isFunction(args[0]),
+  <E>(run: (send: Send) => Effect.Effect<void, E>, options: EventStreamOptions = {}): EventStreamResponse<E> =>
+    Effect.gen(function* () {
+      const producerScope = yield* EventProducerScope;
+      const queue = yield* Queue.bounded<string, Cause.Done>(16);
+      const ready = yield* Deferred.make<void, E>();
+      const disconnected = yield* Deferred.make<void>();
+      yield* Effect.addFinalizer(() => Deferred.succeed(disconnected, undefined).pipe(Effect.asVoid));
 
-    const send: Send = (frame) =>
-      Effect.gen(function* () {
-        if (options.preflight !== undefined && !(yield* Deferred.isDone(ready))) {
-          if (options.preflight === 'forward') yield* offer(frame);
-          yield* Deferred.succeed(ready, undefined);
-          return;
-        }
+      const offer: Send = (frame) =>
+        Effect.gen(function* () {
+          if (yield* Deferred.isDone(disconnected)) return;
+          yield* Queue.offer(queue, frame).pipe(Effect.raceFirst(Deferred.await(disconnected)));
+        });
 
-        yield* offer(frame);
-      });
-
-    const producer = Effect.suspend(() => run(send)).pipe(
-      Effect.tap(() => Deferred.succeed(ready, undefined)),
-      Effect.catchCause((cause) =>
+      const send: Send = (frame) =>
         Effect.gen(function* () {
           if (options.preflight !== undefined && !(yield* Deferred.isDone(ready))) {
-            yield* Deferred.failCause(ready, cause);
+            if (options.preflight === 'forward') yield* offer(frame);
+            yield* Deferred.succeed(ready, undefined);
             return;
           }
-          if (Cause.hasInterruptsOnly(cause)) return;
-          yield* Effect.logError('Event stream failed');
-          yield* recordFailure('event-stream', cause);
-          yield* offer(event('error', { code: options.onError?.(Cause.squash(cause)) ?? 'stream_failed' }));
-        }),
-      ),
-      Effect.ensuring(Queue.end(queue)),
-    );
 
-    // Finish admitted work after a client leaves, within the server's lifetime.
-    const fiber = yield* Effect.forkIn(producer, producerScope);
-    yield* (yield* KeepProducerAlive)(Fiber.await(fiber).pipe(Effect.asVoid));
-    if (options.preflight !== undefined) yield* Deferred.await(ready);
+          yield* offer(frame);
+        });
 
-    const frames = Stream.fromQueue(queue);
-    const body =
-      options.heartbeat === undefined
-        ? frames
-        : Stream.merge(
-            frames,
-            Stream.tick('15 seconds').pipe(
-              Stream.drop(1),
-              Stream.map(() => `: ${options.heartbeat}\n\n`),
-            ),
-            { haltStrategy: 'left' },
-          );
-    return HttpServerResponse.stream(Stream.map(body, (frame) => encoder.encode(frame)), {
-      headers: {
-        'content-type': 'text/event-stream',
-        'cache-control': 'no-cache, no-transform',
-        connection: 'keep-alive',
-      },
-    });
-  });
-}
+      const producer = Effect.suspend(() => run(send)).pipe(
+        Effect.tap(() => Deferred.succeed(ready, undefined)),
+        Effect.catchCause((cause) =>
+          Effect.gen(function* () {
+            if (options.preflight !== undefined && !(yield* Deferred.isDone(ready))) {
+              yield* Deferred.failCause(ready, cause);
+              return;
+            }
+            if (Cause.hasInterruptsOnly(cause)) return;
+            yield* Effect.logError('Event stream failed');
+            yield* recordFailure('event-stream', cause);
+            yield* offer(event('error', { code: options.onError?.(Cause.squash(cause)) ?? 'stream_failed' }));
+          }),
+        ),
+        Effect.ensuring(Queue.end(queue)),
+      );
+
+      // Finish admitted work after a client leaves, within the server's lifetime.
+      const fiber = yield* Effect.forkIn(producer, producerScope);
+      yield* (yield* KeepProducerAlive)(Fiber.await(fiber).pipe(Effect.asVoid));
+      if (options.preflight !== undefined) yield* Deferred.await(ready);
+
+      const frames = Stream.fromQueue(queue);
+      const body =
+        options.heartbeat === undefined
+          ? frames
+          : Stream.merge(
+              frames,
+              Stream.tick('15 seconds').pipe(
+                Stream.drop(1),
+                Stream.map(() => `: ${options.heartbeat}\n\n`),
+              ),
+              { haltStrategy: 'left' },
+            );
+      return HttpServerResponse.stream(Stream.map(body, (frame) => encoder.encode(frame)), {
+        headers: {
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+        },
+      });
+    }),
+);

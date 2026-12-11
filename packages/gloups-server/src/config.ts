@@ -1,4 +1,4 @@
-import { Config, Option, Redacted, Schema } from 'effect';
+import { Array as Arr, Config, Option, pipe, Redacted, Schema, String as Str } from 'effect';
 
 function nonNegativeInt(key: string, fallback: number) {
   return Config.schema(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)), key).pipe(
@@ -23,7 +23,7 @@ const AUTH_SECRET_MIN_LENGTH = 32;
 function list(key: string) {
   return Config.Array(Schema.String, key).pipe(
     Config.withDefault([]),
-    Config.map((values) => values.map((value) => value.trim()).filter((value) => value !== '')),
+    Config.map((values) => pipe(values, Arr.map((value) => Str.trim(value)), Arr.filter(Str.isNonEmpty))),
   );
 }
 

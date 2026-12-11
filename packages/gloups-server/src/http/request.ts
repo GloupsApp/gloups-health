@@ -1,6 +1,7 @@
 import { promisify } from 'node:util';
 import { brotliDecompress, gunzip, inflate } from 'node:zlib';
-import { ByteSize, Cause, Effect, Schema } from 'effect';
+import { Array as Arr, ByteSize, Cause, Effect, pipe, Schema, String as Str } from 'effect';
+import { dual } from 'effect/Function';
 import { HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiError } from 'effect/http-api';
 import { recordFailure } from '../observability/operations';
@@ -16,7 +17,7 @@ const decompressors = {
 };
 
 function bodyTooLarge() {
-  return new PayloadTooLarge({ message: 'request entity too large' });
+  return PayloadTooLarge.make({ message: 'request entity too large' });
 }
 
 interface ParsedBody {
@@ -29,12 +30,17 @@ interface ParsedBody {
 const noBody: ParsedBody = { value: undefined, text: undefined };
 
 export function parseBody(request: HttpServerRequest.HttpServerRequest) {
-  const contentType = request.headers['content-type']?.split(';')[0].trim().toLowerCase();
+  const contentTypeHeader = request.headers['content-type'];
+  const contentType =
+    contentTypeHeader === undefined
+      ? undefined
+      : pipe(contentTypeHeader, Str.split(';'), Arr.headNonEmpty, Str.trim, Str.toLowerCase);
   if (contentType !== 'application/json') return Effect.succeed(noBody);
-  const encoding = request.headers['content-encoding']?.toLowerCase() ?? 'identity';
+  const encodingHeader = request.headers['content-encoding'];
+  const encoding: string = encodingHeader === undefined ? 'identity' : Str.toLowerCase(encodingHeader);
   if (encoding !== 'identity' && encoding !== 'br' && encoding !== 'deflate' && encoding !== 'gzip') {
     return Effect.fail(
-      new UnsupportedEncoding({ message: `unsupported content encoding "${encoding}"` }),
+      UnsupportedEncoding.make({ message: `unsupported content encoding "${encoding}"` }),
     );
   }
 
@@ -71,14 +77,19 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
   );
 }
 
-const invalidBody = new BadRequest({ message: 'invalid_body' });
+const invalidBody = BadRequest.make({ message: 'invalid_body' });
 
 /**
  * What is left once an endpoint's own failures have been declared: a body that
  * does not fit is the app's to fix, an account gone mid-request reads as signed
  * out, and anything else is ours and is logged.
  */
-export function settleFailure<E>(cause: Cause.Cause<E>, method: string, route: string) {
+type Settled<E> = Effect.Effect<HttpServerResponse.HttpServerResponse, E | BadRequest>;
+
+export const settleFailure: {
+  (method: string, route: string): <E>(cause: Cause.Cause<E>) => Settled<E>;
+  <E>(cause: Cause.Cause<E>, method: string, route: string): Settled<E>;
+} = dual(3, <E>(cause: Cause.Cause<E>, method: string, route: string): Settled<E> => {
   if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
   const failure = Cause.squash(cause);
   if (HttpApiError.HttpApiSchemaError.is(failure) && failure.kind !== 'Body' && failure.kind !== 'ResponseHeaders') {
@@ -100,4 +111,4 @@ export function settleFailure<E>(cause: Cause.Cause<E>, method: string, route: s
       HttpServerResponse.jsonUnsafe({ statusCode: 500, message: 'Internal server error' }, { status: 500 }),
     ),
   );
-}
+});

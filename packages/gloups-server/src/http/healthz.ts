@@ -8,8 +8,8 @@ import { recordDatabaseReady } from '../observability/operations';
  * Outside the public API: probes call it every few seconds, so it is neither
  * rate limited nor traced, and it answers with nothing but whether it can work.
  */
-export const healthzRoute = Layer.unwrap(
-  Effect.map(Effect.service(Database), (db) =>
+export const healthzRoute = Effect.service(Database).pipe(
+  Effect.map((db) =>
     HttpRouter.add(
       'GET',
       '/healthz',
@@ -26,4 +26,5 @@ export const healthzRoute = Layer.unwrap(
       }),
     ),
   ),
+  Layer.unwrap,
 );

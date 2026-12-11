@@ -1,4 +1,4 @@
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, String as Str } from 'effect';
 import { McpProtocol, McpServer } from 'effect/ai';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { AgentAccess, resourceMetadataUrl } from '../account/application/agent-access';
@@ -47,9 +47,9 @@ function authentication(limiter: RateLimiter | undefined, metadataUrl: string) {
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
           const authorization = request.headers.authorization;
-          if (!authorization?.startsWith('Bearer ')) return challenge();
+          if (authorization === undefined || !Str.startsWith(authorization, 'Bearer ')) return challenge();
           const grant = yield* access
-            .authenticate(authorization.slice('Bearer '.length))
+            .authenticate(Str.slice(authorization, 'Bearer '.length))
             .pipe(Effect.option);
           if (grant._tag === 'None') return challenge('invalid_token');
           yield* throttle(limiter, `POST ${MCP_PATH}`, agentLimits, grant.value.userId);
@@ -65,8 +65,8 @@ function authentication(limiter: RateLimiter | undefined, metadataUrl: string) {
 
 /** Gloups for agents: the person's journal, through the tools their grant allows. */
 export function mcpRoutes(limiter: RateLimiter | undefined) {
-  return Layer.unwrap(
-    Effect.map(Effect.service(AgentAccess), (access) => {
+  return Effect.service(AgentAccess).pipe(
+    Effect.map((access) => {
       if (access.resource === null) return Layer.empty;
       return McpServer.layerHttp({
         name: 'Gloups',
@@ -79,5 +79,6 @@ export function mcpRoutes(limiter: RateLimiter | undefined) {
         registrations: McpServer.toolkit(GloupsTools).pipe(Layer.provide(GloupsToolHandlers)),
       }).pipe(Layer.provide(authentication(limiter, resourceMetadataUrl(access.resource))));
     }),
+    Layer.unwrap,
   );
 }
