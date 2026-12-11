@@ -74,7 +74,7 @@ function upstream(cause: Error) {
 
 /** Spent quota aside, a tool that fails tells the model what went wrong in a word. */
 function toolFailure(error: Error & { readonly _tag?: string }): Error {
-  if (error instanceof MealUpstream) return error.cause;
+  if (Schema.is(MealUpstream)(error)) return error.cause;
   const code = MEAL_FAILURE_CODE[error._tag as keyof typeof MEAL_FAILURE_CODE];
   return code === undefined ? error : new Error(code);
 }
