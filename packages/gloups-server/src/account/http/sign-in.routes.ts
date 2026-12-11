@@ -1,4 +1,4 @@
-import { Array as Arr, ByteSize, Clock, Effect, Function, Layer, Record, String as Str } from 'effect';
+import { Array as Arr, ByteSize, Clock, Effect, Function, Layer, Record as Rec, String as Str } from 'effect';
 import { HttpEffect, HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { throttle } from '../../http/middleware';
 import type { RateLimiter, Throttle } from '../../http/rate-limit';
@@ -94,7 +94,7 @@ function corsHeaders(webOrigin: string) {
 
 function withCors(response: Response, webOrigin: string) {
   const headers = new Headers(response.headers);
-  for (const [name, value] of Record.toEntries(corsHeaders(webOrigin))) headers.set(name, value);
+  for (const [name, value] of Rec.toEntries(corsHeaders(webOrigin))) headers.set(name, value);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 

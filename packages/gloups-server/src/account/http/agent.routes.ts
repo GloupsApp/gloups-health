@@ -1,4 +1,4 @@
-import { Effect, Layer, Record } from 'effect';
+import { Effect, Layer, Record as Rec } from 'effect';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { AgentAccess } from '../application/agent-access';
 import { MCP_PATH, SIGN_IN_PATH } from '../application/identity';
@@ -11,7 +11,7 @@ function document(answer: (request: Request) => Effect.Effect<Response>) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const response = yield* answer(new Request(new URL(request.url, 'http://localhost'), { method: 'GET' }));
     const headers = new Headers(response.headers);
-    for (const [name, value] of Record.toEntries(openToAll)) headers.set(name, value);
+    for (const [name, value] of Rec.toEntries(openToAll)) headers.set(name, value);
     return HttpServerResponse.fromWeb(
       new Response(response.body, { status: response.status, statusText: response.statusText, headers }),
     );

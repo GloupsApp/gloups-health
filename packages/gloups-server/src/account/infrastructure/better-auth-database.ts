@@ -24,7 +24,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { Array as Arr, type Context, Effect, Function, Record, Schema, String as Str } from 'effect';
+import { Array as Arr, type Context, Effect, Function, Record as Rec, Schema, String as Str } from 'effect';
 import type { Database } from '../../db/database';
 import {
   account,
@@ -139,7 +139,7 @@ function clause(table: PgTable, where: readonly CleanedWhere[] | undefined): SQL
 /** The columns Better Auth asked for, or all of them. */
 function selection(table: PgTable, select: readonly string[] | undefined) {
   if (select === undefined || select.length === 0) return undefined;
-  return Record.fromEntries(Arr.map(select, (field) => [field, columnOf(table, field)] as const));
+  return Rec.fromEntries(Arr.map(select, (field) => [field, columnOf(table, field)] as const));
 }
 
 /** At most one row: Better Auth's single-row writes must never touch a second. */
@@ -248,7 +248,7 @@ function queries(db: Database['Service'], run: Runner): CustomAdapter {
         Effect.gen(function* () {
           const table = tableOf(model);
           const changes: Row = { ...set };
-          for (const [field, delta] of Record.toEntries(increment)) {
+          for (const [field, delta] of Rec.toEntries(increment)) {
             const column = columnOf(table, field);
             changes[field] = sql`${column} + ${delta}`;
           }
