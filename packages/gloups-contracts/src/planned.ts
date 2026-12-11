@@ -1,3 +1,5 @@
+import * as Arr from 'effect/Array';
+import * as Rec from 'effect/Record';
 import * as Schema from 'effect/Schema';
 import { text, nonNegative, nonNegativeInt, positiveInt, list, withDefault } from './schema';
 import { mealTypeSchema, type MealType } from './meal';
@@ -89,12 +91,13 @@ export function mealTargetKcal(input: {
   /** Moments the person usually goes without. */
   skipped: MealType[];
 }): number {
-  const taken = (Object.keys(MEAL_SHARE) as MealType[]).filter(
+  const taken = Arr.filter(
+    Rec.keys(MEAL_SHARE),
     (moment) => moment === input.mealType || !input.skipped.includes(moment),
   );
-  const open = taken.filter((moment) => moment === input.mealType || !input.settled.includes(moment));
+  const open = Arr.filter(taken, (moment) => moment === input.mealType || !input.settled.includes(moment));
   const sum = (moments: MealType[]) =>
-    moments.reduce((total, moment) => total + MEAL_SHARE[moment], EXTRAS_SHARE);
+    Arr.reduce(moments, EXTRAS_SHARE, (total, moment) => total + MEAL_SHARE[moment]);
 
   const kcal = Math.round((Math.max(0, input.remainingKcal) * MEAL_SHARE[input.mealType]) / sum(open));
   return input.mealType === 'snack'

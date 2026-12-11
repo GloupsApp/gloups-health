@@ -1,3 +1,8 @@
+import * as Arr from 'effect/Array';
+import * as DateTime from 'effect/DateTime';
+import { dual } from 'effect/Function';
+import * as Num from 'effect/Number';
+import * as Option from 'effect/Option';
 import * as Schema from 'effect/Schema';
 import { nonNegative, positive, nonNegativeInt, positiveInt, list, withDefault } from './schema';
 import { ACTIVITY_MULTIPLIER, activityLevelSchema, goalSchema, type ActivityLevel, type Goal } from './nutrition';
@@ -131,23 +136,29 @@ export interface WeightSample {
  * raw number lies and only the smoothed one is worth reacting to. The mean is
  * over the readings of the last `windowDays` calendar days, oldest first.
  */
-export function smoothWeights(samples: WeightSample[], windowDays = 7): WeightPoint[] {
-  let from = 0;
-  let total = 0;
-  return samples.map((sample, index) => {
-    const day = dayNumber(sample.date);
-    total += sample.kg;
-    while (dayNumber(samples[from].date) <= day - windowDays) {
-      total -= samples[from].kg;
-      from += 1;
-    }
-    const mean = total / (index - from + 1);
+export const smoothWeights: {
+  (windowDays?: number): (samples: WeightSample[]) => WeightPoint[];
+  (samples: WeightSample[], windowDays?: number): WeightPoint[];
+} = dual(
+  (args) => Arr.isArray(args[0]),
+  (samples: WeightSample[], windowDays = 7): WeightPoint[] => {
+    let from = 0;
+    let total = 0;
+    return Arr.map(samples, (sample, index) => {
+      const day = dayNumber(sample.date);
+      total += sample.kg;
+      while (dayNumber(samples[from].date) <= day - windowDays) {
+        total -= samples[from].kg;
+        from += 1;
+      }
+      const mean = total / (index - from + 1);
 
-    // Two decimals, not one: rounding to the scale's resolution here would
-    // feed noise into the trend regression downstream.
-    return { date: sample.date, kg: sample.kg, smoothedKg: Math.round(mean * 100) / 100 };
-  });
-}
+      // Two decimals, not one: rounding to the scale's resolution here would
+      // feed noise into the trend regression downstream.
+      return { date: sample.date, kg: sample.kg, smoothedKg: Num.round(mean, 2) };
+    });
+  },
+);
 
 /**
  * Least squares over the raw readings: the regression already smooths, and
@@ -160,11 +171,11 @@ export function weightTrend(
 ): { ratePerWeekKg: number; kg: number; rateErrorKg: number } | null {
   if (samples.length < 3) return null;
 
-  const xs = samples.map((sample) => dayNumber(sample.date) - dayNumber(samples[0].date));
+  const xs = Arr.map(samples, (sample) => dayNumber(sample.date) - dayNumber(samples[0].date));
   const n = xs.length;
   if (xs[n - 1] < MIN_TREND_SPAN_DAYS) return null;
-  const meanX = xs.reduce((total, x) => total + x, 0) / n;
-  const meanY = samples.reduce((total, sample) => total + sample.kg, 0) / n;
+  const meanX = Num.sumAll(xs) / n;
+  const meanY = Num.sumAll(Arr.map(samples, (sample) => sample.kg)) / n;
 
   let top = 0;
   let bottom = 0;
@@ -182,9 +193,9 @@ export function weightTrend(
   const errorPerDay = Math.sqrt(residuals / (n - 2) / bottom);
 
   return {
-    ratePerWeekKg: Math.round(slopePerDay * 7 * 100) / 100,
+    ratePerWeekKg: Num.round(slopePerDay * 7, 2),
     kg: meanY + slopePerDay * (xs[n - 1] - meanX),
-    rateErrorKg: Math.round(errorPerDay * 7 * 100) / 100,
+    rateErrorKg: Num.round(errorPerDay * 7, 2),
   };
 }
 
@@ -194,13 +205,27 @@ export function weightTrend(
  * constant is KCAL_PER_KG over what a kilo costs a day, some eighteen months
  * (Hall, Lancet 2011). A target beyond where the trend levels off is never reached.
  */
-export function project(
+export const project: {
+  (
+    ratePerWeekKg: number,
+    targetKg: number,
+    activityLevel: ActivityLevel,
+    from: Date,
+  ): (latestKg: number) => { kg: number; onDate: string } | null;
+  (
+    latestKg: number,
+    ratePerWeekKg: number,
+    targetKg: number,
+    activityLevel: ActivityLevel,
+    from: Date,
+  ): { kg: number; onDate: string } | null;
+} = dual(5, (
   latestKg: number,
   ratePerWeekKg: number,
   targetKg: number,
   activityLevel: ActivityLevel,
   from: Date,
-): { kg: number; onDate: string } | null {
+): { kg: number; onDate: string } | null => {
   const heading = targetKg - latestKg;
   // Losing while the target is above, or gaining while it is below, never gets there.
   if (ratePerWeekKg === 0 || Math.sign(heading) !== Math.sign(ratePerWeekKg)) return null;
@@ -214,9 +239,9 @@ export function project(
   const days = -tauDays * Math.log(1 - share);
   if (days > MAX_PROJECTION_DAYS) return null;
 
-  const onDate = new Date(from.getTime() + days * 24 * 60 * 60 * 1000);
-  return { kg: targetKg, onDate: onDate.toISOString().slice(0, 10) };
-}
+  const onDate = DateTime.makeUnsafe(from.getTime() + days * 24 * 60 * 60 * 1000);
+  return { kg: targetKg, onDate: DateTime.formatIsoDateUtc(onDate) };
+});
 
 /** A day logged under this share of its objective was left half written, not eaten light. */
 export const COMPLETE_DAY_SHARE = 0.5;
@@ -238,18 +263,16 @@ export function isCompleteDay(input: {
   skipped: MealType[];
 }): boolean {
   if (input.budgetKcal > 0 && input.consumedKcal >= input.budgetKcal * COMPLETE_DAY_SHARE) return true;
-  const expected = MAIN_MOMENTS.filter((moment) => !input.skipped.includes(moment));
-  return input.covered.length > 0 && expected.every((moment) => input.covered.includes(moment));
+  const expected = Arr.filter(MAIN_MOMENTS, (moment) => !input.skipped.includes(moment));
+  return input.covered.length > 0 && Arr.every(expected, (moment) => input.covered.includes(moment));
 }
 
 /** Days with nothing logged are gaps, not zero-calorie days, and so are days left half written. */
 export function averageOfLogged(days: DayPoint[]): number {
-  const logged = days.filter((day) => day.logged && day.complete);
+  const logged = Arr.filter(days, (day) => day.logged && day.complete);
   if (logged.length === 0) return 0;
 
-  return Math.round(
-    logged.reduce((total, day) => total + day.consumedKcal, 0) / logged.length,
-  );
+  return Math.round(Num.sumAll(Arr.map(logged, (day) => day.consumedKcal)) / logged.length);
 }
 
 function dayNumber(date: string): number {
@@ -287,11 +310,14 @@ const MILESTONE_KG = 2;
  * smoothed trend went past it. A raw reading dipping under one for a morning
  * has not reached it.
  */
-export function milestones(
+export const milestones: {
+  (startKg: number, targetKg: number): (points: WeightPoint[]) => { kg: number; reachedOn: string | null }[];
+  (points: WeightPoint[], startKg: number, targetKg: number): { kg: number; reachedOn: string | null }[];
+} = dual(3, (
   points: WeightPoint[],
   startKg: number,
   targetKg: number,
-): { kg: number; reachedOn: string | null }[] {
+): { kg: number; reachedOn: string | null }[] => {
   const down = targetKg < startKg;
   const step = down ? -MILESTONE_KG : MILESTONE_KG;
   const first = down
@@ -300,11 +326,11 @@ export function milestones(
 
   const found: { kg: number; reachedOn: string | null }[] = [];
   for (let kg = first; down ? kg > targetKg : kg < targetKg; kg += step) {
-    const hit = points.find((point) => (down ? point.smoothedKg <= kg : point.smoothedKg >= kg));
-    found.push({ kg, reachedOn: hit?.date ?? null });
+    const hit = Arr.findFirst(points, (point) => (down ? point.smoothedKg <= kg : point.smoothedKg >= kg));
+    found.push({ kg, reachedOn: hit.pipe(Option.map((point) => point.date), Option.getOrNull) });
   }
   return found;
-}
+});
 
 /** Evenings on each side before a difference is worth a sentence. */
 const MIN_FACTOR_EVENINGS = 3;
@@ -322,11 +348,11 @@ export function hungerFactor(
   let best: { factor: 'snack' | 'protein'; gap: number } | null = null;
 
   for (const factor of ['snack', 'protein'] as const) {
-    const withIt = evenings.filter((evening) => evening[factor]);
-    const without = evenings.filter((evening) => !evening[factor]);
+    const withIt = Arr.filter(evenings, (evening) => evening[factor]);
+    const without = Arr.filter(evenings, (evening) => !evening[factor]);
     if (withIt.length < MIN_FACTOR_EVENINGS || without.length < MIN_FACTOR_EVENINGS) continue;
 
-    const share = (group: typeof evenings) => group.filter((evening) => evening.hungry).length / group.length;
+    const share = (group: typeof evenings) => Arr.filter(group, (evening) => evening.hungry).length / group.length;
     const gap = share(without) - share(withIt);
     if (gap >= MIN_FACTOR_GAP && (best === null || gap > best.gap)) best = { factor, gap };
   }
@@ -354,8 +380,8 @@ export interface WeekFacts {
 
 /** The first thing that went well, in this order, or nothing: no praise made up to fill a line. */
 export function recapStrength(week: WeekFacts): RecapStrength | null {
-  const earlier = week.previousProteinG.filter((value): value is number => value !== null);
-  if (earlier.length > 0 && earlier.every((value) => week.proteinG > value)) return 'protein_best';
+  const earlier = Arr.filter(week.previousProteinG, (value): value is number => value !== null);
+  if (earlier.length > 0 && Arr.every(earlier, (value) => week.proteinG > value)) return 'protein_best';
   if (week.loggedDays === 7) return 'all_logged';
   if (week.goal === 'gain' ? week.averageKcal >= week.budgetKcal : week.averageKcal <= week.budgetKcal) {
     return 'on_target';

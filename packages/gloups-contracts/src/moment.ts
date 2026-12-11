@@ -1,3 +1,4 @@
+import * as Arr from 'effect/Array';
 import type { Meal, MealType } from './meal';
 
 export interface MomentGroup {
@@ -21,16 +22,14 @@ const RANK: Record<MealType, number> = { breakfast: 0, snack: 1, lunch: 2, dinne
  * breakfasts goes after both.
  */
 export function groupByMoment(meals: Meal[]): MomentGroup[] {
-  const counted = meals.filter((meal) => meal.status !== 'failed');
-  const anchors = counted
-    .filter((meal) => meal.mealType !== 'snack')
-    .sort(
+  const counted = Arr.filter(meals, (meal) => meal.status !== 'failed');
+  const anchors = Arr.filter(counted, (meal) => meal.mealType !== 'snack').sort(
       (left, right) =>
         RANK[left.mealType] - RANK[right.mealType] || left.eatenAt.getTime() - right.eatenAt.getTime(),
     );
-  const snacks = counted
-    .filter((meal) => meal.mealType === 'snack')
-    .sort((left, right) => left.eatenAt.getTime() - right.eatenAt.getTime());
+  const snacks = Arr.filter(counted, (meal) => meal.mealType === 'snack').sort(
+    (left, right) => left.eatenAt.getTime() - right.eatenAt.getTime(),
+  );
 
   // A snack goes before a moment only when it comes before every meal from
   // that moment on: a breakfast noted late must not pull the afternoon down.
@@ -67,5 +66,5 @@ export function groupByMoment(meals: Meal[]): MomentGroup[] {
   }
 
   // Latest first, inside each section as well as between them.
-  return groups.reverse().map((group) => ({ ...group, meals: [...group.meals].reverse() }));
+  return Arr.map(groups.reverse(), (group) => ({ ...group, meals: [...group.meals].reverse() }));
 }

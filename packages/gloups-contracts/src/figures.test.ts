@@ -1,3 +1,5 @@
+import * as DateTime from 'effect/DateTime';
+import * as Num from 'effect/Number';
 import {
   ageFromBirthYear,
   computeBasalMetabolicRate,
@@ -9,7 +11,7 @@ import { project, projectRange, weightTrend } from './progress';
 
 // One profile read by the profile screen (computeDailyBudget), Today
 // (computeDayObjective) and Progrès (weightTrend, projectRange).
-const now = new Date('2026-10-10T09:00:00.000Z');
+const now = DateTime.toDateUtc(DateTime.makeUnsafe('2026-10-10T09:00:00.000Z'));
 const body = { sex: 'male' as const, ageYears: ageFromBirthYear(1996, now), heightCm: 175, weightKg: 75 };
 const plan = { activityLevel: 'light' as const, goal: 'lose' as const, rateKgPerWeek: 0.5 };
 const weighIns = [
@@ -64,7 +66,7 @@ describe('the sample profile, on every screen', () => {
     // Progrès: the trend the scale actually draws.
     const trend = weightTrend(weighIns)!;
     expect(trend.ratePerWeekKg).toBe(-0.36);
-    expect(Math.round(trend.kg * 10) / 10).toBe(75.1);
+    expect(Num.round(trend.kg, 1)).toBe(75.1);
     expect(
       projectRange({ kg: trend.kg, ratePerWeekKg: trend.ratePerWeekKg, rateErrorKg: trend.rateErrorKg, targetKg: 70, activityLevel: 'light', from: now }),
     ).toEqual({ onDate: '2027-01-26', earliest: '2027-01-17', latest: '2027-02-06' });
