@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { Array as Arr } from 'effect';
 import { pickAlternatives } from './openfoodfacts';
 
 const shelf = (grade: string, name: string, code: string, brands?: string) => ({
@@ -16,7 +17,7 @@ describe('pickAlternatives', () => {
       'e',
     );
 
-    expect(found.map((one) => one.name)).toEqual(['Purée de noisettes']);
+    expect(Arr.map(found, (one) => one.name)).toEqual(['Purée de noisettes']);
   });
 
   it('shows the same jar once, whatever its barcodes', () => {
@@ -39,7 +40,7 @@ describe('pickAlternatives', () => {
       'c',
     );
 
-    expect(found.map((one) => one.brand)).toEqual(['Perrier', 'Coca-Cola']);
+    expect(Arr.map(found, (one) => one.brand)).toEqual(['Perrier', 'Coca-Cola']);
   });
 
   it('puts the better grade first and keeps popularity within a grade', () => {
@@ -48,7 +49,7 @@ describe('pickAlternatives', () => {
       'e',
     );
 
-    expect(found.map((one) => one.name)).toEqual([
+    expect(Arr.map(found, (one) => one.name)).toEqual([
       'Moins connu excellent',
       'Populaire moyen',
       'Autre moyen',

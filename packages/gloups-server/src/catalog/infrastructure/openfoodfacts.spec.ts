@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { Effect, Fiber, Schema } from 'effect';
+import { Array as Arr, Effect, Fiber, Option, Schema, String as Str } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
 import { PrometheusMetrics } from 'effect/observability';
 import { TestClock } from 'effect/testing';
@@ -24,85 +24,118 @@ const answer = Schema.Struct({ status: Schema.Finite });
 /** How many calls to Open Food Facts have ended this way so far. */
 const countedAs = (outcome: 'ok' | 'error') =>
   Effect.map(PrometheusMetrics.format(), (metrics) => {
-    const line = metrics
-      .split('\n')
-      .find(
-        (one) =>
-          one.startsWith('gloups_api_dependency_operations_total{') &&
-          one.includes('provider="open-food-facts"') &&
-          one.includes('operation="product"') &&
-          one.includes(`outcome="${outcome}"`),
-      );
-    return Number(line?.split(' ').at(-1) ?? 0);
+    const line = Arr.findFirst(
+      Str.split(metrics, '\n'),
+      (one) =>
+        Str.startsWith(one, 'gloups_api_dependency_operations_total{') &&
+        Str.includes(one, 'provider="open-food-facts"') &&
+        Str.includes(one, 'operation="product"') &&
+        Str.includes(one, `outcome="${outcome}"`),
+    );
+    return Option.match(line, {
+      onNone: () => 0,
+      onSome: (found) => Number(Arr.lastNonEmpty(Str.split(found, ' '))),
+    });
   });
 
 describe('openFoodFactsJson', () => {
   const URL = 'https://world.openfoodfacts.org/x';
   const call = (client: HttpClient.HttpClient, operation: OpenFoodFactsCall = 'product') =>
     openFoodFactsJson(client, URL, answer, operation);
-  const ask = (client: HttpClient.HttpClient) => Effect.runPromise(call(client));
+  const ask = (client: HttpClient.HttpClient) => call(client);
   const failure = (client: HttpClient.HttpClient, operation?: OpenFoodFactsCall) =>
-    Effect.runPromise(Effect.flip(call(client, operation)));
+    call(client, operation).pipe(Effect.flip);
 
-  it('reads the answer through its schema', async () => {
-    expect(await ask(answering(() => Response.json({ status: 1, extra: true })))).toEqual({ status: 1 });
-  });
+  it('reads the answer through its schema', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const read = yield* ask(answering(() => Response.json({ status: 1, extra: true })));
+        expect(read).toEqual({ status: 1 });
+      }),
+    ));
 
-  it('reads a 404 on a product as having nothing', async () => {
-    expect(await ask(answering(() => new Response('', { status: 404 })))).toBeNull();
-  });
+  it('reads a 404 on a product as having nothing', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const read = yield* ask(answering(() => new Response('', { status: 404 })));
+        expect(read).toBeNull();
+      }),
+    ));
 
-  it('fails on a 404 anywhere else, since only a product can be missing', async () => {
-    const answered = answering(() => new Response('', { status: 404 }));
+  it('fails on a 404 anywhere else, since only a product can be missing', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const answered = answering(() => new Response('', { status: 404 }));
 
-    expect(await failure(answered, 'additives')).toBeInstanceOf(OpenFoodFactsRefused);
-  });
+        const failed = yield* failure(answered, 'additives');
+        expect(failed).toBeInstanceOf(OpenFoodFactsRefused);
+      }),
+    ));
 
-  it.each([429, 500, 503])('fails on a %i rather than reading it as an unknown barcode', async (status) => {
-    expect(await failure(answering(() => new Response('', { status })))).toBeInstanceOf(OpenFoodFactsRefused);
-  });
+  it.each([429, 500, 503])('fails on a %i rather than reading it as an unknown barcode', (status) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const failed = yield* failure(answering(() => new Response('', { status })));
+        expect(failed).toBeInstanceOf(OpenFoodFactsRefused);
+      }),
+    ));
 
-  it.each([429, 503])('counts a %i as a failed call', async (status) => {
-    const before = await Effect.runPromise(countedAs('error'));
+  it.each([429, 503])('counts a %i as a failed call', (status) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const before = yield* countedAs('error');
 
-    await failure(answering(() => new Response('', { status })));
+        yield* failure(answering(() => new Response('', { status })));
 
-    expect(await Effect.runPromise(countedAs('error'))).toBe(before + 1);
-  });
+        const after = yield* countedAs('error');
+        expect(after).toBe(before + 1);
+      }),
+    ));
 
-  it('counts a barcode it does not know as a call that went well', async () => {
-    const before = await Effect.runPromise(countedAs('ok'));
+  it('counts a barcode it does not know as a call that went well', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const before = yield* countedAs('ok');
 
-    await ask(answering(() => new Response('', { status: 404 })));
+        yield* ask(answering(() => new Response('', { status: 404 })));
 
-    expect(await Effect.runPromise(countedAs('ok'))).toBe(before + 1);
-  });
+        const after = yield* countedAs('ok');
+        expect(after).toBe(before + 1);
+      }),
+    ));
 
   it.each([
     ['is not JSON', () => new Response('<html>')],
     ['does not fit', () => Response.json({ status: 'one' })],
     ['is an empty object', () => Response.json({})],
-  ])('fails when the answer %s', async (_, response) => {
-    expect(await failure(answering(response))).toBeInstanceOf(OpenFoodFactsError);
-  });
+  ])('fails when the answer %s', (_, response) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const failed = yield* failure(answering(response));
+        expect(failed).toBeInstanceOf(OpenFoodFactsError);
+      }),
+    ));
 
   it.each([
     ['product', '2 seconds', '1 second'],
     ['shelf', '7 seconds', '1 second'],
-  ] as const)('gives up on a %s call that never answers', async (operation, before, after) => {
+  ] as const)('gives up on a %s call that never answers', (operation, before, after) => {
     const silent = HttpClient.make(() => Effect.never);
-    const seen = await Effect.runPromise(
+    return Effect.runPromise(
       Effect.gen(function* () {
-        const asking = yield* Effect.forkChild(Effect.flip(call(silent, operation)));
+        const asking = yield* call(silent, operation).pipe(Effect.flip, Effect.forkChild);
         yield* TestClock.adjust(before);
         const early = asking.pollUnsafe();
         yield* TestClock.adjust(after);
         return { early, late: yield* Fiber.join(asking) };
-      }).pipe(Effect.provide(TestClock.layer())),
+      }).pipe(
+        Effect.provide(TestClock.layer()),
+        Effect.map((seen) => {
+          expect(seen.early).toBeUndefined();
+          expect(seen.late).toBeInstanceOf(OpenFoodFactsError);
+        }),
+      ),
     );
-
-    expect(seen.early).toBeUndefined();
-    expect(seen.late).toBeInstanceOf(OpenFoodFactsError);
   });
 });
 
@@ -225,23 +258,29 @@ describe('fetchAlternatives', () => {
     return { client, asked: () => asked };
   };
 
-  it('moves on to the next shelf when one is refused', async () => {
-    const { client, asked } = shelves(
-      () => new Response('', { status: 503 }),
-      () => Response.json({ products: [better] }),
-    );
-    const found = await Effect.runPromise(fetchAlternatives(['en:a', 'en:b'], 'c', client));
+  it('moves on to the next shelf when one is refused', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { client, asked } = shelves(
+          () => new Response('', { status: 503 }),
+          () => Response.json({ products: [better] }),
+        );
+        const found = yield* fetchAlternatives(['en:a', 'en:b'], 'c', client);
 
-    expect(found.map(({ barcode }) => barcode)).toEqual(['2']);
-    expect(asked()).toBe(2);
-  });
+        expect(Arr.map(found, ({ barcode }) => barcode)).toEqual(['2']);
+        expect(asked()).toBe(2);
+      }),
+    ));
 
-  it('fails when a shelf answers with something that is not the API', async () => {
-    const { client } = shelves(() => new Response('<html>'));
-    const failed = await Effect.runPromise(Effect.flip(fetchAlternatives(['en:a', 'en:b'], 'c', client)));
+  it('fails when a shelf answers with something that is not the API', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { client } = shelves(() => new Response('<html>'));
+        const failed = yield* fetchAlternatives(['en:a', 'en:b'], 'c', client).pipe(Effect.flip);
 
-    expect(failed).toBeInstanceOf(OpenFoodFactsError);
-  });
+        expect(failed).toBeInstanceOf(OpenFoodFactsError);
+      }),
+    ));
 });
 
 describe('toAlternative', () => {
@@ -253,16 +292,23 @@ describe('toAlternative', () => {
 });
 
 describe('fetchProduct', () => {
-  it('fails on a product said to exist that does not come with it', async () => {
-    const found = answering(() => Response.json({ status: 1 }));
-    const failed = await Effect.runPromise(Effect.flip(fetchProduct('3017620422003', found)));
+  it('fails on a product said to exist that does not come with it', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const found = answering(() => Response.json({ status: 1 }));
+        const failed = yield* fetchProduct('3017620422003', found).pipe(Effect.flip);
 
-    expect(failed).toBeInstanceOf(OpenFoodFactsError);
-  });
+        expect(failed).toBeInstanceOf(OpenFoodFactsError);
+      }),
+    ));
 
-  it('has nothing for a barcode it does not know', async () => {
-    const unknown = answering(() => Response.json({ status: 0 }, { status: 404 }));
+  it('has nothing for a barcode it does not know', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const unknown = answering(() => Response.json({ status: 0 }, { status: 404 }));
 
-    expect(await Effect.runPromise(fetchProduct('3017620422003', unknown))).toBeNull();
-  });
+        const found = yield* fetchProduct('3017620422003', unknown);
+        expect(found).toBeNull();
+      }),
+    ));
 });

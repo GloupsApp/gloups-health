@@ -60,22 +60,20 @@ const run = <A, E>(
   use: (images: CatalogImages['Service']) => Effect.Effect<A, E>,
   fileSystem: Partial<FileSystem.FileSystem> = disk,
 ) =>
-  Effect.runPromise(
-    Effect.flatMap(Effect.service(CatalogImages), use).pipe(
-      Effect.provide(
-        Layer.merge(
-          catalogImagesLayer(config).pipe(
-            Layer.provide(
-              Layer.mergeAll(
-                Layer.succeed(Database, database),
-                Layer.succeed(HttpClient.HttpClient, client),
-                FileSystem.layerNoop(fileSystem),
-                Path.layer,
-              ),
+  CatalogImages.use(use).pipe(
+    Effect.provide(
+      Layer.merge(
+        catalogImagesLayer(config).pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeed(Database, database),
+              Layer.succeed(HttpClient.HttpClient, client),
+              FileSystem.layerNoop(fileSystem),
+              Path.layer,
             ),
           ),
-          TestClock.layer(),
         ),
+        TestClock.layer(),
       ),
     ),
   );
@@ -87,117 +85,146 @@ beforeEach(() => {
 });
 
 describe('the catalogue images', () => {
-  it('fetches from the fast host, as itself', async () => {
-    await run(answering(found), (images) => images.open(BARCODE));
+  it('fetches from the fast host, as itself', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run(answering(found), (images) => images.open(BARCODE));
 
-    expect(asked).toEqual([
-      {
-        url: 'https://static.openfoodfacts.org/images/products/303/front_fr.12.200.jpg',
-        userAgent: 'Images/1.0',
-      },
-    ]);
-  });
+        expect(asked).toEqual([
+          {
+            url: 'https://static.openfoodfacts.org/images/products/303/front_fr.12.200.jpg',
+            userAgent: 'Images/1.0',
+          },
+        ]);
+      }),
+    ));
 
-  it('asks for the full cut of a shot when it is the one wanted', async () => {
-    await run(answering(found), (images) => images.open(BARCODE, true));
+  it('asks for the full cut of a shot when it is the one wanted', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* run(answering(found), (images) => images.open(BARCODE, true));
 
-    expect(asked[0]?.url).toEndWith('/front_fr.12.full.jpg');
-  });
+        expect(asked[0]?.url).toEndWith('/front_fr.12.full.jpg');
+      }),
+    ));
 
-  it('moves a download into place whole', async () => {
-    const source = await run(answering(found), (images) => images.open(BARCODE));
+  it('moves a download into place whole', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const source = yield* run(answering(found), (images) => images.open(BARCODE));
 
-    const expected = `/catalog/images/${BARCODE}.jpg`;
-    expect(source).toEqual({ _tag: 'File', path: expected });
-    expect(saved).toEqual([`write ${expected}.part`, `move ${expected}.part ${expected}`]);
-  });
+        const expected = `/catalog/images/${BARCODE}.jpg`;
+        expect(source).toEqual({ _tag: 'File', path: expected });
+        expect(saved).toEqual([`write ${expected}.part`, `move ${expected}.part ${expected}`]);
+      }),
+    ));
 
-  it('asks no one for an image already kept', async () => {
-    const stored = { ...disk, exists: () => Effect.succeed(true) };
+  it('asks no one for an image already kept', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const stored = { ...disk, exists: () => Effect.succeed(true) };
 
-    await run(answering(found), (images) => images.open(BARCODE), stored);
+        yield* run(answering(found), (images) => images.open(BARCODE), stored);
 
-    expect(asked).toEqual([]);
-  });
+        expect(asked).toEqual([]);
+      }),
+    ));
 
-  it('leaves nothing behind when the move fails', async () => {
-    const stuck = PlatformError.systemError({ _tag: 'Unknown', module: 'FileSystem', method: 'rename' });
-    const failing = { ...disk, rename: () => Effect.fail(stuck) };
+  it('leaves nothing behind when the move fails', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const stuck = PlatformError.systemError({ _tag: 'Unknown', module: 'FileSystem', method: 'rename' });
+        const failing = { ...disk, rename: () => Effect.fail(stuck) };
 
-    const failure = await run(
-      answering(found),
-      (images) => Effect.flip(images.open(BARCODE)),
-      failing,
-    );
+        const failure = yield* run(
+          answering(found),
+          (images) => Effect.flip(images.open(BARCODE)),
+          failing,
+        );
 
-    expect(failure).toBeInstanceOf(ImageNotFound);
-    expect(removed).toEqual([`/catalog/images/${BARCODE}.jpg.part`]);
-  });
+        expect(failure).toBeInstanceOf(ImageNotFound);
+        expect(removed).toEqual([`/catalog/images/${BARCODE}.jpg.part`]);
+      }),
+    ));
 
   it.each([
     ['refused', Effect.sync(() => new Response('', { status: 404 }))],
     ['empty', Effect.sync(() => new Response(new Uint8Array()))],
-  ])('has no image when the answer is %s', async (_, response) => {
-    expect(await run(answering(response), (images) => images.bytes(BARCODE))).toBeNull();
-    expect(saved).toEqual([]);
-  });
-
-  it('gives up on a download that never answers', async () => {
-    const seen = await run(answering(Effect.never), (images) =>
+  ])('has no image when the answer is %s', (_, response) =>
+    Effect.runPromise(
       Effect.gen(function* () {
-        const reader = yield* Effect.forkChild(images.bytes(BARCODE));
-        yield* TestClock.adjust('19 seconds');
-        const early = reader.pollUnsafe();
-        yield* TestClock.adjust('1 second');
-        return { early, late: yield* Fiber.join(reader) };
+        const bytes = yield* run(answering(response), (images) => images.bytes(BARCODE));
+        expect(bytes).toBeNull();
+        expect(saved).toEqual([]);
       }),
-    );
+    ));
 
-    expect(seen).toEqual({ early: undefined, late: null });
-  });
+  it('gives up on a download that never answers', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const seen = yield* run(answering(Effect.never), (images) =>
+          Effect.gen(function* () {
+            const reader = yield* Effect.forkChild(images.bytes(BARCODE));
+            yield* TestClock.adjust('19 seconds');
+            const early = reader.pollUnsafe();
+            yield* TestClock.adjust('1 second');
+            return { early, late: yield* Fiber.join(reader) };
+          }),
+        );
 
-  it('downloads a barcode once, however many are waiting', async () => {
-    const answered = await Effect.runPromise(Deferred.make<void>());
+        expect(seen).toEqual({ early: undefined, late: null });
+      }),
+    ));
 
-    const paths = await run(
-      answering(Effect.as(Deferred.await(answered), new Response(BYTES))),
-      (images) =>
-        Effect.gen(function* () {
-          const readers = yield* Effect.forkChild(
-            Effect.all([images.open(BARCODE), images.open(BARCODE)], { concurrency: 'unbounded' }),
-          );
-          yield* Effect.yieldNow;
-          yield* Deferred.succeed(answered, undefined);
-          return yield* Fiber.join(readers);
-        }),
-    );
+  it('downloads a barcode once, however many are waiting', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const answered = yield* Deferred.make<void>();
 
-    const expected = { _tag: 'File' as const, path: `/catalog/images/${BARCODE}.jpg` };
-    expect(paths).toEqual([expected, expected]);
-    expect(asked).toHaveLength(1);
-  });
+        const paths = yield* run(
+          Deferred.await(answered).pipe(Effect.as(new Response(BYTES)), answering),
+          (images) =>
+            Effect.gen(function* () {
+              const readers = yield* Effect.forkChild(
+                Effect.all([images.open(BARCODE), images.open(BARCODE)], { concurrency: 'unbounded' }),
+              );
+              yield* Effect.yieldNow;
+              yield* Deferred.succeed(answered, undefined);
+              return yield* Fiber.join(readers);
+            }),
+        );
 
-  it('finishes a download after the person who asked has left', async () => {
-    const answered = await Effect.runPromise(Deferred.make<void>());
-    const kept = await Effect.runPromise(Deferred.make<void>());
-    const keeping = {
-      ...disk,
-      rename: () => Deferred.succeed(kept, undefined).pipe(Effect.asVoid),
-    };
+        const expected = { _tag: 'File' as const, path: `/catalog/images/${BARCODE}.jpg` };
+        expect(paths).toEqual([expected, expected]);
+        expect(asked).toHaveLength(1);
+      }),
+    ));
 
-    await run(
-      answering(Effect.as(Deferred.await(answered), new Response(BYTES))),
-      (images) =>
-        Effect.gen(function* () {
-          const reader = yield* Effect.forkChild(images.open(BARCODE));
-          yield* Effect.yieldNow;
-          yield* Fiber.interrupt(reader);
-          yield* Deferred.succeed(answered, undefined);
-          yield* Deferred.await(kept);
-        }),
-      keeping,
-    );
+  it('finishes a download after the person who asked has left', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const answered = yield* Deferred.make<void>();
+        const kept = yield* Deferred.make<void>();
+        const keeping = {
+          ...disk,
+          rename: () => Deferred.succeed(kept, undefined).pipe(Effect.asVoid),
+        };
 
-    expect(saved).toEqual([`write /catalog/images/${BARCODE}.jpg.part`]);
-  });
+        yield* run(
+          Deferred.await(answered).pipe(Effect.as(new Response(BYTES)), answering),
+          (images) =>
+            Effect.gen(function* () {
+              const reader = yield* Effect.forkChild(images.open(BARCODE));
+              yield* Effect.yieldNow;
+              yield* Fiber.interrupt(reader);
+              yield* Deferred.succeed(answered, undefined);
+              yield* Deferred.await(kept);
+            }),
+          keeping,
+        );
+
+        expect(saved).toEqual([`write /catalog/images/${BARCODE}.jpg.part`]);
+      }),
+    ));
 });
+
