@@ -45,8 +45,8 @@
     "effect": "4.2.1",
     "husky": "9.1.7",
     "nx": "24.0.5",
-    "oxlint": "1.93.0",
-    "oxlint-tsgolint": "7.0.2006",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "pg": "8.23.1",
     "typescript": "7.0.2",
     "vite-plus": "1.10.0"

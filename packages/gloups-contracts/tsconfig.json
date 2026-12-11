@@ -4,8 +4,29 @@
     "declaration": true,
     "sourceMap": true,
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "effect",
+          "@effect/ai-anthropic",
+          "@effect/platform-bun",
+          "@effect/sql-pg"
+        ],
+        "allowedExperimentalApis": [
+          "effect",
+          "@effect/ai-anthropic",
+          "@effect/platform-bun",
+          "@effect/sql-pg"
+        ]
+      }
+    ]
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/*.test.ts"
+  ]
 }

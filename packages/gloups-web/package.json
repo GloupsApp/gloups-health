@@ -7,7 +7,7 @@
     "dev": "vp dev --port 3001",
     "build": "vp build",
     "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json",
-    "lint": "effect-tsgo oxlint --config .oxlintrc.json --deny-warnings src",
+    "lint": "effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings src",
     "test": "bun test test --parallel --randomize"
   },
   "dependencies": {
