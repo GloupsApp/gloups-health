@@ -137,7 +137,7 @@ export const named: {
   2,
   <T extends { name: string; nameEn: string | null }>(product: T, language: Language): Omit<T, 'nameEn'> => {
     const { nameEn, ...rest } = product;
-    return language === 'en' && nameEn !== null && nameEn !== '' ? { ...rest, name: nameEn } : rest;
+    return language === 'en' && typeof nameEn === 'string' && nameEn !== '' ? { ...rest, name: nameEn } : rest;
   },
 );
 
@@ -350,7 +350,7 @@ export const productMeal: {
     fatG,
     fiberG,
     line: {
-      name: product.brand !== null && product.brand !== '' ? `${product.name} (${product.brand})` : product.name,
+      name: typeof product.brand === 'string' && product.brand !== '' ? `${product.name} (${product.brand})` : product.name,
       quantity: grams,
       unit: 'g',
       grams,
@@ -394,8 +394,8 @@ export function withPortions(product: CatalogProduct): PortionedProduct {
 }
 
 /** A weight the label gives: neither missing, nor zero, nor unreadable. */
-function weighed(grams: number | null): grams is number {
-  return grams !== null && grams !== 0 && !Number.isNaN(grams);
+function weighed(grams: number | null | undefined): grams is number {
+  return grams !== null && grams !== undefined && grams !== 0 && !Number.isNaN(grams);
 }
 
 function format(grams: number): string {

@@ -11,4 +11,4 @@ export class ProductSource extends Context.Service<
     fetchAlternatives(categories: string[], grade: string): Effect.Effect<Alternative[], CatalogUnavailable>;
     fetchAdditives(codes: string[]): Effect.Effect<AdditiveFacts[], CatalogUnavailable>;
   }
->()('gloups/catalog/ProductSource') {}
+>()('@gloups/server/catalog/application/product-source/ProductSource') {}

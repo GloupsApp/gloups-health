@@ -14,4 +14,4 @@ export class Products extends Context.Service<
     knownAdditives(codes: readonly string[]): Effect.Effect<AdditiveFacts[]>;
     saveAdditives(facts: readonly AdditiveFacts[]): Effect.Effect<void>;
   }
->()('gloups/catalog/Products') {}
+>()('@gloups/server/catalog/application/products') {}
