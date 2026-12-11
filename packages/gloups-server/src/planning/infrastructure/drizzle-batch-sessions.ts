@@ -9,7 +9,7 @@ import {
   orElse,
 } from '@gloups/contracts';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, DateTime, Effect, Layer } from 'effect';
 import { Database } from '../../db/database';
 import { requireRow } from '../../db/rows';
 import { batchCook, plannedMeal, shoppingItem } from '../../db/schema';
@@ -34,7 +34,7 @@ function toBatch(row: {
   return {
     ...parse(batchAnswerSchema, row.plan),
     id: row.id,
-    cookDate: row.cookDate.toISOString().slice(0, 10),
+    cookDate: DateTime.formatIsoDateUtc(DateTime.fromDateUnsafe(row.cookDate)),
     minutes: row.minutes,
     people: row.people,
     boxes: parse(boxesSchema, row.boxes),
@@ -153,13 +153,13 @@ export const batchSessionsLayer = Layer.effect(
               set: values,
             });
         },
-        { discard: true },
+        { concurrency: 1, discard: true },
       ).pipe(Effect.orDie);
 
     const addLines = (userId: UserId, id: BatchId, lines: readonly BatchLine[]) =>
       db
         .insert(shoppingItem)
-        .values(lines.map((line) => ({ userId, batchId: id, ...line })))
+        .values(Arr.map(lines, (line) => ({ userId, batchId: id, ...line })))
         .pipe(Effect.asVoid, Effect.orDie);
 
     const joinLines = (userId: UserId, id: BatchId, lines: readonly BatchLine[]) =>
@@ -176,7 +176,7 @@ export const batchSessionsLayer = Layer.effect(
                 sql`lower(${shoppingItem.name}) = lower(${line.name})`,
               ),
             ),
-        { discard: true },
+        { concurrency: 1, discard: true },
       ).pipe(Effect.orDie);
 
     const confirm = (userId: UserId, id: BatchId) =>

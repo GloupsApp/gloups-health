@@ -8,4 +8,4 @@ export class Pantry extends Context.Service<
   {
     read(userId: UserId): Effect.Effect<Parameters<typeof inPantry>[1]>;
   }
->()('gloups/planning/Pantry') {}
+>()('@gloups/server/planning/application/pantry') {}

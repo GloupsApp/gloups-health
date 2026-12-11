@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { DaySummary, PlannedMeal, WeekMeal, WeekRequest } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { WeekFull, WeekNotWritten } from '../domain/errors';
 import type { ShoppingLine } from '../domain/shopping';
@@ -122,17 +122,17 @@ const memory = Layer.mergeAll(
       write: (_, onMeal) =>
         broken
           ? Effect.die('model down')
-          : Effect.forEach(streamed, onMeal, { discard: true }).pipe(Effect.andThen(Effect.sync(() => whole))),
+          : Effect.forEach(streamed, onMeal, { concurrency: 1, discard: true }).pipe(
+              Effect.andThen(Effect.sync(() => whole)),
+            ),
     }),
   ),
 );
 
 const run = <A, E>(use: (week: WeekPlans['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(WeekPlans).pipe(
-      Effect.flatMap(use),
-      Effect.provide(WeekPlans.layer.pipe(Layer.provide(memory))),
-    ),
+  Effect.service(WeekPlans).pipe(
+    Effect.flatMap(use),
+    Effect.provide(WeekPlans.layer.pipe(Layer.provide(memory))),
   );
 
 const emit = (event: WeekEvent) =>
@@ -154,75 +154,84 @@ beforeEach(() => {
 });
 
 describe('WeekPlans', () => {
-  it('plans each meal as it is written and hands it over', async () => {
-    streamed = [meal(0, 500)];
-    await run((week) => week.plan(user, request, 'fr', emit));
+  it('plans each meal as it is written and hands it over', () =>
+    Effect.gen(function* () {
+      streamed = [meal(0, 500)];
+      yield* run((week) => week.plan(user, request, 'fr', emit));
 
-    expect(events.map(({ type }) => type)).toEqual(['started', 'meal', 'done']);
-    expect(bought).toEqual([[{ name: 'Lentilles', quantity: null, alternative: null }]]);
-  });
+      expect(Arr.map(events, ({ type }) => type)).toEqual(['started', 'meal', 'done']);
+      expect(bought).toEqual([[{ name: 'Lentilles', quantity: null, alternative: null }]]);
+    }).pipe(Effect.runPromise));
 
-  it('asks nothing of a week with no room, and spends no question', async () => {
-    remaining = 0;
-    const error = await run((week) => Effect.flip(week.plan(user, request, 'fr', emit)));
+  it('asks nothing of a week with no room, and spends no question', () =>
+    Effect.gen(function* () {
+      remaining = 0;
+      const error = yield* run((week) => Effect.flip(week.plan(user, request, 'fr', emit)));
 
-    expect(error).toBeInstanceOf(WeekFull);
-    expect(consumed).toBe(0);
-    expect(events).toEqual([]);
-  });
+      expect(error).toBeInstanceOf(WeekFull);
+      expect(consumed).toBe(0);
+      expect(events).toEqual([]);
+    }).pipe(Effect.runPromise));
 
-  it('refuses a meal that does not fit its slot', async () => {
-    streamed = [meal(0, 1900)];
-    await run((week) => week.plan(user, request, 'fr', emit));
+  it('refuses a meal that does not fit its slot', () =>
+    Effect.gen(function* () {
+      streamed = [meal(0, 1900)];
+      yield* run((week) => week.plan(user, request, 'fr', emit));
 
-    expect(planned).toEqual([]);
-  });
+      expect(planned).toEqual([]);
+    }).pipe(Effect.runPromise));
 
-  it('keeps one meal per slot and ignores a slot that does not exist', async () => {
-    streamed = [meal(0, 500), meal(0, 450), meal(7, 500)];
-    await run((week) => week.plan(user, request, 'fr', emit));
+  it('keeps one meal per slot and ignores a slot that does not exist', () =>
+    Effect.gen(function* () {
+      streamed = [meal(0, 500), meal(0, 450), meal(7, 500)];
+      yield* run((week) => week.plan(user, request, 'fr', emit));
 
-    expect(planned).toHaveLength(1);
-  });
+      expect(planned).toHaveLength(1);
+    }).pipe(Effect.runPromise));
 
-  it('does not buy what is already waiting', async () => {
-    waiting = ['lentilles'];
-    streamed = [meal(0, 500)];
-    await run((week) => week.plan(user, request, 'fr', emit));
+  it('does not buy what is already waiting', () =>
+    Effect.gen(function* () {
+      waiting = ['lentilles'];
+      streamed = [meal(0, 500)];
+      yield* run((week) => week.plan(user, request, 'fr', emit));
 
-    expect(bought).toEqual([]);
-  });
+      expect(bought).toEqual([]);
+    }).pipe(Effect.runPromise));
 
-  it('falls back on the whole answer when nothing came through the stream', async () => {
-    whole = [meal(0, 500)];
-    await run((week) => week.plan(user, request, 'fr', emit));
+  it('falls back on the whole answer when nothing came through the stream', () =>
+    Effect.gen(function* () {
+      whole = [meal(0, 500)];
+      yield* run((week) => week.plan(user, request, 'fr', emit));
 
-    expect(planned).toHaveLength(1);
-  });
+      expect(planned).toHaveLength(1);
+    }).pipe(Effect.runPromise));
 
-  it('gives the question back when nothing can be read', async () => {
-    whole = null;
-    const error = await run((week) => Effect.flip(week.plan(user, request, 'fr', emit)));
+  it('gives the question back when nothing can be read', () =>
+    Effect.gen(function* () {
+      whole = null;
+      const error = yield* run((week) => Effect.flip(week.plan(user, request, 'fr', emit)));
 
-    expect(error).toBeInstanceOf(WeekNotWritten);
-    expect(released).toBe(1);
-  });
+      expect(error).toBeInstanceOf(WeekNotWritten);
+      expect(released).toBe(1);
+    }).pipe(Effect.runPromise));
 
-  it('gives the question back when the model breaks', async () => {
-    broken = true;
-    await run((week) => Effect.exit(week.plan(user, request, 'fr', emit)));
+  it('gives the question back when the model breaks', () =>
+    Effect.gen(function* () {
+      broken = true;
+      yield* run((week) => Effect.exit(week.plan(user, request, 'fr', emit)));
 
-    expect(planned).toEqual([]);
-    expect(released).toBe(1);
-  });
+      expect(planned).toEqual([]);
+      expect(released).toBe(1);
+    }).pipe(Effect.runPromise));
 
-  it('keeps what came through even if the whole answer cannot be read', async () => {
-    streamed = [meal(0, 500)];
-    whole = null;
-    await run((week) => week.plan(user, request, 'fr', emit));
+  it('keeps what came through even if the whole answer cannot be read', () =>
+    Effect.gen(function* () {
+      streamed = [meal(0, 500)];
+      whole = null;
+      yield* run((week) => week.plan(user, request, 'fr', emit));
 
-    expect(planned).toHaveLength(1);
-    expect(released).toBe(0);
-    expect(events.at(-1)?.type).toBe('done');
-  });
+      expect(planned).toHaveLength(1);
+      expect(released).toBe(0);
+      expect(events.at(-1)?.type).toBe('done');
+    }).pipe(Effect.runPromise));
 });

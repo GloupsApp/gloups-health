@@ -1,5 +1,6 @@
 import type { FavoriteLine, MealType, PlannedMeal, PlannedMealInput } from '@gloups/contracts';
 import { Schema } from 'effect';
+import { dual } from 'effect/Function';
 
 export const PlannedMealId = Schema.String.pipe(Schema.brand('PlannedMealId'));
 export type PlannedMealId = typeof PlannedMealId.Type;
@@ -43,9 +44,13 @@ export function slotContent(input: PlannedMealInput): SlotContent {
 }
 
 /** The same slot, filled from a meal already eaten: its figures are known. */
-export function inputFromMeal(slot: Slot, meal: SourceMeal): PlannedMealInput {
-  return { ...slot, ...meal, minutes: null, ingredients: [] };
-}
+export const inputFromMeal: {
+  (meal: SourceMeal): (slot: Slot) => PlannedMealInput;
+  (slot: Slot, meal: SourceMeal): PlannedMealInput;
+} = dual(
+  2,
+  (slot: Slot, meal: SourceMeal): PlannedMealInput => ({ ...slot, ...meal, minutes: null, ingredients: [] }),
+);
 
 /**
  * The plan becomes the meal. Its own figures are declared, not guessed, so the

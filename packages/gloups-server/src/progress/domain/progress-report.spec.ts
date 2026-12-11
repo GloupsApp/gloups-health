@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test';
+import { Array as Arr } from 'effect';
+import { dateAt } from '../../shared/domain/wall-clock';
 import { progressDays, progressReport, type ProgressProfile, type ProgressSnapshot } from './progress-report';
 
 const DAY = 86_400_000;
-const now = new Date(Date.UTC(2026, 8, 16, 12));
-const dayAt = (back: number) => new Date(Date.UTC(2026, 8, 16) - back * DAY);
+const now = dateAt(Date.UTC(2026, 8, 16, 12));
+const dayAt = (back: number) => dateAt(Date.UTC(2026, 8, 16) - back * DAY);
 
 const profile: ProgressProfile = {
   sex: 'female',
@@ -33,7 +35,7 @@ const empty: ProgressSnapshot = {
 /** A reading a day for four weeks, moving at this pace. */
 const weighIns = (kgPerWeek: number, start = 75) =>
   Array.from({ length: 28 }, (_, index) => ({
-    measuredAt: new Date(dayAt(27 - index).getTime() + 7 * 3_600_000),
+    measuredAt: dateAt(dayAt(27 - index).getTime() + 7 * 3_600_000),
     kg: start + (kgPerWeek * index) / 7,
   }));
 
@@ -74,8 +76,8 @@ describe('progressReport', () => {
   });
 
   it('keeps the last reading of a day', () => {
-    const morning = new Date(dayAt(1).getTime() + 7 * 3_600_000);
-    const evening = new Date(dayAt(1).getTime() + 18 * 3_600_000);
+    const morning = dateAt(dayAt(1).getTime() + 7 * 3_600_000);
+    const evening = dateAt(dayAt(1).getTime() + 18 * 3_600_000);
     const weights = [
       { measuredAt: morning, kg: 75 },
       { measuredAt: evening, kg: 76 },
@@ -113,12 +115,12 @@ describe('progressDays', () => {
   it('answers the days asked for, ending today', () => {
     const days = progressDays(empty, 3, now);
 
-    expect(days.map(({ date }) => date)).toEqual(['2026-09-14', '2026-09-15', '2026-09-16']);
+    expect(Arr.map(days, ({ date }) => date)).toEqual(['2026-09-14', '2026-09-15', '2026-09-16']);
   });
 
   it('adds up a day and marks it logged', () => {
     const meal = {
-      eatenAt: new Date(dayAt(0).getTime() + 9 * 3_600_000),
+      eatenAt: dateAt(dayAt(0).getTime() + 9 * 3_600_000),
       mealType: 'breakfast',
       totalKcal: 400,
       proteinG: 20.4,

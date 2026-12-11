@@ -1,6 +1,6 @@
 import type { AccountGone, QuotaExhausted } from '../../shared/domain/refusals';
 import type { PlannedMeal, WeekMeal, WeekRequest } from '@gloups/contracts';
-import { Context, DateTime, Effect, Layer } from 'effect';
+import { Array as Arr, Context, DateTime, Effect, Layer, pipe } from 'effect';
 import type { QuotaState } from '../../shared/domain/quota';
 import type { Language } from '../../shared/domain/language';
 import type { UserId } from '../../shared/domain/user-id';
@@ -34,7 +34,7 @@ export class WeekPlans extends Context.Service<
       emit: (event: WeekEvent) => Effect.Effect<void>,
     ): Effect.Effect<void, AccountGone | QuotaExhausted | WeekFull | WeekNotWritten>;
   }
->()('gloups/planning/WeekPlans') {
+>()('@gloups/server/planning/application/week-plans/WeekPlans') {
   static readonly layer = Layer.effect(
     WeekPlans,
     Effect.gen(function* () {
@@ -52,27 +52,33 @@ export class WeekPlans extends Context.Service<
       ) {
         const now = yield* DateTime.nowAsDate;
         const unique = [
-          ...new Map(request.slots.map((slot) => [`${slot.date}:${slot.mealType}`, slot])).values(),
+          ...new Map(Arr.map(request.slots, (slot) => [`${slot.date}:${slot.mealType}`, slot] as const)).values(),
         ];
-        const dates = [...new Set(unique.map((slot) => slot.date))];
+        const dates = [...new Set(Arr.map(unique, (slot) => slot.date))];
         const [brief, waiting] = yield* Effect.all(
           [cooking.readDays(userId, dates, now), items.waiting(userId)],
           { concurrency: 'unbounded' },
         );
 
-        const slots = unique
-          .map((slot) => ({
+        const slots = pipe(
+          unique,
+          Arr.map((slot) => ({
             ...slot,
             target: slotTarget(brief.summaries[dates.indexOf(slot.date)], {
               ...slot,
               now,
               timeZone: brief.timeZone,
               skipped: brief.skipped,
-              planning: unique.filter((one) => one.date === slot.date).map((one) => one.mealType),
+              planning: pipe(
+                unique,
+                Arr.filter((one) => one.date === slot.date),
+                Arr.map((one) => one.mealType),
+              ),
             }),
-          }))
-          .filter((slot) => slot.target.kcal >= MIN_KCAL);
-        if (slots.length === 0) return yield* new WeekFull();
+          })),
+          Arr.filter((slot) => slot.target.kcal >= MIN_KCAL),
+        );
+        if (slots.length === 0) return yield* WeekFull.make({});
 
         const quota = yield* allowance.consume(userId, now);
         yield* emit({ type: 'started' });
@@ -109,7 +115,7 @@ export class WeekPlans extends Context.Service<
               // Lines already waiting from before are not bought twice; the week's own
               // lines all go on, and the list adds up the quantities of a shared one.
               const lines = linesToBuy(
-                meal.ingredients.map(({ name, quantity, alternative }) => ({ name, quantity, alternative })),
+                Arr.map(meal.ingredients, ({ name, quantity, alternative }) => ({ name, quantity, alternative })),
                 waiting,
                 brief.kitchen.pantry,
               );
@@ -133,9 +139,9 @@ export class WeekPlans extends Context.Service<
           if (meals === null) {
             yield* Effect.logError('Model returned no parseable week');
             if (quota.limit !== null) yield* allowance.release(userId, now);
-            return yield* new WeekNotWritten();
+            return yield* WeekNotWritten.make({});
           }
-          yield* Effect.forEach(meals, save, { discard: true });
+          yield* Effect.forEach(meals, save, { concurrency: 1, discard: true });
         }
 
         yield* emit({ type: 'done', quota });

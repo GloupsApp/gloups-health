@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { Meal, PlannedMeal, PlannedMealInput } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer, Option } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { PlannedMealNotFound, SourceMealNotFound } from '../domain/errors';
 import { PlannedMealId, type MealEntry, type SourceMeal } from '../domain/planned-meal';
@@ -38,29 +38,28 @@ const memory = Layer.merge(
     PlannedMeals,
     PlannedMeals.of({
       list: () => Effect.sync(() => plans),
-      find: (_, id) => Effect.sync(() => plans.find((plan) => plan.id === id)),
+      find: (_, id) => Effect.sync(() => Option.getOrUndefined(Arr.findFirst(plans, (plan) => plan.id === id))),
       fillSlot: (_, slot, content) =>
         change(() => {
-          plans = plans.filter((plan) => plan.date !== slot.date || plan.mealType !== slot.mealType);
+          plans = Arr.filter(plans, (plan) => plan.date !== slot.date || plan.mealType !== slot.mealType);
           const plan = { ...content, ...slot, id: `plan-${plans.length + 1}` };
           plans.push(plan);
           return plan;
         }),
       clearUneaten: () =>
         change(() => {
-          plans = plans.filter((plan) => plan.doneMealId !== null);
+          plans = Arr.filter(plans, (plan) => plan.doneMealId !== null);
         }),
       remove: (_, id) =>
         change(() => {
           const before = plans.length;
-          plans = plans.filter((plan) => plan.id !== id);
+          plans = Arr.filter(plans, (plan) => plan.id !== id);
           return plans.length < before;
         }),
       markEaten: (_, id, mealId) =>
         change(() => {
-          const plan = plans.find((one) => one.id === id);
-          if (plan === undefined) return false;
-          plans = plans.map((one) => (one.id === id ? { ...one, doneMealId: mealId } : one));
+          if (!Arr.some(plans, (one) => one.id === id)) return false;
+          plans = Arr.map(plans, (one) => (one.id === id ? { ...one, doneMealId: mealId } : one));
           return true;
         }),
       withPlanLock: (_, effect) =>
@@ -94,11 +93,9 @@ const memory = Layer.merge(
 );
 
 const run = <A, E>(use: (planning: Planning['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(Planning).pipe(
-      Effect.flatMap(use),
-      Effect.provide(Planning.layer.pipe(Layer.provide(memory))),
-    ),
+  Effect.service(Planning).pipe(
+    Effect.flatMap(use),
+    Effect.provide(Planning.layer.pipe(Layer.provide(memory))),
   );
 
 const failure = <A, E>(use: (planning: Planning['Service']) => Effect.Effect<A, E>) =>
@@ -115,82 +112,91 @@ beforeEach(() => {
 });
 
 describe('Planning', () => {
-  it('keeps one meal per slot', async () => {
-    await run((planning) => planning.plan(user, input));
-    await run((planning) => planning.plan(user, { ...input, title: 'Soupe' }));
+  it('keeps one meal per slot', () =>
+    Effect.gen(function* () {
+      yield* run((planning) => planning.plan(user, input));
+      yield* run((planning) => planning.plan(user, { ...input, title: 'Soupe' }));
 
-    expect(plans.map((plan) => plan.title)).toEqual(['Soupe']);
-  });
+      expect(Arr.map(plans, (plan) => plan.title)).toEqual(['Soupe']);
+    }).pipe(Effect.runPromise));
 
-  it('plans a meal already eaten from its figures', async () => {
-    sources.set('meal-9', { title: 'Soupe', totalKcal: 200, proteinG: 8, carbG: 20, fatG: 6, fiberG: 4 });
-    const plan = await run((planning) =>
-      planning.planFromMeal(user, { date: input.date, mealType: 'lunch', mealId: 'meal-9' }),
-    );
+  it('plans a meal already eaten from its figures', () =>
+    Effect.gen(function* () {
+      sources.set('meal-9', { title: 'Soupe', totalKcal: 200, proteinG: 8, carbG: 20, fatG: 6, fiberG: 4 });
+      const plan = yield* run((planning) =>
+        planning.planFromMeal(user, { date: input.date, mealType: 'lunch', mealId: 'meal-9' }),
+      );
 
-    expect(plan).toMatchObject({ title: 'Soupe', totalKcal: 200, mealType: 'lunch', ingredients: [] });
-  });
+      expect(plan).toMatchObject({ title: 'Soupe', totalKcal: 200, mealType: 'lunch', ingredients: [] });
+    }).pipe(Effect.runPromise));
 
-  it('refuses to plan from a meal it cannot find', async () => {
-    const error = await failure((planning) =>
-      planning.planFromMeal(user, { date: input.date, mealType: 'lunch', mealId: 'missing' }),
-    );
+  it('refuses to plan from a meal it cannot find', () =>
+    Effect.gen(function* () {
+      const error = yield* failure((planning) =>
+        planning.planFromMeal(user, { date: input.date, mealType: 'lunch', mealId: 'missing' }),
+      );
 
-    expect(error).toBeInstanceOf(SourceMealNotFound);
-    expect(plans).toHaveLength(0);
-  });
+      expect(error).toBeInstanceOf(SourceMealNotFound);
+      expect(plans).toHaveLength(0);
+    }).pipe(Effect.runPromise));
 
-  it('refuses to remove a plan it cannot find', async () => {
-    const error = await failure((planning) => planning.remove(user, PlannedMealId.make('missing')));
+  it('refuses to remove a plan it cannot find', () =>
+    Effect.gen(function* () {
+      const error = yield* failure((planning) => planning.remove(user, PlannedMealId.make('missing')));
 
-    expect(error).toBeInstanceOf(PlannedMealNotFound);
-  });
+      expect(error).toBeInstanceOf(PlannedMealNotFound);
+    }).pipe(Effect.runPromise));
 
-  it('turns a plan into a meal and links the two', async () => {
-    const plan = await run((planning) => planning.plan(user, input));
-    const meal = await run((planning) => planning.eaten(user, PlannedMealId.make(plan.id)));
+  it('turns a plan into a meal and links the two', () =>
+    Effect.gen(function* () {
+      const plan = yield* run((planning) => planning.plan(user, input));
+      const meal = yield* run((planning) => planning.eaten(user, PlannedMealId.make(plan.id)));
 
-    expect(recorded[0]?.entry.title).toBe('Lentilles');
-    expect(recorded[0]?.now).toBeInstanceOf(Date);
-    expect(plans[0]?.doneMealId).toBe(meal.id);
-  });
+      expect(recorded[0]?.entry.title).toBe('Lentilles');
+      expect(recorded[0]?.now).toBeInstanceOf(Date);
+      expect(plans[0]?.doneMealId).toBe(meal.id);
+    }).pipe(Effect.runPromise));
 
-  it('logs one meal however many times a plan is eaten', async () => {
-    const plan = await run((planning) => planning.plan(user, input));
-    const id = PlannedMealId.make(plan.id);
-    const first = await run((planning) => planning.eaten(user, id));
-    const second = await run((planning) => planning.eaten(user, id));
+  it('logs one meal however many times a plan is eaten', () =>
+    Effect.gen(function* () {
+      const plan = yield* run((planning) => planning.plan(user, input));
+      const id = PlannedMealId.make(plan.id);
+      const first = yield* run((planning) => planning.eaten(user, id));
+      const second = yield* run((planning) => planning.eaten(user, id));
 
-    expect(second.id).toBe(first.id);
-    expect(recorded).toHaveLength(1);
-  });
+      expect(second.id).toBe(first.id);
+      expect(recorded).toHaveLength(1);
+    }).pipe(Effect.runPromise));
 
-  it('logs the meal again when the one it made was deleted', async () => {
-    const plan = await run((planning) => planning.plan(user, input));
-    const id = PlannedMealId.make(plan.id);
-    const first = await run((planning) => planning.eaten(user, id));
-    meals.delete(first.id);
-    const second = await run((planning) => planning.eaten(user, id));
+  it('logs the meal again when the one it made was deleted', () =>
+    Effect.gen(function* () {
+      const plan = yield* run((planning) => planning.plan(user, input));
+      const id = PlannedMealId.make(plan.id);
+      const first = yield* run((planning) => planning.eaten(user, id));
+      meals.delete(first.id);
+      const second = yield* run((planning) => planning.eaten(user, id));
 
-    expect(second.id).not.toBe(first.id);
-    expect(plans[0]?.doneMealId).toBe(second.id);
-  });
+      expect(second.id).not.toBe(first.id);
+      expect(plans[0]?.doneMealId).toBe(second.id);
+    }).pipe(Effect.runPromise));
 
-  it('refuses to eat a plan it cannot find', async () => {
-    const error = await failure((planning) => planning.eaten(user, PlannedMealId.make('missing')));
+  it('refuses to eat a plan it cannot find', () =>
+    Effect.gen(function* () {
+      const error = yield* failure((planning) => planning.eaten(user, PlannedMealId.make('missing')));
 
-    expect(error).toBeInstanceOf(PlannedMealNotFound);
-    expect(recorded).toHaveLength(0);
-  });
+      expect(error).toBeInstanceOf(PlannedMealNotFound);
+      expect(recorded).toHaveLength(0);
+    }).pipe(Effect.runPromise));
 
-  it('changes a plan only under its lock', async () => {
-    const plan = await run((planning) => planning.plan(user, input));
-    const id = PlannedMealId.make(plan.id);
-    await run((planning) => planning.eaten(user, id));
-    await run((planning) => planning.clear(user, input.date, input.date));
-    await run((planning) => planning.remove(user, id));
+  it('changes a plan only under its lock', () =>
+    Effect.gen(function* () {
+      const plan = yield* run((planning) => planning.plan(user, input));
+      const id = PlannedMealId.make(plan.id);
+      yield* run((planning) => planning.eaten(user, id));
+      yield* run((planning) => planning.clear(user, input.date, input.date));
+      yield* run((planning) => planning.remove(user, id));
 
-    expect(locks).toBe(4);
-    expect(changesOutsideLock).toBe(0);
-  });
+      expect(locks).toBe(4);
+      expect(changesOutsideLock).toBe(0);
+    }).pipe(Effect.runPromise));
 });

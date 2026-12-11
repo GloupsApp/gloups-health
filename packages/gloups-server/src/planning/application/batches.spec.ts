@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { Batch, BatchAnswer, BatchRequest } from '@gloups/contracts';
-import { Effect, Layer } from 'effect';
+import { Array as Arr, Effect, Layer } from 'effect';
 import { UserId } from '../../shared/domain/user-id';
 import { BatchId, type BatchLine } from '../domain/batch';
 import { BatchNotFound, BatchNotWritten, RecipeNotFound } from '../domain/errors';
@@ -144,11 +144,9 @@ const memory = Layer.mergeAll(
 );
 
 const run = <A, E>(use: (batches: Batches['Service']) => Effect.Effect<A, E>) =>
-  Effect.runPromise(
-    Effect.service(Batches).pipe(
-      Effect.flatMap(use),
-      Effect.provide(Batches.layer.pipe(Layer.provide(memory))),
-    ),
+  Effect.service(Batches).pipe(
+    Effect.flatMap(use),
+    Effect.provide(Batches.layer.pipe(Layer.provide(memory))),
   );
 
 const emit = (event: BatchEvent) =>
@@ -172,107 +170,120 @@ beforeEach(() => {
 });
 
 describe('Batches.compose', () => {
-  it('opens the stream, hands over each dish, then the whole session', async () => {
-    await run((batches) => batches.compose(user, request, 'fr', emit));
+  it('opens the stream, hands over each dish, then the whole session', () =>
+    Effect.gen(function* () {
+      yield* run((batches) => batches.compose(user, request, 'fr', emit));
 
-    expect(events.map(({ type }) => type)).toEqual(['started', 'recipe', 'done']);
-    expect(calls).toEqual(['replaceDrafts']);
-  });
+      expect(Arr.map(events, ({ type }) => type)).toEqual(['started', 'recipe', 'done']);
+      expect(calls).toEqual(['replaceDrafts']);
+    }).pipe(Effect.runPromise));
 
-  it('gives the question back when nothing can be cooked', async () => {
-    written = null;
-    const error = await run((batches) => Effect.flip(batches.compose(user, request, 'fr', emit)));
+  it('gives the question back when nothing can be cooked', () =>
+    Effect.gen(function* () {
+      written = null;
+      const error = yield* run((batches) => Effect.flip(batches.compose(user, request, 'fr', emit)));
 
-    expect(error).toBeInstanceOf(BatchNotWritten);
-    expect(released).toBe(1);
-    expect(calls).toEqual([]);
-  });
+      expect(error).toBeInstanceOf(BatchNotWritten);
+      expect(released).toBe(1);
+      expect(calls).toEqual([]);
+    }).pipe(Effect.runPromise));
 
-  it('gives the question back when the model breaks', async () => {
-    broken = true;
-    await run((batches) => Effect.exit(batches.compose(user, request, 'fr', emit)));
+  it('gives the question back when the model breaks', () =>
+    Effect.gen(function* () {
+      broken = true;
+      yield* run((batches) => Effect.exit(batches.compose(user, request, 'fr', emit)));
 
-    expect(released).toBe(1);
-    expect(calls).toEqual([]);
-  });
+      expect(released).toBe(1);
+      expect(calls).toEqual([]);
+    }).pipe(Effect.runPromise));
 
-  it('gives nothing back to someone without a limit', async () => {
-    written = null;
-    limit = null;
-    await run((batches) => Effect.flip(batches.compose(user, request, 'fr', emit)));
+  it('gives nothing back to someone without a limit', () =>
+    Effect.gen(function* () {
+      written = null;
+      limit = null;
+      yield* run((batches) => Effect.flip(batches.compose(user, request, 'fr', emit)));
 
-    expect(released).toBe(0);
-  });
+      expect(released).toBe(0);
+    }).pipe(Effect.runPromise));
 });
 
 describe('Batches.swap', () => {
-  it('writes one dish into the proposal already there', async () => {
-    await run((batches) => batches.swap(user, id, 0, 'fr', emit));
+  it('writes one dish into the proposal already there', () =>
+    Effect.gen(function* () {
+      yield* run((batches) => batches.swap(user, id, 0, 'fr', emit));
 
-    expect(briefs[0]?.swap?.index).toBe(0);
-    expect(calls).toEqual(['updateDraft']);
-  });
+      expect(briefs[0]?.swap?.index).toBe(0);
+      expect(calls).toEqual(['updateDraft']);
+    }).pipe(Effect.runPromise));
 
-  it('refuses a proposal it cannot find, before asking the model', async () => {
-    stored = undefined;
-    const error = await run((batches) => Effect.flip(batches.swap(user, id, 0, 'fr', emit)));
+  it('refuses a proposal it cannot find, before asking the model', () =>
+    Effect.gen(function* () {
+      stored = undefined;
+      const error = yield* run((batches) => Effect.flip(batches.swap(user, id, 0, 'fr', emit)));
 
-    expect(error).toBeInstanceOf(BatchNotFound);
-    expect(briefs).toHaveLength(0);
-  });
+      expect(error).toBeInstanceOf(BatchNotFound);
+      expect(briefs).toHaveLength(0);
+    }).pipe(Effect.runPromise));
 
-  it('refuses a dish past the end, before asking the model', async () => {
-    const error = await run((batches) => Effect.flip(batches.swap(user, id, 5, 'fr', emit)));
+  it('refuses a dish past the end, before asking the model', () =>
+    Effect.gen(function* () {
+      const error = yield* run((batches) => Effect.flip(batches.swap(user, id, 5, 'fr', emit)));
 
-    expect(error).toBeInstanceOf(RecipeNotFound);
-    expect(briefs).toHaveLength(0);
-  });
+      expect(error).toBeInstanceOf(RecipeNotFound);
+      expect(briefs).toHaveLength(0);
+    }).pipe(Effect.runPromise));
 
-  it('refuses a proposal said yes to while the model was writing', async () => {
-    updated = undefined;
-    const error = await run((batches) => Effect.flip(batches.swap(user, id, 0, 'fr', emit)));
+  it('refuses a proposal said yes to while the model was writing', () =>
+    Effect.gen(function* () {
+      updated = undefined;
+      const error = yield* run((batches) => Effect.flip(batches.swap(user, id, 0, 'fr', emit)));
 
-    expect(error).toBeInstanceOf(BatchNotFound);
-  });
+      expect(error).toBeInstanceOf(BatchNotFound);
+    }).pipe(Effect.runPromise));
 });
 
 describe('Batches.confirm', () => {
-  it('places the boxes, fills the list, then says yes', async () => {
-    const batch = await run((batches) => batches.confirm(user, id, 'fr'));
+  it('places the boxes, fills the list, then says yes', () =>
+    Effect.gen(function* () {
+      const batch = yield* run((batches) => batches.confirm(user, id, 'fr'));
 
-    expect(batch.confirmed).toBe(true);
-    expect(calls).toEqual(['placeBoxes', 'confirm']);
-    expect(added[0]?.map(({ name }) => name)).toEqual(['Riz']);
-  });
+      expect(batch.confirmed).toBe(true);
+      expect(calls).toEqual(['placeBoxes', 'confirm']);
+      expect(Arr.map(added[0] ?? [], ({ name }) => name)).toEqual(['Riz']);
+    }).pipe(Effect.runPromise));
 
-  it('changes nothing the second time', async () => {
-    stored = { ...session, confirmed: true };
-    const batch = await run((batches) => batches.confirm(user, id, 'fr'));
+  it('changes nothing the second time', () =>
+    Effect.gen(function* () {
+      stored = { ...session, confirmed: true };
+      const batch = yield* run((batches) => batches.confirm(user, id, 'fr'));
 
-    expect(batch.confirmed).toBe(true);
-    expect(calls).toEqual([]);
-    expect(added).toHaveLength(0);
-  });
+      expect(batch.confirmed).toBe(true);
+      expect(calls).toEqual([]);
+      expect(added).toHaveLength(0);
+    }).pipe(Effect.runPromise));
 
-  it('refuses a session it cannot find', async () => {
-    stored = undefined;
-    const error = await run((batches) => Effect.flip(batches.confirm(user, id, 'fr')));
+  it('refuses a session it cannot find', () =>
+    Effect.gen(function* () {
+      stored = undefined;
+      const error = yield* run((batches) => Effect.flip(batches.confirm(user, id, 'fr')));
 
-    expect(error).toBeInstanceOf(BatchNotFound);
-  });
+      expect(error).toBeInstanceOf(BatchNotFound);
+    }).pipe(Effect.runPromise));
 });
 
 describe('Batches.remove', () => {
-  it('calls the session off', async () => {
-    await run((batches) => batches.remove(user, id));
+  it('calls the session off', () =>
+    Effect.gen(function* () {
+      yield* run((batches) => batches.remove(user, id));
 
-    expect(calls).toEqual(['remove']);
-  });
+      expect(calls).toEqual(['remove']);
+    }).pipe(Effect.runPromise));
 
-  it('refuses a session it cannot find', async () => {
-    held = false;
-    const error = await run((batches) => Effect.flip(batches.remove(user, id)));
+  it('refuses a session it cannot find', () =>
+    Effect.gen(function* () {
+      held = false;
+      const error = yield* run((batches) => Effect.flip(batches.remove(user, id)));
 
-    expect(error).toBeInstanceOf(BatchNotFound);
-  });
+      expect(error).toBeInstanceOf(BatchNotFound);
+    }).pipe(Effect.runPromise));
 });

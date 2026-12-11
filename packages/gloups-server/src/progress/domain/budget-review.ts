@@ -13,6 +13,9 @@ import {
   type Sex,
   usualActivity,
 } from '@gloups/contracts';
+import { Array as Arr, DateTime, Number as Num } from 'effect';
+import { dual } from 'effect/Function';
+import { dateAt } from '../../shared/domain/wall-clock';
 
 /** How often the verdict is given. */
 const REVIEW_DAYS = 14;
@@ -107,30 +110,47 @@ export interface ReviewOutcome {
 }
 
 /** When the next verdict is due, and the start of the window it reads. */
-export function reviewSchedule(account: ReviewAccount, now: Date): { due: Date; since: Date; windowDays: number } {
+export const reviewSchedule: {
+  (now: Date): (account: ReviewAccount) => ReviewSchedule;
+  (account: ReviewAccount, now: Date): ReviewSchedule;
+} = dual(2, (account: ReviewAccount, now: Date): ReviewSchedule => {
   // The first review waits for a full window past the settling week.
-  const settled = new Date(account.createdAt.getTime() + SETTLING_DAYS * DAY_MS);
-  const due = account.reviewAfter ?? new Date(settled.getTime() + WINDOW_DAYS * DAY_MS);
-  const since = new Date(Math.max(now.getTime() - WINDOW_DAYS * DAY_MS, settled.getTime()));
+  const settled = dateAt(account.createdAt.getTime() + SETTLING_DAYS * DAY_MS);
+  const due = account.reviewAfter ?? dateAt(settled.getTime() + WINDOW_DAYS * DAY_MS);
+  const since = dateAt(Math.max(now.getTime() - WINDOW_DAYS * DAY_MS, settled.getTime()));
   return { due, since, windowDays: Math.round((now.getTime() - since.getTime()) / DAY_MS) };
+});
+
+interface ReviewSchedule {
+  due: Date;
+  since: Date;
+  windowDays: number;
 }
 
 /** A person without a profile has nothing to judge yet: look again tomorrow. */
 export function tomorrow(now: Date): Date {
-  return new Date(now.getTime() + DAY_MS);
+  return dateAt(now.getTime() + DAY_MS);
 }
 
 /**
  * The verdict on the weeks behind. Pure on purpose: this moves a person's
  * calories, so every floor and step can be checked without a database.
  */
-export function reviewBudget(
+export const reviewBudget: {
+  (
+    profile: ReviewProfile,
+    window: ReviewWindow,
+    windowDays: number,
+    now: Date,
+  ): (account: ReviewAccount) => ReviewOutcome;
+  (account: ReviewAccount, profile: ReviewProfile, window: ReviewWindow, windowDays: number, now: Date): ReviewOutcome;
+} = dual(5, (
   account: ReviewAccount,
   profile: ReviewProfile,
   window: ReviewWindow,
   windowDays: number,
   now: Date,
-): ReviewOutcome {
+): ReviewOutcome => {
   const { weights, meals, evenings, fasts, activity } = window;
     const sex = profile.sex as Sex;
     // The same arithmetic as the day screen, floor included, so a notice never
@@ -148,7 +168,7 @@ export function reviewBudget(
       rateKgPerWeek: profile.rateKgPerWeek,
       measuredKcal: null,
       usualMovingKcal: usualActivity(
-        activity.map((day) => ({ date: day.date.toISOString().slice(0, 10), activeKcal: day.activeKcal })),
+        Arr.map(activity, (day) => ({ date: isoDay(day.date), activeKcal: day.activeKcal })),
         dayKey(now, profile.timeZone),
       ).usualKcal,
     });
@@ -167,9 +187,9 @@ export function reviewBudget(
       totals.set(key, (totals.get(key) ?? 0) + meal.totalKcal);
       cover(key, meal.mealType);
     }
-    for (const fast of fasts) cover(fast.date.toISOString().slice(0, 10), fast.mealType);
-    const skipped = (profile.skippedMoments ?? []).map((moment) => moment as MealType);
-    const complete = [...totals.entries()].filter(([key, kcal]) =>
+    for (const fast of fasts) cover(isoDay(fast.date), fast.mealType);
+    const skipped = Arr.map(profile.skippedMoments ?? [], (moment) => moment as MealType);
+    const complete = Arr.filter([...totals.entries()], ([key, kcal]) =>
       isCompleteDay({ consumedKcal: kcal, budgetKcal: current, covered: covered.get(key) ?? [], skipped }),
     );
     const daysLogged = complete.length;
@@ -178,9 +198,9 @@ export function reviewBudget(
         ? null
         : kgPerWeek(weights);
     if (observed === null) {
-      return { reviewAfter: new Date(now.getTime() + DAY_MS) };
+      return { reviewAfter: dateAt(now.getTime() + DAY_MS) };
     }
-    const reviewAfter = new Date(now.getTime() + REVIEW_DAYS * DAY_MS);
+    const reviewAfter = dateAt(now.getTime() + REVIEW_DAYS * DAY_MS);
 
     const asked =
       profile.goal === 'lose'
@@ -191,7 +211,7 @@ export function reviewBudget(
 
     // What the body spends, read from what went in and what the scale kept,
     // then the day that would move it at the asked pace.
-    const eaten = complete.reduce((total, [, kcal]) => total + kcal, 0) / daysLogged;
+    const eaten = Num.sumAll(Arr.map(complete, ([, kcal]) => kcal)) / daysLogged;
     const spent = eaten - (observed * KCAL_PER_KG) / 7;
     const target = spent + (asked * KCAL_PER_KG) / 7;
     const wanted = Math.round(((target - current) * GAIN) / 25) * 25;
@@ -199,7 +219,7 @@ export function reviewBudget(
     // The loop obeys the same limits as the profile: a quarter of what this
     // person spends, and the floor Gloups does not prescribe under.
     const lowest = Math.max(MIN_BUDGET_KCAL[sex], Math.round(spends * (1 - MAX_SAFE_DEFICIT_RATIO)));
-    const hungryDays = evenings.filter((evening) => evening.level > 0).length;
+    const hungryDays = Arr.filter(evenings, (evening) => evening.level > 0).length;
 
     // Losing faster than asked on days under the floor: the objective is not
     // what is wrong, and moving it would only follow the person further down.
@@ -242,9 +262,11 @@ export function reviewBudget(
       };
     }
 
-    const step = Math.max(-MAX_STEP_KCAL, Math.min(MAX_STEP_KCAL, wanted));
+    // No complete day in the window leaves nothing to weigh the scale against.
+    if (Number.isNaN(wanted)) return { reviewAfter };
+    const step = Num.clamp(wanted, { minimum: -MAX_STEP_KCAL, maximum: MAX_STEP_KCAL });
     const budgetKcal = Math.max(lowest, current + step);
-    const adjust = Math.max(-MAX_TOTAL_KCAL, Math.min(MAX_TOTAL_KCAL, budgetKcal - unfloored));
+    const adjust = Num.clamp(budgetKcal - unfloored, { minimum: -MAX_TOTAL_KCAL, maximum: MAX_TOTAL_KCAL });
     const delta = adjust - account.budgetAdjustKcal;
     // A cut the floors turn into a raise, on a rate chosen past them, is no
     // answer to the scale.
@@ -270,7 +292,7 @@ export function reviewBudget(
         verdict: 'adjusted',
       },
     };
-}
+});
 
 export interface Verdict {
   deltaKcal: number;
@@ -288,9 +310,9 @@ export interface Verdict {
  * heavy morning cannot decide the verdict.
  */
 function kgPerWeek(entries: { measuredAt: Date; kg: number }[]): number | null {
-  const days = entries.map((entry) => entry.measuredAt.getTime() / DAY_MS);
-  const meanDay = days.reduce((total, day) => total + day, 0) / days.length;
-  const meanKg = entries.reduce((total, entry) => total + entry.kg, 0) / entries.length;
+  const days = Arr.map(entries, (entry) => entry.measuredAt.getTime() / DAY_MS);
+  const meanDay = Num.sumAll(days) / days.length;
+  const meanKg = Num.sumAll(Arr.map(entries, (entry) => entry.kg)) / entries.length;
 
   let top = 0;
   let bottom = 0;
@@ -300,4 +322,8 @@ function kgPerWeek(entries: { measuredAt: Date; kg: number }[]): number | null {
   }
 
   return bottom === 0 ? null : (top / bottom) * 7;
+}
+
+function isoDay(date: Date): string {
+  return DateTime.formatIsoDateUtc(DateTime.fromDateUnsafe(date));
 }

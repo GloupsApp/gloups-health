@@ -29,4 +29,4 @@ export class ShoppingItems extends Context.Service<
     remove(userId: UserId, id: ShoppingItemId): Effect.Effect<boolean>;
     clear(userId: UserId, onlyChecked: boolean): Effect.Effect<void>;
   }
->()('gloups/planning/ShoppingItems') {}
+>()('@gloups/server/planning/application/shopping-items/ShoppingItems') {}

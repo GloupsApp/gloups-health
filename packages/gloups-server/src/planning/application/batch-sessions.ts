@@ -44,4 +44,4 @@ export class BatchSessions extends Context.Service<
     /** The boxes not yet eaten leave the week with the session; the shopping stays. */
     remove(userId: UserId, id: BatchId): Effect.Effect<void>;
   }
->()('gloups/planning/BatchSessions') {}
+>()('@gloups/server/planning/application/batch-sessions/BatchSessions') {}
