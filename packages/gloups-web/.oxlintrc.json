@@ -6,5 +6,18 @@
   },
   "rules": {
     "typescript/no-base-to-string": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/app.ts",
+        "src/pages/agents-page.ts",
+        "src/pages/consent-page.ts",
+        "src/pages/sign-in-page.ts"
+      ],
+      "rules": {
+        "effecttsgo/missing-pipeable-signature": "off"
+      }
+    }
+  ]
 }
