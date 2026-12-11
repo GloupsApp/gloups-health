@@ -118,7 +118,7 @@ export const throttle: {
         limits,
       );
       if (!allowed) {
-        return yield* new TooManyRequests({ message: 'ThrottlerException: Too Many Requests' });
+        return yield* TooManyRequests.make({ message: 'ThrottlerException: Too Many Requests' });
       }
     }),
 );
@@ -173,7 +173,7 @@ export const middlewareLayer: {
             Effect.gen(function* () {
               const { authorization } = (yield* HttpServerRequest.HttpServerRequest).headers;
               if (authorization === undefined || !Str.startsWith(authorization, 'Bearer ')) {
-                return yield* new Unauthorized({ message: 'missing_access_token' });
+                return yield* Unauthorized.make({ message: 'missing_access_token' });
               }
               const userId = yield* auth.authenticate(Str.slice(authorization, 'Bearer '.length));
               yield* count(limiter, endpoint, userId);
@@ -195,7 +195,7 @@ export const middlewareLayer: {
             } else if (fromWeb && cookie !== undefined) {
               userId = yield* auth.authenticateCookie(cookie);
             } else {
-              return yield* new Unauthorized({ message: 'missing_access_token' });
+              return yield* Unauthorized.make({ message: 'missing_access_token' });
             }
             yield* count(limiter, endpoint, userId);
             return yield* handle.pipe(Effect.provideService(CurrentUser, userId));

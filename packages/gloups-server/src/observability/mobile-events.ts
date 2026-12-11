@@ -1,5 +1,5 @@
 import type { MobileEvent } from '@gloups/contracts';
-import { Context, Data, Effect, Layer, Metric } from 'effect';
+import { Context, Effect, Layer, Metric, Schema } from 'effect';
 
 const DURATION_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300];
 
@@ -16,7 +16,10 @@ const dropped = Metric.counter('gloups_mobile_telemetry_dropped_total', {
   incremental: true,
 });
 
-export class MobileEventsNotStored extends Data.TaggedError('MobileEventsNotStored') {}
+export class MobileEventsNotStored extends Schema.TaggedError<
+  MobileEventsNotStored,
+  { readonly brand: unique symbol }
+>()('MobileEventsNotStored', {}) {}
 
 /** Where events are kept for analysis. Metrics count them either way. */
 export class MobileEventSink extends Context.Service<

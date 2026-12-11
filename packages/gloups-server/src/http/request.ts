@@ -17,7 +17,7 @@ const decompressors = {
 };
 
 function bodyTooLarge() {
-  return new PayloadTooLarge({ message: 'request entity too large' });
+  return PayloadTooLarge.make({ message: 'request entity too large' });
 }
 
 interface ParsedBody {
@@ -40,7 +40,7 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
   const encoding: string = encodingHeader === undefined ? 'identity' : Str.toLowerCase(encodingHeader);
   if (encoding !== 'identity' && encoding !== 'br' && encoding !== 'deflate' && encoding !== 'gzip') {
     return Effect.fail(
-      new UnsupportedEncoding({ message: `unsupported content encoding "${encoding}"` }),
+      UnsupportedEncoding.make({ message: `unsupported content encoding "${encoding}"` }),
     );
   }
 
@@ -77,7 +77,7 @@ export function parseBody(request: HttpServerRequest.HttpServerRequest) {
   );
 }
 
-const invalidBody = new BadRequest({ message: 'invalid_body' });
+const invalidBody = BadRequest.make({ message: 'invalid_body' });
 
 /**
  * What is left once an endpoint's own failures have been declared: a body that

@@ -1,4 +1,4 @@
-import { Data, Schema } from 'effect';
+import { Schema } from 'effect';
 
 export class QuotaExhausted extends Schema.TaggedError<QuotaExhausted, { readonly brand: unique symbol }>()(
   'QuotaExhausted',
@@ -27,7 +27,10 @@ export class AiUnavailable extends Schema.TaggedError<AiUnavailable, { readonly 
 ) {}
 
 /** Something broke that nobody can act on: a bug or an outage, never the person's doing. */
-export class UnexpectedFailure extends Data.TaggedError('UnexpectedFailure')<{ readonly cause: unknown }> {}
+export class UnexpectedFailure extends Schema.TaggedError<UnexpectedFailure, { readonly brand: unique symbol }>()(
+  'UnexpectedFailure',
+  { cause: Schema.Unknown },
+) {}
 
 /** Why another context could not do what was asked, whichever one was asked. */
 export type Upstream = AccountGone | AiUnavailable | HouseFull | QuotaExhausted | UnexpectedFailure;
@@ -35,5 +38,5 @@ export type Upstream = AccountGone | AiUnavailable | HouseFull | QuotaExhausted 
 const isRefusal = Schema.is(Schema.Union([AccountGone, AiUnavailable, HouseFull, QuotaExhausted]));
 
 export function asUpstream(error: Error): Upstream {
-  return isRefusal(error) ? error : new UnexpectedFailure({ cause: error });
+  return isRefusal(error) ? error : UnexpectedFailure.make({ cause: error });
 }

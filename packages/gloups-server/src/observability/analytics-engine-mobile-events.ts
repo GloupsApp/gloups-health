@@ -25,7 +25,7 @@ export function analyticsEngineMobileEventSinkLayer(dataset: Cloudflare.Analytic
           { concurrency: 1, discard: true },
         ).pipe(
           withWorkerRuntime,
-          Effect.mapError(() => new MobileEventsNotStored()),
+          Effect.mapError(() => MobileEventsNotStored.make({})),
         ),
     }),
   );

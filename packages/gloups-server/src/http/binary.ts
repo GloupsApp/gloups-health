@@ -13,7 +13,7 @@ export const sendBinary: {
 } = dual(3, (source: BinarySource, headers: Record<string, string>, message: string): Sent => {
   switch (source._tag) {
     case 'File':
-      return HttpServerResponse.file(source.path, { headers }).pipe(Effect.mapError(() => new NotFound({ message })));
+      return HttpServerResponse.file(source.path, { headers }).pipe(Effect.mapError(() => NotFound.make({ message })));
     case 'Bytes':
       return Effect.succeed(HttpServerResponse.uint8Array(source.bytes, { headers }));
     case 'Stream':

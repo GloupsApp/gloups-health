@@ -1,4 +1,4 @@
-import { Data, Schema, SchemaTransformation } from 'effect';
+import { Schema, SchemaTransformation } from 'effect';
 import { HttpApiSchema } from 'effect/http-api';
 
 /*
@@ -7,33 +7,43 @@ import { HttpApiSchema } from 'effect/http-api';
  * the failure as the exact JSON the app reads. Tagged schemas would add `_tag`.
  */
 
-export class BadRequest extends Data.TaggedError('BadRequest')<{ readonly message: string }> {}
-export class Unauthorized extends Data.TaggedError('Unauthorized')<{ readonly message: string }> {}
-export class NotFound extends Data.TaggedError('NotFound')<{ readonly message: string }> {}
-export class UnprocessableEntity extends Data.TaggedError('UnprocessableEntity')<{
-  readonly message: string;
-}> {}
+type Branded = { readonly brand: unique symbol };
+
+export class BadRequest extends Schema.TaggedError<BadRequest, Branded>()('BadRequest', {
+  message: Schema.String,
+}) {}
+export class Unauthorized extends Schema.TaggedError<Unauthorized, Branded>()('Unauthorized', {
+  message: Schema.String,
+}) {}
+export class NotFound extends Schema.TaggedError<NotFound, Branded>()('NotFound', { message: Schema.String }) {}
+export class UnprocessableEntity extends Schema.TaggedError<UnprocessableEntity, Branded>()('UnprocessableEntity', {
+  message: Schema.String,
+}) {}
 
 /** Refused for a reason the app branches on, rather than one it shows. */
-export class Rejected extends Data.TaggedError('Rejected')<{ readonly code: string }> {}
-export class Forbidden extends Data.TaggedError('Forbidden')<{
-  readonly code: string;
-  readonly resetsAt?: string;
-}> {}
-export class Unavailable extends Data.TaggedError('Unavailable')<{
-  readonly code: string;
-  readonly resetsAt?: string;
-}> {}
-export class Conflict extends Data.TaggedError('Conflict')<{
-  readonly code: string;
-  readonly message: string;
-}> {}
+export class Rejected extends Schema.TaggedError<Rejected, Branded>()('Rejected', { code: Schema.String }) {}
+export class Forbidden extends Schema.TaggedError<Forbidden, Branded>()('Forbidden', {
+  code: Schema.String,
+  resetsAt: Schema.optional(Schema.String),
+}) {}
+export class Unavailable extends Schema.TaggedError<Unavailable, Branded>()('Unavailable', {
+  code: Schema.String,
+  resetsAt: Schema.optional(Schema.String),
+}) {}
+export class Conflict extends Schema.TaggedError<Conflict, Branded>()('Conflict', {
+  code: Schema.String,
+  message: Schema.String,
+}) {}
 
-export class PayloadTooLarge extends Data.TaggedError('PayloadTooLarge')<{ readonly message: string }> {}
-export class UnsupportedEncoding extends Data.TaggedError('UnsupportedEncoding')<{
-  readonly message: string;
-}> {}
-export class TooManyRequests extends Data.TaggedError('TooManyRequests')<{ readonly message: string }> {}
+export class PayloadTooLarge extends Schema.TaggedError<PayloadTooLarge, Branded>()('PayloadTooLarge', {
+  message: Schema.String,
+}) {}
+export class UnsupportedEncoding extends Schema.TaggedError<UnsupportedEncoding, Branded>()('UnsupportedEncoding', {
+  message: Schema.String,
+}) {}
+export class TooManyRequests extends Schema.TaggedError<TooManyRequests, Branded>()('TooManyRequests', {
+  message: Schema.String,
+}) {}
 
 function described<Failure extends { readonly message: string }>(
   failure: new (fields: { readonly message: string }) => Failure,
@@ -102,7 +112,7 @@ export const RejectedBody = Schema.Struct({ code: Schema.String }).pipe(
   Schema.decodeTo(
     Schema.instanceOf(Rejected),
     SchemaTransformation.transform({
-      decode: ({ code }) => new Rejected({ code }),
+      decode: ({ code }) => Rejected.make({ code }),
       encode: ({ code }) => ({ code }),
     }),
   ),
@@ -113,7 +123,7 @@ export const ConflictBody = Schema.Struct({ code: Schema.String, message: Schema
   Schema.decodeTo(
     Schema.instanceOf(Conflict),
     SchemaTransformation.transform({
-      decode: (fields) => new Conflict(fields),
+      decode: (fields) => Conflict.make(fields),
       encode: ({ code, message }) => ({ code, message }),
     }),
   ),
