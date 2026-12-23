@@ -32,6 +32,11 @@ const MESSAGES = new Map<string, string>([
   ],
   ["PASSWORD_TOO_SHORT", `Use at least ${PASSWORD_MIN_LENGTH} characters.`],
   ["SIGNED_OUT", "You are signed out. Sign in, then try again."],
+  // Only an assistant's page asks Better Auth something as a signed-in person.
+  [
+    "UNAUTHORIZED",
+    "You are signed out. Go back to your assistant and connect again.",
+  ],
   ["USER_ALREADY_EXISTS", TAKEN],
   ["USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", TAKEN],
   // What the API says of an agent's signed address once it has expired.

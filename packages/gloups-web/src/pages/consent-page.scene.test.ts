@@ -168,9 +168,9 @@ describe("when there is nothing to answer", () => {
 
   it("says why it cannot tell who is asking", () =>
     scene((s) => {
-      s.loadFailed("client", Refused.make({ code: "NETWORK" }))
+      s.loadFailed("client", Refused.make({ code: "UNAUTHORIZED" }))
         .expect(alert)
-        .toHaveText(/could not be reached/u)
+        .toHaveText(/You are signed out\. Go back to your assistant/u)
         .expect(allow)
         .toBeAbsent();
     }));
