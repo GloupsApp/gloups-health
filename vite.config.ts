@@ -4,6 +4,9 @@ import { defineConfig } from "vite-plus";
 const effectServerPackages = [
   "packages/gloups-server/**",
   "packages/gloups-contracts/**",
+  "packages/gloups-domain/**",
+  "packages/gloups-client/**",
+  "packages/gloups-ai/**",
 ];
 
 const generatedIgnorePatterns = [
@@ -41,7 +44,12 @@ export default defineConfig({
       suspicious: "error",
     },
     env: { browser: false, node: true },
-    ignorePatterns: [...generatedIgnorePatterns, ...effectServerPackages],
+    ignorePatterns: [
+      ...generatedIgnorePatterns,
+      ...effectServerPackages,
+      // The app before its rebuild, kept unchanged to port from.
+      "packages/gloups-mobile/legacy/**",
+    ],
     // Keep compiler checks in `bun run typecheck`.
     options: {
       denyWarnings: true,

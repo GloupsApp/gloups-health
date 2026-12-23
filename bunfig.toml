@@ -31,6 +31,9 @@ ignorePatterns = [
   "**/worker-configuration.d.ts",
   "packages/gloups-server/**",
   "packages/gloups-contracts/**",
+  "packages/gloups-domain/**",
+  "packages/gloups-client/**",
+  "packages/gloups-ai/**",
 ]
 
 # Also sorts the names inside each import's braces.
