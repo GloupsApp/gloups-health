@@ -31,6 +31,9 @@ Import a file by its name: `@gloups/domain/rules/day`. There is no barrel file.
 - **A view's check runs in the Api, not in the process.** A policy or a query
   that reads a view through its service gets it whoever asks: it checks the
   person itself, or builds the key from them.
+- **A view keeps every input it is given, and every event it passes on**, for as
+  long as it lives. One that lives as long as the account reads events, never a
+  sheet, which would bring the whole day each time.
 - **Shapes in `rules/` set no limits**, because events are kept for ever and
   hold rows logged under older rules. Lengths and ranges belong to the input of
   a command.

@@ -8,6 +8,7 @@ import * as Layer from 'effect/Layer';
 
 import { QuotaExhausted } from '../src/Account/QuotaExhausted.rejection.ts';
 import { CurrentPerson } from '../src/CurrentPerson.context.ts';
+import { runOf } from '../src/Day/Reading.ts';
 import { Gloups, GloupsHandlers } from '../src/Gloups.model.ts';
 import { GloupsApi } from '../src/GloupsApi.api.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';
@@ -145,7 +146,9 @@ describe('a person, over the Api', () => {
       expect(refused).toBeInstanceOf(QuotaExhausted);
       const account = yield* phone.Me.get(sam, as(sam));
       const sheet = yield* phone.DaySheet.get(monday, as(sam));
-      expect(account?.analyses.ids).toEqual(['r-1', 'r-2', 'r-3']);
+      expect(account?.analyses.ids).toEqual(
+        Arr.map(['r-1', 'r-2', 'r-3'], (readingId) => runOf({ day: monday, readingId })),
+      );
       expect(sheet).toMatchObject({ reading: [{ id: 'r-1' }, { id: 'r-2' }, { id: 'r-3' }] });
     }).pipe(Effect.scoped, Effect.provide(OverHttp)),
   );
