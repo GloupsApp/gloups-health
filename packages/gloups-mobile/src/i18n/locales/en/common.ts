@@ -18,4 +18,6 @@ export const common = {
   openSettings: "Open settings",
   retry: "Try again",
   save: "Save",
+  /** In place of a screen that failed. */
+  unavailable: "This screen couldn’t be shown. Try again in a moment.",
 };
