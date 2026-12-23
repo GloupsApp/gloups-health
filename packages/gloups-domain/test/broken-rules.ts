@@ -9,7 +9,11 @@ type Judged = readonly { readonly command: string; readonly verdict: Prove.Verdi
 /** Each command after which the rule is not known to hold: with lists as long as were tried is enough. */
 function unkept(rule: string, commands: Judged): string[] {
   const loose = Arr.filter(commands, ({ verdict }) => verdict._tag !== 'Proved' && verdict._tag !== 'Bounded');
-  return Arr.map(loose, ({ command, verdict }) => `${rule}: ${verdict._tag} for ${command}`);
+  return Arr.map(
+    loose,
+    ({ command, verdict }) =>
+      `${rule}: ${verdict._tag} for ${command}${'reason' in verdict ? `, as ${verdict.reason}` : ''}`,
+  );
 }
 
 /**
