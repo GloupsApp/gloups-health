@@ -13,7 +13,7 @@ import {
 import { lasts } from "../../src/kit/motion.ts";
 
 /** Mid-day: some eaten, some planned, and movement past the usual day. */
-export const midDay: RingProps = {
+const midDay: RingProps = {
   bonus: 0.1,
   cheer: 0,
   consumed: 0.5,
@@ -42,7 +42,6 @@ describe("the arcs on their way", () => {
         }
       }
 
-      expect(arcsAt(from, to, 0)).toStrictEqual(from);
       expect(arcsAt(from, to, landed)).toStrictEqual(to);
     }
   );
@@ -56,6 +55,13 @@ describe("the arcs on their way", () => {
     expect(early).toStrictEqual({ ...NONE, consumed: early.consumed });
     expect(later.bonus).toBeGreaterThan(0);
     expect(later.planned).toBe(0);
+  });
+
+  it("are gone at once when nothing is left of them", () => {
+    const from = arcsOf(midDay);
+    const start = arcsAt(from, { ...from, planned: 0 }, 0);
+
+    expect(start).toStrictEqual({ ...from, planned: 0 });
   });
 
   it("have no movement to draw on a day no watch followed", () => {

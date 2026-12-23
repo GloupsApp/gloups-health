@@ -71,13 +71,16 @@ const LEAVES: Arcs = {
   planned: 80,
 };
 
-/** The arcs `ms` after they left `from` for `to`, where they end exactly. */
+/**
+ * The arcs `ms` after they left `from` for `to`, where they end exactly. One
+ * with nowhere to go is gone at once: its round ends would linger as a dot.
+ */
 export const arcsAt = (from: Arcs, to: Arcs, ms: number): Arcs =>
   Record.map(to, (end, name) => {
     const since = ms - LEAVES[name];
     const start = from[name];
 
-    if (since >= lasts("figure")) {
+    if (end === 0 || since >= lasts("figure")) {
       return end;
     }
 

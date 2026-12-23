@@ -130,6 +130,25 @@ layer(phone, { buildPerTest: true })("the calorie ring", (it) => {
     })
   );
 
+  // Native leaves on a circle the dashes it had: a track must not become one
+  // of the arcs, nor an arc the track.
+  it.effect("keeps each circle to one part as others come and go", () =>
+    Effect.gen(function* () {
+      const { next, play } = yield* watch(
+        [
+          { ...day, bonus: 0.1, lap: 0.2, moved: 1, planned: 0.2 },
+          { ...day, consumed: 0, halo: 0.4, moved: 0.6, past: 0.1 },
+        ],
+        true
+      );
+      const track = withProp("stroke")("#30d1582e");
+      const before = play.root.get(track);
+      yield* next;
+
+      expect(play.root.get(track)).toBe(before);
+    })
+  );
+
   it.effect("lands at once for whoever asked for less motion", () =>
     Effect.gen(function* () {
       const { arc, isAsked, next, pulse } = yield* watch(

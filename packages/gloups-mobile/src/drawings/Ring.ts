@@ -94,13 +94,14 @@ const circle = Svg.Circle.props({
 });
 
 const arc = (
+  key: keyof Arcs,
   { r, strokeWidth }: typeof DAY,
   stroke: string,
   length: number,
   start = 0
 ) =>
   length > 0 &&
-  circle.props({ r, stroke, strokeWidth, ...dash(r, start, length) });
+  circle.key(key).props({ r, stroke, strokeWidth, ...dash(r, start, length) });
 
 const DEFS = Svg.Defs.children(
   Svg.LinearGradient.props({
@@ -194,21 +195,35 @@ const Dial = Native.component({
           .children(
             DEFS,
             Svg.G.props({ rotate: [-90, CENTRE, CENTRE] }).children(
-              circle.props({ ...DAY, stroke: C.line }),
-              arc(DAY, C.positive, at.bonus, 1 - at.bonus),
-              arc(DAY, "url(#day)", at.consumed),
-              arc(HALO, past > 0 ? `${C.over}66` : `${C.arcStart}99`, at.halo),
-              arc(HALO, C.over, at.past),
+              // Keys, or native gives one circle the dashes another had.
+              circle.key("track").props({ ...DAY, stroke: C.line }),
+              arc("bonus", DAY, C.positive, at.bonus, 1 - at.bonus),
+              arc("consumed", DAY, "url(#day)", at.consumed),
               arc(
+                "halo",
+                HALO,
+                past > 0 ? `${C.over}66` : `${C.arcStart}99`,
+                at.halo
+              ),
+              arc("past", HALO, C.over, at.past),
+              arc(
+                "planned",
                 { ...DAY, strokeWidth: 8 },
                 `${C.arcStart}73`,
                 at.planned,
                 at.consumed
               ),
               moved !== null && [
-                circle.props({ ...MOVEMENT, stroke: `${C.positive}2e` }),
-                arc(MOVEMENT, `${C.positive}${stale ? "73" : ""}`, at.moved),
-                arc(MOVEMENT, C.lap, at.lap),
+                circle
+                  .key("movement track")
+                  .props({ ...MOVEMENT, stroke: `${C.positive}2e` }),
+                arc(
+                  "moved",
+                  MOVEMENT,
+                  `${C.positive}${stale ? "73" : ""}`,
+                  at.moved
+                ),
+                arc("lap", MOVEMENT, C.lap, at.lap),
               ]
             )
           ),

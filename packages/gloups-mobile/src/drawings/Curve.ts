@@ -90,7 +90,7 @@ const road = (from: Point, goal: Goal, tint: string, card: string) => {
 
   return [
     Svg.Path.props({ d: `${fan}Z`, fill: tint, fillOpacity: 0.12 }),
-    Svg.Line.props({
+    Svg.Line.key("road").props({
       stroke: tint,
       strokeDasharray: [4, 5],
       strokeLinecap: "round",
@@ -116,7 +116,8 @@ const mark = (
   height: number,
   color: ReturnType<typeof theme>["color"]
 ) => {
-  const point = Svg.Circle.props({ cx: x, cy: y });
+  // Keys, or native leaves on one shape the line or dashes another had.
+  const point = Svg.Circle.key(kind).props({ cx: x, cy: y });
 
   if (kind === "rest") {
     return point.props({
@@ -128,7 +129,7 @@ const mark = (
   }
 
   return [
-    Svg.Line.props({
+    Svg.Line.key("finger").props({
       stroke: color.inkTertiary,
       strokeWidth: 1,
       x1: x,
@@ -191,7 +192,7 @@ export const Curve = Native.component({
           .key("plot")
           .children(
             goal !== null &&
-              Svg.Line.props({
+              Svg.Line.key("target").props({
                 stroke: color.inkSecondary,
                 strokeDasharray: [2, 4],
                 strokeOpacity: 0.5,
