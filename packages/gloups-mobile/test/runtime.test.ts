@@ -111,6 +111,20 @@ it.effect("fills and returns the array it is given, as Web Crypto does", () =>
   })
 );
 
+it.effect("gives a library that reads Web Crypto Expo's UUIDs", () =>
+  Effect.gen(function* () {
+    vi.stubGlobal("expo", { modules: { ExpoCrypto: cryptoModule } });
+
+    yield* boot;
+
+    const { crypto: installed } = globalThis as unknown as {
+      crypto: typeof cryptoModule;
+    };
+
+    expect(installed.randomUUID()).toBe(cryptoModule.randomUUID());
+  })
+);
+
 it.effect("keeps the Web Crypto of a runtime that has one", () =>
   Effect.gen(function* () {
     const theirs = { randomUUID: () => "theirs" };

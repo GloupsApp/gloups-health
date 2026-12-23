@@ -1,12 +1,67 @@
+import * as Native from "@effect/ui-native/Native";
+import * as NativeHost from "@effect/ui-native/NativeHost";
 import type { NativeNode } from "@effect/ui-native/NativeHost";
 import { afterEach, expect, it, vi } from "@effect/vitest";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Renderer from "effect/ui/Renderer";
+import * as UiSchema from "effect/ui/UiSchema";
 
-import { call, callView, expoModule } from "../src/native/Expo.ts";
+import { call, callView, expoModule, expoView } from "../src/native/Expo.ts";
 
-const install = (modules: Record<string, unknown>) => {
-  vi.stubGlobal("expo", { modules });
+const install = (modules: Record<string, unknown>, app?: string) => {
+  vi.stubGlobal("expo", { modules, __expo_app_identifier__: app });
 };
+
+const Lenses = Native.component({
+  name: "Lenses",
+  model: Schema.Null,
+  message: UiSchema.TaggedEnum({}),
+}).make({
+  init: () => null,
+  update: {},
+  view: (h) => h.view.children(expoView("Lens")(h), expoView("Lens_Wide")(h)),
+});
+
+/** The names native is asked for when `Lenses` renders on a phone. */
+const namesAsked = Effect.gen(function* () {
+  const names: string[] = [];
+  const committed = yield* Deferred.make<void>();
+
+  const native = NativeHost.make({
+    // What a first render calls of React Native's renderer.
+    ui: {
+      appendChild: (parent) => parent,
+      appendChildToSet: () => {},
+      completeRoot: () => {},
+      createChildSet: () => ({}),
+      createNode: (_tag, name) => {
+        names.push(name);
+
+        return {};
+      },
+      registerEventHandler: () => {},
+    } as Partial<NativeHost.UIManager> as NativeHost.UIManager,
+    device: Native.Device.defaultValue(),
+    rootTag: 1,
+    onCommit: () => {
+      Deferred.doneUnsafe(committed, Effect.void);
+    },
+  });
+
+  yield* Renderer.mount(Lenses, {}, native.root).pipe(
+    Effect.provideContext(
+      Context.make(Renderer.Renderer, { host: native.host }).pipe(
+        Context.add(Native.Host, native.operations)
+      )
+    )
+  );
+  yield* Deferred.await(committed);
+
+  return names;
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -53,6 +108,31 @@ it.effect("names the call native refused, and keeps its reason", () =>
       method: "later",
       module: "Clock",
     });
+  })
+);
+
+it.effect("asks native for a view by the name Expo registers it under", () =>
+  Effect.gen(function* () {
+    install({});
+
+    const alone = yield* namesAsked;
+
+    // An app that hosts several Expo runtimes, named after this file loaded.
+    install({}, "gloups");
+
+    const hosted = yield* namesAsked;
+
+    expect(alone).toStrictEqual([
+      "RCTView",
+      "ViewManagerAdapter_Lens",
+      "ViewManagerAdapter_Lens_Wide",
+    ]);
+
+    expect(hosted).toStrictEqual([
+      "RCTView",
+      "ViewManagerAdapter_Lens_gloups",
+      "ViewManagerAdapter_Lens_Wide_gloups",
+    ]);
   })
 );
 
