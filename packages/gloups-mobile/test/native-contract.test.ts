@@ -11,6 +11,7 @@ import type * as GoogleVendor from "@react-native-google-signin/google-signin";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -235,9 +236,12 @@ for (const os of PLATFORMS) {
           () => Vendor.moveAsync({ from: photo, to: `${folder}b.jpg` }),
           () => Vendor.deleteAsync(folder, { idempotent: true }),
           () =>
-            Vendor.createDownloadResumable(url, `${folder}part`, {
-              headers,
-            }).downloadAsync()
+            Vendor.createDownloadResumable(
+              url,
+              `${folder}part`,
+              { headers },
+              () => {}
+            ).downloadAsync()
         ),
         Effect.gen(function* () {
           const files = yield* Files.Files;
@@ -429,6 +433,13 @@ for (const os of PLATFORMS) {
       const { SchedulableTriggerInputTypes } = vendor<
         typeof NotificationsVendor
       >(`${BUILD}/Notifications.types.js`);
+      const {
+        addNotificationResponseReceivedListener,
+        clearLastNotificationResponse,
+        getLastNotificationResponse,
+      } = vendor<typeof NotificationsVendor>(
+        `${BUILD}/NotificationsEmitter.js`
+      );
 
       return expectSameCalls(
         inTurn(
@@ -449,7 +460,10 @@ for (const os of PLATFORMS) {
               },
             }),
           () => cancelScheduledNotificationAsync("gloups.reminder.journal"),
-          () => cancelAllScheduledNotificationsAsync()
+          () => cancelAllScheduledNotificationsAsync(),
+          () => addNotificationResponseReceivedListener(() => {}),
+          () => getLastNotificationResponse(),
+          () => clearLastNotificationResponse()
         ),
         Effect.gen(function* () {
           const notifications = yield* Notifications.Notifications;
@@ -465,9 +479,52 @@ for (const os of PLATFORMS) {
           });
           yield* notifications.cancel("gloups.reminder.journal");
           yield* notifications.cancelAll;
+          // Listens, then leaves.
+          yield* notifications.opened.pipe(
+            Stream.interruptWhen(Effect.yieldNow),
+            Stream.runDrain
+          );
         }).pipe(Effect.provide(Notifications.layer))
       );
     });
+
+    it.effect("a reminder tapped", () =>
+      Effect.gen(function* () {
+        const data = { href: "/camera" };
+        // Android writes it as text, which the vendor says it will stop doing.
+        const content =
+          os === "ios" ? { data } : { dataString: '{"href":"/camera"}' };
+        const tap = { notification: { request: { content } } };
+        phone({
+          os,
+          has: {
+            "ExpoNotificationsEmitter.getLastNotificationResponse": () => tap,
+            "ExpoNotificationsEmitter.clearLastNotificationResponse": () => {},
+          },
+        });
+        const { mapNotificationResponse } = vendor<{
+          readonly mapNotificationResponse: (response: unknown) => {
+            readonly notification: {
+              readonly request: {
+                readonly content: { readonly data: unknown };
+              };
+            };
+          };
+        }>("expo-notifications/build/utils/mapNotificationResponse.js");
+
+        const opened = yield* Notifications.Notifications.pipe(
+          Effect.flatMap((notifications) =>
+            Stream.runHead(notifications.opened)
+          ),
+          Effect.provide([Notifications.layer, device])
+        );
+
+        expect(
+          mapNotificationResponse(tap).notification.request.content.data
+        ).toStrictEqual(data);
+        expect(opened).toStrictEqual(Option.some(data.href));
+      })
+    );
 
     it.effect("subscription", () => {
       const monthly = {
@@ -533,6 +590,14 @@ for (const os of PLATFORMS) {
         );
 
         expect(asked(calls)).toStrictEqual(asked(expected));
+
+        // Before anything is said: the store's own log would name the person.
+        const told = Arr.map(calls, ([name]) => name);
+        const silenced = told.indexOf("RNPurchases.setLogHandler");
+        expect(silenced).not.toBe(-1);
+        expect(silenced).toBeLessThan(
+          told.indexOf("RNPurchases.setupPurchases")
+        );
       });
     });
 
@@ -725,7 +790,7 @@ it.effect("Health", () => {
       () =>
         Vendor.subscribeToChanges(
           "HKQuantityTypeIdentifierActiveEnergyBurned",
-          expect.any(Function) as never
+          () => {}
         ).remove(),
       ...forget({
         operatorType: ComparisonPredicateOperator.equalTo,

@@ -70,6 +70,31 @@ layer(TestHost.layer())("the stack", (it) => {
     })
   );
 
+  // Each has a cost on a phone when it is left out, and native says nothing.
+  it.effect("sends what native needs of every screen", () =>
+    Effect.gen(function* () {
+      for (const os of ["ios", "android"] as const) {
+        const phone = yield* stack(os, push, push);
+
+        for (const { props } of phone.all("RNSScreen")) {
+          expect(props).toMatchObject({
+            // Shown: 0 would leave it out.
+            activityState: 2,
+            // Android's Back goes through the Router.
+            gestureEnabled: os === "ios",
+          });
+        }
+
+        // iOS draws its navigation bar over a screen that does not hide it.
+        const headers = phone.all("RNSScreenStackHeaderConfig");
+        expect(Arr.map(headers, ({ props }) => props["hidden"])).toStrictEqual([
+          true,
+          true,
+        ]);
+      }
+    })
+  );
+
   it.effect("pushes the first screen, whatever it asks for", () =>
     Effect.gen(function* () {
       const drawn = yield* names("ios", sheet, push);
@@ -199,26 +224,31 @@ layer(TestHost.layer())("the tab bar", (it) => {
     })
   );
 
-  it.effect("names each icon as its platform does", () =>
-    Effect.gen(function* () {
-      const ios = (yield* tabs("ios")).first("RNSTabsScreenIOS");
-      const android = (yield* tabs("android")).first("RNSTabsScreenAndroid");
-      const picture = expect.objectContaining({
-        uri: expect.stringContaining("bowl"),
-      });
+  it.effect(
+    "names each icon as its platform does, and keeps its own colours",
+    () =>
+      Effect.gen(function* () {
+        const ios = (yield* tabs("ios")).first("RNSTabsScreenIOS");
+        const android = (yield* tabs("android")).first("RNSTabsScreenAndroid");
+        const picture = expect.objectContaining({
+          uri: expect.stringContaining("bowl"),
+        });
 
-      expect(ios.props).toMatchObject({
-        iconImageSource: picture,
-        iconType: "image",
-        selectedIconImageSource: picture,
-      });
+        expect(ios.props).toMatchObject({
+          iconImageRenderingMode: "original",
+          iconImageSource: picture,
+          iconType: "image",
+          selectedIconImageRenderingMode: "original",
+          selectedIconImageSource: picture,
+        });
 
-      expect(android.props).toMatchObject({
-        iconTinting: "original",
-        imageIconResource: picture,
-        selectedImageIconResource: picture,
-      });
-    })
+        expect(android.props).toMatchObject({
+          iconTinting: "original",
+          imageIconResource: picture,
+          selectedIconTinting: "original",
+          selectedImageIconResource: picture,
+        });
+      })
   );
 
   it.effect("sends Android's colours as numbers, and iOS none of them", () =>
@@ -233,6 +263,14 @@ layer(TestHost.layer())("the tab bar", (it) => {
         tabBarBackgroundColor: 0xff_ff_ff_ff,
         tabBarItemActiveIndicatorColor: 0xff_ff_00_00,
       });
+    })
+  );
+
+  it.effect("shrinks iOS's bar as the page scrolls down", () =>
+    Effect.gen(function* () {
+      const host = (yield* tabs("ios")).first("RNSTabsHostIOS");
+
+      expect(host.props["tabBarMinimizeBehavior"]).toBe("onScrollDown");
     })
   );
 

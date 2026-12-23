@@ -230,6 +230,41 @@ layer(TestHost.layer())("a drawing", (it) => {
     })
   );
 
+  it.effect(
+    "stretches to its size when asked, its lines as thick as said",
+    () =>
+      Effect.gen(function* () {
+        const slope = Svg.Svg({
+          height: 32,
+          stretch: true,
+          viewBox: [0, 0, 230, 32],
+          width: "100%",
+        });
+        const line = { d: "M0 28L230 4", stroke: "#ffffff", strokeWidth: 2 };
+
+        const drawn = yield* ours("ios", "RNSVGSvgView", slope);
+        const path = yield* ours(
+          "ios",
+          "RNSVGPath",
+          Svg.Path.props({ ...line, vectorEffect: "non-scaling-stroke" })
+        );
+        const { align, meetOrSlice } = vendor(Vendor.Svg, {
+          height: 32,
+          preserveAspectRatio: "none",
+          viewBox: "0 0 230 32",
+          width: "100%",
+        });
+
+        expect(drawn).toMatchObject({ align, meetOrSlice });
+        expect(align).toBe("none");
+        expect(path).toStrictEqual(
+          told(
+            vendor(Vendor.Path, { ...line, vectorEffect: "non-scaling-stroke" })
+          )
+        );
+      })
+  );
+
   it.effect("gives a prop back to the group when the shape drops it", () =>
     Effect.gen(function* () {
       const phone = yield* draw("ios", (_h, bare) =>

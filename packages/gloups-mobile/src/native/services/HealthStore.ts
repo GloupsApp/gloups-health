@@ -66,7 +66,10 @@ export class HealthStore extends Context.Service<
       since: number
     ) => Effect.Effect<readonly WeightReading[], NativeError>;
     readonly readBody: Effect.Effect<HealthBody>;
-    /** Tells when Health learns of a movement. */
+    /**
+     * Tells when Health learns of a movement, once per change, for as long as
+     * it is listened to. It says nothing of having been set up.
+     */
     readonly activityChanges: Stream.Stream<void, NativeError>;
     /** Replaces what the meal wrote before. */
     readonly writeMeal: (meal: MealExport) => Effect.Effect<void, NativeError>;
@@ -200,16 +203,26 @@ const installed = (): Nitro | undefined =>
     | Nitro
     | undefined;
 
-const health =
-  <Name extends keyof HealthModules>(name: Name): Calls<HealthModules[Name]> =>
-  (method, use) =>
+/**
+ * Each object is made once and kept: Nitro makes another each time it is asked,
+ * and only the one that started a query can stop it.
+ */
+const health = <Name extends keyof HealthModules>(
+  name: Name
+): Calls<HealthModules[Name]> => {
+  let made: HealthModules[Name] | undefined;
+
+  return (method, use) =>
     nitro(method, (native) => {
       if (installed() === undefined) {
         native.install();
       }
 
-      return use((installed() as Nitro).createHybridObject(name));
+      made ??= (installed() as Nitro).createHybridObject(name);
+
+      return use(made);
     });
+};
 
 const core = health("CoreModule");
 const quantities = health("QuantityTypeModule");
@@ -366,11 +379,18 @@ const readBody = Effect.all(
 
 const activityChanges = Stream.callback<void, NativeError>((changes) =>
   Effect.acquireRelease(
-    core("watch", (native) =>
-      native.subscribeToObserverQuery(ENERGY, () => {
-        Queue.offerUnsafe(changes, undefined);
-      })
-    ),
+    core("watch", (native) => {
+      // HealthKit calls once as the query is set up, with nothing new.
+      let isSetUp = false;
+
+      return native.subscribeToObserverQuery(ENERGY, () => {
+        if (isSetUp) {
+          Queue.offerUnsafe(changes, undefined);
+        }
+
+        isSetUp = true;
+      });
+    }),
     (id) =>
       Effect.ignore(core("unwatch", (native) => native.unsubscribeQuery(id)))
   )

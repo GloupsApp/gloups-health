@@ -37,7 +37,7 @@ const always: Answers = {
 
 /** What the libraries call as they load, which no test asked for. */
 const unasked: Readonly<Record<string, Method>> = {
-  addListener: () => ({ remove: () => {} }),
+  emit: () => {},
   install: () => {},
 };
 
@@ -46,13 +46,17 @@ const CLASS = /^[A-Z]/u;
 /** The names of what `recorded` made, which a call shows instead of them. */
 const names = new WeakMap<object, string>();
 
+/** What a call shows of a value: two callbacks are never the same function. */
+const shown = (value: unknown): unknown => {
+  if (Predicate.isFunction(value)) {
+    return "a callback";
+  }
+
+  return Predicate.isObject(value) ? (names.get(value) ?? value) : value;
+};
+
 const record = (name: string, values: readonly unknown[]): void => {
-  calls.push([
-    name,
-    ...Arr.map(values, (value) =>
-      Predicate.isObject(value) ? (names.get(value) ?? value) : value
-    ),
-  ]);
+  calls.push([name, ...Arr.map(values, shown)]);
 };
 
 /** A module that has every method: one with no answer answers nothing. */
@@ -78,6 +82,12 @@ const recorder = (module: string): object =>
         // Asked again at each call: a library can keep a method it once read.
         return (...values: readonly unknown[]) => {
           const answer = answers[name] as Method | undefined;
+
+          if (answer === undefined && method === "addListener") {
+            record(name, values);
+
+            return { remove: () => {} };
+          }
 
           if (answer === undefined && method in unasked) {
             return unasked[method]?.(...values);

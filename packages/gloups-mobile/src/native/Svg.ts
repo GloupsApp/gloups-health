@@ -22,6 +22,8 @@ export interface ShapeProps {
   readonly strokeLinejoin?: "bevel" | "miter" | "round" | undefined;
   readonly strokeDasharray?: readonly number[] | undefined;
   readonly strokeDashoffset?: number | undefined;
+  /** Keeps a line as thick as it says in a drawing that is stretched. */
+  readonly vectorEffect?: "none" | "non-scaling-stroke" | undefined;
   readonly opacity?: number | undefined;
   /** Degrees, and the point to turn around. */
   readonly rotate?:
@@ -118,6 +120,10 @@ const shapeProps: NonNullable<Native.ViewKind["props"]> = {
   ),
   strokeOpacity: inherited("strokeOpacity", itself),
   strokeWidth: inherited("strokeWidth", itself),
+  vectorEffect: as(
+    "vectorEffect",
+    enumerated({ none: 0, "non-scaling-stroke": 1 })
+  ),
 };
 
 /** A view that never sends a message, so it needs no `h`. */
@@ -238,7 +244,8 @@ const root = element("svg", {
 
 /**
  * A drawing of a given size. `viewBox` is the part of its plane to show, in
- * the drawing's own units; without it, one unit is one point.
+ * the drawing's own units; without it, one unit is one point. That part keeps its
+ * proportions, in the middle of the size given, unless it is to `stretch`.
  */
 export const Svg = (options: {
   readonly width: Native.Length;
@@ -246,14 +253,15 @@ export const Svg = (options: {
   readonly viewBox?:
     | readonly [x: number, y: number, width: number, height: number]
     | undefined;
+  readonly stretch?: boolean | undefined;
 }) => {
-  const { height, viewBox, width } = options;
+  const { height, stretch, viewBox, width } = options;
 
   return root.style({ height, width }).props({
     bbHeight: height,
     bbWidth: width,
     ...(viewBox !== undefined && {
-      align: "xMidYMid",
+      align: stretch === true ? "none" : "xMidYMid",
       meetOrSlice: 0,
       minX: viewBox[0],
       minY: viewBox[1],
