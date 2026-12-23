@@ -5,6 +5,7 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    ".": "./src/live.ts",
     "./*": "./src/*.ts"
   },
   "scripts": {
