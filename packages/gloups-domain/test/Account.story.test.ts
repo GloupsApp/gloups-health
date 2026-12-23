@@ -55,13 +55,10 @@ const giveBack = (runId: string) => Story.when(ReturnAllowance.make({ person: sa
 
 /** What the account shows its owner, at this instant. */
 const shows = (now: number, expected: { readonly tier: string; readonly analyses: number | null }) =>
-  Story.view(
-    Me,
-    account,
-    (me) =>
-      (isPaid(me.plan, now) ? 'paid' : 'free') === expected.tier &&
-      analysesState(me, now).remaining === expected.analyses,
-  );
+  Story.view(Me, account, (me) => {
+    const tier = isPaid(me.plan, now) ? 'paid' : 'free';
+    expect({ tier, analyses: analysesState(me, now).remaining }).toEqual(expected);
+  });
 
 describe('consent', () => {
   it.effect('is dated by the server, and the latest one stands', () =>
@@ -108,8 +105,7 @@ describe('the kitchen', () => {
   );
 
   it('feeds one to eight, and lists no more than a kitchen holds', () => {
-    const accepts = (extra: object) =>
-      Schema.is(SetKitchen.fields.kitchen)({ ...DEFAULT_KITCHEN, ...extra });
+    const accepts = (extra: object) => Schema.is(SetKitchen.fields.kitchen)({ ...DEFAULT_KITCHEN, ...extra });
     expect(accepts({ household: 1 })).toBe(true);
     expect(accepts({ household: 8 })).toBe(true);
     expect(accepts({ household: 0 })).toBe(false);
@@ -289,7 +285,10 @@ describe('questions to the coach', () => {
       Story.then(account, QuestionReturned.make({ runId: 'q1' })),
       giveBack('q1'),
       nothing,
-      Story.view(Me, account, (me) => questionsState(me, wednesday).remaining === 9 && me.analyses.ids.length === 1),
+      Story.view(Me, account, (me) => {
+        expect(questionsState(me, wednesday).remaining).toBe(9);
+        expect(me.analyses.ids).toEqual(['a']);
+      }),
     ),
   );
 
@@ -310,7 +309,10 @@ describe('Me', () => {
   it.live('is for its owner alone', () =>
     Effect.gen(function* () {
       const mine = yield* as(sam);
-      const { stream, version } = yield* mine.SetKitchen({ person: sam, kitchen: { ...DEFAULT_KITCHEN, household: 2 } });
+      const { stream, version } = yield* mine.SetKitchen({
+        person: sam,
+        kitchen: { ...DEFAULT_KITCHEN, household: 2 },
+      });
       const seen = yield* mine.Me.get(sam, { atLeast: { stream, version } });
       expect(seen?.kitchen.household).toBe(2);
 
