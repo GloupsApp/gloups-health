@@ -67,6 +67,8 @@ const Message = UiSchema.TaggedEnum({
 const AppView = Native.component({
   name: "App",
   props: Schema.Struct({
+    /** What the link that started the app opens. */
+    link: Schema.NullOr(AppRoute),
     stack: RouterStack.Stack(AppRoute),
     surroundings: Surroundings,
   }),
@@ -74,7 +76,14 @@ const AppView = Native.component({
   message: Message,
   reads: { app: Ambient, unsaved: Unsaved },
 }).make({
-  init: ($) => ({ stack: $.props.stack }),
+  init: ($) => {
+    const { link, stack } = $.props;
+    const first = $.set({ stack });
+
+    return link === null
+      ? first
+      : first.run(Router.push(AppRoute, link).pipe(Command.asNoop));
+  },
   update: {
     Dismissed: ($, { count }) =>
       $.run(
@@ -156,7 +165,8 @@ const AppView = Native.component({
               Session: () => SessionPage(h, { fallback }),
               SignIn: ({ search }) =>
                 SignInPage(h, { fallback, props: search }),
-              Tabs: () => TabsPage(h, { fallback }),
+              Tabs: () =>
+                TabsPage(h, { fallback, props: { covered: id !== top.id } }),
               Week: () => WeekPage(h, { fallback }),
               Weight: () => WeightPage(h, { fallback }),
               Welcome: () => WelcomePage(h, { fallback }),
@@ -169,11 +179,23 @@ const AppView = Native.component({
   },
 });
 
-/** What the first screen needs, read before it is drawn. */
+/**
+ * What the first screen needs, read before it is drawn. The Router starts at
+ * the link that started the app: the tabs take its place and it opens over
+ * them, or closing it would leave nothing.
+ */
 export const props = Effect.gen(function* () {
+  const router = yield* Router.Router;
+  const start = yield* Router.currentRoute(AppRoute);
+  const link = AppRoute.isAnyOf(["Tabs"])(start) ? null : start;
+
+  if (link !== null) {
+    yield* router.replace(AppRoute.Tabs());
+  }
+
   const { stack } = yield* RouterStack.props(AppRoute);
 
-  return { stack, surroundings: yield* initial };
+  return { link, stack, surroundings: yield* initial };
 });
 
 /** The app, with the state every screen shares. */
