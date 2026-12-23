@@ -68,33 +68,77 @@ const expectContrast = (
   }
 };
 
-test.each([
-  ["light", web.light],
-  ["dark", web.dark],
-])("the web's text and focus ring stand out in %s", (_scheme, theme) => {
-  expectContrast(
-    [
-      [theme.ink, theme.page],
-      [theme.ink, theme.background],
-      [theme.ink, theme.card],
-      [theme.ink, theme.accent],
-      [theme.muted, theme.card],
-      [theme.danger, theme.card],
-      [theme.onPrimary, theme.primary],
-      [theme.onPrimary, theme.danger],
-    ],
-    4.5
-  );
+const [light = "", dark = ""] = css.split(
+  "@media (prefers-color-scheme: dark)"
+);
 
-  expectContrast(
-    [
-      [theme.focus, theme.page],
-      [theme.focus, theme.background],
-      [theme.focus, theme.card],
-    ],
-    3
-  );
-});
+/** The colour behind a class such as `text-foreground`, or why it has none. */
+const classColour = (block: string, name: string) => {
+  const variable = new RegExp(
+    `--color-${name}: var\\(--([\\w-]+)\\);`,
+    "u"
+  ).exec(css)?.[1];
+
+  const value = new RegExp(`--${variable}: (#\\w+);`, "u").exec(block)?.[1];
+
+  // Tailwind drops a class it has no colour for, and says nothing.
+  if (variable === undefined || value === undefined) {
+    throw new Error(`the theme gives ${name} no colour`);
+  }
+
+  return value;
+};
+
+// Read from the CSS, as my.gloups.app does, so that a role written under the
+// wrong name fails too.
+test.each([
+  ["light", light, web.light],
+  ["dark", dark, web.dark],
+])(
+  "my.gloups.app's text and focus ring stand out in %s",
+  (_scheme, block, theme) => {
+    const colour = (name: string) => classColour(block, name);
+    const pair = ([text, fill]: readonly [string, string]) =>
+      [colour(text), colour(fill)] as const;
+
+    expect(colour("background")).toBe(theme.background);
+
+    expectContrast(
+      (
+        [
+          ["foreground", "page"],
+          ["foreground", "background"],
+          ["foreground", "card"],
+          ["foreground", "secondary"],
+          ["card-foreground", "card"],
+          ["accent-foreground", "accent"],
+          ["muted-foreground", "card"],
+          ["destructive", "card"],
+          ["primary", "card"],
+          ["primary-foreground", "primary"],
+          ["destructive-foreground", "destructive"],
+        ] as const
+      ).map(pair),
+      4.5
+    );
+
+    expectContrast(
+      (
+        [
+          ["ring", "page"],
+          ["ring", "background"],
+          ["ring", "card"],
+        ] as const
+      ).map(pair),
+      3
+    );
+
+    expect([colour("border"), colour("input")]).toEqual([
+      theme.border,
+      theme.border,
+    ]);
+  }
+);
 
 test.each([
   ["light", app.light],
