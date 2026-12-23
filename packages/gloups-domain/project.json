@@ -5,6 +5,9 @@
   "targets": {
     "build": {
       "executor": "nx:noop"
+    },
+    "verify": {
+      "cache": false
     }
   }
 }
