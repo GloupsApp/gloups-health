@@ -59,7 +59,7 @@ jobs:
       # them, `affected` answers false and every step after it skips. Here,
       # that is only an empty diff.
       - id: affected
-        run: bun scripts/ci-affected.ts gloups-contracts gloups-front gloups-mobile gloups-server gloups-ui gloups-web
+        run: bun scripts/ci-affected.ts gloups-ai gloups-client gloups-contracts gloups-domain gloups-front gloups-mobile gloups-server gloups-ui gloups-web
       # setup-node downloads and unpacks a Node the runner image lacks, 4-6 s
       # per job, and the image moves to a newer Node every week. The Actions
       # cache restores the pinned one into the tool cache, where setup-node
@@ -133,7 +133,7 @@ jobs:
       - *checkout
       - *bun
       - id: affected
-        run: bun scripts/ci-affected.ts gloups-contracts gloups-front gloups-mobile gloups-server gloups-ui gloups-web
+        run: bun scripts/ci-affected.ts gloups-ai gloups-client gloups-contracts gloups-domain gloups-front gloups-mobile gloups-server gloups-ui gloups-web
       - *node-cache
       - *node
       - *install
@@ -143,6 +143,27 @@ jobs:
       - if: steps.affected.outputs.run != 'false'
         run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run nx run-many -t typecheck ${{ steps.affected.outputs.projects != 'all' && format('-p @gloups/root {0}', steps.affected.outputs.projects) || '' }}
       - *nx-save
+      - *budget
+
+  # The business rules, what clients share of them, and the model calls. They
+  # run in memory, so they need no service.
+  domain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BUDGET: 70
+    steps:
+      - *start
+      - *checkout
+      - *bun
+      - id: affected
+        run: bun scripts/ci-affected.ts gloups-ai gloups-client gloups-domain
+      - *node-cache
+      - *node
+      - *install
+      # The typecheck job covers every package, so these builds skip it.
+      - if: steps.affected.outputs.run != 'false'
+        run: bun run nx run-many -t build test -p @gloups/ai @gloups/client @gloups/domain --exclude-task-dependencies
       - *budget
 
   # The shards, each with its own Postgres, split the end-to-end files.
@@ -261,21 +282,9 @@ jobs:
       - *install
       - if: steps.affected.outputs.run != 'false'
         run: bun run contracts:build
-      # A lockfile change restores the newest older cache, so Jest transforms
-      # only the packages that changed. babel-jest keys every transform on the
-      # Node version too, so a cache from another Node has no hits, and the key
-      # carries the version so a Node bump starts a fresh cache.
-      # shortcut: the Jest cache keeps transforms of packages that left the
-      # lockfile; once this step restores over 300 MB, rename the key prefix.
+      # Two workers, one per core of the runner: the default leaves one idle.
       - if: steps.affected.outputs.run != 'false'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/jest-cache
-          key: jest-node${{ env.NODE_VERSION }}-${{ hashFiles('bun.lock') }}
-          restore-keys: jest-node${{ env.NODE_VERSION }}-
-      # Jest's default leaves one of the runner's two cores idle.
-      - if: steps.affected.outputs.run != 'false'
-        run: bun run --filter @gloups/mobile test --maxWorkers=2 --cacheDirectory=${{ runner.temp }}/jest-cache
+        run: bun run --filter @gloups/mobile test --maxWorkers=2
       - *budget
 
   mobile-bundle:

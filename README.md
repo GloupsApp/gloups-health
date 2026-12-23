@@ -9,6 +9,9 @@ Gloups is a wellness companion for iOS and Android.
 | `gloups-mobile`    | `@gloups/mobile`    | Expo mobile app                                                |
 | `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                             |
 | `gloups-contracts` | `@gloups/contracts` | Shared Effect Schema domain and HTTP contracts                 |
+| `gloups-domain`    | `@gloups/domain`    | Business rules, as an `@alchemy.run/domain` model              |
+| `gloups-client`    | `@gloups/client`    | What the apps share to read and write the model, offline too   |
+| `gloups-ai`        | `@gloups/ai`        | Model calls                                                    |
 | `gloups-ui`        | `@gloups/ui`        | Theme tokens and the web Tailwind theme                        |
 | `gloups-docker`    | —                   | Local PostgreSQL container for development and e2e tests       |
 
@@ -109,10 +112,10 @@ a new package, is still linted.
 
 Every test suite runs its files in random order, each with its own module
 registry, so a test that leans on what another left behind fails. A failed run
-prints its seed (`--seed=<n>` from Bun, `Seed: <n>` from Jest); pass
-`--seed=<n>` to rerun it in the same order. The Bun suites isolate files with
-`--parallel`, because Bun 1.4.4 and 1.4.5 drop `--isolate` without a word when
-`--randomize` is also set.
+prints its seed; pass `--seed=<n>` to rerun it in the same order (Vitest takes
+`--sequence.seed=<n>`). The Bun suites isolate files with `--parallel`, because
+Bun 1.4.4 and 1.4.5 drop `--isolate` without a word when `--randomize` is also
+set.
 
 The server job runs as three shards, each with its own Postgres. Bun splits
 the end-to-end files between them by the times in
