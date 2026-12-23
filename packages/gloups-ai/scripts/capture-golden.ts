@@ -10,13 +10,12 @@
  * database, no model.
  */
 import { BunRuntime, BunServices } from '@effect/platform-bun';
-import { Array as Arr, Console, DateTime, Effect, FileSystem, Path, Result, Schema } from 'effect';
+import { Array as Arr, Console, DateTime, Effect, FileSystem, Path, Schema } from 'effect';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 
 import { cases, NOW, SEED } from '../test/golden/cases.ts';
 import {
   type ActionResult,
-  type GoldenAnswer,
   type GoldenCase,
   type Language,
   languagesOf,
@@ -24,6 +23,7 @@ import {
   requestsFolder,
   type WeighIn,
 } from '../test/golden/golden.ts';
+import { json, provider, replyTo } from '../test/provider-stub.ts';
 
 const COMMIT = '56d77f2';
 const HAIKU = 'claude-haiku-5-5';
@@ -35,76 +35,21 @@ class CaptureFailed extends Schema.TaggedError<CaptureFailed, { readonly brand: 
   { message: Schema.String },
 ) {}
 
-const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
-const json = (value: unknown): string => Result.getOrThrow(encodeJson(value));
-
-/** One frame of the provider's stream. */
-const frame = (type: string, data: object): string => `event: ${type}\ndata: ${json({ type, ...data })}\n\n`;
-
-const block = (index: number, content: object, delta: object): string =>
-  frame('content_block_start', { index, content_block: content }) +
-  frame('content_block_delta', { index, delta }) +
-  frame('content_block_stop', { index });
-
-const words = (index: number, text: string): string =>
-  block(index, { type: 'text', text: '' }, { type: 'text_delta', text });
-
-/** An answer as the provider writes it. */
-const written = (answer: GoldenAnswer): string => {
-  const opening = frame('message_start', {
-    message: {
-      id: 'msg_golden',
-      type: 'message',
-      role: 'assistant',
-      model: 'golden',
-      content: [],
-      stop_reason: null,
-      stop_sequence: null,
-      usage: { input_tokens: 10, output_tokens: 1 },
-    },
-  });
-  const closing = (reason: string) =>
-    frame('message_delta', { delta: { stop_reason: reason, stop_sequence: null }, usage: { output_tokens: 5 } }) +
-    frame('message_stop', {});
-  if ('text' in answer) return opening + words(0, answer.text) + closing('end_turn');
-  const { id, name, input } = answer.tool;
-  const before = answer.before === undefined ? '' : words(0, answer.before);
-  const call = block(
-    answer.before === undefined ? 0 : 1,
-    { type: 'tool_use', id, name, input: {} },
-    { type: 'input_json_delta', partial_json: json(input) },
-  );
-  return opening + before + call + closing('tool_use');
-};
-
-/** A provider that says each answer of the case once, and refuses to say more. */
-const provider = (answers: readonly GoldenAnswer[]) =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      const bodies: string[] = [];
-      const server = Bun.serve({
-        hostname: '127.0.0.1',
-        port: 0,
-        fetch: (request) =>
-          request.text().then((body) => {
-            bodies.push(body);
-            const answer = answers[bodies.length - 1];
-            return answer === undefined
-              ? new Response(null, { status: 500 })
-              : new Response(written(answer), { headers: { 'content-type': 'text/event-stream' } });
-          }),
-      });
+/** The provider of a case, which refuses to say more than its answers. */
+const providerOf = ({ answers }: GoldenCase) =>
+  provider(...Arr.map(answers, replyTo)).pipe(
+    Effect.map(({ bodies, url }) => ({
+      bodies,
+      url,
       /** What the journal says to the tool the model just called. */
-      const result = (): ActionResult | undefined => {
+      result: (): ActionResult | undefined => {
         const answer = answers[bodies.length - 1];
         return answer !== undefined && 'tool' in answer ? answer.result : undefined;
-      };
-      return { bodies, result, server, url: `http://127.0.0.1:${server.port}` };
-    }),
-    ({ server }) => Effect.promise(() => server.stop(true)),
+      },
+    })),
   );
 
-type Provider = Effect.Success<ReturnType<typeof provider>>;
+type Provider = Effect.Success<ReturnType<typeof providerOf>>;
 
 /**
  * That commit's code runs on the Effect it was installed with: two copies of
@@ -425,7 +370,7 @@ const runToday = (today: Today, golden: GoldenCase, language: Language, heard: P
 
 /** The bodies one case sends, in order. */
 const capture = Effect.fn('capture')(function* (today: Today, golden: GoldenCase, language: Language) {
-  const heard = yield* provider(golden.answers);
+  const heard = yield* providerOf(golden);
   yield* Effect.tryPromise({
     try: () => runToday(today, golden, language, heard),
     catch: (cause) => CaptureFailed.make({ message: `${golden.name}, ${language}: ${String(cause)}` }),
