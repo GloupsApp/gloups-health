@@ -1,0 +1,377 @@
+import { QuotaExhausted } from '@gloups/domain/Account/QuotaExhausted.rejection';
+import { Day } from '@gloups/domain/Day/Day.aggregate';
+import { NoteHunger } from '@gloups/domain/Day/NoteHunger.command';
+import { RemoveMealItem } from '@gloups/domain/Day/RemoveMealItem.command';
+import { ResizeMealItem } from '@gloups/domain/Day/ResizeMealItem.command';
+import { Unauthorized } from '@gloups/domain/Session.middleware';
+import { Throttled } from '@gloups/domain/Throttle.middleware';
+import { describe, expect, it } from '@effect/vitest';
+import * as Arr from 'effect/Array';
+import * as Duration from 'effect/Duration';
+import * as Effect from 'effect/Effect';
+import type * as Layer from 'effect/Layer';
+import * as KeyValueStore from 'effect/persistence/KeyValueStore';
+import * as Rec from 'effect/Record';
+import * as Schema from 'effect/Schema';
+import * as TestClock from 'effect/testing/TestClock';
+
+import type { Outbox } from '../src/Outbox.ts';
+import { asked, logged, monday } from './fixtures.ts';
+import { answers, eventually, makePhone, resembles, Server, subscribed, summary } from './phone.ts';
+
+const resized = (mealId: string, quantity = 200) => ({
+  write: ResizeMealItem.make({ day: monday, mealId, itemId: `${mealId}.0`, quantity }),
+});
+const without = (mealId: string, line: number) => ({
+  write: RemoveMealItem.make({ day: monday, mealId, itemId: `${mealId}.${line}` }),
+});
+const hungry = { write: NoteHunger.make({ day: monday, level: 'hungry' }) };
+
+type Phone = Effect.Success<typeof makePhone>;
+type Service = Outbox['Service'];
+
+/** A phone of its own for each test, and a server. */
+const phoneTest = <E>(
+  name: string,
+  test: (phone: Phone) => Effect.Effect<void, E, Layer.Success<typeof Server>>,
+) =>
+  it.effect(name, () => Effect.flatMap(makePhone, test).pipe(Effect.scoped, Effect.provide(Server)));
+
+const addAll = (outbox: Service, drafts: Readonly<Record<string, Parameters<Service['add']>[0]>>) =>
+  Effect.forEach(Rec.toEntries(drafts), ([id, draft]) => outbox.add(draft, id), { concurrency: 1, discard: true });
+
+const mondayMeals = Effect.gen(function* () {
+  const days = yield* Day;
+  return (yield* days.get(monday)).meals;
+});
+
+describe('the outbox', () => {
+  phoneTest('sends what was written with no network, once each and in order, under the ids it had', (phone) =>
+    Effect.gen(function* () {
+      phone.network.trouble = () => 'away';
+      yield* phone.run((outbox) =>
+        Effect.gen(function* () {
+          yield* addAll(outbox, { 'c-1': { write: logged({ mealId: 'm-1' }) }, 'c-2': resized('m-1') });
+          yield* outbox.add(resized('m-1'), 'c-2');
+          yield* outbox.flush;
+          yield* answers(summary(outbox), { waiting: ['c-1', 'c-2'], dropped: [] });
+        }),
+      );
+
+      // The app starts again, and the network is back. One reply is lost on its way.
+      phone.network.sent.length = 0;
+      let losses = 1;
+      phone.network.trouble = () => (losses-- > 0 ? 'lost reply' : null);
+      yield* phone.run((outbox) =>
+        Effect.gen(function* () {
+          yield* outbox.flush;
+          yield* outbox.flush;
+          expect(phone.network.sent).toEqual(['c-1', 'c-1', 'c-2']);
+          yield* answers(summary(outbox), { waiting: [], dropped: [] });
+          yield* resembles(mondayMeals, [{ id: 'm-1', items: [{ portion: { quantity: 200 } }, {}] }]);
+        }),
+      );
+    }),
+  );
+
+  phoneTest('sends nothing twice when it is asked twice at once', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* addAll(outbox, { 'c-1': { write: logged({ mealId: 'm-1' }) }, 'c-2': { write: logged({ mealId: 'm-2' }) } });
+        yield* Effect.all([outbox.flush, outbox.flush, outbox.flush], { concurrency: 'unbounded' });
+        expect(phone.network.sent).toEqual(['c-1', 'c-2']);
+      }),
+    ),
+  );
+
+  phoneTest('sends by itself what is added', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* outbox.add({ write: logged({ mealId: 'm-1' }) }, 'c-1');
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+        yield* answers(mondayMeals.pipe(Effect.map(Arr.length)), 1);
+      }),
+    ),
+  );
+
+  phoneTest('says when the phone could not store a write, and keeps nothing of it', (phone) =>
+    Effect.gen(function* () {
+      const full = { ...phone.store, set: () => Effect.fail(new KeyValueStore.KeyValueStoreError({ method: 'set', message: 'full' })) };
+      const outcome = yield* phone.over(full)((outbox) =>
+        Effect.gen(function* () {
+          const refused = yield* outbox.add({ write: logged({ mealId: 'm-1' }) }, 'c-1').pipe(Effect.flip);
+          yield* outbox.flush;
+          return { refused: refused._tag, ...(yield* summary(outbox)) };
+        }),
+      );
+      expect(outcome).toEqual({ refused: 'KeyValueStoreError', waiting: [], dropped: [] });
+      expect(phone.network.sent).toEqual([]);
+    }),
+  );
+
+  phoneTest('still sends the rest when one stored write can no longer be read', (phone) =>
+    Effect.gen(function* () {
+      phone.network.trouble = () => 'away';
+      yield* phone.run((outbox) =>
+        addAll(outbox, { 'c-1': { write: logged({ mealId: 'm-1' }) }, 'c-2': { write: logged({ mealId: 'm-2' }) } }),
+      );
+      const Rows = Schema.fromJsonString(Schema.Struct({ entries: Schema.Array(Schema.Unknown) }));
+      const key = 'gloups.p.sam.outbox';
+      const { entries } = yield* phone.store.get(key).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Rows)));
+      const text = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
+          entries: [{ commandId: 'from-a-newer-app' }, entries[1]],
+          dropped: [],
+          unwanted: [],
+        });
+      yield* phone.store.set(key, text);
+      phone.network.trouble = () => null;
+      yield* phone.run((outbox) => outbox.flush);
+      yield* resembles(mondayMeals, [{ id: 'm-2' }]);
+    }),
+  );
+
+  phoneTest('names the person in every key it stores, and leaves none behind', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        phone.network.trouble = () => 'away';
+        yield* outbox.add({ write: logged({ mealId: 'm-1' }) }, 'c-1');
+        yield* answers(phone.store.keys, ['gloups.p.sam.outbox']);
+        yield* outbox.clear;
+        yield* answers(phone.store.keys, []);
+        phone.network.trouble = () => null;
+        phone.network.sent.length = 0;
+        yield* outbox.flush;
+        expect(phone.network.sent).toEqual([]);
+      }),
+    ),
+  );
+});
+
+describe('an answer that is no yes', () => {
+  phoneTest('of nobody, or for nobody signed in, makes everything wait, and it tries again in a minute', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        for (const trouble of ['away', { fails: Unauthorized.make() }] as const) {
+          phone.network.trouble = () => trouble;
+          phone.network.sent.length = 0;
+          yield* addAll(outbox, { 'c-1': { write: logged({ mealId: 'm-1' }) }, 'c-2': { write: logged({ mealId: 'm-2' }) } });
+          yield* outbox.flush;
+          phone.network.sent.length = 0;
+          yield* outbox.flush;
+          expect(phone.network.sent).toEqual(['c-1']);
+          yield* answers(summary(outbox), { waiting: ['c-1', 'c-2'], dropped: [] });
+        }
+        phone.network.trouble = () => null;
+        yield* TestClock.adjust('1 minute');
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+      }),
+    ),
+  );
+
+  phoneTest('to calm down makes everything wait a minute, even when the app asks', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        let throttled = true;
+        phone.network.trouble = () => (throttled ? { fails: Throttled.make() } : null);
+        yield* addAll(outbox, { 'c-1': { write: logged({ mealId: 'm-1' }) }, 'c-2': { write: logged({ mealId: 'm-2' }) } });
+        yield* outbox.flush;
+        throttled = false;
+        yield* outbox.flush;
+        yield* TestClock.adjust('59 seconds');
+        expect(phone.network.sent).toEqual(['c-1']);
+        yield* TestClock.adjust('1 second');
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+        expect(phone.network.sent).toEqual(['c-1', 'c-1', 'c-2']);
+      }),
+    ),
+  );
+
+  phoneTest('for want of an analysis holds that meal until the next one, and nothing else', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        // The server of these tests has a clock of its own, so its refusal is given here.
+        const midnight = Duration.toMillis('24 hours');
+        let analyses = 3;
+        phone.network.trouble = (tag) =>
+          tag !== 'AskEstimate' || analyses-- > 0 ? null : { fails: QuotaExhausted.make({ resetsAt: midnight }) };
+        yield* addAll(outbox, {
+          'c-1': { write: asked({ mealId: 'm-1' }) },
+          'c-2': { write: asked({ mealId: 'm-2' }) },
+          'c-3': { write: asked({ mealId: 'm-3' }) },
+          'c-4': { write: asked({ mealId: 'm-4' }) },
+          'c-5': { write: asked({ mealId: 'm-5' }) },
+          'c-6': { write: logged({ mealId: 'm-4' }) },
+          'c-7': { write: logged({ mealId: 'm-6' }) },
+        });
+        yield* outbox.flush;
+        yield* answers(summary(outbox), { waiting: ['c-4', 'c-5', 'c-6'], dropped: [] });
+
+        phone.network.sent.length = 0;
+        phone.network.trouble = () => null;
+        yield* subscribed;
+        yield* TestClock.adjust('22 hours');
+        yield* outbox.flush;
+        yield* TestClock.adjust('1 hour');
+        expect(phone.network.sent).toEqual([]);
+        yield* TestClock.adjust('1 hour');
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+        expect(phone.network.sent).toEqual(['c-4', 'c-5', 'c-6']);
+      }),
+    ),
+  );
+
+  phoneTest('for want of an analysis keeps every plate, and asks again at once for someone who has just subscribed', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* Effect.forEach(Arr.range(1, 5), (n) => outbox.add({ write: asked({ mealId: `m-${n}` }) }, `c-${n}`), {
+          concurrency: 1,
+        });
+        yield* outbox.flush;
+        yield* subscribed;
+        yield* outbox.flush;
+        yield* answers(summary(outbox), { waiting: ['c-4', 'c-5'], dropped: [] });
+        yield* outbox.retry;
+        yield* answers(summary(outbox), { waiting: [], dropped: [] });
+      }),
+    ),
+  );
+
+  phoneTest('ever drops the write, and says so until it was read', (phone) =>
+    Effect.gen(function* () {
+      const dropped = [['c-3', 'LastItem']];
+      yield* phone.run((outbox) =>
+        Effect.gen(function* () {
+          yield* addAll(outbox, {
+            'c-1': { write: logged({ mealId: 'm-1' }) },
+            'c-2': without('m-1', 0),
+            'c-3': without('m-1', 1),
+            'c-4': hungry,
+          });
+          yield* outbox.flush;
+          yield* answers(summary(outbox), { waiting: [], dropped });
+          const days = yield* Day;
+          yield* resembles(days.get(monday), { hunger: 'hungry' });
+        }),
+      );
+      yield* phone.run((outbox) =>
+        Effect.gen(function* () {
+          yield* resembles(summary(outbox), { dropped });
+          yield* outbox.acknowledge;
+          yield* answers(summary(outbox), { waiting: [], dropped: [] });
+        }),
+      );
+    }),
+  );
+
+  phoneTest('but a crash is tried five times over half a day, and holds back that meal only', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        phone.network.trouble = (_, id) => (id === 'c-1' ? 'defect' : null);
+        yield* addAll(outbox, { 'c-1': { write: logged({ mealId: 'm-1' }) }, 'c-2': resized('m-1'), 'c-3': { write: logged({ mealId: 'm-2' }) } });
+        yield* outbox.flush;
+        expect(phone.network.sent).toEqual(['c-1', 'c-3']);
+        phone.network.sent.length = 0;
+        for (const wait of ['1 minute', '10 minutes', '1 hour', '12 hours'] as const) {
+          yield* answers(summary(outbox), { waiting: ['c-1', 'c-2'], dropped: [] });
+          yield* TestClock.adjust(wait);
+          // One that is under way ends first.
+          yield* outbox.flush;
+        }
+        expect(phone.network.sent).toEqual(['c-1', 'c-1', 'c-1', 'c-1', 'c-2']);
+        // What was written on that meal finds no meal.
+        yield* answers(summary(outbox), {
+          waiting: [],
+          dropped: [
+            ['c-1', 'Broken'],
+            ['c-2', 'MealNotFound'],
+          ],
+        });
+      }),
+    ),
+  );
+
+  phoneTest('for a week drops the write without sending it', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        phone.network.trouble = () => 'away';
+        yield* outbox.add({ write: logged({ mealId: 'm-1' }) }, 'c-1');
+        yield* TestClock.adjust('7 days');
+        yield* answers(summary(outbox), { waiting: ['c-1'], dropped: [] });
+        yield* TestClock.adjust('1 minute');
+        phone.network.sent.length = 0;
+        yield* outbox.flush;
+        yield* answers(summary(outbox), { waiting: [], dropped: [['c-1', 'Expired']] });
+        expect(phone.network.sent).toEqual([]);
+      }),
+    ),
+  );
+});
+
+describe('a write someone gives up', () => {
+  phoneTest('takes with it what was done to the meal it was to bring, and nothing else', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        phone.network.trouble = () => 'away';
+        yield* addAll(outbox, {
+          'c-1': { write: logged({ mealId: 'm-1' }) },
+          'c-2': resized('m-1'),
+          'c-3': { write: logged({ mealId: 'm-2' }) },
+          'c-4': resized('m-2'),
+          'c-5': resized('m-2', 300),
+        });
+        yield* outbox.forget('c-1');
+        yield* answers(summary(outbox), { waiting: ['c-3', 'c-4', 'c-5'], dropped: [] });
+        yield* outbox.forget('c-4');
+        yield* answers(summary(outbox), { waiting: ['c-3', 'c-5'], dropped: [] });
+      }),
+    ),
+  );
+
+  phoneTest('leaves the meal typed in instead of the one that waited to be read', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        phone.network.trouble = () => 'away';
+        yield* addAll(outbox, { 'c-1': { write: asked({ mealId: 'm-1' }) }, 'c-2': { write: logged({ mealId: 'm-1' }) }, 'c-3': resized('m-1') });
+        yield* outbox.forget('c-1');
+        phone.network.trouble = () => null;
+        yield* outbox.flush;
+        yield* resembles(mondayMeals, [{ id: 'm-1', items: [{ portion: { quantity: 200 } }, {}] }]);
+      }),
+    ),
+  );
+});
+
+describe('a write that landed', () => {
+  phoneTest('stays until each sheet it changed has it, a restart included', (phone) =>
+    Effect.gen(function* () {
+      yield* phone.run((outbox) =>
+        outbox.add({ write: logged({ mealId: 'm-1' }) }, 'c-1').pipe(Effect.andThen(outbox.flush)),
+      );
+      yield* phone.run((outbox) =>
+        Effect.gen(function* () {
+          const stream = `Day/${monday}`;
+          const kept = outbox.current.pipe(Effect.map(({ entries }) => Arr.map(entries, ({ committed }) => committed)));
+          yield* answers(kept, [[{ stream, version: 1 }]]);
+          yield* outbox.seen(stream, 0);
+          yield* outbox.seen('Day/sam.2026-12-22', 9);
+          yield* answers(kept.pipe(Effect.map(Arr.length)), 1);
+          yield* outbox.seen(stream, 1);
+          yield* answers(kept, []);
+        }),
+      );
+    }),
+  );
+
+  phoneTest('is forgotten after a week by a phone that never looked at its day again', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* outbox.add({ write: logged({ mealId: 'm-1' }) }, 'c-1');
+        yield* outbox.flush;
+        yield* TestClock.adjust('8 days');
+        yield* outbox.flush;
+        yield* resembles(outbox.current, { entries: [] });
+        expect(phone.network.sent).toEqual(['c-1']);
+      }),
+    ),
+  );
+});

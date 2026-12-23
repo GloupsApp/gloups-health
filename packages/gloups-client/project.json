@@ -5,6 +5,12 @@
   "targets": {
     "build": {
       "executor": "nx:noop"
+    },
+    "test:worker": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
     }
   }
 }
