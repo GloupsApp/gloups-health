@@ -67,6 +67,25 @@ layer(phone, { buildPerTest: true })("a figure", (it) => {
     })
   );
 
+  it.effect("gives way to one set elsewhere while it settles", () =>
+    Effect.gen(function* () {
+      const drawn = yield* bench((h, said) =>
+        h.view.children(
+          field(70)(h, said),
+          h.view.prop("accessibilityLabel", "One more").on("press", say(75))
+        )
+      );
+
+      yield* drawn.play.fire(input, "input", { value: "80" });
+      yield* TestClock.adjust("200 millis");
+      yield* drawn.press("One more");
+      yield* TestClock.adjust("1 second");
+
+      expect(drawn.said()).toStrictEqual([75]);
+      expect(drawn.props(input)["value"]).toBe("75");
+    })
+  );
+
   it.effect("is written in the person's language from the start", () =>
     Effect.gen(function* () {
       const drawn = yield* benchIn({ language: "fr" })(field(72.5));
