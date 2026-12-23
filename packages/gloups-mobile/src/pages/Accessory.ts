@@ -4,6 +4,7 @@ import * as Arr from "effect/Array";
 
 import type { ScannedProduct } from "#ambient/components/ScanSession";
 import { t } from "#i18n/index";
+import { FLOATING_HEIGHT, floatingBottom } from "#kit/floating";
 import { Glass } from "#kit/Glass";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
@@ -146,25 +147,21 @@ export const Accessory = <Msg>(h: Look<Msg>, options: AccessoryOptions<Msg>) =>
     ? ScanBar(h, options)
     : AddMeal(h, options);
 
-/** The height of a tab bar with no accessory, above the home indicator. */
-const TAB_BAR = { android: 80, ios: 49 } as const;
-
 /** The same, over a tab bar that cannot carry it: before iOS 26, and Android. */
 export const FloatingAccessory = <Msg>(
   h: Look<Msg>,
   options: Omit<AccessoryOptions<Msg>, "placement">
 ) => {
-  const { insets, os, scheme } = h.reads.app;
-  const { radius, space } = theme(scheme);
+  const { app } = h.reads;
+  const { radius, space } = theme(app.scheme);
   const drawn = Accessory(h, { ...options, placement: "regular" });
-  const bar = TAB_BAR[os === "android" ? "android" : "ios"];
 
   return h.view
     .style({
       borderRadius: radius.pill,
-      bottom: insets.bottom + bar + 10,
+      bottom: floatingBottom(app),
       flexDirection: "row",
-      height: 52,
+      height: FLOATING_HEIGHT,
       left: space.lg,
       pointerEvents: "box-none",
       position: "absolute",

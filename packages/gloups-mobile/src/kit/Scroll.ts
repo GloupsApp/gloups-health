@@ -1,3 +1,4 @@
+import { floatingCover } from "./floating.ts";
 import { type Look, theme } from "./theme.ts";
 
 /**
@@ -21,7 +22,7 @@ export const Scroll = <Msg>(
     })
     .style({ backgroundColor: color.background, flex: 1 })
     .contentContainerStyle({
-      paddingBottom: sheet ? insets.bottom + 24 : space.xxl,
+      paddingBottom: sheet ? insets.bottom + 24 : space.xxl + floatingCover(),
       paddingHorizontal: space.screen,
       // Android draws under the clock, and nothing makes room for it.
       paddingTop: sheet || os === "ios" ? 0 : insets.top,

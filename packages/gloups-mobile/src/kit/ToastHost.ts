@@ -5,6 +5,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 
+import { FLOATING_HEIGHT, floatingBottom } from "./floating.ts";
 import { Glass } from "./Glass.ts";
 import { Tap } from "./Tap.ts";
 import { Text } from "./Text.ts";
@@ -92,8 +93,8 @@ export const ToastHost = Native.component({
     return h.view
       .style({
         alignItems: "center",
-        // Clears the tab bar and the "Add a meal" that floats over it.
-        bottom: app.insets.bottom + 112,
+        // Clears the tab bar, and the "Add a meal" over it or in it.
+        bottom: floatingBottom(app) + FLOATING_HEIGHT + space.sm,
         left: 0,
         paddingHorizontal: space.lg,
         pointerEvents: "box-none",
