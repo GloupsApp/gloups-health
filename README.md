@@ -124,3 +124,7 @@ the end-to-end files between them by the times in
 exactly its part and the parts cover every file. Each run on `main` records
 the files' times as artifacts; to rebalance, run `bun scripts/e2e-timings.ts`
 and commit the result.
+
+The worker job runs the server's `test/worker` files, which start Workers on a
+local workerd: `bun run nx run @gloups/server:test:worker`. They need no
+database and no Cloudflare account, and the server job leaves them out.
