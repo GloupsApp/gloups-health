@@ -25,7 +25,7 @@ packages/gloups-mobile/observability-artifacts/
 .metro-health-check*
 
 # Local workspaces, state and editor files
-/.alchemy/
+.alchemy/
 /.claude/
 .local/
 .nx/
