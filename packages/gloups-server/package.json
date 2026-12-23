@@ -30,14 +30,14 @@
     "@alchemy.run/drizzle": "2.0.0-beta.88",
     "@alchemy.run/neon": "2.0.0-beta.88",
     "@better-auth/oauth-provider": "1.7.30",
-    "@effect/ai-anthropic": "4.2.1",
-    "@effect/platform-bun": "4.2.1",
-    "@effect/sql-pg": "4.2.1",
+    "@effect/ai-anthropic": "4.2.2",
+    "@effect/platform-bun": "4.2.2",
+    "@effect/sql-pg": "4.2.2",
     "@gloups/contracts": "workspace:*",
     "alchemy": "2.0.0-beta.88",
     "better-auth": "1.7.30",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "sharp": "0.35.6"
   },
   "devDependencies": {

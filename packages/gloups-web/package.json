@@ -15,7 +15,7 @@
     "@gloups/contracts": "workspace:*",
     "@gloups/ui": "workspace:*",
     "better-auth": "1.7.30",
-    "effect": "4.2.1"
+    "effect": "4.2.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
