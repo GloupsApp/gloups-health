@@ -3,21 +3,26 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#*": "./src/*.ts"
+  },
   "scripts": {
-    "dev": "vp dev --port 3001",
+    "dev": "vp dev",
     "build": "vp build",
-    "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json",
-    "lint": "effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings src",
-    "test": "bun test test --parallel --randomize"
+    "typecheck": "tsc --project tsconfig.json",
+    "lint": "effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings src vite.config.ts",
+    "test": "bun test src --parallel --randomize"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.7.30",
+    "@better-auth/oauth-provider": "1.7.31",
     "@gloups/contracts": "workspace:*",
     "@gloups/ui": "workspace:*",
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.31",
     "effect": "4.2.2"
   },
   "devDependencies": {
+    "@effect/platform-node": "4.2.2",
+    "@effect/ui-devtools": "4.2.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/bun": "1.4.5",
     "tailwindcss": "4.3.5",

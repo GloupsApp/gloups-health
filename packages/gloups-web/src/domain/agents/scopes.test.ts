@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { grantedScope, requestedScopes } from "../src/lib/scopes";
+import { grantedScope, hostOf, requestedScopes } from "./scopes.ts";
 
 describe("requestedScopes", () => {
   it("keeps the permissions it knows, in a stable order, without the plumbing ones", () => {
@@ -27,5 +27,19 @@ describe("grantedScope", () => {
 
   it("never grants staying connected on its own", () => {
     expect(grantedScope([], null)).toBe("");
+  });
+});
+
+describe("hostOf", () => {
+  it("shows where an assistant says it lives as a bare host", () => {
+    expect(hostOf("https://assistant.example/about?ref=gloups")).toBe(
+      "assistant.example"
+    );
+  });
+
+  it("shows nothing for an address that is missing or not one", () => {
+    expect(hostOf(null)).toBeNull();
+    expect(hostOf(undefined)).toBeNull();
+    expect(hostOf("not a url")).toBeNull();
   });
 });

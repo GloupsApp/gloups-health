@@ -1,8 +1,15 @@
-import type { AgentScope } from "@gloups/contracts";
 import { agentScopeSchema } from "@gloups/contracts";
-import { Array as Arr, Layer, Schema } from "effect";
+import { Array as Arr, Effect, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Head, UiSchema } from "effect/ui";
+import type { View } from "effect/ui";
+import {
+  Command,
+  Component,
+  Head,
+  Query,
+  Subscription,
+  UiSchema,
+} from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import {
@@ -13,29 +20,78 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  ErrorText,
   EyeIcon,
   PencilIcon,
   Wordmark,
-} from "../components/ui";
-import { DecideConsent } from "../lib/api/decide-consent";
-import { GetPublicClient } from "../lib/api/get-public-client";
-import { ActionOutcome, hostOf, isBrowser } from "../lib/api/shared";
-import { failureCode, messageFor } from "../lib/messages";
-import { grantedScope, requestedScopes, SCOPE_COPY } from "../lib/scopes";
+} from "#components/ui";
+import {
+  grantedScope,
+  hostOf,
+  requestedScopes,
+  SCOPE_COPY,
+} from "#domain/agents/scopes";
+import { messageFor, Refused } from "#domain/session/refusal";
+import { PublicClient, WebAuth } from "#session/services/web-auth";
 
-const ConsentMessage = UiSchema.TaggedEnum({
+export const ConsentMessage = UiSchema.TaggedEnum({
+  CameBack: {},
   ClickedAllow: {},
   ClickedDeny: {},
-  CompletedDecision: { outcome: ActionOutcome },
+  FailedDecideConsent: { code: Schema.String },
+  SucceededDecideConsent: {},
   ToggledScope: { checked: Schema.Boolean, scope: agentScopeSchema },
 });
 
-const ConsentPageBase = Html.component({
+/** What an agent says about itself, shown before anyone lets it in. */
+export class GetPublicClient extends Query.Service<GetPublicClient>()(
+  "agents/GetPublicClient",
+  {
+    args: { clientId: Schema.String },
+    error: Refused,
+    staleTime: "1 minute",
+    success: PublicClient,
+  }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* makeGetPublicClient() {
+      const auth = yield* WebAuth;
+
+      return ({ clientId }) => auth.client(clientId);
+    })
+  );
+}
+
+/** Answers the agent. Better Auth sends the browser back to it either way. */
+export class DecideConsent extends Command.Service<DecideConsent>()(
+  "agents/DecideConsent",
+  {
+    args: { accept: Schema.Boolean, scope: Schema.NullOr(Schema.String) },
+    success: ConsentMessage,
+  }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* makeDecideConsent() {
+      const auth = yield* WebAuth;
+
+      return ({ accept, scope }) =>
+        auth.answer(accept, scope).pipe(
+          Effect.match({
+            onFailure: ({ code }) =>
+              ConsentMessage.FailedDecideConsent({ code }),
+            onSuccess: () => ConsentMessage.SucceededDecideConsent(),
+          })
+        );
+    })
+  );
+}
+
+export const ConsentPageNoDeps = Html.component({
   message: ConsentMessage,
   model: Schema.Struct({
-    decided: Schema.Boolean,
-    errorCode: Schema.NullOr(Schema.String),
+    error: Schema.NullOr(Schema.String),
     kept: Schema.Array(agentScopeSchema),
+    phase: Schema.Literals(["asking", "sending", "leaving"]),
   }),
   name: "ConsentPage",
   props: Schema.Struct({
@@ -44,206 +100,195 @@ const ConsentPageBase = Html.component({
   }),
   queries: {
     client: {
-      args: ({ props }) =>
-        isBrowser() && props.clientId !== ""
-          ? { clientId: props.clientId }
-          : undefined,
+      args: ({ props: { clientId } }) =>
+        clientId === "" ? undefined : { clientId },
       query: GetPublicClient,
     },
   },
 }).make({
   head: () => [Head.title("Connect an assistant")],
   init: ($) => ({
-    decided: false,
-    errorCode: null,
-    kept: [...requestedScopes($.props.scope)],
+    error: null,
+    kept: requestedScopes($.props.scope),
+    phase: "asking" as const,
   }),
+  subscriptions: ({ model }) => [
+    model.phase !== "asking" &&
+      Subscription.make(
+        "came-back",
+        WebAuth.cameBack.pipe(Stream.as(ConsentMessage.CameBack()))
+      ),
+  ],
   update: {
+    CameBack: ($) => $.evolve({ phase: "asking" }),
     ClickedAllow: ($) =>
-      $.evolve({ errorCode: null }).run(
-        DecideConsent.make({
-          accept: true,
-          scope: grantedScope($.model.kept, $.props.scope),
-        }).pipe(
-          Command.map((outcome) =>
-            ConsentMessage.CompletedDecision({ outcome })
-          )
-        )
-      ),
+      $.model.phase !== "asking" || $.model.kept.length === 0
+        ? $.model
+        : $.evolve({ error: null, phase: "sending" }).run(
+            DecideConsent.make({
+              accept: true,
+              scope: grantedScope($.model.kept, $.props.scope),
+            })
+          ),
     ClickedDeny: ($) =>
-      $.evolve({ errorCode: null }).run(
-        DecideConsent.make({ accept: false, scope: null }).pipe(
-          Command.map((outcome) =>
-            ConsentMessage.CompletedDecision({ outcome })
+      $.model.phase === "asking"
+        ? $.evolve({ error: null, phase: "sending" }).run(
+            DecideConsent.make({ accept: false, scope: null })
           )
-        )
-      ),
-    CompletedDecision: ($, { outcome }) =>
-      ActionOutcome.match(outcome, {
-        Failed: ({ code }) => $.evolve({ decided: false, errorCode: code }),
-        Succeeded: () => $.evolve({ decided: true, errorCode: null }),
+        : $.model,
+    FailedDecideConsent: ($, { code }) =>
+      $.evolve({ error: messageFor(code), phase: "asking" }),
+    SucceededDecideConsent: ($) => $.evolve({ phase: "leaving" }),
+    ToggledScope: ($, { checked, scope }) =>
+      $.evolve({
+        kept: (kept) =>
+          Arr.filter(requestedScopes($.props.scope), (asked) =>
+            asked === scope ? checked : kept.includes(asked)
+          ),
       }),
-    ToggledScope: ($, { checked, scope }) => {
-      const asked = requestedScopes($.props.scope);
-
-      return $.evolve({
-        kept: (current) =>
-          checked
-            ? Arr.filter(asked, (s) => s === scope || current.includes(s))
-            : Arr.filter(current, (s) => s !== scope),
-      });
-    },
   },
   view: (h, model) => {
-    if (h.props.clientId === "") {
-      return h.div(
+    const page = (
+      title: string,
+      lead: View.Input<typeof ConsentMessage.Type>,
+      ...sections: readonly View.Input<typeof ConsentMessage.Type>[]
+    ) =>
+      h.div(
         Wordmark(h),
         Card(h).children(
-          CardHeader(h).children(
-            CardTitle(h).children("Nothing to connect"),
-            CardDescription(h).children(
-              "Open this page from the assistant you want to connect."
-            )
-          )
+          CardHeader(h).children(CardTitle(h).children(title), lead),
+          ...sections
+        )
+      );
+
+    if (h.props.clientId === "") {
+      return page(
+        "Nothing to connect",
+        CardDescription(h).children(
+          "Open this page from the assistant you want to connect."
         )
       );
     }
-
-    const asked = requestedScopes(h.props.scope);
-    const { client } = h.queries;
 
     // Nothing can be allowed before the server has said who is asking.
-    if (!AsyncResult.isSuccess(client)) {
-      const refused = failureCode(client);
-
-      return h.div(
-        Wordmark(h),
-        Card(h).children(
-          CardHeader(h).children(
-            CardTitle(h).children("Connect an assistant"),
-            refused === null
-              ? CardDescription(h).children("Loading…")
-              : h.p
-                  .class("text-destructive text-sm")
-                  .attr("role", "alert")
-                  .children(messageFor(refused))
-          )
+    return AsyncResult.builder(h.queries.client)
+      .onInitial(() =>
+        page(
+          "Connect an assistant",
+          CardDescription(h).attr("role", "status").children("Loading…")
         )
-      );
-    }
+      )
+      .onError(({ code }) =>
+        page("Connect an assistant", ErrorText(h).children(messageFor(code)))
+      )
+      .onFailure(() =>
+        page(
+          "Connect an assistant",
+          ErrorText(h).children(messageFor("UNKNOWN"))
+        )
+      )
+      .onSuccess((client) => {
+        const name = client.client_name ?? "An assistant";
+        const host = hostOf(client.client_uri);
+        const asked = requestedScopes(h.props.scope);
+        const waiting = {
+          "aria-disabled": model.phase === "asking" ? undefined : "true",
+          type: "button",
+        } as const;
 
-    const name = client.value.client_name ?? "An assistant";
-    const host = hostOf(client.value.client_uri);
-
-    if (asked.length === 0) {
-      return h.div(
-        Wordmark(h),
-        Card(h).children(
-          CardHeader(h).children(
-            CardTitle(h).children("Nothing to allow"),
+        if (asked.length === 0) {
+          return page(
+            "Nothing to allow",
             CardDescription(h).children(
               `${name} asked for no permission Gloups knows. Go back to it and connect again.`
             )
-          )
-        )
-      );
-    }
+          );
+        }
 
-    const busy = h.isRunning(DecideConsent) || model.decided;
-
-    return h.div(
-      Wordmark(h),
-      Card(h).children(
-        CardHeader(h).children(
-          CardTitle(h).children(`${name} wants to connect to your Gloups`),
+        return page(
+          `${name} wants to connect to your Gloups`,
           CardDescription(h).children(
             `${
               host === null
                 ? "It did not say where it comes from."
                 : `It says it comes from ${host}.`
             } Only allow it if you trust it with your food and weight data.`
-          )
-        ),
-        CardContent(h)
-          .class("grid gap-5")
-          .children(
-            h.fieldset
-              .class("grid gap-3")
-              .disabled(busy)
-              .children(
-                h.legend
-                  .class("mb-1 text-sm font-medium")
-                  .children("It asks to"),
-                Arr.map(asked, (scopeName: AgentScope) => {
-                  const copy = SCOPE_COPY[scopeName];
-                  const isChecked = model.kept.includes(scopeName);
-
-                  return h.label
-                    .key(scopeName)
-                    .attr("for", scopeName)
-                    .class(
-                      "border-border bg-background flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-sm font-normal"
-                    )
-                    .children(
-                      h.input
-                        .attrs({ id: scopeName, type: "checkbox" })
-                        .class("accent-primary mt-0.5 size-4 rounded")
-                        .checked(isChecked)
-                        .on("change", () =>
-                          ConsentMessage.ToggledScope({
-                            checked: !isChecked,
-                            scope: scopeName,
-                          })
-                        ),
-                      h.span
-                        .class("grid gap-1")
-                        .children(
-                          h.span
-                            .class("flex items-center gap-1.5 font-medium")
-                            .children(
-                              copy.writes ? PencilIcon(h) : EyeIcon(h),
-                              copy.title
-                            ),
-                          h.span
-                            .class("text-muted-foreground")
-                            .children(copy.detail)
-                        )
-                    );
-                })
-              ),
-            h.p
-              .class("text-muted-foreground text-xs leading-relaxed")
-              .children(
-                `What you allow leaves Gloups for ${name} and the AI service behind it, which handles it under its own terms. Gloups never shares your email, and you can disconnect it at any time from my.gloups.app/agents or the app.`
-              ),
-            model.errorCode === null
-              ? null
-              : h.p
-                  .class("text-destructive text-sm")
-                  .attr("role", "alert")
-                  .children(messageFor(model.errorCode))
           ),
-        CardFooter(h)
-          .class("flex-col-reverse gap-3 sm:flex-row")
-          .children(
-            h.button
-              .class(buttonClass("outline", "default", "w-full sm:flex-1"))
-              .attr("type", "button")
-              .disabled(busy)
-              .on("click", ConsentMessage.ClickedDeny())
-              .children("Don’t allow"),
-            h.button
-              .class(buttonClass("default", "default", "w-full sm:flex-1"))
-              .attr("type", "button")
-              .disabled(busy || model.kept.length === 0)
-              .on("click", ConsentMessage.ClickedAllow())
-              .children("Allow")
-          )
-      )
-    );
+          CardContent(h)
+            .class("grid gap-5")
+            .children(
+              h.fieldset
+                .class("grid gap-3")
+                .disabled(model.phase !== "asking")
+                .children(
+                  h.legend
+                    .class("mb-1 text-sm font-medium")
+                    .children("It asks to"),
+                  Arr.map(asked, (scope) => {
+                    const { detail, title, writes } = SCOPE_COPY[scope];
+
+                    return h.label
+                      .key(scope)
+                      .class(
+                        "border-border bg-background flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-sm font-normal"
+                      )
+                      .children(
+                        h.input
+                          .attr("type", "checkbox")
+                          .class("accent-primary mt-0.5 size-4 rounded")
+                          .checked(model.kept.includes(scope))
+                          .on("change", ({ checked }) =>
+                            ConsentMessage.ToggledScope({ checked, scope })
+                          ),
+                        h.span
+                          .class("grid gap-1")
+                          .children(
+                            h.span
+                              .class("flex items-center gap-1.5 font-medium")
+                              .children(
+                                writes ? PencilIcon(h) : EyeIcon(h),
+                                title
+                              ),
+                            h.span
+                              .class("text-muted-foreground")
+                              .children(detail)
+                          )
+                      );
+                  })
+                ),
+              h.p
+                .class("text-muted-foreground text-xs leading-relaxed")
+                .children(
+                  `What you allow leaves Gloups for ${name} and the AI service behind it, which handles it under its own terms. Gloups never shares your email, and you can disconnect it at any time from my.gloups.app/agents or the app.`
+                ),
+              model.error !== null && ErrorText(h).children(model.error),
+              model.phase === "leaving" &&
+                h.p
+                  .class("text-sm")
+                  .attr("role", "status")
+                  .children(`Taking you back to ${name}…`)
+            ),
+          CardFooter(h)
+            .class("flex-col-reverse gap-3 sm:flex-row")
+            .children(
+              h.button
+                .class(buttonClass("outline", "default", "w-full sm:flex-1"))
+                .attrs(waiting)
+                .on("click", ConsentMessage.ClickedDeny())
+                .children("Don’t allow"),
+              h.button
+                .class(buttonClass("default", "default", "w-full sm:flex-1"))
+                .attrs(waiting)
+                .disabled(model.kept.length === 0)
+                .on("click", ConsentMessage.ClickedAllow())
+                .children("Allow")
+            )
+        );
+      })
+      .render();
   },
 });
 
-export const ConsentPage = ConsentPageBase.pipe(
-  Component.provide(Layer.mergeAll(GetPublicClient.layer, DecideConsent.layer))
+export const ConsentPage = ConsentPageNoDeps.pipe(
+  Component.provide([GetPublicClient.layer, DecideConsent.layer])
 );
