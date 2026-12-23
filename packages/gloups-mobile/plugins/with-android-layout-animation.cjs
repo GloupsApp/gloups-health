@@ -5,12 +5,13 @@ const FLAGS = "com.facebook.react.internal.featureflags";
 
 const ENABLE = `    // Rows leaving a list close the gap with a movement, as on iOS. Loading React
     // Native already set its flags, and it takes them once, so this replaces them
-    // with the same ones and layout animations, before anything has read them.
+    // with the same ones and layout animations. A flag read before that would
+    // leave the app on two sets of flags, and this answer is the only sign of it.
     ${FLAGS}.ReactNativeFeatureFlags.dangerouslyForceOverride(
       object : ${FLAGS}.ReactNativeNewArchitectureFeatureFlagsDefaults() {
         override fun enableLayoutAnimationsOnAndroid(): Boolean = true
       }
-    )
+    )?.let { android.util.Log.w("Gloups", "React Native flags read before their override: $it") }
 `;
 
 const enableLayoutAnimation = (source) => {
