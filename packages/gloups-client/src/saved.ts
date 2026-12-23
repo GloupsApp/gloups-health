@@ -1,0 +1,102 @@
+import { DayId } from '@gloups/domain/Day/Day.id';
+import { PersonId } from '@gloups/domain/Person.id';
+import * as Cause from 'effect/Cause';
+import * as Effect from 'effect/Effect';
+import * as AsyncResult from 'effect/reactivity/AsyncResult';
+import * as Option from 'effect/Option';
+import * as Schedule from 'effect/Schedule';
+import * as Stream from 'effect/Stream';
+import * as Query from 'effect/ui/Query';
+
+import { GloupsUI } from './GloupsUI.ts';
+import { Outbox } from './Outbox.ts';
+import { bodyStream, dayStream } from './Write.ts';
+
+/** The entry's values, ending as it fails. A failure still being looked into again is not one yet. */
+const valuesOf = <A, E, R>(changes: Stream.Stream<AsyncResult.AsyncResult<A, E>, never, R>) =>
+  changes.pipe(
+    Stream.flatMap((result): Stream.Stream<A, E> => {
+      if (result._tag === 'Success') return Stream.succeed(result.value);
+      return result._tag === 'Failure' && !result.waiting && !Cause.hasInterruptsOnly(result.cause)
+        ? Stream.failCause(result.cause)
+        : Stream.empty;
+    }),
+  );
+
+/**
+ * Follows a sheet of the server for as long as someone looks at it. When the
+ * network goes, what was last seen stays, marked as waiting, until the sheet is
+ * back. A phone that has nothing to show fails instead, so the screen can say so.
+ */
+const followed = <A, E extends { readonly _tag: string }, R, R2>(
+  sheet: Stream.Stream<AsyncResult.AsyncResult<A, E>, never, R>,
+  saved: Effect.Effect<AsyncResult.AsyncResult<A, E>, never, R2>,
+) => {
+  const isPassing = ({ _tag }: E) => _tag === 'Unknown' || _tag === 'TimedOut';
+  return valuesOf(sheet).pipe(
+    Stream.tapError((error) => (isPassing(error) ? Query.reconnecting : Effect.void)),
+    Stream.retry(
+      Schedule.spaced('5 seconds').pipe(
+        Schedule.setInputType<E>(),
+        Schedule.while(({ input }) =>
+          Effect.map(saved, (result) => isPassing(input) && result.pipe(AsyncResult.value, Option.isSome)),
+        ),
+      ),
+    ),
+  );
+};
+
+/**
+ * Tells the outbox what a sheet shows, once it shows it: said before, the write
+ * would leave the screen for as long as the sheet takes to get there.
+ */
+const tellingOutbox =
+  (outbox: Outbox['Service'], stream: string) =>
+  <A extends { readonly cursor: number }, E, R>(sheets: Stream.Stream<A, E, R>) =>
+    Stream.flatMap(sheets, (sheet) =>
+      Stream.concat(Stream.succeed(sheet), Stream.fromEffectDrain(outbox.seen(stream, sheet.cursor))),
+    );
+
+/** One day. What was last seen of it shows at once, with no network too. */
+export class SavedDay extends Query.StreamService<SavedDay>()('gloups/SavedDay', {
+  args: { day: DayId },
+  success: GloupsUI.DaySheet.SnapshotSchema,
+  error: GloupsUI.DaySheet.error,
+  persist: true,
+}) {
+  static readonly layer = SavedDay.toLayer(
+    Effect.map(Outbox, (outbox) => ({ day }: { readonly day: DayId }) =>
+      followed(GloupsUI.DaySheet.changes({ key: day }), SavedDay.peek({ day })).pipe(
+        tellingOutbox(outbox, dayStream(day)),
+      ),
+    ),
+  );
+}
+
+/** The body: weights, activity, the goal and the reviews of the budget. */
+export class SavedBody extends Query.StreamService<SavedBody>()('gloups/SavedBody', {
+  args: { person: PersonId },
+  success: GloupsUI.BodySheet.SnapshotSchema,
+  error: GloupsUI.BodySheet.error,
+  persist: true,
+}) {
+  static readonly layer = SavedBody.toLayer(
+    Effect.map(Outbox, (outbox) => ({ person }: { readonly person: PersonId }) =>
+      followed(GloupsUI.BodySheet.changes({ key: person }), SavedBody.peek({ person })).pipe(
+        tellingOutbox(outbox, bodyStream(person)),
+      ),
+    ),
+  );
+}
+
+/** The account: what was agreed to, the kitchen, the plan, and what the free plan has left. */
+export class SavedMe extends Query.StreamService<SavedMe>()('gloups/SavedMe', {
+  args: { person: PersonId },
+  success: GloupsUI.Me.SnapshotSchema,
+  error: GloupsUI.Me.error,
+  persist: true,
+}) {
+  static readonly layer = SavedMe.toLayer(({ person }) =>
+    followed(GloupsUI.Me.changes({ key: person }), SavedMe.peek({ person })),
+  );
+}
