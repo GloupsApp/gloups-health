@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { BunServices } from '@effect/platform-bun';
-import { Array as Arr, Effect, FileSystem, Schema } from 'effect';
+import { Array as Arr, Effect, FileSystem, Schema, String as Str } from 'effect';
 
 import { cases } from './cases.ts';
 import { goldenRequests, languagesOf, type Purpose, PURPOSES, requestsFolder } from './golden.ts';
@@ -39,6 +39,46 @@ it('keeps the requests of every case, and of nothing else', () =>
     const files = yield* fs.readDirectory(requestsFolder);
     expect(new Set(files)).toEqual(new Set(Arr.map(asked, ({ id }) => `${id}.json`)));
   }).pipe(Effect.provide(BunServices.layer), Effect.runPromise));
+
+/** What the coach and the plans say only of some people: a slip in one of these must not go unseen. */
+it.each([
+  'Objectif: perdre du poids',
+  'Objectif: maintenir son poids',
+  'Objectif: prendre du muscle',
+  'Défi de cette semaine: ',
+  'Défi de la semaine du ',
+  'g de protéines dans la journée',
+  'g de fibres dans la journée',
+  "kcal au-dessus de l'objectif du jour",
+  "rester dans l'objectif du jour",
+  'noter sa journée en entier',
+  'atteint vers le ',
+  'pas encore de date: il manque 2 pesées pour une tendance',
+  'objectif déjà atteint',
+  'pas de date: la tendance est plate sur quatre semaines',
+  "pas de date: la tendance va dans l'autre sens que l'objectif",
+  'pas de date: au rythme actuel, plus de deux ans',
+  'surtout les jours sans collation',
+  'surtout les jours où les protéines restent basses',
+  'surestiment ses portions',
+  'sous-estiment ses portions',
+  'Aucun repas à corriger.',
+  'Aucun repas à retirer.',
+  'Carte refusée: ',
+  'Régime: flexitarien',
+  'Régime: pescetarien',
+  'Régime: végétarien',
+  'Régime: végétalien',
+  'Régime: halal',
+  'express: chaque plat',
+  'facile: chaque plat',
+  'aime cuisiner: un plat',
+])('holds "%s" in a request', (words) =>
+  Effect.gen(function* () {
+    const requests = yield* Effect.forEach(asked, ({ id }) => goldenRequests(id), { concurrency: 1 });
+    expect(Arr.some(Arr.flatten(requests), Str.includes(words))).toBe(true);
+  }).pipe(Effect.runPromise),
+);
 
 describe.each(asked)('$id', ({ golden, id, language }) => {
   const read = goldenRequests(id).pipe(

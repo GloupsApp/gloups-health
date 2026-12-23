@@ -87,6 +87,31 @@ const fullKitchen: GoldenKitchen = {
   cookingLevel: 'express',
   novelty: true,
 };
+/** With `fullKitchen`, every appliance and every allergy there is. */
+const veganKitchen: GoldenKitchen = {
+  equipment: ['oven', 'microwave', 'multicooker', 'steamer', 'blender', 'slowCooker'],
+  household: 2,
+  diet: 'vegan',
+  allergies: [
+    'gluten',
+    'crustaceans',
+    'eggs',
+    'fish',
+    'peanuts',
+    'soy',
+    'milk',
+    'celery',
+    'mustard',
+    'sesame',
+    'sulphites',
+    'lupin',
+    'molluscs',
+  ],
+  dislikes: '',
+  pantry: ['pois chiches'],
+  cookingLevel: 'keen',
+  novelty: false,
+};
 const recentTitles = ['Saumon, riz basmati', 'Chili sin carne', 'Porridge aux myrtilles'];
 
 const food = {
@@ -376,6 +401,45 @@ const regular = {
   ],
 } as const;
 
+/** Someone whose target has no date yet, and whose challenge is last week's. */
+const undated = {
+  ...regular,
+  progress: {
+    ...livedProgress,
+    projection: null,
+    balance: { ...livedProgress.balance, observedKgPerWeek: null },
+    hunger: { answered: 11, hungry: 5, factor: 'snack' },
+    corrections: { count: 12, bias: -0.18, spread: 0.24 },
+  },
+  record: nothing,
+  skippedMoments: [],
+  expecting: false,
+  thread: [],
+} as const;
+const lastWeek = '2026-11-09';
+/** Each reason for giving no date, but the one `coach-gain` has. */
+const dateless: readonly GoldenCase[] = Arr.map(
+  [
+    { noProjection: 'reached', diet: 'flexitarian', title: 'Tout noter', kind: 'logged', target: 0 },
+    { noProjection: 'plateau', diet: 'vegetarian', title: "Tenir l'objectif", kind: 'budget', target: 0 },
+    { noProjection: 'wrong_way', diet: 'halal', title: "À 150 kcal près de l'objectif", kind: 'budget', target: 150 },
+    { noProjection: 'too_far', diet: 'omnivore', title: '25 g de fibres par jour', kind: 'fiber', target: 25 },
+  ] as const,
+  ({ diet, kind, noProjection, target, title }) => ({
+    name: `coach-${Str.replace(noProjection, '_', '-')}`,
+    purpose: 'coach',
+    call: 'coach',
+    input: {
+      ...undated,
+      kitchen: { ...plainKitchen, diet },
+      lever: { weekOf: lastWeek, title, kind, target },
+      progress: { ...undated.progress, noProjection },
+      question: 'Où en est mon objectif ?',
+    },
+    answers: [{ text: "Tu tiens l'habitude, c'est le principal." }],
+  }),
+);
+
 export const cases: readonly GoldenCase[] = [
   {
     name: 'text-bare',
@@ -544,6 +608,44 @@ export const cases: readonly GoldenCase[] = [
     ],
   },
   {
+    name: 'coach-gain',
+    purpose: 'coach',
+    call: 'coach',
+    input: {
+      ...undated,
+      goal: 'gain',
+      kitchen: veganKitchen,
+      lever: { weekOf: lastWeek, title: '110 g de protéines par jour', kind: 'protein', target: 110 },
+      progress: {
+        ...undated.progress,
+        goal: 'gain',
+        trend: null,
+        target: { kg: 75, startKg: 71.2, startDate: '2026-08-03' },
+        noProjection: 'few_weights',
+        weighInsMissing: 2,
+      },
+      question: 'Corrige puis retire mon dernier repas, et propose-moi un dîner.',
+    },
+    answers: [
+      // Without an id the last meal is meant, and there is none.
+      {
+        tool: { id: 'toolu_1', name: 'fix_meal', input: { correction: 'sans sucre' } },
+        result: { refused: 'meal_not_found' },
+      },
+      { tool: { id: 'toolu_2', name: 'remove_meal', input: {} }, result: { refused: 'meal_not_found' } },
+      {
+        // A food without a name.
+        tool: {
+          id: 'toolu_3',
+          name: 'show_plate',
+          input: { title: 'Ton dîner', items: [{ name: '', quantity: '150 g' }], totalKcal: 420, proteinG: 38 },
+        },
+      },
+      { text: "Il n'y a rien à corriger pour le moment." },
+    ],
+  },
+  ...dateless,
+  {
     name: 'tips-bare',
     purpose: 'tips',
     call: 'tips',
@@ -577,6 +679,13 @@ export const cases: readonly GoldenCase[] = [
     purpose: 'ideas',
     call: 'ideas',
     input: { date: '2026-11-19', mealType: 'dinner', target: dinnerTarget, kitchen: fullKitchen, recentTitles },
+    answers: [{ text: ideas }],
+  },
+  {
+    name: 'ideas-vegan',
+    purpose: 'ideas',
+    call: 'ideas',
+    input: { date: '2026-11-19', mealType: 'dinner', target: dinnerTarget, kitchen: veganKitchen, recentTitles },
     answers: [{ text: ideas }],
   },
   {
