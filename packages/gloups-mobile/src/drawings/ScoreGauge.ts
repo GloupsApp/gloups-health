@@ -45,15 +45,19 @@ export const ScoreGauge = Native.component({
     return Svg.Svg({ height: size, width: size })
       .props(SILENT)
       .children(
-        circle.props({ stroke: theme(h.reads.app.scheme).color.track }),
-        value !== null &&
-          value > 0 &&
-          circle.props({
-            rotate: [-90, centre, centre],
-            stroke: color,
-            strokeDasharray: [(around * value) / 100, around],
-            strokeLinecap: "round",
-          })
+        // Android draws again when what a group holds comes and goes, and not
+        // when it is what the drawing itself holds.
+        Svg.G.children(
+          circle.props({ stroke: theme(h.reads.app.scheme).color.track }),
+          value !== null &&
+            value > 0 &&
+            circle.props({
+              rotate: [-90, centre, centre],
+              stroke: color,
+              strokeDasharray: [(around * value) / 100, around],
+              strokeLinecap: "round",
+            })
+        )
       );
   },
 });

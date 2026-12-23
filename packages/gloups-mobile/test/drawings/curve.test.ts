@@ -141,4 +141,15 @@ layer(phone, { buildPerTest: true })("the weight curve", (it) => {
       ]);
     })
   );
+
+  // Android would go on showing a marker that is gone.
+  it.effect("changes what a group holds, never what the drawing does", () =>
+    Effect.gen(function* () {
+      const { play } = yield* draw({ ...plain, goal });
+
+      expect(play.root.get(Locator.tag("svg"))).toMatchObject({
+        children: [{ tag: "svgG" }],
+      });
+    })
+  );
 });

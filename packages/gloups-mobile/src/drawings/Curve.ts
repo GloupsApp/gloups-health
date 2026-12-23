@@ -191,20 +191,26 @@ export const Curve = Native.component({
         Svg.Svg({ height, width: "100%" })
           .key("plot")
           .children(
-            goal !== null &&
-              Svg.Line.key("target").props({
-                stroke: color.inkSecondary,
-                strokeDasharray: [2, 4],
-                strokeOpacity: 0.5,
-                strokeWidth: 1,
-                x1: 0,
-                x2: "100%",
-                y1: goal.y,
-                y2: goal.y,
-              }),
-            goal !== null && end !== null && road(end, goal, tint, color.card),
-            Lines(h, { props: { readings, trend } }),
-            marker !== null && mark(marker, height, color)
+            // Android draws again when what a group holds comes and goes, and
+            // not when it is what the drawing itself holds.
+            Svg.G.children(
+              goal !== null &&
+                Svg.Line.key("target").props({
+                  stroke: color.inkSecondary,
+                  strokeDasharray: [2, 4],
+                  strokeOpacity: 0.5,
+                  strokeWidth: 1,
+                  x1: 0,
+                  x2: "100%",
+                  y1: goal.y,
+                  y2: goal.y,
+                }),
+              goal !== null &&
+                end !== null &&
+                road(end, goal, tint, color.card),
+              Lines(h, { props: { readings, trend } }),
+              marker !== null && mark(marker, height, color)
+            )
           )
       );
   },

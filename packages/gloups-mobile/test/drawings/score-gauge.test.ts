@@ -35,4 +35,19 @@ layer(phone, { buildPerTest: true })("the score gauge", (it) => {
       expect(unknown).toHaveLength(1);
     })
   );
+
+  // Android would go on showing the mark of the product before.
+  it.effect("changes what a group holds, never what the drawing does", () =>
+    Effect.gen(function* () {
+      const { play } = yield* bench((h) =>
+        ScoreGauge(h, {
+          props: { color: "#c4000f", size: 27, stroke: 7, value: 50 },
+        })
+      );
+
+      expect(play.root.get(Locator.tag("svg"))).toMatchObject({
+        children: [{ tag: "svgG" }],
+      });
+    })
+  );
 });
