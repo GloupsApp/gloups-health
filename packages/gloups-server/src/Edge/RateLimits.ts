@@ -1,0 +1,120 @@
+import * as Cloudflare from '@alchemy.run/cloudflare';
+import { RateLimit, TooManyRequests } from '@gloups/contracts';
+import { CurrentPerson } from '@gloups/domain/CurrentPerson.context';
+import { Throttle, Throttled } from '@gloups/domain/Throttle.middleware';
+import { RuntimeContext, Stage } from 'alchemy';
+import { Context, Effect, Layer, Option, Result } from 'effect';
+import { HttpServerRequest } from 'effect/http';
+import { IpNetwork, NetAddress } from 'effect/net';
+
+/** One counter for each number of calls a minute that something allows. Cloudflare tells them apart by number, across the account. */
+const COUNTERS = { 3: 1005, 5: 1001, 10: 1002, 30: 1003, 60: 1004, 120: 1006 } as const;
+export type PerMinute = keyof typeof COUNTERS;
+
+/** For whatever names no limit of its own. */
+export const USUAL: PerMinute = 60;
+
+/** One export holds a whole account, and one month of it is asked for at a time. */
+const LIMITS: Readonly<Record<string, PerMinute>> = { ExportAccount: 3, ExportMonth: 120 };
+
+interface Call {
+  /** A fixed name: a route's template, or a command's. */
+  readonly route: string;
+  /** An address, a person, or a digest of what they typed. */
+  readonly caller: string;
+  readonly perMinute: PerMinute;
+}
+
+const counter = (perMinute: PerMinute) =>
+  Cloudflare.Workers.RateLimit(`RL_${perMinute}`, {
+    namespaceId: COUNTERS[perMinute],
+    simple: { limit: perMinute, period: 60 },
+  });
+
+const makeRateLimits = Effect.gen(function* () {
+  const stage = yield* Stage;
+  const host = yield* Effect.context<RuntimeContext>().pipe(Effect.map(Context.pick(RuntimeContext)));
+  const counters = {
+    3: yield* counter(3),
+    5: yield* counter(5),
+    10: yield* counter(10),
+    30: yield* counter(30),
+    60: yield* counter(60),
+    120: yield* counter(120),
+  };
+  return {
+    /**
+     * Counts a call, and says whether it may go on. A counter that does not
+     * answer lets it through: its outage must not become everyone's.
+     */
+    allow: ({ route, caller, perMinute }: Call) =>
+      // A preview counts in the same place as production, and must not spend its calls.
+      counters[perMinute].limit({ key: `${stage} ${route} ${caller}` }).pipe(
+        Effect.map(({ success }) => success),
+        Effect.catch((error) =>
+          Effect.logWarning('A rate limit did not answer', error).pipe(
+            Effect.annotateLogs('gloups.operation', 'rate_limit'),
+            Effect.as(true),
+          ),
+        ),
+        Effect.provideContext(host),
+      ),
+  };
+});
+
+/** Cloudflare's counters, shared by every isolate in one place on its network. */
+export class RateLimits extends Context.Service<RateLimits, Effect.Success<typeof makeRateLimits>>()(
+  '@gloups/server/Edge/RateLimits',
+) {
+  static readonly layer = Layer.effect(RateLimits, makeRateLimits).pipe(
+    Layer.provide(RuntimeContext.phantom),
+  );
+}
+
+/**
+ * Whom an address counts as. One host holds a whole /64 of IPv6 addresses,
+ * enough to walk around any limit, so it counts as one.
+ */
+export function counted(address: string): string {
+  const parsed = NetAddress.ipFromString(address);
+  if (Result.isFailure(parsed)) return address;
+  const ip = NetAddress.toCanonical(parsed.success);
+  return NetAddress.isIpv6Address(ip)
+    ? IpNetwork.format(IpNetwork.fromAddressUnsafe(ip, 64))
+    : NetAddress.formatIp(ip);
+}
+
+/** Where a request comes from, as Cloudflare tells it. A local run is not told. */
+export const callerAddress = Effect.map(HttpServerRequest.HttpServerRequest, ({ remoteAddress }) =>
+  Option.match(remoteAddress, { onNone: () => 'unknown', onSome: counted }),
+);
+
+/** Counts what `EdgeApi` serves, by address: nobody has said who they are yet. */
+export const RateLimitLive = Layer.effect(
+  RateLimit,
+  Effect.gen(function* () {
+    const limits = yield* RateLimits;
+    return Effect.fn('RateLimit')(function* (effect, { endpoint }) {
+      const caller = yield* callerAddress;
+      const allowed = yield* limits.allow({ route: `${endpoint.method} ${endpoint.path}`, caller, perMinute: USUAL });
+      return yield* allowed ? effect : TooManyRequests.make({});
+    });
+  }),
+);
+
+/** Counts what costs money or reads a lot in the journal, by person. */
+export const ThrottleLive = Layer.effect(
+  Throttle,
+  Effect.gen(function* () {
+    const limits = yield* RateLimits;
+    return Effect.fn('Throttle')(function* (effect, { rpc }) {
+      const { personId } = yield* CurrentPerson;
+      const allowed = yield* limits.allow({
+        route: rpc._tag,
+        caller: personId,
+        perMinute: LIMITS[rpc._tag] ?? USUAL,
+      });
+      return yield* allowed ? effect : Throttled.make();
+    });
+  }),
+);
