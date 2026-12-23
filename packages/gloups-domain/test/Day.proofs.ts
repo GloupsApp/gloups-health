@@ -102,7 +102,8 @@ const alone = (group: Aggregate.Any, command: Aggregate.Any['definition']['comma
       key === 'definition' ? { ...target.definition, commands: [command] } : Reflect.get(target, key),
   });
 
-export const groups: readonly Aggregate.Any[] = [DayOfMeals, DayOfPlans, DayOfReadings];
+/** The readings first: they have the longest proof, which would otherwise end alone. */
+export const groups: readonly Aggregate.Any[] = [DayOfReadings, DayOfMeals, DayOfPlans];
 
 /** One command of one group: what a process proves, and the name a failure goes by. */
 export const dayProofs: Readonly<Record<string, Aggregate.Any>> = Rec.fromEntries(

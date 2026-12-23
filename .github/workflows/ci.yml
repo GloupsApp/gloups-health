@@ -172,6 +172,31 @@ jobs:
         run: bun run nx run @gloups/ai:test
       - *budget
 
+  # The rules of the domain, proved after each command. It takes minutes, so it
+  # runs only when the diff reaches the domain, on main too: nothing else
+  # changes what is proved. domain-proofs.yml proves all of it every night,
+  # with the few longest proofs this job leaves out.
+  domain-proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Not measured on a runner yet: set it from the first run.
+      BUDGET: 600
+      SELECTION: true
+    steps:
+      - *start
+      - *checkout
+      - *bun
+      - id: affected
+        run: bun scripts/ci-affected.ts gloups-domain
+      - *node-cache
+      - *node
+      - *install
+      # Two workers, one per core of the runner: a proof keeps its core busy.
+      - if: steps.affected.outputs.run != 'false'
+        run: bun run nx run @gloups/domain:verify:quick --maxWorkers=2
+      - *budget
+
   # The shards, each with its own Postgres, split the end-to-end files.
   server:
     runs-on: ubuntu-latest
