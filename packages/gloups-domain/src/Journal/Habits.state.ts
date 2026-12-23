@@ -26,10 +26,14 @@ import { PortionFix } from '../rules/portions.ts';
 /** Enough to cover a season of routine without dragging the whole journal in. */
 const LATEST_MEALS = 120;
 /** Enough fixes to see a pattern without dragging in a habit long abandoned. */
-const LATEST_FIXES = 60;
+export const LATEST_FIXES = 60;
 const LATEST_CORRECTIONS = 5;
 
-/** A meal and the day it is on. Its photos and its foods' alternatives are left on the day. */
+/**
+ * A meal and the day it is on, with all a repeat copies, so that it works
+ * without a network: a food the model was not sure of comes with what it could
+ * have been. Its photos are left on the day.
+ */
 export const PastDayMeal = Schema.Struct({ ...DayMeal.fields, date: Schema.String });
 export type PastDayMeal = typeof PastDayMeal.Type;
 
@@ -37,9 +41,10 @@ const DatedFix = Schema.Struct({ ...PortionFix.fields, at: Instant });
 type DatedFix = typeof DatedFix.Type;
 const Correction = Schema.Struct({ text: Schema.String, at: Instant });
 
-/** What a person eats and puts right, each list latest first and no longer than the estimates read. */
+/** What a person eats and puts right, each list latest first and no longer than its readers need. */
 export const HabitsState = Schema.Struct({
   meals: Schema.Array(PastDayMeal),
+  /** The latest 60 for the estimates, then older ones that resize a food, so that progress has its latest 60 of those. */
   fixes: Schema.Array(DatedFix),
   /** In their words, or in the words of what they did. */
   corrections: Schema.Array(Correction),
@@ -67,14 +72,19 @@ function onDay(habits: HabitsState, { source }: Recorded, change: (day: DayState
     ...meal,
     date,
     photos: [],
-    items: Arr.map(meal.items, (line) => ({ ...line, alternatives: [], unscaled: null })),
+    items: Arr.map(meal.items, (line) => ({ ...line, unscaled: null })),
   }));
   return { ...habits, meals: Arr.take(Arr.sort([...others, ...kept], latestEaten), LATEST_MEALS) };
 }
 
+/** A food taken out says nothing of how far off the portions are. */
+const isResize = ({ realQuantity }: DatedFix): boolean => realQuantity > 0;
+
 function fixed(habits: HabitsState, { at }: Recorded, fixes: readonly PortionFix[]): HabitsState {
   const dated = Arr.map(fixes, (fix) => ({ ...fix, at: DateTime.toEpochMillis(at) }));
-  return { ...habits, fixes: Arr.take(Arr.sort([...dated, ...habits.fixes], latestSaid), LATEST_FIXES) };
+  const [latest, older] = Arr.splitAt(Arr.sort([...dated, ...habits.fixes], latestSaid), LATEST_FIXES);
+  const missing = LATEST_FIXES - Arr.filter(latest, isResize).length;
+  return { ...habits, fixes: [...latest, ...Arr.take(Arr.filter(older, isResize), missing)] };
 }
 
 function told(habits: HabitsState, { at }: Recorded, text: string): HabitsState {

@@ -139,6 +139,21 @@ describe('spending', () => {
       expect(spent).toMatchObject([after(1), after(1)]);
     }).pipe(scoped));
 
+  it('is written for an answer that cannot be used before the question is asked again', () =>
+    Effect.gen(function* () {
+      const { bodies, layer, spent } = yield* engine([says('non'), says('{"name":"riz"}')]);
+      const atRestart: unknown[] = [];
+      yield* ask(question).pipe(
+        Stream.runForEach(({ _tag }) =>
+          Effect.sync(() => {
+            if (_tag === 'Restarted') atRestart.push({ asked: bodies.length, rows: spent.length });
+          }),
+        ),
+        Effect.provide(layer),
+      );
+      expect(atRestart).toEqual([{ asked: 1, rows: 1 }]);
+    }).pipe(scoped));
+
   it('counts a call made by a tool on its own, and not twice', () =>
     Effect.gen(function* () {
       const { layer, spent } = yield* engine([looking, says('{"name":"riz"}'), says('C’est noté.')]);
@@ -222,6 +237,23 @@ describe('telemetry', () => {
       });
       const failed = yield* observed([breaks('overloaded_error', 'Du riz')]);
       expect(failed.metrics[0]).toEqual({ id: 'gloups_api_dependency_operations_total', ...CALL, outcome: 'error' });
+    }).pipe(scoped));
+
+  it('does not blame an answer that came for the refusal of the next one', () =>
+    Effect.gen(function* () {
+      const { layer } = yield* engine([says('non'), { status: 529 }]);
+      const metrics = yield* ask(question).pipe(
+        Stream.runDrain,
+        Effect.exit,
+        Effect.andThen(Metric.snapshot),
+        Effect.provide(layer),
+        Effect.provideService(Metric.MetricRegistry, new Map()),
+      );
+      const operations = Arr.filter(metrics, ({ id }) => id === 'gloups_api_dependency_operations_total');
+      expect(Arr.map(operations, ({ attributes, state }) => [attributes?.outcome, state])).toEqual([
+        ['ok', { count: 1, incremental: true }],
+        ['error', { count: 1, incremental: true }],
+      ]);
     }).pipe(scoped));
 
   it('does not take a call nobody waits for any more for a failure', () =>

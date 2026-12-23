@@ -97,6 +97,25 @@ export const SwipeRow = Native.component({
           : Message.Closed();
     };
 
+    const sliding = Pan(h, {
+      onCancel: () => {
+        Animation.set(name, rest(open), settle);
+
+        return undefined;
+      },
+      onEnd: release,
+      onMove: ({ dx }) => {
+        Animation.set(name, { transform: [{ translateX: at(dx) }] });
+
+        return undefined;
+      },
+      props: { axis: "x" },
+    })
+      // Open, it takes the touches meant for the row: a tap only closes it.
+      .style({ pointerEvents: open ? "box-only" : "auto" })
+      .pipe(Animation.named(name), Animation.style(rest(open), settle))
+      .children(h.slots.row);
+
     return h.view.style({ overflow: "hidden" }).children(
       h.view
         .props({
@@ -140,22 +159,7 @@ export const SwipeRow = Native.component({
               )
           )
         ),
-      Pan(h, {
-        onCancel: () => {
-          Animation.set(name, rest(open), settle);
-
-          return undefined;
-        },
-        onEnd: release,
-        onMove: ({ dx }) => {
-          Animation.set(name, { transform: [{ translateX: at(dx) }] });
-
-          return undefined;
-        },
-        props: { axis: "x" },
-      })
-        .pipe(Animation.named(name), Animation.style(rest(open), settle))
-        .children(h.slots.row)
+      open ? sliding.on("press", Message.Closed()) : sliding
     );
   },
 });

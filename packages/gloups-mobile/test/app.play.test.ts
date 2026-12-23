@@ -2,6 +2,7 @@ import type * as Native from "@effect/ui-native/Native";
 import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer } from "@effect/vitest";
 import { app as colors } from "@gloups/ui/tokens";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -105,4 +106,71 @@ for (const os of ["ios", "android"] as const) {
       })
     );
   });
+
+  layer(phone({ link: "gloups://week", os }), { buildPerTest: true })(
+    `${os}, started by a link`,
+    (it) => {
+      it.effect("opens it over the tabs, which are there once it closes", () =>
+        Effect.gen(function* () {
+          const { play } = yield* app;
+          yield* play.expect(sheets).toHaveCount(1);
+          yield* play.fire(topSheet, "dismissed", { dismissCount: 1 });
+
+          yield* play.expect(sheets).toHaveCount(0);
+          yield* play.expect(labelled("Ajouter un repas")).toExist();
+        })
+      );
+    }
+  );
 }
+
+layer(phone({ os: "android" }), { buildPerTest: true })(
+  "Android's Back",
+  (it) => {
+    const shell = Effect.gen(function* () {
+      const { device, open, play } = yield* app;
+      const tabs = Locator.tag("rnsTabs");
+      yield* play.fire(tabs, "tabSelected", {
+        provenance: 3,
+        selectedScreenKey: "settings",
+      });
+
+      return {
+        back: Effect.andThen(Effect.sync(device.pressBack), TestHost.settle),
+        left: () => Arr.some(device.log(), ({ _tag }) => _tag === "Exit"),
+        open,
+        play,
+        request: () => play.root.get(tabs).props?.["navStateRequest"],
+      };
+    });
+
+    it.effect("goes to the first tab, and leaves the app from there", () =>
+      Effect.gen(function* () {
+        const { back, left, request } = yield* shell;
+        yield* back;
+        const first = [request(), left()];
+        yield* back;
+
+        expect(first).toStrictEqual([
+          { baseProvenance: 3, selectedScreenKey: "today" },
+          false,
+        ]);
+        expect(left()).toBe(true);
+      })
+    );
+
+    it.effect("closes an open sheet, and keeps the tab under it", () =>
+      Effect.gen(function* () {
+        const { back, left, open, play, request } = yield* shell;
+        yield* open("week");
+        yield* back;
+
+        yield* play.expect(sheets).toHaveCount(0);
+        expect([request(), left()]).toStrictEqual([
+          { baseProvenance: 3, selectedScreenKey: "settings" },
+          false,
+        ]);
+      })
+    );
+  }
+);

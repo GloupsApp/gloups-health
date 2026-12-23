@@ -1,3 +1,4 @@
+import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import * as Native from "@effect/ui-native/Native";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -34,6 +35,7 @@ const Message = UiSchema.TaggedEnum({
   SelectedTab: { key: Schema.String, provenance: Schema.Int },
   OpenedKitchen: {},
   PressedAdd: {},
+  PressedBack: {},
   PressedCompare: {},
   PressedEnd: {},
 });
@@ -41,6 +43,10 @@ const Message = UiSchema.TaggedEnum({
 /** The app's first screen: four tabs, and what the bar carries over them. */
 export const TabsPage = Native.component({
   name: "TabsPage",
+  props: Schema.Struct({
+    /** Whether another screen is over it. */
+    covered: Schema.Boolean,
+  }),
   model: Schema.Struct({ selected: Schema.String, provenance: Schema.Int }),
   message: Message,
   reads: { app: Ambient, products: ScanSession },
@@ -49,11 +55,19 @@ export const TabsPage = Native.component({
   update: {
     OpenedKitchen: ($) => $.evolve({ selected: "kitchen" }),
     PressedAdd: ($) => $.run(AppRoute.Camera.push().pipe(Command.asNoop)),
+    PressedBack: ($) => $.evolve({ selected: "today" }),
     PressedCompare: ($) => $.run(AppRoute.Session.push().pipe(Command.asNoop)),
     PressedEnd: ($) => $.send(ScanSession, ScanSessionMessage.Cleared()),
     SelectedTab: ($, { key, provenance }) =>
       $.evolve({ provenance, selected: key }),
   },
+  // Android's Back leaves the app from the first tab only. A screen over the
+  // tabs gets it before they do.
+  subscriptions: ({ model, props }) => [
+    !props.covered &&
+      model.selected !== "today" &&
+      BackHandler.onPress(Message.PressedBack()),
+  ],
   view: (h, { provenance, selected }) => {
     const { insets, language, scheme } = h.reads.app;
     const { color } = theme(scheme);

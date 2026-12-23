@@ -372,11 +372,17 @@ export const fetchImage = Effect.fn('OpenFoodFacts.fetchImage')(function* (
   // The address is imported data: the Worker fetches nothing but their own images.
   if (!Str.startsWith(url, IMAGES)) return null;
   return yield* http.get(url).pipe(
-    Effect.flatMap(HttpClientResponse.filterStatusOk),
-    Effect.flatMap((response) => response.arrayBuffer),
+    Effect.flatMap(
+      HttpClientResponse.matchStatus({
+        '2xx': (response) => response.arrayBuffer,
+        // The addresses come from an export, so some pictures are gone: that is an answer, not an outage.
+        404: () => Effect.succeed(null),
+        orElse: () => Effect.fail(OpenFoodFactsRefused.make()),
+      }),
+    ),
     Effect.timeout('20 seconds'),
     observeDependency({ dependency: 'catalog', operation: 'image', provider: 'open-food-facts' }),
-    Effect.map((body) => (body.byteLength === 0 ? null : new Uint8Array(body))),
+    Effect.map((body) => (body === null || body.byteLength === 0 ? null : new Uint8Array(body))),
     Effect.orElseSucceed(() => null),
   );
 });
