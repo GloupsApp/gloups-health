@@ -1,0 +1,209 @@
+// Reminders the phone keeps by itself. One that comes while the app is open is
+// not shown: native only shows it when JavaScript listens for it and asks.
+import * as Native from "@effect/ui-native/Native";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+
+import { expo, type NativeError } from "./Module.ts";
+import {
+  type Permission,
+  permissionOf,
+  type PermissionResponse,
+} from "./Permission.ts";
+
+/** Comes every day at a time of the phone's clock. */
+export interface Reminder {
+  /** Takes the place of the one that had this id. */
+  readonly id: string;
+  readonly title: string;
+  readonly body: string;
+  /** Where it leads, for `opened`. */
+  readonly href: string;
+  readonly hour: number;
+  readonly minute: number;
+}
+
+export class Notifications extends Context.Service<
+  Notifications,
+  {
+    readonly permission: Effect.Effect<Permission, NativeError>;
+    /** Shows the system's question if it still can, and says the answer. */
+    readonly request: Effect.Effect<Permission, NativeError>;
+    readonly schedule: (reminder: Reminder) => Effect.Effect<void, NativeError>;
+    readonly cancel: (id: string) => Effect.Effect<void, NativeError>;
+    readonly cancelAll: Effect.Effect<void, NativeError>;
+    /**
+     * The `href` of each reminder the person taps, the one that launched the
+     * app first. Each is told once, to the first who listens.
+     */
+    readonly opened: Stream.Stream<string>;
+  }
+>()("@gloups/mobile/native/services/Notifications") {}
+
+interface PermissionsModule {
+  readonly getPermissionsAsync: () => Promise<PermissionResponse>;
+  readonly requestPermissionsAsync: (
+    asked:
+      | {
+          readonly allowAlert: true;
+          readonly allowBadge: true;
+          readonly allowSound: true;
+        }
+      | undefined
+  ) => Promise<PermissionResponse>;
+}
+
+interface Scheduler {
+  readonly scheduleNotificationAsync: (
+    id: string,
+    content: {
+      readonly title: string;
+      readonly body: string;
+      readonly data: { readonly href: string };
+    },
+    trigger: {
+      readonly type: "daily";
+      readonly hour: number;
+      readonly minute: number;
+    }
+  ) => Promise<string>;
+  readonly cancelScheduledNotificationAsync: (id: string) => Promise<void>;
+  readonly cancelAllScheduledNotificationsAsync: () => Promise<void>;
+}
+
+interface Emitter {
+  readonly addListener: (
+    event: "onDidReceiveNotificationResponse",
+    listener: () => void
+  ) => { readonly remove: () => void };
+  readonly getLastNotificationResponse: () => unknown;
+  readonly clearLastNotificationResponse: () => void;
+}
+
+const permissions = expo<PermissionsModule>(
+  "ExpoNotificationPermissionsModule"
+);
+
+const scheduler = expo<Scheduler>("ExpoNotificationScheduler");
+
+const emitter = expo<Emitter>("ExpoNotificationsEmitter");
+
+const Data = Schema.Struct({ href: Schema.String });
+
+/** iOS answers `data`, Android `dataString`, the same as JSON. */
+const Response = Schema.Struct({
+  notification: Schema.Struct({
+    request: Schema.Struct({
+      content: Schema.Union([
+        Schema.Struct({ dataString: Schema.fromJsonString(Data) }),
+        Schema.Struct({ data: Data }),
+      ]),
+    }),
+  }),
+});
+
+const hrefOf = (response: unknown): Option.Option<string> =>
+  Option.map(
+    Schema.decodeUnknownOption(Response)(response),
+    ({ notification: { request } }) =>
+      "data" in request.content
+        ? request.content.data.href
+        : request.content.dataString.href
+  );
+
+const opened = Stream.callback<string, NativeError>(
+  Effect.fnUntraced(function* (hrefs) {
+    // Native keeps the last tap and also sends it. Reading the kept one, and
+    // clearing it, tells each once whether or not anyone listened in time.
+    const take = (native: Emitter) => {
+      const href = hrefOf(native.getLastNotificationResponse());
+      native.clearLastNotificationResponse();
+
+      if (Option.isSome(href)) {
+        Queue.offerUnsafe(hrefs, href.value);
+      }
+    };
+
+    yield* Effect.acquireRelease(
+      emitter("listen", (native) =>
+        native.addListener("onDidReceiveNotificationResponse", () =>
+          take(native)
+        )
+      ),
+      (subscription) => Effect.sync(() => subscription.remove())
+    );
+    yield* emitter("last", take);
+  })
+);
+
+export const layer = Layer.succeed(
+  Notifications,
+  Notifications.of({
+    permission: Effect.map(
+      permissions("get", (native) => native.getPermissionsAsync()),
+      permissionOf
+    ),
+    request: Effect.flatMap(Native.Device, ({ os }) =>
+      permissions("request", (native) =>
+        native.requestPermissionsAsync(
+          os === "ios"
+            ? { allowAlert: true, allowBadge: true, allowSound: true }
+            : undefined
+        )
+      )
+    ).pipe(Effect.map(permissionOf)),
+    schedule: ({ id, title, body, href, hour, minute }) =>
+      Effect.asVoid(
+        scheduler("schedule", (native) =>
+          native.scheduleNotificationAsync(
+            id,
+            { title, body, data: { href } },
+            { type: "daily", hour, minute }
+          )
+        )
+      ),
+    cancel: (id) =>
+      scheduler("cancel", (native) =>
+        native.cancelScheduledNotificationAsync(id)
+      ),
+    cancelAll: scheduler("cancelAll", (native) =>
+      native.cancelAllScheduledNotificationsAsync()
+    ),
+    opened: Stream.catchCause(opened, () => Stream.empty),
+  })
+);
+
+/** What a test's phone answers, and the reminders it holds. */
+export interface TestNotifications {
+  readonly permission?: Permission;
+  /** The answer to the system's question. */
+  readonly answer?: Permission;
+  readonly scheduled?: Map<string, Reminder>;
+  /** The reminders the person taps. */
+  readonly opened?: Stream.Stream<string>;
+}
+
+export const layerTest = ({
+  permission = "granted",
+  answer = permission,
+  scheduled = new Map(),
+  opened: taps = Stream.empty,
+}: TestNotifications = {}): Layer.Layer<Notifications> =>
+  Layer.sync(Notifications, () => {
+    let given = permission;
+
+    return Notifications.of({
+      permission: Effect.sync(() => given),
+      request: Effect.sync(() => (given = answer)),
+      schedule: (reminder) =>
+        Effect.sync(() => void scheduled.set(reminder.id, reminder)),
+      cancel: (id) => Effect.sync(() => void scheduled.delete(id)),
+      cancelAll: Effect.sync(() => scheduled.clear()),
+      opened: taps,
+    });
+  });
