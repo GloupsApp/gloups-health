@@ -231,4 +231,9 @@ describe('the words of a model', () => {
     const lines = fittedLines(Arr.makeBy(120, () => ({ ...said, usedFor: long })));
     expect(() => StockUp.make({ ...cod, lines })).not.toThrow();
   });
+
+  it('say nothing of a dish whose name comes to nothing', () => {
+    const [bought] = fittedLines([{ ...line('Rice'), usedFor: '' }]);
+    expect(bought?.usedFor).toBeNull();
+  });
 });

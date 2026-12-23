@@ -38,6 +38,7 @@ export function fittedPlan({ doneMealId: _made, ...plan }: Plan): PlanMeal['plan
 export function fittedLines(lines: readonly (Ingredient & { readonly usedFor: string | null })[]): StockUp['lines'] {
   return Arr.map(Arr.take(lines, MOST), ({ usedFor, ...line }) => ({
     ...ingredient(line),
-    usedFor: cut(usedFor, name),
+    // ", rice" is no name for a dish, and an empty one is refused.
+    usedFor: usedFor === '' ? null : cut(usedFor, name),
   }));
 }
