@@ -145,6 +145,13 @@ describe('AskEstimate', () => {
       Story.when(ask('r-3', more, 'gone')),
       Story.rejected(MealNotFound.make()),
       Story.then(account),
+      // Two sentences on one meal are read side by side.
+      Story.when(ask('r-3', { ...more, text: 'and tea' })),
+      Story.then(day, asked('r-3', { ...more, text: 'and tea' })),
+      Story.then(account, reserved('r-3')),
+      Story.view(DaySheet, day, (sheet) => {
+        expect(sheet.reading).toMatchObject([{ id: 'r-1' }, { id: 'r-2' }, { id: 'r-3' }]);
+      }),
     ),
   );
 
