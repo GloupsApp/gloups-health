@@ -6,6 +6,9 @@
     "build": {
       "executor": "nx:noop"
     },
+    "test:worker": {
+      "cache": false
+    },
     "verify": {
       "cache": false
     },
