@@ -53,10 +53,15 @@ copy, `[...items].sort(…)`.
 bun run nx run @gloups/domain:lint
 bun run nx run @gloups/domain:typecheck
 bun run nx run @gloups/domain:test
-bun run nx run @gloups/domain:verify   # the proofs, which take minutes
+bun run nx run @gloups/domain:verify         # the proofs, which take minutes
+bun run nx run @gloups/domain:verify:quick   # all but the longest, as pull requests run them
 ```
 
-Tests run with Vitest under Node: the prover does not run under Bun.
+Tests run with Vitest under Node: the prover does not run under Bun. Every
+command of `Day` is proved in a process of its own, named `<group>.<command>`:
+`--project 'DayOfMeals.LogMeal'` runs one. The three decisions of `Day` are more
+than the prover can follow: `Day.decisions.verify.test.ts` searches for a broken
+rule on random days instead.
 
 `test/rules/golden/days.json` is what the server showed for two hundred
 synthetic days before the rebuild. It is not a snapshot to refresh when a test
