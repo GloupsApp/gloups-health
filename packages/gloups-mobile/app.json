@@ -113,7 +113,9 @@
       ],
       "./plugins/without-push-entitlement.cjs",
       "@react-native-community/datetimepicker",
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "./plugins/with-android-layout-animation.cjs",
+      "./plugins/with-workspace-sources.cjs"
     ],
     "extra": {
       "apiUrl": "https://api.gloups.app",
