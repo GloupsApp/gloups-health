@@ -1,0 +1,92 @@
+import * as Schema from 'effect/Schema';
+
+import { MealType } from './meal.ts';
+import {
+  ActivityLevel,
+  ageFromBirthYear,
+  computeDailyBudget,
+  type DailyBudget,
+  Goal,
+  lowestHealthyKg,
+  safeRateKgPerWeek,
+  Sex,
+} from './nutrition.ts';
+
+/** What someone says of themselves, and where they want to go. */
+export const Profile = Schema.Struct({
+  sex: Sex,
+  birthYear: Schema.Int,
+  heightCm: Schema.Finite,
+  /** Always their latest reading. */
+  weightKg: Schema.Finite,
+  activityLevel: ActivityLevel,
+  goal: Goal,
+  rateKgPerWeek: Schema.Finite,
+  /** Where the person wants to end up. Null when they only want to maintain. */
+  targetWeightKg: Schema.NullOr(Schema.Finite),
+  timeZone: Schema.String,
+  /** Pregnant or breastfeeding. */
+  expecting: Schema.Boolean,
+  /** The meals usually gone without, a fasted morning for one. */
+  skippedMoments: Schema.Array(MealType),
+});
+export type Profile = typeof Profile.Type;
+
+/** As it is kept: no target for someone maintaining, and each skipped moment once. */
+export function tidyProfile(profile: Profile): Profile {
+  return {
+    ...profile,
+    targetWeightKg: profile.goal === 'maintain' ? null : profile.targetWeightKg,
+    skippedMoments: [...new Set(profile.skippedMoments)],
+  };
+}
+
+/**
+ * Why this goal is not one the app will compute a deficit for, if it is not.
+ * Losing weight from an already low weight, or towards one, is refused; so is
+ * losing during a pregnancy or with a baby at the breast, which need more,
+ * never less.
+ */
+export function goalRefusal(profile: Profile): 'underweight' | 'expecting' | null {
+  if (profile.goal !== 'lose') return null;
+  const floor = lowestHealthyKg(profile.heightCm);
+  if (profile.weightKg < floor || (profile.targetWeightKg !== null && profile.targetWeightKg < floor)) {
+    return 'underweight';
+  }
+  return profile.expecting ? 'expecting' : null;
+}
+
+export interface ProfileBudget extends DailyBudget {
+  /** The quickest weekly loss that keeps the deficit reasonable. */
+  readonly safeRateKgPerWeek: number;
+}
+
+/**
+ * What the profile asks of an ordinary day. Worked out when read: a stored
+ * target goes stale the day a formula moves.
+ */
+export function profileBudget(input: {
+  readonly profile: Profile;
+  /** The watch's ordinary day, which stands in for the activity level once known. */
+  readonly usualMovingKcal: number | null;
+  /** The fortnight reviews' correction. */
+  readonly adjustKcal: number;
+  readonly now: number;
+}): ProfileBudget {
+  const { profile } = input;
+  const budget = computeDailyBudget({
+    body: {
+      sex: profile.sex,
+      ageYears: ageFromBirthYear(profile.birthYear, input.now),
+      heightCm: profile.heightCm,
+      weightKg: profile.weightKg,
+    },
+    activityLevel: profile.activityLevel,
+    goal: profile.goal,
+    rateKgPerWeek: profile.rateKgPerWeek,
+    targetWeightKg: profile.targetWeightKg,
+    usualMovingKcal: input.usualMovingKcal,
+    adjustKcal: input.adjustKcal,
+  });
+  return { ...budget, safeRateKgPerWeek: safeRateKgPerWeek(budget.maintenanceKcal) };
+}
