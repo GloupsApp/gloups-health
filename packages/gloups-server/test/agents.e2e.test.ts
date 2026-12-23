@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { dayKey } from '@gloups/contracts';
 import { eq, like } from 'drizzle-orm';
-import { Array as Arr, Effect, Option, String as Str } from 'effect';
+import { Array as Arr, DateTime, Effect, Option, String as Str } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 import * as tables from '../src/db/schema';
 import { fromJson } from '../src/shared/domain/json';
@@ -285,7 +286,9 @@ describe('agents', () => {
       const meal = logged.body.result.structuredContent.meal;
       expect(meal.totalKcal).toBe(273);
 
-      const day = yield* mcp.call('get_day', { date: meal.eatenAt.slice(0, 10) });
+      // The day on the person's clock, which UTC's date is not around midnight.
+      const eatenAt = DateTime.toDateUtc(DateTime.makeUnsafe(meal.eatenAt));
+      const day = yield* mcp.call('get_day', { date: dayKey(eatenAt, 'Europe/Paris') });
       expect(day.body.result.isError).toBe(false);
       expect(day.body.result.structuredContent.meals.map((m: { id: string }) => m.id)).toContain(meal.id);
     }),
