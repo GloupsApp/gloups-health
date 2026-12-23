@@ -42,6 +42,10 @@ const MARK = 'synthetic-secret';
 const WEIGHT = 71.37;
 const CHOSEN_TRACE = Str.repeat('a', 32);
 
+// Awaited up here: `Test.make` closes what it opened before any hook that an `await` below it puts off.
+const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const APPLE_PRIVATE_KEY = Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64');
+
 /** What each stage sent. They run at once, and a policy that fails is tried for as long as its stage runs. */
 const received: Received[] = [];
 const fromPreview: Received[] = [];
@@ -135,7 +139,8 @@ const env = {
   APPLE_WEB_SERVICE_ID: 'synthetic',
   APPLE_TEAM_ID: 'synthetic',
   APPLE_KEY_ID: 'synthetic',
-  APPLE_PRIVATE_KEY: 'synthetic',
+  // Production also refuses to deploy with one that cannot sign.
+  APPLE_PRIVATE_KEY,
   REVENUECAT_WEBHOOK_SECRET: 'synthetic',
 };
 const stack = beforeAll(
@@ -144,7 +149,13 @@ const stack = beforeAll(
   ),
   { timeout: 180_000 },
 );
-afterAll(destroy(Stack, { stage: 'prod' }));
+// Production's accounts are not to be deleted, by this or by anyone's slip. What ran stops all the same.
+afterAll(
+  destroy(Stack, { stage: 'prod' }).pipe(
+    Effect.flip,
+    Effect.map((refusal) => expect(String(refusal)).toContain("Refusing to delete 'AccountsDb'")),
+  ),
+);
 
 const callerHeaders = {
   traceparent: `00-${CHOSEN_TRACE}-${Str.repeat('b', 16)}-00`,
@@ -368,9 +379,16 @@ test(
       Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env: preview })),
     );
     yield* send(HttpClientRequest.get(`${url}/rows`));
+    // Better Auth answers this itself, and says why only to its logger.
+    const body = { email: `${MARK}@example.test`, password: `${MARK}-password` };
+    const elsewhere = { origin: 'https://elsewhere.example' };
+    const refused = yield* sendJson(`${url}/api/auth/sign-in/email`, body, elsewhere);
+    expect(refused.status).toBe(403);
     yield* eventually(
       Effect.sync(() => {
         expect(Arr.map(spansOf(fromPreview), ({ attributes }) => valueOf('http.route')(attributes))).toContain('/rows');
+        const errors = Arr.filter(linesOf(fromPreview), ({ severityText }) => severityText === 'Error');
+        expect(Arr.map(errors, ({ attributes }) => valueOf('gloups.operation')(attributes))).toContain('sign_in');
         expect(Arr.filter(fromPreview, ({ headers }) => headers.has('authorization'))).toEqual([]);
       }).pipe(Effect.sandbox),
     );

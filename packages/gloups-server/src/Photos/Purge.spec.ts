@@ -47,15 +47,16 @@ const answer = Effect.fnUntraced(function* (request: Request) {
 const cloudflare = Bun.serve({ port: 0, fetch: (request) => Effect.runPromise(answer(request)) });
 afterAll(() => cloudflare.stop(true));
 
-/** The owner runs it, with a list written so many days ago. */
+/** The owner runs it, on a file copied just now and a list of what meals named so many days ago. */
 const run = Effect.fnUntraced(
-  function* (named: readonly string[], options: { listedDaysAgo?: number; apply?: boolean } = {}) {
+  function* (
+    named: readonly string[],
+    options: { listedDaysAgo?: number; apply?: boolean; firstLine?: readonly string[] } = {},
+  ) {
     const fs = yield* FileSystem.FileSystem;
     const file = yield* fs.makeTempFileScoped();
-    yield* fs.writeFileString(file, Arr.join(named, '\n'));
-    // In seconds, as the system counts them.
-    const written = DateTime.toEpochMillis(daysAgo(options.listedDaysAgo ?? 0)) / 1000;
-    yield* fs.utimes(file, written, written);
+    const { firstLine = [DateTime.formatIso(daysAgo(options.listedDaysAgo ?? 0))] } = options;
+    yield* fs.writeFileString(file, Arr.join([...firstLine, ...named], '\n'));
     const apply = options.apply === true ? ['--apply'] : [];
     yield* Command.runWith(purgeCommand, { version: 'test' })([
       '--bucket',
@@ -110,12 +111,23 @@ describe('purging photos no meal names', () => {
       }),
     ));
 
-  it('counts the days from when the list was written, as a meal may have come since', () =>
+  it('counts the days from when the meals were read, as another may have come since', () =>
     Effect.runPromise(
       Effect.gen(function* () {
         yield* run(['sam/named/0.jpg'], { apply: true, listedDaysAgo: 3 });
         expect([...kept.keys()]).not.toContain(OLD_KEY);
         expect([...kept.keys()]).toContain('sam/orphan/0.jpg');
+      }),
+    ));
+
+  it('refuses a list that does not say when the meals were read', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        for (const firstLine of [[], [''], ['yesterday'], ['2026-06-30'], ['2126-06-30T12:00:00.000Z']]) {
+          const exit = yield* Effect.exit(run(['sam/named/0.jpg', OLD_KEY], { apply: true, firstLine }));
+          expect(exit._tag).toBe('Failure');
+        }
+        expect(kept.size).toBe(7);
       }),
     ));
 

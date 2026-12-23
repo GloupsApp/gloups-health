@@ -28,9 +28,14 @@ const MAY_STILL_WAIT = Duration.days(8);
 /** The most R2 deletes in one call. */
 const DELETE_MAX = 1000;
 
-class NothingNamed extends Schema.TaggedError<NothingNamed, { readonly brand: unique symbol }>()('NothingNamed', {
+class ListRefused extends Schema.TaggedError<ListRefused, { readonly brand: unique symbol }>()('ListRefused', {
   message: Schema.String,
 }) {}
+
+/** As `Date.toISOString` writes it. A day alone would be hours off. */
+const ReadAt = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)).pipe(
+  Schema.decodeTo(Schema.DateTimeUtcFromString),
+);
 
 type Stored = Pick<Cloudflare.R2.R2Object, 'key' | 'size' | 'uploaded'>;
 
@@ -69,16 +74,23 @@ const purge = Effect.fn('purge')(function* (options: {
   readonly apply: boolean;
 }) {
   const fs = yield* FileSystem.FileSystem;
-  const text = yield* fs.readFileString(options.named);
-  const named = pipe(text, Str.split('\n'), Arr.map(Str.trim), Arr.filter(Str.isNonEmpty), HashSet.fromIterable);
-  if (HashSet.isEmpty(named)) {
-    return yield* NothingNamed.make({ message: `${options.named} names no photo: every photo would be deleted.` });
-  }
-  // A photo sent since the list was written may be named by a meal the list does not know.
-  const { mtime } = yield* fs.stat(options.named);
   const now = yield* Clock.currentTimeMillis;
-  const listed = Option.match(mtime, { onNone: () => now, onSome: (at) => Math.min(now, at.getTime()) });
-  const before = listed - Duration.toMillis(MAY_STILL_WAIT);
+  const text = yield* fs.readFileString(options.named);
+  const [firstLine, ...keys] = pipe(text, Str.split('\n'), Arr.map(Str.trim));
+  // A photo sent since the meals were read may be named by one the list does not know. The file's
+  // own date does not tell: copying the file renews it.
+  const readAt = yield* Schema.decodeEffect(ReadAt)(firstLine).pipe(
+    Effect.map(DateTime.toEpochMillis),
+    Effect.filterOrFail((at) => at <= now),
+    Effect.mapError(() =>
+      ListRefused.make({ message: `${options.named} must start with when the meals were read, as 2026-01-31T12:00:00.000Z.` }),
+    ),
+  );
+  const named = pipe(keys, Arr.filter(Str.isNonEmpty), HashSet.fromIterable);
+  if (HashSet.isEmpty(named)) {
+    return yield* ListRefused.make({ message: `${options.named} names no photo: every photo would be deleted.` });
+  }
+  const before = readAt - Duration.toMillis(MAY_STILL_WAIT);
 
   const bucket = yield* bucketNamed(options.bucket);
   const stored = yield* Stream.paginate(undefined as string | undefined, (cursor) =>
@@ -114,7 +126,7 @@ export const purgeCommand = Command.make(
   {
     bucket: Flag.String('bucket').pipe(Flag.withDescription('The bucket, by its name at Cloudflare')),
     named: Flag.File('named', { mustExist: true }).pipe(
-      Flag.withDescription('Every photo key a meal names, one a line, written no earlier than the meals were read'),
+      Flag.withDescription('When the meals were read, on a line of its own, then every photo key they name, one a line'),
     ),
     apply: Flag.Boolean('apply').pipe(Flag.withDefault(false), Flag.withDescription('Delete them')),
   },

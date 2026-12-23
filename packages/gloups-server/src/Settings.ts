@@ -14,6 +14,7 @@ import {
   Schema,
   String as Str,
 } from 'effect';
+import { importAppleKey } from './Identity/AppleSecret.ts';
 
 /** Where production answers. Agents' tokens, and Google's and Apple's callbacks, are bound to the first. */
 export const PROD_API_URL = 'https://api.gloups.app';
@@ -77,13 +78,8 @@ const addresses = Config.all({
   telemetry: url('GLOUPS_TELEMETRY_URL'),
 });
 
-/** Stops the deploy before it creates anything. An unset GitHub secret arrives as empty text, which counts as unset. */
-const stopWithout = (stage: string, names: readonly string[]) =>
-  new Config.ConfigError(
-    new ConfigProvider.SourceError({
-      message: `Stage ${stage} needs these settings, which are unset or empty: ${Arr.join(names, ', ')}`,
-    }),
-  );
+/** Stops the deploy before it creates anything. */
+const refusal = (message: string) => new Config.ConfigError(new ConfigProvider.SourceError({ message }));
 
 /** Every setting of a stage. `ownUrl` is where its Worker is deployed, once it is. */
 export const readSettings = Effect.fn('readSettings')(function* (stage: string, ownUrl: string | undefined) {
@@ -101,8 +97,18 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
     ...(prod ? found : {}),
     ...(importing ? { GLOUPS_IMPORT_SECRET: importSecret } : {}),
   };
+  // An unset GitHub secret arrives as empty text, which counts as unset.
   const missing = pipe(needed, Rec.filter(Option.isNone), Rec.keys);
-  if (Option.isNone(signing) || missing.length > 0) return yield* Effect.fail(stopWithout(stage, missing));
+  if (Option.isNone(signing) || missing.length > 0) return yield* Effect.fail(
+      refusal(`Stage ${stage} needs these settings, which are unset or empty: ${Arr.join(missing, ', ')}`),
+    );
+
+  // A key pasted badly is found by the deploy, not by the first person who signs in with it.
+  if (prod && globalThis.__ALCHEMY_RUNTIME__ !== true && Option.isSome(found.APPLE_PRIVATE_KEY)) {
+    yield* importAppleKey(found.APPLE_PRIVATE_KEY.value).pipe(
+      Effect.mapError(() => refusal(`Stage ${stage} cannot sign with APPLE_PRIVATE_KEY: it is no PKCS #8 key for ES256`)),
+    );
+  }
 
   const given = prod
     ? { api: Option.some(new URL(PROD_API_URL)), web: Option.some(new URL(PROD_WEB_URL)), telemetry: Option.none<URL>() }

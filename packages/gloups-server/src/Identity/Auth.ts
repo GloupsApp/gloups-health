@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { BetterAuth } from '@alchemy.run/better-auth';
 import { CloudflareD1 } from '@alchemy.run/better-auth/CloudflareD1';
 import { oauthProvider } from '@better-auth/oauth-provider';
@@ -6,7 +7,7 @@ import { PersonId } from '@gloups/domain/Person.id';
 import { RuntimeContext } from 'alchemy';
 import type { BetterAuthPlugin } from 'better-auth';
 import { bearer } from 'better-auth/plugins';
-import { Array as Arr, ByteSize, Clock, Context, Duration, Effect, Layer, Option, Redacted, Ref, String as Str } from 'effect';
+import { Array as Arr, ByteSize, Cause, Clock, Context, Duration, Effect, Layer, Option, Redacted, Ref, String as Str } from 'effect';
 import { Headers as HttpHeaders, HttpServerError, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { Settings } from '../Settings.ts';
 import { AccountsDb } from './AccountsDb.ts';
@@ -34,6 +35,21 @@ const BODY_LIMIT = ByteSize.kibibytes(64);
 const APPLE_SECRET_RENEWAL = Duration.days(30);
 
 type SettingsRead = Settings['Service'];
+
+/**
+ * The context of the request being answered, for what Better Auth calls outside
+ * any Effect. Only there does the Worker have somewhere to send its lines: what
+ * is said with the context this service was built in is lost.
+ */
+const answering = new AsyncLocalStorage<Context.Context<never>>();
+
+/** Runs what calls Better Auth so that what it calls back finds the request. */
+const inRequest = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.contextWith((context: Context.Context<R>) =>
+    Effect.promise((signal) =>
+      answering.run(context, () => Effect.runPromiseExitWith(context)(effect, { signal })),
+    ).pipe(Effect.flatten),
+  );
 
 /**
  * Agents register themselves, then send people to sign in on the web and say
@@ -76,14 +92,23 @@ const oneLinkPerIdentity: BetterAuthPlugin = {
   },
 };
 
-/** The secret Apple wants from the web's sign-in, signed when first needed and again each month. */
+const inSignIn = Effect.annotateLogs('gloups.operation', 'sign_in');
+
+/**
+ * The secret Apple wants from the web's sign-in, signed when first needed and
+ * again each month. Better Auth asks for it with every request, whoever sent
+ * it, so a key that cannot sign is said once and gives none: only Apple on the
+ * web then fails.
+ */
 function appleSecret(key: AppleWebKey) {
   const kept = Ref.makeUnsafe({ secret: '', renewAt: 0 });
   return Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const { secret, renewAt } = yield* Ref.get(kept);
     if (now < renewAt) return secret;
-    const signed = yield* appleClientSecret(key);
+    const signed = yield* appleClientSecret(key).pipe(
+      Effect.catchTag('AppleKeyRefused', (error) => error.pipe(Cause.fail, Effect.logError, inSignIn, Effect.as(''))),
+    );
     yield* Ref.set(kept, { secret: signed, renewAt: now + Duration.toMillis(APPLE_SECRET_RENEWAL) });
     return signed;
   });
@@ -118,7 +143,7 @@ const socialProviders = Effect.fn('Auth.socialProviders')(function* ({ google, a
                 audience: Arr.dedupe([...audiences, ...Option.toArray(service)]),
                 clientSecret,
               })),
-              Effect.runPromiseWith(context),
+              Effect.runPromiseWith(answering.getStore() ?? context),
             ),
         };
       },
@@ -186,7 +211,7 @@ const makeBetterAuth = Effect.fn('Auth.betterAuth')(function* (settings: Setting
       level: 'warn',
       log: (level, message) => {
         const log = level === 'error' ? Effect.logError : Effect.logWarning;
-        Effect.runForkWith(context)(log('Sign-in', message));
+        Effect.runForkWith(answering.getStore() ?? context)(log('Sign-in', message).pipe(inSignIn));
       },
     },
   });
@@ -245,15 +270,14 @@ const makeAuth = Effect.gen(function* () {
 
     const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
     const body = hasBody ? yield* request.arrayBuffer : undefined;
-    const auth = yield* betterAuth.auth;
-    const response = yield* Effect.promise(() =>
-      auth.handler(
-        new Request(url, {
-          method: request.method,
-          headers: cookies && cookie !== undefined ? { ...headers, cookie } : headers,
-          body,
-        }),
-      ),
+    const sent = new Request(url, {
+      method: request.method,
+      headers: cookies && cookie !== undefined ? { ...headers, cookie } : headers,
+      body,
+    });
+    const response = yield* betterAuth.auth.pipe(
+      Effect.flatMap((auth) => Effect.promise(() => auth.handler(sent))),
+      inRequest,
     );
     return HttpServerResponse.fromWeb(cookies ? response : withoutCookies(response));
   }).pipe(
@@ -284,6 +308,7 @@ const makeAuth = Effect.gen(function* () {
     if (sent.authorization !== undefined) headers.set('authorization', sent.authorization);
     if (Option.isSome(cookie)) headers.set('cookie', cookie.value);
     const session = yield* betterAuth.getSession(headers).pipe(
+      inRequest,
       // A session that opens nothing is refused; anything else is an outage, not a sign-out.
       Effect.catchIf(
         ({ statusCode }) => statusCode === 401,

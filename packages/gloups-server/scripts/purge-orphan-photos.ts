@@ -4,6 +4,9 @@
  *
  *   bun packages/gloups-server/scripts/purge-orphan-photos.ts --bucket <name> --named <file> [--apply]
  *
+ * The file starts with when the meals were read (2026-01-31T12:00:00.000Z),
+ * then holds every photo key a meal names, one a line.
+ *
  * Reads CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, whose token needs
  * "Workers R2 Storage Read", and "Write" to apply.
  */

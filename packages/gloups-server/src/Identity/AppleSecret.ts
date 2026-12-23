@@ -26,6 +26,27 @@ export function pemBody(pem: string) {
   return Buffer.from(body, 'base64');
 }
 
+/** The key given is not the one Apple hands out: pasted in part, or another file. */
+export class AppleKeyRefused extends Schema.TaggedError<AppleKeyRefused, { readonly brand: unique symbol }>()(
+  'AppleKeyRefused',
+  {},
+) {}
+
+/** The team's key, ready to sign with. */
+export const importAppleKey = Effect.fn('AppleClientSecret.importKey')((privateKey: Redacted.Redacted<string>) =>
+  Effect.tryPromise({
+    try: () =>
+      crypto.subtle.importKey(
+        'pkcs8',
+        privateKey.pipe(Redacted.value, pemBody),
+        { name: 'ECDSA', namedCurve: 'P-256' },
+        false,
+        ['sign'],
+      ),
+    catch: () => AppleKeyRefused.make(),
+  }),
+);
+
 /**
  * The client secret Sign in with Apple wants on the web: a JWT signed with the
  * team's key, which Apple accepts for up to six months. Signed here rather
@@ -44,15 +65,7 @@ export const appleClientSecret = Effect.fn('AppleClientSecret.sign')(function* (
   const headerJson = yield* Schema.encodeEffect(Part)(header).pipe(Effect.orDie);
   const claimsJson = yield* Schema.encodeEffect(Part)(claims).pipe(Effect.orDie);
   const signingInput = `${base64url(Buffer.from(headerJson))}.${base64url(Buffer.from(claimsJson))}`;
-  const cryptoKey = yield* Effect.promise(() =>
-    crypto.subtle.importKey(
-      'pkcs8',
-      key.privateKey.pipe(Redacted.value, pemBody),
-      { name: 'ECDSA', namedCurve: 'P-256' },
-      false,
-      ['sign'],
-    ),
-  );
+  const cryptoKey = yield* importAppleKey(key.privateKey);
   const signature = yield* Effect.promise(() =>
     crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, cryptoKey, new TextEncoder().encode(signingInput)),
   );

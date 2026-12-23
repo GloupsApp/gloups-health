@@ -21,6 +21,7 @@ const GrantRow = Schema.Struct({
   userId: PersonId,
   clientId: Schema.String,
   scopes: Strings,
+  allowed: Strings,
   resources: Schema.NullOr(Strings),
 });
 
@@ -44,8 +45,10 @@ const makeGrants = Effect.gen(function* () {
     const now = yield* DateTime.now;
     const found = yield* db
       .prepare(
-        `SELECT t."userId", t."clientId", t.scopes, t.resources
+        // A code or a refresh token used once the agent was sent away still gives a token: the consent decides.
+        `SELECT t."userId", t."clientId", t.scopes, g.scopes AS allowed, t.resources
          FROM "oauthAccessToken" t JOIN "oauthClient" c ON c."clientId" = t."clientId"
+           JOIN "oauthConsent" g ON g."userId" = t."userId" AND g."clientId" = t."clientId"
          WHERE t.token = ? AND t."userId" IS NOT NULL AND t.revoked IS NULL AND t."expiresAt" > ?
            AND coalesce(c.disabled, 0) = 0`,
       )
@@ -58,7 +61,7 @@ const makeGrants = Effect.gen(function* () {
     return Option.some<AgentGrant>({
       personId: row.userId,
       clientId: row.clientId,
-      scopes: Arr.filter(row.scopes, isAgentScope),
+      scopes: Arr.filter(Arr.intersection(row.scopes, row.allowed), isAgentScope),
     });
   }, Effect.provideContext(host));
 
@@ -86,7 +89,8 @@ const makeGrants = Effect.gen(function* () {
 
   /**
    * Ends one agent's access at once, and says whether it had any. Every token
-   * goes with the consent: Better Auth's own removal leaves them working.
+   * goes with the consent, without which none given later opens anything:
+   * Better Auth's own removal leaves them working.
    */
   const disconnect = Effect.fn('AgentGrants.disconnect')(function* (person: PersonId, clientId: string) {
     if (Option.isNone(agentResource)) return false;

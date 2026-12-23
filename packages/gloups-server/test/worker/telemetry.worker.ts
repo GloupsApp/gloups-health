@@ -1,17 +1,15 @@
-import { BetterAuth } from '@alchemy.run/better-auth';
-import { CloudflareD1 } from '@alchemy.run/better-auth/CloudflareD1';
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
 import { mobileEventBatchSchema } from '@gloups/contracts';
 import { CurrentPerson } from '@gloups/domain/CurrentPerson.context';
 import { PersonId } from '@gloups/domain/Person.id';
-import { Session, Unauthorized } from '@gloups/domain/Session.middleware';
-import { RuntimeContext } from 'alchemy';
+import { Session } from '@gloups/domain/Session.middleware';
 import * as Http from 'alchemy/Http';
-import { bearer } from 'better-auth/plugins';
-import { Console, Context, Effect, Layer, Schema, String as Str } from 'effect';
+import { Console, Effect, Layer, Schema, String as Str } from 'effect';
 import { McpProtocol, McpServer, Tool, Toolkit } from 'effect/ai';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
+import { Auth, SIGN_IN_PATH } from '../../src/Identity/Auth.ts';
+import { SessionLive } from '../../src/Identity/Session.ts';
 import { Settings } from '../../src/Settings.ts';
 import { observeRequests } from '../../src/Telemetry/Metrics.ts';
 import { MobileEvents } from '../../src/Telemetry/MobileEvents.ts';
@@ -24,49 +22,7 @@ import { Probe, ProbeApi, ProbeHandlers } from './telemetry.model.ts';
  * Objects, live reads, an agent's tool, a photo in R2 and the app's events.
  */
 
-const AccountsDb = Cloudflare.D1.Database('AccountsDb');
 const Photos = Cloudflare.R2.Bucket('Photos');
-
-const makeAuth = Effect.gen(function* () {
-  const { authSecret } = yield* Settings;
-  const runtime = yield* RuntimeContext;
-  const auth = yield* BetterAuth({
-    baseURL: 'http://localhost',
-    basePath: '/api/auth',
-    secret: authSecret,
-    emailAndPassword: { enabled: true },
-    plugins: [bearer({ requireSignature: true })],
-    rateLimit: { enabled: false },
-    telemetry: { enabled: false },
-  });
-  return {
-    fetch: auth.fetch.pipe(Effect.provideService(RuntimeContext, runtime)),
-    whose: (authorization: string) =>
-      auth.getSession(new Headers({ authorization })).pipe(
-        Effect.map((session) => session?.user.id),
-        Effect.orDie,
-        Effect.provideService(RuntimeContext, runtime),
-      ),
-  };
-});
-class Auth extends Context.Service<Auth, Effect.Success<typeof makeAuth>>()(
-  '@gloups/server/test/worker/telemetry.worker/Auth',
-) {
-  static readonly layer = Layer.effect(Auth, makeAuth).pipe(Layer.provide(RuntimeContext.phantom));
-}
-
-const SessionLive = Layer.effect(
-  Session,
-  Effect.gen(function* () {
-    const auth = yield* Auth;
-    return (effect, { headers }) =>
-      Effect.gen(function* () {
-        const id = yield* auth.whose(headers.authorization ?? '');
-        if (id === undefined) return yield* Unauthorized.make();
-        return yield* Effect.provideService(effect, CurrentPerson, { personId: PersonId.make(id) });
-      });
-  }),
-);
 
 const AddNoteTool = Tool.make('add_note', {
   parameters: Schema.Struct({ person: PersonId, text: Schema.String }),
@@ -123,7 +79,11 @@ const Hosted = SessionLive.pipe(
   Layer.provideMerge(Probe.layer(ProbeHandlers)),
   Layer.provideMerge(MobileEvents.layer),
   Layer.provideMerge(Cloudflare.R2.ReadWriteBucketBinding),
-  Layer.provide([DomainCloudflare.layerDurableObjects({ jurisdiction: 'eu' }), CloudflareD1(AccountsDb), RowsKept]),
+  Layer.provide([
+    DomainCloudflare.layerDurableObjects({ jurisdiction: 'eu' }),
+    Cloudflare.D1.QueryDatabaseBinding,
+    RowsKept,
+  ]),
   Layer.provideMerge(PrivateTelemetry),
   Layer.provide(Settings.layer),
 );
@@ -189,7 +149,7 @@ export default class TelemetryProbe extends Cloudflare.Worker<TelemetryProbe>()(
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
           const { pathname } = new URL(request.url, 'http://localhost');
-          if (Str.startsWith(pathname, '/api/auth/')) return yield* auth.fetch;
+          if (Str.startsWith(pathname, `${SIGN_IN_PATH}/`)) return yield* auth.respond;
           if (Str.startsWith(pathname, '/api/journal')) return yield* journal.fetch;
           return yield* edge.pipe(Effect.orDie);
         }),

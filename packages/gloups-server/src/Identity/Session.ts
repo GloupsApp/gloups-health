@@ -9,8 +9,9 @@ import { Auth } from './Auth.ts';
 /** How long an open screen keeps following after its session ended elsewhere. */
 const VERDICT = Duration.minutes(15);
 
-/** Signs in the calls and live reads of the domain's Api. */
-export const SessionLive = Layer.effect(
+/** Signs in the calls and live reads of the domain's Api, and judges an open read again this often. */
+export const sessionLive = (verdict: Duration.Input) =>
+  Layer.effect(
   Session,
   Effect.gen(function* () {
     const auth = yield* Auth;
@@ -22,11 +23,13 @@ export const SessionLive = Layer.effect(
         request: yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest),
       });
       if (Option.isNone(person)) return yield* Unauthorized.make();
-      yield* Domain.setExpiry((yield* Clock.currentTimeMillis) + Duration.toMillis(VERDICT));
+      yield* Domain.setExpiry((yield* Clock.currentTimeMillis) + Duration.toMillis(verdict));
       return yield* Effect.provideService(effect, CurrentPerson, { personId: person.value });
     });
   }),
 );
+
+export const SessionLive = sessionLive(VERDICT);
 
 /** The same check, for the endpoints beside the domain's. */
 export const SignedInLive = Layer.effect(

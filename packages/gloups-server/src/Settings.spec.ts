@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'bun:test';
-import { ConfigProvider, Effect, Option, Record as Rec, Redacted } from 'effect';
+import { ConfigProvider, Effect, Option, Record as Rec, Redacted, String as Str } from 'effect';
 import { cutover, readSettings } from './Settings.ts';
 
 const AUTH_SECRET = 'synthetic-secret-synthetic-secret-0001';
 const OWN_URL = 'https://gloups-pr-7.example.workers.dev';
+
+const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const APPLE_PRIVATE_KEY = Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64');
 
 /** Everything production needs, none of it real. */
 const complete = {
   ANTHROPIC_API_KEY: 'synthetic-model-key',
   APPLE_AUDIENCES: 'app.gloups.synthetic, app.gloups.synthetic.web',
   APPLE_KEY_ID: 'SYNTHKEY01',
-  APPLE_PRIVATE_KEY: 'synthetic-apple-key',
+  APPLE_PRIVATE_KEY,
   APPLE_TEAM_ID: 'SYNTHTEAM1',
   APPLE_WEB_SERVICE_ID: 'app.gloups.synthetic.web',
   BETTER_AUTH_SECRET: AUTH_SECRET,
@@ -52,7 +55,7 @@ describe('production', () => {
         serviceId: 'app.gloups.synthetic.web',
         teamId: 'SYNTHTEAM1',
         keyId: 'SYNTHKEY01',
-        privateKey: Redacted.make('synthetic-apple-key'),
+        privateKey: Redacted.make(APPLE_PRIVATE_KEY),
       });
       expect(Option.map(settings.storeSecret, Redacted.value)).toEqual(Option.some('synthetic-webhook-secret'));
     }),
@@ -98,6 +101,17 @@ describe('production', () => {
       }),
     );
   }
+
+  check(
+    "refuses a key it cannot sign Apple's secret with, without showing it",
+    Effect.gen(function* () {
+      for (const key of ['synthetic-apple-key', Str.slice(APPLE_PRIVATE_KEY, 0, -40)]) {
+        const message = yield* refused('prod', { ...complete, APPLE_PRIVATE_KEY: key });
+        expect(message).toContain('APPLE_PRIVATE_KEY');
+        expect(message).not.toContain(key);
+      }
+    }),
+  );
 
   check(
     'refuses a sign-in secret too short to sign with, without showing it',

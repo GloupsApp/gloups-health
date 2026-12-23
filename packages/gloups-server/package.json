@@ -10,7 +10,7 @@
     "typecheck": "tsc --project tsconfig.json",
     "test": "bun test ./src --parallel --randomize",
     "test:e2e": "bun scripts/test-e2e.ts --path-ignore-patterns='test/worker/**'",
-    "test:worker": "CI=1 DO_NOT_TRACK=1 ALCHEMY_PROFILE=gloups-none CLOUDFLARE_ACCOUNT_ID=00000000000000000000000000000000 CLOUDFLARE_API_TOKEN= bun test ./test/worker --parallel --randomize",
+    "test:worker": "CI=1 DO_NOT_TRACK=1 ALCHEMY_PROFILE=gloups-none CLOUDFLARE_ACCOUNT_ID=00000000000000000000000000000000 CLOUDFLARE_API_TOKEN= bun test ./test/worker --randomize",
     "db:migrate": "bun src/db/migrate.ts",
     "db:generate": "drizzle-kit generate",
     "eval": "bun eval/run-eval.ts",

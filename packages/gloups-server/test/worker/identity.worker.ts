@@ -10,7 +10,7 @@ import { AccountDirectoryLive } from '../../src/Identity/AccountDirectory.ts';
 import { AccountsDb } from '../../src/Identity/AccountsDb.ts';
 import { AgentGrants } from '../../src/Identity/AgentGrants.ts';
 import { Auth, SIGN_IN_PATH } from '../../src/Identity/Auth.ts';
-import { SessionLive, SignedInLive } from '../../src/Identity/Session.ts';
+import { sessionLive, SignedInLive } from '../../src/Identity/Session.ts';
 import { Settings } from '../../src/Settings.ts';
 import { Journal, JournalApi, NotesLive, ProbeApi } from './identity.model.ts';
 
@@ -87,7 +87,8 @@ const Probe = HttpApiBuilder.group(
   }),
 );
 
-const Hosted = Layer.mergeAll(SessionLive, SignedInLive, AgentGrants.layer).pipe(
+// Judged again every other second, so that a test sees an open read end.
+const Hosted = Layer.mergeAll(sessionLive('2 seconds'), SignedInLive, AgentGrants.layer).pipe(
   Layer.provideMerge(Auth.layer),
   Layer.provideMerge(Layer.mergeAll(Settings.layer, AccountDirectoryLive)),
   Layer.provideMerge(Journal.layer(NotesLive)),

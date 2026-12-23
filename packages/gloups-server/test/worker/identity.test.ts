@@ -10,6 +10,7 @@ import {
   Clock,
   ConfigProvider,
   DateTime,
+  Deferred,
   Effect,
   Fiber,
   Layer,
@@ -22,6 +23,7 @@ import {
 import { Cookies, FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 import { HttpApiClient } from 'effect/http-api';
 import * as Socket from 'effect/socket/Socket';
+import { AccountsDb } from '../../src/Identity/AccountsDb.ts';
 import { JournalApi, ProbeApi } from './identity.model.ts';
 import IdentityProbe from './identity.worker.ts';
 
@@ -45,7 +47,8 @@ const Stack = Alchemy.Stack(
   { providers, state: Alchemy.inMemoryState() },
   Effect.gen(function* () {
     const { url } = yield* IdentityProbe;
-    return { url: url.as<string>() };
+    const accounts = yield* AccountsDb;
+    return { url: url.as<string>(), accounts: accounts.Props };
   }),
 );
 
@@ -94,8 +97,8 @@ const setup = Effect.gen(function* () {
     APPLE_KEY_ID: 'SYNTHKEY01',
     APPLE_PRIVATE_KEY: Buffer.from(applePrivate).toString('base64'),
   };
-  const { url } = yield* deploy(Stack, { stage: STAGE }).pipe(settings(env));
-  return { origin: new URL(url).origin, providerKey: provider.privateKey, appleKey: apple.publicKey };
+  const { accounts, url } = yield* deploy(Stack, { stage: STAGE }).pipe(settings(env));
+  return { accounts, origin: new URL(url).origin, providerKey: provider.privateKey, appleKey: apple.publicKey };
 });
 
 const deployed = beforeAll(setup, { timeout: 180_000 });
@@ -228,6 +231,26 @@ describe('the app, with a password', () => {
       yield* answers(opens(sam.id, bearer(sam.token)), CLOSED);
       // Only that session ended.
       yield* answers(opens(sam.id, bearer(again.headers['set-auth-token'] ?? '')), OPEN);
+    }),
+  );
+
+  works(
+    'stops following soon after its session ended elsewhere',
+    Effect.gen(function* () {
+      const tom = yield* signUp('tom');
+      const api = yield* journal(bearer(tom.token));
+      const open = yield* Deferred.make<void>();
+      const followed = yield* api.Notes.watch(tom.id).pipe(
+        Stream.tap(() => Deferred.succeed(open, undefined)),
+        Stream.runDrain,
+        tagOf,
+        Effect.timeout('20 seconds'),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(open);
+      const out = yield* post('/api/auth/sign-out', { headers: bearer(tom.token) });
+      expect(out.status).toBe(200);
+      yield* answers(Fiber.join(followed), 'Unauthorized');
     }),
   );
 
@@ -538,13 +561,38 @@ describe('the web, with its cookie', () => {
         headers: { origin: ELSEWHERE },
         json: { email: emailFor('max'), password: PASSWORD },
       });
+      expect(given.status).toBe(403);
       expect(cookiesOf(given)).toBe('');
       expect(given.headers['access-control-allow-origin']).toBeUndefined();
+
+      // This one succeeds, and answers a browser on the web with a cookie.
+      const reads = (origin: string) =>
+        post('/api/auth/sign-in/social', {
+          headers: { origin },
+          json: { provider: 'google', callbackURL: `${WEB}/`, disableRedirect: true },
+        });
+      yield* answers(Effect.map(reads(WEB), cookiesOf), expect.stringContaining('state'));
+      const foreign = yield* reads(ELSEWHERE);
+      expect(foreign.status).toBe(200);
+      expect(cookiesOf(foreign)).toBe('');
     }),
   );
 });
 
 describe('what is kept', () => {
+  works(
+    'stays in Europe, and a session lasts sixty days unused',
+    Effect.gen(function* () {
+      const { accounts } = yield* deployed;
+      expect(accounts.jurisdiction).toBe('eu');
+      const max = yield* signUp('lasting');
+      const now = yield* Clock.currentTimeMillis;
+      const [session] = yield* rows('SELECT "expiresAt" FROM session WHERE "userId" = ?', max.id);
+      const days = (Date.parse(String(session?.expiresAt)) - now) / 86_400_000;
+      expect(days).toBeCloseTo(60, 1);
+    }),
+  );
+
   works(
     'is an address: no name, picture, place, device or provider token',
     Effect.gen(function* () {
@@ -591,15 +639,16 @@ describe('what is kept', () => {
   );
 });
 
-/** An agent registers, and the person lets it in on the web. */
-const connect = Effect.fnUntraced(function* (cookie: string, scope: string) {
+const REDIRECT = 'http://127.0.0.1:8976/callback';
+
+/** An agent registers, and the person lets it in on the web. It has a code, and no token yet. */
+const allow = Effect.fnUntraced(function* (cookie: string, scope: string) {
   const { origin } = yield* deployed;
   const resource = `${origin}/mcp`;
-  const redirect = 'http://127.0.0.1:8976/callback';
   const registered = yield* post('/api/auth/oauth2/register', {
     json: {
       client_name: 'Synthetic agent',
-      redirect_uris: [redirect],
+      redirect_uris: [REDIRECT],
       token_endpoint_auth_method: 'none',
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
@@ -608,44 +657,57 @@ const connect = Effect.fnUntraced(function* (cookie: string, scope: string) {
   expect(registered.status).toBe(201);
   const { client_id } = yield* bodyOf(Schema.Struct({ client_id: Schema.String }))(registered);
 
-  const verifier = Str.repeat('v', 64);
-  const challenge = yield* Effect.promise(() => crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-  const query = new URLSearchParams({
-    response_type: 'code',
-    client_id,
-    redirect_uri: redirect,
-    scope,
-    state: 'synthetic-state',
-    code_challenge: base64url(challenge),
-    code_challenge_method: 'S256',
-    resource,
-  });
-  const authorize = yield* send('GET', `/api/auth/oauth2/authorize?${query.toString()}`, { headers: { cookie } });
-  const page = new URL(authorize.headers.location ?? '');
-  expect(`${page.origin}${page.pathname}`).toBe(`${WEB}/consent`);
-  const agreed = yield* post('/api/auth/oauth2/consent', {
-    headers: { cookie, origin: WEB },
-    json: { accept: true, oauth_query: Str.slice(page.search, 1) },
-  });
-  const { url } = yield* Next(agreed);
-  const exchanged = yield* post('/api/auth/oauth2/token', {
-    json: undefined,
-    form: {
+  /** The person says yes to this much, and the agent gets a code it can change for tokens. */
+  const agree = Effect.fnUntraced(function* (scopes: string) {
+    const verifier = Str.repeat('v', 64);
+    const challenge = yield* Effect.promise(() => crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    const query = new URLSearchParams({
+      response_type: 'code',
+      client_id,
+      redirect_uri: REDIRECT,
+      scope: scopes,
+      state: 'synthetic-state',
+      code_challenge: base64url(challenge),
+      code_challenge_method: 'S256',
+      resource,
+    });
+    const authorize = yield* send('GET', `/api/auth/oauth2/authorize?${query.toString()}`, { headers: { cookie } });
+    const page = new URL(authorize.headers.location ?? '');
+    expect(`${page.origin}${page.pathname}`).toBe(`${WEB}/consent`);
+    const agreed = yield* post('/api/auth/oauth2/consent', {
+      headers: { cookie, origin: WEB },
+      json: { accept: true, oauth_query: Str.slice(page.search, 1) },
+    });
+    const { url } = yield* Next(agreed);
+    const exchange = token({
       grant_type: 'authorization_code',
       code: new URL(url).searchParams.get('code') ?? '',
-      redirect_uri: redirect,
+      redirect_uri: REDIRECT,
       client_id,
       code_verifier: verifier,
       resource,
-    },
+    });
+    return { exchange };
   });
+  const refreshWith = (refresh_token: string) =>
+    token({ grant_type: 'refresh_token', refresh_token, client_id, resource });
+  const { exchange } = yield* agree(scope);
+  return { clientId: client_id, exchange, agree, refreshWith };
+});
+
+/** Asks for tokens, whatever the answer. */
+const token = (form: Readonly<Record<string, string>>) =>
+  post('/api/auth/oauth2/token', { json: undefined, form });
+
+const Tokens = bodyOf(Schema.Struct({ access_token: Schema.String, refresh_token: Schema.String }));
+
+/** The whole of it: the agent holds its tokens. */
+const connect = Effect.fnUntraced(function* (cookie: string, scope: string) {
+  const { clientId, exchange, refreshWith } = yield* allow(cookie, scope);
+  const exchanged = yield* exchange;
   expect(exchanged.status).toBe(200);
-  const tokens = yield* bodyOf(Schema.Struct({ access_token: Schema.String, refresh_token: Schema.String }))(exchanged);
-  const refresh = post('/api/auth/oauth2/token', {
-    json: undefined,
-    form: { grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id, resource },
-  });
-  return { clientId: client_id, token: tokens.access_token, refresh };
+  const tokens = yield* Tokens(exchanged);
+  return { clientId, token: tokens.access_token, refresh: refreshWith(tokens.refresh_token) };
 });
 
 describe('a connected agent', () => {
@@ -675,6 +737,55 @@ describe('a connected agent', () => {
       const refreshed = yield* agent.refresh;
       expect(refreshed.status).toBe(400);
       yield* answers(disconnect({ params: { person: eve.id, clientId: agent.clientId } }), false);
+    }),
+  );
+
+  works(
+    'opens nothing with a code it held back until it was sent away, nor by refreshing',
+    Effect.gen(function* () {
+      const liv = yield* signUp('liv', { origin: WEB });
+      const agent = yield* allow(liv.cookie, 'meals:read meals:write offline_access');
+      const { agents, disconnect, grant } = yield* probe;
+      yield* answers(disconnect({ params: { person: liv.id, clientId: agent.clientId } }), true);
+
+      const late = yield* Effect.flatMap(agent.exchange, Tokens);
+      yield* answers(grant({ params: { token: late.access_token } }), null);
+      const again = yield* Effect.flatMap(agent.refreshWith(late.refresh_token), Tokens);
+      yield* answers(grant({ params: { token: again.access_token } }), null);
+      yield* answers(agents({ params: { person: liv.id } }), []);
+
+      // Let in again to read, it does not write with what it kept.
+      yield* agent.agree('meals:read offline_access');
+      const opened = { personId: liv.id, clientId: agent.clientId, scopes: ['meals:read'] };
+      yield* answers(grant({ params: { token: again.access_token } }), opened);
+    }),
+  );
+
+  works(
+    'cannot ask without proving it is the one that gets the answer',
+    Effect.gen(function* () {
+      const { origin } = yield* deployed;
+      const zed = yield* signUp('zed', { origin: WEB });
+      // One that says it can keep a secret may be let off by Better Auth, not here.
+      const registered = yield* post('/api/auth/oauth2/register', {
+        json: { client_name: 'Synthetic agent', redirect_uris: [REDIRECT], response_types: ['code'] },
+      });
+      expect(registered.status).toBe(201);
+      const { client_id } = yield* bodyOf(Schema.Struct({ client_id: Schema.String }))(registered);
+      const query = new URLSearchParams({
+        response_type: 'code',
+        client_id,
+        redirect_uri: REDIRECT,
+        scope: 'meals:read',
+        state: 'synthetic-state',
+        resource: `${origin}/mcp`,
+      });
+      const refused = yield* send('GET', `/api/auth/oauth2/authorize?${query.toString()}`, {
+        headers: { cookie: zed.cookie },
+      });
+      const back = new URL(refused.headers.location ?? '');
+      expect(back.searchParams.get('error')).toBe('invalid_request');
+      expect(back.searchParams.get('error_description')).toContain('pkce');
     }),
   );
 
@@ -759,10 +870,18 @@ works(
 );
 
 test(
-  'a preview with no web and no provider still signs people in, and connects no agent',
+  'a preview with no web, no Google and a broken Apple key still signs people in, and connects no agent',
   Effect.gen(function* () {
     const { url } = yield* deploy(Stack, { stage: BARE_STAGE }).pipe(
-      settings({ BETTER_AUTH_SECRET: AUTH_SECRET, SYNTHETIC_PROVIDER_KEYS: '{}' }),
+      settings({
+        BETTER_AUTH_SECRET: AUTH_SECRET,
+        SYNTHETIC_PROVIDER_KEYS: '{}',
+        APPLE_AUDIENCES: APPLE_APP,
+        APPLE_WEB_SERVICE_ID: APPLE_WEB,
+        APPLE_TEAM_ID: 'SYNTHTEAM1',
+        APPLE_KEY_ID: 'SYNTHKEY01',
+        APPLE_PRIVATE_KEY: 'synthetic',
+      }),
     );
     const at = (path: string) => new URL(path, url).href;
     const signedUp = yield* post(at('/api/auth/sign-up/email'), {
@@ -771,6 +890,13 @@ test(
     const { user } = yield* Account(signedUp);
     const whoami = yield* send('GET', at('/api/whoami'), { headers: bearer(signedUp.headers['set-auth-token'] ?? '') });
     expect(whoami.status).toBe(200);
+
+    const again = yield* post(at('/api/auth/sign-in/email'), {
+      json: { email: emailFor('preview'), password: PASSWORD },
+    });
+    expect(again.status).toBe(200);
+    const apple = yield* post(at('/api/auth/sign-in/social'), { json: { provider: 'apple' } });
+    expect(apple.status).toBe(500);
 
     const google = yield* post(at('/api/auth/sign-in/social'), { json: { provider: 'google' } });
     expect(google.status).toBe(404);

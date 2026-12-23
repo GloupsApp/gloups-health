@@ -187,7 +187,9 @@ test(
       send(status, 'PUT', path, { person, body: new Uint8Array(size) });
     const key = `${person}/meal-1/0.jpg`;
     yield* put(400, '/media/photos/meal-1/0', 0);
-    yield* put(413, '/media/photos/meal-1/0', PHOTO_MAX_BYTES + 1);
+    // It is refused before it is all sent, so the sender may see the connection close instead of the answer.
+    const tooLarge = yield* put(413, '/media/photos/meal-1/0', PHOTO_MAX_BYTES + 1).pipe(Effect.as(''), Effect.catch(({ reason }) => Effect.succeed(reason._tag)));
+    expect(['', 'TransportError']).toContain(tooLarge);
     yield* put(400, '/media/photos/meal.1/0', 1);
     yield* holds(person, []);
 
