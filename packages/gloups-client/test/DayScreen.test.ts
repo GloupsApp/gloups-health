@@ -6,6 +6,7 @@ import * as Num from 'effect/Number';
 import * as Option from 'effect/Option';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import * as Schema from 'effect/Schema';
+import * as TestClock from 'effect/testing/TestClock';
 import * as Command from 'effect/ui/Command';
 import * as Component from 'effect/ui/Component';
 import { Html } from 'effect/ui/html';
@@ -72,7 +73,10 @@ it.effect('a meal logged on the screen counts at once, with a network or not', (
     yield* play.expect(eaten).toHaveText('0 kcal');
     yield* play.click(log);
     yield* play.expect(eaten).toHaveText('130 kcal');
-    yield* play.expect(waiting).toHaveText('0');
+    // The server in this process answers when it can.
+    const sent = play.expect(waiting).toHaveText('0');
+    const later = TestClock.withLive(Effect.sleep('10 millis'));
+    yield* Effect.retry(sent, { times: 500, while: () => Effect.as(later, true) });
 
     phone.network.trouble = () => 'away';
     yield* play.click(log);
