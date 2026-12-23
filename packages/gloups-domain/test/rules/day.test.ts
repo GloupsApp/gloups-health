@@ -120,6 +120,20 @@ describe('daySummary', () => {
     expect(result.remainingKcal).toBe(result.budgetKcal - 480);
   });
 
+  it('lists the plans in the order of the day, whatever order they were made in', () => {
+    const plans = Arr.map(['snack', 'dinner', 'breakfast', 'lunch'] as const, (mealType) => ({
+      mealType,
+      ...planOf({ title: mealType, totalKcal: 500 }),
+    }));
+
+    expect(Arr.map(summary({ plans }).planned, ({ title }) => title)).toEqual([
+      'breakfast',
+      'lunch',
+      'dinner',
+      'snack',
+    ]);
+  });
+
   it('lists the meals in the order they were eaten', () => {
     const result = summary({ meals: [meal('dinner', 20, 1), meal('breakfast', 8, 1), meal('lunch', 12, 1)] });
 
@@ -235,6 +249,17 @@ describe('dayObjectives', () => {
       '2026-09-14': kcal(80),
       '2026-09-16': kcal(75),
     });
+  });
+
+  it('counts what a watch recorded today, not a reading dated tomorrow', () => {
+    const tomorrow = addDays(TODAY, 1);
+    const objectives = (activity: BodyFacts['activity']) =>
+      dayObjectives({ body: { ...body, activity }, dates: [TODAY, tomorrow], now: at(12) });
+    const still = objectives([]);
+    const moved = objectives(Arr.map([TODAY, tomorrow], (date) => ({ date, activeKcal: 1500, steps: 0 })));
+
+    expect(moved[TODAY]).toBeGreaterThan(still[TODAY] ?? 0);
+    expect(moved[tomorrow]).toBe(still[tomorrow]);
   });
 
   it('has none to give without a profile', () => {

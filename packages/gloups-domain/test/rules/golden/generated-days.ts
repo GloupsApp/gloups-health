@@ -33,6 +33,15 @@ function numbersFrom(seed: number): () => number {
   };
 }
 
+/** In another order, on numbers of its own: the rest of the day draws the ones it always drew. */
+function shuffled<A>(values: readonly A[], seed: number): A[] {
+  const next = numbersFrom(-seed);
+  return Arr.map(
+    Arr.map(values, (value) => ({ value, place: next() })).sort((left, right) => left.place - right.place),
+    ({ value }) => value,
+  );
+}
+
 function generate(seed: number): GeneratedDay {
   const next = numbersFrom(seed);
   const int = (min: number, max: number) => min + Math.floor(next() * (max - min + 1));
@@ -111,10 +120,13 @@ function generate(seed: number): GeneratedDay {
     day: {
       meals: times(int(0, 5), meal),
       reading: [],
-      plans: Arr.map(some(0.4), (mealType) => ({
-        mealType,
-        ...planOf({ title: `Plan ${mealType}`, totalKcal: int(200, 900), doneMealId: chance(0.3) ? 'meal-0' : null }),
-      })),
+      plans: shuffled(
+        Arr.map(some(0.4), (mealType) => ({
+          mealType,
+          ...planOf({ title: `Plan ${mealType}`, totalKcal: int(200, 900), doneMealId: chance(0.3) ? 'meal-0' : null }),
+        })),
+        seed,
+      ),
       hunger: chance(0.3) ? pick(['ok', 'hungry', 'veryHungry'] as const, 'ok') : null,
       fasted: some(0.1),
     },

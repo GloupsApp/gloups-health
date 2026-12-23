@@ -38,9 +38,11 @@ const FALLBACK_TARGETS = { proteinG: 100, carbG: 250, fatG: 70, fiberG: 30 };
 
 /** What the rules read of one day. */
 export interface DayFacts {
+  /** In any order. */
   readonly meals: readonly Meal[];
   /** The plates still being read, and those that could not be. */
   readonly reading: readonly { readonly failed: unknown }[];
+  /** In any order. */
   readonly plans: readonly PlannedMeal[];
   readonly hunger: HungerLevel | null;
   /** The meals said to have been skipped that day, a fast rather than a gap. */
@@ -73,7 +75,7 @@ export const DaySummary = Schema.Struct({
   adjustKcal: Schema.Int,
   /** Set on the day a review moved the objective, until the notice is seen. */
   adjustment: Schema.NullOr(Verdict),
-  /** What is planned for the rest of the day, and what it would add. */
+  /** What is planned for the rest of the day, in its order, and what it would add. */
   planned: Schema.Array(PlannedMeal),
   plannedKcal: Schema.Int,
   /** Tonight's answer, once given. */
@@ -171,7 +173,9 @@ export function daySummary(input: {
   const budgetKcal = objective.baseKcal + objective.activeKcal;
   const consumedKcal = sum((meal) => meal.totalKcal);
   // A plan already eaten is a meal like any other: it must not be counted twice.
-  const planned = Arr.filter(day.plans, (plan) => plan.doneMealId === null);
+  const planned = Arr.filter(day.plans, (plan) => plan.doneMealId === null).sort(
+    (left, right) => MealType.literals.indexOf(left.mealType) - MealType.literals.indexOf(right.mealType),
+  );
 
   return {
     budgetKcal,

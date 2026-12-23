@@ -8,7 +8,7 @@ import * as Path from 'effect/Path';
 import * as Schema from 'effect/Schema';
 
 import { type DaySummary, HungerLevel } from '../src/rules/day.ts';
-import type { Meal } from '../src/rules/meal.ts';
+import { type Meal, MealType } from '../src/rules/meal.ts';
 import { type GeneratedDay, generatedDays } from '../test/rules/golden/generated-days.ts';
 import { shown } from '../test/rules/golden/shown.ts';
 
@@ -83,7 +83,9 @@ const capture = Effect.gen(function* () {
         ),
         hunger: day.hunger === null ? undefined : HungerLevel.literals.indexOf(day.hunger),
         fasted: day.fasted,
-        planned: day.plans,
+        planned: [...day.plans].sort(
+          (left, right) => MealType.literals.indexOf(left.mealType) - MealType.literals.indexOf(right.mealType),
+        ),
       },
       adjustment: today && pending !== undefined ? verdictOf(pending) : null,
       now: date(now),
