@@ -15,7 +15,7 @@ other import.
 | `src/rules/` | Pure functions and the shapes they share. No model, no clock |
 | `src/<Subdomain>/` | One folder per subdomain, one block per file: `<Noun>.<kind>.ts` |
 | `src/Ai/` | The ports the model calls answer, and the shapes of their answers. `@gloups/ai` implements them |
-| `test/` | Stories (`*.story.test.ts`), proofs (`*.prove.test.ts`), and `rules/` |
+| `test/` | Stories (`*.story.test.ts`), proofs (`*.prove.test.ts`), what only a real host shows (`*.workerd.ts`), and `rules/` |
 
 Import a file by its name: `@gloups/domain/rules/day`. There is no barrel file.
 
@@ -42,6 +42,10 @@ Import a file by its name: `@gloups/domain/rules/day`. There is no barrel file.
 - Declare an outside system as a constant,
   `export const PhotoStore = Domain.ExternalSystem(…)`. As a class, its calls'
   need for the host reads to the linter as a leaked dependency.
+- **A policy that asks the model** follows `src/Reading/ReadingPlate.policy.ts`.
+  Its commands are named after the run, since a model never writes the same words
+  twice. It schedules a deadline, asks twice at most, and looks at what it writes
+  to every second, so that a cancel also stops a model that says nothing.
 
 `BodyFacts`, `DayFacts` and `JournalDay` are what the rules read of a person, a
 day and a month. The state of the aggregates and views must fit them, so
@@ -56,9 +60,14 @@ copy, `[...items].sort(…)`.
 bun run nx run @gloups/domain:lint
 bun run nx run @gloups/domain:typecheck
 bun run nx run @gloups/domain:test
+bun run nx run @gloups/domain:test:worker    # on a local workerd, with no Cloudflare account
 bun run nx run @gloups/domain:verify         # the proofs, which take minutes
 bun run nx run @gloups/domain:verify:quick   # all but the longest, as pull requests run them
 ```
+
+A story waits until its policies are done, so it cannot show a model that says
+nothing: `test/Reading.runs.test.ts` moves the clock instead, and
+`test/Reading.workerd.ts` lets it run.
 
 Tests run with Vitest under Node: the prover does not run under Bun. Every
 command of `Day` is proved in a process of its own, named `<group>.<command>`:

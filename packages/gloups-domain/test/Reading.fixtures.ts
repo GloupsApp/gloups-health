@@ -5,6 +5,7 @@ import * as Layer from 'effect/Layer';
 import * as Stream from 'effect/Stream';
 
 import { Account } from '../src/Account/Account.aggregate.ts';
+import { Me, MeLive } from '../src/Account/Me.view.ts';
 import type { Estimated, Estimation, EstimationItem } from '../src/Ai/Estimation.ts';
 import type { AiFailure } from '../src/Ai/Failure.ts';
 import { type CorrectionRequest, MealReader, type PhotoRequest, type TextRequest } from '../src/Ai/MealReader.ts';
@@ -22,12 +23,12 @@ import { ReturningAllowance, ReturningAllowanceLive } from '../src/Reading/Retur
 export class Plates extends Domain.Model('Plates', {
   aggregates: [Day, Account, Body],
   decisions: [AskingEstimate, MovingMeal],
-  views: [DaySheet, Habits],
+  views: [Me, DaySheet, Habits],
   policies: [ReadingPlate, ReturningAllowance],
 }) {}
 
 /** All it needs but `ReadingPlate`, whose deadline a test chooses. */
-export const besides = Layer.mergeAll(DaySheetLive, HabitsLive, ReturningAllowanceLive);
+export const besides = Layer.mergeAll(MeLive, DaySheetLive, HabitsLive, ReturningAllowanceLive);
 
 /** A hundred grams of a food, as the model writes it. */
 export const item = ({ kcal, name }: { readonly name: string; readonly kcal: number }): EstimationItem => ({
