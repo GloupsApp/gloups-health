@@ -71,12 +71,6 @@ export default defineConfig({
         env: { browser: true, node: false },
         files: ["packages/gloups-web/**", "packages/gloups-front/**"],
       },
-      // The Hermes build the app ships has no Array.prototype.toSorted, so the
-      // one helper that sorts a copy does it in place.
-      {
-        files: ["packages/gloups-mobile/src/format/sorted.ts"],
-        rules: { "unicorn/no-array-sort": "off" },
-      },
     ],
     plugins: [
       "eslint",

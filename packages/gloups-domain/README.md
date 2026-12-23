@@ -14,6 +14,7 @@ other import.
 | `src/*.ts` | Who a person is, what they may touch, and the outside systems |
 | `src/rules/` | Pure functions and the shapes they share. No model, no clock |
 | `src/<Subdomain>/` | One folder per subdomain, one block per file: `<Noun>.<kind>.ts` |
+| `src/Ai/` | The ports the model calls answer, and the shapes of their answers. `@gloups/ai` implements them |
 | `test/` | Stories (`*.story.test.ts`), proofs (`*.prove.test.ts`), and `rules/` |
 
 Import a file by its name: `@gloups/domain/rules/day`. There is no barrel file.
