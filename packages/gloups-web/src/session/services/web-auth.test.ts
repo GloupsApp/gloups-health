@@ -1,6 +1,13 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
-import { Array as Arr, Effect, Redacted } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Number as Num,
+  Redacted,
+  Ref,
+  Stream,
+} from "effect";
 
 import { returnAddress, WebAuth } from "./web-auth.ts";
 
@@ -74,6 +81,41 @@ describe("WebAuth", () => {
       "invalid_signature",
       "HTTP_429",
     ]));
+});
+
+/** What `cameBack` tells of these page shows, each kept by the browser or not. */
+const heard = (...shows: readonly boolean[]) =>
+  Effect.gen(function* () {
+    const page = new EventTarget();
+    Reflect.set(globalThis, "window", page);
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => Reflect.deleteProperty(globalThis, "window"))
+    );
+    const told = yield* Ref.make(0);
+    const { cameBack } = yield* WebAuth;
+    yield* cameBack.pipe(
+      Stream.runForEach(() => Ref.update(told, Num.increment)),
+      Effect.forkScoped({ startImmediately: true })
+    );
+    for (const persisted of shows) {
+      page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
+      yield* Effect.yieldNow;
+    }
+    yield* Effect.sleep("10 millis");
+
+    return yield* Ref.get(told);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(WebAuth.layerAt(server.url.origin)),
+    Effect.runPromise
+  );
+
+describe("cameBack", () => {
+  it("tells of a page the browser had kept, each time", () =>
+    expect(heard(true, false, true)).resolves.toBe(2));
+
+  it("does not tell of a page loaded anew", () =>
+    expect(heard(false)).resolves.toBe(0));
 });
 
 const signInPage = {
