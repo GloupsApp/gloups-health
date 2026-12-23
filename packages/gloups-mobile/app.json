@@ -59,12 +59,16 @@
         "backgroundColor": "#D2E5FF"
       }
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
     "plugins": [
-      "expo-router",
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Baloo2-Bold.ttf",
+            "./assets/fonts/Baloo2-ExtraBold.ttf"
+          ]
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -107,11 +111,9 @@
           "iosUrlScheme": "com.googleusercontent.apps.846609323426-vhgh0e5fp7fdjful6a4liuubgv3d8l5r"
         }
       ],
-      "./plugins/without-push-entitlement",
-      "./plugins/with-crash-reporting",
+      "./plugins/without-push-entitlement.cjs",
       "@react-native-community/datetimepicker",
-      "@bacons/apple-targets",
-      "expo-status-bar"
+      "@bacons/apple-targets"
     ],
     "extra": {
       "apiUrl": "https://api.gloups.app",

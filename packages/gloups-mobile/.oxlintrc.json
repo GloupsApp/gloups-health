@@ -1,0 +1,20 @@
+{
+  "$schema": "../../node_modules/@effect/tsgo/oxlint-schema.json",
+  "extends": ["../gloups-server/.oxlintrc.json"],
+  "overrides": [
+    {
+      "files": [
+        "src/App.ts",
+        "src/cards/**",
+        "src/drawings/**",
+        "src/kit/**",
+        "src/native/*.ts",
+        "src/pages/**",
+        "src/*/components/**"
+      ],
+      "rules": {
+        "effecttsgo/missing-pipeable-signature": "off"
+      }
+    }
+  ]
+}
