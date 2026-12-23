@@ -273,11 +273,15 @@ const axiom = Effect.gen(function* () {
   );
 });
 
-const atUrl = (base: URL): Collector => ({
-  traces: { url: new URL('v1/traces', base).href },
-  logs: { url: new URL('v1/logs', base).href },
-  metrics: { url: new URL('v1/metrics', base).href },
-});
+/** A collector that keeps each signal under its own address, as OpenTelemetry's do. */
+const atUrl = ({ href }: URL): Collector => {
+  const base = Str.endsWith(href, '/') ? href : `${href}/`;
+  return {
+    traces: { url: `${base}v1/traces` },
+    logs: { url: `${base}v1/logs` },
+    metrics: { url: `${base}v1/metrics` },
+  };
+};
 
 /**
  * The only way out for traces, logs and metrics, of the Worker and of every
@@ -293,10 +297,14 @@ export const PrivateTelemetry = Layer.unwrap(
     return Option.match(collector, {
       onNone: () => Layer.empty,
       onSome: (destinations) =>
-        destinations.pipe(
-          Effect.map((to) => exporters({ stage, to })),
-          Layer.unwrap,
-          Alchemy.Telemetry.layer,
+        Layer.merge(
+          destinations.pipe(
+            Effect.map((to) => exporters({ stage, to })),
+            Layer.unwrap,
+            Alchemy.Telemetry.layer,
+          ),
+          // An isolate starts before any event and its exporters, and would print. A deploy may.
+          globalThis.__ALCHEMY_RUNTIME__ === true ? Logger.layer([]) : Layer.empty,
         ),
     });
   }),

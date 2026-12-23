@@ -240,7 +240,7 @@ describe('a metric', () => {
     Effect.gen(function* () {
       yield* exported(count.pipe(Effect.andThen(count)));
       const received = yield* exported(count);
-      expect(Arr.map(pointsOf(received), ({ value }) => value)).toEqual([1]);
+      expect(pointsOf(received)).toMatchObject([{ value: 1 }]);
     }),
   );
 });

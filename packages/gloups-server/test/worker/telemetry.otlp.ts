@@ -88,13 +88,11 @@ export const pointsOf = (received: readonly Received[]) =>
         ...pipe(
           histogram,
           Arr.flatMap((data) => under(data, 1)),
-          Arr.map((point) => ({ name, delta, labels: labelsOf(under(point, 9)), value: numberIn(point, 4) })),
+          Arr.map((point) => ({ name, delta, labels: labelsOf(under(point, 9)) })),
         ),
       ];
     }),
   );
-
-export type Point = ReturnType<typeof pointsOf>[number];
 
 const fromJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
