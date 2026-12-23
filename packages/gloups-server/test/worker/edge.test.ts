@@ -455,7 +455,8 @@ describe('an agent looking for its way in', () => {
           'cache-control': 'public, max-age=3600',
         });
         // To the byte: agents may keep it.
-        yield* gives(found.text, 
+        yield* gives(
+          found.text,
           `{"resource":"${at('/mcp')}","authorization_servers":["${at('/api/auth')}"],"scopes_supported":["meals:read","meals:write","body:read","body:write","plan:read","plan:write"],"bearer_methods_supported":["header"],"resource_name":"Gloups"}`,
         );
       }
