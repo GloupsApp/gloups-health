@@ -41,8 +41,8 @@ const dish = food({ name: 'Rice', kcal: 1200 });
 const toast = food({ name: 'Toast', kcal: 150 });
 
 /** Two meals and a fast on each of the last thirty-three days, on this clock, and a scale going up. */
-const weeks = (timeZone: string) => {
-  const instants = Arr.makeBy(33, (back) => now - (back + 1) * DAY_MS);
+const weeks = (timeZone: string, at: number) => {
+  const instants = Arr.makeBy(33, (back) => at - (back + 1) * DAY_MS);
   const days = Arr.map(instants, (eatenAt, back) =>
     Story.given(
       Day.ref(dayOf(sam, dayKey(eatenAt, timeZone))),
@@ -54,18 +54,18 @@ const weeks = (timeZone: string) => {
       HungerNoted.make({ level: back < 3 ? 'hungry' : 'ok' }),
     ),
   );
-  const weights = Arr.map(instants, (at, back) => ({ at, kg: 75 - (0.75 * back) / 7 }));
+  const weights = Arr.map(instants, (weighedAt, back) => ({ at: weighedAt, kg: 75 - (0.75 * back) / 7 }));
   return { days, weights };
 };
 
 /** Someone who started this long ago, with a journal that says plenty. */
-const known = ({ startedDaysAgo = 120, timeZone = 'Europe/Paris' } = {}) => {
-  const { days, weights } = weeks(timeZone);
+const known = ({ at = now, startedDaysAgo = 120, timeZone = 'Europe/Paris' } = {}) => {
+  const { days, weights } = weeks(timeZone, at);
   return [
-    Story.clock(now - startedDaysAgo * DAY_MS),
+    Story.clock(at - startedDaysAgo * DAY_MS),
     Story.given(body, ProfileSaved.make({ profile: { ...profile, timeZone } }), HealthSynced.make({ weights, activity: [] })),
     ...days,
-    Story.clock(now),
+    Story.clock(at),
     asSam,
   ] as const;
 };
@@ -88,8 +88,8 @@ const said = ({ at = now, ...read }: { readonly at?: number } & Partial<Verdict>
     },
   });
 
-const log = (mealId: string, at: number) => {
-  const today = dayOf(sam, dayKey(at, 'UTC'));
+const log = (mealId: string, at: number, timeZone = 'UTC') => {
+  const today = dayOf(sam, dayKey(at, timeZone));
   const meal = { eatenAt: at, mealType: 'breakfast', source: 'manual', title: 'Toast', spread: 0, photos: [] } as const;
   return [
     Story.when(LogMeal.make({ day: today, mealId, ...meal, items: [toast] })),
@@ -159,6 +159,25 @@ describe('ReviewingBudget', () => {
       story(...known({ timeZone }), ...log('m-1', now), Story.then(body, said())),
     );
   }
+
+  it.effect('counts the day someone east of UTC is already in, which has not begun by UTC', () => {
+    const at = Date.UTC(2026, 2, 1, 12);
+    const timeZone = 'Pacific/Kiritimati';
+    const today = Day.ref(dayOf(sam, '2026-03-02'));
+    return story(
+      ...known({ at, timeZone }),
+      Story.given(
+        today,
+        ...eaten(
+          { id: 'l-today', eatenAt: at, mealType: 'lunch', foods: [dish] },
+          { id: 'd-today', eatenAt: at, mealType: 'dinner', foods: [dish] },
+        ),
+        HungerNoted.make({ level: 'hungry' }),
+      ),
+      ...log('m-1', at, timeZone),
+      Story.then(body, said({ at, daysLogged: 29, hungryDays: 4 })),
+    );
+  });
 
   it.effect('leaves alone someone whose body is not known yet', () =>
     story(Story.clock(now), asSam, ...log('m-1', now), Story.then(body), Story.state(body, unknownBody)),
