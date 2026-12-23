@@ -83,15 +83,24 @@ export const ask = <Whole, Part = never>(question: Question<Whole, Part>) => {
   const attempt = (last: boolean): Stream.Stream<Answer, AiFailure, Engine> =>
     Stream.suspend(() => {
       const partsOf = question.parts === undefined ? undefined : partReader(question.parts);
+      let unreadable = false;
       return rounds(call).pipe(
-        Stream.flatMap((said): ReturnType<typeof attempt> => {
+        Stream.flatMap((said): Stream.Stream<Answer> => {
           if (said._tag !== 'End') return Stream.fromIterable<Answer>(partsOf?.(said) ?? []);
           const value = decode(unfenced(said.text));
           if (Option.isSome(value)) return Stream.succeed({ _tag: 'Done', value: value.value, model: said.model });
-          return last
-            ? Stream.fail(AiFailure.make({ code: 'ai_unreadable' }))
-            : Stream.concat(Stream.succeed<Answer>({ _tag: 'Restarted' }), attempt(true));
+          unreadable = true;
+          return Stream.empty;
         }),
+        // Once this call has ended: asked from inside it, the next one would count in its time and its outcome.
+        Stream.concat(
+          Stream.suspend((): ReturnType<typeof attempt> => {
+            if (!unreadable) return Stream.empty;
+            return last
+              ? Stream.fail(AiFailure.make({ code: 'ai_unreadable' }))
+              : Stream.concat(Stream.succeed<Answer>({ _tag: 'Restarted' }), attempt(true));
+          }),
+        ),
       );
     });
   return attempt(false);
