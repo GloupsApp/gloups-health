@@ -2,21 +2,21 @@ import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
 import * as Option from 'effect/Option';
 import * as Order from 'effect/Order';
-import * as Struct from 'effect/Struct';
 
 import { Account } from '../Account/Account.aggregate.ts';
 import { ReturnAllowance } from '../Account/ReturnAllowance.command.ts';
 import { ActionRefused, CoachActions, type CoachMeal } from '../Ai/CoachActions.ts';
-import type { Estimated, EstimationItem } from '../Ai/Estimation.ts';
+import type { Estimated } from '../Ai/Estimation.ts';
 import type { AiFailure } from '../Ai/Failure.ts';
 import { MealReader } from '../Ai/MealReader.ts';
 import { dayOf } from '../Day/Day.id.ts';
 import type { DayMeal } from '../Day/Meal.ts';
 import { personalRecord } from '../Journal/personal-record.ts';
 import { PhotoStore } from '../PhotoStore.external.ts';
+import { foodOf } from '../Reading/food-of.ts';
 import { DAY_MS, dayKey, mondayOf } from '../rules/calendar.ts';
 import type { Language } from '../rules/language.ts';
-import { type Food, toEstimation } from '../rules/meal.ts';
+import { toEstimation } from '../rules/meal.ts';
 import { progressDays } from '../rules/progress-report.ts';
 import { placeInSlot } from '../rules/slot.ts';
 import { CoachTurn } from './CoachTurn.aggregate.ts';
@@ -39,11 +39,6 @@ interface Run {
   readonly turn: TurnId;
   readonly attempt: number;
   readonly language: Language;
-}
-
-/** A food as the model wrote it, as a meal holds it: what it matched in the food table served its figures. */
-function foodOf({ alternatives, confidence, hidden, name, ...measured }: EstimationItem): Food {
-  return { name, hidden, confidence, alternatives, portion: Struct.omit(measured, ['ciqualCode']) };
 }
 
 const latestEaten = Order.mapInput(Order.Number, ({ meal }: { readonly meal: DayMeal }) => meal.eatenAt);
