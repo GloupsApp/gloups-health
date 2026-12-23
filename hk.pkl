@@ -12,10 +12,12 @@ hooks {
     fix = true
     stash = "git"
     steps {
-      // Formats, then lints, the staged files with the config CI uses.
+      // Formats, then lints, the staged files with the config CI uses. The
+      // formatter is told where its config is: it otherwise also looks above
+      // the repository, where a worktree may sit inside another checkout.
       ["fmt"] {
-        check = "bun fmt --check --no-error-on-unmatched-pattern {{files}}"
-        fix = "bun fmt --no-error-on-unmatched-pattern {{files}}"
+        check = "bun fmt --config=bunfig.toml --check --no-error-on-unmatched-pattern {{files}}"
+        fix = "bun fmt --config=bunfig.toml --no-error-on-unmatched-pattern {{files}}"
       }
       ["lint"] {
         depends = "fmt"
