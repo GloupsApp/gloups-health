@@ -38,9 +38,12 @@ Keep structured data to what's true today. Add `offers` once a store listing has
 a price, and never add ratings before real ones exist. Back new health or privacy
 copy with the product: the coach prompt and the API's privacy page are the sources.
 
-`public/_headers` sets cache rules and keeps preview `workers.dev` addresses
-out of search results. Production deploys as an assets-only Cloudflare Worker
-through `Cloudflare.Website.Astro` in [`alchemy.run.ts`](../../alchemy.run.ts).
+[`public/_headers`](public/_headers) sets cache rules, keeps preview
+`workers.dev` addresses out of search results, stops other sites from framing
+the page, and has browsers come back over HTTPS only. It holds no content
+security policy, because Astro writes inline scripts and styles. Production
+deploys as an assets-only Cloudflare Worker through `Cloudflare.Website.Astro`
+in [`alchemy.run.ts`](../../alchemy.run.ts).
 
 ## Privacy policy
 
@@ -52,8 +55,9 @@ period. The app links here, and the API's `/privacy` redirects here for older bu
 
 [`src/data/terms.ts`](src/data/terms.ts) holds the terms served at `/terms`.
 [`src/data/help.ts`](src/data/help.ts) holds `/support` and `/delete-account`.
-The store listings link to all three, and the app's paywall links to the terms.
-Keep the button names they quote in step with the app's English strings, and
+The store listings link to all three. The app does not link to `/terms`: its
+paywall and settings open Apple's standard licence.
+Keep the button names these pages quote in step with the app's English strings, and
 change them in the same pull request as the plan, the free allowance, or what an
 erase removes. [`legal-page.astro`](src/components/legal-page.astro) renders
 these pages and the privacy policy.
