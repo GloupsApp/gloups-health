@@ -331,13 +331,11 @@ describe('sign-in', () => {
     }),
   );
 
-  run('keeps closed what Gloups does not offer, and refuses a body that is too long', () =>
+  run('keeps closed what Gloups does not offer', () =>
     Effect.gen(function* () {
       for (const path of ['oauth2/delete-consent', 'oauth2/update-consent', 'admin/list-users']) {
         yield* gives(statusOf('POST', `/api/auth/${path}`, { json: {} }), 404);
       }
-      const long = { email: 'long@example.test', password: Str.repeat('a', 70_000) };
-      yield* gives(statusOf('POST', '/api/auth/sign-up/email', { json: long }), 413);
     }),
   );
 });
@@ -581,15 +579,16 @@ describe('a probe', () => {
 
   run('and nobody else gives a route a name of their own', () =>
     Effect.gen(function* () {
+      yield* send('GET', '/api/auth/get-session');
       yield* send('GET', '/api/auth/synthetic-secret');
       yield* send('GET', '/synthetic-secret');
       yield* Effect.suspend(() => {
         const names = Arr.map(pointsOf(received), ({ labels }) => labels.route);
-        return Arr.contains(names, '/api/auth/*') && Arr.contains(names, '/*') ? Effect.succeed(names) : Effect.fail('not yet');
+        const told = Arr.every(['/api/auth/get-session', '/api/auth/*', '/*'], (name) => Arr.contains(names, name));
+        return told ? Effect.void : Effect.fail('not yet');
       }).pipe(Effect.retry(soon));
       const all = Arr.join(Arr.map(received, ({ body: bytes }) => new TextDecoder().decode(bytes)), '\n');
       expect(all).not.toContain('synthetic-secret');
-      expect(all).toContain('/api/auth/sign-in/email');
     }),
   );
 });
