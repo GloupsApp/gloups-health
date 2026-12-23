@@ -158,6 +158,8 @@ const SignInPageBase = Html.component({
                       )
                   )
               : null,
+            // The fields have no name on purpose: before the script runs, Enter
+            // would put named ones, password included, in the address.
             h.form
               .class("grid gap-4")
               .on("submit", SignInMessage.SubmittedForm())
@@ -172,7 +174,6 @@ const SignInPageBase = Html.component({
                     .attrs({
                       autocomplete: "email",
                       id: "email",
-                      name: "email",
                       required: "",
                       type: "email",
                     })
@@ -196,7 +197,6 @@ const SignInPageBase = Html.component({
                       id: "password",
                       maxlength: String(PASSWORD_MAX_LENGTH),
                       minlength: String(PASSWORD_MIN_LENGTH),
-                      name: "password",
                       required: "",
                       type: "password",
                     })

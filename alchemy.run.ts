@@ -81,6 +81,8 @@ export default Alchemy.Stack(
         VITE_GLOUPS_API_URL: api.url.as<string>(),
         VITE_GLOUPS_SOCIAL: socialProviders,
       },
+      // Request logs keep full addresses, and OAuth puts signed requests in them.
+      observability: { enabled: false },
       placement: EU_PLACEMENT,
       rootDir: path.resolve(import.meta.dirname, "packages/gloups-web"),
     };
