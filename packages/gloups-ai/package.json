@@ -1,0 +1,24 @@
+{
+  "name": "@gloups/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings .",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "bun test test --parallel --randomize"
+  },
+  "dependencies": {
+    "@effect/ai-anthropic": "4.2.2",
+    "@gloups/domain": "workspace:*",
+    "effect": "4.2.2"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "4.2.2",
+    "@types/bun": "1.4.5"
+  }
+}

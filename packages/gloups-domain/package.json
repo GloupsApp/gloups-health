@@ -1,0 +1,30 @@
+{
+  "name": "@gloups/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings .",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.2"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/test": "2.0.0-beta.88",
+    "@effect/platform-bun": "4.2.2",
+    "@effect/platform-node": "4.2.2",
+    "@effect/vitest": "4.2.2",
+    "@types/bun": "1.4.5",
+    "@types/node": "26.6.11",
+    "vitest": "5.1.2"
+  }
+}

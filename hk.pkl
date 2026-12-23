@@ -1,10 +1,11 @@
 amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
 
 // The Effect packages have their own Oxlint config with type-aware rules, so
-// they lint as a whole package whenever one of their files is staged.
+// they lint as a whole package whenever one of their files is staged. Nx skips
+// a package with no `lint` target, which the app still lacks.
 local function effectLint(pkg: String, project: String): Step = new {
   glob = "packages/\(pkg)/**"
-  check = "bun run --filter \(project) lint"
+  check = "bun run nx run-many -t lint -p \(project)"
 }
 
 hooks {
@@ -12,10 +13,12 @@ hooks {
     fix = true
     stash = "git"
     steps {
-      // Formats, then lints, the staged files with the config CI uses.
+      // Formats, then lints, the staged files with the config CI uses. The
+      // formatter is told where its config is: it otherwise also looks above
+      // the repository, where a worktree may sit inside another checkout.
       ["fmt"] {
-        check = "bun fmt --check --no-error-on-unmatched-pattern {{files}}"
-        fix = "bun fmt --no-error-on-unmatched-pattern {{files}}"
+        check = "bun fmt --config=bunfig.toml --check --no-error-on-unmatched-pattern {{files}}"
+        fix = "bun fmt --config=bunfig.toml --no-error-on-unmatched-pattern {{files}}"
       }
       ["lint"] {
         depends = "fmt"
@@ -24,6 +27,10 @@ hooks {
       }
       ["server"] = effectLint("gloups-server", "@gloups/server")
       ["contracts"] = effectLint("gloups-contracts", "@gloups/contracts")
+      ["domain"] = effectLint("gloups-domain", "@gloups/domain")
+      ["client"] = effectLint("gloups-client", "@gloups/client")
+      ["mobile"] = effectLint("gloups-mobile", "@gloups/mobile")
+      ["ai"] = effectLint("gloups-ai", "@gloups/ai")
       ["web"] = effectLint("gloups-web", "@gloups/web")
     }
   }
