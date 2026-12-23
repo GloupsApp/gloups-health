@@ -23,7 +23,7 @@ const row = (h: Look<Said>) =>
         },
       ],
     },
-    slots: { row: h.view.prop("testID", "soup") },
+    slots: { row: h.view.prop("testID", "soup").on("press", say("opened")) },
   });
 
 const gesture = (dx: number, vx = 0): Gesture => ({
@@ -63,6 +63,8 @@ layer(phone, { buildPerTest: true })("a row that slides", (it) => {
     return {
       ...drawn,
       open: () => drawn.props(actions)["importantForAccessibility"] === "auto",
+      /** What a touch on the row reaches: itself, or only what slides it. */
+      reach: () => drawn.props(sliding)["pointerEvents"],
       swipe: (dx: number, vx?: number) =>
         drawn.play.fire(sliding, "panEnd", gesture(dx, vx)),
     };
@@ -90,6 +92,25 @@ layer(phone, { buildPerTest: true })("a row that slides", (it) => {
       yield* drawn.swipe(30, 2);
 
       expect([flicked, drawn.open()]).toStrictEqual([true, false]);
+    })
+  );
+
+  it.effect("closes under a tap, which does not reach the row", () =>
+    Effect.gen(function* () {
+      const drawn = yield* swiped;
+      const closed = drawn.reach();
+      yield* drawn.swipe(-100);
+      const open = drawn.reach();
+      yield* drawn.play.fire(sliding, "press", { x: 0, y: 0 });
+
+      expect([closed, open, drawn.reach()]).toStrictEqual([
+        "auto",
+        "box-only",
+        "auto",
+      ]);
+      expect([drawn.said(), drawn.open()]).toStrictEqual([[], false]);
+      yield* drawn.play.fire(Locator.testId("soup"), "press", { x: 0, y: 0 });
+      expect(drawn.said()).toStrictEqual(["opened"]);
     })
   );
 
