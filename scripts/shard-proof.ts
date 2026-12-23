@@ -2,7 +2,10 @@
 // and that the parts of every shard together cover every test file. Each shard
 // job runs it, so no job has to wait for the others to collect their reports.
 //
-// usage: bun scripts/shard-proof.ts <package-dir> <tests-dir> <timings.json> <index>/<count> <junit.xml>
+// usage: bun scripts/shard-proof.ts <package-dir> <tests-dir> <timings.json> <index>/<count> <junit.xml> [<ignored-glob>...]
+//
+// The ignored globs are the ones the run gets as --path-ignore-patterns, from
+// the package's directory.
 //
 // Bun sorts the test files by path and cuts them into contiguous runs of
 // roughly equal recorded time; a file with no recorded time costs the median
@@ -12,12 +15,18 @@
 // fails, rather than letting a file go unrun.
 import { Glob } from "bun";
 
-const [packageDir, testsDir, timingsPath, shardArg, junitPath] =
-  process.argv.slice(2);
+const [
+  packageDir,
+  testsDir,
+  timingsPath,
+  shardArg,
+  junitPath,
+  ...ignoredGlobs
+] = process.argv.slice(2);
 const shardMatch = /^(\d+)\/(\d+)$/.exec(shardArg ?? "");
 if (!packageDir || !testsDir || !timingsPath || !shardMatch || !junitPath) {
   throw new Error(
-    "usage: bun scripts/shard-proof.ts <package-dir> <tests-dir> <timings.json> <index>/<count> <junit.xml>"
+    "usage: bun scripts/shard-proof.ts <package-dir> <tests-dir> <timings.json> <index>/<count> <junit.xml> [<ignored-glob>...]"
   );
 }
 const index = Number(shardMatch[1]);
@@ -27,11 +36,13 @@ const count = Number(shardMatch[2]);
 const testFile = new Glob(
   "**/*{.test,_test,.spec,_spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"
 );
+const ignored = ignoredGlobs.map((pattern) => new Glob(pattern));
 const found: string[] = [];
 for await (const path of testFile.scan({ cwd: `${packageDir}/${testsDir}` })) {
-  if (!path.split("/").includes("node_modules")) {
-    found.push(`${testsDir}/${path}`);
-  }
+  const file = `${testsDir}/${path}`;
+  if (path.split("/").includes("node_modules")) continue;
+  if (ignored.some((glob) => glob.match(file))) continue;
+  found.push(file);
 }
 // Byte order, as Bun sorts; the paths are ASCII.
 const files = found.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));

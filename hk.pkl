@@ -31,6 +31,7 @@ hooks {
       ["client"] = effectLint("gloups-client", "@gloups/client")
       ["ai"] = effectLint("gloups-ai", "@gloups/ai")
       ["web"] = effectLint("gloups-web", "@gloups/web")
+      ["mobile"] = effectLint("gloups-mobile", "@gloups/mobile")
     }
   }
   ["commit-msg"] {

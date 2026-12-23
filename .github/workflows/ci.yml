@@ -237,14 +237,35 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:5432/gloups_test
       # Fails unless this shard ran exactly its part of the plan, and the
-      # parts of all shards cover every file.
+      # parts of all shards cover every file. The `worker` job runs test/worker.
       - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
-        run: bun scripts/shard-proof.ts packages/gloups-server test test/timings.json ${{ matrix.shard }}/${{ strategy.job-total }} "$RUNNER_TEMP/e2e.xml"
+        run: bun scripts/shard-proof.ts packages/gloups-server test test/timings.json ${{ matrix.shard }}/${{ strategy.job-total }} "$RUNNER_TEMP/e2e.xml" 'test/worker/**'
       - if: github.event_name == 'push' && steps.affected.outputs.run != 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-timings-${{ matrix.shard }}
           path: ${{ runner.temp }}/e2e-timings.json
+      - *budget
+
+  # The API's Worker tests, on a local workerd. They need no Cloudflare account.
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Not measured on a runner yet: set it from the first run.
+      BUDGET: 120
+    steps:
+      - *start
+      - *checkout
+      - *bun
+      - id: affected
+        run: bun scripts/ci-affected.ts gloups-server
+      - *node-cache
+      - *node
+      - *install
+      # `nx run` fails on an unknown project or target.
+      - if: steps.affected.outputs.run != 'false'
+        run: bun run nx run @gloups/server:test:worker
       - *budget
 
   web:
@@ -286,11 +307,10 @@ jobs:
       - *node-cache
       - *node
       - *install
+      # Builds the packages the app imports first. Two workers, one per core of
+      # the runner: the default leaves one idle.
       - if: steps.affected.outputs.run != 'false'
-        run: bun run contracts:build
-      # Two workers, one per core of the runner: the default leaves one idle.
-      - if: steps.affected.outputs.run != 'false'
-        run: bun run --filter @gloups/mobile test --maxWorkers=2
+        run: bun run nx run @gloups/mobile:test --maxWorkers=2
       - *budget
 
   mobile-bundle:

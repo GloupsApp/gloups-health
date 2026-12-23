@@ -14,9 +14,6 @@ __pycache__/
 *.py[cod]
 packages/gloups-mobile/ios/
 packages/gloups-mobile/android/
-packages/gloups-mobile/.rnstorybook/storybook.requires.ts
-packages/gloups-mobile/sentry.options.json
-packages/gloups-mobile/observability-artifacts/
 
 # Runtime logs and tool caches
 *.log
