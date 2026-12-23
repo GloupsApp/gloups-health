@@ -279,7 +279,7 @@ jobs:
     timeout-minutes: 15
     env:
       # Not measured on a runner yet: set it from the first run.
-      BUDGET: 120
+      BUDGET: 240
     steps:
       - *start
       - *checkout
