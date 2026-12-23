@@ -10,7 +10,8 @@
   "scripts": {
     "lint": "effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings .",
     "typecheck": "tsc --project tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:worker": "CI=1 DO_NOT_TRACK=1 ALCHEMY_PROFILE=gloups-none CLOUDFLARE_ACCOUNT_ID=00000000000000000000000000000000 CLOUDFLARE_API_TOKEN= bun test ./test/worker"
   },
   "dependencies": {
     "@alchemy.run/domain": "2.0.0-beta.88",

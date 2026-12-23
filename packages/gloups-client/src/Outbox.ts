@@ -239,7 +239,8 @@ export class Outbox extends Context.Service<
       const api = yield* GloupsApi.Client;
       const scope = yield* Effect.scope;
 
-      const text = yield* store.get(KEY);
+      // A phone that cannot read must not go on: the next write would replace what waits.
+      const text = yield* Effect.orDie(store.get(KEY));
       const saved = Option.getOrElse(Schema.decodeUnknownOption(Saved)(text), () => empty);
       const state = yield* SubscriptionRef.make<OutboxState>({
         entries: readable(Entry, saved.entries),
@@ -264,7 +265,8 @@ export class Outbox extends Context.Service<
         SubscriptionRef.modifyEffect(state, (before) => {
           const next = change(before);
           const freed = Arr.difference(filesOf(before), filesOf(next));
-          return save(next).pipe(Effect.catch(whenStorageFails), Effect.as([freed, next] as const));
+          const stored = next === before ? Effect.void : save(next).pipe(Effect.catch(whenStorageFails));
+          return Effect.as(stored, [freed, next] as const);
         }).pipe(Effect.flatMap(Effect.forEach((file) => files.remove(file), { concurrency: 1, discard: true })));
 
       /**

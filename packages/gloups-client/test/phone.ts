@@ -2,13 +2,9 @@ import * as Domain from '@alchemy.run/domain';
 import { Account } from '@gloups/domain/Account/Account.aggregate';
 import { RecordStoreEvent } from '@gloups/domain/Account/RecordStoreEvent.command';
 import { CurrentPerson } from '@gloups/domain/CurrentPerson.context';
-import { dayOf } from '@gloups/domain/Day/Day.id';
-import { AskEstimate } from '@gloups/domain/Day/AskEstimate.command';
-import { LogMeal } from '@gloups/domain/Day/LogMeal.command';
 import { Gloups, GloupsHandlers } from '@gloups/domain/Gloups.model';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
-import { PersonId } from '@gloups/domain/Person.id';
-import type { Food } from '@gloups/domain/rules/meal';
+import type { PersonId } from '@gloups/domain/Person.id';
 import { Session } from '@gloups/domain/Session.middleware';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
 import * as Arr from 'effect/Array';
@@ -17,6 +13,7 @@ import { expect } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Equal from 'effect/Equal';
 import { dual } from 'effect/Function';
+import * as Latch from 'effect/Latch';
 import * as Layer from 'effect/Layer';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 import * as Predicate from 'effect/Predicate';
@@ -27,55 +24,9 @@ import * as TestClock from 'effect/testing/TestClock';
 
 import { Outbox } from '../src/Outbox.ts';
 import { PhotoFiles, PhotoServer, PhotoUnreadable } from '../src/photos.ts';
+import { keptFor } from '../src/phone.ts';
 import { personStore } from '../src/storage.ts';
-
-export const sam = PersonId.make('sam');
-export const alex = PersonId.make('alex');
-export const monday = dayOf(sam, '2026-12-21');
-export const tuesday = dayOf(sam, '2026-12-22');
-export const noon = Date.UTC(2026, 11, 21, 12);
-
-export const food = ({ kcal, name }: { readonly name: string; readonly kcal: number }): Food => ({
-  name,
-  hidden: false,
-  confidence: 0.8,
-  alternatives: [{ name: `${name}, brown`, kcal: kcal + 10, proteinG: 3, carbG: 20, fatG: 1, fiberG: 3, alcoholG: 0 }],
-  portion: { quantity: 100, unit: 'g', grams: 100, kcal, proteinG: 3, carbG: 28, fatG: 0, fiberG: 1, alcoholG: 0 },
-});
-export const rice = food({ name: 'Rice', kcal: 130 });
-export const chicken = food({ name: 'Chicken', kcal: 200 });
-
-export const logged = (said: Partial<LogMeal> & Pick<LogMeal, 'mealId'>) =>
-  LogMeal.make({
-    day: monday,
-    eatenAt: noon,
-    mealType: 'lunch',
-    source: 'manual',
-    title: 'Rice and chicken',
-    spread: 0,
-    photos: [],
-    items: [rice, chicken],
-    ...said,
-  });
-
-export const asked = (said: Partial<AskEstimate> & Pick<AskEstimate, 'mealId'>) =>
-  AskEstimate.make({
-    day: monday,
-    readingId: `r-${said.mealId}`,
-    aim: { _tag: 'NewMeal', evidence: { _tag: 'Words', text: 'a bowl of rice', spoken: false } },
-    eatenAt: noon,
-    language: 'en',
-    ...said,
-  });
-
-export const photographed = (mealId: string) =>
-  asked({
-    mealId,
-    aim: {
-      _tag: 'NewMeal',
-      evidence: { _tag: 'Photo', key: `sam/${mealId}/0.jpg`, note: null, depth: null },
-    },
-  });
+import { sam } from './fixtures.ts';
 
 const SignedIn = Layer.succeed(Session, (effect) =>
   Effect.provideService(effect, CurrentPerson, { personId: sam }),
@@ -119,6 +70,19 @@ export class Network {
   /** Asked before each command. A read, which has no name here, only goes when nothing is wrong. */
   trouble: (tag: string | null, commandId: string) => Trouble = () => null;
 
+  private readonly down = Latch.makeUnsafe();
+  /** Fails what is followed once the network goes. */
+  private readonly cutOff = this.down.await.pipe(Effect.andThen(away), Stream.fromEffectDrain);
+  /** The network goes, under whatever is being followed too. */
+  readonly goAway = Effect.sync(() => {
+    this.trouble = () => 'away';
+    this.down.openUnsafe();
+  });
+  readonly comeBack = Effect.sync(() => {
+    this.trouble = () => null;
+    this.down.closeUnsafe();
+  });
+
   /** The Api's client, over this network. */
   readonly layer = Layer.effect(
     GloupsApi.Client,
@@ -142,7 +106,9 @@ export class Network {
                 ...call,
                 snapshot: (...args: readonly unknown[]) => Effect.suspend(() => (isUp() ? call.snapshot(...args) : away)),
                 watch: (...args: readonly unknown[]) =>
-                  Stream.suspend(() => (isUp() ? call.watch(...args) : Stream.fail(away))),
+                  Stream.suspend(() =>
+                    isUp() ? Stream.merge(call.watch(...args), this.cutOff) : Stream.fail(away),
+                  ),
               },
         ) as unknown as typeof client;
       }),
@@ -195,7 +161,13 @@ export const makePhone = Effect.gen(function* () {
   const store = Context.get(services, KeyValueStore.KeyValueStore);
   const network = new Network();
   const photos = new Photos();
-  /** The app over another storage, for a test that breaks it. */
+  /** All the app keeps for someone, over this phone. Each one built is a launch of the app. */
+  const app = (person: PersonId) =>
+    keptFor(person).pipe(
+      Layer.provideMerge(network.layer),
+      Layer.provide([photos.layer, Layer.succeed(KeyValueStore.KeyValueStore, store)]),
+    );
+  /** The outbox alone, over another storage for a test that breaks it. */
   const over =
     (storage: KeyValueStore.KeyValueStore) =>
     <A, E, R>(use: (outbox: Outbox['Service']) => Effect.Effect<A, E, R>) =>
@@ -210,7 +182,7 @@ export const makePhone = Effect.gen(function* () {
         ),
       );
   /** `run` is one run of the app, from its start to its end. */
-  return { store, network, photos, over, run: over(store) };
+  return { store, network, photos, app, over, run: over(store) };
 });
 
 /** The ids of what still waits, and of what was dropped with the reason. */

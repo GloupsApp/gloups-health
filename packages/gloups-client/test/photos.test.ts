@@ -7,7 +7,8 @@ import * as TestClock from 'effect/testing/TestClock';
 
 import type { Outbox } from '../src/Outbox.ts';
 import { photoKey, PhotoRefused } from '../src/photos.ts';
-import { answers, asked, eventually, logged, makePhone, monday, photographed, resembles, Server, summary } from './phone.ts';
+import { asked, logged, monday, photographed } from './fixtures.ts';
+import { answers, eventually, makePhone, resembles, Server, summary } from './phone.ts';
 
 const KEY = 'sam/m-1/0.jpg';
 const FILE = 'plate-1.jpg';

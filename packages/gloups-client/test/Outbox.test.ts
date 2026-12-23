@@ -16,7 +16,8 @@ import * as Schema from 'effect/Schema';
 import * as TestClock from 'effect/testing/TestClock';
 
 import type { Outbox } from '../src/Outbox.ts';
-import { answers, asked, eventually, logged, makePhone, monday, resembles, Server, subscribed, summary } from './phone.ts';
+import { asked, logged, monday } from './fixtures.ts';
+import { answers, eventually, makePhone, resembles, Server, subscribed, summary } from './phone.ts';
 
 const resized = (mealId: string, quantity = 200) => ({
   write: ResizeMealItem.make({ day: monday, mealId, itemId: `${mealId}.0`, quantity }),
