@@ -1,0 +1,34 @@
+import * as Domain from '@alchemy.run/domain';
+import * as Schema from 'effect/Schema';
+
+import { NotYours } from '../NotYours.rejection.ts';
+import { Instant } from '../rules/calendar.ts';
+import { MealType } from '../rules/meal.ts';
+import { Session } from '../Session.middleware.ts';
+import { DayId } from './Day.id.ts';
+import { Id } from './limits.ts';
+import { MealLogged } from './LogMeal.command.ts';
+
+/** Nothing is planned for that moment. */
+export class PlanNotFound extends Domain.Rejection('PlanNotFound', {}, { httpApiStatus: 404 }) {}
+
+export class PlanEaten extends Domain.Event('PlanEaten', { mealType: MealType, mealId: Schema.String }) {}
+
+/**
+ * The plan became a meal, on its own day or another. Said twice, the first meal
+ * stands: the plan names it in `doneMealId`.
+ */
+export class EatPlanned extends Domain.Command('EatPlanned', {
+  middleware: [Session],
+  input: {
+    /** The day it was planned for. */
+    from: DayId,
+    /** The day it was eaten. */
+    to: DayId,
+    mealType: MealType,
+    mealId: Id,
+    eatenAt: Instant,
+  },
+  events: [PlanEaten, MealLogged],
+  rejects: [NotYours, PlanNotFound],
+}) {}
