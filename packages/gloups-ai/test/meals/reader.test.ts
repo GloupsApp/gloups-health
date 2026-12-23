@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { Estimation } from '@gloups/domain/Ai/Estimation';
 import type { PhotoRequest, TextRequest } from '@gloups/domain/Ai/MealReader';
-import { Array as Arr, Deferred, Effect, Fiber, Option, Stream, String as Str } from 'effect';
+import { Array as Arr, Deferred, Effect, Fiber, Option, Stream, String as Str, Tracer } from 'effect';
 import { Digest } from 'effect/crypto';
 
 import { cacheKey } from '../../src/meals/cache-key.ts';
@@ -121,14 +121,15 @@ describe('foods to add to a meal', () => {
     }).pipe(scoped));
 });
 
+const photo: PhotoRequest = {
+  ...sam,
+  image: new Uint8Array([255, 216]),
+  mediaType: 'image/jpeg',
+  eatenAt: BREAKFAST,
+  record,
+};
+
 describe('a photo', () => {
-  const photo: PhotoRequest = {
-    ...sam,
-    image: new Uint8Array([255, 216]),
-    mediaType: 'image/jpeg',
-    eatenAt: BREAKFAST,
-    record,
-  };
   const seen = json({ ...meal, items: [{ ...food, ...none }] });
   /** The food is whole, the answer is not. */
   const cutShort = `{"title":"Riz","items":[${json({ ...food, ...none })},{"na`;
@@ -207,4 +208,33 @@ describe('the key a sentence is remembered by', () => {
 
   it('keeps an answer named in English apart from the French one', () =>
     keyOf('un croissant', 'en').then((key) => expect(key).not.toBe(french)));
+});
+
+describe('its calls', () => {
+  it('are traced under who asked, and not under what built the reader', () =>
+    Effect.gen(function* () {
+      const calls: string[] = [];
+      const tracer = Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options);
+          if (Str.startsWith('model.')(options.name)) calls.push(span.traceId);
+          return span;
+        },
+      });
+      const traceOf = Effect.map(Effect.currentSpan, ({ traceId }) => traceId);
+      const { building, meals } = yield* reader([says(json(guessed)), says(json(guessed))]).pipe(
+        Effect.zipWith(traceOf, (built, building) => ({ building, meals: built.meals })),
+        Effect.withSpan('building', { root: true }),
+        Effect.withTracer(tracer),
+      );
+
+      const asking = yield* meals.text(croissant).pipe(
+        Effect.andThen(Stream.runDrain(meals.photo(photo))),
+        Effect.andThen(traceOf),
+        Effect.withSpan('asking', { root: true }),
+        Effect.withTracer(tracer),
+      );
+      expect(asking).not.toBe(building);
+      expect(calls).toEqual([asking, asking]);
+    }).pipe(scoped));
 });

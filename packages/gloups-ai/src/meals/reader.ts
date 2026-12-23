@@ -10,6 +10,7 @@ import type { Written } from '@gloups/domain/Ai/Written';
 import { localHour } from '@gloups/domain/rules/calendar';
 import type { Serving } from '@gloups/domain/rules/meal';
 import * as Arr from 'effect/Array';
+import * as Context from 'effect/Context';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Option from 'effect/Option';
@@ -17,7 +18,7 @@ import * as Stream from 'effect/Stream';
 import { Digest } from 'effect/crypto';
 
 import { answerTo, ask, type Question } from '../engine/ask.ts';
-import type { Engine } from '../engine/rounds.ts';
+import { capturedEngine } from '../engine/capture.ts';
 import { cacheKey } from './cache-key.ts';
 import { localMoment } from './clock.ts';
 import { CORRECTION_SYSTEM_PROMPT, correctionMessage } from './correction-prompt.ts';
@@ -120,7 +121,9 @@ export const MealReaderLive = Layer.effect(
   MealReader,
   Effect.gen(function* () {
     const cache = yield* EstimateCache;
-    const context = yield* Effect.context<Digest.Digest | Engine>();
+    const engine = yield* capturedEngine;
+    const digest = yield* Digest.Digest;
+    const context = Context.add(engine, Digest.Digest, digest);
 
     return MealReader.of({
       remembered: (request) => keyOf(request).pipe(Effect.flatMap((key) => cache.read(key)), Effect.provideContext(context)),
