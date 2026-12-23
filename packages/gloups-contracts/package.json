@@ -2,14 +2,18 @@
   "name": "@gloups/contracts",
   "version": "0.0.1",
   "private": true,
+  "sideEffects": false,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "lint": "tsc -p tsconfig.json --noEmit && effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings src",
-    "test": "bun test ./src --parallel --randomize"
+    "lint": "tsc -p tsconfig.json --noEmit && tsc -p test && effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings src test",
+    "test": "bun test ./src ./test --parallel --randomize"
   },
   "dependencies": {
     "effect": "4.2.2"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5"
   }
 }
