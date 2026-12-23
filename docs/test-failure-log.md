@@ -21,5 +21,6 @@ When a test fails, it either caught something or it didn't:
 
 ## Log
 
-| Date | Test file | Test | Kind | Why |
-| ---- | --------- | ---- | ---- | --- |
+| Date       | Test file                                           | Test                                                                    | Kind            | Why                                                                                                                                       |
+| ---------- | --------------------------------------------------- | ----------------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-23 | `packages/gloups-server/test/worker/photos.test.ts` | what is not a photo of an allowed size, at an allowed width, is refused | Change detector | The Worker refuses a photo that is too large before it is all sent, so the sender sometimes sees the connection close instead of the 413. |
