@@ -2,7 +2,7 @@
  * Bundles the app as Xcode and Gradle do, in development and in release, and
  * fails when React is in a bundle or a release is over its size budget.
  *
- *   node scripts/check-bundle.ts [--platform ios|android]
+ *   bun run bundle [--platform ios|android]
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import * as Arr from "effect/Array";
