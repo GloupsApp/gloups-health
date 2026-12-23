@@ -198,6 +198,16 @@ describe('the recap of last week', () => {
   });
 });
 
+describe('the hungry evenings of the recap', () => {
+  it('are those of last week alone', () => {
+    const hungry = { hunger: 'hungry' } as const;
+    // Sunday the 6th, Monday the 7th, Sunday the 13th, Monday the 14th.
+    const days = [...whole(10, 9, 1700, hungry), ...whole(8, 4, 1700), ...whole(3, 2, 1700, hungry)];
+
+    expect(report({}, days).recap?.hungryEvenings).toBe(2);
+  });
+});
+
 describe('progressDays', () => {
   it('answers the days asked for, ending today', () => {
     const days = progressDays({ days: [], body, now, count: 3 });

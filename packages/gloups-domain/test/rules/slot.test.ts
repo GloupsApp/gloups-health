@@ -53,10 +53,12 @@ describe('placeInSlot', () => {
   });
 
   it('learns from the latest thirty, whatever order they come in', () => {
-    const month = Array.from({ length: 30 }, (_, back) => at(7, 0, 9 - back));
-    const before = Array.from({ length: 40 }, (_, back) => at(10, 0, -21 - back));
+    // One meal more or less than thirty, and the middle one is at seven.
+    const latest = Array.from({ length: 15 }, (_, back) => at(7, 0, 9 - back));
+    const earlier = Array.from({ length: 15 }, (_, back) => at(8, 0, -6 - back));
+    const before = Array.from({ length: 40 }, (_, back) => at(6, 0, -21 - back));
 
-    expect(place('breakfast', at(12), eaten('breakfast', ...before, ...month))).toBe(at(7));
+    expect(place('breakfast', at(12), eaten('breakfast', ...before, ...earlier, ...latest))).toBe(at(8));
   });
 
   it('never moves a meal into the future', () => {

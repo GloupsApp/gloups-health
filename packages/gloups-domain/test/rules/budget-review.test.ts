@@ -92,12 +92,24 @@ describe('reviewBudget', () => {
     });
   });
 
-  it('says nothing and looks again tomorrow when too few days are logged', () => {
+  it('says nothing and looks again tomorrow when no day is logged', () => {
     expect(review({ ...weeks(1725, -0.25), days: [] }, profile, -150)).toEqual({
       reviewAfter: now + DAY_MS,
       verdict: null,
       adjustKcal: -150,
     });
+  });
+
+  it('needs three days in four logged whole', () => {
+    const window = weeks(2400, 0.75);
+    const loggedWhole = (count: number) =>
+      review({
+        ...window,
+        days: Arr.map(window.days, (day, back) => (back < count ? day : { ...day, meals: day.meals.slice(0, 1) })),
+      });
+
+    expect(loggedWhole(20)).toEqual({ reviewAfter: now + DAY_MS, verdict: null, adjustKcal: 0 });
+    expect(loggedWhole(21)?.verdict).toMatchObject({ verdict: 'adjusted', daysLogged: 21 });
   });
 
   it('says nothing and looks again tomorrow when too few weigh-ins exist', () => {
@@ -149,6 +161,15 @@ describe('reviewBudget', () => {
 
   it('never cuts past a quarter of what the person spends', () => {
     expect(review(weeks(1800, 0.5), { ...profile, rateKgPerWeek: 0.5 })?.verdict).toBeNull();
+  });
+
+  it('announces no cut that the floors would turn into a raise', () => {
+    // Past corrections already took this day under the least the review may ask for.
+    expect(review(weeks(1800, 0.75), profile, -550)).toEqual({
+      reviewAfter: now + 14 * DAY_MS,
+      verdict: null,
+      adjustKcal: -550,
+    });
   });
 
   it('never prescribes under the floor', () => {
@@ -206,7 +227,8 @@ describe('reviewBudget', () => {
 
     expect(review({ ...window, days })?.verdict).toBeNull();
     expect(review({ ...window, days }, { ...profile, skippedMoments: ['breakfast'] })?.verdict).not.toBeNull();
-    expect(review({ ...window, days: fasting })?.verdict).not.toBeNull();
+    // The window starts at noon on its first day, whose fast may have come before.
+    expect(review({ ...window, days: fasting })?.verdict?.daysLogged).toBe(27);
   });
 
   it('gives a verdict whole enough to be kept', () => {

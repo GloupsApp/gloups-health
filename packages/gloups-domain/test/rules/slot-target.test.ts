@@ -3,7 +3,7 @@ import * as Arr from 'effect/Array';
 
 import type { BodyFacts } from '../../src/rules/body.ts';
 import { type DaySummary, daySummary } from '../../src/rules/day.ts';
-import type { MealType } from '../../src/rules/meal.ts';
+import { declared, type Meal, type MealType } from '../../src/rules/meal.ts';
 import { planOf } from '../../src/rules/planned.ts';
 import { ceilingKcal, slotTarget } from '../../src/rules/slot-target.ts';
 
@@ -20,12 +20,49 @@ const nobody: BodyFacts = {
   reviewAfter: null,
   reviews: [],
 };
-/** A day of 2000 kcal, with this already planned. */
-const summary = (planned: readonly MealType[] = [], fasted: readonly MealType[] = []): DaySummary =>
+const lunch: Meal = {
+  id: 'lunch',
+  eatenAt: at(12),
+  mealType: 'lunch',
+  source: 'text',
+  title: 'Repas',
+  model: null,
+  spread: 0,
+  scale: null,
+  scaleFactor: 1,
+  eatenShare: 1,
+  photos: [],
+  items: [
+    {
+      id: 'lunch.0',
+      ...declared({
+        name: 'Repas',
+        hidden: false,
+        portion: {
+          quantity: 1,
+          unit: 'portion',
+          grams: null,
+          kcal: 560,
+          proteinG: 0,
+          carbG: 0,
+          fatG: 0,
+          fiberG: 0,
+          alcoholG: 0,
+        },
+      }),
+    },
+  ],
+};
+/** A day of 2000 kcal, with this already planned, fasted or eaten. */
+const summary = (
+  planned: readonly MealType[] = [],
+  fasted: readonly MealType[] = [],
+  meals: readonly Meal[] = [],
+): DaySummary =>
   daySummary({
     date: TODAY,
     day: {
-      meals: [],
+      meals,
       reading: [],
       plans: Arr.map(planned, (mealType) => ({ mealType, ...planOf({ title: mealType, totalKcal: 500 }) })),
       hunger: null,
@@ -47,6 +84,11 @@ describe('slotTarget', () => {
       fatG: 70 * 0.27,
       fiberG: 30 * 0.27,
     });
+  });
+
+  it('shares what is left among the moments not eaten yet', () => {
+    // 1440 kcal for breakfast, dinner, a snack and the extras, without lunch's part.
+    expect(target('dinner', summary([], [], [lunch])).kcal).toBe(540);
   });
 
   it('counts the meal being replaced back in', () => {
