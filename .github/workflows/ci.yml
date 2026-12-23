@@ -161,9 +161,15 @@ jobs:
       - *node-cache
       - *node
       - *install
-      # The typecheck job covers every package, so these builds skip it.
-      - if: steps.affected.outputs.run != 'false'
-        run: bun run nx run-many -t build test -p @gloups/ai @gloups/client @gloups/domain --exclude-task-dependencies
+      # One `nx run` each: it fails on an unknown project or target, where
+      # `run-many` runs nothing and passes. These packages ship as source, so
+      # there is nothing to build.
+      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
+        run: bun run nx run @gloups/domain:test
+      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
+        run: bun run nx run @gloups/client:test
+      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
+        run: bun run nx run @gloups/ai:test
       - *budget
 
   # The shards, each with its own Postgres, split the end-to-end files.
