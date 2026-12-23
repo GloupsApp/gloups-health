@@ -5,6 +5,7 @@ import * as Layer from 'effect/Layer';
 import * as Stream from 'effect/Stream';
 
 import { Account } from '../src/Account/Account.aggregate.ts';
+import { Me, MeLive } from '../src/Account/Me.view.ts';
 import { QuestionReserved } from '../src/Account/QuestionReserved.event.ts';
 import { CoachActions } from '../src/Ai/CoachActions.ts';
 import { type CoachEvent, type CoachRequest, CoachVoice } from '../src/Ai/CoachVoice.ts';
@@ -51,7 +52,7 @@ export class Coaching extends Domain.Model('Coaching', {
     AskingEstimate,
     MovingMeal,
   ],
-  views: [DaySheet, MonthBook, Habits, CoachTurnSheet, Conversation],
+  views: [Me, DaySheet, MonthBook, Habits, CoachTurnSheet, Conversation],
   policies: [AnsweringCoach, SettlingTurn, ClearingThread],
   sagas: [ForgetTurns],
   rewrites: [DeleteTurn],
@@ -102,6 +103,7 @@ export const scripted = ({ reader = {}, voice = says(answered({ text: 'Oui.' }))
 
 /** All the model needs but `AnsweringCoach`, whose deadline a test chooses. */
 export const besides = Layer.mergeAll(
+  MeLive,
   DaySheetLive,
   MonthBookLive,
   HabitsLive,
