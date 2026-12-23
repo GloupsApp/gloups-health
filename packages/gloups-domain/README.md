@@ -1,0 +1,63 @@
+# The domain
+
+Every rule of Gloups, as one [`@alchemy.run/domain`][docs] model. It imports
+`effect` and `@alchemy.run/domain` and nothing else, so the server hosts it and
+the phone runs the same rules offline. `test/architecture.test.ts` fails on any
+other import.
+
+[docs]: https://alchemy.run/domain
+
+## Where things are
+
+| Path | Holds |
+| --- | --- |
+| `src/*.ts` | Who a person is, what they may touch, and the outside systems |
+| `src/rules/` | Pure functions and the shapes they share. No model, no clock |
+| `src/<Subdomain>/` | One folder per subdomain, one block per file: `<Noun>.<kind>.ts` |
+| `test/` | Stories (`*.story.test.ts`), proofs (`*.prove.test.ts`), and `rules/` |
+
+Import a file by its name: `@gloups/domain/rules/day`. There is no barrel file.
+
+## Conventions
+
+- **Time is whole milliseconds** (`Instant`), and a calendar day is a
+  `YYYY-MM-DD` string. No rule reads a clock: it takes `now`. In `decide`, that
+  is the third argument, never `DateTime.now`.
+- **Every id starts with a person's id**, which a dot ends. Commands call
+  `mustOwn(id, isId)`, and views `View.toLayer(ownedView(isId))`. `isId` says
+  what a whole id looks like there (`isPersonId` for one keyed by the person):
+  without it, someone could open an instance that no export or erasure finds.
+- **A view's check runs in the Api, not in the process.** A policy or a query
+  that reads a view through its service gets it whoever asks: it checks the
+  person itself, or builds the key from them.
+- **Shapes in `rules/` set no limits**, because events are kept for ever and
+  hold rows logged under older rules. Lengths and ranges belong to the input of
+  a command.
+- **Totals are read, never stored**: `totalsOf`, `daySummary`, `progressReport`.
+- `Throttle` goes after `Session` on whatever costs money or reads a lot.
+- Declare an outside system as a constant,
+  `export const PhotoStore = Domain.ExternalSystem(…)`. As a class, its calls'
+  need for the host reads to the linter as a leaked dependency.
+
+`BodyFacts`, `DayFacts` and `JournalDay` are what the rules read of a person, a
+day and a month. The state of the aggregates and views must fit them, so
+`daySummary({ date, day, body, now })` takes a day and a body as they are shown.
+
+The app ships a JavaScript engine without `Array.prototype.toSorted`: sort a
+copy, `[...items].sort(…)`.
+
+## Checks
+
+```sh
+bun run nx run @gloups/domain:lint
+bun run nx run @gloups/domain:typecheck
+bun run nx run @gloups/domain:test
+bun run nx run @gloups/domain:verify   # the proofs, which take minutes
+```
+
+Tests run with Vitest under Node: the prover does not run under Bun.
+
+`test/rules/golden/days.json` is what the server showed for two hundred
+synthetic days before the rebuild. It is not a snapshot to refresh when a test
+fails: `scripts/capture-days.ts` writes it from a checkout of `56d77f2`, with its
+dependencies installed and `bun run contracts:build` run.
