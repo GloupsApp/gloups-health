@@ -2,7 +2,7 @@ import * as Domain from '@alchemy.run/domain';
 import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
-import { Instant } from '../rules/calendar.ts';
+import { GivenInstant, Instant } from '../rules/calendar.ts';
 import { MealType } from '../rules/meal.ts';
 import { Session } from '../Session.middleware.ts';
 import { DayId } from './Day.id.ts';
@@ -28,7 +28,7 @@ export class EditMeal extends Domain.Command('EditMeal', {
     mealId: Id,
     title: Schema.optionalKey(Name),
     mealType: Schema.optionalKey(MealType),
-    eatenAt: Schema.optionalKey(Instant),
+    eatenAt: Schema.optionalKey(GivenInstant),
   },
   events: [MealEdited],
   rejects: [NotYours, MealNotFound],

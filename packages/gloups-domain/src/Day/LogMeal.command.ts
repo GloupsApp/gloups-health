@@ -2,10 +2,11 @@ import * as Domain from '@alchemy.run/domain';
 import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
-import { Instant } from '../rules/calendar.ts';
+import { GivenInstant } from '../rules/calendar.ts';
 import { MealSource, MealType } from '../rules/meal.ts';
 import { Session } from '../Session.middleware.ts';
 import { DayId } from './Day.id.ts';
+import { ReadingDismissed } from './DismissReading.command.ts';
 import { Foods, Id, Name, PhotoKey, Spread } from './limits.ts';
 import { DayMeal } from './Meal.ts';
 
@@ -24,7 +25,7 @@ export class LogMeal extends Domain.Command(
       day: DayId,
       /** Made by the phone, so a meal logged offline has its name before the server hears of it. */
       mealId: Id,
-      eatenAt: Instant,
+      eatenAt: GivenInstant,
       mealType: MealType,
       source: MealSource,
       title: Name,
@@ -34,7 +35,7 @@ export class LogMeal extends Domain.Command(
       photos: Schema.Array(PhotoKey).check(Schema.isMaxLength(10)),
       items: Foods,
     },
-    events: [MealLogged],
+    events: [MealLogged, ReadingDismissed],
     rejects: [NotYours],
   },
   { description: 'Log a meal the person ate, food by food, with its calories and macros.' },

@@ -12,7 +12,7 @@ import { isDayId } from './Day.id.ts';
 import { type DayState, holdsMeal, photosGivenUp } from './Day.state.ts';
 import { arePhotosOf } from './Meal.ts';
 import { MealNotFound } from './MealNotFound.rejection.ts';
-import { photosOf } from './Reading.ts';
+import { photosOf, runOf } from './Reading.ts';
 import { MealRemoved } from './RemoveMeal.command.ts';
 
 /**
@@ -35,12 +35,14 @@ export class AskingEstimate extends Domain.Decision(AskEstimate, {
     yield* mustOwn(id, isDayId);
     const photos = photosOf(aim);
     if (!arePhotosOf({ keys: photos, day: id, mealId })) return yield* NotYours.make();
-    if (isSettled(day.state, { aim, mealId, readingId })) return [];
+    const runId = runOf({ day: id, readingId });
+    // A reading leaves the day with its answer. Its name still pays for nothing else: the account holds it.
+    if (isSettled(day.state, { aim, mealId, readingId }) || Arr.contains(account.state.analyses.ids, runId)) return [];
     if (aim._tag !== 'NewMeal' && !holdsMeal({ day: day.state, mealId })) {
       return yield* MealNotFound.make();
     }
 
-    const reserved = yield* reserveAnalysis({ account: account.state, runId: readingId, now });
+    const reserved = yield* reserveAnalysis({ account: account.state, runId, now });
     // Told in words once its photo could not be read: nothing shows that photo any more.
     const unused = photosGivenUp({ day: day.state, mealId, kept: photos });
     return [

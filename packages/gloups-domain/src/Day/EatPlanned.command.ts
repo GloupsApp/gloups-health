@@ -2,10 +2,11 @@ import * as Domain from '@alchemy.run/domain';
 import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
-import { Instant } from '../rules/calendar.ts';
+import { GivenInstant } from '../rules/calendar.ts';
 import { MealType } from '../rules/meal.ts';
 import { Session } from '../Session.middleware.ts';
 import { DayId } from './Day.id.ts';
+import { ReadingDismissed } from './DismissReading.command.ts';
 import { Id } from './limits.ts';
 import { MealLogged } from './LogMeal.command.ts';
 
@@ -27,8 +28,8 @@ export class EatPlanned extends Domain.Command('EatPlanned', {
     to: DayId,
     mealType: MealType,
     mealId: Id,
-    eatenAt: Instant,
+    eatenAt: GivenInstant,
   },
-  events: [PlanEaten, MealLogged],
+  events: [PlanEaten, MealLogged, ReadingDismissed],
   rejects: [NotYours, PlanNotFound],
 }) {}

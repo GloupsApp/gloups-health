@@ -3,7 +3,7 @@ import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
-import { Instant } from '../rules/calendar.ts';
+import { GivenInstant, Instant } from '../rules/calendar.ts';
 import { Session } from '../Session.middleware.ts';
 
 /** What a scale can plausibly say of a person. */
@@ -14,7 +14,7 @@ export class WeighedIn extends Domain.Event('WeighedIn', { at: Instant, kg: Sche
 
 export class WeighIn extends Domain.Command('WeighIn', {
   middleware: [Session],
-  input: { person: PersonId, at: Instant, kg: Kg },
+  input: { person: PersonId, at: GivenInstant, kg: Kg },
   events: [WeighedIn],
   rejects: [NotYours],
 }) {}

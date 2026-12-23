@@ -326,12 +326,13 @@ describe('SplitMeal', () => {
     story(
       asSam,
       Story.given(day, logged(rice, chicken, food({ name: 'Flan', kcal: 200 }))),
-      Story.when(SplitMeal.make({ ...split, itemIds: ['m-1.2', 'm-1.1'] })),
+      Story.when(SplitMeal.make({ ...split, itemIds: ['m-1.2', 'm-1.1', 'm-1.9', 'm-1.1'] })),
       Story.then(
         day,
         MealSplit.make({
           mealId: 'm-1',
-          itemIds: ['m-1.2', 'm-1.1'],
+          // Those it had, once each.
+          itemIds: ['m-1.1', 'm-1.2'],
           meal: newMeal({
             ...lunch,
             id: 'm-2',
@@ -422,6 +423,40 @@ describe('RescaleMeal and SetEatenShare', () => {
       Story.then(day, EatenShareSet.make({ mealId: 'm-1', eatenShare: 1, items: [riceLine] })),
       Story.when(SetEatenShare.make({ ...on, mealId: 'gone', share: 'all' })),
       Story.rejected(MealNotFound.make()),
+    ),
+  );
+});
+
+describe('a meal told both of its scale and of what was left', () => {
+  /** 180 kcal, times 0.72, times a half. */
+  const both = moved(riceLine, { quantity: 50, grams: 50, kcal: 65, proteinG: 3.6, carbG: 7.2, fatG: 1.8, fiberG: 0.7 });
+  const smaller = MealRescaled.make({
+    mealId: 'm-1',
+    scaleFactor: 0.72,
+    items: [moved(riceLine, { kcal: 130, proteinG: 7.2, carbG: 14.4, fatG: 3.6, fiberG: 1.4 })],
+  });
+  const halfAgain = MealRescaled.make({
+    mealId: 'm-1',
+    scaleFactor: 1,
+    items: [moved(riceLine, { quantity: 50, grams: 50, kcal: 90, proteinG: 5, carbG: 10, fatG: 2.5, fiberG: 1 })],
+  });
+
+  it.effect('counts the same whichever is said first, and as at first once both are taken back', () =>
+    story(
+      asSam,
+      Story.given(day, logged(rice)),
+      Story.when(RescaleMeal.make({ ...on, size: 'smaller' })),
+      Story.then(day, smaller),
+      Story.when(SetEatenShare.make({ ...on, share: 'halfLeft' })),
+      Story.then(day, EatenShareSet.make({ mealId: 'm-1', eatenShare: 0.5, items: [both] })),
+      Story.when(RescaleMeal.make({ ...on, size: 'asIs' })),
+      Story.then(day, halfAgain),
+      Story.when(RescaleMeal.make({ ...on, size: 'smaller' })),
+      Story.then(day, MealRescaled.make({ mealId: 'm-1', scaleFactor: 0.72, items: [both] })),
+      Story.when(RescaleMeal.make({ ...on, size: 'asIs' })),
+      Story.then(day, halfAgain),
+      Story.when(SetEatenShare.make({ ...on, share: 'all' })),
+      Story.then(day, EatenShareSet.make({ mealId: 'm-1', eatenShare: 1, items: [riceLine] })),
     ),
   );
 });

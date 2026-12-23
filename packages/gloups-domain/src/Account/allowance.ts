@@ -11,7 +11,11 @@ import { AnalysisReserved } from './ReserveAnalysis.command.ts';
 
 interface Asked {
   readonly account: AccountState;
-  /** What the allowance goes to. Asked for again, it costs nothing more. */
+  /**
+   * What the allowance goes to. Asked for again, it costs nothing more, so
+   * whoever starts a run must first check that the account does not hold it:
+   * its name comes from the phone, and one used twice would be a free run.
+   */
   readonly runId: string;
   readonly now: DateTime.Utc;
 }

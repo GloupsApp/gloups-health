@@ -1,7 +1,7 @@
 import * as Schema from 'effect/Schema';
 
 import { Alternative, Food, Portion, Serving } from '../rules/meal.ts';
-import { Plan } from '../rules/planned.ts';
+import { Ingredient, Plan } from '../rules/planned.ts';
 
 /*
  * What a command accepts. The limits stop here: events and state set none,
@@ -12,9 +12,12 @@ import { Plan } from '../rules/planned.ts';
 const nonNegative = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
 const wholeCalories = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const text = (maximum: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(maximum));
+const atMost = (maximum: number) => Schema.String.check(Schema.isMaxLength(maximum));
 
-/** An id the phone or the server makes for a meal, a reading or a line. */
+/** An id the phone or the server makes for a meal or a reading. */
 export const Id = text(64);
+/** The name of a line: its meal's, and a number. */
+export const LineId = text(80);
 /** A meal's title, or the name of a food, brand included. */
 export const Name = text(200);
 export const Unit = text(24);
@@ -66,9 +69,12 @@ export const Spread = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum
 export const PhotoKey = text(300);
 /** What the person says of a meal, typed or spoken. */
 export const Words = text(1_000);
-export const Note = Schema.String.check(Schema.isMaxLength(500));
+export const Note = atMost(500);
 
 const { doneMealId: _made, ...plan } = Plan.fields;
+
+const aside = Schema.NullOr(atMost(200));
+const sentence = atMost(1_000);
 
 /** A plan as someone makes it: only eating it says which meal it became. */
 export const PlanInput = Schema.Struct({
@@ -79,4 +85,12 @@ export const PlanInput = Schema.Struct({
   carbG: nonNegative,
   fatG: nonNegative,
   fiberG: nonNegative,
+  minutes: Schema.NullOr(Schema.Int.check(Schema.isGreaterThan(0))),
+  ingredients: Schema.Array(
+    Schema.Struct({ ...Ingredient.fields, name: Name, quantity: aside, alternative: aside }),
+  ).check(Schema.isMaxLength(100)),
+  description: Schema.NullOr(sentence),
+  steps: Schema.Array(sentence).check(Schema.isMaxLength(100)),
+  batchId: Schema.NullOr(Id),
+  note: Schema.NullOr(sentence),
 });

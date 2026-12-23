@@ -4,7 +4,7 @@ import * as Schema from 'effect/Schema';
 import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { ActivityDay } from '../rules/body.ts';
-import { Instant, IsoDate } from '../rules/calendar.ts';
+import { GivenInstant, Instant, IsoDate } from '../rules/calendar.ts';
 import { Session } from '../Session.middleware.ts';
 import { Kg } from './WeighIn.command.ts';
 
@@ -31,7 +31,7 @@ export class SyncHealth extends Domain.Command('SyncHealth', {
       }),
     ).check(Schema.isMaxLength(90)),
     /** Two years of daily readings, what the phone sends on its first sync. */
-    weights: Schema.Array(Schema.Struct({ at: Instant, kg: Kg })).check(Schema.isMaxLength(800)),
+    weights: Schema.Array(Schema.Struct({ at: GivenInstant, kg: Kg })).check(Schema.isMaxLength(800)),
   },
   events: [HealthSynced],
   rejects: [NotYours],

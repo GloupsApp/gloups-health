@@ -250,10 +250,29 @@ describe('weigh-ins', () => {
       expect(Arr.map([19.9, 20, 400, 400.1], accepts)).toEqual([false, true, true, false]);
     }
   });
+
+  it('are taken at an instant a calendar has', () => {
+    const last = Date.UTC(2100, 0);
+    const instants = [-1, 0, last, last + 1, 9e15];
+    const expected = [false, true, true, false, false];
+    expect(Arr.map(instants, (at) => Schema.is(WeighIn.fields.at)(at))).toEqual(expected);
+    const { weights } = SyncHealth.fields;
+    expect(Arr.map(instants, (at) => Schema.is(weights)([{ at, kg: 75 }]))).toEqual(expected);
+  });
 });
 
 describe('a health sync', () => {
   const watch = (date: string, activeKcal: number, steps: number): ActivityDay => ({ date, activeKcal, steps });
+
+  it.effect('starts the journey when nothing came before it', () =>
+    story(
+      today,
+      asSam,
+      sync([{ at: yesterday, kg: 75 }]),
+      Story.then(body, synced([{ at: yesterday, kg: 75 }])),
+      shows({ startedAt: now }),
+    ),
+  );
 
   it.effect('brings what is new, and says how much that was', () =>
     story(

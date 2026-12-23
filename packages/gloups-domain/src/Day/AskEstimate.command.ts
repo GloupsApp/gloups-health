@@ -4,7 +4,7 @@ import * as Schema from 'effect/Schema';
 import { QuotaExhausted } from '../Account/QuotaExhausted.rejection.ts';
 import { AnalysisReserved } from '../Account/ReserveAnalysis.command.ts';
 import { NotYours } from '../NotYours.rejection.ts';
-import { Instant } from '../rules/calendar.ts';
+import { GivenInstant, Instant } from '../rules/calendar.ts';
 import { Language } from '../rules/language.ts';
 import { Session } from '../Session.middleware.ts';
 import { Throttle } from '../Throttle.middleware.ts';
@@ -56,7 +56,7 @@ export class AskEstimate extends Domain.Command('AskEstimate', {
     /** For a new meal, the name it will have. Asked for again under another reading, it is still one meal. */
     mealId: Id,
     aim: AimInput,
-    eatenAt: Instant,
+    eatenAt: GivenInstant,
     /** What the person reads, so the foods are named in it. */
     language: Language,
   },

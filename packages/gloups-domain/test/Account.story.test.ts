@@ -165,6 +165,19 @@ describe('what the store says', () => {
     ),
   );
 
+  it.effect('has the last word when it speaks twice of the same instant', () =>
+    story(
+      says('RENEWAL'),
+      started(),
+      says('EXPIRATION'),
+      Story.then(account, PlanEnded.make({ saidAt: wednesday })),
+      shows(wednesday, { tier: 'free', analyses: 3 }),
+      says('RENEWAL'),
+      started(),
+      shows(wednesday, { tier: 'paid', analyses: null }),
+    ),
+  );
+
   it.effect('counts in the order the store saw it, not the order it arrives', () =>
     story(
       says('RENEWAL'),

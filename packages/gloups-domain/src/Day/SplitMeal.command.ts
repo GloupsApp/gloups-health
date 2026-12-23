@@ -5,7 +5,7 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { Session } from '../Session.middleware.ts';
 import { DayId } from './Day.id.ts';
 import { ItemNotFound } from './ItemNotFound.rejection.ts';
-import { Id } from './limits.ts';
+import { Id, LineId } from './limits.ts';
 import { DayMeal } from './Meal.ts';
 import { MealNotFound } from './MealNotFound.rejection.ts';
 
@@ -14,7 +14,7 @@ export class WholeMeal extends Domain.Rejection('WholeMeal', {}, { httpApiStatus
 
 export class MealSplit extends Domain.Event('MealSplit', {
   mealId: Schema.String,
-  /** The lines that were named: those it had left it. */
+  /** The lines that left it, in its order. */
   itemIds: Schema.Array(Schema.String),
   /** The meal they make, under names of its own. */
   meal: DayMeal,
@@ -26,7 +26,7 @@ export class SplitMeal extends Domain.Command('SplitMeal', {
   input: {
     day: DayId,
     mealId: Id,
-    itemIds: Schema.Array(Schema.String),
+    itemIds: Schema.Array(LineId).check(Schema.isMaxLength(100)),
     newMealId: Id,
   },
   events: [MealSplit],

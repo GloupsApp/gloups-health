@@ -50,6 +50,15 @@ export const Reading = Schema.Struct({
 });
 export type Reading = typeof Reading.Type;
 
+/**
+ * The run an analysis is set aside for, and given back to. The phone names a
+ * reading, so its day is part of the name: used again on another day, it is
+ * another run, which costs its own.
+ */
+export function runOf({ day, readingId }: { readonly day: string; readonly readingId: string }): string {
+  return `${day}/${readingId}`;
+}
+
 /** How the person told of it. */
 export function sourceOf(aim: Aim): MealSource {
   if (aim._tag !== 'NewMeal') return 'text';

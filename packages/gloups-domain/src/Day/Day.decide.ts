@@ -67,6 +67,15 @@ function openReading(day: DayState, command: { readonly readingId: string; reado
   );
 }
 
+/**
+ * What ends the readings of a meal that is there before their answer: said, so
+ * that what they set aside is given back. One that failed says so already.
+ */
+export function overtaken({ day, mealId }: { readonly day: DayState; readonly mealId: string }): ReadingDismissed[] {
+  const open = Arr.filter(day.reading, (one) => one.mealId === mealId && one.failed === null);
+  return Arr.map(open, (one) => ReadingDismissed.make({ readingId: one.id, unread: one.foods.length === 0 }));
+}
+
 /** What removing a meal records: nothing for one that is neither there nor being read. */
 function removal(day: DayState, mealId: string): MealRemoved[] {
   if (!knowsMeal({ day, mealId })) return [];
@@ -81,6 +90,7 @@ export const decideDay = {
     // Sent again after its receipt is gone: it is already here.
     if (holdsMeal({ day, mealId })) return [];
     return [
+      ...overtaken({ day, mealId }),
       MealLogged.make({
         meal: newMeal({
           ...said,
@@ -155,7 +165,7 @@ export const decideDay = {
     return [
       MealSplit.make({
         mealId: meal.id,
-        itemIds,
+        itemIds: Arr.map(namedLines({ meal, itemIds }), (line) => line.id),
         meal: newMeal({
           ...meal,
           id: command.newMealId,

@@ -6,8 +6,9 @@ import * as Option from 'effect/Option';
 import { mustOwn } from '../owned.ts';
 import { foodFromPlan } from '../rules/planned.ts';
 import { Day } from './Day.aggregate.ts';
+import { overtaken } from './Day.decide.ts';
 import { isDayId } from './Day.id.ts';
-import { holdsMeal } from './Day.state.ts';
+import { holdsMeal, photosFor } from './Day.state.ts';
 import { EatPlanned, PlanEaten, PlanNotFound } from './EatPlanned.command.ts';
 import { MealLogged } from './LogMeal.command.ts';
 import { newMeal } from './Meal.ts';
@@ -37,9 +38,13 @@ export class EatingPlanned extends Domain.Decision(EatPlanned, {
       spread: 0,
       model: null,
       scale: null,
-      photos: [],
+      photos: photosFor({ day: to.state, mealId }),
       foods: [foodFromPlan(plan)],
     });
-    return [eaten, to.record(MealLogged.make({ meal }))];
+    return [
+      eaten,
+      ...Arr.map(overtaken({ day: to.state, mealId }), (event) => to.record(event)),
+      to.record(MealLogged.make({ meal })),
+    ];
   }),
 }) {}

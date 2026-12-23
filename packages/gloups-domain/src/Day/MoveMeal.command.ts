@@ -2,10 +2,11 @@ import * as Domain from '@alchemy.run/domain';
 import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
-import { Instant } from '../rules/calendar.ts';
+import { GivenInstant } from '../rules/calendar.ts';
 import { MealType } from '../rules/meal.ts';
 import { Session } from '../Session.middleware.ts';
 import { DayId } from './Day.id.ts';
+import { ReadingDismissed } from './DismissReading.command.ts';
 import { Id } from './limits.ts';
 import { MealLogged } from './LogMeal.command.ts';
 import { MealNotFound } from './MealNotFound.rejection.ts';
@@ -21,7 +22,7 @@ export class MealMovedAway extends Domain.Event('MealMovedAway', {
 /** Puts a meal on another day: it leaves one and joins the other, or neither. */
 export class MoveMeal extends Domain.Command('MoveMeal', {
   middleware: [Session],
-  input: { from: DayId, to: DayId, mealId: Id, eatenAt: Instant, mealType: MealType },
-  events: [MealMovedAway, MealLogged],
+  input: { from: DayId, to: DayId, mealId: Id, eatenAt: GivenInstant, mealType: MealType },
+  events: [MealMovedAway, MealLogged, ReadingDismissed],
   rejects: [NotYours, MealNotFound],
 }) {}

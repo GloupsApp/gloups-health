@@ -17,7 +17,7 @@ export interface PersonalRecord {
   readonly timeZone: string;
   /** What they said was wrong, in their words: the latest 5. */
   readonly corrections: readonly string[];
-  /** The latest 120 estimated meals, lines in order. */
+  /** The latest 120 meals, however they were logged, lines in order. */
   readonly meals: readonly PastMeal[];
   /** The latest 60. */
   readonly fixes: readonly PortionFix[];

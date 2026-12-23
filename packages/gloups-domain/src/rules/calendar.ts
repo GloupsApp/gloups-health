@@ -10,6 +10,12 @@ import * as Str from 'effect/String';
  */
 export const Instant = Schema.Int;
 
+/**
+ * An instant someone sends, from 1970 to 2100. Events keep any whole number for
+ * ever, and one no calendar has would fail every later read of its day.
+ */
+export const GivenInstant = Instant.check(Schema.isBetween({ minimum: 0, maximum: Date.UTC(2100, 0) }));
+
 export const DAY_MS = 86_400_000;
 
 /** The clock of someone who has not said theirs yet. */

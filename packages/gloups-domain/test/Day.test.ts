@@ -26,9 +26,12 @@ import { LogMeal } from '../src/Day/LogMeal.command.ts';
 import { MoveMeal } from '../src/Day/MoveMeal.command.ts';
 import { MovingMeal } from '../src/Day/MovingMeal.decision.ts';
 import { PlanMeal } from '../src/Day/PlanMeal.command.ts';
+import type { Aim } from '../src/Day/Reading.ts';
 import { RecordEstimate } from '../src/Day/RecordEstimate.command.ts';
 import { RemoveMeal } from '../src/Day/RemoveMeal.command.ts';
 import { RemoveMealItem } from '../src/Day/RemoveMealItem.command.ts';
+import { RescaleMeal } from '../src/Day/RescaleMeal.command.ts';
+import { ResizeMealItem } from '../src/Day/ResizeMealItem.command.ts';
 import { RestartReading } from '../src/Day/RestartReading.command.ts';
 import { SetEatenShare } from '../src/Day/SetEatenShare.command.ts';
 import { SplitMeal } from '../src/Day/SplitMeal.command.ts';
@@ -36,9 +39,10 @@ import { SwapMealItem } from '../src/Day/SwapMealItem.command.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';
 import { PersonId } from '../src/Person.id.ts';
 import { daySummary } from '../src/rules/day.ts';
+import type { Food } from '../src/rules/meal.ts';
 import { planOf } from '../src/rules/planned.ts';
 import { Session } from '../src/Session.middleware.ts';
-import { Throttle } from '../src/Throttle.middleware.ts';
+import { Throttle, Throttled } from '../src/Throttle.middleware.ts';
 import { chicken, Days, food, lunch, monday, noon, other, rice, sam, tuesday } from './Day.fixtures.ts';
 
 const inMemory = Days.layer(DaySheetLive).pipe(Layer.provide(Domain.InMemory));
@@ -61,12 +65,24 @@ describe('the days as clients reach them', () => {
     views: ['DaySheet'],
   }) {}
 
-  const signedIn = (person: string) =>
+  const typed = {
+    day: monday,
+    mealId: 'm-1',
+    eatenAt: lunch.eatenAt,
+    mealType: lunch.mealType,
+    source: 'manual',
+    title: lunch.title,
+    spread: 0,
+    photos: [],
+    items: [rice, chicken],
+  } as const;
+
+  const signedIn = (person: string, throttle: Throttle['Service'] = (effect) => effect) =>
     DaysApi.clientInProcess.pipe(
       Effect.provide(
         Layer.merge(
           Layer.succeed(Session, Effect.provideService(CurrentPerson, { personId: PersonId.make(person) })),
-          Layer.succeed(Throttle, (effect) => effect),
+          Layer.succeed(Throttle, throttle),
         ),
       ),
     );
@@ -74,18 +90,7 @@ describe('the days as clients reach them', () => {
   it.live('show their owner the day as the summary reads it, and nobody else', () =>
     Effect.gen(function* () {
       const asSam = yield* signedIn('sam');
-      const { title, eatenAt, mealType } = lunch;
-      const { stream, version } = yield* asSam.LogMeal({
-        day: monday,
-        mealId: 'm-1',
-        eatenAt,
-        mealType,
-        source: 'manual',
-        title,
-        spread: 0,
-        photos: [],
-        items: [rice, chicken],
-      });
+      const { stream, version } = yield* asSam.LogMeal(typed);
       const sheet = yield* asSam.DaySheet.get(monday, { atLeast: { stream, version } });
       const body = {
         startedAt: noon,
@@ -108,6 +113,24 @@ describe('the days as clients reach them', () => {
       expect(refused).toEqual(NotYours.make());
     }).pipe(Effect.scoped, Effect.provide(inMemory)),
   );
+
+  it.live('limit how often the model is asked, and nothing that costs nothing', () =>
+    Effect.gen(function* () {
+      const asSam = yield* signedIn('sam', () => Throttled.make());
+      yield* asSam.LogMeal(typed);
+      const refused = yield* asSam
+        .AskEstimate({
+          day: monday,
+          readingId: 'r-1',
+          mealId: 'm-1',
+          aim: { _tag: 'MoreFoods', text: 'a flan' },
+          eatenAt: noon,
+          language: 'en',
+        })
+        .pipe(Effect.flip);
+      expect(refused).toEqual(Throttled.make());
+    }).pipe(Effect.scoped, Effect.provide(inMemory)),
+  );
 });
 
 /** One thing done to a day, on meals, foods and readings few enough to meet each other. */
@@ -120,6 +143,8 @@ const Step = Schema.Struct({
     'removeItem',
     'split',
     'share',
+    'rescale',
+    'resize',
     'cook',
     'move',
     'plan',
@@ -166,6 +191,8 @@ function commandOf({ does, line, meal: mealId, onTuesday, second }: Step) {
     removeItem: RemoveMealItem.make({ day, mealId, itemId }),
     split: SplitMeal.make({ day, mealId, itemIds: [itemId], newMealId: second }),
     share: SetEatenShare.make({ day, mealId, share: line > 1 ? 'halfLeft' : 'all' }),
+    rescale: RescaleMeal.make({ day, mealId, size: line > 1 ? 'smaller' : 'asIs' }),
+    resize: ResizeMealItem.make({ day, mealId, itemId, quantity: line > 1 ? 250 : 40 }),
     cook: ConfirmCooking.make({ day, mealId, fat: false }),
     move: MoveMeal.make({ from: day, to: line === 0 ? day : elsewhere, mealId, eatenAt: noon, mealType: moment }),
     plan: PlanMeal.make({ day, mealType: moment, plan: lentils }),
@@ -182,7 +209,7 @@ function commandOf({ does, line, meal: mealId, onTuesday, second }: Step) {
       mealType: 'lunch',
       eatenAt: noon,
       spread: 0.1,
-      scale: null,
+      scale: 'a fork',
       model: 'a-model',
       items: [rice],
     }),
@@ -215,6 +242,40 @@ const send = Effect.fn('send')(function* (command: ReturnType<typeof commandOf>)
     }
   }
 });
+
+it.effect('takes what is resized, added or read later as it counts by then, so all of it comes back in full', () =>
+  Effect.gen(function* () {
+    const days = yield* Day;
+    const on = { day: monday, mealId: 'm-1' } as const;
+    const asked = { ...on, eatenAt: noon, language: 'en' } as const;
+    const reads = Effect.fn('reads')(function* (readingId: string, aim: Aim, items: readonly Food[]) {
+      yield* send(AskEstimate.make({ ...asked, readingId, aim }));
+      const run = { day: monday, readingId, attempt: 1 };
+      yield* send(RestartReading.make(run));
+      const said = { title: 'Read', mealType: 'lunch', eatenAt: noon, spread: 0.1, model: 'a-model' } as const;
+      yield* send(RecordEstimate.make({ ...run, ...said, scale: 'a fork', items }));
+    });
+    const counts = (...kcals: readonly number[]) =>
+      Effect.map(days.get(monday), ({ meals }) => {
+        const lines = Arr.flatMap(meals, ({ items }) => items);
+        expect(Arr.map(lines, ({ portion }) => portion.kcal)).toEqual(kcals);
+      });
+
+    yield* reads('r-1', { _tag: 'NewMeal', evidence: { _tag: 'Words', text: 'rice', spoken: false } }, [rice]);
+    yield* send(RescaleMeal.make({ ...on, size: 'smaller' }));
+    yield* send(SetEatenShare.make({ ...on, share: 'halfLeft' }));
+    yield* counts(65);
+    // Twice what was eaten is twice what was served.
+    yield* send(ResizeMealItem.make({ ...on, itemId: 'm-1.0', quantity: 100 }));
+    yield* send(AddFoods.make({ ...on, items: [food({ name: 'Oil', kcal: 90 })] }));
+    yield* reads('r-2', { _tag: 'MoreFoods', text: 'a flan' }, [food({ name: 'Flan', kcal: 180 })]);
+    yield* counts(130, 90, 180);
+    yield* send(SetEatenShare.make({ ...on, share: 'all' }));
+    yield* counts(260, 180, 360);
+    yield* send(RescaleMeal.make({ ...on, size: 'asIs' }));
+    yield* counts(361, 250, 500);
+  }).pipe(Effect.provideService(CurrentPerson, { personId: sam }), Effect.provide(inMemory)),
+);
 
 it.effect.prop(
   'whatever is sent to two days, alone or together, no rule breaks and no line is there twice',
