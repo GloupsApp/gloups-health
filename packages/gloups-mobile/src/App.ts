@@ -1,28 +1,189 @@
-import * as Appearance from "@effect/ui-native/kit/Appearance";
 import * as Native from "@effect/ui-native/Native";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
+import * as Router from "effect/ui/Router";
+import * as RouterStack from "effect/ui/RouterStack";
 import * as UiSchema from "effect/ui/UiSchema";
 
-const Scheme = Schema.Literals(["light", "dark"]);
+import {
+  Ambient,
+  AmbientMessage,
+  initial,
+  PaintWindow,
+  Surroundings,
+} from "./ambient/components/Ambient.ts";
+import { ScanSession } from "./ambient/components/ScanSession.ts";
+import { Unsaved } from "./ambient/components/Unsaved.ts";
+import { theme } from "./kit/theme.ts";
+import { ToastHost } from "./kit/ToastHost.ts";
+import { Toasts } from "./kit/Toasts.ts";
+import * as Insets from "./native/Insets.ts";
+import { NativeStack } from "./native/Screens.ts";
+import { ActivityPage } from "./pages/activity.ts";
+import { BatchPage } from "./pages/batch/index.ts";
+import { BatchSessionPage } from "./pages/batch/session.ts";
+import { CameraPage } from "./pages/camera.ts";
+import { CoachPage } from "./pages/coach.ts";
+import { ConsentPage } from "./pages/consent.ts";
+import { CoursesPage } from "./pages/courses.ts";
+import { DayPage } from "./pages/day.ts";
+import { HistoryPage } from "./pages/history.ts";
+import { LogPage } from "./pages/log.ts";
+import { MacroPage } from "./pages/macro.ts";
+import { ManualPage } from "./pages/manual.ts";
+import { MealPage } from "./pages/meal.ts";
+import { NutrientPage } from "./pages/nutrient.ts";
+import { OnboardingPage } from "./pages/onboarding.ts";
+import { PaywallPage } from "./pages/paywall.ts";
+import { PhotoPage } from "./pages/photo.ts";
+import { ProductPage } from "./pages/product.ts";
+import { ProductsPage } from "./pages/products.ts";
+import { ScannerPage } from "./pages/scanner.ts";
+import { SessionPage } from "./pages/session.ts";
+import { AgentsPage } from "./pages/settings/agents.ts";
+import { FavoritesPage } from "./pages/settings/favorites.ts";
+import { HealthPage } from "./pages/settings/health.ts";
+import { KitchenPage } from "./pages/settings/kitchen.ts";
+import { OfflinePage } from "./pages/settings/offline.ts";
+import { ProfilePage } from "./pages/settings/profile.ts";
+import { SignInPage } from "./pages/sign-in.ts";
+import { TabsPage } from "./pages/Tabs.ts";
+import { Unavailable } from "./pages/Unavailable.ts";
+import { WeekPage } from "./pages/week.ts";
+import { WeightPage } from "./pages/weight.ts";
+import { WelcomePage } from "./pages/welcome.ts";
+import { AppRoute, presentationOf } from "./routes.ts";
 
-const Message = UiSchema.TaggedEnum({ SchemeChanged: { scheme: Scheme } });
-
-/** The window's own colours, from `app.json`, so a launch shows no seam. */
-export const background = { dark: "#17110D", light: "#F5F0E8" } as const;
-
-export const App = Native.component({
-  name: "App",
-  props: Schema.Struct({ scheme: Scheme }),
-  model: Scheme,
-  message: Message,
-}).make({
-  init: ($) => $.props.scheme,
-  update: { SchemeChanged: (_, { scheme }) => scheme },
-  subscriptions: () => [
-    Appearance.onChange((scheme) => Message.SchemeChanged({ scheme })),
-  ],
-  view: (h, scheme) =>
-    h.view
-      .props({ testID: "app" })
-      .style({ backgroundColor: background[scheme], flex: 1 }),
+const Message = UiSchema.TaggedEnum({
+  Navigated: { navigation: RouterStack.Navigation(AppRoute) },
+  /** Native closed screens, or was stopped from it: the Router follows. */
+  Dismissed: { count: Schema.Int },
+  MeasuredInsets: { insets: Insets.Insets },
 });
+
+const AppView = Native.component({
+  name: "App",
+  props: Schema.Struct({
+    stack: RouterStack.Stack(AppRoute),
+    surroundings: Surroundings,
+  }),
+  model: Schema.Struct({ stack: RouterStack.Stack(AppRoute) }),
+  message: Message,
+  reads: { app: Ambient, unsaved: Unsaved },
+}).make({
+  init: ($) => ({ stack: $.props.stack }),
+  update: {
+    Dismissed: ($, { count }) =>
+      $.run(
+        ...Arr.makeBy(count, () => Router.Back.make({}).pipe(Command.asNoop))
+      ),
+    MeasuredInsets: ($, { insets }) =>
+      $.send(Ambient, AmbientMessage.ChangedInsets({ insets })),
+    Navigated: ($, { navigation }) =>
+      $.evolve({
+        stack: (stack) => RouterStack.follow(AppRoute, stack, navigation),
+      }),
+  },
+  subscriptions: ({ model }) => [
+    RouterStack.subscription(AppRoute, model.stack, (navigation) =>
+      Message.Navigated({ navigation })
+    ),
+  ],
+  view: (h, { stack }) => {
+    const { app, unsaved } = h.reads;
+    const top = Arr.lastNonEmpty(stack);
+    const [first] = stack;
+
+    return Insets.SafeAreaProvider(h, (insets) =>
+      Message.MeasuredInsets({ insets })
+    ).children(
+      NativeStack(h, {
+        background: theme(app.scheme).color.background,
+        entries: stack,
+        onDismissCancelled: (count) => Message.Dismissed({ count }),
+        onDismissed: (count) => Message.Dismissed({ count }),
+        options: (route) => ({
+          ...presentationOf(route),
+          blocked: unsaved && route === top.route,
+        }),
+        screen: (_, { id, route }) => {
+          const fallback = () =>
+            Unavailable(h, {
+              onClose:
+                id === first.id ? undefined : Message.Dismissed({ count: 1 }),
+            });
+
+          // The view gathers what each page requires.
+          return h.view.style({ flex: 1 }).children(
+            AppRoute.match(route, {
+              Activity: () => ActivityPage(h, { fallback }),
+              Agents: () => AgentsPage(h, { fallback }),
+              Batch: () => BatchPage(h, { fallback }),
+              BatchSession: () => BatchSessionPage(h, { fallback }),
+              Camera: ({ search }) =>
+                CameraPage(h, { fallback, props: search }),
+              Coach: ({ search }) => CoachPage(h, { fallback, props: search }),
+              Consent: () => ConsentPage(h, { fallback }),
+              Courses: () => CoursesPage(h, { fallback }),
+              Day: ({ params }) => DayPage(h, { fallback, props: params }),
+              Favorites: () => FavoritesPage(h, { fallback }),
+              Health: () => HealthPage(h, { fallback }),
+              History: () => HistoryPage(h, { fallback }),
+              Kitchen: () => KitchenPage(h, { fallback }),
+              Log: ({ search }) => LogPage(h, { fallback, props: search }),
+              Macro: ({ params }) => MacroPage(h, { fallback, props: params }),
+              Manual: ({ search }) =>
+                ManualPage(h, { fallback, props: search }),
+              Meal: ({ params, search }) =>
+                MealPage(h, { fallback, props: { ...params, ...search } }),
+              Nutrient: ({ params }) =>
+                NutrientPage(h, { fallback, props: params }),
+              Offline: () => OfflinePage(h, { fallback }),
+              Onboarding: () => OnboardingPage(h, { fallback }),
+              Paywall: ({ search }) =>
+                PaywallPage(h, { fallback, props: search }),
+              Photo: ({ params, search }) =>
+                PhotoPage(h, { fallback, props: { ...params, ...search } }),
+              Product: ({ search }) =>
+                ProductPage(h, { fallback, props: search }),
+              Products: () => ProductsPage(h, { fallback }),
+              Profile: () => ProfilePage(h, { fallback }),
+              Scanner: ({ search }) =>
+                ScannerPage(h, { fallback, props: search }),
+              Session: () => SessionPage(h, { fallback }),
+              SignIn: ({ search }) =>
+                SignInPage(h, { fallback, props: search }),
+              Tabs: () => TabsPage(h, { fallback }),
+              Week: () => WeekPage(h, { fallback }),
+              Weight: () => WeightPage(h, { fallback }),
+              Welcome: () => WelcomePage(h, { fallback }),
+            })
+          );
+        },
+      }),
+      ToastHost(h, {})
+    );
+  },
+});
+
+/** What the first screen needs, read before it is drawn. */
+export const props = Effect.gen(function* () {
+  const { stack } = yield* RouterStack.props(AppRoute);
+
+  return { stack, surroundings: yield* initial };
+});
+
+/** The app, with the state every screen shares. */
+export const App = Component.provide(AppView, [
+  PaintWindow.layer,
+  {
+    provider: Ambient,
+    props: ({ surroundings }) => ({ initial: surroundings }),
+  },
+  Unsaved,
+  ScanSession,
+  Toasts,
+]);

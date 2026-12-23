@@ -1,0 +1,131 @@
+import * as Native from "@effect/ui-native/Native";
+import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
+import * as UiSchema from "effect/ui/UiSchema";
+
+import { Ambient } from "#ambient/components/Ambient";
+import {
+  ScanSession,
+  ScanSessionMessage,
+} from "#ambient/components/ScanSession";
+import { t } from "#i18n/index";
+import { theme } from "#kit/theme";
+import { hasLiquidGlass } from "#native/Glass";
+import { Tabs } from "#native/Screens";
+
+import bowlSelected from "../../assets/tabs/bowl-selected.png";
+import bowl from "../../assets/tabs/bowl.png";
+import curveSelected from "../../assets/tabs/curve-selected.png";
+import curve from "../../assets/tabs/curve.png";
+import panSelected from "../../assets/tabs/pan-selected.png";
+import pan from "../../assets/tabs/pan.png";
+import slidersSelected from "../../assets/tabs/sliders-selected.png";
+import sliders from "../../assets/tabs/sliders.png";
+import { AppRoute } from "../routes.ts";
+import { Accessory, FloatingAccessory } from "./Accessory.ts";
+import { KitchenTab } from "./tabs/Kitchen.ts";
+import { ProgressTab } from "./tabs/Progress.ts";
+import { SettingsTab } from "./tabs/Settings.ts";
+import { TodayTab } from "./tabs/Today.ts";
+import { Unavailable } from "./Unavailable.ts";
+
+const Message = UiSchema.TaggedEnum({
+  /** Native's own count comes back with each tab it selects. */
+  SelectedTab: { key: Schema.String, provenance: Schema.Int },
+  OpenedKitchen: {},
+  PressedAdd: {},
+  PressedCompare: {},
+  PressedEnd: {},
+});
+
+/** The app's first screen: four tabs, and what the bar carries over them. */
+export const TabsPage = Native.component({
+  name: "TabsPage",
+  model: Schema.Struct({ selected: Schema.String, provenance: Schema.Int }),
+  message: Message,
+  reads: { app: Ambient, products: ScanSession },
+}).make({
+  init: () => ({ provenance: 0, selected: "today" }),
+  update: {
+    OpenedKitchen: ($) => $.evolve({ selected: "kitchen" }),
+    PressedAdd: ($) => $.run(AppRoute.Camera.push().pipe(Command.asNoop)),
+    PressedCompare: ($) => $.run(AppRoute.Session.push().pipe(Command.asNoop)),
+    PressedEnd: ($) => $.send(ScanSession, ScanSessionMessage.Cleared()),
+    SelectedTab: ($, { key, provenance }) =>
+      $.evolve({ provenance, selected: key }),
+  },
+  view: (h, { provenance, selected }) => {
+    const { insets, language, scheme } = h.reads.app;
+    const { color } = theme(scheme);
+    const fallback = () => Unavailable(h);
+    const accessory = {
+      onAdd: Message.PressedAdd(),
+      onCompare: Message.PressedCompare(),
+      onEnd: Message.PressedEnd(),
+      products: h.reads.products,
+    };
+
+    return h.view.style({ flex: 1 }).children(
+      Tabs(h, {
+        accessory: (placement) => Accessory(h, { ...accessory, placement }),
+        androidBar: {
+          background: color.card,
+          indicator: color.surface,
+          label: color.inkSecondary,
+          ripple: color.surface,
+          selectedLabel: color.accentText,
+        },
+        // The icons keep their own two tones: the tint only reaches the words.
+        items: [
+          {
+            content: TodayTab(h, {
+              fallback,
+              onEmit: { OpenedKitchen: () => Message.OpenedKitchen() },
+            }),
+            icon: bowl,
+            key: "today",
+            selectedIcon: bowlSelected,
+            title: t(language, "home.tabs.today"),
+          },
+          {
+            content: KitchenTab(h, { fallback }),
+            icon: pan,
+            key: "kitchen",
+            selectedIcon: panSelected,
+            title: t(language, "home.tabs.kitchen"),
+          },
+          {
+            content: ProgressTab(h, { fallback }),
+            icon: curve,
+            key: "progress",
+            selectedIcon: curveSelected,
+            title: t(language, "home.tabs.progress"),
+          },
+          {
+            content: SettingsTab(h, { fallback }),
+            icon: sliders,
+            key: "settings",
+            selectedIcon: slidersSelected,
+            title: t(language, "home.tabs.settings"),
+          },
+        ],
+        onSelect: (key, count) =>
+          Message.SelectedTab({ key, provenance: count }),
+        provenance,
+        selected,
+        tint: color.accentText,
+      }),
+      // No tab has a title bar: without it, what scrolls shows by the clock.
+      h.view.style({
+        backgroundColor: color.background,
+        height: insets.top,
+        left: 0,
+        pointerEvents: "none",
+        position: "absolute",
+        right: 0,
+        top: 0,
+      }),
+      !hasLiquidGlass() && FloatingAccessory(h, accessory)
+    );
+  },
+});
