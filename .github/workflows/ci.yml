@@ -162,8 +162,8 @@ jobs:
       - *node
       - *install
       # One `nx run` each: it fails on an unknown project or target, where
-      # `run-many` runs nothing and passes. These packages ship as source, so
-      # there is nothing to build.
+      # `run-many` runs nothing and passes. These packages ship as source; Nx
+      # builds the contracts the client imports.
       - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
         run: bun run nx run @gloups/domain:test
       - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
@@ -272,7 +272,8 @@ jobs:
           path: ${{ runner.temp }}/e2e-timings.json
       - *budget
 
-  # The API's Worker tests, on a local workerd. They need no Cloudflare account.
+  # What only a real host shows of the API, the domain and the client, on a
+  # local workerd. They need no Cloudflare account.
   worker:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -284,13 +285,17 @@ jobs:
       - *checkout
       - *bun
       - id: affected
-        run: bun scripts/ci-affected.ts gloups-server
+        run: bun scripts/ci-affected.ts gloups-client gloups-domain gloups-server
       - *node-cache
       - *node
       - *install
       # `nx run` fails on an unknown project or target.
-      - if: steps.affected.outputs.run != 'false'
+      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
         run: bun run nx run @gloups/server:test:worker
+      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
+        run: bun run nx run @gloups/domain:test:worker
+      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
+        run: bun run nx run @gloups/client:test:worker
       - *budget
 
   web:
