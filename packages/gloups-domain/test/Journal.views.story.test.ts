@@ -3,6 +3,7 @@ import type * as Aggregate from '@alchemy.run/domain/Aggregate';
 import { Story } from '@alchemy.run/domain/Story';
 import { describe, expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
+import * as DateTime from 'effect/DateTime';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Stream from 'effect/Stream';
@@ -22,7 +23,8 @@ import { MealPlanned } from '../src/Day/PlanMeal.command.ts';
 import { MealRemoved } from '../src/Day/RemoveMeal.command.ts';
 import { PlanRemoved } from '../src/Day/RemovePlan.command.ts';
 import { MealItemResized } from '../src/Day/ResizeMealItem.command.ts';
-import { FoodSpotted } from '../src/Day/SpotFood.command.ts';
+import { ReadingRestarted } from '../src/Day/RestartReading.command.ts';
+import { FoodSpotted, SpotFood } from '../src/Day/SpotFood.command.ts';
 import { Habits } from '../src/Journal/Habits.view.ts';
 import { MealHistory } from '../src/Journal/MealHistory.query.ts';
 import { isMonthId, MonthId, monthIdOf } from '../src/Journal/Month.id.ts';
@@ -275,7 +277,7 @@ describe('a day', () => {
 
 class JournalApi extends Domain.Api('JournalApi', {
   model: Journal,
-  commands: ['LogMeal'],
+  commands: ['LogMeal', 'EditMeal'],
   views: ['MonthBook', 'WeekPlan', 'Shelf', 'Habits'],
   queries: ['MealHistory'],
 }) {}
@@ -341,6 +343,17 @@ describe('the journal, through an Api', () => {
     }).pipe(Effect.scoped, Effect.provide(Journal.layer(handlers).pipe(Layer.provide(Domain.InMemory)))),
   );
 
+  it.live('searches a name that was just given, when the history is the first thing read', () =>
+    Effect.gen(function* () {
+      const asOwner = yield* signedIn(sam);
+      yield* asOwner.LogMeal(lunch);
+      // The shelf hears nothing of a new name: only the month can say it is not there yet.
+      const { stream, version } = yield* asOwner.EditMeal({ day: monday, mealId: 'm-1', title: 'Risotto' });
+      const { entries } = yield* asOwner.MealHistory({ words: 'risotto' }, { atLeast: { stream, version } });
+      expect(entries).toMatchObject([{ meals: [{ id: 'm-1', title: 'Risotto' }] }]);
+    }).pipe(Effect.scoped, Effect.provide(Journal.layer(handlers).pipe(Layer.provide(Domain.InMemory)))),
+  );
+
   it.live('tells a screen that watches a view which passes nothing on', () =>
     Effect.gen(function* () {
       const asOwner = yield* signedIn(sam);
@@ -352,6 +365,47 @@ describe('the journal, through an Api', () => {
         Stream.runLast,
       );
       expect(seen).toMatchObject({ _tag: 'Some', value: { state: { meals: [{ id: 'm-2' }, { id: 'm-1' }] } } });
+    }).pipe(Effect.scoped, Effect.provide(Journal.layer(handlers).pipe(Layer.provide(Domain.InMemory)))),
+  );
+});
+
+describe('what the journal keeps', () => {
+  it.effect('no event with the plans, the months and the habits, which would hold all of them each time', () =>
+    story(
+      asSam,
+      log(monday, 'm-1', noon),
+      plan(monday),
+      Story.emitted(WeekPlan, weekIdOf(sam, '2026-12-21'), []),
+      Story.emitted(Shelf, sam, []),
+      Story.emitted(Habits, sam, []),
+    ),
+  );
+
+  it.live('nothing of the foods a day shows while it is read, in its month or its week', () =>
+    Effect.gen(function* () {
+      const days = yield* Day;
+      const asOwner = yield* signedIn(sam);
+      const at = DateTime.makeUnsafe(noon);
+      const begun = yield* days.import(
+        monday,
+        [
+          { event: asked, at },
+          { event: ReadingRestarted.make({ readingId: 'r-1', attempt: 1 }), at },
+        ],
+        { commandId: 'import:monday' },
+      );
+      const last = Effect.fnUntraced(function* ({ stream, version }: typeof begun) {
+        const written = { atLeast: { stream, version } };
+        const month = yield* asOwner.MonthBook.snapshot(december, written);
+        const week = yield* asOwner.WeekPlan.snapshot(weekIdOf(sam, '2026-12-21'), written);
+        return [month.position, week.position];
+      });
+      const before = yield* last(begun);
+      const spotted = yield* days.send(SpotFood.make({ day: monday, readingId: 'r-1', attempt: 1, food: rice }));
+      const after = yield* last(spotted);
+      expect(before).not.toContain(null);
+      expect(spotted.version).toBe(begun.version + 1);
+      expect(after).toEqual(before);
     }).pipe(Effect.scoped, Effect.provide(Journal.layer(handlers).pipe(Layer.provide(Domain.InMemory)))),
   );
 });

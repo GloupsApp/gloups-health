@@ -67,11 +67,12 @@ export const NumberField = Native.component({
     value === before.value ? undefined : Message.ChangedValue(),
   update: {
     // Set from elsewhere, such as a button that offers a figure, it takes the
-    // place of the letters. Set from here, the letters already say it.
+    // place of the letters, and of the figure they were about to be. Set from
+    // here, the letters already say it.
     ChangedValue: ($) =>
       $.model.text !== null && read($.model.text) === $.props.value
         ? $.model
-        : $.evolve({ text: null }),
+        : $.evolve({ text: null }).run(Command.interrupt(Settle)),
     Left: ($, { text }) => {
       const figure = read(text);
       const left = $.run(Command.interrupt(Settle));

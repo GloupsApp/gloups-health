@@ -35,15 +35,15 @@ function source(...answers: readonly (() => Response)[]) {
 
 const failing = (status: number) => () => new Response('', { status });
 
-/** How many product calls have ended this way so far. */
-const countedAs = (outcome: 'ok' | 'error') =>
+/** How many of these calls have ended this way so far. */
+const countedAs = (outcome: 'ok' | 'error', operation: 'image' | 'product' = 'product') =>
   Effect.map(PrometheusMetrics.format(), (metrics) =>
     Arr.findFirst(
       Str.split(metrics, '\n'),
       (line) =>
         Str.startsWith(line, 'gloups_api_dependency_operations_total{') &&
         Str.includes(line, 'provider="open-food-facts"') &&
-        Str.includes(line, 'operation="product"') &&
+        Str.includes(line, `operation="${operation}"`) &&
         Str.includes(line, `outcome="${outcome}"`),
     ).pipe(
       Option.match({ onNone: () => 0, onSome: (line) => Number(Arr.lastNonEmpty(Str.split(line, ' '))) }),
@@ -336,11 +336,18 @@ describe('a picture', () => {
       }),
     ));
 
-  it.each([failing(404), () => new Response(new Uint8Array())])('is none when refused or empty', (answer) =>
+  it.each([
+    ['ok', 'gone', failing(404)],
+    ['ok', 'empty', () => new Response(new Uint8Array())],
+    ['error', 'refused', failing(503)],
+  ] as const)('is none, and the call counts as %s, when it is %s', (outcome, _, answer) =>
     Effect.runPromise(
       Effect.gen(function* () {
+        const before = yield* countedAs(outcome, 'image');
         const bytes = yield* fetchImage(source(answer).http, SHOT, false);
+        const after = yield* countedAs(outcome, 'image');
         expect(bytes).toBeNull();
+        expect(after).toBe(before + 1);
       }),
     ));
 });

@@ -3,6 +3,7 @@ import type * as Native from "@effect/ui-native/Native";
 import * as NativeRouter from "@effect/ui-native/NativeRouter";
 import { TestDevice } from "@effect/ui-native/testing";
 import * as Arr from "effect/Array";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Locator, Play, TestHost } from "effect/ui/testing";
@@ -20,18 +21,29 @@ export const topSheet = Locator.make("the sheet on top", (root) =>
   Arr.takeRight(Locator.all(root, sheets), 1)
 );
 
-/** A phone that reads French, and writes its window's colours to `windows`. */
+/**
+ * A phone that reads French, and writes its window's colours to `windows`. The
+ * app is started by `link` when there is one.
+ */
 export const phone = ({
+  link,
   os,
   windows = [],
 }: {
+  readonly link?: string;
   readonly os: "ios" | "android";
   readonly windows?: Native.Color[];
 }) =>
   NativeRouter.layer({ prefixes: ["gloups://"], routes: AppRoute }).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        TestDevice.layer(os),
+        TestDevice.layer(os).pipe(
+          Layer.tap((built) =>
+            Effect.sync(() => {
+              Context.get(built, TestDevice.TestDevice).setInitialURL(link);
+            })
+          )
+        ),
         Locales.layerTest([
           { languageCode: "fr", languageTag: "fr-CA", regionCode: "CA" },
         ]),

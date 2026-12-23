@@ -6,9 +6,12 @@ import * as DateTime from 'effect/DateTime';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Option from 'effect/Option';
+import * as Struct from 'effect/Struct';
 
+import { unknownBody } from '../src/Body/Body.state.ts';
 import { CurrentPerson } from '../src/CurrentPerson.context.ts';
 import { AddFoods } from '../src/Day/AddFoods.command.ts';
+import { EstimateAsked } from '../src/Day/AskEstimate.command.ts';
 import { ConfirmCooking, CookingConfirmed } from '../src/Day/ConfirmCooking.command.ts';
 import { ConfirmMealItem } from '../src/Day/ConfirmMealItem.command.ts';
 import { Day } from '../src/Day/Day.aggregate.ts';
@@ -18,10 +21,12 @@ import { EditMeal } from '../src/Day/EditMeal.command.ts';
 import { LogMeal } from '../src/Day/LogMeal.command.ts';
 import { saidOf } from '../src/Day/Meal.ts';
 import { MealMovedAway } from '../src/Day/MoveMeal.command.ts';
-import { MealCorrected } from '../src/Day/RecordEstimate.command.ts';
+import { MealCorrected, RecordEstimate } from '../src/Day/RecordEstimate.command.ts';
 import { RemoveMeal } from '../src/Day/RemoveMeal.command.ts';
 import { MealItemRemoved, RemoveMealItem } from '../src/Day/RemoveMealItem.command.ts';
+import { RescaleMeal } from '../src/Day/RescaleMeal.command.ts';
 import { MealItemResized, ResizeMealItem } from '../src/Day/ResizeMealItem.command.ts';
+import { ReadingRestarted } from '../src/Day/RestartReading.command.ts';
 import { SetEatenShare } from '../src/Day/SetEatenShare.command.ts';
 import { SplitMeal } from '../src/Day/SplitMeal.command.ts';
 import { MealItemSwapped, SwapMealItem } from '../src/Day/SwapMealItem.command.ts';
@@ -30,6 +35,7 @@ import { personalRecord } from '../src/Journal/personal-record.ts';
 import { addDays, DAY_MS } from '../src/rules/calendar.ts';
 import { frequentMeals } from '../src/rules/habits.ts';
 import { removalCorrection, totalsOf } from '../src/rules/meal.ts';
+import { progressReport } from '../src/rules/progress-report.ts';
 import { chicken, day, food, monday, noon, other, portion, rice, sam, tuesday } from './Day.fixtures.ts';
 import { eaten, handlers, Journal, noonOn, story } from './Journal.fixtures.ts';
 
@@ -60,6 +66,36 @@ describe('Habits, the meals', () => {
       const pear = food({ name: 'Apple', kcal: 80, alternatives: [other({ name: 'Pear', kcal: 90 })] });
       const meal = { day: monday, mealId: 'm-1' } as const;
       const plain = { eatenAt: noon, mealType: 'lunch', source: 'manual', spread: 0, photos: [] } as const;
+      const asked = { readingId: 'r-1', mealId: 'm-5', eatenAt: noon, language: 'en' } as const;
+      yield* days.import(
+        monday,
+        Arr.map(
+          [
+            // Read from photos, so measured against something.
+            ...eaten({ id: 'm-4', eatenAt: noon - 120_000, title: 'Plate', scale: 'a 26 cm plate' }),
+            ...eaten({ id: 'm-5', eatenAt: noon - 60_000, title: 'Bowl', scale: 'a fork' }),
+            EstimateAsked.make({ ...asked, aim: { _tag: 'Correction', text: 'it was soup' } }),
+            ReadingRestarted.make({ readingId: 'r-1', attempt: 1 }),
+          ],
+          (event) => ({ event, at: DateTime.makeUnsafe(noon) }),
+        ),
+        { commandId: 'import:monday' },
+      );
+      yield* days.send(RescaleMeal.make({ day: monday, mealId: 'm-4', size: 'smaller' }));
+      yield* days.send(
+        RecordEstimate.make({
+          day: monday,
+          readingId: 'r-1',
+          attempt: 1,
+          title: 'Soup',
+          mealType: 'dinner',
+          eatenAt: noon,
+          spread: 0.1,
+          scale: null,
+          model: 'a-model',
+          items: [food({ name: 'Soup', kcal: 60 })],
+        }),
+      );
       yield* days.send(LogMeal.make({ ...meal, ...plain, title: 'Rice', items: [rice, chicken, butter, pear] }));
       yield* days.send(LogMeal.make({ ...meal, ...plain, mealId: 'm-2', title: 'Soup', items: [rice] }));
       yield* days.send(EditMeal.make({ ...meal, title: 'Rice bowl', mealType: 'dinner', eatenAt: noon + 60_000 }));
@@ -87,27 +123,38 @@ describe('Habits, the meals', () => {
       expect(Arr.map(meals, ({ id, items }) => [id, ...Arr.map(items, ({ name }) => name)])).toEqual([
         ['m-3', 'Egg'],
         ['m-1', 'Rice', 'Pear'],
+        ['m-5', 'Soup'],
+        ['m-4', 'Rice'],
       ]);
+      expect(Arr.map(meals, ({ items }) => items[0]?.portion.kcal)).toEqual([45, 135, 60, 130]);
     }).pipe(
       Effect.provideService(CurrentPerson, { personId: sam }),
       Effect.provide(Journal.layer(handlers).pipe(Layer.provide(Domain.InMemory))),
     ),
   );
 
-  it.effect('leave the photos and the alternatives on the day, which nobody reads here', () =>
-    story(
-      Story.given(
-        day,
-        ...eaten({
-          id: 'm-1',
-          eatenAt: noon,
-          photos: ['sam/m-1/0.jpg'],
-          foods: [{ ...rice, alternatives: [other({ name: 'Couscous', kcal: 170 })] }],
-        }),
-      ),
-      Story.view(Habits, sam, ({ meals }) => {
-        expect(meals).toMatchObject([{ date: '2026-12-21', photos: [], items: [{ name: 'Rice', alternatives: [] }] }]);
-      }),
+  it.live('hold all that logging one again takes, what an unsure food could have been included', () =>
+    Effect.gen(function* () {
+      const days = yield* Day;
+      const sheets = yield* DaySheet;
+      const habits = yield* Habits;
+      const couscous = other({ name: 'Couscous', kcal: 170 });
+      const unsure = { ...rice, confidence: 0.4, alternatives: [couscous] };
+      const lunch = { mealType: 'lunch', source: 'photo', title: 'Rice', spread: 0.1 } as const;
+      const first = LogMeal.make({ ...lunch, day: monday, mealId: 'm-1', eatenAt: noon, photos: ['sam/m-1/0.jpg'], items: [unsure] });
+      const written = yield* days.send(first);
+      const { meals } = yield* habits.get(sam, { atLeast: written }).pipe(Effect.map(Option.getOrThrow));
+      expect(meals).toMatchObject([{ date: '2026-12-21', photos: [], items: [unsure] }]);
+
+      const items = Arr.flatMap(meals, (meal) => Arr.map(meal.items, Struct.omit(['id', 'unscaled'])));
+      const again = { day: tuesday, mealId: 'm-2' } as const;
+      yield* days.send(LogMeal.make({ ...lunch, ...again, eatenAt: noon + DAY_MS, photos: [], items }));
+      const swapped = yield* days.send(SwapMealItem.make({ ...again, itemId: 'm-2.0', name: 'Couscous' }));
+      const sheet = yield* sheets.get(Day.ref(tuesday), { atLeast: swapped }).pipe(Effect.map(Option.getOrThrow));
+      expect(sheet.meals).toMatchObject([{ items: [{ name: 'Couscous', portion: { kcal: 170 } }] }]);
+    }).pipe(
+      Effect.provideService(CurrentPerson, { personId: sam }),
+      Effect.provide(Journal.layer(handlers).pipe(Layer.provide(Domain.InMemory))),
     ),
   );
 
@@ -233,6 +280,27 @@ describe('Habits, what was put right', () => {
 });
 
 describe('Habits, over the years', () => {
+  it.effect('say how far off the portions were, however many foods were taken out since', () =>
+    story(
+      logged,
+      Story.given(day, ...Arr.makeBy(70, () => resizedTo({ quantity: 80 }))),
+      Story.advance('1 minute'),
+      Story.given(
+        day,
+        ...Arr.makeBy(55, () =>
+          MealItemRemoved.make({ mealId: 'm-1', itemId: 'gone', said: saidOf(rice), choice: false }),
+        ),
+      ),
+      Story.view(Habits, sam, (habits) => {
+        const report = progressReport({ days: [], body: unknownBody, now: noon, portionFixes: habits.fixes });
+        expect(report.corrections).toEqual({ count: 60, bias: 0.25, spread: 0.25 });
+        // The estimates read the latest of any kind.
+        const { fixes } = personalRecord(habits, 'Europe/Paris');
+        expect([fixes.length, Arr.filter(fixes, (fix) => fix.realQuantity === 0).length]).toEqual([60, 55]);
+      }),
+    ),
+  );
+
   it.live('keep what was put right in the order it was, when an import brings the days in another', () =>
     Effect.gen(function* () {
       const days = yield* Day;

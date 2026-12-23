@@ -3,7 +3,7 @@ import { dual } from 'effect/Function';
 
 import type { PersonalRecord } from '../Ai/MealReader.ts';
 import type { PastItem } from '../rules/habits.ts';
-import type { HabitsState, PastDayMeal } from './Habits.state.ts';
+import { type HabitsState, LATEST_FIXES, type PastDayMeal } from './Habits.state.ts';
 
 function pastItem({ name, portion }: PastDayMeal['items'][number]): PastItem {
   const { carbG, fatG, fiberG, kcal, proteinG, quantity, unit } = portion;
@@ -20,6 +20,11 @@ export const personalRecord: {
     timeZone,
     corrections: Arr.map(corrections, ({ text }) => text),
     meals: Arr.map(meals, ({ items, title }) => ({ title, items: Arr.map(items, pastItem) })),
-    fixes: Arr.map(fixes, ({ name, realQuantity, saidQuantity, unit }) => ({ name, unit, saidQuantity, realQuantity })),
+    fixes: Arr.map(Arr.take(fixes, LATEST_FIXES), ({ name, realQuantity, saidQuantity, unit }) => ({
+      name,
+      unit,
+      saidQuantity,
+      realQuantity,
+    })),
   }),
 );
