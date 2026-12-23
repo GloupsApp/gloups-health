@@ -5,7 +5,7 @@ import * as Rec from 'effect/Record';
 import { isDayId } from '../src/Day/Day.id.ts';
 import { photosFor, stillMade, unreadOf } from '../src/Day/Day.state.ts';
 import { rescaledLine, resizedLine, swappedLine } from '../src/Day/figures.ts';
-import { arePhotosOf, isNamed, lineAfter, linesOf, namedLines, saidOf, titleOf } from '../src/Day/Meal.ts';
+import { arePhotosOf, lineAfter, linesOf, saidOf, titleOf } from '../src/Day/Meal.ts';
 import { photosOf, sourceOf } from '../src/Day/Reading.ts';
 import { personOf } from '../src/owned.ts';
 import { declared } from '../src/rules/meal.ts';
@@ -21,6 +21,7 @@ it.effect(`a day keeps its rules after ${proof}`, () =>
     const broken = yield* brokenRules(aggregate, {
       source: new URL('./Day.proofs.ts', import.meta.url),
       // Dates, figures and texts, which tests of their own cover: no rule reads what they answer.
+      // `isNamed` and `namedLines` stay read: that a split leaves a line behind rests on them.
       opaque: [
         isDayId,
         personOf,
@@ -30,8 +31,6 @@ it.effect(`a day keeps its rules after ${proof}`, () =>
         swappedLine,
         linesOf,
         lineAfter,
-        isNamed,
-        namedLines,
         titleOf,
         saidOf,
         arePhotosOf,

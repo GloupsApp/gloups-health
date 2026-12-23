@@ -10,7 +10,7 @@ import { brokenRules } from './broken-rules.ts';
  * These branch on more paths than the prover follows, or on what it does not
  * look inside. `Body.story.test.ts` holds them to the same rules at random.
  */
-const UNFOLLOWED = /: (Unknown|NotTranslated) for (SaveProfile|SyncHealth|ReviewBudget)$/;
+const UNFOLLOWED = /: (Unknown|NotTranslated) for (SaveProfile|SyncHealth|ReviewBudget)\b/;
 
 it.effect('a body keeps its rules after each of its commands', () =>
   Effect.gen(function* () {

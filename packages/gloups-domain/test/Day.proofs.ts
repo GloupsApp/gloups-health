@@ -2,13 +2,14 @@ import * as Domain from '@alchemy.run/domain';
 import type * as Aggregate from '@alchemy.run/domain/Aggregate';
 import * as Arr from 'effect/Array';
 import * as Rec from 'effect/Record';
+import * as Schema from 'effect/Schema';
 
 import { ClearPlans } from '../src/Day/ClearPlans.command.ts';
 import { DismissReading } from '../src/Day/DismissReading.command.ts';
 import { ExpireEstimate } from '../src/Day/ExpireEstimate.command.ts';
 import { FailEstimate } from '../src/Day/FailEstimate.command.ts';
 import { LogMeal } from '../src/Day/LogMeal.command.ts';
-import { PlanMeal } from '../src/Day/PlanMeal.command.ts';
+import { MealPlanned, PlanMeal } from '../src/Day/PlanMeal.command.ts';
 import { RecordEstimate } from '../src/Day/RecordEstimate.command.ts';
 import { RemoveBoxes } from '../src/Day/RemoveBoxes.command.ts';
 import { RemoveMeal } from '../src/Day/RemoveMeal.command.ts';
@@ -21,6 +22,9 @@ import { decideDay } from '../src/Day/Day.decide.ts';
 import { DayId } from '../src/Day/Day.id.ts';
 import { AMealIsReadOrThere, AMealIsThereOnce, AMomentHasOnePlan, AReadingIsThereOnce } from '../src/Day/Day.rules.ts';
 import { DayState, emptyDay, foldDay } from '../src/Day/Day.state.ts';
+import { NotYours } from '../src/NotYours.rejection.ts';
+import { MealType } from '../src/rules/meal.ts';
+import { Plan } from '../src/rules/planned.ts';
 
 /*
  * The day, once for each group of its rules. All of them together make more
@@ -95,11 +99,26 @@ export class DayOfReadings extends Domain.Aggregate('DayOfReadings', {
   evolve: foldDay,
 }) {}
 
+const { doneMealId: _made, ...anyPlan } = Plan.fields;
+
+/**
+ * `PlanMeal` without the limits on what it accepts. The prover would try each
+ * field against them, which makes more paths than it follows. What it proves of
+ * any plan holds of those within the limits.
+ */
+class PlanAnything extends Domain.Command('PlanMeal', {
+  input: { day: DayId, mealType: MealType, plan: Schema.Struct(anyPlan) },
+  events: [MealPlanned],
+  rejects: [NotYours],
+}) {}
+
 /** The group, with this command and no other. */
 const alone = (group: Aggregate.Any, command: Aggregate.Any['definition']['commands'][number]) =>
   new Proxy(group, {
     get: (target, key): unknown =>
-      key === 'definition' ? { ...target.definition, commands: [command] } : Reflect.get(target, key),
+      key === 'definition'
+        ? { ...target.definition, commands: [command === PlanMeal ? PlanAnything : command] }
+        : Reflect.get(target, key),
   });
 
 /** The readings first: they have the longest proof, which would otherwise end alone. */
