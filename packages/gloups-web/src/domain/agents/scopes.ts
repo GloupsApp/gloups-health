@@ -61,3 +61,9 @@ export const grantedScope: {
     return Arr.join([...kept, ...(offline ? [OFFLINE_ACCESS] : [])], " ");
   }
 );
+
+/** Where an agent says it lives, as a bare host so a look-alike name cannot hide it. */
+export const hostOf = (uri: string | null | undefined) =>
+  uri !== null && uri !== undefined && URL.canParse(uri)
+    ? new URL(uri).host
+    : null;
