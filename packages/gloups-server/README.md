@@ -53,10 +53,11 @@ production would start empty.
 Cloudflare refuses a deploy whose Worker takes more than a second of CPU to load,
 and counts it on machines whose speed varies. Reading code is most of that, so
 [`start.test.ts`](test/worker/start.test.ts) fails, in the `worker` job of CI,
-when what loads at the start grows past 2.7 million characters. What few requests
+when what loads at the start grows past 2.45 million characters. What few requests
 need comes with `import()` when one asks: the model's prompts and food table, and
-the agents' server. Better Auth stays at the start: nearly every request checks a
-session, and the free plan gives a request 10 ms.
+the agents' server. The OAuth provider comes with the first request. The rest of
+Better Auth stays at the start: nearly every request checks a session, and the
+free plan gives a request 10 ms.
 
 `FAST_START`, in [`GloupsWorker.ts`](src/GloupsWorker.ts), changes how the bundle
 is made, and `new_module_registry` keeps the files of an `import()` from being

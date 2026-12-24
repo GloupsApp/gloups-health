@@ -16,7 +16,7 @@ import { type Declaration, declaredBy } from '../stack.ts';
  * deploys were refused and some were not. Before raising it, load with `import()` what few
  * requests need, as `Agents/Mcp.ts` and `@gloups/ai` do.
  */
-const MOST = 2_700_000;
+const MOST = 2_450_000;
 
 /** The root's stack, which lives outside this package. */
 const { gloups }: { readonly gloups: Declaration } = await import(
