@@ -375,7 +375,7 @@ Check three things.
    over ten minutes. Then open the Worker of `staging` in the dashboard, and its
    metrics. The first call of an agent takes about 20 ms of CPU more than the
    others, where the free plan gives 10, and nobody has seen yet whether
-   Cloudflare lets it through. Expect no "Exceeded CPU Time Limits". If there are
+   Cloudflare lets it through. Expect no "Exceeded CPU limit". If there are
    some, agents will see errors now and then: Workers Paid ends it.
 
 Destroy the copy the same day, since it holds real data:
