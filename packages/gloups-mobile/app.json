@@ -69,6 +69,7 @@
           ]
         }
       ],
+      "./plugins/with-launch-color.cjs",
       [
         "expo-splash-screen",
         {
