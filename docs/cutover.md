@@ -198,9 +198,16 @@ Open its Worker in the dashboard, Workers & Pages: the one whose domain is
 - It needs new code, in the web: its pages are built files that cannot be edited
   there. Roll back, or go on to step 8.
 
-The old app is built from `before-rebuild` too, on this Mac, with the
-`release:ios` of that commit. Step 8 hands out the latest build there is: after an
-old one, upload the new one of step 5 again.
+**Do not run the Release app workflow on `main` until step 8.** It would give the
+testers the new app, and its server is closed. The old app is released from
+`before-rebuild`:
+
+```sh
+gh workflow run release-app.yml --ref before-rebuild -f platform=ios
+```
+
+Step 8 hands out the latest build there is: after an old one, upload the new one
+of step 5 again.
 
 ## 3. Rehearse on this machine
 
@@ -374,7 +381,8 @@ To stop here: destroy the copy. Production never noticed.
   (cd packages/gloups-mobile && bun run upload:ios)
   ```
 
-  Not `release:ios`: that one also gives the build to the group. On Android,
+  Not `release:ios`, nor the Release app workflow: they also give the build to the
+  group. On Android,
   `bun run release:android` only leaves a draft in Play, to publish in step 8.
 
 - See that the command which gives it to them will work. It only reads:
