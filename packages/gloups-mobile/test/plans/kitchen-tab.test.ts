@@ -261,6 +261,24 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
     })
   );
 
+  it.effect("starts over with a meal the server has not heard of yet", () =>
+    Effect.gen(function* () {
+      const { did, drawn, network, play, press } = yield* tab;
+      network.up = false;
+      yield* did(soup);
+      yield* shows(drawn, Locator.text("1 meal planned"));
+
+      // The network is back, and the meal waits a minute to be sent again.
+      network.up = true;
+      yield* press("Start the week over");
+      yield* answer("Clear everything");
+      yield* shows(drawn, Locator.text("nothing planned"));
+      yield* TestClock.adjust("2 minutes");
+      yield* settled;
+      yield* play.expect(Locator.text("nothing planned")).toExist();
+    })
+  );
+
   it.effect("starts the week over, once the person is sure", () =>
     Effect.gen(function* () {
       const { did, drawn, network, play, press } = yield* tab;
