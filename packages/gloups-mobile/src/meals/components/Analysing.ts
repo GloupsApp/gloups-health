@@ -351,7 +351,10 @@ export const Analysing = <Msg>(
       accessibilityState: { busy: true },
       accessible: true,
     })
-    .style({ paddingHorizontal: space.screen, paddingTop: space.sm })
+    .style({
+      paddingHorizontal: space.screen,
+      paddingTop: photo === null ? space.lg : space.sm,
+    })
     .children(
       photo === null
         ? InWords(h, { foods, says })

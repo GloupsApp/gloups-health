@@ -14,6 +14,7 @@ import { QuantityEditor } from "#cards/QuantityEditor";
 import { formatCalories, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
+import { sheetTop } from "#kit/keyboard";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
@@ -208,7 +209,7 @@ export const FavoriteEditor = Native.component({
       statusBarTranslucent: true,
     }).children(
       KeyboardAvoidingView(h, {
-        props: { enabled: os === "ios" },
+        props: { enabled: os === "ios", offset: sheetTop(h.reads.app) },
         view: ({ root }) =>
           root(
             h.view.style({ backgroundColor: color.background, flex: 1 })

@@ -168,9 +168,11 @@ export const GoalCard = <Msg>(
       ),
     Slope(h, draft.goal === "lose"),
     h.view
+      // Two dates, or large text, take a line of their own.
       .style({
+        columnGap: space.md,
         flexDirection: "row",
-        gap: space.md,
+        flexWrap: "wrap",
         justifyContent: "space-between",
       })
       .children(
@@ -182,10 +184,7 @@ export const GoalCard = <Msg>(
               : "account.profile.atYourPace"
           )
         ),
-        // Two dates take two lines.
-        Text(h, "meta")
-          .style({ flexShrink: 1, textAlign: "right" })
-          .children(arrives())
+        Text(h, "meta").children(arrives())
       )
   );
 };
