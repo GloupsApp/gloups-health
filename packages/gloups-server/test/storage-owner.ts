@@ -1,4 +1,5 @@
 import { afterAll } from 'bun:test';
+import { constants } from 'node:os';
 import { openLocalStorage } from './local-storage.ts';
 
 /*
@@ -8,5 +9,13 @@ import { openLocalStorage } from './local-storage.ts';
  * connection. This one is the oldest from before the first deploy until after
  * the last, so nobody asks through one that stops.
  */
-const owner = await openLocalStorage('storage-owner');
-afterAll(owner.dispose);
+const owner = openLocalStorage('storage-owner');
+const stop = () => owner.then(({ dispose }) => dispose());
+afterAll(stop);
+
+// A run stopped halfway skips `afterAll`, and its workerd would live on.
+for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => void stop().finally(() => process.exit(128 + constants.signals[signal])));
+}
+
+await owner;
