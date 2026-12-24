@@ -1,13 +1,17 @@
 import * as Native from "@effect/ui-native/Native";
 import { SavedCooking, SavedShopping, stateOf } from "@gloups/client/saved";
 import { Keep, Waiting } from "@gloups/client/waiting";
+import { dayOf } from "@gloups/domain/Day/Day.id";
 import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
 import { CheckShoppingItem } from "@gloups/domain/Kitchen/CheckShoppingItem.command";
 import {
   currentAt,
   nothingCooking,
 } from "@gloups/domain/Kitchen/Cooking.state";
-import type { CookingSession } from "@gloups/domain/Kitchen/CookingSession";
+import {
+  type CookingSession,
+  datesOf,
+} from "@gloups/domain/Kitchen/CookingSession";
 import type { ShoppingItem } from "@gloups/domain/Kitchen/ShoppingItem";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
@@ -173,6 +177,7 @@ const CallOff = (
       disabled,
       id: "callOff",
       onPress: Message.PressedCallOff({ batchId }),
+      state: { busy: disabled },
     })
       .prop("accessibilityLabel", label)
       .style({ alignItems: "center", justifyContent: "center", minHeight: 50 })
@@ -611,23 +616,34 @@ const BatchSessionPageNoDeps = Native.component({
   }),
   subscriptions: () => [ticking((now) => Message.ToldNow({ now })), awake],
   update: {
-    AnsweredCallOff: ($, { batchId, sure }) =>
-      sure
-        ? $.evolve({ leaving: true }).run(
-            Kitchen.Tell.make({
-              said: CallOffBatch.make({ batchId, person: $.reads.person }),
-            }).pipe(
-              Command.match({
-                // It is gone already, which is what was wanted.
-                onFailure: ({ refused }) =>
-                  refused
-                    ? Message.CalledOff()
-                    : Message.Failed({ trouble: "server" }),
-                onSuccess: () => Message.CalledOff(),
-              })
-            )
-          )
-        : $.model,
+    AnsweredCallOff: ($, { batchId, sure }) => {
+      const { person } = $.reads;
+
+      if (!sure) {
+        return $.model;
+      }
+
+      const { current } = stateOf($.queries.cooking).pipe(
+        Option.getOrElse(() => nothingCooking)
+      );
+      const dates = current?.id === batchId ? datesOf(current) : [];
+
+      return $.evolve({ leaving: true }).run(
+        Kitchen.Tell.make({
+          days: Arr.map(dates, (date) => dayOf(person, date)),
+          said: CallOffBatch.make({ batchId, person }),
+        }).pipe(
+          Command.match({
+            // It is gone already, which is what was wanted.
+            onFailure: ({ refused }) =>
+              refused
+                ? Message.CalledOff()
+                : Message.Failed({ trouble: "server" }),
+            onSuccess: () => Message.CalledOff(),
+          })
+        )
+      );
+    },
     AnsweredOnTime: ($, { allowed }) =>
       allowed ? $.evolve({ answers: Num.increment }) : $.model,
     AnsweredRing: ($, { asked }) =>

@@ -1,5 +1,6 @@
 import * as Native from "@effect/ui-native/Native";
 import { SavedCooking, SavedShopping, stateOf } from "@gloups/client/saved";
+import { dayOf } from "@gloups/domain/Day/Day.id";
 import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
 import { ConfirmBatch } from "@gloups/domain/Kitchen/ConfirmBatch.command";
 import {
@@ -7,9 +8,10 @@ import {
   draftAt,
   nothingCooking,
 } from "@gloups/domain/Kitchen/Cooking.state";
-import type {
-  CookingSession,
-  SessionRequest,
+import {
+  type CookingSession,
+  datesOf,
+  type SessionRequest,
 } from "@gloups/domain/Kitchen/CookingSession";
 import { KitchenRunId, runName } from "@gloups/domain/Kitchen/KitchenRun.id";
 import {
@@ -695,6 +697,7 @@ const BatchPageNoDeps = Native.component({
 
       return $.evolve({ agreed: () => batchId, leaving: true }).run(
         Kitchen.Tell.make({
+          days: Arr.map(datesOf(draft), (date) => dayOf(person, date)),
           said: ConfirmBatch.make({ batchId, language, person }),
         }).pipe(
           Command.match({
@@ -721,6 +724,7 @@ const BatchPageNoDeps = Native.component({
 
       return $.evolve({ leaving: true }).run(
         Kitchen.Tell.make({
+          days: [],
           said: CallOffBatch.make({
             batchId: draft.id,
             person: $.reads.person,

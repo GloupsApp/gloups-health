@@ -1,3 +1,4 @@
+import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
 import { Pressable } from "@effect/ui-native/kit/Pressable";
 import { RefreshControl } from "@effect/ui-native/kit/RefreshControl";
 import * as Native from "@effect/ui-native/Native";
@@ -84,6 +85,7 @@ const Message = UiSchema.TaggedEnum({
   PressedSession: {},
   PressedStartOver: {},
   AnsweredStartOver: { sure: Schema.Boolean },
+  StartedOver: { trouble: Schema.NullOr(Schema.Literal("server")) },
   PressedAdd: { slot: Slot },
   ClosedSlot: {},
   AskedIdeas: { mealType: MealType, again: Schema.NullOr(KitchenRunId) },
@@ -100,7 +102,7 @@ const Message = UiSchema.TaggedEnum({
   Changed: { slot: Slot },
   SheetGone: { slot: Slot },
   /** A gesture went through, or did not. */
-  Ended: { trouble: Schema.NullOr(Schema.Literals(["server", "unknown"])) },
+  Ended: { trouble: Schema.NullOr(Schema.Literal("unknown")) },
 });
 type Message = typeof Message.Type;
 
@@ -327,9 +329,15 @@ const Strip = (h: Look<Message>, days: readonly Day[]) => {
     );
 };
 
-const Week = (h: Look<Message>, days: readonly Day[]) => {
+const Week = (
+  h: Look<Message>,
+  {
+    clearing,
+    days,
+  }: { readonly clearing: boolean; readonly days: readonly Day[] }
+) => {
   const { language, scheme } = h.reads.app;
-  const { space } = theme(scheme);
+  const { color, space } = theme(scheme);
   const count = Num.sumAll(Arr.map(days, ({ plans }) => plans.length));
 
   return Group(h)
@@ -363,18 +371,28 @@ const Week = (h: Look<Message>, days: readonly Day[]) => {
         onPress: Message.PressedWeek(),
       }).style({ marginTop: 14 }),
       count > 0 &&
-        Tap(h, { id: "startOver", onPress: Message.PressedStartOver() })
+        Tap(h, {
+          dim: false,
+          disabled: clearing,
+          id: "startOver",
+          onPress: Message.PressedStartOver(),
+          state: { busy: clearing },
+        })
           .prop(
             "accessibilityLabel",
             t(language, "planning.cuisine.week.startOverA11y")
           )
           .style({
             alignItems: "center",
+            flexDirection: "row",
+            gap: space.sm,
             justifyContent: "center",
             marginBottom: -space.sm,
             minHeight: 44,
           })
           .children(
+            clearing &&
+              ActivityIndicator(h, { props: { color: color.inkSecondary } }),
             Text(h, "meta", "inkSecondary").children(
               t(language, "planning.cuisine.week.startOver")
             )
@@ -446,6 +464,8 @@ const KitchenTabNoDeps = Native.component({
     ideas: Schema.NullOr(AskedIdeas),
     /** How many times ideas were asked for. */
     asks: Schema.Int,
+    /** The week is being started over. */
+    clearing: Schema.Boolean,
   }),
   message: Message,
   reads: { app: Ambient, person: SignedIn },
@@ -474,30 +494,34 @@ const KitchenTabNoDeps = Native.component({
     },
   },
 }).make({
-  init: () => ({ asks: 0, ideas: null, now: null, open: null, slot: null }),
+  init: () => ({
+    asks: 0,
+    clearing: false,
+    ideas: null,
+    now: null,
+    open: null,
+    slot: null,
+  }),
   subscriptions: () => [ticking((now) => Message.ToldNow({ now }))],
   update: {
     AnsweredStartOver: ($, { sure }) => {
       const { person } = $.reads;
       const { now } = $.model;
 
-      return sure && now !== null
-        ? $.run(
-            Tell.make({
-              said: StartOver.make({
-                days: Arr.map(weekFrom(now.date), (date) =>
-                  dayOf(person, date)
-                ),
-                person,
-              }),
-            }).pipe(
-              Command.match({
-                onFailure: () => Message.Ended({ trouble: "server" }),
-                onSuccess: went,
-              })
-            )
-          )
-        : $.model;
+      if (!sure || now === null) {
+        return $.model;
+      }
+
+      const days = Arr.map(weekFrom(now.date), (date) => dayOf(person, date));
+
+      return $.evolve({ clearing: true }).run(
+        Tell.make({ days, said: StartOver.make({ days, person }) }).pipe(
+          Command.match({
+            onFailure: () => Message.StartedOver({ trouble: "server" }),
+            onSuccess: () => Message.StartedOver({ trouble: null }),
+          })
+        )
+      );
     },
     AskedIdeas: ($, { again, mealType }) => {
       const { slot } = $.model;
@@ -633,9 +657,16 @@ const KitchenTabNoDeps = Native.component({
           ],
         }).pipe(kept)
       ),
+    StartedOver: ($, { trouble }) => {
+      const free = $.evolve({ clearing: false });
+
+      return trouble === null
+        ? free
+        : free.run(sayTrouble($.reads.app.language, trouble));
+    },
     ToldNow: ($, { now }) => $.evolve({ now: () => now }),
   },
-  view: (h, { ideas, now, open, slot }) => {
+  view: (h, { clearing, ideas, now, open, slot }) => {
     const { app, person } = h.reads;
     const { language, scheme } = app;
     const { color, space } = theme(scheme);
@@ -678,7 +709,7 @@ const KitchenTabNoDeps = Native.component({
           h.view
             .style({ marginTop: 12 })
             .children(Unreached(h, { onRetry: Message.PulledToRefresh() })),
-        Week(h, days),
+        Week(h, { clearing, days }),
         Tools(h, {
           left: toBuy(shoppingOf({ outbox, person, shopping })),
           session,
