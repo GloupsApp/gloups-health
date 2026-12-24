@@ -136,7 +136,7 @@ jobs:
         if: env.STAGE != 'prod' && inputs.action != 'plan'
         shell: bash
         run: |
-          bun alchemy state read "Gloups/$STAGE/output" \
+          bun alchemy state read "Gloups/$STAGE/output" --log-level none \
             | jq -er '"GLOUPS_TEST_API=\(.apiUrl)", "GLOUPS_TEST_WEB=\(.webUrl)"' | tee -a "$GITHUB_ENV"
         env: *credentials
       # What a preview answers is scripted, so testing it costs no model call.
