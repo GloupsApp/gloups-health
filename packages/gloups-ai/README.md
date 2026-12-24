@@ -85,9 +85,11 @@ reads the readings, and anything else looks back at the week.
 - **The engine answers the tools itself**, once the round that called them is
   over. A tool that does not exist, or an input its tool cannot read, is told to
   the model, which goes on. An answer cut short runs none of its tools: the
-  coach's write in the journal.
+  coach's write in the journal. Neither does one that broke once it had begun:
+  `workers-ai.ts` looks for that, which the adapter takes for an end.
 - **Interrupting a stream is how a call is cancelled.** It closes the provider's
-  connection.
+  connection, even before the first word. What Workers AI bills for an answer
+  given up is not known.
 - **A failure is a code**, never a cause: a provider's error can quote the
   prompt. Spans and metrics hold no prompt, no answer and no argument of a tool.
   `ai_used_up` is Workers AI alone: the free allowance of the day is spent, for

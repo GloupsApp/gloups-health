@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { SpendLedger, type SpendPurpose } from '@gloups/domain/Ai/SpendLedger';
-import { Array as Arr, Effect, Layer, Metric, Record as Rec, Schema, Stream } from 'effect';
+import { Array as Arr, Deferred, Effect, Fiber, Layer, Metric, Record as Rec, Schema, Stream } from 'effect';
 
 import { type Call, rounds } from '../../src/engine/rounds.ts';
 import { defineTool } from '../../src/engine/tool-schema.ts';
 import { GEMMA, workersAiLayer } from '../../src/engine/workers-ai.ts';
 import { PURPOSES } from '../golden/golden.ts';
-import { breaksOff, calls, clientOf, gemma, refuses, says } from '../workers-ai-stub.ts';
+import { breaksOff, breaksWith, calls, clientOf, gemma, refuses, says, saysNoUsage } from '../workers-ai-stub.ts';
 import { sam, scoped } from './engine.ts';
 
 const lookUp = defineTool({
@@ -46,7 +46,7 @@ describe('Gemma', () => {
             stream_options: { include_usage: true },
             temperature: 0.2,
           },
-          options: { returnRawResponse: true },
+          options: { returnRawResponse: true, signal: expect.any(AbortSignal) },
         },
       ]);
       expect(said.at(-1)).toEqual({ _tag: 'End', text: 'Du riz.', model: GEMMA });
@@ -92,9 +92,10 @@ describe('Gemma', () => {
         messages: [
           { role: 'system' },
           { role: 'user' },
-          { role: 'assistant' },
+          { role: 'assistant', tool_calls: [{ id: 'a', function: { name: 'croissant', arguments: '{"names":["x"]}' } }] },
           { role: 'tool', tool_call_id: 'a', content: "Erreur: aucun outil ne s'appelle ainsi. Outils: lookup" },
-          { role: 'assistant' },
+          // Sent back as it was written, a server that reads it would refuse the whole request.
+          { role: 'assistant', tool_calls: [{ id: 'b', function: { name: 'lookup', arguments: '{}' } }] },
           { role: 'tool', tool_call_id: 'b', content: expect.stringMatching(/^Erreur: /) },
         ],
       });
@@ -108,6 +109,50 @@ describe('Gemma', () => {
       expect(asked[1]?.input).toMatchObject({
         messages: [{}, {}, {}, { role: 'tool', content: "Erreur: ta réponse a été coupée, rien n'a été fait." }],
       });
+    }).pipe(scoped));
+
+  for (const input of ['{"food":"ri', '["riz"]', '12', '']) {
+    it(`is sent back an empty object in place of ${input === '' ? 'nothing' : input}`, () =>
+      Effect.gen(function* () {
+        const { asked, layer } = gemma(calls({ ...rice, input }, 'length'), says('Du riz.'));
+        yield* rounds(call).pipe(Stream.runDrain, Effect.provide(layer));
+        expect(asked[1]?.input).toMatchObject({
+          messages: [{}, {}, { tool_calls: [{ function: { arguments: '{}' } }] }, { role: 'tool' }],
+        });
+      }).pipe(scoped));
+  }
+
+  it('is told to stop when who asked goes before its first word', () =>
+    Effect.gen(function* () {
+      const asked = yield* Deferred.make<AbortSignal>();
+      const client = clientOf((_model, _input, options) => {
+        Deferred.doneUnsafe(asked, Effect.succeed((options as { readonly signal: AbortSignal }).signal));
+        return Promise.withResolvers<never>().promise;
+      });
+      const ledger = Layer.succeed(SpendLedger, { record: () => Effect.void });
+      const waiting = yield* rounds(call).pipe(
+        Stream.runDrain,
+        Effect.provide(Layer.merge(workersAiLayer(client), ledger)),
+        Effect.forkChild,
+      );
+      const signal = yield* Deferred.await(asked);
+      expect(signal.aborted).toBe(false);
+      yield* Fiber.interrupt(waiting);
+      expect(signal.aborted).toBe(true);
+    }).pipe(scoped));
+
+  it('is not counted as free when it leaves out what it used', () =>
+    Effect.gen(function* () {
+      const { layer, spent } = gemma(saysNoUsage('Du riz.'));
+      const metrics = yield* rounds(call).pipe(
+        Stream.runDrain,
+        Effect.andThen(Metric.snapshot),
+        Effect.provide(layer),
+        Effect.provideService(Metric.MetricRegistry, new Map()),
+      );
+      expect(spent).toEqual([]);
+      const ended = Arr.filter(metrics, ({ id }) => id === 'gloups_api_model_rounds_total');
+      expect(ended).toMatchObject([{ attributes: { reason: 'stop', usage: 'missing' } }]);
     }).pipe(scoped));
 
   it('is counted at its list price, whose neurons are the ones it says', () =>
@@ -166,6 +211,35 @@ describe('a refusal of Workers AI', () => {
     Effect.gen(function* () {
       const { asked, code } = yield* refusal(breaksOff('Du'));
       expect({ asked, code }).toEqual({ asked: 1, code: 'ai_overloaded' });
+    }).pipe(scoped));
+
+  const [ofBinding, ofApi] = shapesOf(4006, usedUp);
+  for (const [name, error, code] of [
+    ['of the chat format', { error: { message: 'Internal server error', type: 'InternalServerError', code: 500 } }, 'ai_overloaded'],
+    ['of the chat format, once all is spent', { error: { message: usedUp } }, 'ai_used_up'],
+    ['of the binding', ofBinding, 'ai_used_up'],
+    ['of the API', ofApi, 'ai_used_up'],
+  ] as const) {
+    it(`midway, ${name}, is not taken for the end of the answer`, () =>
+      Effect.gen(function* () {
+        const { asked, code: read } = yield* refusal(breaksWith('Du', error ?? {}));
+        expect({ asked, code: read }).toEqual({ asked: 1, code });
+      }).pipe(scoped));
+  }
+
+  it('is not read in the words of an answer', () =>
+    Effect.gen(function* () {
+      const words = '{"error":"daily free allocation","errors":[{}],"internalCode":1}';
+      const { layer } = gemma(breaksWith(words, { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], error: null }));
+      const said = yield* rounds(call).pipe(Stream.runCollect, Effect.provide(layer));
+      expect(said.at(-1)).toMatchObject({ _tag: 'End', text: words });
+    }).pipe(scoped));
+
+  it('of the connection, midway, reads as ai_overloaded', () =>
+    Effect.gen(function* () {
+      const body = new ReadableStream({ pull: (controller) => controller.error(new Error('Network connection lost')) });
+      const { code } = yield* refusal(new Response(body));
+      expect(code).toBe('ai_overloaded');
     }).pipe(scoped));
 
   it('of the connection reads as ai_overloaded, and none of its words are kept', () =>

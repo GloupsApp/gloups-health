@@ -66,7 +66,8 @@ export const metered =
 
       const count = ({ reason: why, usage }: Response.FinishPartEncoded) => {
         reason = why;
-        if (usage.outputTokens.total === undefined) return roundEnded('missing');
+        // Workers AI's adapter writes 0 for what it was not told, and no round reads nothing.
+        if (usage.outputTokens.total === undefined || usage.inputTokens.total === 0) return roundEnded('missing');
         tokens = {
           inputTokens: (tokens?.inputTokens ?? 0) + (usage.inputTokens.total ?? 0),
           outputTokens: (tokens?.outputTokens ?? 0) + usage.outputTokens.total,

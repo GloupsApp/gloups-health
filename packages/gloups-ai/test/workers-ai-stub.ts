@@ -31,6 +31,14 @@ export const calls = (tool: { readonly id: string; readonly name: string; readon
 /** An answer that stops, and never says it was over. */
 export const breaksOff = (content: string) => new Response(frames(chunk({ content })));
 
+/** An answer that goes wrong once it began: its status was 200 already. */
+export const breaksWith = (content: string, ...[error]: [error: object]) =>
+  new Response(`${frames(chunk({ content }), error)}data: [DONE]\n\n`);
+
+/** A whole answer that leaves out what it used. */
+export const saysNoUsage = (content: string) =>
+  new Response(`${frames(chunk({ content }), chunk({}, 'stop'))}data: [DONE]\n\n`);
+
 export const refuses = (status: number, ...[body]: [body: object]) => Response.json(body, { status });
 
 /** What the provider said in a golden case. */
