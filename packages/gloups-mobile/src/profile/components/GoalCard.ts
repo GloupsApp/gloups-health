@@ -73,10 +73,12 @@ export const GoalCard = <Msg>(
 
   if (draft.goal === "maintain") {
     return card.children(
-      Text(h, "caption", "inkSecondary").children(
-        t(language, "account.profile.stayAround")
-      ),
-      Text(h, "figure").children(weight)
+      h.view.children(
+        Text(h, "caption", "inkSecondary").children(
+          t(language, "account.profile.stayAround")
+        ),
+        Text(h, "figure").children(weight)
+      )
     );
   }
 
