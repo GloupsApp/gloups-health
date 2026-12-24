@@ -35,7 +35,7 @@ export const Talk = Schema.Struct({
   /** A question that got no answer. Its words went back in the field. */
   failed: Schema.NullOr(
     Schema.Struct({
-      reason: Refused.fields.reason,
+      reason: Schema.Literals([...Refused.fields.reason.literals, "usedUp"]),
       text: Schema.String,
       /** Its name when the server may have it all the same: asked again under it, it counts once. */
       turn: Schema.NullOr(TurnId),
@@ -192,7 +192,11 @@ const ended = (
           ? {
               ...settled,
               draft: latest.question,
-              failed: { reason: "error", text: latest.question, turn: null },
+              failed: {
+                reason: latest.code === "ai_used_up" ? "usedUp" : "error",
+                text: latest.question,
+                turn: null,
+              },
             }
           : settled,
     };

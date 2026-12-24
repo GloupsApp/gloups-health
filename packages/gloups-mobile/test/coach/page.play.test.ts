@@ -355,7 +355,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
       yield* Effect.gen(function* () {
         const page = yield* open();
         yield* page.ask("What is left today?");
-        yield* coach.plays(wrote("You"), { fails: true });
+        yield* coach.plays(wrote("You"), { fails: "ai_failed" });
         yield* page.shows(Locator.text("Your question didn't go through"));
         yield* page.play
           .expect(labelled("You: What is left today?"))
@@ -373,6 +373,21 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
     })
   );
 
+  it.effect(
+    "says it when the free AI is used up, and gives the words back",
+    () =>
+      Effect.gen(function* () {
+        const phone = yield* elevenOClock;
+        yield* Effect.gen(function* () {
+          const page = yield* open();
+          yield* page.ask("What is left today?");
+          yield* coach.plays({ fails: "ai_used_up" });
+          yield* page.shows(Locator.text("The free AI is used up for today"));
+          expect(page.field()).toBe("What is left today?");
+        }).pipe(Effect.provide(phone.app()));
+      })
+  );
+
   it.effect("tells of it to whoever is soon back, and not for ever", () =>
     Effect.gen(function* () {
       const phone = yield* elevenOClock;
@@ -382,7 +397,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
           Effect.gen(function* () {
             const page = yield* open();
             yield* page.ask("What is left today?");
-            yield* coach.plays(wrote("You"), { fails: true });
+            yield* coach.plays(wrote("You"), { fails: "ai_failed" });
             yield* page.shows(lost);
           })
         );

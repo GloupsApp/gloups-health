@@ -140,6 +140,11 @@ export const planning = {
       stillHungry: "I'm still a bit hungry, what light thing can I have?",
     },
     title: "Your coach",
+    usedUp: {
+      message:
+        "It’s back after midnight UTC. Your question is waiting in the field, nothing was counted.",
+      title: "The free AI is used up for today",
+    },
   },
   cookingLoader: {
     lines: {

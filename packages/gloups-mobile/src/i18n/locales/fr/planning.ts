@@ -143,6 +143,11 @@ export const planning: Messages<typeof en> = {
       stillHungry: "J'ai encore un peu faim, je prends quoi de léger ?",
     },
     title: "Ton coach",
+    usedUp: {
+      message:
+        "Elle revient après minuit UTC. Ta question attend dans le champ, rien n'a été décompté.",
+      title: "L’IA gratuite est épuisée pour aujourd’hui",
+    },
   },
   cookingLoader: {
     lines: {

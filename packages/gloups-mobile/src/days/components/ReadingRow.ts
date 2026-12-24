@@ -20,6 +20,7 @@ const FAILED = {
   no_food: "logging.log.trouble.nofood.title",
   unavailable: "logging.log.trouble.unavailable.title",
   unreadable: "logging.log.trouble.unreadable.title",
+  used_up: "logging.log.trouble.usedUp.title",
 } as const satisfies Record<ReadingFailure, string>;
 
 /** The readings that still wait on this phone for a network. */

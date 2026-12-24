@@ -31,7 +31,7 @@ import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
 
-import { AskFailure, KitchenRuns } from "../runs.ts";
+import { AskFailure, breakdownOf, KitchenRuns } from "../runs.ts";
 import { accountOf } from "../sheets.ts";
 import { DAY_MOMENTS } from "../week.ts";
 import {
@@ -87,10 +87,11 @@ const answerOf = (
   { failure }: AskedIdeas,
   result: AsyncResult.AsyncResult<typeof unasked, unknown>
 ) => {
-  const { parts, status } = result.pipe(
+  const run = result.pipe(
     AsyncResult.value,
     Option.getOrElse(() => unasked)
   );
+  const { parts, status } = run;
   const ideas = Arr.flatMap(parts, (part) =>
     isTagged(part, "Idea") ? [part.idea] : []
   );
@@ -105,7 +106,7 @@ const answerOf = (
   if (ideas.length === 0 && !writing) {
     return {
       ideas,
-      status: status === "full" ? ("full" as const) : ("error" as const),
+      status: status === "full" ? ("full" as const) : breakdownOf(run),
       taken: true,
     };
   }
@@ -177,6 +178,7 @@ const FAILURES = {
   error: "logging.slotSheet.error",
   full: "logging.slotSheet.full",
   quota: "logging.slotSheet.quota",
+  usedUp: "common.usedUp",
 } as const;
 
 const AskButton = (
@@ -225,14 +227,14 @@ const Ideas = (
 
   const { ideas, status, taken } = answerOf(asked, result);
 
-  if (status === "error" || status === "full" || status === "quota") {
+  if (status !== "ready" && status !== "writing") {
     return h.view
       .style({ gap: 12 })
       .children(
         Notice(h)
           .style({ paddingVertical: space.md })
           .children(t(language, FAILURES[status])),
-        status === "error" &&
+        (status === "error" || status === "usedUp") &&
           AskButton(h, { again: taken ? null : asked.run, free })
       );
   }

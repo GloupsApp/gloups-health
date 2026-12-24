@@ -394,6 +394,12 @@ suite(layer, { buildPerTest: true })("the batch page", (it) => {
       yield* shows(drawn, labelled("Try again"));
       yield* press("Try again");
       yield* shows(drawn, Locator.text("0 of 2 dishes"));
+
+      yield* Cook.use(({ says }) =>
+        says({ _tag: "Broke", code: "ai_used_up" })
+      );
+      yield* shows(drawn, Locator.text(/^The free AI is used up for today/u));
+      yield* shows(drawn, labelled("Try again"));
     })
   );
 });

@@ -556,6 +556,16 @@ describe('a run', () => {
     ),
   );
 
+  it.effect('gives the question back when the day’s free allowance is used up, and says so', () =>
+    storyWith({ ideas: () => Stream.fail(AiFailure.make({ code: 'ai_used_up' })) })(
+      ...known(),
+      Story.when(ideasFor('dinner')),
+      Story.then(run, ...begun(ideasFor('dinner')), RunFailed.make({ reason: 'ai_used_up' })),
+      started,
+      givenBack,
+    ),
+  );
+
   it.effect('is not paid for a third time once two attempts have died', () =>
     story(
       ...known(),

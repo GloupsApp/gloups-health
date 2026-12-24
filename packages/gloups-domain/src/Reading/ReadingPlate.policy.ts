@@ -5,12 +5,13 @@ import * as Effect from 'effect/Effect';
 import * as Option from 'effect/Option';
 import * as Schema from 'effect/Schema';
 
+import type { AiCode } from '../Ai/Failure.ts';
 import { EstimateAsked } from '../Day/AskEstimate.command.ts';
 import { Day } from '../Day/Day.aggregate.ts';
 import type { DayState } from '../Day/Day.state.ts';
 import { ExpireEstimate } from '../Day/ExpireEstimate.command.ts';
 import { FailEstimate } from '../Day/FailEstimate.command.ts';
-import { runOf } from '../Day/Reading.ts';
+import { type ReadingFailure, runOf } from '../Day/Reading.ts';
 import { RecordEstimate } from '../Day/RecordEstimate.command.ts';
 import { RestartReading } from '../Day/RestartReading.command.ts';
 import { SpotFood } from '../Day/SpotFood.command.ts';
@@ -30,6 +31,11 @@ export class ReadingPlate extends Domain.Policy('ReadingPlate', {
 
 function openReading(day: DayState, readingId: string) {
   return Option.getOrNull(Arr.findFirst(day.reading, (one) => one.id === readingId && one.failed === null));
+}
+
+function reasonOf(code: AiCode): ReadingFailure {
+  if (code === 'ai_unreadable') return 'unreadable';
+  return code === 'ai_used_up' ? 'used_up' : 'unavailable';
 }
 
 /** The policy, and how long a person waits before a silent model counts as away. */
@@ -73,9 +79,7 @@ export function readingPlate(deadline: Duration.Input) {
         const meal = Option.getOrNull(Arr.findFirst(before.meals, (one) => one.id === mealId));
         const isOpen = Effect.map(days.get(day), (now) => openReading(now, readingId)?.attempt === attempt);
         yield* readPlate({ day, event, meal, said }).pipe(
-          Effect.catchTag('AiFailure', ({ code }) =>
-            said.failed(code === 'ai_unreadable' ? 'unreadable' : 'unavailable'),
-          ),
+          Effect.catchTag('AiFailure', ({ code }) => said.failed(reasonOf(code))),
           whileOpen(isOpen),
         );
       });

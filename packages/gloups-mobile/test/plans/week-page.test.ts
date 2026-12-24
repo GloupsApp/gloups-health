@@ -236,6 +236,10 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
       yield* press("Suggest 14 meals");
       yield* shows(drawn, Locator.text("0 of 14"));
       yield* wishes.pipe(Effect.map((asked) => expect(asked).toHaveLength(2)));
+
+      yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
+      yield* shows(drawn, Locator.text(/^The free AI is used up for today/u));
+      yield* shows(drawn, labelled("Suggest 14 meals"));
     })
   );
 

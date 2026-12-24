@@ -63,6 +63,7 @@ import {
   AskedInTurn,
   AskFailure,
   AskInTurn,
+  breakdownOf,
   KitchenRuns,
   KitchenWish,
   NamedQuestion,
@@ -577,7 +578,8 @@ const Meal = (h: Look<Message>, meal: PlannedMeal) => {
 };
 
 /** What came of a week asked for: every moment, its meal once written. */
-const weekOf = (slots: readonly Slot[], { parts, status }: RunState) => {
+const weekOf = (slots: readonly Slot[], run: RunState) => {
+  const { parts, status } = run;
   const meals = Arr.flatMap(parts, (part) =>
     isTagged(part, "Meal") ? [{ date: part.date, meal: part.plan }] : []
   );
@@ -603,7 +605,7 @@ const weekOf = (slots: readonly Slot[], { parts, status }: RunState) => {
         ? null
         : status === "full"
           ? ("full" as const)
-          : ("error" as const),
+          : breakdownOf(run),
     writing,
   };
 };

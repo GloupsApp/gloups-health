@@ -88,8 +88,20 @@ const change = (
 const letGo = (day: DayId, { commandId, readingId }: Reread) =>
   LetGo.make({ commandId, day, readingId }).pipe(Command.asNoop);
 
-const troubleOf = ({ state }: Reread) =>
-  state === "changed" ? "changedMeanwhile" : "saveFailed";
+/** Why the last change was not kept, and how it is said. */
+const TROUBLES = {
+  changedMeanwhile: "logging.meal.changedMeanwhile",
+  saveFailed: "logging.meal.saveFailed",
+  usedUp: "common.usedUp",
+} as const;
+
+const troubleOf = ({ state }: Reread) => {
+  if (state === "usedUp") {
+    return "usedUp";
+  }
+
+  return state === "changed" ? "changedMeanwhile" : "saveFailed";
+};
 
 const ended = (reread: Reread | null) =>
   reread === null || reread.state === "going"
@@ -131,7 +143,9 @@ export const MealEditor = Native.component({
     /** The food just taken off, while it can come back. */
     removed: Schema.NullOr(DayLine),
     /** What went wrong last, null when nothing did. */
-    failed: Schema.NullOr(Schema.Literals(["saveFailed", "changedMeanwhile"])),
+    failed: Schema.NullOr(
+      Schema.Literals(["saveFailed", "changedMeanwhile", "usedUp"])
+    ),
   }),
   message: Message,
   events: MealEditorEvents,
@@ -263,7 +277,7 @@ export const MealEditor = Native.component({
       .children(
         Text(h, "caption", "inkOnSurface")
           .prop("role", "alert")
-          .children(t(language, `logging.meal.${failed ?? "saveFailed"}`))
+          .children(t(language, TROUBLES[failed ?? "saveFailed"]))
       );
 
     const plate = MealPlate(h, {

@@ -8,7 +8,7 @@ import {
   CoachVoice,
 } from "@gloups/domain/Ai/CoachVoice";
 import type { Estimated } from "@gloups/domain/Ai/Estimation";
-import { AiFailure } from "@gloups/domain/Ai/Failure";
+import { type AiCode, AiFailure } from "@gloups/domain/Ai/Failure";
 import { MealReader } from "@gloups/domain/Ai/MealReader";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Gloups, GloupsHandlers } from "@gloups/domain/Gloups.model";
@@ -36,7 +36,10 @@ type Gesture = (
 ) => Effect.Effect<unknown, unknown>;
 
 /** What the coach does next: a word, a gesture, or a breakdown. */
-type Next = CoachEvent | { readonly does: Gesture } | { readonly fails: true };
+type Next =
+  | CoachEvent
+  | { readonly does: Gesture }
+  | { readonly fails: AiCode };
 
 const newRun = () => ({
   asked: [] as CoachRequest[],
@@ -96,7 +99,7 @@ export class Coach {
             isOver = "fails" in next || Predicate.isTagged(next, "Answered");
 
             return "fails" in next
-              ? AiFailure.make({ code: "ai_failed" })
+              ? AiFailure.make({ code: next.fails })
               : Effect.succeed([next]);
           }),
           Stream.flattenIterable,

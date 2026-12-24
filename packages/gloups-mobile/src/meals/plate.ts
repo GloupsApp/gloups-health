@@ -20,6 +20,8 @@ export type Trouble =
   | "unreadable"
   | "nofood"
   | "unavailable"
+  /** Everybody's free answers of the day are spent. */
+  | "usedUp"
   | "queued"
   | "error";
 
@@ -29,6 +31,7 @@ const FAILED: Readonly<Record<ReadingFailure, Trouble>> = {
   no_food: "nofood",
   unavailable: "unavailable",
   unreadable: "unreadable",
+  used_up: "usedUp",
 };
 
 export type Plate =
@@ -182,6 +185,8 @@ export const Reread = Schema.Struct({
     "going",
     "failed",
     "quota",
+    /** Everybody's free answers of the day are spent. */
+    "usedUp",
     /** The person changed the meal meanwhile, and their change stands. */
     "changed",
   ]),
@@ -197,11 +202,20 @@ const saidIn = (aim: Aim): Pick<Reread, "kind" | "says"> => ({
 });
 
 const endOf = (failed: ReadingFailure | null): Reread["state"] => {
-  if (failed === null) {
-    return "going";
+  switch (failed) {
+    case null: {
+      return "going";
+    }
+    case "changed": {
+      return "changed";
+    }
+    case "used_up": {
+      return "usedUp";
+    }
+    default: {
+      return "failed";
+    }
   }
-
-  return failed === "changed" ? "changed" : "failed";
 };
 
 /** The question about a meal that is there, null when there is none. */

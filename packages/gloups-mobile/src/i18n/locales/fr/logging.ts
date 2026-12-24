@@ -185,6 +185,10 @@ export const logging: Messages<typeof en> = {
         body: "Trop sombre, trop flou ou hors cadre. Les cinq premières de la journée ne sont pas comptées.",
         title: "Je n'arrive pas à lire cette assiette",
       },
+      usedUp: {
+        body: "Elle revient après minuit UTC. Note ce repas à la main pour l’avoir tout de suite. Analyse non comptée.",
+        title: "L’IA gratuite est épuisée pour aujourd’hui",
+      },
     },
   },
   logged: {

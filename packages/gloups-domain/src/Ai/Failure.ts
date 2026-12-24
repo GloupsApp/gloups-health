@@ -4,6 +4,8 @@ import * as Schema from 'effect/Schema';
 export const AiCode = Schema.Literals([
   /** The provider asks to slow down, or the credit is spent. */
   'ai_rate_limited',
+  /** The day's free allowance is used up: no answer comes before midnight UTC. */
+  'ai_used_up',
   'ai_credential_invalid',
   /** The provider is down, or out of reach. */
   'ai_overloaded',

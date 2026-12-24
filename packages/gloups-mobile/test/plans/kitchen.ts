@@ -1,6 +1,6 @@
 // The whole journal in this process, with a kitchen whose answers a test tells one by one.
 import * as Domain from "@alchemy.run/domain";
-import { AiFailure } from "@gloups/domain/Ai/Failure";
+import { type AiCode, AiFailure } from "@gloups/domain/Ai/Failure";
 import type { MealIdea, WeekMeal } from "@gloups/domain/Ai/MealIdea";
 import { PlanWriter } from "@gloups/domain/Ai/PlanWriter";
 import type { Written } from "@gloups/domain/Ai/Written";
@@ -30,7 +30,7 @@ type Said =
   | Written<MealIdea, readonly MealIdea[]>
   | Written<WeekMeal, readonly WeekMeal[]>
   | Written<BatchRecipe, BatchPlan>
-  | { readonly _tag: "Broke" };
+  | { readonly _tag: "Broke"; readonly code?: AiCode };
 
 /** The writer of the kitchen: it answers what a test says, when it says it. */
 export class Cook extends Context.Service<
@@ -49,7 +49,7 @@ const cook = Layer.effectContext(
       Stream.fromQueue(answers).pipe(
         Stream.mapEffect((said) =>
           isTagged(said, "Broke")
-            ? AiFailure.make({ code: "ai_failed" })
+            ? AiFailure.make({ code: said.code ?? "ai_failed" })
             : // SAFETY: a test says what the question it asked calls for.
               Effect.succeed(said as Written<Part, Whole>)
         ),

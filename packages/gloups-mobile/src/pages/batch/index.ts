@@ -74,6 +74,7 @@ import { Recipe } from "#plans/components/Recipe";
 import {
   AskFailure,
   AskForMeals,
+  breakdownOf,
   KitchenRuns,
   KitchenWish,
   latestBatchRun,
@@ -158,6 +159,12 @@ const towardsSession = (said: Parameters<typeof isPlaced>[0]) =>
 
 const agreedOn = (batchId: string) =>
   ({ confirmed: () => batchId, leaving: true }) as const;
+
+const TROUBLES = {
+  error: "planning.batch.error",
+  quota: "planning.quotaWeek",
+  usedUp: "common.usedUp",
+} as const;
 
 type Status =
   | { readonly _tag: "Composing"; readonly run: RunState }
@@ -836,16 +843,20 @@ const BatchPageNoDeps = Native.component({
         : null;
     const ended = answer.pipe(
       AsyncResult.value,
-      Option.exists(
+      Option.filter(
         (one) => one.status === "failed" || one.status === "cancelled"
-      )
+      ),
+      Option.getOrNull
     );
     const trouble =
       failure ??
-      (ended && (watched === run || proposal === null) ? "error" : null);
+      (ended !== null && (watched === run || proposal === null)
+        ? breakdownOf(ended)
+        : null);
     const isComposing = asking || isTagged(status, "Composing");
     const canRepeat =
-      trouble === "error" && repeatOf(model, h.queries) !== null;
+      (trouble === "error" || trouble === "usedUp") &&
+      repeatOf(model, h.queries) !== null;
 
     const heading = h.view
       .style({ gap: space.xxs })
@@ -881,11 +892,7 @@ const BatchPageNoDeps = Native.component({
         page.children(
           heading,
           trouble !== null &&
-            Notice(h, "ink").children(
-              trouble === "quota"
-                ? t(language, "planning.quotaWeek")
-                : t(language, "planning.batch.error")
-            ),
+            Notice(h, "ink").children(t(language, TROUBLES[trouble])),
           proposal !== null && Proposal(h, { draft: proposal, open })
         ),
         proposal !== null &&

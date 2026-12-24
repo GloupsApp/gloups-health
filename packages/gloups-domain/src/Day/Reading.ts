@@ -29,10 +29,10 @@ export type Aim = typeof Aim.Type;
 
 /**
  * Why nothing came of a reading: no food in it, an answer nobody could use, no
- * answer, whether the model was away, busy or silent, or a meal changed by hand
- * while the model was putting it right.
+ * answer, whether the model was away, busy or silent, the free answers of the
+ * day used up, or a meal changed by hand while the model was putting it right.
  */
-export const ReadingFailure = Schema.Literals(['no_food', 'unreadable', 'unavailable', 'changed']);
+export const ReadingFailure = Schema.Literals(['no_food', 'unreadable', 'unavailable', 'used_up', 'changed']);
 export type ReadingFailure = typeof ReadingFailure.Type;
 
 /** What the model is reading, or could not read. It leaves the day once its answer is in. */

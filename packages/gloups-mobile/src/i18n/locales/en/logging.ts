@@ -182,6 +182,10 @@ export const logging = {
         body: "Too dark, too blurry or out of frame. The first five of these a day aren’t counted.",
         title: "I can’t read this plate",
       },
+      usedUp: {
+        body: "It’s back after midnight UTC. Log this meal by hand to have it now. Analysis not counted.",
+        title: "The free AI is used up for today",
+      },
     },
   },
   logged: {

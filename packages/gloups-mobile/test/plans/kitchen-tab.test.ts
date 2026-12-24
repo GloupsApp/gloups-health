@@ -182,6 +182,10 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
       yield* shows(drawn, Locator.text(/^I couldn’t come up/u));
 
       yield* press("See three ideas");
+      yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
+      yield* shows(drawn, Locator.text(/^The free AI is used up for today/u));
+
+      yield* press("See three ideas");
       yield* cook.says(part(dal), done([dal]));
       yield* shows(drawn, labelled("Plan Lentil dal"));
     })

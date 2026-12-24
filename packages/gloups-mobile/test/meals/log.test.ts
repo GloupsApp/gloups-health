@@ -273,6 +273,30 @@ it.effect("a model that fails is asked again for the same meal", () =>
   )
 );
 
+it.effect(
+  "with no free AI left today, it is logged by hand or asked again",
+  () =>
+    onPhone(({ model, visited }) =>
+      Effect.gen(function* () {
+        const { press, shows } = yield* described("chicken curry");
+        yield* model.fails("ai_used_up");
+        yield* shows(text("The free AI is used up for today"));
+        yield* press("Try again");
+        yield* shows(text("“chicken curry”"));
+        yield* model.fails("ai_used_up");
+        yield* shows(text("The free AI is used up for today"));
+        yield* press("Log by hand");
+        expect(visited).toStrictEqual([
+          { instead: AppRoute.Manual({ search: { date: undefined } }) },
+        ]);
+        yield* eventually(
+          Effect.map(today, ({ reading }) => reading.length),
+          0
+        );
+      })
+    )
+);
+
 it.effect("nothing to eat: the sentence comes back, and the reading goes", () =>
   onPhone(({ model }) =>
     Effect.gen(function* () {
@@ -485,6 +509,12 @@ it.effect("a correction rewrites the meal, and one that fails leaves it", () =>
       );
 
       yield* correct;
+      yield* press("No sauce");
+      yield* model.fails("ai_used_up");
+      yield* shows(text(/^The free AI is used up for today\./u));
+      yield* play.expect(text("438")).toExist();
+
+      yield* correct;
       yield* play.fire(labelled("Your correction"), "input", {
         value: " only rice ",
       });
@@ -494,6 +524,7 @@ it.effect("a correction rewrites the meal, and one that fails leaves it", () =>
       yield* play.expect(text(/didn’t go through/u)).toBeAbsent();
       expect(model.asked).toStrictEqual([
         "chicken curry",
+        "correct: no sauce",
         "correct: no sauce",
         "correct: only rice",
       ]);

@@ -519,6 +519,7 @@ describe('an analysis nothing came of', () => {
     { code: 'ai_credential_invalid', reason: 'unavailable' },
     { code: 'ai_overloaded', reason: 'unavailable' },
     { code: 'ai_failed', reason: 'unavailable' },
+    { code: 'ai_used_up', reason: 'used_up' },
   ];
   it.effect.each(codes)('is given back on $code, even after a food was shown', ({ code, reason }) => {
     const { story } = reading({

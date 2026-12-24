@@ -228,7 +228,10 @@ const NEAR = 60;
 const isAtEnd = ({ contentHeight, height, y }: Native.ScrollPayload) =>
   y + height >= contentHeight - NEAR;
 
-const words = (language: Language, what: "error" | "offline" | "quota") => ({
+const words = (
+  language: Language,
+  what: "error" | "offline" | "quota" | "usedUp"
+) => ({
   message: t(language, `planning.coach.${what}.message`),
   title: t(language, `planning.coach.${what}.title`),
 });
@@ -684,7 +687,7 @@ const CoachPageNoDeps = Native.component({
         : Notice(h, {
             action: t(language, "planning.coach.reload"),
             onPress: Message.PressedReload(),
-            ...words(language, "error"),
+            ...words(language, failed.reason),
           }));
 
     return h.view

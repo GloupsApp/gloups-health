@@ -207,6 +207,10 @@ export const AskInTurnLive = AskInTurn.toLayer(
   )
 );
 
+/** Why a run that ended wrote nothing. */
+export const breakdownOf = ({ failure }: RunState): "error" | "usedUp" =>
+  failure === "ai_used_up" ? "usedUp" : "error";
+
 /**
  * What a run has written so far, for as long as someone looks. When the network
  * goes, what was written stays, marked as waiting, until it is back: the server
