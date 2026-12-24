@@ -127,5 +127,7 @@ and commit the result.
 
 The worker job runs the tests that start Workers on a local workerd:
 `bun run nx run @gloups/server:test:worker`, and the same target of
-`@gloups/domain` and `@gloups/client`. They need no database and no Cloudflare
-account, and the other jobs leave them out.
+`@gloups/domain` and `@gloups/client`, on a second runner. They need no
+database and no Cloudflare account, and the other jobs leave them out. The
+[deploy workflow](.github/workflows/deploy.yml) runs the server's
+`test/worker/worker.test.ts` again on each pull request, against its preview.

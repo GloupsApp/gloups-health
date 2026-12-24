@@ -97,8 +97,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/nx-cache
-          key: nx-${{ github.job }}-${{ matrix.platform || 'all' }}-${{ github.sha }}
-          restore-keys: nx-${{ github.job }}-${{ matrix.platform || 'all' }}-
+          key: nx-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          restore-keys: nx-${{ github.job }}-${{ strategy.job-index }}-
       # Each check runs even after another fails, so the job lists every failure.
       - if: steps.affected.outputs.run != 'false'
         run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run check
@@ -111,7 +111,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/nx-cache
-          key: nx-${{ github.job }}-${{ matrix.platform || 'all' }}-${{ github.sha }}
+          key: nx-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
       - &budget
         run: |
           elapsed=$(( $(date +%s) - JOB_STARTED ))
@@ -278,23 +278,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Not measured on a runner yet: set it from the first run.
-      BUDGET: 240
+      # Not measured on a runner yet: set it from the first run. On a busy Mac
+      # the server's tests take 170 s, the domain's 114 s and the client's 7 s.
+      BUDGET: 400
+    strategy:
+      # Report both even when one fails.
+      fail-fast: false
+      matrix:
+        include:
+          # Its tests also deploy the web, which it does not depend on.
+          - project: server
+            packages: gloups-server gloups-web
+          - project: domain
+            packages: gloups-client gloups-domain
     steps:
       - *start
       - *checkout
       - *bun
       - id: affected
-        run: bun scripts/ci-affected.ts gloups-client gloups-domain gloups-server
+        run: bun scripts/ci-affected.ts ${{ matrix.packages }}
       - *node-cache
       - *node
       - *install
-      # `nx run` fails on an unknown project or target.
-      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
-        run: bun run nx run @gloups/server:test:worker
-      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
-        run: bun run nx run @gloups/domain:test:worker
-      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
+      - if: steps.affected.outputs.run != 'false'
+        run: bun run nx run @gloups/${{ matrix.project }}:test:worker
+      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' && matrix.project == 'domain' }}
         run: bun run nx run @gloups/client:test:worker
       - *budget
 
@@ -312,15 +320,16 @@ jobs:
       - *node-cache
       - *node
       - *install
-      - if: steps.affected.outputs.run != 'false'
-        run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
+      # The tests also build what the two sites import.
       - if: steps.affected.outputs.run != 'false'
         run: bun run ui:test:web
       - if: steps.affected.outputs.run != 'false'
         run: bun run nx run @gloups/web:test
       # The typecheck job covers every package, so these builds skip it.
       - if: steps.affected.outputs.run != 'false'
-        run: bun run nx run-many -t build -p @gloups/front @gloups/web --exclude-task-dependencies
+        run: bun run nx run @gloups/front:build --exclude-task-dependencies
+      - if: steps.affected.outputs.run != 'false'
+        run: bun run nx run @gloups/web:build --exclude-task-dependencies
       - *budget
 
   mobile-test:
@@ -332,8 +341,9 @@ jobs:
       - *start
       - *checkout
       - *bun
+      # A test builds the offline catalogue with the server's script.
       - id: affected
-        run: bun scripts/ci-affected.ts gloups-mobile
+        run: bun scripts/ci-affected.ts gloups-mobile gloups-server
       - *node-cache
       - *node
       - *install
