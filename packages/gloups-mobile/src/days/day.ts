@@ -13,6 +13,7 @@ import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Schema from "effect/Schema";
 import type * as Query from "effect/ui/Query";
 
 interface ReadsPerson {
@@ -37,14 +38,15 @@ export const sheetOf = ({
   readonly person: PersonId;
 }) => (date === undefined ? undefined : { day: dayOf(person, date) });
 
-/** Why a day is not there, or may be out of date. */
-export type Trouble = "network" | "server" | "unknown";
+/** Why a sheet is not there, or may be out of date. */
+export const Trouble = Schema.Literals(["network", "server", "unknown"]);
+export type Trouble = typeof Trouble.Type;
 
-/** Null for an answer, and while one is on its way. */
-export const troubleOf = (
-  result: AsyncResult.AsyncResult<unknown, { readonly _tag: string }>
-): Trouble | null => {
-  if (!AsyncResult.isFailure(result) || result.waiting) {
+type Read = AsyncResult.AsyncResult<unknown, { readonly _tag: string }>;
+
+/** How the last try ended, also while the next one is on its way. */
+export const failureOf = (result: Read): Trouble | null => {
+  if (!AsyncResult.isFailure(result)) {
     return null;
   }
 
@@ -63,6 +65,10 @@ export const troubleOf = (
     })
   );
 };
+
+/** Null for an answer, and while one is on its way. */
+export const troubleOf = (result: Read): Trouble | null =>
+  result.waiting ? null : failureOf(result);
 
 interface Asked {
   readonly person: PersonId;

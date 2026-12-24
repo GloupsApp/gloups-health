@@ -161,7 +161,9 @@ export const home: Messages<typeof en> = {
     },
     screen: {
       error: "Impossible de charger tes progrès.",
+      offline: "Pas de réseau. Tes progrès reviennent avec la connexion.",
       perDay: "{{kcal}} cal/jour",
+      staleOffline: "Pas de réseau : tes progrès à ta dernière ouverture.",
       staleServer:
         "Le serveur n'a pas répondu : tes progrès à ta dernière ouverture.",
       title: "Progrès",

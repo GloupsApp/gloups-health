@@ -158,7 +158,9 @@ export const home = {
     },
     screen: {
       error: "Couldn't load your progress.",
+      offline: "No network. Your progress comes back with the connection.",
       perDay: "{{kcal}} cal/day",
+      staleOffline: "No network: your progress as of your last visit.",
       staleServer:
         "The server didn't answer: your progress as of your last visit.",
       title: "Progress",

@@ -21,7 +21,7 @@ import {
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import { pipe } from "effect/Function";
+import { flow, pipe } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -30,6 +30,7 @@ import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
 import * as Query from "effect/ui/Query";
 
+import { failureOf, Trouble } from "#days/day";
 import { today } from "#sync/moments";
 
 import { Report } from "../progress.ts";
@@ -84,8 +85,17 @@ const known = <Args, A, E, R>(query: Followed<Args, A, E, R>, args: Args) => {
   );
 };
 
-const isStale = <A, E>(result: AsyncResult.AsyncResult<A, E>): boolean =>
-  result.waiting || AsyncResult.isFailure(result);
+/**
+ * Why the sheets are of an earlier visit, null when they are not. One with
+ * something to show only waits while the network is away.
+ */
+const staleOf = (
+  sheets: readonly Parameters<typeof failureOf>[0][]
+): Trouble | null =>
+  Option.getOrElse(
+    Arr.findFirst(sheets, flow(failureOf, Option.fromNullOr)),
+    () => (Arr.some(sheets, ({ waiting }) => waiting) ? "network" : null)
+  );
 
 const targetsOf = (body: BodyState, now: number): Targets => {
   const { activity, adjustKcal, profile } = body;
@@ -130,8 +140,8 @@ export class ReadProgress extends Query.StreamService<ReadProgress>()(
     success: Schema.Struct({
       /** Null while the journal cannot be read and nothing of it is known. */
       told: Schema.NullOr(Told),
-      /** Whether it is as of an earlier visit, or of a moment ago. */
-      stale: Schema.Boolean,
+      /** Why it is as of an earlier visit. Null when it is as of now. */
+      trouble: Schema.NullOr(Trouble),
     }),
   }
 ) {
@@ -150,10 +160,7 @@ export class ReadProgress extends Query.StreamService<ReadProgress>()(
           )
         ).pipe(
           Stream.map(([bodySheet, habitSheet, outbox, monthSheets]) => {
-            const stale =
-              isStale(bodySheet) ||
-              isStale(habitSheet) ||
-              Arr.some(monthSheets, isStale);
+            const trouble = staleOf([bodySheet, habitSheet, ...monthSheets]);
             const sheet = AsyncResult.value(bodySheet);
             // A month this phone never read, as one that begins with no
             // network, is empty until it can be: the weights are all here.
@@ -162,7 +169,7 @@ export class ReadProgress extends Query.StreamService<ReadProgress>()(
             );
 
             if (Option.isNone(sheet)) {
-              return { stale, told: null };
+              return { told: null, trouble };
             }
 
             const body = shownBody({
@@ -182,7 +189,7 @@ export class ReadProgress extends Query.StreamService<ReadProgress>()(
             );
 
             return {
-              stale,
+              trouble,
               told: {
                 now,
                 report: progressReport({

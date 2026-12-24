@@ -101,6 +101,13 @@ const away = RpcClientError.RpcClientError.make({
   }),
 });
 
+const late = Domain.ConsistencyTimeout.make({
+  key: sam,
+  stream: "Day",
+  version: 1,
+  view: "DaySheet",
+});
+
 interface Failure {
   readonly _tag: string;
 }
@@ -114,6 +121,8 @@ interface View {
 
 /** A network that comes and goes. */
 export const makeNetwork = () => ({
+  /** The server answers, only not with what was written since. */
+  behind: false,
   breaks: false,
   /** What the server does, and nobody hears it did. */
   deaf: new Set<string>(),
@@ -142,6 +151,10 @@ export const overNetwork = (network: Network) =>
 
             if (!network.up) {
               return away;
+            }
+
+            if (network.behind) {
+              return Effect.fail(late);
             }
 
             const slow = network.slow.get(name) ?? Effect.void;

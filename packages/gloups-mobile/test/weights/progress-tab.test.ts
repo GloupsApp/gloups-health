@@ -33,6 +33,8 @@ import { breaks, onPage, phone, weighed } from "./session.ts";
 
 const page = (h: Look<never>) => ProgressTab(h, {});
 
+type Phone = Effect.Success<typeof makePhone>;
+
 /** The label of what a screen reader finds, whatever its spaces. */
 const heard = (words: RegExp) =>
   Locator.make(`heard ${words}`, (root) =>
@@ -336,14 +338,27 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
     )
   );
 
-  it.effect("says that it cannot be read, and tries again when asked", () =>
+  it.effect.each([
+    {
+      loses: ({ network }: Phone) => {
+        network.up = false;
+      },
+      says: "No network. Your progress comes back with the connection.",
+    },
+    {
+      loses: ({ network }: Phone) => {
+        network.behind = true;
+      },
+      says: "Couldn't load your progress.",
+    },
+  ])("says why it cannot be read, and tries again: $says", ({ loses, says }) =>
     Effect.gen(function* () {
       const on = yield* makePhone;
-      on.network.up = false;
+      loses(on);
       yield* onPage(page, { on, seed: weighed(28) }, ({ shows, tap }) =>
         Effect.gen(function* () {
-          yield* shows(Locator.text("Couldn't load your progress."));
-          on.network.up = true;
+          yield* shows(Locator.text(says));
+          Object.assign(on.network, { behind: false, up: true });
           yield* tap("Try again");
           yield* shows(Locator.text(/^Average weight/u));
         })
@@ -351,7 +366,20 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
     })
   );
 
-  it.effect("starts from the last visit with no network, and says so", () =>
+  it.effect.each([
+    {
+      loses: ({ network }: Phone) => {
+        network.up = false;
+      },
+      says: "No network: your progress as of your last visit.",
+    },
+    {
+      loses: ({ network }: Phone) => {
+        network.behind = true;
+      },
+      says: "The server didn't answer: your progress as of your last visit.",
+    },
+  ])("starts from the last visit, and says why: $says", ({ loses, says }) =>
     Effect.gen(function* () {
       const on = yield* makePhone;
       yield* onPage(page, { on, seed: weighed(28) }, ({ play, shows }) =>
@@ -361,11 +389,16 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
           yield* TestClock.adjust("3 seconds");
         })
       );
-      on.network.up = false;
-      yield* onPage(page, { on }, ({ shows }) =>
+      loses(on);
+      yield* onPage(page, { on }, ({ hides, play, shows }) =>
         Effect.gen(function* () {
           yield* shows(heard(/^Weight curve/u));
-          yield* shows(Locator.text(/as of your last visit/u));
+          yield* shows(Locator.text(says));
+          // It asks again every few seconds, and does not change its mind.
+          yield* TestClock.adjust("12 seconds");
+          yield* play.expect(Locator.text(says)).toExist();
+          Object.assign(on.network, { behind: false, up: true });
+          yield* hides(Locator.text(/last visit/u));
         })
       );
     })

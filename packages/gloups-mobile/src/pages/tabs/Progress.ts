@@ -11,6 +11,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { CoachButton } from "#cards/CoachButton";
+import { failureOf } from "#days/day";
 import { formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { Icon, type IconName } from "#kit/Icon";
@@ -218,13 +219,13 @@ export const ProgressTab = Native.component({
         Option.getOrNull
       );
       const told = progress?.told ?? null;
+      const trouble = progress?.trouble ?? failureOf(h.queries.progress);
 
       if (told === null) {
         return Unread(h, {
-          failed:
-            progress !== null || AsyncResult.isFailure(h.queries.progress),
           onRetry: Message.Pulled(),
           retrying: refreshing,
+          trouble,
         });
       }
 
@@ -256,7 +257,7 @@ export const ProgressTab = Native.component({
                 .children(t(language, "home.progress.screen.title")),
               CoachButton(h, {})
             ),
-          progress?.stale === true && StaleNote(h, {}),
+          trouble !== null && StaleNote(h, trouble),
           Summary(h, {
             now,
             onProfile: Message.PressedProfile(),
