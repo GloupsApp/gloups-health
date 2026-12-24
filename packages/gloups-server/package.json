@@ -6,8 +6,8 @@
     "lint": "effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings src test scripts",
     "typecheck": "tsc --project tsconfig.json",
     "test": "bun test ./src --parallel --randomize",
-    "test:worker": "CI=1 DO_NOT_TRACK=1 ALCHEMY_PROFILE=gloups-none CLOUDFLARE_ACCOUNT_ID=00000000000000000000000000000000 CLOUDFLARE_API_TOKEN= bun test ./test/worker --randomize",
-    "test:import": "CI=1 DO_NOT_TRACK=1 ALCHEMY_PROFILE=gloups-none CLOUDFLARE_ACCOUNT_ID=00000000000000000000000000000000 CLOUDFLARE_API_TOKEN= bun test ./test/import"
+    "test:worker": "CI=1 DO_NOT_TRACK=1 ALCHEMY_PROFILE=gloups-none CLOUDFLARE_ACCOUNT_ID=00000000000000000000000000000000 CLOUDFLARE_API_TOKEN= bun test ./test/worker --preload ./test/storage-owner.ts --randomize",
+    "test:import": "CI=1 DO_NOT_TRACK=1 ALCHEMY_PROFILE=gloups-none CLOUDFLARE_ACCOUNT_ID=00000000000000000000000000000000 CLOUDFLARE_API_TOKEN= bun test ./test/import --preload ./test/storage-owner.ts"
   },
   "dependencies": {
     "@alchemy.run/axiom": "2.0.0-beta.88",
@@ -27,6 +27,7 @@
     "effect": "4.2.2"
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare-runtime": "2.0.0-beta.88",
     "@alchemy.run/sql": "2.0.0-beta.88",
     "@alchemy.run/test": "2.0.0-beta.88",
     "@types/bun": "1.4.5",
