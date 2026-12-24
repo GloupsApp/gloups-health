@@ -27,8 +27,9 @@ and in French.
       closes back to it.
 - [ ] A product with an additive EFSA flags has a link to its opinion, which opens
       in the browser.
-- [ ] In the coach, at the largest text size, "An AI writes these answers" goes
-      over the link to the sources, and the field stays in sight.
+- [ ] In the coach, in large text (`accessibility-medium` and up), "An AI writes
+      these answers" goes over the link to the sources, both at the end of the
+      conversation, and the field stays in sight.
 - [ ] In the last step of the set-up, the answers are still there once it is
       closed, and the link, the goal and Finish fit on a small iPhone, in large
       text too.
@@ -166,6 +167,8 @@ phone speaks.
       does not.
 - [ ] Android 13 or earlier: "Ring on time?" never comes, as the system allows
       alarms at install. The first timer rings on time on a locked phone.
+- [ ] Android 16: three timers that end a minute apart, with the phone locked,
+      ring three times.
 - [ ] A reminder after a night with the phone asleep: the system may hold it back
       for up to an hour. With alarms allowed, as they are from the start on
       Android 13 or earlier, it comes at its time.

@@ -116,7 +116,15 @@ request:
 - `GLOUPS_AI_PROVIDER` in [`deploy.yml`](../../.github/workflows/deploy.yml);
 - the [privacy policy](../gloups-front/src/data/privacy.ts);
 - the app's consent screen and its notice of a new policy, in both languages
-  (`consent.points.ai` and `policy.body`).
+  (`consent.points.ai` and `policy.body`), and what the paywall says of the
+  shared allowance (`paywall.shared`);
+- [`CONSENT_VERSION`](../gloups-mobile/src/sync/consent.ts), so that everyone is
+  asked again, and the day of the policy: `POLICY` in
+  [`policy-notice.ts`](../gloups-mobile/src/session/services/policy-notice.ts),
+  with `PUBLISHED` on the front.
+
+Release the app first, and switch the server once people have it: an app from
+before asks for consent to the wrong provider.
 
 Claude is billed per token, from a credit balance. Calls to it ask for inference
 in the United States (`inference_geo`), which costs 1.1 times the list price.
@@ -252,6 +260,12 @@ bun packages/gloups-server/scripts/catalogue/build.ts                # France
 bun packages/gloups-server/scripts/catalogue/build.ts --country us
 bun packages/gloups-server/scripts/catalogue/load.ts --database <id of LibraryDb> --file .local/catalog/catalog-fr.sqlite.gz
 ```
+
+A load writes only what changed, the most scanned products first, and stops after
+50,000 rows. On the free plan D1 writes 100,000 a day for the whole account,
+indexes included. Past them it answers nothing until midnight UTC, so nobody could
+sign in. Run it again each day until it says that the database has the whole file.
+On Workers Paid, `--rows 10000000` does it at once.
 
 Phones download the built files from `offline/` in the `GloupsCatalog` bucket.
 Nothing sends them there yet: upload the catalogue and its list of changes
