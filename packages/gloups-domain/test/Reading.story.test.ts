@@ -21,7 +21,7 @@ import { dayOf } from '../src/Day/Day.id.ts';
 import { DaySheet } from '../src/Day/DaySheet.view.ts';
 import { DismissReading, ReadingDismissed } from '../src/Day/DismissReading.command.ts';
 import { EstimateFailed } from '../src/Day/FailEstimate.command.ts';
-import { MealLogged } from '../src/Day/LogMeal.command.ts';
+import { LogMeal, MealLogged } from '../src/Day/LogMeal.command.ts';
 import { newMeal } from '../src/Day/Meal.ts';
 import { MealMovedAway, MoveMeal } from '../src/Day/MoveMeal.command.ts';
 import { type Aim, runOf } from '../src/Day/Reading.ts';
@@ -516,6 +516,39 @@ describe('an analysis nothing came of', () => {
       Story.view(DaySheet, day, { meals: [], reading: [] }),
       Story.then(account),
     );
+  });
+
+  it.effect('is given back for a meal then written by hand, unless a food was shown', () => {
+    const { story } = reading({});
+    const aim = photoOf('m-1');
+    const byHand = { mealId: 'm-1', eatenAt: noon, mealType: 'lunch', source: 'manual', title: 'Rice', spread: 0 } as const;
+    const overtaken = (unread: boolean, ...shown: readonly FoodSpotted[]) =>
+      story(
+        ...start,
+        Story.given(account, reserved()),
+        Story.given(day, asked({ aim }), begun(), ...shown),
+        Story.when(LogMeal.make({ day: monday, ...byHand, photos: [], items: [rice] })),
+        Story.then(
+          day,
+          ReadingDismissed.make({ readingId: 'r-1', unread }),
+          MealLogged.make({
+            meal: newMeal({
+              id: 'm-1',
+              eatenAt: noon,
+              mealType: 'lunch',
+              source: 'manual',
+              title: 'Rice',
+              model: null,
+              spread: 0,
+              scale: null,
+              photos: ['sam/m-1/0.jpg'],
+              foods: [rice],
+            }),
+          }),
+        ),
+        Story.then(account, ...(unread ? [returned()] : [])),
+      );
+    return Effect.andThen(overtaken(true), overtaken(false, spotted(rice)));
   });
 
   it.effect('is given back for a correction dismissed, or left behind by its meal', () => {
