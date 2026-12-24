@@ -11,6 +11,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { MealPhoto } from "#cards/MealPhoto";
+import { SourcesLink } from "#cards/SourcesLink";
 import { formatCalories, formatGrams, formatKcal } from "#format/format";
 import { MACROS } from "#format/macros";
 import { t } from "#i18n/index";
@@ -193,7 +194,9 @@ const Headline = (
           })
         )
       ),
-    h.view.style({ gap: space.xs }).children(figure, macros)
+    h.view
+      .style({ gap: space.xs })
+      .children(figure, macros, SourcesLink(h, { props: { look: "line" } }))
   );
 };
 

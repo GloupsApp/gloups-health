@@ -72,6 +72,7 @@ layer(aislePhone, { buildPerTest: true })("the page of a product", (it) => {
         )
         .toExist();
       yield* play.expect(words(/UK FSA scale/u)).toExist();
+      yield* play.expect(words(/^We do not know if/u)).toBeAbsent();
 
       const link = Locator.make("the link of the sheet", (root) =>
         Arr.flatMap(
@@ -154,6 +155,10 @@ layer(aislePhone, { buildPerTest: true })("the page of a product", (it) => {
       yield* soon(play.expect(words("Jambon cuit")).toExist());
 
       yield* play.expect(labelled("Score 14 out of 100, Bad")).toExist();
+
+      // This catalogue does not say what is a drink.
+      yield* press(play)("Salt, learn more");
+      yield* play.expect(words(/^We do not know if/u)).toExist();
 
       // The authority that judged an additive is one press away.
       yield* press(play)("EFSA opinion on E250, on efsa.example.test");

@@ -142,6 +142,8 @@ export const details = {
       rich: "Rich",
       source: "Source",
     },
+    maybeDrink:
+      "We do not know if this product is a drink. These limits are those of a food: most of them are half as high for a drink.",
     missing: "Nothing to show for this nutrient.",
     per100g: "per 100 g",
     source: "Read from the product label, via Open Food Facts.",
@@ -238,7 +240,7 @@ export const details = {
       carbs: {
         title: "Carbs",
         words:
-          "Carbs take the calories left once protein and fat are set. That is often a little under the 45 to 60% that EFSA, the European food agency, gives as a reference.",
+          "Carbs take the calories left once protein and fat are set. That is often under the 45 to 60% that EFSA, the European Food Safety Authority, gives as a reference.",
       },
       claims: {
         title: "Source of, and rich in",
@@ -263,7 +265,7 @@ export const details = {
       energyMarks: {
         title: "Low, medium and high in calories",
         words:
-          "The two marks for calories, {{low}} and {{high}} per 100 g, are ours. The official traffic lights give no color to calories.",
+          "The two marks for calories, {{low}} and {{high}} per 100 g, or {{lowDrink}} and {{highDrink}} for a drink, are ours. The official traffic lights give no color to calories.",
       },
       estimates: {
         title: "The calories of a meal",
@@ -273,7 +275,7 @@ export const details = {
       fat: {
         title: "Fat",
         words:
-          "Fat gets about {{percent}}% of your day, the most the WHO advises. Anses, the French food agency, advises 35 to 40%. Fat gives you fatty acids your body cannot make, and helps you absorb vitamins A, D and E.",
+          "Fat gets about {{percent}}% of your day, the most the WHO advises. Anses, the French health and food safety agency, advises 35 to 40%. Fat gives you fatty acids your body cannot make, and helps you absorb vitamins A, D and E.",
       },
       fiber: {
         title: "Fiber",
@@ -308,7 +310,7 @@ export const details = {
       levels: {
         title: "Low, medium and high",
         words:
-          "For sugars, fat, saturated fat and salt, they follow the British traffic-light labels, per 100 g. Drinks have lower limits.",
+          "For sugars, fat, saturated fat and salt, they follow the British traffic-light labels, per 100 g. Drinks have lower limits, when we know that a product is one.",
       },
       losing: {
         title: "The pace of a loss",
@@ -323,7 +325,7 @@ export const details = {
       ordinaryDay: {
         title: "An ordinary day",
         words:
-          "For a whole day, we multiply your energy at rest by {{factor}}, a common factor for light activity. It is a starting guess, which your weigh-ins then correct.",
+          "Without a week of watch data, we multiply your energy at rest by {{factor}}, a common factor for light activity. Some older profiles keep another one, from {{lowest}} to {{highest}}. It is a starting guess, which your weigh-ins then correct.",
       },
       pregnancy: {
         title: "Pregnancy and breastfeeding",
@@ -338,7 +340,7 @@ export const details = {
       protein: {
         title: "Protein",
         words:
-          "We aim for {{grams}} g per kilo of your target weight, the top of the range studied for losing weight, where eating enough helps you keep muscle. Counting on the target is our choice. The usual reference for adults is lower, 0.83 g per kilo.",
+          "We aim for {{grams}} g per kilo of your target weight, the top of the range studied for losing weight, where eating enough helps you keep muscle. With no target, we count your own weight, up to a body mass index of {{index}}. Which weight we count is our choice. The usual reference for adults is lower, 0.83 g per kilo.",
       },
       rest: {
         title: "What your body burns at rest",
@@ -363,7 +365,12 @@ export const details = {
       watch: {
         title: "What a watch adds",
         words:
-          "A watch can be wrong by a fifth or more on the calories you burn. So we count only half of what you move beyond your usual day, a cautious choice of ours.",
+          "Once your watch has a week of data, your usual day is the average of your last {{days}} days, without those when you did not wear it. A watch can be wrong by a fifth or more on the calories you burn. So we count only half of what you move beyond your usual day, a cautious choice of ours.",
+      },
+      weekAdvice: {
+        title: "The advice on your week",
+        words:
+          "Fixed rules pick it, not an AI. We compare your own evenings with and without a snack or enough protein, and look at the days you logged and at your daily goal. It is a pattern, not a cause.",
       },
     },
     link: "{{name}}, on {{site}}",

@@ -77,7 +77,7 @@ export function lowestHealthyKg(heightCm: number): number {
  */
 export const PROTEIN_G_PER_KG = 1.6;
 /** Without a target, kilos past a BMI of 25 are mostly fat, which asks for no protein. */
-const REFERENCE_BMI = 25;
+export const REFERENCE_BMI = 25;
 export const FAT_RATIO_OF_KCAL = 0.3;
 /** Below this, fat intake starts costing hormones, deficit or not. */
 const MIN_FAT_G_PER_KG = 0.6;
@@ -226,7 +226,7 @@ export interface DayObjective {
 export const WATCH_CREDIT = 0.5;
 
 /** How far back the usual day is read. */
-const USUAL_WINDOW_DAYS = 14;
+export const USUAL_WINDOW_DAYS = 14;
 /** Under this share of a typical day, the watch was off the wrist rather than the person still. */
 const WORN_SHARE = 0.15;
 /** Fewer worn days than this and an average is a guess: the profile answers instead. */

@@ -89,6 +89,21 @@ it("takes its figures from the rules", () => {
   expect(saysOf("protein")[1]).toContain("1,6 g par kilo");
   expect(saysOf("cooling")[0]).toContain("eat it within 2 days");
   expect(saysOf("losing")[0]).toContain("0.75 kg or less");
+  expect(saysOf("gaining")[0]).toContain("0.5% of your weight a week");
+  expect(saysOf("protein")[0]).toContain("body mass index of 25");
+  expect(saysOf("energyMarks")[0]).toContain(
+    "100 and 400 per 100 g, or 50 and 200 for a drink"
+  );
+});
+
+it("tells the usual day of a watch from the guess made without one", () => {
+  expect(saysOf("ordinaryDay")[0]).toMatch(/^Without a week of watch data/u);
+  expect(saysOf("ordinaryDay")[0]).toContain("from 1.2 to 1.9");
+  expect(saysOf("watch")[0]).toContain("your last 14 days");
+});
+
+it("does not take the advice on the week for an AI's", () => {
+  expect(saysOf("weekAdvice")[0]).toContain("Fixed rules pick it, not an AI");
 });
 
 it("is named the same in the settings as everywhere else", () => {

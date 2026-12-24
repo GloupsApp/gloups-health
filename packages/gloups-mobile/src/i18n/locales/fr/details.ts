@@ -146,6 +146,8 @@ export const details: Messages<typeof en> = {
       rich: "Riche",
       source: "Source",
     },
+    maybeDrink:
+      "On ne sait pas si ce produit est une boisson. Ces limites sont celles d'un aliment : la plupart sont deux fois plus basses pour une boisson.",
     missing: "Rien à afficher pour ce nutriment.",
     per100g: "pour 100 g",
     source: "Lu sur l'étiquette du produit, via Open Food Facts.",
@@ -243,7 +245,7 @@ export const details: Messages<typeof en> = {
       carbs: {
         title: "Glucides",
         words:
-          "Les glucides prennent les calories qui restent une fois les protéines et les lipides posés. C'est souvent un peu moins que les 45 à 60 % que l'EFSA, l'agence européenne des aliments, donne en repère.",
+          "Les glucides prennent les calories qui restent une fois les protéines et les lipides posés. C'est souvent en dessous des 45 à 60 % que l'EFSA, l'autorité européenne de sécurité des aliments, donne en repère.",
       },
       claims: {
         title: "Source de, et riche en",
@@ -268,7 +270,7 @@ export const details: Messages<typeof en> = {
       energyMarks: {
         title: "Faible, moyen et élevé en calories",
         words:
-          "Les deux repères des calories, {{low}} et {{high}} pour 100 g, sont les nôtres. Les feux tricolores officiels ne donnent pas de couleur aux calories.",
+          "Les deux repères des calories, {{low}} et {{high}} pour 100 g, ou {{lowDrink}} et {{highDrink}} pour une boisson, sont les nôtres. Les feux tricolores officiels ne donnent pas de couleur aux calories.",
       },
       estimates: {
         title: "Les calories d'un repas",
@@ -278,7 +280,7 @@ export const details: Messages<typeof en> = {
       fat: {
         title: "Lipides",
         words:
-          "Les lipides prennent environ {{percent}} % de ta journée, le maximum conseillé par l'OMS. L'Anses, l'agence française des aliments, conseille plutôt 35 à 40 %. Ils apportent des acides gras que ton corps ne sait pas fabriquer, et aident à absorber les vitamines A, D et E.",
+          "Les lipides prennent environ {{percent}} % de ta journée, le maximum conseillé par l'OMS. L'Anses, l'agence sanitaire française, conseille plutôt 35 à 40 %. Ils apportent des acides gras que ton corps ne sait pas fabriquer, et aident à absorber les vitamines A, D et E.",
       },
       fiber: {
         title: "Fibres",
@@ -313,7 +315,7 @@ export const details: Messages<typeof en> = {
       levels: {
         title: "Faible, moyen et élevé",
         words:
-          "Pour les sucres, les matières grasses, les gras saturés et le sel, ils suivent les feux tricolores des étiquettes britanniques, pour 100 g. Les boissons ont des limites plus basses.",
+          "Pour les sucres, les matières grasses, les gras saturés et le sel, ils suivent les feux tricolores des étiquettes britanniques, pour 100 g. Les boissons ont des limites plus basses, quand on sait que le produit en est une.",
       },
       losing: {
         title: "Le rythme d'une perte de poids",
@@ -328,7 +330,7 @@ export const details: Messages<typeof en> = {
       ordinaryDay: {
         title: "Une journée ordinaire",
         words:
-          "Pour une journée entière, on multiplie ta dépense au repos par {{factor}}, un facteur courant pour une activité légère. C'est un point de départ, que tes pesées corrigent ensuite.",
+          "Sans une semaine de données d'une montre, on multiplie ta dépense au repos par {{factor}}, un facteur courant pour une activité légère. Certains profils plus anciens en gardent un autre, de {{lowest}} à {{highest}}. C'est un point de départ, que tes pesées corrigent ensuite.",
       },
       pregnancy: {
         title: "Grossesse et allaitement",
@@ -343,7 +345,7 @@ export const details: Messages<typeof en> = {
       protein: {
         title: "Protéines",
         words:
-          "On vise {{grams}} g par kilo de poids visé, le haut de la fourchette étudiée pour perdre du poids, où en manger assez aide à garder du muscle. Compter sur le poids visé est notre choix. Le repère habituel des adultes est plus bas, 0,83 g par kilo.",
+          "On vise {{grams}} g par kilo de poids visé, le haut de la fourchette étudiée pour perdre du poids, où en manger assez aide à garder du muscle. Sans poids visé, on prend ton poids, jusqu'à un indice de masse corporelle de {{index}}. Calculer sur l'un ou l'autre est notre choix. Le repère habituel des adultes est plus bas, 0,83 g par kilo.",
       },
       rest: {
         title: "Ce que ton corps dépense au repos",
@@ -368,7 +370,12 @@ export const details: Messages<typeof en> = {
       watch: {
         title: "Ce qu'une montre ajoute",
         words:
-          "Une montre peut se tromper d'un cinquième ou plus sur les calories dépensées. On ne compte donc que la moitié de ce que tu bouges au-delà de ta journée habituelle, un choix prudent de notre part.",
+          "Dès que ta montre a une semaine de données, ta journée habituelle est la moyenne de tes {{days}} derniers jours, sans ceux où tu ne la portais pas. Une montre peut se tromper d'un cinquième ou plus sur les calories dépensées. On ne compte donc que la moitié de ce que tu bouges au-delà de ta journée habituelle, un choix prudent de notre part.",
+      },
+      weekAdvice: {
+        title: "Le conseil sur ta semaine",
+        words:
+          "Des règles fixes le choisissent, pas une IA. On compare tes propres soirs avec et sans collation ou assez de protéines, et on regarde les jours notés et ton objectif du jour. C'est une tendance, pas une cause.",
       },
     },
     link: "{{name}}, sur {{site}}",

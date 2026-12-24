@@ -46,6 +46,12 @@ describe("the headline", () => {
     ]);
   });
 
+  it("says of a plateau only what holds for a loss and for a gain", () => {
+    expect(lineOf(pace(0))).toBe(
+      "Your weight has not moved much lately. Water can hide a small change."
+    );
+  });
+
   it("tells a weight that drifts from one that holds", () => {
     const drifting = reportOf({ days: 28, profile: null });
     const still = reportOf({

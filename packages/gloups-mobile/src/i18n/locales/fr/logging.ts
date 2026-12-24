@@ -85,7 +85,7 @@ export const logging: Messages<typeof en> = {
       "Gloups en a besoin pour lire le code-barres, et n'enregistre rien. Tu peux aussi taper le code.",
     photo:
       "Gloups en a besoin pour photographier ton repas. Tu peux aussi le décrire.",
-    title: "L'appareil photo est coupé pour Gloups",
+    title: "L'accès à l'appareil photo est désactivé",
   },
   correctionSheet: {
     footer: "Tes corrections affinent les estimations suivantes.",

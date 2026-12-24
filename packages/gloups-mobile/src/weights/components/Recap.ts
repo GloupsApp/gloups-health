@@ -3,6 +3,7 @@ import { RECAP_MIN_DAYS, type WeekRecap } from "@gloups/domain/rules/progress";
 import * as Arr from "effect/Array";
 import * as Predicate from "effect/Predicate";
 
+import { SourcesLink } from "#cards/SourcesLink";
 import { formatKcal } from "#format/format";
 import { formatShortDay, formatSignedKg } from "#format/progress-format";
 import { t } from "#i18n/index";
@@ -100,6 +101,7 @@ export const Recap = <Msg>(
       ),
     suggestion !== null &&
       labelled(t(language, "home.progress.week.recap.tryLabel"), suggestion),
+    suggestion !== null && SourcesLink(h, { props: { look: "line" } }),
   ];
 
   return h.view

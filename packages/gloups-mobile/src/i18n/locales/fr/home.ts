@@ -190,7 +190,7 @@ export const home: Messages<typeof en> = {
         title: "Pas encore de pesée",
       },
       plateau: {
-        line: "C'est normal, l'eau masque souvent la perte.",
+        line: "Ton poids n'a pas beaucoup bougé ces derniers temps. L'eau peut masquer un petit changement.",
         title: "Un plateau, pour l'instant",
       },
       reached: {

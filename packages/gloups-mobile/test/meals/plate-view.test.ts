@@ -56,6 +56,13 @@ const isFood = (label: unknown) =>
   Predicate.isString(label) && Str.startsWith(label, "Show the details");
 
 layer(phone(), { buildPerTest: true })("a meal on its sheet", (it) => {
+  it.effect("leads from its figures to where they come from", () =>
+    Effect.gen(function* () {
+      const { play } = yield* plate();
+      yield* play.expect(labelled("Calculations and sources")).toExist();
+    })
+  );
+
   it.effect("shows one figure, and says it is an estimate", () =>
     Effect.gen(function* () {
       const { play } = yield* plate();

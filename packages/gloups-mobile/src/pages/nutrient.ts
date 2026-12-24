@@ -121,6 +121,10 @@ const placeOf = (
     ? ((value * KCAL_PER_G_PROTEIN) / kcalPer100) * 100
     : value;
 
+/** The catalogue on the phone keeps no shelf: a drink there passes for a food. */
+const isShelfUnknown = ({ beverage, categories }: ProductView): boolean =>
+  !beverage && Arr.isReadonlyArrayEmpty(categories);
+
 /** The figure, its level, and where it falls between the marks. */
 const Scale = <Msg>(
   h: Look<Msg>,
@@ -338,6 +342,11 @@ export const NutrientPage = Native.component({
           .children(
             `${t(language, "details.nutrient.source")} ${t(language, thresholdsOf(key))}`
           ),
+        !isBeneficial(key) &&
+          isShelfUnknown(product) &&
+          Text(h, "caption", "inkSecondary")
+            .style({ marginHorizontal: space.lg, marginTop: 6 })
+            .children(t(language, "details.nutrient.maybeDrink")),
         Group(h)
           .style({ marginTop: space.md, paddingHorizontal: space.lg })
           .children(SourcesLink(h, { props: { look: "row" } })),

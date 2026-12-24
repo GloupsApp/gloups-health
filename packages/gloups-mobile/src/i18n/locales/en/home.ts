@@ -188,7 +188,7 @@ export const home = {
         title: "No weigh-in yet",
       },
       plateau: {
-        line: "That's normal, water often hides the loss.",
+        line: "Your weight has not moved much lately. Water can hide a small change.",
         title: "A plateau, for now",
       },
       reached: {

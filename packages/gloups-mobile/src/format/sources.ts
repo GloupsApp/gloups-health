@@ -15,6 +15,8 @@ import {
   MIN_BUDGET_KCAL,
   MIN_FIBER_G,
   PROTEIN_G_PER_KG,
+  REFERENCE_BMI,
+  USUAL_WINDOW_DAYS,
 } from "@gloups/domain/rules/nutrition";
 import {
   HIGH_RISK_CEILING,
@@ -285,6 +287,7 @@ const nutrient = (
 });
 
 const KCAL_MARKS = marksOf({ beverage: false, key: "energy" });
+const DRINK_KCAL_MARKS = marksOf({ beverage: true, key: "energy" });
 
 /** Every figure the page explains, under the subject it belongs to. */
 export const SECTIONS = [
@@ -295,9 +298,16 @@ export const SECTIONS = [
         sources: ["factorsOfActivity"],
         values: (language) => ({
           factor: formatDecimal(ACTIVITY_MULTIPLIER.light, language),
+          highest: formatDecimal(ACTIVITY_MULTIPLIER.athlete, language),
+          lowest: formatDecimal(ACTIVITY_MULTIPLIER.sedentary, language),
         }),
       }),
-      figure("watch", { needsWatch: true, ours: true, sources: ["watches"] }),
+      figure("watch", {
+        needsWatch: true,
+        ours: true,
+        sources: ["watches"],
+        values: () => ({ days: String(USUAL_WINDOW_DAYS) }),
+      }),
       figure("walking", { needsWatch: true, sources: ["walking"] }),
       figure("kilo", {
         sources: ["kiloOfWeight"],
@@ -339,6 +349,7 @@ export const SECTIONS = [
         sources: ["proteinStudies", "ansesProtein"],
         values: (language) => ({
           grams: formatDecimal(PROTEIN_G_PER_KG, language),
+          index: String(REFERENCE_BMI),
         }),
       }),
       figure("fat", {
@@ -376,7 +387,9 @@ export const SECTIONS = [
         ours: true,
         values: () => ({
           high: String(KCAL_MARKS.high),
+          highDrink: String(DRINK_KCAL_MARKS.high),
           low: String(KCAL_MARKS.low),
+          lowDrink: String(DRINK_KCAL_MARKS.low),
         }),
       }),
       figure("claims", { sources: ["nutritionClaims"] }),
@@ -415,6 +428,7 @@ export const SECTIONS = [
       figure("estimates", { sources: ["ciqual"] }),
       figure("meals", { ours: true }),
       figure("coach", { ours: true }),
+      figure("weekAdvice", { ours: true }),
     ],
     key: "meals",
   },
