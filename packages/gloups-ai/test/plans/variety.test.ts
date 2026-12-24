@@ -10,6 +10,13 @@ describe('inspiration', () => {
     expect(drawnWith('a')).toBe(drawnWith('a'));
   });
 
+  it.each([
+    ['a', 'Piste pour cette fois: la cuisine marocaine.'],
+    ['c', 'Piste pour cette fois: poisson blanc.'],
+  ])('writes each form in the words of today', (seed, expected) => {
+    expect(drawnWith(seed)).toBe(expected);
+  });
+
   it('points at a cuisine or an ingredient, and varies', () => {
     const drawn = [...new Set(Arr.makeBy(200, (seed) => drawnWith(String(seed))))];
     const cuisines = Arr.filter(drawn, Str.startsWith('Piste pour cette fois: la cuisine '));

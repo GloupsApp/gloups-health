@@ -2,8 +2,9 @@ import { describe, expect, it } from 'bun:test';
 import { type TipBrief, TipWriter } from '@gloups/domain/Ai/TipWriter';
 import { DaySummary } from '@gloups/domain/rules/day';
 import type { Food } from '@gloups/domain/rules/meal';
-import { Array as Arr, Effect, Layer, Schema } from 'effect';
+import { Array as Arr, Effect, Layer, Schema, String as Str } from 'effect';
 
+import { tipsMessage } from '../../src/tips/prompt.ts';
 import { TipWriterLive } from '../../src/tips/writer.ts';
 import { engine, sam, scoped } from '../engine/engine.ts';
 import { cases } from '../golden/cases.ts';
@@ -74,6 +75,17 @@ describe('tips', () => {
         }).pipe(Effect.orDie, scoped));
     }
   }
+
+  it.each([
+    ['lose', 'Objectif: perdre du poids'],
+    ['maintain', 'Objectif: maintenir son poids'],
+    ['gain', 'Objectif: prendre du muscle'],
+  ] as const)('are asked for someone who wants to %s in the words of today', (goal, expected) =>
+    Effect.gen(function* () {
+      const brief = yield* briefOf(tips[0]!.input);
+      const [first] = Str.split('\n')(tipsMessage({ ...brief, goal }));
+      expect(first).toBe(expected);
+    }).pipe(scoped));
 
   const tip = { text: 'Une seule cuillère suffit.', kind: 'resize', line: 1, quantity: 1, name: '' } as const;
 

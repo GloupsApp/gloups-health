@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { Estimation } from '@gloups/domain/Ai/Estimation';
 import type { MealReader } from '@gloups/domain/Ai/MealReader';
 import type { Language } from '@gloups/domain/rules/language';
+import { toEstimation } from '@gloups/domain/rules/meal';
 import { Array as Arr, Effect, Schema, Stream } from 'effect';
 
 import { sam, scoped } from '../engine/engine.ts';
@@ -16,6 +17,21 @@ const isMealCase = (golden: GoldenCase): golden is MealCase =>
   Arr.contains(['correction', 'foods', 'photo', 'text'], golden.call);
 
 const bytes = Schema.decodeEffect(Schema.Uint8ArrayFromBase64);
+
+/** The meal this was said of, as the day holds it: its lines say no more of where they came from. */
+const mealOf = ({ items, mealType, title }: Estimation) => ({
+  title,
+  mealType,
+  items: Arr.map(items, ({ alternatives, ciqualCode: _code, confidence, hidden, name, ...portion }, at) => ({
+    id: `m-1.${at}`,
+    name,
+    hidden,
+    confidence,
+    alternatives,
+    portion,
+    unscaled: null,
+  })),
+});
 
 /** The case, put to the reader as the domain puts it. */
 const put = Effect.fnUntraced(function* (
@@ -34,9 +50,9 @@ const put = Effect.fnUntraced(function* (
     }
     case 'correction': {
       const { image, previous, ...asked } = golden.input;
-      const estimation = yield* Schema.decodeUnknownEffect(Estimation)(previous);
+      const told = yield* Schema.decodeUnknownEffect(Estimation)(previous);
       const photo = image === undefined ? {} : { image: yield* bytes(image) };
-      return yield* meals.correction({ ...caller, ...asked, ...photo, previous: estimation });
+      return yield* meals.correction({ ...caller, ...asked, ...photo, previous: toEstimation(mealOf(told)) });
     }
   }
 });
