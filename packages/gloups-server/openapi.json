@@ -27628,7 +27628,7 @@
                   "birthYear": {
                     "type": "integer",
                     "minimum": 1920,
-                    "maximum": 2008
+                    "maximum": 9007199254740991
                   },
                   "heightCm": {
                     "type": "integer",
