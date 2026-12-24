@@ -31,7 +31,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { AskTurn, AskTurnLive, Refused } from "#coach/AskTurn";
 import { Answer } from "#coach/components/Answer";
 import { Compass } from "#coach/components/Compass";
-import { Composer, Field } from "#coach/components/Composer";
+import { ByAi, Composer, Field } from "#coach/components/Composer";
 import { Header } from "#coach/components/Header";
 import { Notice } from "#coach/components/Notice";
 import { Suggestions } from "#coach/components/Suggestions";
@@ -624,7 +624,7 @@ const CoachPageNoDeps = Native.component({
   },
   view: (h, model) => {
     const { app, person } = h.reads;
-    const { language, scheme } = app;
+    const { language, largeText, scheme } = app;
     const { color, font, space } = theme(scheme);
     const { asking, draft, errands, failed, keyboard, moment: current } = model;
     const { me, outbox, thread } = h.queries;
@@ -690,6 +690,48 @@ const CoachPageNoDeps = Native.component({
             ...words(language, failed.reason),
           }));
 
+    const compass = h.view
+      .style({
+        marginBottom: space.xs,
+        ...(!largeText && { marginHorizontal: space.screen }),
+      })
+      .children(
+        current !== null &&
+          Compass(h, {
+            fallback: () => h.view,
+            onEmit: { Asked: ({ text }) => Message.Asked({ text }) },
+            props: {
+              blocked: isBusy(model),
+              lever: leverOf(thread),
+              now: current.now,
+              person,
+              today: current.date,
+            },
+          })
+      );
+    const suggestions =
+      current !== null &&
+      isKnown &&
+      !isLost &&
+      failed === null &&
+      !isBusy(model) &&
+      Suggestions(h, {
+        fallback: () => h.view,
+        onEmit: {
+          Picked: ({ suggestion: { draft: start, label } }) =>
+            start === undefined
+              ? Message.Asked({ text: label })
+              : Message.Drafted({ text: start }),
+        },
+        props: {
+          asked: Arr.map(turns, ({ question }) => question),
+          now: current.now,
+          person,
+          today: current.date,
+          zone: current.zone,
+        },
+      });
+
     return h.view
       .style({ backgroundColor: color.background, flex: 1 })
       .children(
@@ -697,22 +739,7 @@ const CoachPageNoDeps = Native.component({
           onClose: Message.PressedClose(),
           onMore: Message.PressedMenu(),
         }),
-        h.view
-          .style({ marginBottom: space.xs, marginHorizontal: space.screen })
-          .children(
-            current !== null &&
-              Compass(h, {
-                fallback: () => h.view,
-                onEmit: { Asked: ({ text }) => Message.Asked({ text }) },
-                props: {
-                  blocked: isBusy(model),
-                  lever: leverOf(thread),
-                  now: current.now,
-                  person,
-                  today: current.date,
-                },
-              })
-          ),
+        !largeText && compass,
         Scroll(h, { sheet: true })
           .ref(Conversation)
           .prop("keyboardDismissMode", "on-drag")
@@ -738,6 +765,7 @@ const CoachPageNoDeps = Native.component({
               : undefined
           )
           .children(
+            largeText && compass,
             isKnown &&
               turns.length === 0 &&
               Text(h, "label", "inkSecondary")
@@ -786,31 +814,12 @@ const CoachPageNoDeps = Native.component({
                       : answering.value.id,
                 },
               }),
-            lost === false ? refusal : lost
+            lost === false ? refusal : lost,
+            // Under the last answer, where the page scrolls to.
+            largeText && [suggestions, ByAi(h)]
           ),
         Composer(h, {
-          above:
-            current !== null &&
-            isKnown &&
-            !isLost &&
-            failed === null &&
-            !isBusy(model) &&
-            Suggestions(h, {
-              fallback: () => h.view,
-              onEmit: {
-                Picked: ({ suggestion: { draft: start, label } }) =>
-                  start === undefined
-                    ? Message.Asked({ text: label })
-                    : Message.Drafted({ text: start }),
-              },
-              props: {
-                asked: Arr.map(turns, ({ question }) => question),
-                now: current.now,
-                person,
-                today: current.date,
-                zone: current.zone,
-              },
-            }),
+          above: !largeText && suggestions,
           blocked: !canAsk(model),
           draft,
           keyboard,

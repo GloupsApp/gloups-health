@@ -60,10 +60,14 @@ export const MealRow = <Msg, R = never>(
     readonly kcal: number | null;
   }
 ) => {
-  const { language, scheme } = h.reads.app;
+  const { language, largeText, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
   const pressable = onPress !== undefined && !disabled;
   const { size, tone } = SIGNS[sign];
+  // After the name, or under it where it would leave the name no room.
+  const figure = Text(h, "body", "inkSecondary")
+    .style({ fontSize: 15 })
+    .children(kcal === null ? "..." : formatCalories(kcal, language));
 
   return Tap(h, {
     dim: onPress !== undefined,
@@ -87,25 +91,22 @@ export const MealRow = <Msg, R = never>(
     })
     .children(
       picture,
-      h.view
-        .style({ flex: 1, gap: 1 })
-        .children(
-          h.view
-            .style({ alignItems: "center", flexDirection: "row", gap: 6 })
-            .children(
-              Text(h, "bodyStrong")
-                .prop("numberOfLines", 2)
-                .style({ flexShrink: 1 })
-                .children(title),
-              mark
-            ),
-          Text(h, "caption", "inkSecondary")
-            .prop("numberOfLines", lines)
-            .children(caption)
-        ),
-      Text(h, "body", "inkSecondary")
-        .style({ fontSize: 15 })
-        .children(kcal === null ? "..." : formatCalories(kcal, language)),
+      h.view.style({ flex: 1, gap: 1 }).children(
+        h.view
+          .style({ alignItems: "center", flexDirection: "row", gap: 6 })
+          .children(
+            Text(h, "bodyStrong")
+              .prop("numberOfLines", largeText ? undefined : 2)
+              .style({ flexShrink: 1 })
+              .children(title),
+            mark
+          ),
+        Text(h, "caption", "inkSecondary")
+          .prop("numberOfLines", largeText ? undefined : lines)
+          .children(caption),
+        largeText && figure
+      ),
+      !largeText && figure,
       pressable &&
         Icon({ color: color[tone], name: sign, size, weight: "bold" })
     );

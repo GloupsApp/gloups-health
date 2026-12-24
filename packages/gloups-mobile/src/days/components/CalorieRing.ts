@@ -11,6 +11,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { formatGrams, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
@@ -140,6 +141,7 @@ const DOT: Readonly<Record<HungerLevel, string>> = {
 const Hunger = (h: Look<Message>) => {
   const { language, scheme } = h.reads.app;
   const { radius, space } = theme(scheme);
+  const { fill, row } = beside(h);
 
   return Block(h)
     .style({ gap: space.sm, marginTop: space.md, paddingTop: space.md })
@@ -147,7 +149,7 @@ const Hunger = (h: Look<Message>) => {
       Text(h, "label")
         .style({ color: COLOR.ink })
         .children(t(language, "home.ring.hunger.question")),
-      h.view.style({ flexDirection: "row", gap: space.sm }).children(
+      h.view.style({ gap: space.sm, ...row }).children(
         Arr.map(HungerLevel.literals, (level) => {
           const answer = t(language, `home.ring.hunger.${level}`);
 
@@ -160,7 +162,7 @@ const Hunger = (h: Look<Message>) => {
               alignItems: "center",
               backgroundColor: COLOR.line,
               borderRadius: radius.pill,
-              flex: 1,
+              ...fill,
               flexDirection: "row",
               gap: 6,
               justifyContent: "center",
@@ -287,6 +289,7 @@ export const CalorieRing = Native.component({
     const { language, scheme } = h.reads.app;
     const { radius, space } = theme(scheme);
     const { summary } = h.props;
+    const { row } = beside(h);
     const said = { language, ring: ringIn(h.props), summary };
 
     return h.view
@@ -300,7 +303,11 @@ export const CalorieRing = Native.component({
       })
       .children(
         h.view
-          .style({ alignItems: "center", flexDirection: "row", gap: 18 })
+          .style({
+            gap: 18,
+            ...row,
+            alignItems: "center",
+          })
           .children(
             RingDial(h, {
               cheering,

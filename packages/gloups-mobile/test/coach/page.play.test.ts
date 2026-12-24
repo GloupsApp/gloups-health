@@ -111,6 +111,26 @@ const plate = {
 };
 
 layer(world(coach), { buildPerTest: true })("the coach", (it) => {
+  it.effect("leaves the conversation its height in large text", () =>
+    Effect.gen(function* () {
+      const phone = yield* elevenOClock;
+      yield* Effect.gen(function* () {
+        const device = yield* TestDevice.TestDevice;
+        const page = yield* open();
+        const sources = Locator.text("Calculations and sources");
+        yield* page.shows(empty);
+        yield* page.play.expect(Locator.inside(thread, sources)).toBeAbsent();
+
+        device.setFontScale(3);
+        yield* TestHost.settle;
+
+        // Only the field stays out of what scrolls.
+        yield* page.play.expect(sources).toHaveCount(1);
+        yield* page.play.expect(Locator.inside(thread, sources)).toHaveCount(1);
+      }).pipe(Effect.provide(phone.app()));
+    })
+  );
+
   it.effect("shows the words as they are written, then the answer", () =>
     Effect.gen(function* () {
       const phone = yield* elevenOClock;

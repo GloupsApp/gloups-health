@@ -29,6 +29,7 @@ import { Segmented } from "#kit/Segmented";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 import { ConnectBody, KnownBody, ReadBody } from "#profile/commands";
 import { MeasureRow } from "#profile/components/MeasureRow";
 import {
@@ -661,7 +662,9 @@ const TopRow = (
             size: 20,
             weight: "bold",
           }),
-          Text(h, "body", "accentText").children(back)
+          Text(h, "body", "accentText")
+            .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+            .children(back)
         ),
       h.view.style({ flexDirection: "row", gap: 4, width: 84 }).children(
         Arr.makeBy(STEPS, (index) =>
@@ -674,10 +677,14 @@ const TopRow = (
         )
       ),
       Text(h, "caption", "inkSecondary")
-        .prop(
-          "accessibilityLabel",
-          t(language, "account.onboarding.stepLabel", count)
-        )
+        .props({
+          accessibilityLabel: t(
+            language,
+            "account.onboarding.stepLabel",
+            count
+          ),
+          maxFontSizeMultiplier: LARGEST_IN_BAR,
+        })
         .style({
           minWidth: 90,
           paddingRight: space.sm,
@@ -698,12 +705,16 @@ const BudgetPreview = (
     .prop("accessibilityLiveRegion", "polite")
     .style({ flex: 1 })
     .children(
-      Text(h, "caption", "inkSecondary").children(
-        t(
-          language,
-          isSaved ? "account.dailyGoal" : "account.onboarding.dailyGoalWouldBe"
-        )
-      ),
+      Text(h, "caption", "inkSecondary")
+        .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+        .children(
+          t(
+            language,
+            isSaved
+              ? "account.dailyGoal"
+              : "account.onboarding.dailyGoalWouldBe"
+          )
+        ),
       Text(h, "figure")
         .props({
           adjustsFontSizeToFit: true,
@@ -848,7 +859,7 @@ export const OnboardingPage = Native.component({
       ),
   },
   view: (h, { asked, health, saving, step }) => {
-    const { insets, language, scheme } = h.reads.app;
+    const { insets, language, largeText, scheme } = h.reads.app;
     const { color, space } = theme(scheme);
 
     if (asked === null) {
@@ -862,6 +873,10 @@ export const OnboardingPage = Native.component({
     const kcal =
       budgetOf({ adjustKcal: 0, draft, now, usualMovingKcal: null })
         ?.baseKcal ?? 0;
+
+    // Before Finish: this page is left a second after it. In large text it
+    // scrolls with the questions, which keep most of the screen.
+    const sources = SourcesLink(h, { props: { look: "line" } });
 
     const page = h.view
       .style({
@@ -894,7 +909,8 @@ export const OnboardingPage = Native.component({
               health !== "hidden" &&
               HealthCard(h, health === "asking"),
             step === 1 && BodyStep(h, { draft, hints }),
-            isLast && GoalStep(h, { draft, hints, now })
+            isLast && GoalStep(h, { draft, hints, now }),
+            isLast && largeText && sources
           ),
         h.view
           .style({
@@ -909,8 +925,7 @@ export const OnboardingPage = Native.component({
                 .prop("accessibilityLiveRegion", "polite")
                 .style({ paddingHorizontal: space.lg, textAlign: "center" })
                 .children(t(language, "account.onboarding.saveFailed")),
-            // Before Finish: this page is left a second after it.
-            isLast && SourcesLink(h, { props: { look: "line" } }),
+            isLast && !largeText && sources,
             h.view
               .style({
                 alignItems: "center",

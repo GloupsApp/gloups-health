@@ -44,6 +44,7 @@ import { Scroll } from "#kit/Scroll";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 import { KeepAwake } from "#native/services/KeepAwake";
 import { boxCount, timelineOf } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
@@ -160,7 +161,9 @@ const Back = (h: Look<Message>) => {
         size: 20,
         weight: "bold",
       }),
-      Text(h, "body", "accentText").children(t(language, "common.back"))
+      Text(h, "body", "accentText")
+        .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+        .children(t(language, "common.back"))
     );
 };
 
@@ -431,9 +434,11 @@ const Thread = (
       })
       .children(
         Back(h),
-        Text(h, "caption", "inkSecondary").children(
-          t(language, "planning.session.steps", { count: steps.length, done })
-        )
+        Text(h, "caption", "inkSecondary")
+          .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+          .children(
+            t(language, "planning.session.steps", { count: steps.length, done })
+          )
       ),
     Heading(h, "title").children(
       t(language, "planning.session.title", { day: dayName(cookDate, app) })

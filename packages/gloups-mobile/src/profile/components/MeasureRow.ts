@@ -1,3 +1,4 @@
+import { beside } from "#kit/beside";
 import { NumberField } from "#kit/NumberField";
 import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
@@ -30,7 +31,8 @@ export const MeasureRow = <Msg>(
     readonly onChange: (value: number) => Msg;
   }
 ) => {
-  const { hairline, scheme } = h.reads.app;
+  const { hairline, largeText, scheme } = h.reads.app;
+  const { fill, row } = beside(h);
   const { color, space, text } = theme(scheme);
 
   return h.view
@@ -42,13 +44,14 @@ export const MeasureRow = <Msg>(
           alignItems: "center",
           borderTopColor: color.line,
           borderTopWidth: first ? 0 : hairline,
-          flexDirection: "row",
           gap: space.sm,
           minHeight,
           paddingRight: space.lg,
+          ...row,
+          ...(largeText && { gap: 0, paddingTop: space.sm }),
         })
         .children(
-          Text(h, "body").style({ flex: 1 }).children(label),
+          Text(h, "body").style(fill).children(label),
           h.view
             .style({
               alignItems: "center",
@@ -68,7 +71,7 @@ export const MeasureRow = <Msg>(
                       minHeight: 44,
                       minWidth: minFieldWidth,
                       padding: 0,
-                      textAlign: "right",
+                      textAlign: largeText ? "left" : "right",
                     })
                   ),
               }),

@@ -2,10 +2,12 @@ import * as Native from "@effect/ui-native/Native";
 
 import { SourcesLink } from "#cards/SourcesLink";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { coveredBelow } from "#kit/keyboard";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST } from "#kit/typography";
 import * as Svg from "#native/Svg";
 
 /** The field, for whoever has to focus it. */
@@ -14,12 +16,36 @@ export const Field = Native.ref("coach's field");
 const SEND = 38;
 /** Between the bar and what is under it. */
 const MARGIN = 8;
-/** The least width the words on the AI take beside the link to the sources. */
-const BESIDE = 160;
 /** From here down, the bar tells how many questions are left. */
 const LOW = 2;
 
-/** The bar the person writes in, over the keyboard or the bottom of the screen. */
+/** Who writes the answers, and where the figures come from. */
+export const ByAi = <Msg>(h: Look<Msg>) => {
+  const { language, scheme } = h.reads.app;
+  const { space } = theme(scheme);
+  const { fill, row } = beside(h);
+
+  return h.view
+    .key("sources")
+    .style({
+      alignItems: "center",
+      gap: space.sm,
+      paddingHorizontal: space.xs,
+      ...row,
+    })
+    .children(
+      Text(h, "caption", "inkSecondary")
+        .style({ fontSize: 12, ...fill })
+        .children(t(language, "planning.coach.composer.byAi")),
+      SourcesLink(h, { props: { look: "line" } })
+    );
+};
+
+/**
+ * The bar the person writes in, over the keyboard or the bottom of
+ * the screen. In large text the page puts all but the field in the conversation,
+ * which would have no height left.
+ */
 export const Composer = <Msg, R = never>(
   h: Look<Msg>,
   {
@@ -46,7 +72,7 @@ export const Composer = <Msg, R = never>(
     readonly onSend: Msg;
   }
 ) => {
-  const { hairline, language, scheme } = h.reads.app;
+  const { hairline, language, largeText, scheme } = h.reads.app;
   const { color, space, text } = theme(scheme);
 
   const covered = coveredBelow({ app: h.reads.app, keyboard: keyboard ?? 0 });
@@ -83,6 +109,7 @@ export const Composer = <Msg, R = never>(
             .placeholder(t(language, "planning.coach.composer.placeholder"))
             .props({
               accessibilityLabel: t(language, "planning.coach.composer.a11y"),
+              maxFontSizeMultiplier: LARGEST.body,
               maxLength,
               multiline: true,
               placeholderTextColor: color.inkSecondary,
@@ -133,29 +160,7 @@ export const Composer = <Msg, R = never>(
               )
             )
         ),
-      h.view
-        .key("sources")
-        .style({
-          alignItems: "center",
-          columnGap: space.sm,
-          flexDirection: "row",
-          // In large text the link leaves no room beside it, and goes under.
-          flexWrap: "wrap",
-          paddingHorizontal: space.xs,
-        })
-        .children(
-          Text(h, "caption", "inkSecondary")
-            .style({
-              flexBasis: BESIDE,
-              flexGrow: 1,
-              flexShrink: 1,
-              fontSize: 12,
-            })
-            .children(t(language, "planning.coach.composer.byAi")),
-          h.view
-            .style({ maxWidth: "100%" })
-            .children(SourcesLink(h, { props: { look: "line" } }))
-        ),
+      !largeText && ByAi(h),
       // The whole count is in the menu: the field only warns when it runs low.
       remaining !== null &&
         remaining <= LOW &&

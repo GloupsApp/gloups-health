@@ -9,6 +9,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { formatCalories, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { AnimatedNumber } from "#kit/AnimatedNumber";
+import { beside } from "#kit/beside";
 import { Group } from "#kit/Group";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
@@ -51,8 +52,9 @@ export const BudgetCard = Native.component({
     Moved: ($, { byKcal }) => $.evolve({ movedKcal: byKcal }).run(Fade.make()),
   },
   view: (h, { movedKcal }) => {
-    const { language, scheme } = h.reads.app;
+    const { language, largeText, scheme } = h.reads.app;
     const { color, space } = theme(scheme);
+    const { fill, row } = beside(h);
     const { adjustKcal, dim, goal, kcal, maintenanceKcal } = h.props;
     // The bar is the larger of the two figures; its lighter part is what the
     // goal takes, or adds.
@@ -71,19 +73,15 @@ export const BudgetCard = Native.component({
       })
       .children(
         h.view
-          .style({
-            alignItems: "baseline",
-            flexDirection: "row",
-            gap: space.sm,
-          })
+          .style({ alignItems: "baseline", gap: space.sm, ...row })
           .children(
             Text(h, "caption", "inkSecondary")
-              .style({ flex: 1 })
+              .style(fill)
               .children(t(language, "account.dailyGoal")),
             // It keeps its room while empty, so the figure beside it stays put.
             Text(h, "meta", "inkSecondary")
               .prop("numberOfLines", 1)
-              .style({ textAlign: "right", width: 76 })
+              .style(largeText ? {} : { textAlign: "right", width: 76 })
               .children(
                 movedKcal === 0
                   ? ""
@@ -114,14 +112,10 @@ export const BudgetCard = Native.component({
               })
             ),
         h.view
-          .style({
-            flexDirection: "row",
-            gap: space.sm,
-            justifyContent: "space-between",
-          })
+          .style({ gap: space.sm, justifyContent: "space-between", ...row })
           .children(
             Text(h, "caption", "inkSecondary")
-              .prop("numberOfLines", 1)
+              .prop("numberOfLines", largeText ? undefined : 1)
               .style({ flexShrink: 1 })
               .children(
                 goal === "maintain"
@@ -132,7 +126,7 @@ export const BudgetCard = Native.component({
               ),
             goal !== "maintain" &&
               Text(h, "caption", "inkSecondary")
-                .prop("numberOfLines", 1)
+                .prop("numberOfLines", largeText ? undefined : 1)
                 .children(
                   t(
                     language,

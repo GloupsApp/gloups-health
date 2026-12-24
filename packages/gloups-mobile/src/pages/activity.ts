@@ -23,6 +23,7 @@ import { personal, readDay, sheetOf } from "#days/day";
 import { formatKcal, MINUS_SIGN } from "#format/format";
 import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
@@ -77,15 +78,17 @@ const Term = (
     readonly detail?: string;
     readonly isFirst?: boolean;
   }
-) =>
-  h.view
+) => {
+  const { fill, row } = beside(h);
+
+  return h.view
     .key(label)
     .style({ ...lineStyle(h, { isFirst }), paddingVertical: 12 })
     .children(
       h.view
-        .style({ alignItems: "baseline", flexDirection: "row", gap: 12 })
+        .style({ alignItems: "baseline", gap: 12, ...row })
         .children(
-          Text(h, "body").style({ flex: 1 }).children(label),
+          Text(h, "body").style(fill).children(label),
           Text(h, "body", sign === undefined ? "ink" : "inkSecondary").children(
             `${sign === undefined ? "" : `${sign} `}${formatKcal(kcal, h.reads.app.language)}\u00A0cal`
           )
@@ -95,6 +98,7 @@ const Term = (
           .style({ marginTop: 2 })
           .children(detail)
     );
+};
 
 const signOf = (kcal: number) => (kcal < 0 ? MINUS_SIGN : "+");
 
@@ -139,6 +143,7 @@ const Addition = (
 ) => {
   const { language, scheme } = h.reads.app;
   const { text } = theme(scheme);
+  const { fill, row } = beside(h);
   const { adjust, bonus, delta, goal, lifted, resting, usual } = known.parts;
   const kcal = formatKcal(goal, language);
 
@@ -215,14 +220,14 @@ const Addition = (
       .style({
         ...lineStyle(h, { isFirst: false }),
         alignItems: "baseline",
-        flexDirection: "row",
         gap: 10,
         minHeight: 48,
         paddingVertical: 11,
+        ...row,
       })
       .children(
         Text(h, "bodyStrong")
-          .style({ flex: 1, fontWeight: "700" })
+          .style({ ...fill, fontWeight: "700" })
           .children(t(language, "details.activity.total")),
         Text(h, "body", "inkSecondary")
           .props({

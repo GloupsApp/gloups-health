@@ -18,6 +18,7 @@ import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 import { Haptics } from "#native/services/Haptics";
 import * as Svg from "#native/Svg";
 
@@ -195,6 +196,7 @@ const Capsule = Native.component({
                 Text(h, "figure", isOver ? "positiveText" : "ink")
                   .props({
                     adjustsFontSizeToFit: true,
+                    maxFontSizeMultiplier: LARGEST_IN_BAR,
                     minimumFontScale: 0.6,
                     numberOfLines: 1,
                   })
@@ -205,7 +207,10 @@ const Capsule = Native.component({
                       : countdown(left)
                   ),
                 Text(h, "caption", "inkSecondary")
-                  .prop("numberOfLines", 1)
+                  .props({
+                    maxFontSizeMultiplier: LARGEST_IN_BAR,
+                    numberOfLines: 1,
+                  })
                   .style({ fontSize: 12, lineHeight: 16 })
                   .children(what)
               ),

@@ -47,6 +47,7 @@ import { Chevron, SettingsRow } from "#kit/SettingsRow";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 import { boxCount } from "#plans/batch";
 import { EatPlan, layer, Tell } from "#plans/commands";
 import { confirm, sayTrouble, Unreached } from "#plans/components/parts";
@@ -302,7 +303,9 @@ const Strip = (h: Look<Message>, days: readonly Day[]) => {
           .key(date)
           .style({ alignItems: "center", flex: 1, gap: 4 })
           .children(
+            // Seven to a row: past this size a date would break in two.
             h.text
+              .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
               .style({
                 ...font.bodyBold,
                 color: color.inkSecondary,
@@ -315,9 +318,9 @@ const Strip = (h: Look<Message>, days: readonly Day[]) => {
                   `planning.cuisine.letters.${WEEKDAYS[weekdayOf(date)] ?? "sun"}`
                 )
               ),
-            Text(h, "label", index === 0 ? "accentText" : "ink").children(
-              dayNumber(date)
-            ),
+            Text(h, "label", index === 0 ? "accentText" : "ink")
+              .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+              .children(dayNumber(date)),
             h.view.style({
               backgroundColor: plans.length > 0 ? color.accent : "transparent",
               borderRadius: 3,

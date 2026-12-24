@@ -2,6 +2,7 @@ import * as Str from "effect/String";
 
 import { formatKg, formatTargetKg } from "#format/progress-format";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { Group } from "#kit/Group";
 import { NumberField } from "#kit/NumberField";
 import { Text } from "#kit/Text";
@@ -63,7 +64,8 @@ export const GoalCard = <Msg>(
     readonly onChange: (change: Change) => Msg;
   }
 ) => {
-  const { language, scheme } = h.reads.app;
+  const { language, largeText, scheme } = h.reads.app;
+  const { row } = beside(h);
   const { color, radius, space, text } = theme(scheme);
   const card = Group(h).key("goal").style({
     gap: space.sm,
@@ -101,9 +103,9 @@ export const GoalCard = <Msg>(
     h.view
       .style({
         alignItems: "flex-end",
-        flexDirection: "row",
         gap: space.md,
         justifyContent: "space-between",
+        ...row,
       })
       .children(
         h.view.style({ flexShrink: 1 }).children(
@@ -118,55 +120,59 @@ export const GoalCard = <Msg>(
             })
             .children(weight)
         ),
-        h.view.style({ alignItems: "flex-end" }).children(
-          Text(h, "caption", "inkSecondary").children(
-            t(language, "account.targetWeight")
-          ),
-          // Drawn as a field: it is the one figure meant to be typed first.
-          h.view
-            .style({
-              alignItems: "center",
-              backgroundColor: color.surface,
-              borderRadius: radius.pill,
-              flexDirection: "row",
-              gap: space.xs,
-              minHeight: 44,
-              minWidth: 110,
-              paddingHorizontal: space.md,
-            })
-            .children(
-              NumberField(h, {
-                key: "target",
-                onEmit: {
-                  Changed: ({ value }) =>
-                    onChange(Change.Figure({ field: "targetWeightKg", value })),
-                },
-                props: { value: draft.targetWeightKg },
-                view: ({ input }) =>
-                  input(
-                    h.input
-                      .placeholder(
-                        suggestedKg === null
-                          ? ""
-                          : formatTargetKg(suggestedKg, language)
-                      )
-                      .prop(
-                        "accessibilityLabel",
-                        t(language, "account.profile.targetWeightKilos")
-                      )
-                      .style({
-                        ...text.figure,
-                        color: aimsUnderFloor ? color.accentText : color.ink,
-                        flex: 1,
-                        minHeight: 44,
-                        padding: 0,
-                        textAlign: "right",
-                      })
-                  ),
-              }),
-              Text(h, "meta", "inkSecondary").children("kg")
-            )
-        )
+        h.view
+          .style({ alignItems: largeText ? "stretch" : "flex-end" })
+          .children(
+            Text(h, "caption", "inkSecondary").children(
+              t(language, "account.targetWeight")
+            ),
+            // Drawn as a field: it is the one figure meant to be typed first.
+            h.view
+              .style({
+                alignItems: "center",
+                backgroundColor: color.surface,
+                borderRadius: radius.pill,
+                flexDirection: "row",
+                gap: space.xs,
+                minHeight: 44,
+                minWidth: 110,
+                paddingHorizontal: space.md,
+              })
+              .children(
+                NumberField(h, {
+                  key: "target",
+                  onEmit: {
+                    Changed: ({ value }) =>
+                      onChange(
+                        Change.Figure({ field: "targetWeightKg", value })
+                      ),
+                  },
+                  props: { value: draft.targetWeightKg },
+                  view: ({ input }) =>
+                    input(
+                      h.input
+                        .placeholder(
+                          suggestedKg === null
+                            ? ""
+                            : formatTargetKg(suggestedKg, language)
+                        )
+                        .prop(
+                          "accessibilityLabel",
+                          t(language, "account.profile.targetWeightKilos")
+                        )
+                        .style({
+                          ...text.figure,
+                          color: aimsUnderFloor ? color.accentText : color.ink,
+                          flex: 1,
+                          minHeight: 44,
+                          padding: 0,
+                          textAlign: "right",
+                        })
+                    ),
+                }),
+                Text(h, "meta", "inkSecondary").children("kg")
+              )
+          )
       ),
     Slope(h, draft.goal === "lose"),
     h.view

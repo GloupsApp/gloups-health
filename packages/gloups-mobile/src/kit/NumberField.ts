@@ -9,6 +9,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { formatDecimal, readDecimal } from "#i18n/format";
 
 import { theme } from "./theme.ts";
+import { LARGEST } from "./typography.ts";
 
 const Message = UiSchema.TaggedEnum({
   ChangedValue: {},
@@ -97,6 +98,7 @@ export const NumberField = Native.component({
         .value(text ?? write(p.props.value, p.reads.app.language))
         .props({
           keyboardType: "decimal-pad",
+          maxFontSizeMultiplier: LARGEST.figure,
           placeholderTextColor: theme(p.reads.app.scheme).color.inkTertiary,
           selectTextOnFocus: true,
         })
