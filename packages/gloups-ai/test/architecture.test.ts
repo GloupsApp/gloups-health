@@ -8,8 +8,11 @@ import * as Str from 'effect/String';
 
 /** Every way a module names another: `from 'x'`, `import 'x'` and `import('x')`. */
 const IMPORTS = /(?:^(?:import|export)\b(?:[^'"=;]*\bfrom)?\s*|\bimport\(\s*)['"]([^'"]+)['"]/gm;
-/** The model calls need the domain, Effect and the provider. A database or a host is the server's. */
-const ALLOWED = /^(\.{1,2}\/|effect(\/(?!(sql|cluster|workers|workflow)(\/|$))|$)|@effect\/ai-anthropic(\/|$)|@gloups\/domain\/)/;
+/**
+ * The model calls need the domain, Effect and the providers, one of which comes
+ * as an adapter and the tag of its type. A database or a host is the server's.
+ */
+const ALLOWED = /^(\.{1,2}\/|effect(\/(?!(sql|cluster|workers|workflow)(\/|$))|$)|@effect\/ai-anthropic(\/|$)|@alchemy\.run\/cloudflare\/AI\/LanguageModel$|alchemy\/RuntimeContext$|@gloups\/domain\/)/;
 
 interface Module {
   readonly file: string;
@@ -50,12 +53,16 @@ describe('the model calls', () => {
         "import * as Stream from 'effect/Stream';",
         "import { LanguageModel } from 'effect/ai';",
         "import { AnthropicClient } from '@effect/ai-anthropic';",
+        "import { makeLanguageModelLayer } from '@alchemy.run/cloudflare/AI/LanguageModel';",
+        "import { RuntimeContext } from 'alchemy/RuntimeContext';",
         "import { MealReader } from '@gloups/domain/Ai/MealReader';",
         "import table from '../data/ciqual.json';",
         "import {\n  SqlClient,\n} from 'effect/sql';",
         "import * as Workflow from 'effect/workflow/Workflow';",
         "import 'drizzle-orm';",
         "export * from '@alchemy.run/cloudflare';",
+        "import { AI } from '@alchemy.run/cloudflare/Workers';",
+        "import { Stage } from 'alchemy';",
         "const contracts = import('@gloups/contracts');",
       ],
       '\n',
@@ -65,6 +72,8 @@ describe('the model calls', () => {
       'one.ts imports effect/workflow/Workflow',
       'one.ts imports drizzle-orm',
       'one.ts imports @alchemy.run/cloudflare',
+      'one.ts imports @alchemy.run/cloudflare/Workers',
+      'one.ts imports alchemy',
       'one.ts imports @gloups/contracts',
     ]);
   });

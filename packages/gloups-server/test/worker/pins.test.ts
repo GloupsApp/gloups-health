@@ -3,7 +3,7 @@ import * as Test from '@alchemy.run/test/Bun';
 import * as Alchemy from 'alchemy';
 import { tryFindProviderRegistrationByType } from 'alchemy/Provider';
 import type { StackServices } from 'alchemy/Stack';
-import { Array as Arr, Cause, type Config, Effect, Exit, type Layer, Option, Record as Rec, String as Str } from 'effect';
+import { Array as Arr, Cause, type Config, Effect, Exit, type Layer, Option, Predicate, Record as Rec, String as Str } from 'effect';
 import { type Declaration, declaredBy } from '../stack.ts';
 
 /** The root's stack, which lives outside this package. Declaring it calls no provider. */
@@ -133,6 +133,29 @@ describe('production', () => {
       yield* declared('staging', { GLOUPS_AI_SCRIPT: 'nonsense' });
       const preview = yield* invents('pr-7');
       expect(preview).toBe(true);
+    }),
+  );
+
+  run('asks Gemma through a binding of its own, and Claude through none', () =>
+    Effect.gen(function* () {
+      const askedBy = (stage: string, env: Readonly<Record<string, string>> = {}) =>
+        Effect.map(declared(stage, env), (found) => ({
+          bound: Arr.map(boundTo(found, 'Gloups', 'ai'), ({ name }) => name),
+          holdsKey: Predicate.hasProperty(propsOf(found, 'Gloups')['env'], 'ANTHROPIC_API_KEY'),
+        }));
+      const key = { ANTHROPIC_API_KEY: 'synthetic' };
+      for (const stage of ['prod', 'staging']) {
+        // The key is among the secrets of every deploy: it is not given to a Worker with no use for it.
+        const gemma = yield* askedBy(stage, key);
+        expect(gemma).toEqual({ bound: ['AI'], holdsKey: false });
+        const claude = yield* askedBy(stage, { ...key, GLOUPS_AI_PROVIDER: 'anthropic' });
+        expect(claude).toEqual({ bound: [], holdsKey: true });
+      }
+      // Nothing imitates that binding: a local run that had it would ask the real account.
+      for (const stage of ['pr-7', 'dev_sam']) {
+        const scripted = yield* askedBy(stage, key);
+        expect(scripted).toEqual({ bound: [], holdsKey: false });
+      }
     }),
   );
 

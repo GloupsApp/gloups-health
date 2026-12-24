@@ -1,6 +1,6 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
-import { AiLive } from '@gloups/ai';
+import { aiLive } from '@gloups/ai';
 import { AiScripted } from '@gloups/ai/scripted';
 import { Gloups, GloupsHandlers } from '@gloups/domain/Gloups.model';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
@@ -48,8 +48,11 @@ export const routesTo = (address: string) =>
     return moved ? [{ pattern: `${new URL(address).hostname}/*` }] : [];
   }).pipe(Effect.orDie);
 
+/** Workers AI, asked for by whoever needs it: a Worker that asks for it is bound to the real account. */
+const workersAi = Effect.suspend(() => Cloudflare.Workers.AI().asEffect());
+
 /** Production and its rehearsal ask the real model. A preview and a local run cost nothing, and need no key. */
-const Ai = Effect.map(Alchemy.Stage, (stage) => (stage === 'prod' || stage === 'staging' ? AiLive : AiScripted)).pipe(
+const Ai = Effect.map(Alchemy.Stage, (stage) => (stage === 'prod' || stage === 'staging' ? aiLive(workersAi) : AiScripted)).pipe(
   Layer.unwrap,
 );
 
@@ -80,6 +83,7 @@ const Hosted = Layer.mergeAll(AgentGrantsLive, SessionLive).pipe(
     Cloudflare.AnalyticsEngine.WriteDatasetBinding,
     Cloudflare.Images.ImagesBinding,
     Cloudflare.R2.ReadWriteBucketBinding,
+    Cloudflare.Workers.AIBinding,
     Cloudflare.Workers.RateLimitBinding,
     // Where the journal is kept. Another jurisdiction would start it empty.
     DomainCloudflare.layerDurableObjects({ jurisdiction: 'eu' }),

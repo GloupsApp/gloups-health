@@ -1,4 +1,5 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
+import { aiProvider } from '@gloups/ai/provider';
 import { RuntimeContext, Stage } from 'alchemy';
 import {
   Array as Arr,
@@ -55,8 +56,6 @@ const authSecret = Config.schema(
 
 /** Production needs all of these. Elsewhere, a missing one turns its feature off. */
 const features = Config.all({
-  /** Read by `@gloups/ai` itself: here only so that a deploy without it stops. */
-  ANTHROPIC_API_KEY: secret('ANTHROPIC_API_KEY'),
   /** Every Google client the app signs in with: the web's first, then iOS and Android. */
   GOOGLE_CLIENT_IDS: list('GOOGLE_CLIENT_IDS'),
   /** Of the web's client. */
@@ -98,11 +97,16 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
   const importing = moving === 'importing';
   const importSecret = importing ? yield* secret('GLOUPS_IMPORT_SECRET') : Option.none<Redacted.Redacted>();
   const reader = prod ? yield* storeReader : { REVENUECAT_API_KEY: Option.none(), REVENUECAT_PROJECT_ID: Option.none() };
+  // `@gloups/ai` reads this key itself: here only so that a deploy without it
+  // stops. What is read is given to the Worker, and Gemma needs none.
+  const claude = prod && (yield* aiProvider) === 'anthropic';
+  const claudeKey = claude ? yield* secret('ANTHROPIC_API_KEY') : Option.none<Redacted.Redacted>();
   const ownerSecret = yield* secret('GLOUPS_OWNER_SECRET');
 
   const needed: Record<string, Option.Option<unknown>> = {
     BETTER_AUTH_SECRET: signing,
     ...(prod ? { ...found, ...reader } : {}),
+    ...(claude ? { ANTHROPIC_API_KEY: claudeKey } : {}),
     ...(importing ? { GLOUPS_IMPORT_SECRET: importSecret } : {}),
   };
   // An unset GitHub secret arrives as empty text, which counts as unset.

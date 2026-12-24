@@ -48,7 +48,6 @@ const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256
 /** Nothing here opens anything. Production refuses to deploy without them, or with a key that cannot sign. */
 export const SECRETS = {
   BETTER_AUTH_SECRET: 'synthetic-secret-synthetic-secret-0001',
-  ANTHROPIC_API_KEY: 'synthetic',
   GOOGLE_CLIENT_IDS: 'synthetic',
   GOOGLE_CLIENT_SECRET: 'synthetic',
   APPLE_AUDIENCES: 'synthetic',

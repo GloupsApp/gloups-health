@@ -2,8 +2,8 @@
  * Scores the reading of a photo against weighed dishes, on the path a photo
  * takes in production, with nothing known of the person.
  *
- * Every run spends real money, so it is never part of the CI suite. From this
- * package, with ANTHROPIC_API_KEY set:
+ * Every run spends the free answers that people share for the day, so it is never
+ * part of the CI suite. The README says what to set first. From this package:
  *
  *   bun eval/fetch-photos.ts                     (once)
  *   bun eval/run-photo-eval.ts [--runs 3] [--depth]
@@ -46,7 +46,7 @@ class PhotoMissing extends Schema.TaggedError<PhotoMissing, { readonly brand: un
   message: Schema.String,
 }) {}
 
-/** Every photo, read before the first call is paid for. */
+/** Every photo, read before the first call. */
 const readDishes = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   return yield* Effect.forEach(

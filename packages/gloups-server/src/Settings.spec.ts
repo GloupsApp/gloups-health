@@ -10,7 +10,6 @@ const APPLE_PRIVATE_KEY = Buffer.from(await crypto.subtle.exportKey('pkcs8', pai
 
 /** Everything production needs, none of it real. */
 const complete = {
-  ANTHROPIC_API_KEY: 'synthetic-model-key',
   APPLE_AUDIENCES: 'app.gloups.synthetic, app.gloups.synthetic.web',
   APPLE_KEY_ID: 'SYNTHKEY01',
   APPLE_PRIVATE_KEY,
@@ -103,6 +102,28 @@ describe('production', () => {
       }),
     );
   }
+
+  check(
+    'needs the key of Claude only when Claude answers',
+    Effect.gen(function* () {
+      const claude = { ...complete, GLOUPS_AI_PROVIDER: 'anthropic' };
+      for (const env of [claude, { ...claude, ANTHROPIC_API_KEY: '' }]) {
+        const message = yield* refused('prod', env);
+        expect(message).toContain('ANTHROPIC_API_KEY');
+      }
+      yield* read('prod', { ...claude, ANTHROPIC_API_KEY: 'synthetic-model-key' });
+      const gemma = yield* refused('prod', {});
+      expect(gemma).not.toContain('ANTHROPIC_API_KEY');
+    }),
+  );
+
+  check(
+    'stops at a model provider nobody defined',
+    Effect.gen(function* () {
+      const message = yield* refused('prod', { ...complete, GLOUPS_AI_PROVIDER: 'claude' });
+      expect(message).toContain('GLOUPS_AI_PROVIDER');
+    }),
+  );
 
   check(
     "refuses a key it cannot sign Apple's secret with, without showing it",

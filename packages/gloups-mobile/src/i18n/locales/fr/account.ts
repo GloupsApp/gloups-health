@@ -39,7 +39,7 @@ export const account: Messages<typeof en> = {
     intro:
       "Pour fonctionner, Gloups traite des données de santé : ton poids, ta taille, tes repas, et ce que tu autorises dans Santé. Il lui faut ton accord.",
     points: {
-      ai: "Tes photos de repas et tes messages au coach, avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Claude, un modèle d'IA exploité par Anthropic aux États-Unis. Anthropic ne s'en sert pas pour entraîner ses modèles.",
+      ai: "Tes photos de repas et tes messages au coach, avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Gemma, un modèle d'IA exploité par Cloudflare sur son réseau mondial, qui peut se trouver hors de l'Union européenne. Cloudflare ne s'en sert pas pour entraîner des modèles d'IA.",
       neverSold:
         "Elles ne sont jamais vendues, ni utilisées pour la publicité.",
       storage: "Elles sont stockées dans l’Union européenne.",
@@ -313,7 +313,7 @@ export const account: Messages<typeof en> = {
     },
   },
   policy: {
-    body: "Elle dit maintenant où ton journal est conservé, qui reçoit les rapports de plantage, et le temps que prend l’effacement de ton compte.",
+    body: "Elle dit maintenant où ton journal est conservé, quelle IA lit tes repas et qui l’exploite, qui reçoit les rapports de plantage, et le temps que prend l’effacement de ton compte.",
     read: "La lire",
     title: "Notre politique de confidentialité a changé",
   },

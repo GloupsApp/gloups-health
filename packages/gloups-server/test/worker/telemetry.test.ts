@@ -132,7 +132,6 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 /** Nothing here opens anything: production refuses to deploy without them. */
 const env = {
   BETTER_AUTH_SECRET: 'synthetic-auth-key-synthetic-auth-key-01',
-  ANTHROPIC_API_KEY: 'synthetic',
   GOOGLE_CLIENT_IDS: 'synthetic',
   GOOGLE_CLIENT_SECRET: 'synthetic',
   APPLE_AUDIENCES: 'synthetic',

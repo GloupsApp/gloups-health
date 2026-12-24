@@ -7,25 +7,30 @@ import * as Stream from 'effect/Stream';
 import { LanguageModel, type Response } from 'effect/ai';
 
 import { countDependency, outcomeOf } from './dependency.ts';
+import type { Models } from './models.ts';
+
+type Provider = Models['Service']['provider'];
 
 /**
  * List prices in dollars per million tokens, for prompts under 100,000 tokens,
  * which every Gloups prompt is. Cached is input read back from the provider's
- * cache. A model missing here is recorded with its tokens and no price.
+ * cache. A model missing here is recorded with its tokens and no price. Workers
+ * AI counts in neurons, of $0.011 a thousand, and bills none on the free plan.
  */
 const PRICES: Readonly<Record<string, { input: number; cached: number; output: number }>> = {
+  '@cf/google/gemma-4-26b-a4b-it': { input: 0.1, cached: 0.1, output: 0.3 },
   'claude-haiku-5-5': { input: 0.1, cached: 0.01, output: 0.5 },
   'claude-sonnet-5-5': { input: 2, cached: 0.1, output: 10 },
   'claude-opus-5-5': { input: 4, cached: 0.2, output: 20 },
 };
 /** What writing to that cache costs, against plain input. */
 const CACHE_WRITE = 1.25;
-/** What asking for inference in the United States adds to the list price. */
+/** What asking Claude for inference in the United States adds to the list price. */
 const US_INFERENCE = 1.1;
 
 type Tokens = Pick<Spend, 'cacheWriteTokens' | 'cachedTokens' | 'inputTokens' | 'outputTokens'>;
 
-function priceOf(model: string, tokens: Tokens): number {
+function priceOf({ model, provider, tokens }: Pick<Spend, 'model'> & { readonly provider: Provider; readonly tokens: Tokens }): number {
   const price = PRICES[model];
   if (price === undefined) return 0;
   const plain = tokens.inputTokens - tokens.cachedTokens - tokens.cacheWriteTokens;
@@ -33,7 +38,7 @@ function priceOf(model: string, tokens: Tokens): number {
     (plain + tokens.cacheWriteTokens * CACHE_WRITE) * price.input +
     tokens.cachedTokens * price.cached +
     tokens.outputTokens * price.output;
-  return (dollars / 1_000_000) * US_INFERENCE;
+  return (dollars / 1_000_000) * (provider === 'anthropic' ? US_INFERENCE : 1);
 }
 
 const modelRounds = Metric.counter('gloups_api_model_rounds_total', {
@@ -45,7 +50,7 @@ const modelRounds = Metric.counter('gloups_api_model_rounds_total', {
  * however the call ends, as soon as one of its rounds has said what it used.
  */
 export const metered =
-  ({ model, person, provider, purpose }: Pick<Spend, 'model' | 'person' | 'purpose'> & { readonly provider: string }) =>
+  ({ model, person, provider, purpose }: Pick<Spend, 'model' | 'person' | 'purpose'> & { readonly provider: Provider }) =>
   <A, E, R>(call: Stream.Stream<A, E, R>) =>
     Effect.gen(function* () {
       const ledger = yield* SpendLedger;
@@ -104,7 +109,7 @@ export const metered =
         const called = { dependency: 'model', operation: purpose, provider };
         yield* countDependency(called, { outcome, seconds: durationMs / 1000 });
         if (tokens === undefined) return;
-        yield* ledger.record({ ...tokens, costUsd: priceOf(model, tokens), durationMs, model, person, purpose });
+        yield* ledger.record({ ...tokens, costUsd: priceOf({ model, provider, tokens }), durationMs, model, person, purpose });
       });
 
       return call.pipe(

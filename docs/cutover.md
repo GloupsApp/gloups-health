@@ -104,14 +104,22 @@ The plan of step 2 proves it, and says what to do if it is not so.
   Objects, and as many in D1. Past them nothing can be saved until the next day.
   So **rehearse and move on different days**, and move only if the rehearsal
   wrote less than half of them (step 4).
+- The AI has a limit of its own on that plan: 10,000 neurons a day, about 150
+  typed meals, which production, staging and the evaluations share. Past it
+  nothing breaks. The app says "The free AI is used up for today" on a plate, in
+  the coach and in the plans, meals are still logged by hand, and nobody loses an
+  analysis. It comes back after midnight UTC. Cloudflare's dashboard shows the
+  neurons used, under Workers AI.
 - The token GitHub deploys with may write D1. It got that right on 24 December 2026. To see it: Cloudflare dashboard, your profile, API tokens, the `Gloups
   Alchemy CI` last used by a deploy. Its account policy lists **D1: Edit**.
 
-- These twelve settings exist, or production refuses to deploy: the secrets
-  `BETTER_AUTH_SECRET`, `ANTHROPIC_API_KEY`, `GOOGLE_CLIENT_SECRET`,
-  `APPLE_PRIVATE_KEY`, `REVENUECAT_API_KEY` and `REVENUECAT_WEBHOOK_SECRET`, and
-  the variables `GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES`, `APPLE_WEB_SERVICE_ID`,
-  `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `REVENUECAT_PROJECT_ID`.
+- These eleven settings exist, or production refuses to deploy: the secrets
+  `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_SECRET`, `APPLE_PRIVATE_KEY`,
+  `REVENUECAT_API_KEY` and `REVENUECAT_WEBHOOK_SECRET`, and the variables
+  `GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES`, `APPLE_WEB_SERVICE_ID`, `APPLE_TEAM_ID`,
+  `APPLE_KEY_ID` and `REVENUECAT_PROJECT_ID`. The model needs none:
+  `GLOUPS_AI_PROVIDER` is written in the workflow. Leave the secret
+  `ANTHROPIC_API_KEY` where it is: the old server still asks with it.
 - The secrets of the Release app workflow exist too, or it stops before it builds:
   `EXPO_TOKEN`, `SENTRY_AUTH_TOKEN` and, for Android, `GOOGLE_PLAY_KEY`.
 - The key in `REVENUECAT_API_KEY` may also read customers (RevenueCat, API keys,
@@ -170,7 +178,7 @@ old one can stay as it is for as long as you like, with the two limits below.
 
 ### Until step 8: no new secrets
 
-**Do not change any of the twelve settings of step 1.** A deploy gives a new value to
+**Do not change any of the eleven settings of step 1.** A deploy gives a new value to
 the new server only, and the old one keeps what it had. With a new
 `REVENUECAT_WEBHOOK_SECRET`, the store would also sign with it at once, and the
 old server would refuse every purchase and renewal. A new `BETTER_AUTH_SECRET`

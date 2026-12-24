@@ -491,6 +491,7 @@ const deployApi = (stage: string, env: Readonly<Record<string, string>>) =>
 runHere('a rehearsal of production asks the real model, and corrects it by the food table', () =>
   Effect.gen(function* () {
     const { api } = yield* deployApi('staging', {
+      GLOUPS_AI_PROVIDER: 'anthropic',
       ANTHROPIC_API_KEY: 'synthetic-model-key',
       ANTHROPIC_API_URL: `http://127.0.0.1:${model.port}`,
     });

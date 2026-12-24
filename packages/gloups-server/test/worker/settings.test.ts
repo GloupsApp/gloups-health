@@ -33,7 +33,6 @@ test(
     const failure = yield* deploy(Stack, { stage: 'prod' }).pipe(environment({}), Effect.sandbox, Effect.flip);
     const message = String(failure);
     for (const name of [
-      'ANTHROPIC_API_KEY',
       'APPLE_AUDIENCES',
       'APPLE_KEY_ID',
       'APPLE_PRIVATE_KEY',

@@ -73,20 +73,35 @@ What the domain asks of the outside (`AccountDirectory`, `PhotoStore`,
 ## Model provider
 
 [`@gloups/ai`](../gloups-ai/README.md) makes the calls. Production and `staging`
-ask [Anthropic's API](https://platform.claude.com/docs): Claude Haiku 5.5 for
-words, and Claude Sonnet 5.5 for any request that carries a photo. Previews and
-local runs answer from a script, with no key and at no cost. If the provider or
-the model changes, update the
-[privacy policy](../gloups-front/src/data/privacy.ts) and the app's consent
-screen in the same pull request.
+ask Gemma 4 on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/),
+for words and for photos, through the Worker's `AI` binding: no key and no
+address. Previews and local runs answer from a script, at no cost, and have no
+binding: nothing imitates it, so a local Worker that had it would ask the real
+account.
 
-The account is billed per token, from its credit balance. When it is spent, or a
-rate limit is reached, the person is told that the answer cannot come now. Calls
-ask for inference in the United States (`inference_geo`), which the privacy
-policy states and which costs 1.1 times the list price.
+The account is on the free plan: 10,000 neurons a day, which start again at
+midnight UTC. Everybody shares them, with `staging` and the evaluations. A typed
+meal takes 50 to 70, so a day holds about 150. Past them every call fails until
+the next day with `ai_used_up`: the person is told so, may log by hand, and gets
+the analysis or the question back. Nothing is billed. To see what is left, open
+Workers AI in the Cloudflare dashboard.
 
-Each call writes its tokens and price in `ai_spend`. To read what the last 30
-days cost, by purpose and by person:
+`GLOUPS_AI_PROVIDER=anthropic` asks [Claude](https://platform.claude.com/docs)
+instead, with `ANTHROPIC_API_KEY`: Haiku 5.5 for words and Sonnet 5.5 for photos.
+The deploy workflow sets who answers. To change it, change these in the same pull
+request:
+
+- `GLOUPS_AI_PROVIDER` in [`deploy.yml`](../../.github/workflows/deploy.yml);
+- the [privacy policy](../gloups-front/src/data/privacy.ts);
+- the app's consent screen and its notice of a new policy, in both languages
+  (`consent.points.ai` and `policy.body`).
+
+Claude is billed per token, from a credit balance. Calls to it ask for inference
+in the United States (`inference_geo`), which costs 1.1 times the list price.
+
+Each call writes its tokens and list price in `ai_spend`. For Gemma that is what
+it would cost on the paid plan, and divided by 0.000011 it is the neurons it took.
+To read the last 30 days, by purpose and by person:
 
 ```sh
 bun packages/gloups-server/scripts/spend-report.ts --database <id of AccountsDb>
