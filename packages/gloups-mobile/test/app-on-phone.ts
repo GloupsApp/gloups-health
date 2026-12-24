@@ -31,6 +31,7 @@ import { App, props } from "../src/App.ts";
 import * as Files from "../src/native/services/Files.ts";
 import * as HealthStore from "../src/native/services/HealthStore.ts";
 import * as Locales from "../src/native/services/Locales.ts";
+import { NativeError } from "../src/native/services/Module.ts";
 import * as Notifications from "../src/native/services/Notifications.ts";
 import * as Purchases from "../src/native/services/Purchases.ts";
 import * as SecureStore from "../src/native/services/SecureStore.ts";
@@ -71,6 +72,8 @@ export const kept = (person: string) =>
 /** What a test looks at, and changes, of a phone and of the server it reaches. */
 export interface Home {
   readonly keychain: Map<string, string>;
+  /** A locked phone keeps its keychain closed. */
+  readonly lock: { isClosed: boolean };
   readonly files: Map<string, Uint8Array>;
   readonly scheduled: Map<string, Notifications.Reminder>;
   readonly healthMeals: Map<string, HealthStore.MealExport>;
@@ -87,6 +90,7 @@ export const newHome = (): Home => ({
   files: new Map(),
   healthMeals: new Map(),
   keychain: new Map(),
+  lock: { isClosed: false },
   refused: new Set(),
   scheduled: new Map(),
   signIn: answering(),
@@ -184,6 +188,28 @@ export const known = (person: PersonId) =>
     Effect.orDie
   );
 
+const keychainOf = ({ keychain, lock }: Home) =>
+  Layer.effect(
+    SecureStore.SecureStore,
+    Effect.gen(function* () {
+      const store = yield* SecureStore.SecureStore;
+
+      return {
+        ...store,
+        get: (key: string) =>
+          Effect.suspend(() =>
+            lock.isClosed
+              ? NativeError.make({
+                  cause: "locked",
+                  method: "get",
+                  module: "ExpoSecureStore",
+                })
+              : store.get(key)
+          ),
+      };
+    })
+  ).pipe(Layer.provide(SecureStore.layerTest(keychain)));
+
 export interface PhoneOptions {
   readonly link?: string;
   readonly os: "ios" | "android";
@@ -235,7 +261,7 @@ export const phone = ({
         ]),
         Notifications.layerTest({ scheduled: home.scheduled }),
         Purchases.layerTest(purchases),
-        SecureStore.layerTest(home.keychain),
+        keychainOf(home),
         SignInSheets.layerTest(),
         Storage.layerMemory.pipe(
           Layer.tap((built) =>
@@ -299,3 +325,15 @@ export const app = Effect.gen(function* () {
       ),
   };
 });
+
+/** Waits for what the journal answers when it can. */
+export const soon = <A, E, R>(step: Effect.Effect<A, E, R>) =>
+  Effect.retry(step, {
+    times: 300,
+    while: () =>
+      Effect.sleep("10 millis").pipe(
+        Effect.andThen(TestHost.settle),
+        Effect.as(true),
+        TestClock.withLive
+      ),
+  });

@@ -1,0 +1,229 @@
+// What the onboarding and the profile let someone say, and what the server
+// would refuse of it. The figures come from the domain's own rules.
+import {
+  ADULT_AGE,
+  ageFromBirthYear,
+  dailyDeltaKcal,
+  Goal,
+  lowestHealthyKg,
+  MAX_SAFE_DEFICIT_RATIO,
+  Sex,
+} from "@gloups/domain/rules/nutrition";
+import { Profile, profileBudget } from "@gloups/domain/rules/profile";
+import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
+import * as Num from "effect/Number";
+import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
+import * as UiSchema from "effect/ui/UiSchema";
+
+/** The meals someone can go without: a snack is never missed. */
+export const Moment = Schema.Literals(["breakfast", "lunch", "dinner"]);
+export type Moment = typeof Moment.Type;
+
+/** The time zone goes with it when it is saved: it is the phone's. */
+export const ProfileDraft = Schema.Struct({
+  ...Struct.omit(Profile.fields, ["timeZone"]),
+  skippedMoments: Schema.Array(Moment),
+});
+export type ProfileDraft = typeof ProfileDraft.Type;
+
+export const draftOf = (profile: Profile): ProfileDraft => ({
+  ...Struct.omit(profile, ["timeZone"]),
+  skippedMoments: Arr.filter(profile.skippedMoments, Schema.is(Moment)),
+});
+
+export const RATES = [0.25, 0.5, 0.75] as const;
+
+/** The pace each goal starts with, in kilos a week. */
+export const GOAL_RATES: Readonly<Record<Goal, number>> = {
+  gain: 0.25,
+  lose: 0.5,
+  maintain: 0,
+};
+
+/** The server's own bounds, so a button never sends what it refuses. */
+export const isHeight = Num.between({ maximum: 250, minimum: 100 });
+export const isWeight = Num.between({ maximum: 400, minimum: 30 });
+export const OLDEST_YEAR = 1920;
+
+/** The year someone must be born by, to be an adult this year. */
+export const youngestYear = (now: number): number =>
+  DateTime.getPartUtc(DateTime.makeUnsafe(now), "year") - ADULT_AGE;
+
+/**
+ * A first guess they can move: five kilos is a season's work, and never below
+ * a healthy weight.
+ */
+export const suggestedTarget = ({
+  goal,
+  heightCm,
+  weightKg,
+}: Pick<ProfileDraft, "goal" | "heightCm" | "weightKg">): number | null => {
+  if (goal === "maintain") {
+    return null;
+  }
+
+  return goal === "lose"
+    ? Math.max(lowestHealthyKg(heightCm), Math.round(weightKg - 5))
+    : Math.round(weightKg + 5);
+};
+
+/** One thing someone says of themselves. */
+export const Change = UiSchema.TaggedEnum({
+  Sex: { sex: Sex },
+  Expecting: { isExpecting: Schema.Boolean },
+  Figure: {
+    field: Schema.Literals([
+      "birthYear",
+      "heightCm",
+      "weightKg",
+      "targetWeightKg",
+    ]),
+    value: Schema.Finite,
+  },
+  Goal: {
+    goal: Goal,
+    /** The quickest loss their body holds. */
+    safeRateKgPerWeek: Schema.Finite,
+    /** Keeps the target they chose, if they did. */
+    keepsTarget: Schema.Boolean,
+  },
+  Rate: { rateKgPerWeek: Schema.Finite },
+  /** One more kilo to aim at, or one less. */
+  Nudged: { byKg: Schema.Finite },
+  Meal: { moment: Moment, isEaten: Schema.Boolean },
+});
+export type Change = typeof Change.Type;
+
+/** One meal a day always stays: a day of three fasts is no habit to plan for. */
+const MOST_SKIPPED = 2;
+
+/** The draft once that is said. */
+export const changed = ({
+  change,
+  draft,
+}: {
+  readonly change: Change;
+  readonly draft: ProfileDraft;
+}): ProfileDraft =>
+  Change.match(change, {
+    // Pregnant or breastfeeding, a goal to lose steps back to maintaining.
+    Expecting: ({ isExpecting }) =>
+      isExpecting && draft.goal === "lose"
+        ? {
+            ...draft,
+            expecting: true,
+            goal: "maintain" as const,
+            rateKgPerWeek: 0,
+            targetWeightKg: null,
+          }
+        : { ...draft, expecting: isExpecting },
+    Figure: ({ field, value }) => ({
+      ...draft,
+      [field]:
+        field === "birthYear" || field === "heightCm"
+          ? Math.round(value)
+          : value,
+    }),
+    Goal: ({ goal, keepsTarget, safeRateKgPerWeek }) => {
+      const suggested = suggestedTarget({ ...draft, goal });
+
+      return {
+        ...draft,
+        goal,
+        rateKgPerWeek:
+          goal === "lose"
+            ? Math.min(GOAL_RATES.lose, safeRateKgPerWeek)
+            : GOAL_RATES[goal],
+        targetWeightKg:
+          keepsTarget && goal !== "maintain"
+            ? (draft.targetWeightKg ?? suggested)
+            : suggested,
+      };
+    },
+    Meal: ({ isEaten, moment }) => {
+      const others = Arr.filter(
+        draft.skippedMoments,
+        (skipped) => skipped !== moment
+      );
+
+      return {
+        ...draft,
+        skippedMoments:
+          isEaten || others.length >= MOST_SKIPPED
+            ? others
+            : Arr.append(others, moment),
+      };
+    },
+    Nudged: ({ byKg }) => ({
+      ...draft,
+      targetWeightKg:
+        draft.targetWeightKg === null ? null : draft.targetWeightKg + byKg,
+    }),
+    Rate: ({ rateKgPerWeek }) => ({ ...draft, rateKgPerWeek }),
+    Sex: ({ sex }) => ({ ...draft, expecting: false, sex }),
+  });
+
+/** A draft, and what Health and the reviews measured beside it. */
+export interface Measured {
+  readonly draft: ProfileDraft;
+  readonly adjustKcal: number;
+  readonly now: number;
+  readonly usualMovingKcal: number | null;
+}
+
+/** The day this draft gives, null while its figures are half typed. */
+export const budgetOf = ({
+  draft,
+  ...measured
+}: Measured): ReturnType<typeof profileBudget> | null => {
+  const age = ageFromBirthYear(draft.birthYear, measured.now);
+
+  return draft.weightKg > 0 && draft.heightCm > 0 && age > 0 && age <= 120
+    ? // No figure of a day depends on the clock the days are cut by.
+      profileBudget({ ...measured, profile: { ...draft, timeZone: "UTC" } })
+    : null;
+};
+
+/** Whether the weekly loss takes too much of what this person spends a day. */
+export const isTooFast = ({
+  draft: { goal, rateKgPerWeek },
+  maintenanceKcal,
+}: {
+  readonly draft: ProfileDraft;
+  readonly maintenanceKcal: number;
+}): boolean =>
+  goal === "lose" &&
+  maintenanceKcal > 0 &&
+  Math.abs(dailyDeltaKcal(goal, rateKgPerWeek)) / maintenanceKcal >
+    MAX_SAFE_DEFICIT_RATIO;
+
+/** What stands between a draft and the server. */
+export interface Limits {
+  /** The lowest healthy weight for their height. */
+  readonly floor: number;
+  readonly isMinor: boolean;
+  readonly isExpectingLoss: boolean;
+  readonly isUnderFloor: boolean;
+  readonly aimsUnderFloor: boolean;
+  /** Without a weight to aim at, there is no road to draw. */
+  readonly lacksTarget: boolean;
+}
+
+export const limitsOf = ({
+  draft,
+  now,
+}: Pick<Measured, "draft" | "now">): Limits => {
+  const isLosing = draft.goal === "lose";
+  const floor = lowestHealthyKg(draft.heightCm);
+
+  return {
+    aimsUnderFloor: isLosing && (draft.targetWeightKg ?? floor) < floor,
+    floor,
+    isExpectingLoss: isLosing && draft.expecting,
+    isMinor: draft.birthYear > youngestYear(now),
+    isUnderFloor: isLosing && draft.weightKg < floor,
+    lacksTarget: draft.goal !== "maintain" && draft.targetWeightKg === null,
+  };
+};

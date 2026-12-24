@@ -21,6 +21,14 @@ const isRefused = <A, E extends { readonly _tag: string }>(
 const isFresh = <A, E>(result: AsyncResult.AsyncResult<A, E>): boolean =>
   AsyncResult.isSuccess(result) && !result.waiting;
 
+/** Whether they ever said who they are, so there is a journal to go back to. */
+export const hasProfile = (body: Sheets["body"]): boolean =>
+  body.pipe(
+    AsyncResult.value,
+    Option.flatMap(({ state }) => state),
+    Option.exists(({ profile }) => profile !== null)
+  );
+
 /**
  * Where someone who is signed in belongs: `consent` until they agreed to what
  * is kept of them, in the words of today, and said who they are. Every figure
@@ -39,13 +47,8 @@ export const placeOf = ({
     Option.flatMap(({ state }) => state),
     Option.exists(({ consent }) => consent?.version === CONSENT_VERSION)
   );
-  const isKnown = body.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state),
-    Option.exists(({ profile }) => profile !== null)
-  );
 
-  if (hasAgreed && isKnown) {
+  if (hasAgreed && hasProfile(body)) {
     return "home";
   }
 
