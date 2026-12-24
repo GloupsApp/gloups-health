@@ -3,7 +3,10 @@
 // A report is rebuilt from nothing before it is sent, one kept from an earlier
 // launch too: no message, breadcrumb, screenshot, user or device survives.
 #if !DEBUG
-RNSentrySDK.start { options in
+do {
+  // Not RNSentrySDK.start, which crashes when the app holds no options file.
+  let options = Sentry.Options()
+  RNSentryStart.update(withReactDefaults: options)
   options.dsn = __DSN__
   options.releaseName = __RELEASE__
   options.sendDefaultPii = false
@@ -97,10 +100,14 @@ RNSentrySDK.start { options in
     }
     return clean
   }
-  options.beforeSendWithHint = { [weak options] event, hint in
+  // Leaves out what our JavaScript has already reported.
+  RNSentryStart.update(withReactFinals: options)
+  let rebuild = options.beforeSend
+  options.beforeSendWithHint = { event, hint in
     hint.attachments = []
-    return options?.beforeSend?(event)
+    return rebuild?(event)
   }
+  RNSentryStart.start(options: options)
 }
 #endif
 // gloups-crash-reporting:end

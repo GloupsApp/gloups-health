@@ -12,7 +12,16 @@
       "distribution": "store",
       "environment": "production",
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "app-bundle",
+        "buildArtifactPaths": [
+          "android/app/build/generated/sourcemaps/react/release"
+        ]
+      },
+      "ios": {
+        "buildArtifactPaths": ["ios/main.jsbundle.map", "ios/build/*.dSYM.zip"],
+        "env": {
+          "SOURCEMAP_FILE": "ios/main.jsbundle.map"
+        }
       }
     },
     "internal": {

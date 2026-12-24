@@ -85,7 +85,7 @@ for (const { platform, react, start } of [
   {
     platform: "ios",
     react: "ExpoReactNativeFactory(delegate: delegate)",
-    start: "RNSentrySDK.start {",
+    start: "RNSentryStart.start(options: options)",
   },
 ] as const) {
   describe(platform, () => {
