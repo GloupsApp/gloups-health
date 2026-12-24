@@ -202,6 +202,11 @@ session cookie when the request comes from `GLOUPS_WEB_URL`, which they answer
 with CORS for that origin alone. A cookie sent from any other origin, or with
 none, is refused.
 
+An agent opens an MCP session, then sends each call apart. Cloudflare may hand
+every one to another isolate, while the MCP server keeps sessions in memory, so
+[`mcp.routes.ts`](src/mcp/mcp.routes.ts) opens a session again for each call. Keep
+nothing about an agent between two calls.
+
 The tools are in [`src/mcp/tools.ts`](src/mcp/tools.ts). Each one checks its
 scope and runs as the person who granted the token. A refused scope comes back
 as a tool error, not a protocol error. Tool arguments never reach logs, metrics
