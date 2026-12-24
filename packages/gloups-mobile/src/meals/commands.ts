@@ -21,6 +21,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Command from "effect/ui/Command";
 
 import { t } from "#i18n/index";
@@ -30,15 +31,11 @@ import { Haptics } from "#native/services/Haptics";
 import { phoneTime } from "#sync/clock";
 import { keepPhoto } from "#sync/WaitingPhotos";
 
-import {
-  ForgetSmallLive,
-  ShrinkShotLive,
-} from "./components/PhotoConfirmation.ts";
 import { FindShotLive } from "./components/PlatePicture.ts";
 import { draftOf, MealEdit, sentence } from "./edits.ts";
 import { Told } from "./log-known.ts";
 import { dayAt, notedAt } from "./moment.ts";
-import { shotName, shotsFolder } from "./shots.ts";
+import { keeping, shotName, shotsFolder } from "./shots.ts";
 import { again } from "./usual.ts";
 
 /** Builds a write. One with a figure the journal does not take is not kept. */
@@ -232,6 +229,7 @@ const AskMealLive = AskMeal.toLayer(
         return { date: dateOf(day), mealId };
       },
       Effect.mapError(() => notKept),
+      Semaphore.withPermit(keeping),
       Effect.uninterruptible
     );
   })
@@ -372,8 +370,6 @@ export const layer = Layer.mergeAll(
   ChangeMealLive,
   DeleteMealLive,
   FindShotLive,
-  ForgetSmallLive,
-  ShrinkShotLive,
   LetGoLive,
   PinLive,
   ReadTipsLive,
