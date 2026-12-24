@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import * as Router from "effect/ui/Router";
 import { type Locator, TestHost } from "effect/ui/testing";
 
 import type { Surroundings } from "../../src/ambient/components/Ambient.ts";
@@ -37,7 +38,24 @@ import { called, firstOf } from "./locate.ts";
 export const visited: unknown[] = [];
 
 /** The journal, and a phone that notes where its pages go. */
-export const world = Layer.merge(journal(), cardsPhone({ visited }));
+export const world = Layer.mergeAll(
+  journal(),
+  cardsPhone({ visited }),
+  Router.Back.toLayer(() =>
+    Effect.sync(() => {
+      visited.push("back");
+
+      return "navigated" as const;
+    })
+  ),
+  Router.Replace.toLayer(({ route }) =>
+    Effect.sync(() => {
+      visited.push({ replaced: route });
+
+      return "navigated" as const;
+    })
+  )
+);
 
 const asSam = Effect.provideService(CurrentPerson, { personId: sam });
 
@@ -46,6 +64,10 @@ export const tell = (command: Parameters<Day["Service"]["send"]>[0]) =>
   Day.use((days) => days.send(command)).pipe(asSam);
 export const elsewhere = (meal: Partial<LogMeal> & Pick<LogMeal, "mealId">) =>
   tell(logged(meal));
+
+/** The same of what is known of the body. */
+export const tellBody = (command: Parameters<Body["Service"]["send"]>[0]) =>
+  Body.use((bodies) => bodies.send(command)).pipe(asSam);
 
 /** Waits until the past days found are these: the server lists them after a while. */
 export const remembered = (dates: readonly string[]) =>
@@ -60,27 +82,25 @@ export const remembered = (dates: readonly string[]) =>
 
 /** Someone of 80 kilos who holds their weight. */
 export const profiled = (said: Partial<SaveProfile["profile"]> = {}) =>
-  Body.use((bodies) =>
-    bodies.send(
-      SaveProfile.make({
-        person: sam,
-        profile: {
-          activityLevel: "light",
-          birthYear: 1990,
-          expecting: false,
-          goal: "maintain",
-          heightCm: 180,
-          rateKgPerWeek: 0,
-          sex: "male",
-          skippedMoments: [],
-          targetWeightKg: null,
-          timeZone: "UTC",
-          weightKg: 80,
-          ...said,
-        },
-      })
-    )
-  ).pipe(asSam);
+  tellBody(
+    SaveProfile.make({
+      person: sam,
+      profile: {
+        activityLevel: "light",
+        birthYear: 1990,
+        expecting: false,
+        goal: "maintain",
+        heightCm: 180,
+        rateKgPerWeek: 0,
+        sex: "male",
+        skippedMoments: [],
+        targetWeightKg: null,
+        timeZone: "UTC",
+        weightKg: 80,
+        ...said,
+      },
+    })
+  );
 
 /**
  * One launch of the app, with all that goes on behind its pages. It sets the

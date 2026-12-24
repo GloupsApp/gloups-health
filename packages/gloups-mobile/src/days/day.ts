@@ -40,7 +40,8 @@ export const sheetOf = ({
 /** Why a day is not there, or may be out of date. */
 export type Trouble = "network" | "server" | "unknown";
 
-const troubleOf = (
+/** Null for an answer, and while one is on its way. */
+export const troubleOf = (
   result: AsyncResult.AsyncResult<unknown, { readonly _tag: string }>
 ): Trouble | null => {
   if (!AsyncResult.isFailure(result) || result.waiting) {

@@ -3,9 +3,12 @@ import type { GloupsUI } from "@gloups/client/GloupsUI";
 import type { Entry } from "@gloups/client/Outbox";
 import { shownDay } from "@gloups/client/overlay";
 import type { SavedDay } from "@gloups/client/saved";
+import type { Waiting } from "@gloups/client/waiting";
 import { streamsOf } from "@gloups/client/Write";
+import type { BodyState } from "@gloups/domain/Body/Body.state";
 import { dateOf, DayId } from "@gloups/domain/Day/Day.id";
 import { addDays, atWallClock } from "@gloups/domain/rules/calendar";
+import { dayObjectives } from "@gloups/domain/rules/day";
 import type { Language } from "@gloups/domain/rules/language";
 import { mealView } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
@@ -16,6 +19,7 @@ import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Str from "effect/String";
 import type * as Component from "effect/ui/Component";
+import type * as Query from "effect/ui/Query";
 
 import { formatFullReadingDay } from "#format/progress-format";
 import { t } from "#i18n/index";
@@ -35,8 +39,23 @@ const NO_ANSWER = { _tag: "Available" } as const;
 
 const DAY = "Day/";
 
+type History = Component.QueryResultOf<
+  Component.QueryOne<typeof GloupsUI.MealHistory>
+>;
+
+/** Whether to ask for the days before those found: also after a failure. */
+export const canLoadMore = (history: History): boolean =>
+  history.pipe(
+    AsyncResult.value,
+    Option.exists(
+      ({ more }) =>
+        Predicate.isTagged(more, "Available") ||
+        Predicate.isTagged(more, "Failed")
+    )
+  );
+
 /** The days that what waits on this phone shows on. */
-export const touchedBy = (entries: readonly Entry[]): readonly DayId[] =>
+const touchedBy = (entries: readonly Entry[]): readonly DayId[] =>
   Arr.dedupe(
     Arr.flatMap(entries, ({ draft }) =>
       Arr.flatMap(streamsOf(draft.write), (stream) =>
@@ -44,6 +63,25 @@ export const touchedBy = (entries: readonly Entry[]): readonly DayId[] =>
           ? [DayId.make(Str.slice(stream, DAY.length))]
           : []
       )
+    )
+  );
+
+/** Those a page follows already, and those this phone has just written to. */
+export const touchedSince = ({
+  outbox,
+  touched,
+}: {
+  readonly outbox: Query.Result<typeof Waiting>;
+  readonly touched: readonly DayId[];
+}): readonly DayId[] =>
+  Arr.union(
+    touched,
+    outbox.pipe(
+      AsyncResult.value,
+      Option.match({
+        onNone: () => [],
+        onSome: ({ entries }) => touchedBy(entries),
+      })
     )
   );
 
@@ -108,9 +146,7 @@ export const journalOf = ({
   isShown = () => true,
   sheets,
 }: {
-  readonly history: Component.QueryResultOf<
-    Component.QueryOne<typeof GloupsUI.MealHistory>
-  >;
+  readonly history: History;
   readonly entries: readonly Entry[];
   /** The sheets of the days this phone wrote to. */
   readonly sheets: Component.KeyedResults<typeof SavedDay>;
@@ -166,6 +202,17 @@ export const journalOf = ({
     isLoading: Predicate.isTagged(more, "Loading"),
   };
 };
+
+/** What a day asked of the person. Nothing before they filled in a profile. */
+export const objectiveOf = ({
+  body,
+  date,
+  now,
+}: {
+  readonly body: BodyState;
+  readonly date: string;
+  readonly now: number;
+}): number | undefined => dayObjectives({ body, dates: [date], now })[date];
 
 /** What a day is called in the journal: "Today", "Yesterday", or its date. */
 export const dayLabel = ({

@@ -40,6 +40,10 @@ export const pastRows = (days: readonly PastDay[]): readonly PastRow[] =>
     { day, key: `end:${day.date}`, kind: "end" as const },
   ]);
 
+/** Until it is drawn: how tall it is at the usual text size, in points. */
+const SIZES = { end: 57, meal: 64, name: 76 } as const;
+export const sizeOf = ({ kind }: PastRow): number => SIZES[kind];
+
 interface Said {
   /** What the day is called. */
   readonly label: string;

@@ -15,8 +15,8 @@ const pattern = (words: string) =>
   );
 
 /** What is written so, whatever its spaces. */
-export const written = (words: string): Locator.Locator =>
-  Locator.text(pattern(words));
+export const written = (words: string | RegExp): Locator.Locator =>
+  Locator.text(Predicate.isString(words) ? pattern(words) : words);
 
 /** What a screen reader calls so, whatever its spaces. */
 export const called = (words: string | RegExp): Locator.Locator =>

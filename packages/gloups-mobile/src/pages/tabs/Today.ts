@@ -13,13 +13,11 @@ import { PastDayMeal } from "@gloups/domain/Journal/Habits.state";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { pendingReview } from "@gloups/domain/rules/body";
 import { localHour } from "@gloups/domain/rules/calendar";
-import { dayObjectives } from "@gloups/domain/rules/day";
 import { MealType } from "@gloups/domain/rules/meal";
 import { PlannedMeal } from "@gloups/domain/rules/planned";
 import * as Arr from "effect/Array";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -40,7 +38,7 @@ import { CalorieRing } from "#days/components/CalorieRing";
 import { EveningOffer } from "#days/components/EveningOffer";
 import { Late } from "#days/components/Late";
 import { Nothing } from "#days/components/Nothing";
-import { pastRows, PastRowView } from "#days/components/PastRows";
+import { pastRows, PastRowView, sizeOf } from "#days/components/PastRows";
 import { QuotaLink } from "#days/components/QuotaLink";
 import { PAGE, ScrollTo } from "#days/components/scroll-to";
 import {
@@ -61,7 +59,14 @@ import {
   type Trouble,
 } from "#days/day";
 import { isEveningOpen, todayMoments } from "#days/moments";
-import { dayLabel, emptyJournal, journalOf, touchedBy } from "#days/past";
+import {
+  canLoadMore,
+  dayLabel,
+  emptyJournal,
+  journalOf,
+  objectiveOf,
+  touchedSince,
+} from "#days/past";
 import { PhoneTime, ticking } from "#days/phone-time";
 import { usualMeals } from "#days/usual";
 import { formatCalories } from "#format/format";
@@ -331,11 +336,7 @@ const TodayTabNoDeps = Native.component({
       ),
     Changed: ($) => {
       const { held, time, touched } = $.model;
-      const entries = $.queries.outbox.pipe(
-        AsyncResult.value,
-        Option.match({ onNone: () => [], onSome: (outbox) => outbox.entries })
-      );
-      const days = Arr.union(touched, touchedBy(entries));
+      const days = touchedSince({ outbox: $.queries.outbox, touched });
       const next =
         days.length === touched.length ? $ : $.evolve({ touched: () => days });
       const { shown } =
@@ -381,18 +382,7 @@ const TodayTabNoDeps = Native.component({
     ClosedPlan: ($) => $.evolve({ plan: () => null }),
     Compacted: ($, { compact }) => $.evolve({ compact }),
     NearedEnd: ($) =>
-      $.queries.history.pipe(
-        AsyncResult.value,
-        Option.filter(
-          ({ more }) =>
-            Predicate.isTagged(more, "Available") ||
-            Predicate.isTagged(more, "Failed")
-        ),
-        Option.match({
-          onNone: () => $.model,
-          onSome: () => $.loadMore("history"),
-        })
-      ),
+      canLoadMore($.queries.history) ? $.loadMore("history") : $.model,
     NotRepeated: ($, { title }) =>
       $.evolve({ repeating: false }).send(
         Toasts,
@@ -586,7 +576,11 @@ const TodayTabNoDeps = Native.component({
                 ? Message.NearedEnd()
                 : undefined,
           },
-          props: { itemSize: 64, keys: Arr.map(rows, ({ key }) => key) },
+          props: {
+            itemSize: 64,
+            keys: Arr.map(rows, ({ key }) => key),
+            sizes: Arr.map(rows, sizeOf),
+          },
           view: (list) =>
             list.list(page).children(
               RefreshControl(h)
@@ -607,11 +601,11 @@ const TodayTabNoDeps = Native.component({
                   return list.item({
                     element: PastRowView(h, {
                       label: dayLabel({ date, language, time }),
-                      objective: dayObjectives({
+                      objective: objectiveOf({
                         body: shown.body,
-                        dates: [date],
+                        date,
                         now: time.now,
-                      })[date],
+                      }),
                       onAdd: Message.AddedTo({ date }),
                       onOpenDay: Message.OpenedDay({ date }),
                       onOpenMeal: Message.OpenedMeal({
