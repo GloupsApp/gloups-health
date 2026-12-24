@@ -16,7 +16,7 @@ import { DayPage } from "../../src/pages/day.ts";
 import { HistoryPage } from "../../src/pages/history.ts";
 import { MacroPage } from "../../src/pages/macro.ts";
 import { date, logged, sam } from "../sync/journal.ts";
-import { eachOf, earlier } from "./journal-page.ts";
+import { eachOf, earlier, tabOn } from "./journal-page.ts";
 import { called, written } from "./locate.ts";
 import {
   elsewhere,
@@ -288,6 +288,21 @@ layer(world, { buildPerTest: true })("the journal", (it) => {
       yield* shows(written("No meal or product mentions “lasagna”."));
       yield* search("");
       yield* shows(rice, 2);
+    })
+  );
+
+  it.effect("is read as it opens, apart from the days under today", () =>
+    Effect.gen(function* () {
+      const phone = yield* known(eachOf({ days: [1] }));
+      yield* remembered(["2026-12-20"]);
+      const tab = yield* phone.open(tabOn(phone));
+      yield* tab.shows(called(/^Yesterday, 130 calories/u));
+      yield* elsewhere(earlier({ days: 2, title: "Soup" }));
+      yield* remembered(["2026-12-20", "2026-12-19"]);
+
+      const Page = Component.provide(HistoryPage, phone.kept);
+      const page = yield* phone.open((h) => Page(h, {}));
+      yield* page.shows(called(/^Soup, 130 calories/u));
     })
   );
 

@@ -71,8 +71,13 @@ const PRODUCTS = 4;
 /** How many days before the last one the days before are asked for. */
 const AHEAD = 4;
 
-const wordsOf = (query: string): string | null =>
-  query.length >= LETTERS ? Str.slice(0, 80)(query) : null;
+/**
+ * What the server is asked for: blank is every day. Never null, as the Today
+ * tab asks for them: they would share one list, and pulling or searching here
+ * would take from the tab the days it has loaded.
+ */
+const wordsOf = (query: string): string =>
+  query.length >= LETTERS ? Str.slice(0, 80)(query) : "";
 
 const backBar = (h: Look<Message>) => {
   const { insets, language, scheme } = h.reads.app;
@@ -302,7 +307,7 @@ const Results = (
           isLoading &&
             ActivityIndicator(h, { props: { color: color.accent } })
               .key("loading")
-              .style({ marginBottom: 20 }),
+              .style({ alignSelf: "center", marginBottom: 20 }),
           // Under two days the end is plain to see.
           ended &&
             days.length > 2 &&
@@ -406,7 +411,7 @@ export const HistoryPage = Native.component({
       entries,
       history,
       // Only the server knows which meals the words name.
-      ...(wordsOf(query) !== null && {
+      ...(Str.isNonEmpty(wordsOf(query)) && {
         isShown: ({ id }: { readonly id: string }) => Arr.contains(named, id),
       }),
       sheets,
