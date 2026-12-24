@@ -4,7 +4,7 @@ import { Outbox } from "@gloups/client/Outbox";
 import { PhotoFiles, photoKey } from "@gloups/client/photos";
 import type { Draft } from "@gloups/client/Write";
 import { AskEstimate } from "@gloups/domain/Day/AskEstimate.command";
-import { DayId } from "@gloups/domain/Day/Day.id";
+import { dateOf, DayId } from "@gloups/domain/Day/Day.id";
 import { DismissReading } from "@gloups/domain/Day/DismissReading.command";
 import { LogMeal } from "@gloups/domain/Day/LogMeal.command";
 import { DayMeal } from "@gloups/domain/Day/Meal";
@@ -16,7 +16,7 @@ import { UnpinFavorite } from "@gloups/domain/Kitchen/UnpinFavorite.command";
 import { UseFavorite } from "@gloups/domain/Kitchen/UseFavorite.command";
 import { MealTip } from "@gloups/domain/Library/tips";
 import { PersonId } from "@gloups/domain/Person.id";
-import { Instant } from "@gloups/domain/rules/calendar";
+import { Instant, IsoDate } from "@gloups/domain/rules/calendar";
 import { snapshot } from "@gloups/domain/rules/favorite";
 import { Language } from "@gloups/domain/rules/language";
 import { MealType, totalsOf } from "@gloups/domain/rules/meal";
@@ -32,6 +32,7 @@ import * as Command from "effect/ui/Command";
 import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
 import { ToastEffect } from "#kit/Toasts";
+import { undoing } from "#kit/undoing";
 import { Files } from "#native/services/Files";
 import { Haptics } from "#native/services/Haptics";
 import { keepPhoto } from "#sync/WaitingPhotos";
@@ -58,6 +59,10 @@ const keeper = Effect.map(Outbox, ({ add }) =>
   })
 );
 
+/** Builds a write. One with a figure the journal does not take is not kept. */
+const built = <A>(make: () => A) =>
+  Effect.try({ catch: () => NotKept.make({}), try: make });
+
 /** What a toast says of a write, with the way back. */
 export const Told = Schema.Struct({
   message: Schema.String,
@@ -81,12 +86,6 @@ const explains = Effect.gen(function* () {
 
   return true;
 }).pipe(Effect.orElseSucceed(() => false));
-
-/** The way back is a nicety: a phone that cannot store it says so to nobody. */
-const undoing = <E>(run: Effect.Effect<void, E>) =>
-  run.pipe(
-    Effect.catch(() => Effect.logWarning("The undo could not be stored"))
-  );
 
 /**
  * Logs a meal whose foods are known, and answers what to say of it once its
@@ -112,6 +111,7 @@ export class LogKnown extends Command.Service<LogKnown>()("meals/LogKnown", {
       const keep = yield* keeper;
       const haptics = yield* Haptics;
       const store = yield* KeyValueStore.KeyValueStore;
+      const undo = yield* undoing;
 
       return Effect.fn("meals/LogKnown")(
         function* ({ date, known, language, mealType, online, person }) {
@@ -123,8 +123,8 @@ export class LogKnown extends Command.Service<LogKnown>()("meals/LogKnown", {
           const { favorite, items, source, spread, title } = known;
           const mealId = yield* newName;
 
-          yield* keep({
-            write: LogMeal.make({
+          const write = yield* built(() =>
+            LogMeal.make({
               day,
               eatenAt,
               items,
@@ -134,8 +134,9 @@ export class LogKnown extends Command.Service<LogKnown>()("meals/LogKnown", {
               source,
               spread,
               title,
-            }),
-          });
+            })
+          );
+          yield* keep({ write });
 
           if (favorite !== null) {
             const { id: favoriteId, uses } = favorite;
@@ -166,7 +167,10 @@ export class LogKnown extends Command.Service<LogKnown>()("meals/LogKnown", {
           return {
             action: {
               label: t(language, "logging.logged.undo"),
-              run: undoing(keep({ write: RemoveMeal.make({ day, mealId }) })),
+              run: undo({
+                failed: t(language, "logging.logged.undoFailed"),
+                run: keep({ write: RemoveMeal.make({ day, mealId }) }),
+              }),
             },
             message: isExplained
               ? t(language, "logging.logged.momentExplained", { said })
@@ -193,6 +197,7 @@ export class DeleteMeal extends Command.Service<DeleteMeal>()(
     Effect.gen(function* () {
       const keep = yield* keeper;
       const haptics = yield* Haptics;
+      const undo = yield* undoing;
 
       return Effect.fn("meals/DeleteMeal")(
         function* ({ day, language, meal }) {
@@ -220,7 +225,10 @@ export class DeleteMeal extends Command.Service<DeleteMeal>()(
           return {
             action: {
               label: t(language, "logging.logged.undo"),
-              run: undoing(restore),
+              run: undo({
+                failed: t(language, "logging.meal.restoreFailed"),
+                run: restore,
+              }),
             },
             message: t(language, "logging.meal.deleted"),
           };
@@ -255,7 +263,8 @@ export class ChangeMeal extends Command.Service<ChangeMeal>()(
       Effect.fn("meals/ChangeMeal")(
         function* (change) {
           const { zone } = yield* moment;
-          const draft = draftOf({ ...change, name: yield* newName, zone });
+          const name = yield* newName;
+          const draft = yield* built(() => draftOf({ ...change, name, zone }));
 
           if (draft !== null) {
             yield* keep(draft);
@@ -289,7 +298,7 @@ const measured = (depth: Depth | null) =>
     ? depth
     : null;
 
-/** Asks what was eaten, and answers the name the meal will have. */
+/** Asks what was eaten, and answers the day and the name the meal will have. */
 export class AskMeal extends Command.Service<AskMeal>()("meals/AskMeal", {
   args: {
     evidence: Evidence,
@@ -297,7 +306,7 @@ export class AskMeal extends Command.Service<AskMeal>()("meals/AskMeal", {
     person: PersonId,
     language: Language,
   },
-  success: Schema.Struct({ mealId: Schema.String }),
+  success: Schema.Struct({ date: IsoDate, mealId: Schema.String }),
   error: NotKept,
 }) {
   static readonly layer = this.toLayer(
@@ -358,7 +367,7 @@ export class AskMeal extends Command.Service<AskMeal>()("meals/AskMeal", {
             }).pipe(Effect.onError(() => waiting.remove(photo)));
           }
 
-          return { mealId };
+          return { date: dateOf(day), mealId };
         },
         notKept,
         Effect.uninterruptible
@@ -482,7 +491,10 @@ export class Pin extends Command.Service<Pin>()("meals/Pin", {
 
           if (copy !== null) {
             const favorite = { ...copy, id: yield* newName };
-            yield* keep({ write: PinFavorite.make({ favorite, person }) });
+            const write = yield* built(() =>
+              PinFavorite.make({ favorite, person })
+            );
+            yield* keep({ write });
           }
         },
         notKept,

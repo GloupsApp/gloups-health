@@ -56,11 +56,13 @@ const absenceOf = <E>(
 export const seek = <E, E2>({
   days,
   mealId,
+  now,
   online,
   outbox,
 }: {
   readonly days: readonly DayResult<E>[];
   readonly mealId: string;
+  readonly now: number;
   readonly online: boolean;
   readonly outbox: AsyncResult.AsyncResult<OutboxState, E2>;
 }): Sought => {
@@ -73,6 +75,7 @@ export const seek = <E, E2>({
         sheet: AsyncResult.value(result),
       }),
       mealId,
+      now,
       online,
       outbox: waiting,
     };

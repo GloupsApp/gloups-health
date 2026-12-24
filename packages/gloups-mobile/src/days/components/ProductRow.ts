@@ -1,23 +1,16 @@
 import { Image } from "@effect/ui-native/kit/Image";
 import type { ProductView } from "@gloups/domain/rules/product";
-import type { ProductScore } from "@gloups/domain/rules/product-score";
 
+import { BAND_FILL, BAND_ON_FILL } from "#catalogue/product";
 import { formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
-import { type Look, theme, type Tone } from "#kit/theme";
+import { type Look, theme } from "#kit/theme";
 
 import { expo } from "../../../app.json";
 import { PICTURE } from "../../cards/MealRow.ts";
-
-const BAND: Readonly<Record<ProductScore["band"], Tone>> = {
-  bad: "danger",
-  excellent: "positive",
-  good: "positive",
-  poor: "accent",
-};
 
 /** Its packaging, from our own copy, or an empty tile when it has none. */
 const Picture = <Msg>(
@@ -77,7 +70,7 @@ export const ProductRow = <Msg>(
         h.view
           .style({
             alignItems: "center",
-            backgroundColor: color[BAND[score.band]],
+            backgroundColor: color[BAND_FILL[score.band]],
             borderRadius: 16,
             height: 32,
             justifyContent: "center",
@@ -85,9 +78,9 @@ export const ProductRow = <Msg>(
             paddingHorizontal: 6,
           })
           .children(
-            Text(h, "meta")
-              .style({ color: "#FFFFFF" })
-              .children(String(score.value))
+            Text(h, "meta", BAND_ON_FILL[score.band]).children(
+              String(score.value)
+            )
           ),
       Icon({
         color: color.inkTertiary,

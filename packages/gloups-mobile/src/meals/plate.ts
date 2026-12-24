@@ -13,7 +13,10 @@ import * as Schema from "effect/Schema";
 
 /** Each way a question can end without a meal. */
 export type Trouble =
+  /** No analysis is left, and the question was given up. */
   | "quota"
+  /** The same, and the question waits for the next ones. */
+  | "tomorrow"
   | "unreadable"
   | "nofood"
   | "unavailable"
@@ -42,6 +45,8 @@ export type Plate =
       readonly readingId: string | null;
       /** The write that waits, when one does. */
       readonly commandId: string | null;
+      /** Its photo never reached the server, or was taken back: nobody has it. */
+      readonly isPhotoLost: boolean;
     }
   /** Neither the day nor the outbox knows of it. */
   | { readonly _tag: "Absent" };
@@ -52,6 +57,7 @@ interface Asked {
   readonly mealId: string;
   /** Whether the server answers. */
   readonly online: boolean;
+  readonly now: number;
 }
 
 type Ask = Entry & { readonly draft: { readonly write: AskEstimate } };
@@ -74,11 +80,11 @@ const isAsk =
 /** What holds back a question the server has not taken, null when it is on its way. */
 const heldBy = (
   { tries, waitsUntil }: Entry,
-  online: boolean
-): Extract<Trouble, "error" | "queued" | "quota"> | null => {
-  if (waitsUntil !== null) {
+  { now, online }: Pick<Asked, "now" | "online">
+): Extract<Trouble, "error" | "queued" | "tomorrow"> | null => {
+  if (waitsUntil !== null && waitsUntil > now) {
     // The server broke on it, or said that nothing is left until then.
-    return tries > 0 ? "error" : "quota";
+    return tries > 0 ? "error" : "tomorrow";
   }
 
   return online ? null : "queued";
@@ -101,7 +107,7 @@ const readingOf = ({ day, mealId }: Asked, news: boolean) =>
 
 /** What there is to show of a meal asked for under this name. */
 export const plateOf = (asked: Asked): Plate => {
-  const { day, mealId, online, outbox } = asked;
+  const { day, mealId, outbox } = asked;
   const meal = Arr.findFirst(day.meals, ({ id }) => id === mealId);
 
   if (Option.isSome(meal)) {
@@ -113,11 +119,19 @@ export const plateOf = (asked: Asked): Plate => {
   if (Option.isSome(ask)) {
     const { commandId, draft } = ask.value;
     const { aim, eatenAt } = draft.write;
-    const kind = heldBy(ask.value, online);
+    const kind = heldBy(ask.value, asked);
 
     return kind === null
       ? { _tag: "Reading", aim, foods: [] }
-      : { _tag: "Trouble", aim, commandId, eatenAt, kind, readingId: null };
+      : {
+          _tag: "Trouble",
+          aim,
+          commandId,
+          eatenAt,
+          isPhotoLost: false,
+          kind,
+          readingId: null,
+        };
   }
 
   const reading = readingOf(asked, true);
@@ -132,6 +146,7 @@ export const plateOf = (asked: Asked): Plate => {
           aim,
           commandId: null,
           eatenAt,
+          isPhotoLost: false,
           kind: FAILED[failed],
           readingId: id,
         };
@@ -141,11 +156,14 @@ export const plateOf = (asked: Asked): Plate => {
 
   return Option.match(Arr.findLast(dropped, isAsk({ mealId, news: true })), {
     onNone: (): Plate => ({ _tag: "Absent" }),
-    onSome: ({ draft: { write } }) => ({
+    onSome: ({ draft, sent }) => ({
       _tag: "Trouble",
-      aim: write.aim,
+      aim: draft.write.aim,
       commandId: null,
-      eatenAt: write.eatenAt,
+      eatenAt: draft.write.eatenAt,
+      // It goes before the question. The outbox takes it back with one that
+      // was refused, and leaves it with one the server only broke on.
+      isPhotoLost: "photo" in draft && !sent,
       kind: "error",
       readingId: null,
     }),
@@ -176,7 +194,7 @@ export const rereadOf = (asked: Asked): Reread | null => {
 
   if (Option.isSome(ask)) {
     const { commandId, draft } = ask.value;
-    const held = heldBy(ask.value, asked.online);
+    const held = heldBy(ask.value, asked);
     const said = saidIn(draft.write.aim);
 
     // One that waits for a network is on its way: it lands by itself.
@@ -186,7 +204,7 @@ export const rereadOf = (asked: Asked): Reread | null => {
           ...said,
           commandId,
           readingId: null,
-          state: held === "quota" ? "quota" : "failed",
+          state: held === "tomorrow" ? "quota" : "failed",
         };
   }
 

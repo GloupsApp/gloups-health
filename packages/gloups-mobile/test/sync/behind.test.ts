@@ -2,6 +2,8 @@ import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
 import { SavedDay } from "@gloups/client/saved";
+import { Account } from "@gloups/domain/Account/Account.aggregate";
+import { RecordStoreEvent } from "@gloups/domain/Account/RecordStoreEvent.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
@@ -23,8 +25,10 @@ import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import { behindTheScreens } from "../../src/sync/behind.ts";
 import { clearPhone } from "../../src/sync/leaving.ts";
 import {
+  agree,
   alex,
   aMoment,
+  answers,
   date,
   eventually,
   inFront,
@@ -141,6 +145,39 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
             );
           }).pipe(Effect.provide(launch()));
         })
+    );
+
+    it.effect("what waits for tomorrow goes once they subscribe", () =>
+      Effect.gen(function* () {
+        const { launch, network } = yield* signedIn;
+        const accounts = yield* Account;
+        yield* agree;
+        yield* Effect.gen(function* () {
+          const outbox = yield* Outbox;
+          network.breaks = true;
+          yield* outbox.add({ write: logged({ mealId: "m-1" }) }, "c-1");
+          const waits = Effect.map(outbox.current, ({ entries }) =>
+            Arr.flatMap(entries, ({ committed, waitsUntil }) =>
+              committed === null ? [waitsUntil !== null] : []
+            )
+          );
+          yield* eventually(waits, [true]);
+          network.breaks = false;
+          yield* tick;
+          yield* waits.pipe(answers([true]));
+
+          yield* accounts.send(
+            RecordStoreEvent.make({
+              paidUntil: null,
+              person: sam,
+              product: "monthly",
+              saidAt: 1,
+              type: "INITIAL_PURCHASE",
+            })
+          );
+          yield* eventually(waits, []);
+        }).pipe(Effect.provide(launch()));
+      })
     );
 
     it.effect("Health hears nothing from a day that may be out of date", () =>

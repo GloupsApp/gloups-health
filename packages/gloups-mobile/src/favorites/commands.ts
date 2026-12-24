@@ -1,5 +1,3 @@
-import * as Alert from "@effect/ui-native/kit/Alert";
-import * as Native from "@effect/ui-native/Native";
 import { GloupsUI } from "@gloups/client/GloupsUI";
 import { SavedFavorites } from "@gloups/client/saved";
 import { dayOf } from "@gloups/domain/Day/Day.id";
@@ -22,6 +20,7 @@ import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
 import { ToastEffect } from "#kit/Toasts";
+import { undoing } from "#kit/undoing";
 import * as Haptics from "#native/services/Haptics";
 import { phoneZone } from "#sync/moments";
 import { keeping, NotKept } from "#weights/keeping";
@@ -46,7 +45,7 @@ export class LogFavorite extends Command.Service<LogFavorite>()(
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const keep = yield* keeping;
-      const device = yield* Native.Device;
+      const undo = yield* undoing;
       const { play } = yield* Haptics.Haptics;
 
       return Effect.fnUntraced(function* ({ favorite, person, undoFailed }) {
@@ -77,11 +76,10 @@ export class LogFavorite extends Command.Service<LogFavorite>()(
 
         return {
           mealType,
-          undo: keep({ write: RemoveMeal.make({ day, mealId }) }).pipe(
-            Effect.catch(() => Alert.alert({ title: undoFailed })),
-            Effect.ignore,
-            Effect.provideService(Native.Device, device)
-          ),
+          undo: undo({
+            failed: undoFailed,
+            run: keep({ write: RemoveMeal.make({ day, mealId }) }),
+          }),
         };
       }, Effect.uninterruptible);
     })

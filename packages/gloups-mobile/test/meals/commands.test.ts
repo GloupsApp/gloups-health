@@ -1,17 +1,21 @@
+import { TestDevice } from "@effect/ui-native/testing";
 import { expect, it } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { Favorites } from "@gloups/domain/Kitchen/Favorites.aggregate";
 import { atWallClock } from "@gloups/domain/rules/calendar";
+import { MAX_FIGURE } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Order from "effect/Order";
+import { TestHost } from "effect/ui/testing";
 
 import * as Meals from "../../src/meals/commands.ts";
 import { MealEdit } from "../../src/meals/edits.ts";
 import { type Known, usuals } from "../../src/meals/usual.ts";
 import { answers, eventually, monday, now, sam } from "../sync/journal.ts";
+import { breaks } from "../weights/session.ts";
 import { curry, rice } from "./foods.ts";
 import { elsewhere, firstMeal, firstReading, onPhone, today } from "./phone.ts";
 
@@ -328,4 +332,70 @@ it.effect("what ended with nothing is let go of", () =>
       yield* waiting.pipe(answers([]));
     }).pipe(meals)
   )
+);
+
+it.effect("a way back the phone cannot store is told", () =>
+  onPhone(({ store }) =>
+    Effect.gen(function* () {
+      const logged = yield* Meals.LogKnown.make(asked).effect;
+      const deleted = yield* Meals.DeleteMeal.make({
+        day: monday,
+        language: "en",
+        meal: curry(),
+      }).effect;
+      breaks(store);
+      yield* Effect.forkChild(logged.action?.run ?? Effect.void);
+      yield* TestHost.settle;
+      yield* Effect.forkChild(deleted.action?.run ?? Effect.void);
+      yield* TestHost.settle;
+
+      const device = yield* TestDevice.TestDevice;
+      expect(device.log()).toMatchObject([
+        { title: "The meal is still there, the undo didn’t go through." },
+        { title: "The meal couldn’t come back." },
+      ]);
+    }).pipe(meals)
+  )
+);
+
+it.effect(
+  "a meal the journal does not take is not kept, and breaks nothing",
+  () =>
+    onPhone(() =>
+      Effect.gen(function* () {
+        const heavy = {
+          ...rice,
+          portion: { ...rice.portion, kcal: MAX_FIGURE + 1 },
+        };
+        const kept = yield* Effect.all(
+          [
+            Meals.LogKnown.make({
+              ...asked,
+              known: { ...known, items: [heavy] },
+            }).effect,
+            Meals.ChangeMeal.make({
+              day: monday,
+              edit: MealEdit.Added({ food: heavy }),
+              language: "en",
+              meal: curry(),
+              recent: [],
+            }).effect,
+            Meals.Pin.make({
+              itemId: null,
+              meal: curry({ foods: [heavy] }),
+              person: sam,
+            }).effect,
+          ],
+          { concurrency: 1, mode: "result" }
+        );
+
+        expect(Arr.map(kept, ({ _tag }) => _tag)).toStrictEqual([
+          "Failure",
+          "Failure",
+          "Failure",
+        ]);
+        const { entries } = yield* Outbox.use(({ current }) => current);
+        expect(entries).toStrictEqual([]);
+      }).pipe(meals)
+    )
 );

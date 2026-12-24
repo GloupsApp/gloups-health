@@ -1,5 +1,3 @@
-import * as Alert from "@effect/ui-native/kit/Alert";
-import * as Native from "@effect/ui-native/Native";
 import { CorrectWeighIn } from "@gloups/domain/Body/CorrectWeighIn.command";
 import { DeleteWeighIn } from "@gloups/domain/Body/DeleteWeighIn.command";
 import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
@@ -12,6 +10,7 @@ import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
 import { ToastEffect } from "#kit/Toasts";
+import { undoing } from "#kit/undoing";
 import { HealthMeals } from "#sync/HealthMeals";
 
 import { keeping, NotKept } from "./keeping.ts";
@@ -80,18 +79,17 @@ export class RemoveWeight extends Command.Service<RemoveWeight>()(
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const keep = yield* keeping;
-      const device = yield* Native.Device;
+      const undo = yield* undoing;
 
       return Effect.fnUntraced(function* ({ at, kg, notRestored, person }) {
         yield* keep({ write: DeleteWeighIn.make({ at, person }) });
 
         // At its own instant, so it is the same reading that comes back.
         return {
-          undo: keep({ write: WeighIn.make({ at, kg, person }) }).pipe(
-            Effect.catch(() => Alert.alert({ title: notRestored })),
-            Effect.ignore,
-            Effect.provideService(Native.Device, device)
-          ),
+          undo: undo({
+            failed: notRestored,
+            run: keep({ write: WeighIn.make({ at, kg, person }) }),
+          }),
         };
       });
     })

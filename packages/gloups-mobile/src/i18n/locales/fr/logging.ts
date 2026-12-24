@@ -193,6 +193,10 @@ export const logging: Messages<typeof en> = {
         body: "Elles reviennent demain matin. Note ton repas à la main.",
         title: "Tes 3 analyses du jour sont utilisées",
       },
+      tomorrow: {
+        body: "Ce repas est gardé, et sera lu demain matin. Note-le à la main pour l’avoir tout de suite.",
+        title: "Tes 3 analyses du jour sont utilisées",
+      },
       unavailable: {
         body: "Réessaie dans quelques minutes. Analyse non comptée.",
         title: "Gloups est débordé",

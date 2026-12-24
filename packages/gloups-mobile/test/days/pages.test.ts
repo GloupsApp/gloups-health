@@ -1,5 +1,8 @@
 import { expect, layer } from "@effect/vitest";
+import { GloupsUI } from "@gloups/client/GloupsUI";
 import { Outbox } from "@gloups/client/Outbox";
+import { SavedBody } from "@gloups/client/saved";
+import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { SyncHealth } from "@gloups/domain/Body/SyncHealth.command";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { NoteFast } from "@gloups/domain/Day/NoteFast.command";
@@ -7,6 +10,10 @@ import { addDays } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as Component from "effect/ui/Component";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -17,6 +24,7 @@ import { HistoryPage } from "../../src/pages/history.ts";
 import { MacroPage } from "../../src/pages/macro.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { biscuits } from "../catalogue/held.ts";
+import { say } from "../kit/bench.ts";
 import { date, logged, sam } from "../sync/journal.ts";
 import { eachOf, earlier, tabOn } from "./journal-page.ts";
 import { called, written } from "./locate.ts";
@@ -58,7 +66,12 @@ const day = (on: string) =>
       )
     );
     const Page = Component.provide(DayPage, phone.kept);
-    const page = yield* phone.open((h) => Page(h, { props: { date: on } }));
+    const page = yield* phone.open((h) =>
+      Page(h, {
+        onEmit: { LeftForToday: () => say("left for today") },
+        props: { date: on },
+      })
+    );
 
     return { ...phone, ...page };
   });
@@ -100,6 +113,15 @@ layer(world, { buildPerTest: true })("a past day", (it) => {
       yield* play.expect(written("Breakfast skipped")).toBeAbsent();
       yield* press("Next day");
       yield* shows(written("Breakfast skipped"));
+    })
+  );
+
+  it.effect("leaves for today, whatever led to it", () =>
+    Effect.gen(function* () {
+      const { press, said } = yield* day("2026-12-20");
+      yield* press("Go to today");
+      expect(said()).toStrictEqual(["left for today"]);
+      expect(visited).toStrictEqual([]);
     })
   );
 
@@ -224,6 +246,62 @@ layer(world, { buildPerTest: true })("where the goal comes from", (it) => {
       yield* shows(written("Days without the watch don't count."));
       yield* press("Thursday, 0 calories");
       yield* shows(written("Thursday · 0 cal, watch not worn"));
+    })
+  );
+
+  it.effect("reads Health again when asked, and stops saying so", () =>
+    Effect.gen(function* () {
+      const { play, press, shows } = yield* activity(Effect.void);
+      const again = called(/^Read Apple Health again/u);
+      yield* press(/^Read Apple Health again/u);
+      yield* shows(
+        Locator.make("it can be pressed again", (root) =>
+          Arr.filter(Locator.all(root, again), ({ props }) =>
+            Equal.equals(props?.["accessibilityState"], {
+              busy: false,
+              disabled: false,
+            })
+          )
+        )
+      );
+      yield* play.expect(Locator.tag("activityIndicator")).toBeAbsent();
+    })
+  );
+
+  it.effect("says when an adjustment could not be undone, and takes it", () =>
+    Effect.gen(function* () {
+      const phone = yield* known(Effect.void);
+      const body = yield* Body.use((bodies) => bodies.get(Body.ref(sam)));
+      let isUp = false;
+      const Page = Component.provide(
+        ActivityPage,
+        Layer.mergeAll(
+          phone.kept,
+          SavedBody.toLayer(() =>
+            Stream.concat(
+              Stream.succeed({
+                cursor: 1,
+                state: Option.some({ ...body, adjustKcal: -100 }),
+              }),
+              Stream.never
+            )
+          ),
+          GloupsUI.UndoReview.toLayer(() =>
+            isUp
+              ? Effect.never
+              : Effect.fail({ _tag: "Unknown" as const, commandId: "c" })
+          )
+        )
+      );
+      const { play, press, shows } = yield* phone.open((h) => Page(h, {}));
+      const failed = written(
+        "The server didn't answer. Try again in a moment."
+      );
+      yield* press("Go back to the previous goal");
+      yield* shows(failed);
+      isUp = true;
+      yield* press("Go back to the previous goal");
+      yield* play.expect(failed).toBeAbsent();
     })
   );
 

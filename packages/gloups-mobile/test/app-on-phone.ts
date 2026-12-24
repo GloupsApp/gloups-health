@@ -403,12 +403,14 @@ export const app = Effect.gen(function* () {
 
 /** Waits for what the journal answers when it can. */
 export const soon = <A, E, R>(step: Effect.Effect<A, E, R>) =>
-  Effect.retry(step, {
-    times: 300,
-    while: () =>
-      Effect.sleep("10 millis").pipe(
-        Effect.andThen(TestHost.settle),
-        Effect.as(true),
-        TestClock.withLive
-      ),
-  });
+  TestHost.settle.pipe(
+    Effect.andThen(step),
+    // An expectation that is not met is thrown.
+    Effect.sandbox,
+    Effect.retry({
+      times: 300,
+      while: () =>
+        Effect.sleep("10 millis").pipe(Effect.as(true), TestClock.withLive),
+    }),
+    Effect.catch(Effect.failCause)
+  );

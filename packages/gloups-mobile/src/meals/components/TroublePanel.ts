@@ -11,6 +11,7 @@ const ICONS: Readonly<Record<Trouble, IconName>> = {
   nofood: "forkKnife",
   queued: "offline",
   quota: "hourglass",
+  tomorrow: "hourglass",
   unavailable: "clock",
   unreadable: "eyeSlash",
 };
@@ -41,6 +42,21 @@ export const TroublePanel = <Msg>(
     onPress: ways.onRetake,
   });
 
+  // What waits is let go of as they write it by hand, or it would land twice.
+  const spent = [
+    Button(h, {
+      icon: "pencil",
+      id: "manual",
+      label: t(language, "logging.log.manualShort"),
+      onPress: ways.onManual,
+    }),
+    Button(h, {
+      id: "plans",
+      label: t(language, "logging.log.options"),
+      onPress: ways.onPlans,
+      variant: "secondary",
+    }),
+  ];
   const buttons = {
     error:
       ways.onRetry === null
@@ -66,20 +82,8 @@ export const TroublePanel = <Msg>(
         onPress: ways.onClose,
       }),
     ],
-    quota: [
-      Button(h, {
-        icon: "pencil",
-        id: "manual",
-        label: t(language, "logging.log.manualShort"),
-        onPress: ways.onManual,
-      }),
-      Button(h, {
-        id: "plans",
-        label: t(language, "logging.log.options"),
-        onPress: ways.onPlans,
-        variant: "secondary",
-      }),
-    ],
+    quota: spent,
+    tomorrow: spent,
     unreadable: [
       retake,
       Button(h, {

@@ -155,9 +155,13 @@ export class ReadProgress extends Query.StreamService<ReadProgress>()(
               isStale(habitSheet) ||
               Arr.some(monthSheets, isStale);
             const sheet = AsyncResult.value(bodySheet);
-            const months = Option.all(Arr.map(monthSheets, AsyncResult.value));
+            // A month this phone never read, as one that begins with no
+            // network, is empty until it can be: the weights are all here.
+            const months = Arr.getSomes(
+              Arr.map(monthSheets, AsyncResult.value)
+            );
 
-            if (Option.isNone(sheet) || Option.isNone(months)) {
+            if (Option.isNone(sheet)) {
               return { stale, told: null };
             }
 
@@ -183,7 +187,7 @@ export class ReadProgress extends Query.StreamService<ReadProgress>()(
                 now,
                 report: progressReport({
                   body,
-                  days: Arr.flatMap(months.value, ({ state }) =>
+                  days: Arr.flatMap(months, ({ state }) =>
                     Option.match(state, {
                       onNone: () => [],
                       onSome: ({ days }) => days,

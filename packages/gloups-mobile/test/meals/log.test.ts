@@ -3,6 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator } from "effect/ui/testing";
 
@@ -10,12 +11,14 @@ import { AskMeal, layer as Meals } from "../../src/meals/commands.ts";
 import { LogPage } from "../../src/pages/log.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
-import { eventually, sam } from "../sync/journal.ts";
+import { date, eventually, sam } from "../sync/journal.ts";
 import { chicken, rice } from "./foods.ts";
 import {
   elsewhere,
   firstMeal,
   firstReading,
+  type Model,
+  type OnPhone,
   onPhone,
   open,
   today,
@@ -37,6 +40,40 @@ const described = (words: string) =>
 
     return drawn;
   });
+
+/** A plate photographed, as the camera sends it. */
+const photographed = AskMeal.make({
+  evidence: {
+    _tag: "Shot",
+    depth: null,
+    note: null,
+    uri: "file:///cache/small.jpg",
+  },
+  language: "en",
+  person: sam,
+}).effect.pipe(Effect.provide(Meals));
+
+const waits = Outbox.use(({ current }) =>
+  Effect.map(current, ({ entries }) =>
+    Arr.countBy(entries, ({ committed }) => committed === null)
+  )
+);
+
+/** The three analyses of the day, spent. */
+const spent = Effect.fnUntraced(function* (model: Model) {
+  for (const words of ["one", "two", "three"]) {
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const { shows } = yield* described(words);
+        yield* shows(text(`“${words}”`));
+        yield* model.ends({ foods: [rice], title: words });
+        yield* shows(text(words));
+      })
+    );
+  }
+});
+
+const NONE_LEFT = "You’ve used your 3 analyses for today";
 
 const mealIds = Effect.map(today, ({ meals }) =>
   Arr.map(meals, ({ id }) => id)
@@ -145,16 +182,7 @@ it.effect("a plate is read on its photo, food by food", () =>
   onPhone(({ files, model }) =>
     Effect.gen(function* () {
       files.set("file:///cache/small.jpg", new Uint8Array([1]));
-      const { mealId } = yield* AskMeal.make({
-        evidence: {
-          _tag: "Shot",
-          depth: null,
-          note: null,
-          uri: "file:///cache/small.jpg",
-        },
-        language: "en",
-        person: sam,
-      }).effect.pipe(Effect.provide(Meals));
+      const { mealId } = yield* photographed;
       const { play, shows } = yield* page({ meal: mealId });
       const picture = Locator.tag("image");
       yield* shows(text("Looking at your plate"));
@@ -180,16 +208,7 @@ it.effect("a plate nobody can read is taken again, and leaves the day", () =>
   onPhone(({ files, model, visited }) =>
     Effect.gen(function* () {
       files.set("file:///cache/small.jpg", new Uint8Array([1]));
-      const { mealId } = yield* AskMeal.make({
-        evidence: {
-          _tag: "Shot",
-          depth: null,
-          note: null,
-          uri: "file:///cache/small.jpg",
-        },
-        language: "en",
-        person: sam,
-      }).effect.pipe(Effect.provide(Meals));
+      const { mealId } = yield* photographed;
       const { press, shows } = yield* page({ meal: mealId });
       yield* model.fails("ai_unreadable");
       yield* shows(text("I can’t read this plate"));
@@ -269,6 +288,26 @@ it.effect("with no network it is saved, and read once there is one", () =>
         Effect.sync(() => model.asked),
         ["chicken curry"]
       );
+      const { mealId } = yield* firstReading;
+      yield* model.ends({ foods: [rice], title: "Chicken curry" });
+      yield* eventually(mealIds, [mealId]);
+    })
+  )
+);
+
+it.effect("a plate photographed with no network lands once there is one", () =>
+  onPhone(({ files, model, network }) =>
+    Effect.gen(function* () {
+      files.set("file:///cache/small.jpg", new Uint8Array([1]));
+      network.up = false;
+      const { mealId } = yield* photographed;
+      yield* mealIds.pipe(Effect.map((ids) => expect(ids).toStrictEqual([])));
+
+      network.up = true;
+      yield* Outbox.use(({ retry }) => retry);
+      yield* model.ends({ foods: [rice, chicken], title: "Chicken curry" });
+      yield* eventually(mealIds, [mealId]);
+      expect(model.asked).toStrictEqual(["photo: "]);
     })
   )
 );
@@ -276,24 +315,127 @@ it.effect("with no network it is saved, and read once there is one", () =>
 it.effect("the last analysis spent, the question is given up", () =>
   onPhone(({ model, visited }) =>
     Effect.gen(function* () {
-      for (const words of ["one", "two", "three"]) {
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            const { shows } = yield* described(words);
-            yield* shows(text(`“${words}”`));
-            yield* model.ends({ foods: [rice], title: words });
-            yield* shows(text(words));
-          })
-        );
-      }
-
+      yield* spent(model);
       const { press, shows } = yield* described("four");
-      yield* shows(text("You’ve used your 3 analyses for today"));
+      yield* shows(text(NONE_LEFT));
       yield* press("Log by hand");
       expect(visited).toStrictEqual([
         { instead: AppRoute.Manual({ search: { date: undefined } }) },
       ]);
       expect(model.asked).toStrictEqual(["one", "two", "three"]);
+      yield* eventually(waits, 0);
+    })
+  )
+);
+
+/** A plate photographed with no network, once the day's analyses are spent. */
+const heldPlate = Effect.fnUntraced(function* ({
+  files,
+  model,
+  network,
+}: OnPhone) {
+  yield* spent(model);
+  files.set("file:///cache/small.jpg", new Uint8Array([1]));
+  network.up = false;
+  const { mealId } = yield* photographed;
+  network.up = true;
+  yield* Outbox.use(({ retry }) => retry);
+
+  return mealId;
+});
+
+it.effect("a plate that waits for tomorrow is looked at, and still lands", () =>
+  onPhone((on) =>
+    Effect.gen(function* () {
+      const { model } = on;
+      const mealId = yield* heldPlate(on);
+      const { shows } = yield* page({ meal: mealId });
+      yield* shows(text(NONE_LEFT));
+      yield* shows(text(/^This meal is kept/u));
+      yield* waits.pipe(Effect.map((count) => expect(count).toBe(1)));
+
+      // To the minute: a model that says nothing for hours is given up.
+      const { entries } = yield* Outbox.use(({ current }) => current);
+      const { waitsUntil } = Option.getOrThrow(Arr.last(entries));
+      yield* TestClock.setTime(waitsUntil ?? 0);
+      yield* shows(text("Looking at your plate"));
+      yield* model.ends({ foods: [rice, chicken], title: "Chicken curry" });
+      yield* shows(text("Chicken curry"));
+      expect(model.asked).toStrictEqual(["one", "two", "three", "photo: "]);
+      yield* eventually(
+        Effect.map(mealIds, (ids) => Arr.contains(ids, mealId)),
+        true
+      );
+    })
+  )
+);
+
+it.effect("tomorrow, with no network, that plate still waits", () =>
+  onPhone((on) =>
+    Effect.gen(function* () {
+      const mealId = yield* heldPlate(on);
+      on.network.up = false;
+      yield* TestClock.adjust("20 hours");
+      const { play, shows } = yield* page({ date, meal: mealId });
+      yield* shows(text("Saved for later"));
+      yield* play.expect(text(NONE_LEFT)).toBeAbsent();
+      yield* waits.pipe(Effect.map((count) => expect(count).toBe(1)));
+    })
+  )
+);
+
+it.effect("a plate that waits goes once it is written by hand", () =>
+  onPhone((on) =>
+    Effect.gen(function* () {
+      const mealId = yield* heldPlate(on);
+      const { press, shows } = yield* page({ meal: mealId });
+      yield* shows(text(NONE_LEFT));
+      yield* press("Log by hand");
+      yield* eventually(waits, 0);
+    })
+  )
+);
+
+it.effect("a sheet left open past midnight follows its question", () =>
+  onPhone(({ model }) =>
+    Effect.gen(function* () {
+      const { play, press, shows } = yield* page();
+      yield* shows(field);
+      yield* TestClock.adjust("20 hours");
+      yield* play.fire(field, "input", { value: "porridge" });
+      yield* press("Analyze");
+      yield* shows(text("“porridge”"));
+      yield* model.ends({ foods: [rice], title: "Porridge" });
+      yield* shows(text("Porridge"));
+    })
+  )
+);
+
+it.effect("a plate the server broke on is asked again with its photo", () =>
+  onPhone(({ files, model, network }) =>
+    Effect.gen(function* () {
+      files.set("file:///cache/small.jpg", new Uint8Array([1]));
+      network.breaks = true;
+      const { mealId } = yield* photographed;
+      yield* TestClock.adjust("14 hours");
+      yield* eventually(
+        Outbox.use(({ current }) =>
+          Effect.map(current, ({ dropped }) =>
+            Arr.map(dropped, ({ reason }) => reason)
+          )
+        ),
+        ["Broken"]
+      );
+
+      network.breaks = false;
+      const { play, press, shows } = yield* page({ date, meal: mealId });
+      yield* shows(text("That didn’t work"));
+      yield* play.expect(labelled("Retake the photo")).toBeAbsent();
+      yield* press("Try again");
+      yield* shows(text("Looking at your plate"));
+      yield* model.ends({ foods: [rice], title: "Rice" });
+      yield* shows(text("Rice"));
+      yield* eventually(mealIds, [mealId]);
     })
   )
 );

@@ -22,6 +22,7 @@ import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
 import { ToastEffect } from "#kit/Toasts";
+import { undoing } from "#kit/undoing";
 import { Haptics } from "#native/services/Haptics";
 import { LegacyQueue } from "#sync/LegacyQueue";
 import { phoneZone } from "#sync/moments";
@@ -86,7 +87,12 @@ const EXPLAINED_KEY = "gloups.momentExplained";
 export class RepeatMeal extends Command.Service<RepeatMeal>()(
   "days/RepeatMeal",
   {
-    args: { day: DayId, meal: PastDayMeal },
+    args: {
+      day: DayId,
+      meal: PastDayMeal,
+      /** What to say when the meal cannot be taken back. */
+      undoFailed: Schema.String,
+    },
     error: NotKept,
     success: Schema.Struct({
       kcal: Schema.Int,
@@ -102,6 +108,7 @@ export class RepeatMeal extends Command.Service<RepeatMeal>()(
       const { add } = yield* Outbox;
       const { play } = yield* Haptics;
       const store = yield* KeyValueStore.KeyValueStore;
+      const undo = yield* undoing;
 
       /** Once, to someone the moment may surprise. */
       const explains = Effect.fnUntraced(function* (
@@ -120,7 +127,7 @@ export class RepeatMeal extends Command.Service<RepeatMeal>()(
         return told === undefined;
       });
 
-      return Effect.fnUntraced(function* ({ day, meal }) {
+      return Effect.fnUntraced(function* ({ day, meal, undoFailed }) {
         const mealId = yield* newId;
         const eatenAt = yield* Clock.currentTimeMillis;
         const { mealType, source, spread, title } = meal;
@@ -150,9 +157,12 @@ export class RepeatMeal extends Command.Service<RepeatMeal>()(
           ),
           kcal: totalsOf(meal).totalKcal,
           mealType,
-          undo: Effect.flatMap(newId, (id) =>
-            add({ write: RemoveMeal.make({ day, mealId }) }, id)
-          ).pipe(Effect.ignore),
+          undo: undo({
+            failed: undoFailed,
+            run: Effect.flatMap(newId, (id) =>
+              add({ write: RemoveMeal.make({ day, mealId }) }, id)
+            ),
+          }),
         };
       });
     })

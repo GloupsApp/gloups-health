@@ -6,6 +6,8 @@ import { Locator } from "effect/ui/testing";
 
 import { type Report, Telemetry } from "../src/telemetry/Telemetry.ts";
 import { app, phone, soon, topSheet } from "./app-on-phone.ts";
+import { labelled } from "./kit/bench.ts";
+import { setClock } from "./sync/journal.ts";
 
 const tracked: Report[] = [];
 
@@ -67,6 +69,31 @@ layer(Layer.merge(phone({ os: "ios" }), counting), { buildPerTest: true })(
         expect(tracked).toStrictEqual(
           screens("home", "cuisine", "progress", "settings", "home")
         );
+      })
+    );
+
+    it.effect("are left for today by a past day, which counts once", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const { open, play } = yield* app;
+        const tabs = Locator.tag("rnsTabs");
+        yield* play.fire(tabs, "tabSelected", {
+          provenance: 1,
+          selectedScreenKey: "progress",
+        });
+        yield* open("history");
+        yield* open("day/2026-12-20");
+        const toToday = labelled("Aller à aujourd'hui");
+        yield* soon(play.expect(toToday).toExist());
+        tracked.length = 0;
+        yield* play.fire(toToday, "press", { x: 0, y: 0 });
+
+        yield* soon(play.expect(toToday).toBeAbsent());
+        yield* play.expect(Locator.tag("rnsScreen")).toHaveCount(1);
+        expect(play.root.get(tabs).props?.["navStateRequest"]).toMatchObject({
+          selectedScreenKey: "today",
+        });
+        expect(tracked).toStrictEqual(screens("home"));
       })
     );
 

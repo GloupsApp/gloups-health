@@ -62,6 +62,7 @@ const seen = ({
 }) => ({
   day: { ...emptyDay, ...day },
   mealId: "m1",
+  now,
   online,
   outbox: { dropped, entries },
 });
@@ -108,7 +109,13 @@ describe("a meal asked about", () => {
   it("tells a spent allowance from a server that broke", () => {
     expect(
       plateOf(seen({ entries: [entry({ waitsUntil: now + 1 })] }))
-    ).toMatchObject({ kind: "quota" });
+    ).toMatchObject({ kind: "tomorrow" });
+    // Tomorrow has come: it is on its way, or waits for a network.
+    const due = [entry({ waitsUntil: now })];
+    expect(plateOf(seen({ entries: due }))).toMatchObject({ _tag: "Reading" });
+    expect(plateOf(seen({ entries: due, online: false }))).toMatchObject({
+      kind: "queued",
+    });
     expect(
       plateOf(seen({ entries: [entry({ tries: 1, waitsUntil: now + 1 })] }))
     ).toMatchObject({ kind: "error" });

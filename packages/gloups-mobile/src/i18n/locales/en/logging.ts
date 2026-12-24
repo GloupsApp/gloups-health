@@ -190,6 +190,10 @@ export const logging = {
         body: "They come back tomorrow morning. Log your meal by hand.",
         title: "You’ve used your 3 analyses for today",
       },
+      tomorrow: {
+        body: "This meal is kept, and read tomorrow morning. Log it by hand to have it now.",
+        title: "You’ve used your 3 analyses for today",
+      },
       unavailable: {
         body: "Try again in a few minutes. Analysis not counted.",
         title: "Gloups is swamped",

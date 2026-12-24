@@ -14,6 +14,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { TestHost } from "effect/ui/testing";
 
 import { logged, monday, now, sam } from "../sync/journal.ts";
+import { breaks } from "../weights/session.ts";
 import { eachOf, tabOn, today } from "./journal-page.ts";
 import { called, written } from "./locate.ts";
 import {
@@ -116,6 +117,25 @@ layer(world, { buildPerTest: true })("today", (it) => {
       );
       yield* press("Undo");
       yield* shows(usual, 1);
+    })
+  );
+
+  it.effect("says when that breakfast could not be taken back", () =>
+    Effect.gen(function* () {
+      const { press, shows, store } = yield* today(
+        eachOf({ days: [1, 2, 3], mealType: "breakfast", title: "Oats" })
+      );
+      yield* press("Add your usual breakfast, Oats, 130 calories");
+      yield* shows(called("Undo"));
+      breaks(store);
+      yield* press("Undo");
+      const device = yield* TestDevice.TestDevice;
+      expect(Arr.takeRight(device.log(), 1)).toMatchObject([
+        {
+          _tag: "Alert",
+          title: "The meal is still there, the undo didn’t go through.",
+        },
+      ]);
     })
   );
 

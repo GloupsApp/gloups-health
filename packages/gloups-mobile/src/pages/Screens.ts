@@ -1,6 +1,7 @@
 import * as Native from "@effect/ui-native/Native";
 import { SavedBody, SavedMe } from "@gloups/client/saved";
 import * as Arr from "effect/Array";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -67,7 +68,12 @@ const Message = UiSchema.TaggedEnum({
   /** The phone knows more of the account. */
   Learned: {},
   Placed: {},
+  /** From a past day, whatever screens led there. */
+  LeftForToday: {},
 });
+
+const goBack = (times: number) =>
+  Arr.makeBy(times, () => Router.Back.make({}).pipe(Command.asNoop));
 
 const dismissed = (count: number) => Message.Dismissed({ count });
 
@@ -82,6 +88,8 @@ const ScreensView = Native.component({
   model: Schema.Struct({
     /** Nothing shows until the phone knows where they belong. */
     hidden: Schema.Boolean,
+    /** How often a day sent them back to today, for the tabs to follow. */
+    todays: Schema.Int,
     /** Whether they were shown to their place, which is done once. */
     placed: Schema.Boolean,
   }),
@@ -100,11 +108,12 @@ const ScreensView = Native.component({
   },
   reads: { app: Ambient, unsaved: Unsaved },
 }).make({
-  init: ($) => ({ hidden: $.props.isNew, placed: false }),
+  init: ($) => ({ hidden: $.props.isNew, placed: false, todays: 0 }),
   update: {
-    Dismissed: ($, { count }) =>
-      $.run(
-        ...Arr.makeBy(count, () => Router.Back.make({}).pipe(Command.asNoop))
+    Dismissed: ($, { count }) => $.run(...goBack(count)),
+    LeftForToday: ($) =>
+      $.evolve({ todays: Num.increment }).run(
+        ...goBack($.props.stack.length - 1)
       ),
     Learned: ($) => {
       const { body, me } = $.queries;
@@ -119,7 +128,7 @@ const ScreensView = Native.component({
       }
 
       if (place === "home") {
-        return $.set({ hidden: false, placed: true }).run(
+        return $.evolve({ hidden: false, placed: true }).run(
           ...Arr.map(me.pipe(consentOf, Option.toArray), ({ givenAt }) =>
             TellOfPolicy.make({ agreedAt: givenAt }).pipe(Command.asNoop)
           )
@@ -141,7 +150,7 @@ const ScreensView = Native.component({
     },
     Placed: ($) => $.evolve({ hidden: false }),
   },
-  view: (h, { hidden }) => {
+  view: (h, { hidden, todays }) => {
     const { app, unsaved } = h.reads;
     const { stack } = h.props;
     const top = Arr.lastNonEmpty(stack);
@@ -182,7 +191,12 @@ const ScreensView = Native.component({
               Coach: ({ search }) => CoachPage(h, { ...page, props: search }),
               Consent: () => ConsentPage(h, { ...page }),
               Courses: () => CoursesPage(h, { ...page }),
-              Day: ({ params }) => DayPage(h, { ...page, props: params }),
+              Day: ({ params }) =>
+                DayPage(h, {
+                  ...page,
+                  onEmit: { LeftForToday: () => Message.LeftForToday() },
+                  props: params,
+                }),
               Favorites: () => FavoritesPage(h, { ...page }),
               Health: () => HealthPage(h, { ...page }),
               History: () => HistoryPage(h, { ...page }),
@@ -209,7 +223,10 @@ const ScreensView = Native.component({
               Session: () => SessionPage(h, { ...page }),
               SignIn: ({ search }) => SignInPage(h, { ...page, props: search }),
               Tabs: () =>
-                TabsPage(h, { ...page, props: { covered: id !== top.id } }),
+                TabsPage(h, {
+                  ...page,
+                  props: { covered: id !== top.id, todays },
+                }),
               Week: () => WeekPage(h, { ...page }),
               Weight: () => WeightPage(h, { ...page }),
               Welcome: () => WelcomePage(h, { ...page }),

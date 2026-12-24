@@ -49,6 +49,7 @@ import { AppRoute } from "../routes.ts";
 const Message = UiSchema.TaggedEnum({
   Ticked: { time: PhoneTime },
   PressedClose: {},
+  PressedToday: {},
   /** Turns to the day before, or after. */
   Turned: { days: Schema.Literals([-1, 1]) },
   PressedAdd: {},
@@ -248,8 +249,8 @@ const Turns = (h: Look<Message>, isYesterday: boolean) => {
           Icon({ color: color.ink, name: "back", size: 17, weight: "bold" })
         ),
       isYesterday
-        ? // The day after yesterday is the tab under this page.
-          Tap(h, { id: "today", onPress: Message.PressedClose() })
+        ? // Today is a tab, under this page and whatever led to it.
+          Tap(h, { id: "today", onPress: Message.PressedToday() })
             .prop("accessibilityLabel", t(language, "details.day.goToToday"))
             .style({
               alignItems: "center",
@@ -329,6 +330,11 @@ const Add = (h: Look<Message>, title: string) => {
     );
 };
 
+export const DayPageEvents = UiSchema.TaggedEnum({
+  /** To the tab of today, from wherever this day was opened. */
+  LeftForToday: {},
+});
+
 const DayPageNoDeps = Native.component({
   name: "DayPage",
   props: Schema.Struct(AppRoute.routes.Day.params),
@@ -339,6 +345,7 @@ const DayPageNoDeps = Native.component({
     time: Schema.NullOr(PhoneTime),
   }),
   message: Message,
+  events: DayPageEvents,
   queries: {
     ...personal,
     day: {
@@ -379,6 +386,7 @@ const DayPageNoDeps = Native.component({
           Command.asNoop
         )
       ),
+    PressedToday: ($) => $.emit(DayPageEvents.LeftForToday()),
     Pulled: ($) =>
       $.evolve({ refreshing: true }).run(
         Refresh.make({ day: dayOf($.reads.person, $.model.date) }).pipe(

@@ -1,5 +1,7 @@
 import { TestDevice } from "@effect/ui-native/testing";
 import { expect, it } from "@effect/vitest";
+import { Outbox } from "@gloups/client/Outbox";
+import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { Favorites } from "@gloups/domain/Kitchen/Favorites.aggregate";
@@ -10,7 +12,7 @@ import { Locator, TestHost } from "effect/ui/testing";
 import { MealPage } from "../../src/pages/meal.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
-import { date, eventually, now, sam } from "../sync/journal.ts";
+import { date, eventually, logged, now, sam } from "../sync/journal.ts";
 import { chicken, rice } from "./foods.ts";
 import { elsewhere, first, onPhone, openIn, today } from "./phone.ts";
 
@@ -81,8 +83,44 @@ it.effect(
         yield* press("Less");
         yield* shows(text("170 g"));
         yield* eventually(quantities, [180, 120]);
+
+        network.up = true;
+        yield* Outbox.use(({ retry }) => retry);
+        yield* eventually(quantities, [170, 120]);
       })
     )
+);
+
+it.effect("a meal had again with no network lands once there is one", () =>
+  onPhone(({ network }) =>
+    Effect.gen(function* () {
+      yield* Day.use((days) =>
+        days.send(
+          logged({
+            ...dinner,
+            day: dayOf(sam, "2026-12-20"),
+            eatenAt: now - DAY,
+          })
+        )
+      ).pipe(Effect.provideService(CurrentPerson, { personId: sam }));
+      const { press, shows } = yield* page({ date: "2026-12-20" });
+      yield* shows(text("438"));
+      network.up = false;
+      yield* press("Add to today’s lunch");
+      yield* eventually(
+        Outbox.use(({ current }) =>
+          Effect.map(current, ({ entries }) => entries.length)
+        ),
+        1
+      );
+      yield* titles.pipe(Effect.map((all) => expect(all).toStrictEqual([])));
+
+      network.up = true;
+      yield* Outbox.use(({ retry }) => retry);
+      yield* eventually(titles, ["Chicken curry"]);
+      yield* eventually(quantities, [180, 120]);
+    })
+  )
 );
 
 it.effect("a meal that moves to yesterday stays on the screen", () =>

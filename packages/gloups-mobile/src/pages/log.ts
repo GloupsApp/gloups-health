@@ -57,7 +57,7 @@ const Message = UiSchema.TaggedEnum({
   /** The day or the outbox changed. */
   Looked: {},
   Described: { text: Schema.String },
-  Asked: { mealId: Schema.String },
+  Asked: { date: IsoDate, mealId: Schema.String },
   FailedAsk: {},
   ReadTips: { tips: Schema.Array(MealTip) },
   TookTip: { itemId: Schema.String },
@@ -92,7 +92,10 @@ const wordsOf = (aim: Aim): string => {
 type Seeking = Parameters<typeof seek>[0];
 
 interface Asked {
-  readonly model: { readonly mealId: string | null };
+  readonly model: {
+    readonly at: Moment | null;
+    readonly mealId: string | null;
+  };
   readonly queries: Pick<Seeking, "days" | "outbox"> & {
     readonly me: Parameters<typeof answers>[0];
   };
@@ -100,10 +103,12 @@ interface Asked {
 
 /** What there is of the meal this sheet is about, null before there is one. */
 const soughtIn = ({
-  model: { mealId },
+  model: { at, mealId },
   queries: { days, me, outbox },
 }: Asked) =>
-  mealId === null ? null : seek({ days, mealId, online: answers(me), outbox });
+  mealId === null
+    ? null
+    : seek({ days, mealId, now: at?.now ?? 0, online: answers(me), outbox });
 
 /** What the question ended with, once it ended with nothing. */
 const troubleIn = (asked: Asked) => {
@@ -114,19 +119,23 @@ const troubleIn = (asked: Asked) => {
     : null;
 };
 
-/** Lets go of the reading that failed, when the person goes another way. */
-const lettingGo = (asked: Asked) => {
+/**
+ * Lets go of the reading that failed, when the person goes another way. What
+ * still waits is given up only by whoever writes the meal by hand.
+ */
+const lettingGo = (asked: Asked, isByHand = false) => {
   const trouble = troubleIn(asked);
 
-  return trouble === null || trouble.day === null || trouble.readingId === null
+  if (trouble === null || trouble.day === null) {
+    return [];
+  }
+
+  const { day, readingId } = trouble;
+  const commandId = isByHand ? trouble.commandId : null;
+
+  return commandId === null && readingId === null
     ? []
-    : [
-        Meals.LetGo.make({
-          commandId: null,
-          day: trouble.day,
-          readingId: trouble.readingId,
-        }).pipe(Command.asNoop),
-      ];
+    : [Meals.LetGo.make({ commandId, day, readingId }).pipe(Command.asNoop)];
 };
 
 /** Asks the model about a sentence. */
@@ -154,7 +163,7 @@ const asking = (
   }).pipe(
     Command.match({
       onFailure: () => Message.FailedAsk(),
-      onSuccess: ({ mealId }) => Message.Asked({ mealId }),
+      onSuccess: Message.Asked,
     })
   );
 
@@ -296,6 +305,8 @@ const Page = Native.component({
     /** Whether the phone could not store the question. */
     failed: Schema.Boolean,
     mealId: Schema.NullOr(Schema.String),
+    /** Asked on this sheet, by someone who still looks at it. */
+    asked: Schema.Boolean,
     /** The days it may be on: two while it moves. */
     dates: Schema.Array(IsoDate),
     correcting: Schema.Boolean,
@@ -330,6 +341,7 @@ const Page = Native.component({
     const { meal, q = "" } = $.props;
 
     return {
+      asked: false,
       at: null,
       correcting: false,
       dates: [],
@@ -344,8 +356,12 @@ const Page = Native.component({
   },
   subscriptions: () => [onMinute((at) => Message.Ticked({ at }))],
   update: {
-    Asked: ($, { mealId }) =>
+    // The day it went to, which is not the one the sheet was opened on when
+    // midnight has passed since.
+    Asked: ($, { date, mealId }) =>
       $.evolve({
+        asked: true,
+        dates: () => [date],
         mealId: () => mealId,
         ranOut: false,
         sending: false,
@@ -374,15 +390,16 @@ const Page = Native.component({
       const trouble = troubleIn($);
       const { reread } = sought;
       const heldBack =
-        trouble?.kind === "quota"
+        trouble?.kind === "tomorrow"
           ? trouble
           : reread?.state === "quota"
             ? reread
             : null;
 
       // It is told here and now: a question that comes back tomorrow would
-      // log the meal twice, beside the one written by hand.
-      if (!$.model.ranOut && heldBack !== null) {
+      // log the meal twice, beside the one written by hand. One asked before
+      // was promised to be sent, and stays.
+      if ($.model.asked && !$.model.ranOut && heldBack !== null) {
         return $.evolve({ ranOut: true }).run(
           Meals.LetGo.make({
             commandId: heldBack.commandId,
@@ -410,7 +427,7 @@ const Page = Native.component({
     PressedCorrect: ($) => $.evolve({ correcting: true }),
     PressedManual: ($, { text }) =>
       $.run(
-        ...lettingGo($),
+        ...lettingGo($, true),
         // From the sentence it goes over this sheet; from a dead end, in its place.
         ($.model.mealId === null
           ? AppRoute.Manual.push
@@ -543,14 +560,7 @@ const Page = Native.component({
       const { absence, day, plate, reread, state } = sought;
 
       if (Predicate.isTagged(plate, "Trouble")) {
-        const { aim, commandId, kind, readingId } = plate;
-        // Refused before the server had the photo, which the phone let go of.
-        const isLost =
-          commandId === null &&
-          readingId === null &&
-          Arr.isReadonlyArrayNonEmpty(photosOf(aim));
-
-        return Troubled(h, { kind, retries: !isLost });
+        return Troubled(h, { kind: plate.kind, retries: !plate.isPhotoLost });
       }
 
       if (Predicate.isTagged(plate, "Reading")) {

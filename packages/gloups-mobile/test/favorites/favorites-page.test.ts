@@ -139,6 +139,25 @@ layer(phone, { buildPerTest: true })("the favourites", (it) => {
     )
   );
 
+  it.effect("says when it could not be taken back", () =>
+    onPage(page, { seed: pinned }, ({ held, shows, tap }) =>
+      Effect.gen(function* () {
+        yield* shows(labelled("Log Rice today"));
+        yield* tap("Log Rice today");
+        yield* shows(Locator.text(/^Added to lunch, /u));
+        breaks(held.store);
+        yield* tap("Undo");
+        const device = yield* TestDevice.TestDevice;
+        expect(Arr.takeRight(device.log(), 1)).toMatchObject([
+          {
+            _tag: "Alert",
+            title: "The meal is still there, the undo didn’t go through.",
+          },
+        ]);
+      })
+    )
+  );
+
   it.effect("says so when it could not be logged, and stays", () =>
     onPage(page, { seed: pinned }, ({ held, shows, tap, visited }) =>
       Effect.gen(function* () {

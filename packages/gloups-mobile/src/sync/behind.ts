@@ -5,6 +5,7 @@ import { streamsOf } from "@gloups/client/Write";
 import { DayId, dayOf } from "@gloups/domain/Day/Day.id";
 import type { ShoppingItem } from "@gloups/domain/Kitchen/ShoppingItem";
 import type { PersonId } from "@gloups/domain/Person.id";
+import { isPaid } from "@gloups/domain/rules/billing";
 import { daySummary } from "@gloups/domain/rules/day";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
@@ -57,6 +58,24 @@ const sending = Effect.fnUntraced(function* (person: PersonId) {
   yield* answered.pipe(
     Stream.merge(returns),
     Stream.runForEach(() => Effect.andThen(outbox.flush, legacy.convert))
+  );
+});
+
+/** Sends what waits for tomorrow's allowance to whoever has just subscribed. */
+const subscribing = Effect.fnUntraced(function* (person: PersonId) {
+  const outbox = yield* Outbox;
+
+  yield* known(SavedMe.changes({ person })).pipe(
+    Stream.map(({ value }) => value.state),
+    Stream.filter(Option.isSome),
+    Stream.mapEffect(({ value: { plan } }) =>
+      Effect.map(Clock.currentTimeMillis, (now) => isPaid(plan, now))
+    ),
+    Stream.changes,
+    // Whether they already paid says nothing new.
+    Stream.drop(1),
+    Stream.filter(identity),
+    Stream.runForEach(() => outbox.retry)
   );
 });
 
@@ -182,6 +201,7 @@ export const behindTheScreens = <R>(options: Options<R>) => {
   return Layer.mergeAll(
     // Each on its own: one that breaks must not stop the others.
     sending(person).pipe(Effect.forkScoped, Layer.effectDiscard),
+    subscribing(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     mirroring(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     telling(options).pipe(Effect.forkScoped, Layer.effectDiscard)
   ).pipe(

@@ -39,6 +39,7 @@ const Message = UiSchema.TaggedEnum({
   SelectedTab: { key: Schema.String, provenance: Schema.Int },
   OpenedKitchen: {},
   PressedAdd: {},
+  SentToToday: {},
   PressedBack: {},
   PressedCompare: {},
   PressedEnd: {},
@@ -78,6 +79,8 @@ export const TabsPage = Native.component({
   props: Schema.Struct({
     /** Whether another screen is over it. */
     covered: Schema.Boolean,
+    /** Grows each time a screen over the tabs leaves for today. */
+    todays: Schema.Int,
   }),
   model: Schema.Struct({ selected: Schema.String, provenance: Schema.Int }),
   message: Message,
@@ -88,8 +91,13 @@ export const TabsPage = Native.component({
 
     return $.props.covered ? first : first.run(counted("", "today"));
   },
-  onPropsChange: ({ covered }, before) =>
-    before.covered && !covered ? Message.Uncovered() : undefined,
+  onPropsChange: ({ covered, todays }, before) => {
+    if (todays !== before.todays) {
+      return Message.SentToToday();
+    }
+
+    return before.covered && !covered ? Message.Uncovered() : undefined;
+  },
   update: {
     OpenedKitchen: ($) =>
       $.evolve({ selected: "kitchen" }).run(
@@ -100,6 +108,8 @@ export const TabsPage = Native.component({
       $.evolve({ selected: "today" }).run(counted($.model.selected, "today")),
     PressedCompare: ($) => $.run(AppRoute.Session.push().pipe(Command.asNoop)),
     PressedEnd: ($) => $.send(ScanSession, ScanSessionMessage.Cleared()),
+    // It is counted once nothing is over it.
+    SentToToday: ($) => $.evolve({ selected: "today" }),
     Uncovered: ($) => $.run(counted("", $.model.selected)),
     SelectedTab: ($, { key, provenance }) =>
       $.evolve({ provenance, selected: key }).run(

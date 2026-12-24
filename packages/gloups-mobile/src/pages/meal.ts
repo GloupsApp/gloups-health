@@ -148,14 +148,17 @@ type Seeking = Parameters<typeof seek>[0];
 
 /** What the queries say of the meal. */
 const soughtIn = ({
+  model: { at },
   props: { id },
   queries: { days, me, outbox },
 }: {
+  readonly model: { readonly at: Moment | null };
   readonly props: { readonly id: string };
   readonly queries: Pick<Seeking, "days" | "outbox"> & {
     readonly me: Parameters<typeof answers>[0];
   };
-}) => seek({ days, mealId: id, online: answers(me), outbox });
+}) =>
+  seek({ days, mealId: id, now: at?.now ?? 0, online: answers(me), outbox });
 
 interface Kept {
   readonly queries: {
@@ -693,7 +696,7 @@ const Page = Native.component({
     const { language, scheme } = app;
     const { color, space } = theme(scheme);
     const { at, correcting, menu, repeating, width } = model;
-    const sought = soughtIn(h);
+    const sought = soughtIn({ model, props: h.props, queries: h.queries });
     const { plate, reread, state } = sought;
     const meal = Predicate.isTagged(plate, "Meal") ? plate.meal : model.leaving;
     const [date] = model.dates;

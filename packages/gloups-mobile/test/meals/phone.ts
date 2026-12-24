@@ -1,6 +1,6 @@
 // A phone someone is signed in on, over the whole journal, with a model that a
 // test makes speak.
-import * as Domain from "@alchemy.run/domain";
+import * as InMemory from "@alchemy.run/domain/InMemory";
 import type * as Native from "@effect/ui-native/Native";
 import type { Estimation, EstimationItem } from "@gloups/domain/Ai/Estimation";
 import { AiFailure } from "@gloups/domain/Ai/Failure";
@@ -154,7 +154,19 @@ const journal = (model: Model) =>
       Layer.succeed(Throttle, (effect) => effect),
     ]),
     Layer.provideMerge(Gloups.layer(GloupsHandlers)),
-    Layer.provide([Domain.InMemory, Layer.merge(Silence, model.layer)])
+    Layer.provide([
+      // The server's clock is the phone's, so that tomorrow comes for both.
+      Layer.unwrap(
+        Effect.clockWith((clock) =>
+          Effect.sync(
+            () =>
+              InMemory.make({ now: () => clock.currentTimeMillisUnsafe() })
+                .layer
+          )
+        )
+      ),
+      Layer.merge(Silence, model.layer),
+    ])
   );
 
 /** Every place a page goes to, in order. */

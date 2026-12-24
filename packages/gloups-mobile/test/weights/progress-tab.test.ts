@@ -1,3 +1,4 @@
+import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer } from "@effect/vitest";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
@@ -12,6 +13,7 @@ import * as Order from "effect/Order";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator } from "effect/ui/testing";
 
+import { t } from "../../src/i18n/index.ts";
 import type { Look } from "../../src/kit/theme.ts";
 import type { WeightReading } from "../../src/native/services/HealthStore.ts";
 import { ProgressTab } from "../../src/pages/tabs/Progress.ts";
@@ -222,6 +224,32 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
     }
   );
 
+  it.effect("says when a reading could not be put back", () =>
+    onPage(
+      page,
+      { seed: weighed(3) },
+      ({ held: { store }, play, shows, tap }) =>
+        Effect.gen(function* () {
+          yield* tap("Your weigh-ins, 3");
+          yield* play.fire(
+            labelled("Weigh-in on Monday, December 21, 74.9 kilos, editable"),
+            "accessibilityAction",
+            { actionName: "delete" }
+          );
+          yield* shows(Locator.text("Weigh-in deleted"));
+          breaks(store);
+          yield* tap("Undo");
+          const device = yield* TestDevice.TestDevice;
+          expect(Arr.takeRight(device.log(), 1)).toMatchObject([
+            {
+              _tag: "Alert",
+              title: t("en", "home.progress.weighIns.notRestored"),
+            },
+          ]);
+        })
+    )
+  );
+
   it.effect("puts a reading right, whatever Health still says", () => {
     const weights: WeightReading[] = [{ at: now, kg: 74.9 }];
 
@@ -334,6 +362,30 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
         })
       );
       on.network.up = false;
+      yield* onPage(page, { on }, ({ shows }) =>
+        Effect.gen(function* () {
+          yield* shows(heard(/^Weight curve/u));
+          yield* shows(Locator.text(/as of your last visit/u));
+        })
+      );
+    })
+  );
+
+  it.effect("goes into a month nobody read yet with no network", () =>
+    Effect.gen(function* () {
+      const on = yield* makePhone;
+      yield* onPage(page, { on, seed: weighed(28) }, () => Effect.void);
+      yield* TestClock.setTime(Date.UTC(2026, 11, 27, 11));
+      yield* onPage(page, { on }, ({ shows }) =>
+        Effect.gen(function* () {
+          yield* shows(heard(/^Weight curve/u));
+          yield* TestClock.adjust("3 seconds");
+        })
+      );
+
+      // Tomorrow is read too, and it is in January.
+      on.network.up = false;
+      yield* TestClock.setTime(Date.UTC(2026, 11, 31, 11));
       yield* onPage(page, { on }, ({ shows }) =>
         Effect.gen(function* () {
           yield* shows(heard(/^Weight curve/u));

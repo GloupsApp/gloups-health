@@ -123,3 +123,26 @@ it.effect("a phone that cannot store the meal says so, and keeps it", () =>
     })
   )
 );
+
+it.effect("a figure the journal does not take adds nothing", () =>
+  onPhone(() =>
+    Effect.gen(function* () {
+      const { play, press, props, shows } = yield* open((h) =>
+        ManualPage(h, { props: { q: "Feta salad" } })
+      );
+      const isOff = () =>
+        props(labelled("Add"))["accessibilityState"] as object;
+      for (const field of ["Calories", "Fat in grams"]) {
+        yield* play.fire(labelled("Calories"), "input", { value: "264" });
+        yield* play.fire(labelled(field), "input", { value: "100001" });
+        expect(isOff()).toMatchObject({ disabled: true });
+        yield* play.fire(labelled(field), "input", { value: "100000" });
+        expect(isOff()).toMatchObject({ disabled: false });
+      }
+
+      yield* press("Add");
+      yield* press("Add to journal");
+      yield* shows(Locator.text(/^Added to lunch, /u));
+    })
+  )
+);

@@ -450,7 +450,11 @@ const TodayTabNoDeps = Native.component({
       $.model.repeating
         ? $.model
         : $.evolve({ repeating: true }).run(
-            RepeatMeal.make({ day, meal }).pipe(
+            RepeatMeal.make({
+              day,
+              meal,
+              undoFailed: t($.reads.app.language, "logging.logged.undoFailed"),
+            }).pipe(
               Command.match({
                 onFailure: () => Message.NotRepeated({ title: meal.title }),
                 onSuccess: (repeated) => Message.Repeated({ repeated }),

@@ -10,7 +10,7 @@ import {
   type FoodSuggestion,
   foodSuggestions,
 } from "@gloups/domain/rules/favorite";
-import { Serving } from "@gloups/domain/rules/meal";
+import { MAX_FIGURE, Serving } from "@gloups/domain/rules/meal";
 import {
   formatPortion,
   PICKABLE_UNITS,
@@ -107,7 +107,7 @@ const FIGURE = 7;
 /** The most the journal takes of one food. */
 const MOST = 10_000;
 
-/** The food typed in, or null while it says too little. */
+/** The food typed in, or null while it says too little, or more than the journal takes. */
 const foodOf = (
   { carbG, fatG, fiberG, kcal, name, proteinG, quantity }: Form,
   unit: string
@@ -115,7 +115,14 @@ const foodOf = (
   const called = Str.trim(name);
   const much = figure(quantity);
 
-  return called.length > 1 && much > 0 && much <= MOST && isFigure(kcal)
+  return called.length > 1 &&
+    much > 0 &&
+    much <= MOST &&
+    isFigure(kcal) &&
+    Arr.every(
+      [kcal, carbG, fatG, fiberG, proteinG],
+      (text) => grams(text) <= MAX_FIGURE
+    )
     ? {
         hidden: false,
         name: called,
