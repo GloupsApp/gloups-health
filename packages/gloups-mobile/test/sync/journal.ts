@@ -118,7 +118,7 @@ export const makePhone = Effect.gen(function* () {
   const files = new Map<string, Uint8Array>();
   const scheduled = new Map<string, Notifications.Reminder>();
   const widget: Widget.TestWidget = {};
-  const network = { up: true, sent: [] as string[] };
+  const network = { breaks: false, up: true, sent: [] as string[] };
 
   /** The journal's client, over a network that comes and goes. */
   const client = Layer.effect(
@@ -130,6 +130,10 @@ export const makePhone = Effect.gen(function* () {
         (...args) =>
           Effect.suspend(() => {
             network.sent.push(name);
+
+            if (network.breaks) {
+              return Effect.die("Internal server error");
+            }
 
             return network.up ? call(...args) : away;
           });

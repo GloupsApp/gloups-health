@@ -256,6 +256,11 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
           expect(before).toContain("m-1");
 
           network.up = true;
+          network.breaks = true;
+          yield* convert;
+          yield* store.get(QUEUE).pipe(answers(before));
+
+          network.breaks = false;
           yield* convert;
           yield* eventually(mealIds, ["m-1"]);
           yield* store.get(QUEUE).pipe(answers(undefined));

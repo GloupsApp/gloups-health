@@ -303,8 +303,9 @@ export class LegacyQueue extends Context.Service<
           return yield* store.remove(QUEUE_KEY);
         }).pipe(
           Effect.withSpan("LegacyQueue.convert"),
-          // What is left waits for the next time.
-          Effect.ignore,
+          // What is left waits for the next time, whatever went wrong: a server
+          // that breaks on the question must not end what asks it again.
+          Effect.ignoreCause,
           Effect.provideContext(context),
           (work) => turn.withPermit(work)
         );
