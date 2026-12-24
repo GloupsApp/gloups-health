@@ -1,0 +1,226 @@
+import { expect, layer as suite } from "@effect/vitest";
+import { Day } from "@gloups/domain/Day/Day.aggregate";
+import { dayOf } from "@gloups/domain/Day/Day.id";
+import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
+import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
+import { planOf } from "@gloups/domain/rules/planned";
+import { FREE_QUESTIONS_PER_WEEK } from "@gloups/domain/rules/quota";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
+import { Locator, TestHost } from "effect/ui/testing";
+
+import { KitchenTab } from "../../src/pages/tabs/Kitchen.ts";
+import { AppRoute } from "../../src/routes.ts";
+import { labelled } from "../kit/bench.ts";
+import { logged, monday, sam } from "../sync/journal.ts";
+import { Cook, dal, done, part, spend } from "./kitchen.ts";
+import { alerts, answer, layer, makeKitchen, shows } from "./phone.ts";
+
+const wednesday = "2026-12-23";
+
+const soup = {
+  write: PlanMeal.make({
+    day: dayOf(sam, wednesday),
+    mealType: "dinner",
+    plan: planOf({
+      batchId: null,
+      ingredients: [{ alternative: null, name: "Leeks", quantity: "3" }],
+      title: "Leek soup",
+      totalKcal: 300,
+    }),
+  }),
+};
+
+const tab = Effect.gen(function* () {
+  const kitchen = yield* makeKitchen;
+  const drawn = yield* kitchen.open((h) => KitchenTab(h, {}));
+  yield* shows(drawn, Locator.text("Your week"));
+
+  return { ...kitchen, ...drawn, drawn };
+});
+
+/** What is on the shopping list, as the server has it. */
+const list = Effect.map(
+  ShoppingList.use((lists) => lists.get(sam)),
+  ({ items }) => Arr.map(items, ({ name }) => name)
+);
+
+suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
+  it.effect("shows a week with nothing planned", () =>
+    Effect.gen(function* () {
+      const { play, press, went } = yield* tab;
+      yield* play.expect(Locator.text("nothing planned")).toExist();
+      yield* play.expect(labelled("Plan a meal for tomorrow")).toExist();
+      yield* play.expect(labelled("Start the week over")).toBeAbsent();
+
+      yield* press("Plan my week");
+      yield* press("Your grocery list, nothing to get");
+      expect(went).toStrictEqual([AppRoute.Week(), AppRoute.Courses()]);
+    })
+  );
+
+  it.effect("plans an idea and its shopping, as soon as it is written", () =>
+    Effect.gen(function* () {
+      const { drawn, play, press } = yield* tab;
+      const cook = yield* Cook;
+      yield* press("Plan a meal for tomorrow");
+      yield* play.expect(Locator.text("Lunch, tomorrow")).toExist();
+      yield* shows(drawn, Locator.text(/^Uses 1 request/u));
+
+      yield* press("See three ideas");
+      yield* play.expect(labelled("Being prepared")).toHaveCount(3);
+      yield* cook.says(part(dal));
+      yield* shows(drawn, labelled("Plan Lentil dal"));
+      yield* play.expect(labelled("Being prepared")).toHaveCount(2);
+
+      yield* press("Plan Lentil dal");
+      yield* shows(drawn, labelled("tomorrow, Planned lunch, Lentil dal"));
+      yield* shows(drawn, labelled("Your grocery list, 2 items to get"));
+      yield* play.expect(Locator.text("Lunch, tomorrow")).toBeAbsent();
+    })
+  );
+
+  it.effect("keeps the ideas of a moment for whoever closes the sheet", () =>
+    Effect.gen(function* () {
+      const { drawn, play, press } = yield* tab;
+      const cook = yield* Cook;
+      yield* press("Plan a meal for tomorrow");
+      yield* press("See three ideas");
+      yield* press("OK");
+      yield* cook.says(part(dal), done([dal]));
+
+      yield* press("Plan a meal for tomorrow");
+      yield* shows(drawn, labelled("Plan Lentil dal"));
+      yield* play.expect(labelled("Being prepared")).toBeAbsent();
+      yield* play.expect(labelled("More ideas, 1 request")).toExist();
+
+      // Another moment has none yet.
+      yield* press("Change the moment");
+      yield* press("Dinner");
+      yield* play.expect(labelled("See three ideas")).toExist();
+    })
+  );
+
+  it.effect("says why no idea came, and asks again under a new name", () =>
+    Effect.gen(function* () {
+      const { drawn, press } = yield* tab;
+      const cook = yield* Cook;
+      yield* press("Plan a meal for tomorrow");
+      yield* press("See three ideas");
+      yield* cook.says({ _tag: "Broke" });
+      yield* shows(drawn, Locator.text(/^I couldn’t come up/u));
+
+      yield* press("See three ideas");
+      yield* cook.says(part(dal), done([dal]));
+      yield* shows(drawn, labelled("Plan Lentil dal"));
+    })
+  );
+
+  it.effect("says it when no request is left this week", () =>
+    Effect.gen(function* () {
+      yield* spend(FREE_QUESTIONS_PER_WEEK);
+      const { drawn, play, press } = yield* tab;
+      yield* press("Plan a meal for tomorrow");
+      yield* press("See three ideas");
+
+      yield* shows(drawn, Locator.text(/^You’ve used this week/u));
+      yield* play.expect(labelled("See three ideas")).toBeAbsent();
+    })
+  );
+
+  it.effect("plans a meal eaten often, with no network", () =>
+    Effect.gen(function* () {
+      const { did, drawn, network, play, press } = yield* tab;
+      yield* did(
+        { write: logged({ mealId: "m-1" }) },
+        { write: logged({ mealId: "m-2" }) }
+      );
+      yield* press("Plan a meal for tomorrow");
+      yield* press("My meals");
+      yield* shows(drawn, labelled("Plan Rice"));
+      yield* play.expect(Locator.text("2 times")).toExist();
+
+      network.up = false;
+      yield* press("Plan Rice");
+      yield* shows(drawn, labelled("tomorrow, Planned lunch, Rice"));
+    })
+  );
+
+  it.effect("eats a planned meal today, whatever day it was for", () =>
+    Effect.gen(function* () {
+      const { did, drawn, play, press } = yield* tab;
+      yield* did(soup);
+      yield* shows(drawn, Locator.text("1 meal planned"));
+      yield* press("Wednesday 23, Planned dinner, Leek soup");
+      yield* press("I ate it");
+
+      yield* shows(drawn, Locator.text("nothing planned"));
+      yield* play.expect(labelled("I ate it")).toBeAbsent();
+      yield* TestClock.adjust("1 second");
+      const { meals } = yield* Day.use((days) => days.get(monday));
+      expect(Arr.map(meals, ({ title }) => title)).toStrictEqual(["Leek soup"]);
+    })
+  );
+
+  it.effect("buys what a planned meal needs, and takes it off the week", () =>
+    Effect.gen(function* () {
+      const { did, drawn, press } = yield* tab;
+      yield* did(soup);
+      yield* shows(drawn, Locator.text("1 meal planned"));
+      yield* press("Wednesday 23, Planned dinner, Leek soup");
+      yield* press("Add to groceries");
+      yield* shows(drawn, labelled("Your grocery list, 1 item to get"));
+      yield* list.pipe(
+        Effect.map((names) => expect(names).toStrictEqual(["Leeks"]))
+      );
+
+      yield* press("Wednesday 23, Planned dinner, Leek soup");
+      yield* press("Remove this planned meal");
+      yield* answer("Remove");
+      yield* shows(drawn, Locator.text("nothing planned"));
+      yield* shows(drawn, labelled("Your grocery list, 1 item to get"));
+    })
+  );
+
+  it.effect("changes a planned meal once its sheet has gone", () =>
+    Effect.gen(function* () {
+      const { did, drawn, play, press } = yield* tab;
+      yield* did(soup);
+      yield* shows(drawn, Locator.text("1 meal planned"));
+      yield* press("Wednesday 23, Planned dinner, Leek soup");
+      yield* press("Change this meal");
+      yield* play.expect(Locator.tag("modal")).toBeAbsent();
+
+      yield* TestClock.adjust("600 millis");
+      yield* play.expect(Locator.text("Dinner, Wednesday 23")).toExist();
+      yield* play.expect(Locator.tag("modal")).toHaveCount(1);
+    })
+  );
+
+  it.effect("starts the week over, once the person is sure", () =>
+    Effect.gen(function* () {
+      const { did, drawn, network, play, press } = yield* tab;
+      yield* did(soup);
+      yield* shows(drawn, Locator.text("1 meal planned"));
+
+      yield* press("Start the week over");
+      yield* answer("Keep");
+      yield* play.expect(Locator.text("1 meal planned")).toExist();
+
+      network.up = false;
+      yield* press("Start the week over");
+      yield* answer("Clear everything");
+      expect((yield* alerts).at(-1)).toBe(
+        "The server didn't answer. Try again in a moment."
+      );
+      yield* answer("OK");
+
+      network.up = true;
+      yield* press("Start the week over");
+      yield* answer("Clear everything");
+      yield* TestHost.settle;
+      yield* shows(drawn, Locator.text("nothing planned"));
+    })
+  );
+});
