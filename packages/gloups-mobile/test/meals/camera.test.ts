@@ -486,6 +486,24 @@ it.effect("refused once on Android, it asks again from a press alone", () =>
   )
 );
 
+it.effect("a block the phone no longer holds is asked past, on a visit", () =>
+  onPhone(() =>
+    Effect.gen(function* () {
+      // Android keeps "blocked" until the next question, whatever was picked
+      // in the settings since.
+      let asked = 0;
+      allow({ canAskAgain: false, granted: false }, () => {
+        asked += 1;
+
+        return Promise.resolve(granted);
+      });
+      const { shows } = yield* page();
+      yield* shows(camera);
+      expect(asked).toBe(1);
+    })
+  )
+);
+
 it.effect("refused for good, only the system's settings can allow it", () =>
   onPhone(({ visited }) =>
     Effect.gen(function* () {

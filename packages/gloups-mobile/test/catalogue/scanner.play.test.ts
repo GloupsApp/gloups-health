@@ -167,7 +167,11 @@ layer(aislePhone, { buildPerTest: true })("a camera not allowed", (it) => {
     Effect.gen(function* () {
       const device = yield* TestDevice.TestDevice;
       const { camera: allowed, open } = yield* makeAisle();
-      Object.assign(allowed, { canAskAgain: false, granted: false });
+      Object.assign(allowed, {
+        answer: false,
+        canAskAgain: false,
+        granted: false,
+      });
       const { play } = yield* open(scanner);
       yield* soon(play.expect(labelled("Open settings")).toExist());
       yield* press(play)("Open settings");

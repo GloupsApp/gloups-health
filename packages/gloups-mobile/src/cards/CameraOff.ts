@@ -34,7 +34,9 @@ export const ReadCamera = Command.make("camera.read", {}, () =>
 );
 
 /**
- * Has the system ask for the camera, unless it is allowed or no longer asks.
+ * Has the system ask for the camera, unless it is allowed. One that no longer
+ * asks answers at once and shows nothing; only its answer tells, since Android's
+ * module keeps "blocked" from the last question whatever the settings say now.
  * A page runs it as it opens, over no words of ours: Apple refuses a screen
  * before its question that can be left, or that says "Allow". Never on the way
  * back to the app: Android's question itself brings the app back, and would
@@ -43,7 +45,7 @@ export const ReadCamera = Command.make("camera.read", {}, () =>
 export const AskForCamera = Command.make("camera.ask", {}, () =>
   answered(Camera.permission).pipe(
     Effect.filterOrElse(
-      ({ canAskAgain, granted }) => granted || !canAskAgain,
+      ({ granted }) => granted,
       () => answered(Camera.requestPermission)
     )
   )
