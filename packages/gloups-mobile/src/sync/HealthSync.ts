@@ -67,6 +67,22 @@ const hasAgreed = (
     Option.exists(({ consent }) => consent?.version === CONSENT_VERSION)
   );
 
+/**
+ * What the phone knows of the account, once it knows: as the app opens it is
+ * still on its way. Nothing when nobody can say.
+ */
+const accountOf = (person: PersonId) =>
+  SavedMe.changes({ person }).pipe(
+    Stream.filter(
+      (me) =>
+        me.pipe(AsyncResult.value, Option.isSome) ||
+        (AsyncResult.isFailure(me) && !me.waiting)
+    ),
+    Stream.runHead,
+    Effect.timeoutOption("30 seconds"),
+    Effect.map(Option.flatten)
+  );
+
 /** Reads Health behind the screens, and sends the journal what it holds. */
 export class HealthSync extends Context.Service<
   HealthSync,
@@ -155,9 +171,9 @@ export const healthSyncLive = (person: PersonId) =>
           return nothing("denied");
         }
 
-        const me = yield* SavedMe.peek({ person });
+        const me = yield* accountOf(person);
 
-        if (!hasAgreed(me)) {
+        if (!Option.exists(me, hasAgreed)) {
           return null;
         }
 
