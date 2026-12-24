@@ -1,5 +1,6 @@
-import { Array as Arr, ByteSize, Effect, Layer, Option, Ref, String as Str } from 'effect';
-import { McpProtocol, McpServer } from 'effect/ai';
+import * as Model from '@alchemy.run/domain/Model';
+import { Throttle } from '@gloups/domain/Throttle.middleware';
+import { Array as Arr, ByteSize, Context, Effect, Layer, Option, Ref, Scope, String as Str } from 'effect';
 import {
   Headers,
   HttpClientRequest,
@@ -12,9 +13,7 @@ import { RateLimits } from '../Edge/RateLimits.ts';
 import { resourceMetadataUrl } from '../Edge/WellKnown.ts';
 import { AgentGrants } from '../Identity/AgentGrants.ts';
 import { Auth, MCP_PATH } from '../Identity/Auth.ts';
-import { CurrentAgent, GloupsToolHandlers, GloupsTools } from './Tools.ts';
-
-const INSTRUCTIONS = `Gloups is the person's food and weight journal. Read a day before you suggest anything, and log only what they say they ate. Calories and macros you log are kept as you give them, so work them out per portion. Never guess a weight.`;
+import { CurrentAgent } from './CurrentAgent.ts';
 
 /** The longest meal a tool takes is a few kilobytes. */
 const BODY_LIMIT = ByteSize.kibibytes(64);
@@ -22,9 +21,6 @@ const BODY_LIMIT = ByteSize.kibibytes(64);
 const BEARER = 'Bearer ';
 
 const SESSION_ID = 'mcp-session-id';
-
-/** One is opened for each request, so few are of any use at once. */
-const MAX_SESSIONS = 1_000;
 
 /** What an agent opens a session with. A version nobody knows gets the latest that has sessions. */
 const initialize = (protocolVersion = '') =>
@@ -63,73 +59,92 @@ const inSession = <E, R>(answer: Effect.Effect<HttpServerResponse.HttpServerResp
  * Refuses a request without a live grant, pointing the agent to where it can
  * get one, as RFC 9728 asks. Every tool then runs for the grant's owner.
  */
-const authentication = (metadataUrl: string) =>
-  HttpRouter.middleware<{ provides: CurrentAgent }>()(
+const authentication = Effect.fnUntraced(function* (metadataUrl: string) {
+  const grants = yield* AgentGrants;
+  const limits = yield* RateLimits;
+  const challenge = (reason: readonly string[]) =>
+    HttpServerResponse.jsonUnsafe(
+      { error: 'invalid_token' },
+      {
+        status: 401,
+        headers: {
+          'www-authenticate': `${BEARER}${Arr.join([...reason, `resource_metadata="${metadataUrl}"`], ', ')}`,
+        },
+      },
+    );
+
+  return <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
     Effect.gen(function* () {
-      const grants = yield* AgentGrants;
-      const limits = yield* RateLimits;
-      const challenge = (reason: readonly string[]) =>
-        HttpServerResponse.jsonUnsafe(
-          { error: 'invalid_token' },
-          {
-            status: 401,
-            headers: {
-              'www-authenticate': `${BEARER}${Arr.join([...reason, `resource_metadata="${metadataUrl}"`], ', ')}`,
-            },
-          },
+      const { headers } = yield* HttpServerRequest.HttpServerRequest;
+      const { authorization } = headers;
+      if (authorization === undefined || !Str.startsWith(authorization, BEARER)) return challenge([]);
+      const grant = yield* grants.grant(Str.slice(BEARER.length)(authorization));
+      if (Option.isNone(grant)) return challenge(['error="invalid_token"']);
+
+      // An agent works in bursts, then stops; this is a busy conversation, not a script.
+      // Counted per person: agents call from shared cloud addresses.
+      const allowed = yield* limits.allow({
+        route: `POST ${MCP_PATH}`,
+        caller: grant.value.personId,
+        perMinute: 60,
+      });
+      if (!allowed) {
+        return HttpServerResponse.jsonUnsafe(
+          { error: 'too_many_requests', message: 'Too many requests: try again in a minute.' },
+          { status: 429 },
         );
+      }
+      return yield* inSession(effect).pipe(
+        Effect.provideService(CurrentAgent, grant.value),
+        Effect.provideService(HttpServerRequest.MaxBodySize, BODY_LIMIT),
+      );
+    });
+});
 
-      return (effect) =>
-        Effect.gen(function* () {
-          const { headers } = yield* HttpServerRequest.HttpServerRequest;
-          const { authorization } = headers;
-          if (authorization === undefined || !Str.startsWith(authorization, BEARER)) return challenge([]);
-          const grant = yield* grants.grant(Str.slice(BEARER.length)(authorization));
-          if (Option.isNone(grant)) return challenge(['error="invalid_token"']);
+/** What the server answers, if only to say that it takes nothing but a POST. */
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
 
-          // An agent works in bursts, then stops; this is a busy conversation, not a script.
-          // Counted per person: agents call from shared cloud addresses.
-          const allowed = yield* limits.allow({
-            route: `POST ${MCP_PATH}`,
-            caller: grant.value.personId,
-            perMinute: 60,
-          });
-          if (!allowed) {
-            return HttpServerResponse.jsonUnsafe(
-              { error: 'too_many_requests', message: 'Too many requests: try again in a minute.' },
-              { status: 429 },
-            );
-          }
-          return yield* inSession(effect).pipe(
-            Effect.provideService(CurrentAgent, grant.value),
-            Effect.provideService(HttpServerRequest.MaxBodySize, BODY_LIMIT),
-          );
-        });
-    }),
-  ).layer;
+/**
+ * The server and its tools, built by the first agent let in and kept as long as
+ * the Worker's memory. Most of a Worker's lives see no agent, and it has one
+ * second to start: only this loads them. Two that come at once may build it
+ * twice, since one request cannot wait for what another has begun.
+ */
+const agentsServer = Effect.gen(function* () {
+  // Not the whole context: the span around this Layer would take every later call into its own trace.
+  const host = yield* Effect.context<Model.Internals | Scope.Scope | Throttle>().pipe(
+    Effect.map(Context.pick(Model.Internals, Scope.Scope, Throttle)),
+  );
+  const load = Effect.promise(() => import('./Server.ts')).pipe(
+    Effect.flatMap(({ AgentsServer }) => HttpRouter.toHttpEffect(AgentsServer)),
+    Effect.provideContext(host),
+  );
+  const kept = yield* Ref.make(Option.none<Effect.Success<typeof load>>());
+  return { kept, load };
+}).pipe(
+  Effect.map(({ kept, load }) =>
+    Ref.get(kept).pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.tap(load, (built) => Ref.set(kept, Option.some(built))),
+          onSome: Effect.succeed,
+        }),
+      ),
+      Effect.flatten,
+    ),
+  ),
+);
 
 /**
  * Gloups for agents: the person's journal, through the tools their grant
  * allows. The Worker adds it to the router of `EdgeLive`.
  */
-export const McpLive = Auth.pipe(
-  Effect.map(({ agentResource }) =>
-    Option.match(agentResource, {
-      // Nobody can say yes to an agent without a web page to do it on.
-      onNone: () => HttpRouter.add('*', MCP_PATH, HttpServerResponse.empty({ status: 404 })),
-      onSome: (resource) =>
-        McpServer.layerHttp({
-          name: 'Gloups',
-          version: '1.0.0',
-          instructions: INSTRUCTIONS,
-          websiteUrl: 'https://gloups.app',
-          path: MCP_PATH,
-          protocols: [McpProtocol.v2026_07_28, McpProtocol.v2025_11_25, McpProtocol.v2025_06_18],
-          allowSubscriptions: false,
-          maxSessions: MAX_SESSIONS,
-          registrations: McpServer.toolkit(GloupsTools).pipe(Layer.provide(GloupsToolHandlers)),
-        }).pipe(Layer.provide(authentication(resourceMetadataUrl(resource)))),
-    }),
-  ),
-  Layer.unwrap,
-);
+export const McpLive = Effect.gen(function* () {
+  const { agentResource } = yield* Auth;
+  // Nobody can say yes to an agent without a web page to do it on.
+  if (Option.isNone(agentResource)) return HttpRouter.add('*', MCP_PATH, HttpServerResponse.empty({ status: 404 }));
+  const authenticated = yield* authentication(resourceMetadataUrl(agentResource.value));
+  const server = yield* agentsServer;
+  const answer = authenticated(server);
+  return HttpRouter.addAll(Arr.map(METHODS, (method) => HttpRouter.route(method, MCP_PATH, answer)));
+}).pipe(Layer.unwrap);
