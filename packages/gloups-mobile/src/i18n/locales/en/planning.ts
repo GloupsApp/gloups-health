@@ -330,7 +330,6 @@ export const planning = {
     snack: "Planned {{mealLower}}",
   },
   plannedCard: {
-    around: "around {{hour}}",
     batchBox: "batch box",
     plannedA11y: "{{planned}}, {{title}}, {{kcal}} calories",
     usual: {

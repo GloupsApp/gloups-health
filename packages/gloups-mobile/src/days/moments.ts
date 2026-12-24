@@ -14,9 +14,6 @@ import * as Struct from "effect/Struct";
 
 import { DUE_HOUR } from "../cards/AbsentMoment.ts";
 
-/** A main moment: the ones a day can miss. */
-export type MainMoment = keyof typeof DUE_HOUR;
-
 const RANK: Readonly<Record<MealType, number>> = {
   breakfast: 0,
   dinner: 3,

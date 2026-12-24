@@ -8,13 +8,14 @@ Node.
 
 ## Use it
 
-`signedIn({ person, origin, token })` from `@gloups/client/phone` is one Layer
-with all of it. The app gives it a `KeyValueStore`, an `HttpClient` and
-`PhotoFiles`. Provide it under a key made of the person and the token.
+`keptFor(person)` from `@gloups/client/phone` is one Layer with all of it, over
+`nativeConnection({ origin, token })` from `@gloups/client/connection`. The app
+gives them a `KeyValueStore`, an `HttpClient` and `PhotoFiles`. Provide them
+under a key made of the person and the token.
 
 | Module | Holds |
 | --- | --- |
-| `phone` | The Layer above, and `keptFor` without the connection |
+| `phone` | `keptFor`, above |
 | `connection` | The only place with the token: in the message of a call, in a header of a live read or a photo |
 | `GloupsUI` | Every command and view as Effect UI services, for what needs an answer |
 | `saved` | `SavedDay`, `SavedBody`, `SavedMe`, `SavedShopping`, `SavedFavorites`, `SavedCooking`, `SavedHabits`: live, and kept for a start with no network |

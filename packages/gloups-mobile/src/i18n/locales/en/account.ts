@@ -256,7 +256,6 @@ export const account = {
       terms: "Terms",
     },
     noneFound: "No subscription found on your {{store}} account.",
-    notAvailable: "Subscriptions aren’t available in this version yet.",
     offerUnavailable: "The offer isn’t available right now.",
     paid: {
       body: "Unlimited analyses and coach. Manage your subscription in your {{store}} account.",
@@ -271,32 +270,26 @@ export const account = {
     reasons: {
       coach: {
         body: "Your requests come back Monday. With a subscription, you can write to it whenever you want.",
-        closed: "Your requests come back Monday. Unlimited is coming soon.",
         stay: "Wait for Monday",
         title: "Your coach, whenever you want",
       },
       low: {
         body: "With a subscription, you snap as much as you like.",
-        closed:
-          "Your 3 analyses come back tomorrow morning. Unlimited is coming soon.",
         stay: "Keep my last analysis",
         title: "One analysis left today",
       },
       quota: {
         body: "They come back tomorrow morning. With a subscription, you snap as much as you like.",
-        closed: "They come back tomorrow morning. Unlimited is coming soon.",
         stay: "Keep going with 3 analyses a day",
         title: "You’ve used your 3 analyses for today",
       },
       settings: {
         body: "Free, 3 analyses a day. With a subscription, everything is unlimited.",
-        closed: "Free, 3 analyses a day. Unlimited is coming soon.",
         stay: "Stay on free",
         title: "Gloups Unlimited",
       },
     },
     restored: "Your subscription is back.",
-    soon: "Soon",
     subscribe: "Subscribe",
     unreachable: {
       appStore: "Can’t reach the App Store. Try again in a moment.",

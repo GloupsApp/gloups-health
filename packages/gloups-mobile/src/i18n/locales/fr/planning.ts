@@ -327,7 +327,6 @@ export const planning: Messages<typeof en> = {
     snack: "{{meal}} prévue",
   },
   plannedCard: {
-    around: "vers {{hour}}",
     batchBox: "boîte du batch",
     plannedA11y: "{{planned}}, {{title}}, {{kcal}} calories",
     usual: {

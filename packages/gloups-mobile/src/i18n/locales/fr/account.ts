@@ -267,7 +267,6 @@ export const account: Messages<typeof en> = {
       terms: "Conditions",
     },
     noneFound: "Aucun abonnement trouvé sur ton compte {{store}}.",
-    notAvailable: "L'abonnement n'est pas encore disponible sur cette version.",
     offerUnavailable: "L'offre n'est pas disponible pour le moment.",
     paid: {
       body: "Analyses et coach sans limite. L'abonnement se gère dans ton compte {{store}}.",
@@ -282,32 +281,26 @@ export const account: Messages<typeof en> = {
     reasons: {
       coach: {
         body: "Tes demandes reviennent lundi. Abonné, tu lui écris quand tu veux.",
-        closed: "Tes demandes reviennent lundi. L'illimité arrive bientôt.",
         stay: "Attendre lundi",
         title: "Ton coach, quand tu veux",
       },
       low: {
         body: "Abonné, tu photographies sans compter.",
-        closed:
-          "Tes 3 analyses reviennent demain matin. L'illimité arrive bientôt.",
         stay: "Garder ma dernière analyse",
         title: "Plus qu'une analyse aujourd'hui",
       },
       quota: {
         body: "Elles reviennent demain matin. Abonné, tu photographies sans compter.",
-        closed: "Elles reviennent demain matin. L'illimité arrive bientôt.",
         stay: "Continuer avec 3 analyses par jour",
         title: "Tes 3 analyses du jour sont utilisées",
       },
       settings: {
         body: "Gratuit, 3 analyses par jour. Abonné, tout est illimité.",
-        closed: "Gratuit, 3 analyses par jour. L'illimité arrive bientôt.",
         stay: "Rester en gratuit",
         title: "Gloups illimité",
       },
     },
     restored: "Ton abonnement est de retour.",
-    soon: "Bientôt",
     subscribe: "S'abonner",
     unreachable: {
       appStore: "Impossible de joindre l'App Store. Réessaie dans un instant.",
