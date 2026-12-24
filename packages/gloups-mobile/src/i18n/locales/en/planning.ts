@@ -447,6 +447,7 @@ export const planning = {
     compose_one: "Make {{count}} box",
     compose_other: "Make {{count}} boxes",
     cookOn: "I cook on",
+    cut: "Some meals couldn't be prepared. Ask for them again, nothing was counted.",
     doneTitle: "Your groceries are on your list.",
     error: "Your week couldn't be prepared. Try again, nothing was counted.",
     full: "These days are already full: there is not enough left for a meal.",

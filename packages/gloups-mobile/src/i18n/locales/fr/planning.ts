@@ -446,6 +446,7 @@ export const planning: Messages<typeof en> = {
     compose_one: "Composer {{count}} boîtes",
     compose_other: "Composer {{count}} boîtes",
     cookOn: "Je cuisine",
+    cut: "Certains repas n'ont pas pu se préparer. Redemande-les, rien n'a été décompté.",
     doneTitle: "Les courses sont sur ta liste.",
     error:
       "Ta semaine n'a pas pu se préparer. Réessaie, rien n'a été décompté.",

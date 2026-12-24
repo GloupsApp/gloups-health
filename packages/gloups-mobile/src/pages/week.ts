@@ -599,13 +599,13 @@ const weekOf = (slots: readonly Slot[], run: RunState) => {
   return {
     count: meals.length,
     places,
-    /** Why nothing came of it, once it ended. */
+    /** Why nothing came of it, or only some of its meals, once it ended. */
     trouble:
-      writing || meals.length > 0
-        ? null
-        : status === "full"
+      status === "failed" || (meals.length === 0 && !writing)
+        ? status === "full"
           ? ("full" as const)
-          : breakdownOf(run),
+          : breakdownOf(run)
+        : null,
     writing,
   };
 };
@@ -859,15 +859,19 @@ const WeekPageNoDeps = Native.component({
             )
           );
     const isBusy = asking || session !== null;
-    const isWritten = week !== null && week.trouble === null && !isBusy;
+    const isWritten =
+      week !== null && (week.trouble === null || week.count > 0) && !isBusy;
     const trouble = failure ?? week?.trouble ?? null;
     const notice =
       trouble !== null &&
       !isBusy &&
       Notice(h).children(
-        // The meals of the week are on their way: only its boxes are missing.
         isWritten && trouble === "error"
-          ? t(language, "planning.batch.error")
+          ? // Its boxes were not asked for, or its meals stopped coming.
+            t(
+              language,
+              failure === null ? "planning.week.cut" : "planning.batch.error"
+            )
           : weekTrouble(trouble, language)
       );
 

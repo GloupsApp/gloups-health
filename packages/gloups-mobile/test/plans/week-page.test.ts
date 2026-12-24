@@ -243,6 +243,41 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
     })
   );
 
+  it.effect("says why a week has holes, and shows what was written", () =>
+    Effect.gen(function* () {
+      const { drawn, play, press } = yield* page;
+      const cook = yield* Cook;
+      yield* press("Suggest 14 meals");
+      yield* shows(drawn, Locator.text("0 of 14"));
+      yield* cook.says(part({ ...dal, slot: 1 }), {
+        _tag: "Broke",
+        code: "ai_overloaded",
+      });
+      yield* shows(drawn, Locator.text("1 meal planned · 2 items"));
+      yield* play
+        .expect(Locator.text(/^Some meals couldn't be prepared/u))
+        .toExist();
+      yield* play.expect(labelled("See my week")).toExist();
+    })
+  );
+
+  it.effect("says that the free AI ran out in the middle of a week", () =>
+    Effect.gen(function* () {
+      const { drawn, play, press } = yield* page;
+      const cook = yield* Cook;
+      yield* press("Suggest 14 meals");
+      yield* shows(drawn, Locator.text("0 of 14"));
+      yield* cook.says(part({ ...dal, slot: 1 }), {
+        _tag: "Broke",
+        code: "ai_used_up",
+      });
+      yield* shows(drawn, Locator.text("1 meal planned · 2 items"));
+      yield* play
+        .expect(Locator.text(/^The free AI is used up for today/u))
+        .toExist();
+    })
+  );
+
   it.effect("needs something to cook boxes with", () =>
     Effect.gen(function* () {
       const kitchen = yield* makeKitchen;
