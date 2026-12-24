@@ -102,6 +102,28 @@ layer(world, { buildPerTest: true })("a past day", (it) => {
     })
   );
 
+  it.effect("says so when the goal it counts against does not come", () =>
+    Effect.gen(function* () {
+      const phone = yield* launch;
+      yield* eachOf({ days: [1] });
+      const Page = Component.provide(DayPage, phone.kept);
+      const { shows } = yield* phone.open((h) =>
+        Page(h, {
+          onEmit: { LeftForToday: () => say("left for today") },
+          props: { date: "2026-12-20" },
+        })
+      );
+      yield* shows(called("The day is loading"));
+      yield* TestClock.adjust("3 seconds");
+      yield* shows(
+        written("This day didn't come through. Try again in a moment.")
+      );
+      yield* shows(called("Try again"));
+      yield* profiled();
+      yield* shows(rice);
+    })
+  );
+
   it.effect("turns to the ones around it, up to yesterday", () =>
     Effect.gen(function* () {
       const { play, press, shows } = yield* day("2026-12-20");

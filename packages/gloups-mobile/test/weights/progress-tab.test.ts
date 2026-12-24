@@ -125,6 +125,10 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
         yield* Effect.repeat(aMoment, { times: 2 });
         yield* shows(Locator.tag("activityIndicator"));
         yield* play.expect(Locator.text("Your week")).toBeAbsent();
+
+        // A spinner for ever would leave them no way out.
+        yield* TestClock.adjust("3 seconds");
+        yield* shows(labelled("Try again"));
       })
     )
   );

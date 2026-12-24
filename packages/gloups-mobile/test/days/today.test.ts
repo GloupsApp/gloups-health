@@ -401,6 +401,34 @@ layer(world, { buildPerTest: true })("today", (it) => {
     })
   );
 
+  it.effect("tells what waits when it was closed before it had a goal", () =>
+    Effect.gen(function* () {
+      const before = yield* launch;
+      const first = yield* before.open(tabOn(before));
+      yield* first.shows(called("Loading your day"));
+      yield* seconds(2);
+
+      before.network.up = false;
+      const phone = yield* launchOn(before.phone);
+      yield* Context.get(phone.app, Outbox).add({
+        write: logged({ mealId: "m-1" }),
+      });
+      const { press, shows } = yield* phone.open(tabOn(phone));
+      yield* shows(called("Loading your day"));
+      yield* shows(written("1 meal waiting"));
+      yield* seconds(4);
+      yield* shows(
+        written("No connection. Your meals will go out as soon as it's back.")
+      );
+      yield* shows(written("1 meal waiting"));
+
+      yield* profiled();
+      before.network.up = true;
+      yield* press("Try again");
+      yield* shows(called(/^Rice, 130 calories/u));
+    })
+  );
+
   it.effect("offers the kitchen while the evening is open", () =>
     Effect.gen(function* () {
       const page = yield* today(elsewhere({ mealId: "m-1" }));

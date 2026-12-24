@@ -156,8 +156,8 @@ interface Shown {
   readonly person: PersonId;
   readonly shown: ShownDay;
   readonly time: PhoneTime;
+  readonly awaited: Trouble | null;
   readonly trouble: Trouble | null;
-  readonly waiting: boolean;
   /** The person's latest meals, latest first. */
   readonly habits: readonly PastDayMeal[];
   readonly onScreen: boolean;
@@ -171,6 +171,7 @@ interface Shown {
 const Head = (
   h: Look<Message>,
   {
+    awaited,
     habits,
     isReturning,
     model: { arrived, plan: opened },
@@ -180,7 +181,6 @@ const Head = (
     shown: { body, day, entries, summary },
     time: { date, now, zone },
     trouble,
-    waiting,
   }: Shown
 ) => {
   const { space } = theme(h.reads.app.scheme);
@@ -204,10 +204,9 @@ const Head = (
   return h.view.style({ paddingTop: space.sm }).children(
     TodayTitle(h, { now }),
     trouble !== null && StaleBanner(h, trouble),
-    trouble === null &&
-      waiting &&
+    awaited !== null &&
       Late(h, {
-        view: ({ late }) => h.view.children(late && StaleBanner(h, "network")),
+        view: ({ late }) => h.view.children(late && StaleBanner(h, awaited)),
       }),
     WaitingBanners(h, { fallback: () => h.view }),
     h.view.style({ marginTop: space.md }).children(
@@ -522,9 +521,9 @@ const TodayTabNoDeps = Native.component({
     const { language, scheme } = app;
     const { color, space } = theme(scheme);
     const { compact, time } = model;
-    const { shown, trouble, waiting } =
+    const { awaited, shown, trouble } =
       time === null
-        ? { shown: null, trouble: null, waiting: false }
+        ? { awaited: null, shown: null, trouble: null }
         : readDay({ ...time, person, queries: h.queries });
     const past =
       shown === null
@@ -561,21 +560,36 @@ const TodayTabNoDeps = Native.component({
 
     const head = () => {
       if (time === null || shown === null) {
-        return trouble === null
-          ? h.view
-              .style({ paddingTop: space.sm })
-              .children(
-                TodayTitle(h, { now: time === null ? null : time.now }),
-                TodaySkeleton(h)
-              )
+        // What waits on this phone is all there is to tell of the day.
+        const banners = WaitingBanners(h, { fallback: () => h.view });
+        const opening = h.view
+          .style({ paddingTop: space.sm })
+          .children(
+            TodayTitle(h, { now: time === null ? null : time.now }),
+            awaited !== null && banners,
+            TodaySkeleton(h)
+          );
+        const unread = (why: Trouble) =>
+          h.view.children(
+            banners,
+            TodayTrouble(h, { onRetry: Message.PressedRetry(), trouble: why })
+          );
+
+        if (trouble !== null) {
+          return unread(trouble);
+        }
+
+        return awaited === null
+          ? opening
           : h.view.children(
-              // What waits on this phone is all there is to tell of the day.
-              WaitingBanners(h, { fallback: () => h.view }),
-              TodayTrouble(h, { onRetry: Message.PressedRetry(), trouble })
+              Late(h, {
+                view: ({ late }) => (late ? unread(awaited) : opening),
+              })
             );
       }
 
       return Head(h, {
+        awaited,
         habits: stateOf(h.queries.habits).pipe(
           Option.match({ onNone: () => [], onSome: ({ meals }) => meals })
         ),
@@ -587,7 +601,6 @@ const TodayTabNoDeps = Native.component({
         shown,
         time,
         trouble,
-        waiting,
       });
     };
 

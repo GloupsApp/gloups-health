@@ -417,7 +417,7 @@ const DayPageNoDeps = Native.component({
       });
     }
 
-    const { shown, trouble, waiting } = readDay({
+    const { awaited, shown, trouble } = readDay({
       date,
       now: time.now,
       person,
@@ -428,7 +428,15 @@ const DayPageNoDeps = Native.component({
 
     const body = () => {
       if (shown === null) {
-        return trouble === null ? Skeleton(h) : Failed(h, trouble);
+        if (trouble !== null) {
+          return Failed(h, trouble);
+        }
+
+        return awaited === null
+          ? Skeleton(h)
+          : Late(h, {
+              view: ({ late }) => (late ? Failed(h, awaited) : Skeleton(h)),
+            });
       }
 
       return Scroll(h, { sheet: true })
@@ -446,10 +454,9 @@ const DayPageNoDeps = Native.component({
             .on("refresh", Message.Pulled()),
           DayTotals(h, shown.summary),
           trouble !== null && Stale(h, trouble),
-          trouble === null &&
-            waiting &&
+          awaited !== null &&
             Late(h, {
-              view: ({ late }) => h.view.children(late && Stale(h, "network")),
+              view: ({ late }) => h.view.children(late && Stale(h, awaited)),
             }),
           Moments(h, { date, shown, timeZone: time.zone })
         );
