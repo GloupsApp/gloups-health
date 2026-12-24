@@ -12,6 +12,8 @@ import * as HttpServerResponse from 'effect/http/HttpServerResponse';
 import * as Layer from 'effect/Layer';
 import * as Str from 'effect/String';
 
+import { Silence } from '../ports.ts';
+
 /** Whoever the token names is signed in. The server's own check is tested with the sessions it reads. */
 const SignedInByToken = Layer.succeed(Session, (effect, { headers }) => {
   const { authorization = '' } = headers;
@@ -42,6 +44,7 @@ export default class JournalProbe extends Cloudflare.Worker<JournalProbe>()(
     Effect.provide(
       Layer.mergeAll(SignedInByToken, Unlimited, Gloups.layer(GloupsHandlers)).pipe(
         Layer.provideMerge(DomainCloudflare.layerDurableObjects({ jurisdiction: 'eu' })),
+        Layer.provide(Silence),
       ),
     ),
   ),

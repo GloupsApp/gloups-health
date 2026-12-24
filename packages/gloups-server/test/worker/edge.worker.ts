@@ -14,10 +14,12 @@ import { SessionLive } from '../../src/Identity/Session.ts';
 import { OfflineCatalogue } from '../../src/Library/OfflineCatalogue.ts';
 import { ProductImages } from '../../src/Library/ProductImages.ts';
 import { Photos } from '../../src/Photos/Photos.ts';
+import { PhotoStoreLive } from '../../src/Photos/PhotoStore.ts';
 import { Settings } from '../../src/Settings.ts';
 import { observeRequests } from '../../src/Telemetry/Metrics.ts';
 import { MobileEvents } from '../../src/Telemetry/MobileEvents.ts';
 import { PrivateTelemetry } from '../../src/Telemetry/PrivateTelemetry.ts';
+import { Silence } from './silence.ts';
 
 let accountsDown = false;
 
@@ -47,10 +49,10 @@ const NoOutside = Layer.succeed(
 const Hosted = Layer.mergeAll(AgentGrants.layer, SessionLive).pipe(
   Layer.provideMerge(Auth.layer),
   Layer.provideMerge(ThrottleLive),
+  Layer.provideMerge(Gloups.layer(GloupsHandlers).pipe(Layer.provide([PhotoStoreLive, Silence]))),
   Layer.provideMerge(
     Layer.mergeAll(
       AccountDirectoryLive,
-      Gloups.layer(GloupsHandlers),
       HealthzUntraced,
       MobileEvents.layer,
       OfflineCatalogue.layer,

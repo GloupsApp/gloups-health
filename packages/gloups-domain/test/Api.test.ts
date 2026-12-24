@@ -17,7 +17,9 @@ import { DEFAULT_KITCHEN } from '../src/rules/kitchen.ts';
 import { FREE_ANALYSES_PER_DAY } from '../src/rules/quota.ts';
 import { Session, Unauthorized } from '../src/Session.middleware.ts';
 import { Throttle } from '../src/Throttle.middleware.ts';
+import { turnOf } from '../src/Coach/Turn.id.ts';
 import { alex, monday, noon, rice, sam, tuesday } from './Day.fixtures.ts';
+import { model, outside, silence } from './Gloups.fixtures.ts';
 
 /** Whoever the header names is signed in, as the server's own session would find. */
 const SessionByHeader = Layer.succeed(Session, (effect, { headers }) => {
@@ -28,9 +30,9 @@ const SessionByHeader = Layer.succeed(Session, (effect, { headers }) => {
 });
 const Unlimited = Layer.succeed(Throttle, (effect) => effect);
 
-/** The model and its Api, each test with its own. */
+/** The model and its Api, each test with its own, over a model that says nothing. */
 const Served = Layer.mergeAll(
-  Gloups.layer(GloupsHandlers).pipe(Layer.provide(Domain.InMemory)),
+  Gloups.layer(GloupsHandlers).pipe(Layer.provide([Domain.InMemory, model(silence), outside().layer])),
   SessionByHeader,
   Unlimited,
 );
@@ -72,6 +74,22 @@ const plate = (n: number) =>
     language: 'en',
   }) as const;
 
+const named = (entry: (typeof GloupsApi.serves)[number]): string => {
+  if (entry.kind === 'Command') return entry.tag;
+  return entry.kind === 'View' ? entry.viewName : entry.queryName;
+};
+/** They name nobody: they answer of whoever asks, or of a product, which is nobody's. */
+const ABOUT_WHOEVER_ASKS = [
+  'MealHistory',
+  'FindProduct',
+  'SearchProducts',
+  'ProductAlternatives',
+  'OfflineManifest',
+  'ExportAccount',
+  'ExportMonth',
+  'ExportCoach',
+];
+
 describe('what the Api serves', () => {
   it('leaves out the commands only the server sends', () => {
     const served = Arr.map(GloupsApi.commands, ({ tag }): string => tag);
@@ -91,16 +109,41 @@ describe('what the Api serves', () => {
         'FailEstimate',
         'ExpireEstimate',
         'RemoveBoxes',
+        'DropLines',
+        'DraftBatch',
+        'RedraftDish',
+        'RestartRun',
+        'WritePart',
+        'EndRun',
+        'FailRun',
+        'ExpireRun',
+        'BeginAnswer',
+        'WriteAnswer',
+        'RestartAnswer',
+        'UseTool',
+        'FinishTurn',
+        'FailTurn',
+        'ExpireTurn',
+        'EndTurn',
+        'ReserveCoachAnalysis',
+        'KeepCoachGesture',
+        'SetLever',
       ]),
     );
   });
 
-  it.each(Arr.map(GloupsApi.serves, (entry) => [entry.kind === 'Command' ? entry.tag : entry.viewName, entry] as const))(
+  it('leaves out the views only the server reads', () => {
+    const served = Arr.map(GloupsApi.serves, named);
+    const names = Arr.map(Gloups.views, ({ viewName }): string => viewName);
+    expect(Arr.difference(names, served)).toEqual(['CoachExchange']);
+  });
+
+  it.each(Arr.map(GloupsApi.serves, (entry) => [named(entry), entry] as const))(
     '%s asks who is there, and can refuse them',
-    (_, entry) => {
-      const { middleware, rejects } = entry.kind === 'Command' ? entry : entry.definition;
+    (name, entry) => {
+      const { middleware = [], rejects = [] } = entry.kind === 'Command' ? entry : entry.definition;
       expect(middleware).toContain(Session);
-      expect(rejects).toContain(NotYours);
+      if (!Arr.contains(ABOUT_WHOEVER_ASKS, name)) expect(rejects).toContain(NotYours);
     },
   );
 });
@@ -166,6 +209,10 @@ describe('a person, over the Api', () => {
           phone.Me.get(sam, as(alex)).pipe(Effect.flip),
           phone.BodySheet.get(sam, as(alex)).pipe(Effect.flip),
           phone.DaySheet.get(monday, as(alex)).pipe(Effect.flip),
+          phone.Conversation.get(sam, as(alex)).pipe(Effect.flip),
+          phone.CookingSheet.get(sam, as(alex)).pipe(Effect.flip),
+          phone.AskCoach({ turn: turnOf(sam, 'one'), message: 'What to eat?', language: 'en' }, as(alex)).pipe(Effect.flip),
+          phone.EraseAccount({ person: sam }, as(alex)).pipe(Effect.flip),
         ],
         { concurrency: 1 },
       );

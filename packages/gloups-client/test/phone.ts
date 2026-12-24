@@ -5,7 +5,9 @@ import { CurrentPerson } from '@gloups/domain/CurrentPerson.context';
 import { Gloups, GloupsHandlers } from '@gloups/domain/Gloups.model';
 import { SignedOut } from '@gloups/contracts';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
+import { ReviewingBudget } from '@gloups/domain/Journal/ReviewingBudget.policy';
 import type { PersonId } from '@gloups/domain/Person.id';
+import { ReadingPlate } from '@gloups/domain/Reading/ReadingPlate.policy';
 import { Session } from '@gloups/domain/Session.middleware';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
 import * as Arr from 'effect/Array';
@@ -29,17 +31,27 @@ import { PhotoFiles, PhotoServer, PhotoUnreadable } from '../src/photos.ts';
 import { keptFor } from '../src/phone.ts';
 import { personStore } from '../src/storage.ts';
 import { sam } from './fixtures.ts';
+import { Silence } from './ports.ts';
 
 const SignedIn = Layer.succeed(Session, (effect) =>
   Effect.provideService(effect, CurrentPerson, { personId: sam }),
 );
 const Unlimited = Layer.succeed(Throttle, (effect) => effect);
 
+/**
+ * The server writes on a day and a body by itself too, when it reads a plate or
+ * reviews a budget. Not here: a test tells what the phone's own writes did.
+ */
+const ByHandAlone = Layer.mergeAll(
+  Layer.succeed(ReadingPlate, () => Effect.void),
+  Layer.succeed(ReviewingBudget, () => Effect.void),
+);
+
 /** The whole server in this process, signed in as Sam, and its aggregates for a test to reach behind the Api. */
 export const Server = GloupsApi.layerClientInProcess.pipe(
   Layer.provide([SignedIn, Unlimited]),
-  Layer.provideMerge(Gloups.layer(GloupsHandlers)),
-  Layer.provide(Domain.InMemory),
+  Layer.provideMerge(Gloups.layer(Layer.merge(GloupsHandlers, ByHandAlone))),
+  Layer.provide([Domain.InMemory, Silence]),
 );
 
 /** Sam pays, so that nothing runs out. */
