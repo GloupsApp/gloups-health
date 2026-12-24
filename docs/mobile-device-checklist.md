@@ -8,6 +8,46 @@ Use an internal build (`eas build --profile internal`) signed in to a synthetic
 account. An internal build talks to production, so it writes there: never use the
 account of a real person.
 
+## Before submitting to the App Store
+
+Review refused version 1.0 in November 2026 for figures with no source (guideline
+1.4.1) and for a button that said "Allow" before the camera's question (5.1.1).
+Go through this on an iPhone, and on an iPad since review uses one, in English
+and in French.
+
+- [ ] Every address in
+      [`src/format/sources.ts`](../packages/gloups-mobile/src/format/sources.ts)
+      opens in a browser, and its page still says what the app says. By hand:
+      several of these sites answer a script with a check page.
+- [ ] "Calculations and sources" is seen without searching, and opens, from
+      Settings, the page of the daily goal, the last step of the set-up, the
+      profile, a macro, a product, one of its nutrients, Progress, the weight, a
+      batch session and the coach. Each opens over the page it came from, and
+      closes back to it.
+- [ ] In the last step of the set-up, the answers are still there once it is
+      closed, and the link, the goal and Finish fit on a small iPhone, in large
+      text too.
+- [ ] In a profile with a change unsaved, it opens and closes with no question.
+      Leaving the profile then still asks.
+- [ ] A source opens in the browser, and VoiceOver says its name, its site and
+      that it opens there.
+- [ ] Delete the app and install it again. The first press on the camera shows
+      the system's question at once, with no message of ours before it. Again for
+      the scanner, after another reinstall.
+- [ ] Refuse it. The page says that the camera is off and "Open settings" leads to
+      Gloups in the settings. Turn it on there and come back: the picture shows.
+- [ ] In the set-up, "Fill in from Health" is alone in its card and opens Health's
+      own sheet. Refuse all of it, then open Settings > Watch and scale: note
+      whether "Open settings" leads to what Gloups may read in Health.
+- [ ] After a first meal, the reminders card has one button, "Continue", which the
+      system's question follows. Left alone, it is gone once another tab was open.
+- [ ] The system's questions give our reasons in the language of the phone. They
+      are native, so only a new build changes them.
+- [ ] The review notes say where to look: "Settings > Calculations and sources.
+      Also on the daily goal, the last step of the set-up, each nutrient, each
+      product and the coach. No message of ours comes before the camera's
+      question."
+
 ## On an iPhone
 
 ### Camera
@@ -91,6 +131,9 @@ phone speaks.
 - [ ] The field of the groceries and the drawer of the camera over the keyboard,
       with buttons and with gestures.
 - [ ] The same two with the keyboard of another maker than Google.
+- [ ] The camera refused once: the page offers "Continue", which asks again. It
+      never asks by itself as the app comes back to the front. Refused twice, it
+      offers "Open settings".
 - [ ] Android 14 or later, on a phone never asked: the first timer starts at once,
       then come the question about notifications and "Ring on time?". "Continue"
       opens the system's screen for alarms. Back with a yes, the timer rings on
