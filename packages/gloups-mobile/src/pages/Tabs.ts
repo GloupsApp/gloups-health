@@ -1,5 +1,6 @@
 import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import * as Native from "@effect/ui-native/Native";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -13,6 +14,7 @@ import { t } from "#i18n/index";
 import { theme } from "#kit/theme";
 import { hasLiquidGlass } from "#native/Glass";
 import { Tabs } from "#native/Screens";
+import { type Report, Telemetry } from "#telemetry/Telemetry";
 
 import bowlSelected from "../../assets/tabs/bowl-selected.png";
 import bowl from "../../assets/tabs/bowl.png";
@@ -40,6 +42,34 @@ const Message = UiSchema.TaggedEnum({
   PressedEnd: {},
 });
 
+/** What each tab is counted as: the names of the older builds. */
+const COUNTED: Readonly<Record<string, Report["operation"]>> = {
+  kitchen: "cuisine",
+  progress: "progress",
+  settings: "settings",
+  today: "home",
+};
+
+/** The tabs share one route, so what counts the routes sees none of this. */
+const CountTab = Command.make(
+  "Tabs.count",
+  { args: { from: Schema.String, to: Schema.String } },
+  Effect.fnUntraced(function* ({ from, to }) {
+    const { track } = yield* Telemetry;
+
+    if (from !== to) {
+      yield* track({
+        name: "screen",
+        operation: COUNTED[to] ?? "unknown",
+        outcome: "success",
+      });
+    }
+  })
+);
+
+const counted = (from: string, to: string) =>
+  CountTab.make({ from, to }).pipe(Command.asNoop);
+
 /** The app's first screen: four tabs, and what the bar carries over them. */
 export const TabsPage = Native.component({
   name: "TabsPage",
@@ -53,13 +83,19 @@ export const TabsPage = Native.component({
 }).make({
   init: () => ({ provenance: 0, selected: "today" }),
   update: {
-    OpenedKitchen: ($) => $.evolve({ selected: "kitchen" }),
+    OpenedKitchen: ($) =>
+      $.evolve({ selected: "kitchen" }).run(
+        counted($.model.selected, "kitchen")
+      ),
     PressedAdd: ($) => $.run(AppRoute.Camera.push().pipe(Command.asNoop)),
-    PressedBack: ($) => $.evolve({ selected: "today" }),
+    PressedBack: ($) =>
+      $.evolve({ selected: "today" }).run(counted($.model.selected, "today")),
     PressedCompare: ($) => $.run(AppRoute.Session.push().pipe(Command.asNoop)),
     PressedEnd: ($) => $.send(ScanSession, ScanSessionMessage.Cleared()),
     SelectedTab: ($, { key, provenance }) =>
-      $.evolve({ provenance, selected: key }),
+      $.evolve({ provenance, selected: key }).run(
+        counted($.model.selected, key)
+      ),
   },
   // Android's Back leaves the app from the first tab only. A screen over the
   // tabs gets it before they do.
