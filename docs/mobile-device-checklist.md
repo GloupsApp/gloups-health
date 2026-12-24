@@ -91,14 +91,22 @@ phone speaks.
 - [ ] The field of the groceries and the drawer of the camera over the keyboard,
       with buttons and with gestures.
 - [ ] The same two with the keyboard of another maker than Google.
-- [ ] On a phone never asked, the first timer starts at once, then come the
-      question about notifications and "Ring on time?". "Allow" opens the system's
-      screen for alarms. Back with a yes, the timer rings on time on a locked
-      phone. The next timer asks nothing.
-- [ ] After "Not now", an alert may come late by three quarters of the timer: 19
-      minutes for one of 25, as an emulator did. Note how late a real phone is.
+- [ ] Android 14 or later, on a phone never asked: the first timer starts at once,
+      then come the question about notifications and "Ring on time?". "Allow"
+      opens the system's screen for alarms. Back with a yes, the timer rings on
+      time on a locked phone. The next timer asks nothing.
+- [ ] Android 14 or later, after "Not now": an alert may come late by three
+      quarters of the timer, 19 minutes for one of 25, as an emulator did. Note
+      how late a real phone is.
+- [ ] Android 14 or later, with alarms allowed and a timer running: turn them off
+      in the system's settings, which closes the app. Open it on Today and lock
+      the phone. The timer still rings, only later. Until the app is opened, it
+      does not.
+- [ ] Android 13 or earlier: "Ring on time?" never comes, as the system allows
+      alarms at install. The first timer rings on time on a locked phone.
 - [ ] A reminder after a night with the phone asleep: the system may hold it back
-      for up to an hour. With alarms allowed, it comes at its time.
+      for up to an hour. With alarms allowed, as they are from the start on
+      Android 13 or earlier, it comes at its time.
 - [ ] Back closes a sheet, then goes to Today, then leaves the app.
 - [ ] Rows leave and close the gap without a jump.
 - [ ] TalkBack: a closed row hides its Edit and Delete, and offers them as actions.
