@@ -6,8 +6,13 @@ import * as DateTime from 'effect/DateTime';
 
 import { appliancesLine, describeKitchen } from './kitchen.ts';
 
-const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' });
-const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', timeZone: 'UTC' });
+/** Made by the first plan that needs it: the two take as long as all the rest of this package to load. */
+const inFrench = (options: Intl.DateTimeFormatOptions) => {
+  let made: Intl.DateTimeFormat | undefined;
+  return () => (made ??= new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: 'UTC' }));
+};
+const month = inFrench({ month: 'long' });
+const weekday = inFrench({ weekday: 'long', day: 'numeric' });
 
 export const MOMENT: Record<MealType, string> = {
   breakfast: 'petit-déjeuner',
@@ -17,8 +22,8 @@ export const MOMENT: Record<MealType, string> = {
 };
 
 const midnight = (date: string) => DateTime.makeUnsafe(`${date}T00:00:00Z`);
-export const monthOf = (date: string): string => DateTime.formatIntl(midnight(date), MONTH);
-export const weekdayOf = (date: string): string => DateTime.formatIntl(midnight(date), WEEKDAY);
+export const monthOf = (date: string): string => DateTime.formatIntl(midnight(date), month());
+export const weekdayOf = (date: string): string => DateTime.formatIntl(midnight(date), weekday());
 
 export const tableLine = (people: number): string => `Personnes à table: ${people}, elle comprise.`;
 
