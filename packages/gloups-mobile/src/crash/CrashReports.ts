@@ -2,23 +2,25 @@
 // of its JavaScript is in the app, as it would bring React. Native code starts
 // that SDK, in a release that was given an address to send to (see
 // plugins/with-crash-reporting.cjs), and ignores a report when it has not.
+import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
+import * as MutableHashSet from "effect/MutableHashSet";
 import * as Record from "effect/Record";
 import * as Str from "effect/String";
 
 import app from "../../app.json" with { type: "json" };
 import { turbo, uuid } from "../native/services/Module.ts";
-import { type Caught, crashEvent, envelope } from "./event.ts";
+import { type Caught, type CrashEvent, crashEvent, envelope } from "./event.ts";
 
 export class CrashReports extends Context.Service<
   CrashReports,
   {
-    /** Sends what was thrown, once. Never fails: there is no one to tell. */
+    /** Sends what was thrown, once a launch. Never fails: there is no one to tell. */
     readonly report: (
       thrown: unknown,
       how: { readonly caught: Caught; readonly fatal: boolean }
@@ -86,18 +88,23 @@ export const layer: Layer.Layer<CrashReports> = Layer.effect(
   CrashReports,
   Effect.gen(function* () {
     const services = yield* Effect.context();
-    const seen = new WeakSet<object>();
+    /** What was sent since the app started: each failure's types and frames. */
+    const seen = MutableHashSet.empty<unknown>();
 
-    /** Whether it is new: one failure can go up through several hands. */
-    const isNew = (thrown: unknown): boolean => {
-      if (typeof thrown !== "object" || thrown === null) {
-        return true;
-      }
+    /**
+     * Whether it is to be sent. One failure can go up through several hands,
+     * and one that comes back each second would use up what Sentry takes in a
+     * month. The end of the app is always told.
+     */
+    const isNews = ({ exception, level }: CrashEvent): boolean => {
+      const failure = Arr.map(exception.values, ({ stacktrace, type }) => ({
+        frames: stacktrace.frames,
+        type,
+      }));
+      const isKnown = MutableHashSet.has(seen, failure);
+      MutableHashSet.add(seen, failure);
 
-      const known = seen.has(thrown);
-      seen.add(thrown);
-
-      return !known;
+      return level === "fatal" || !isKnown;
     };
 
     const send = Effect.fnUntraced(function* (
@@ -111,17 +118,21 @@ export const layer: Layer.Layer<CrashReports> = Layer.effect(
 
       const at = yield* Clock.currentTimeMillis;
 
-      const base64 = yield* envelope(
-        crashEvent({
-          ...how,
-          thrown,
-          id: Str.replaceAll(id, "-", ""),
-          at,
-          release: `gloups-mobile.${app.expo.version}`,
-          build,
-          debugId: Record.values(globals["_sentryDebugIds"] ?? {})[0],
-        })
-      );
+      const event = crashEvent({
+        ...how,
+        thrown,
+        id: Str.replaceAll(id, "-", ""),
+        at,
+        release: `gloups-mobile.${app.expo.version}`,
+        build,
+        debugId: Record.values(globals["_sentryDebugIds"] ?? {})[0],
+      });
+
+      if (!isNews(event)) {
+        return;
+      }
+
+      const base64 = yield* envelope(event);
 
       yield* sentry("captureEnvelope", (native) =>
         native.captureEnvelope(base64, { hardCrashed: how.fatal })
@@ -130,9 +141,10 @@ export const layer: Layer.Layer<CrashReports> = Layer.effect(
 
     return {
       report: (thrown, how) =>
-        Effect.suspend(() =>
-          isNew(thrown) ? send(thrown, how) : Effect.void
-        ).pipe(Effect.ignoreCause, Effect.provideContext(services)),
+        send(thrown, how).pipe(
+          Effect.ignoreCause,
+          Effect.provideContext(services)
+        ),
     };
   })
 );

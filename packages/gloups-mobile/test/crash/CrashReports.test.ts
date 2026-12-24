@@ -243,6 +243,49 @@ it.effect(
     )
 );
 
+/** Thrown from there: each time another error, with the same trace. */
+const thrownAt = (line: number) => {
+  const error = quoting();
+  error.stack = `TypeError\n    at f (address at /app/main.jsbundle:${line}:2)`;
+
+  return error;
+};
+
+describe("a failure that comes again and again", () => {
+  it.effect("is sent once, whoever caught it, and another one too", () =>
+    inApp(
+      Effect.gen(function* () {
+        for (let time = 0; time < 50; time += 1) {
+          yield* Effect.logError("again", Cause.die(thrownAt(1)));
+          runtime.onUnhandled(time, thrownAt(1));
+          runtime.onUnhandled(time, thrownAt(2));
+        }
+
+        yield* settled;
+
+        expect(sent).toHaveLength(2);
+      })
+    )
+  );
+
+  it.effect("is sent again when it ends the app", () =>
+    inApp(
+      Effect.gen(function* () {
+        runtime.onUnhandled(1, thrownAt(1));
+        yield* settled;
+        runtime.handler(thrownAt(1), true);
+        yield* settled;
+
+        expect(Arr.map(summaries(), ({ level }) => level)).toStrictEqual([
+          "error",
+          "fatal",
+        ]);
+        expect(ended).toHaveLength(1);
+      })
+    )
+  );
+});
+
 it.effect("an event tells the release, the build and the source map", () => {
   Object.assign(globalThis, {
     _sentryDebugIds: { "a stack": "7b142aa6-973f-48e2-9ba1-ba9675867b6d" },
