@@ -15,8 +15,7 @@ export const home: Messages<typeof en> = {
     slowHint: "Ouvre ton profil pour viser un rythme plus doux",
     strainedBody: "Tu as eu faim {{hungry}} soirs, ralentis un peu.",
     unchangedTitle: "Objectif du jour inchangé : {{kcal}}",
-    underFloorBody:
-      "Tu perds {{kg}} kg par semaine, trop vite pour ton muscle.",
+    underFloorBody: "Tu perds {{kg}} kg par semaine, plus vite que prévu.",
     underFloorTitle: "Tu peux manger jusqu'à {{kcal}}",
     undoHint: "Remet l'objectif du jour d'avant",
     why: "Pourquoi",

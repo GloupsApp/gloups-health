@@ -349,7 +349,7 @@ export const logging = {
   },
   productVerdict: {
     capped:
-      "Score capped at 49: contains {{additive}}, an additive EFSA advises against.",
+      "Score capped at 49 because of {{additive}}. This limit is our own.",
     ingredients: "Ingredients",
     instead: "Instead",
     learnMore: "{{title}}, learn more",

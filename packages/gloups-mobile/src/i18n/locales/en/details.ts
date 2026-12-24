@@ -67,7 +67,7 @@ export const details = {
       minutes: "{{minutes}} min",
     },
     watchCredit:
-      "Past your usual day, every 100 cal moved gives you {{kcal}} cal to eat: watches often overestimate effort.",
+      "Past your usual day, every 100 cal moved gives you {{kcal}} cal to eat: a watch can be wrong by a fifth or more.",
   },
   day: {
     add: "Add to this day",
@@ -108,25 +108,25 @@ export const details = {
     carb: {
       label: "Carbs",
       short: "Carbs",
-      what: "Fuel for your brain and your workouts. It isn't a ceiling to fear: it's what's left once protein and fat are set.",
+      what: "Your body's everyday energy. It isn't a ceiling to fear: it's what's left once protein and fat are set.",
       where: "Bread, pasta, rice, potatoes, fruit, sugar.",
     },
     fat: {
       label: "Fat",
       short: "Fat",
-      what: "Your hormones need it, and so does absorbing vitamins A, D, E and K. Going too low costs you, even when losing weight.",
+      what: "Fat gives you fatty acids your body cannot make, and helps you absorb vitamins A, D and E.",
       where: "Oil, butter, cheese, nuts, avocado, oily fish.",
     },
     fiber: {
       label: "Fiber",
       short: "Fiber",
-      what: "It feeds your gut microbiome, slows digestion and curbs hunger. Most people eat half the recommended amount.",
+      what: "Fiber helps your digestion. At least 30 g a day is advised.",
       where: "Vegetables, fruit with the skin on, legumes, whole grains, nuts.",
     },
     protein: {
       label: "Protein",
       short: "Prot.",
-      what: "It repairs muscle and keeps hunger in check. It's the macro not to miss when you're losing weight: it decides whether you lose fat or muscle.",
+      what: "Protein builds and repairs muscle, and can help you feel full. When you lose weight, eating enough helps you keep muscle.",
       where: "Meat, fish, eggs, dairy, legumes, tofu.",
     },
   },
@@ -159,14 +159,14 @@ export const details = {
   },
   nutrients: {
     additives: {
-      allUnchecked_one: "Not checked with EFSA",
-      allUnchecked_other: "Not checked with EFSA",
-      flagged_one: "{{codes}} flagged by EFSA",
-      flagged_other: "{{codes}} flagged by EFSA",
+      allUnchecked_one: "Not checked yet",
+      allUnchecked_other: "Not checked yet",
+      flagged_one: "{{codes}} to watch",
+      flagged_other: "{{codes}} to watch",
       levelClear: "CLEAR",
       levelUnchecked: "UNCHECKED",
       levelWatch: "WATCH",
-      noneFlagged: "None flagged by EFSA",
+      noneFlagged: "None to watch",
       titleMany: "{{count}} additives",
       titleOne: "One additive",
       unchecked_one: "{{count}} unchecked",
@@ -205,16 +205,15 @@ export const details = {
     what: {
       energy:
         "The energy the product brings. It's neither good nor bad in itself: it's what your daily goal counts.",
-      fat: "Total fat. Your hormones and several vitamins need it, but it has twice the calories of sugar, weight for weight.",
-      fiber:
-        "Fiber feeds your gut microbiome, slows digestion and curbs hunger. The benchmark is 30 g a day.",
+      fat: "Total fat. It helps you absorb vitamins A, D and E, and has more than twice the calories of sugar, weight for weight.",
+      fiber: "Fiber helps your digestion. At least 30 g a day is advised.",
       protein:
-        "Protein repairs muscle and fills you up. A product is high in it when protein makes up a fifth of its energy.",
-      salt: "Salt raises blood pressure. The WHO recommends under 5 g a day, and most people eat double that without knowing.",
+        "Protein builds and repairs muscle, and can help you feel full. A product is high in it when protein makes up a fifth of its energy.",
+      salt: "Salt raises blood pressure. The WHO advises less than 5 g a day, and adults eat 11 g on average.",
       saturatedFat:
-        "The share of fat that weighs most on cholesterol. The advice is to keep it under a third of the day's fat.",
+        "Too much saturated fat raises cholesterol. The WHO advises keeping it to 10% of the day's calories, about 22 g for 2,000.",
       sugars:
-        "Sugars, added and natural alike. They hit your blood fast, don't fill you up much, and the WHO recommends staying under 50 g a day, ideally 25 g.",
+        "All the sugars on the label, whether added or already in the food.",
     },
   },
   weight: {

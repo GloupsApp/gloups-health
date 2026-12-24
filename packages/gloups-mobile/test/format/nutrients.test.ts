@@ -32,26 +32,26 @@ const additives = (product: Rated, language: "en" | "fr") =>
 describe("the additive row", () => {
   it.each([
     {
-      english: { detail: "None flagged by EFSA", level: "CLEAR" },
-      french: { detail: "Aucun signalé par l'EFSA", level: "SANS ALERTE" },
+      english: { detail: "None to watch", level: "CLEAR" },
+      french: { detail: "Aucun à surveiller", level: "SANS ALERTE" },
       name: "is clear only when every verdict was read and none is flagged",
       product: withAdditives(["e330", "none"], ["e322", "unknown"]),
       tone: "good",
     },
     {
-      english: { detail: "Not checked with EFSA", level: "UNCHECKED" },
-      french: { detail: "Non vérifié auprès de l'EFSA", level: "NON VÉRIFIÉ" },
+      english: { detail: "Not checked yet", level: "UNCHECKED" },
+      french: { detail: "Pas encore vérifié", level: "NON VÉRIFIÉ" },
       name: "says it is unchecked when no verdict could be read",
       product: withAdditives(["e471", "unread"]),
       tone: "watch",
     },
     {
       english: {
-        detail: "None flagged by EFSA, 2 unchecked",
+        detail: "None to watch, 2 unchecked",
         level: "UNCHECKED",
       },
       french: {
-        detail: "Aucun signalé par l'EFSA, 2 non vérifiés",
+        detail: "Aucun à surveiller, 2 non vérifiés",
         level: "NON VÉRIFIÉ",
       },
       name: "never calls the rest clear when only some were read",
@@ -64,11 +64,11 @@ describe("the additive row", () => {
     },
     {
       english: {
-        detail: "E250 flagged by EFSA, 1 unchecked",
+        detail: "E250 to watch, 1 unchecked",
         level: "WATCH",
       },
       french: {
-        detail: "E250 signalé par l'EFSA, 1 non vérifié",
+        detail: "E250 à surveiller, 1 non vérifié",
         level: "À SURVEILLER",
       },
       name: "still names a flagged additive, and counts the unchecked ones",
@@ -109,7 +109,7 @@ it("lists the nutrients, the processing, the additives, then the label", () => {
     ["energy", "energy", "MOYEN", "250 kcal pour 100\u00A0g", "watch"],
     ["fiber", "fiber", "SOURCE", "4 g pour 100\u00A0g", "good"],
     ["nova", null, "NOVA 4", "Ultra-transformé (NOVA 4 sur 4)", "watch"],
-    ["additives", null, "SANS ALERTE", "Aucun signalé par l'EFSA", "good"],
+    ["additives", null, "SANS ALERTE", "Aucun à surveiller", "good"],
     ["organic", null, "BIO", "Certifié par un label officiel", "good"],
   ]);
 });

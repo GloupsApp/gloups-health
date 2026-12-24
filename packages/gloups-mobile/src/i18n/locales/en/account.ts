@@ -206,12 +206,16 @@ export const account = {
       rate: "{{rate}} kg",
       targetWeightKilos: "Target weight in kilos",
       title: "Where do you want to go?",
-      tooFast: "Too fast to keep up. {{rate}} kg a week would hold better.",
+      tooFast:
+        "That takes more than a quarter of what you burn. {{rate}} kg a week is gentler.",
       underFloor:
         "Below {{floor}} kg, you’d drop under the healthy threshold. Aim for {{floor}} kg at least.",
     },
     goals: {
-      gain: { detail: "A light surplus, more protein", label: "Build muscle" },
+      gain: {
+        detail: "A light surplus, with strength training",
+        label: "Build muscle",
+      },
       lose: { detail: "About 0.5 kg a week", label: "Lose weight" },
       maintain: { detail: "Stay where you are", label: "Maintain" },
     },
@@ -347,7 +351,7 @@ export const account = {
     keepPace: "If you keep this pace",
     linkHealth: "Connect Health",
     maxPace:
-      "Sustainable max: {{rate}} kg a week. Past that, the weight comes back fast.",
+      "Gloups suggests {{rate}} kg a week at most, a quarter of what you burn.",
     meals: "Your meals",
     minor: "Gloups calculates for adults, 18 and over.",
     no: "No",

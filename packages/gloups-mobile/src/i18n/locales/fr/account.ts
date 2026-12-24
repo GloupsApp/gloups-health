@@ -216,13 +216,13 @@ export const account: Messages<typeof en> = {
       targetWeightKilos: "Poids visé en kilos",
       title: "Où tu veux aller ?",
       tooFast:
-        "Trop rapide pour tenir. {{rate}} kg par semaine tiendrait mieux.",
+        "C'est plus d'un quart de ta dépense. {{rate}} kg par semaine est plus doux.",
       underFloor:
         "Sous {{floor}} kg, tu passerais sous le seuil de santé. Vise {{floor}} kg au moins.",
     },
     goals: {
       gain: {
-        detail: "Surplus léger, protéines relevées",
+        detail: "Surplus léger, avec un entraînement de force",
         label: "Prendre du muscle",
       },
       lose: { detail: "Environ 0,5 kg par semaine", label: "Perdre du poids" },
@@ -360,7 +360,7 @@ export const account: Messages<typeof en> = {
     keepPace: "Si tu gardes ce rythme",
     linkHealth: "Relier Santé",
     maxPace:
-      "Maximum tenable : {{rate}} kg par semaine. Au-delà, le poids revient vite.",
+      "Gloups te conseille {{rate}} kg par semaine au plus, un quart de ta dépense.",
     meals: "Tes repas",
     minor: "Gloups calcule pour les adultes, à partir de 18 ans.",
     no: "Non",

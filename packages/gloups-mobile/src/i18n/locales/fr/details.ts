@@ -69,7 +69,7 @@ export const details: Messages<typeof en> = {
       minutes: "{{minutes}} min",
     },
     watchCredit:
-      "Au-delà de ta journée habituelle, chaque 100 cal bougées t'en donnent {{kcal}} cal à manger : les montres surestiment souvent l'effort.",
+      "Au-delà de ta journée habituelle, chaque 100 cal bougées t'en donnent {{kcal}} cal à manger : une montre peut se tromper d'un cinquième ou plus.",
   },
   day: {
     add: "Ajouter à ce jour",
@@ -111,26 +111,26 @@ export const details: Messages<typeof en> = {
     carb: {
       label: "Glucides",
       short: "Gluc.",
-      what: "Le carburant du cerveau et de l'effort. Ce n'est pas un plafond à craindre : c'est ce qui reste une fois les protéines et les lipides posés.",
+      what: "L'énergie de tous les jours. Ce n'est pas un plafond à craindre : c'est ce qui reste une fois les protéines et les lipides posés.",
       where: "Pain, pâtes, riz, pommes de terre, fruits, sucre.",
     },
     fat: {
       label: "Lipides",
       short: "Lip.",
-      what: "Nécessaires aux hormones et à l'absorption des vitamines A, D, E et K. Descendre trop bas se paie, même en perte de poids.",
+      what: "Les lipides apportent des acides gras que ton corps ne sait pas fabriquer, et aident à absorber les vitamines A, D et E.",
       where: "Huile, beurre, fromage, oléagineux, avocat, poisson gras.",
     },
     fiber: {
       label: "Fibres",
       short: "Fibres",
-      what: "Elles nourrissent le microbiote, ralentissent la digestion et coupent la faim. La plupart des gens en mangent deux fois moins que le repère conseillé.",
+      what: "Les fibres aident ta digestion. Au moins 30 g par jour sont conseillés.",
       where:
         "Légumes, fruits avec la peau, légumineuses, céréales complètes, oléagineux.",
     },
     protein: {
       label: "Protéines",
       short: "Prot.",
-      what: "Elles réparent le muscle et calent la faim. C'est le macro à ne pas rater quand tu perds du poids : c'est lui qui décide si tu perds du gras ou du muscle.",
+      what: "Les protéines construisent et réparent le muscle, et peuvent aider à se sentir rassasié. Quand tu perds du poids, en manger assez aide à garder du muscle.",
       where: "Viande, poisson, œufs, laitages, légumineuses, tofu.",
     },
   },
@@ -163,14 +163,14 @@ export const details: Messages<typeof en> = {
   },
   nutrients: {
     additives: {
-      allUnchecked_one: "Non vérifié auprès de l'EFSA",
-      allUnchecked_other: "Non vérifiés auprès de l'EFSA",
-      flagged_one: "{{codes}} signalé par l'EFSA",
-      flagged_other: "{{codes}} signalés par l'EFSA",
+      allUnchecked_one: "Pas encore vérifié",
+      allUnchecked_other: "Pas encore vérifiés",
+      flagged_one: "{{codes}} à surveiller",
+      flagged_other: "{{codes}} à surveiller",
       levelClear: "SANS ALERTE",
       levelUnchecked: "NON VÉRIFIÉ",
       levelWatch: "À SURVEILLER",
-      noneFlagged: "Aucun signalé par l'EFSA",
+      noneFlagged: "Aucun à surveiller",
       titleMany: "{{count}} additifs",
       titleOne: "Un additif",
       unchecked_one: "{{count}} non vérifié",
@@ -209,16 +209,16 @@ export const details: Messages<typeof en> = {
     what: {
       energy:
         "L'énergie que le produit apporte. Ce n'est ni bon ni mauvais en soi : c'est ce que ton objectif du jour compte.",
-      fat: "Les matières grasses au total. Nécessaires aux hormones et à l'absorption de plusieurs vitamines, mais deux fois plus caloriques que le sucre à poids égal.",
+      fat: "Les matières grasses au total. Elles aident à absorber les vitamines A, D et E, et sont plus de deux fois plus caloriques que le sucre à poids égal.",
       fiber:
-        "Les fibres nourrissent le microbiote, ralentissent la digestion et coupent la faim. Le repère est de 30 g par jour.",
+        "Les fibres aident ta digestion. Au moins 30 g par jour sont conseillés.",
       protein:
-        "Les protéines réparent le muscle et calent. Un produit en est riche quand elles pèsent un cinquième de son énergie.",
-      salt: "Le sel fait monter la tension. L'OMS recommande moins de 5 g par jour, et la plupart des gens en mangent le double sans le savoir.",
+        "Les protéines construisent et réparent le muscle, et peuvent aider à se sentir rassasié. Un produit en est riche quand elles pèsent un cinquième de son énergie.",
+      salt: "Le sel fait monter la tension. L'OMS conseille moins de 5 g par jour, et les adultes en mangent 11 g en moyenne.",
       saturatedFat:
-        "La part de gras qui pèse le plus sur le cholestérol. On conseille de ne pas dépasser un tiers des matières grasses de la journée.",
+        "Trop de gras saturés fait monter le cholestérol. L'OMS conseille de rester à 10 % des calories de la journée, environ 22 g pour 2 000.",
       sugars:
-        "Les sucres, ajoutés comme naturels. Ils passent vite dans le sang, calent peu, et l'OMS recommande de rester sous 50 g par jour, idéalement 25 g.",
+        "Tous les sucres de l'étiquette, ajoutés ou déjà présents dans l'aliment.",
     },
   },
   weight: {

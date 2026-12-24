@@ -353,7 +353,7 @@ export const logging: Messages<typeof en> = {
   },
   productVerdict: {
     capped:
-      "Note limitée à 49\u00A0: contient {{additive}}, un additif déconseillé par l'EFSA.",
+      "Note limitée à 49 à cause de {{additive}}. Cette limite est la nôtre.",
     ingredients: "Ingrédients",
     instead: "À la place",
     learnMore: "{{title}}, en savoir plus",

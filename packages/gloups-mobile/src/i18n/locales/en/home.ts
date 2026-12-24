@@ -13,7 +13,7 @@ export const home = {
     slowHint: "Opens your profile to aim for a gentler pace",
     strainedBody: "You were hungry {{hungry}} evenings, slow down a little.",
     unchangedTitle: "Daily goal unchanged: {{kcal}}",
-    underFloorBody: "You're losing {{kg}} kg a week, too fast for your muscle.",
+    underFloorBody: "You're losing {{kg}} kg a week, faster than planned.",
     underFloorTitle: "You can eat up to {{kcal}}",
     undoHint: "Puts back your previous daily goal",
     why: "Why",

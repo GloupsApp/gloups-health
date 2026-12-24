@@ -120,7 +120,7 @@ const formatValue = (finding: NutrientFinding, language: Language): string => {
 };
 
 /**
- * What the EFSA says of the additives. An additive whose verdict could not be
+ * What is known of the additives. An additive whose verdict could not be
  * read is never counted as clear: until every one is read, the row only says
  * what is known and that the rest is unchecked.
  */

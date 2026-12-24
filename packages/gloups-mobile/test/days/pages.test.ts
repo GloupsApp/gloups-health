@@ -179,7 +179,7 @@ layer(world, { buildPerTest: true })("a macro of today", (it) => {
       yield* shows(called(/^Carbs: 28 grams of \d+$/u));
       yield* shows(called("Rice, Lunch, 28 grams"));
       yield* press("What it does");
-      yield* shows(written(/^Fuel for your brain/u));
+      yield* shows(written(/^Your body's everyday energy/u));
       yield* press("Rice, Lunch, 28 grams");
       expect(visited).toMatchObject([
         { replaced: { _tag: "Meal", params: { id: "m-1" }, search: { date } } },
