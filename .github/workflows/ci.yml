@@ -31,12 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 70
+      BUDGET: 150
     steps:
       # Each job fails when it runs longer than its BUDGET in seconds, so a
       # slowdown shows on the PR that causes it. A budget sits above the job's
       # slowest real run, cold caches included, so it never fails at random,
-      # and comes down with each change that makes the job faster.
+      # and comes down with each change that makes the job faster. Those over
+      # 100 are guesses from a Mac held to two cores, until main has run them.
       #
       # Node goes into the tool cache, which on the runner's disk took 2.5 s
       # to 11.5 s per job. In RAM it's the same Node, installed the same way.
@@ -126,8 +127,8 @@ jobs:
     timeout-minutes: 15
     env:
       # Main and the merge queue start with no Nx results, so their typecheck
-      # runs every task: up to 91 s measured.
-      BUDGET: 120
+      # runs every task: 186 s on the Mac.
+      BUDGET: 400
     steps:
       - *start
       - *checkout
@@ -139,9 +140,11 @@ jobs:
       - *install
       - *nx-restore
       # Nx typechecks the packages the diff reaches, and always the root
-      # project (project.json), whose alchemy.run.ts imports the server.
+      # project (project.json), whose alchemy.run.ts imports the server. One at
+      # a time: TypeScript keeps both cores busy by itself, and the app and the
+      # server each take 3.7 GB, which the runner does not have twice.
       - if: steps.affected.outputs.run != 'false'
-        run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run nx run-many -t typecheck ${{ steps.affected.outputs.projects != 'all' && format('-p @gloups/root {0}', steps.affected.outputs.projects) || '' }}
+        run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run nx run-many -t typecheck --parallel=1 ${{ steps.affected.outputs.projects != 'all' && format('-p @gloups/root {0}', steps.affected.outputs.projects) || '' }}
       - *nx-save
       - *budget
 
@@ -151,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 70
+      BUDGET: 240
     steps:
       - *start
       - *checkout
@@ -178,10 +181,10 @@ jobs:
   # with the few longest proofs this job leaves out.
   domain-proofs:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
-      # Not measured on a runner yet: set it from the first run.
-      BUDGET: 600
+      # 420 s on the Mac.
+      BUDGET: 900
       SELECTION: true
     steps:
       - *start
@@ -278,8 +281,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Not measured on a runner yet: set it from the first run. On a busy Mac
-      # the server's tests take 170 s, the domain's 114 s and the client's 7 s.
+      # On the Mac, the server's tests take up to 170 s, the domain's 114 s and
+      # the client's 7 s.
       BUDGET: 400
     strategy:
       # Report both even when one fails.
@@ -336,7 +339,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 120
+      # 95 s on the Mac.
+      BUDGET: 240
     steps:
       - *start
       - *checkout
@@ -357,9 +361,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # The Expo and React upgrade (#343) made the bundles slower: 60-106 s on
-      # main since, with cold Metro caches on the first run.
-      BUDGET: 130
+      # Four bundles, where main's 60-106 s were for one, cold caches included.
+      BUDGET: 260
     strategy:
       # Report both platforms even when one fails.
       fail-fast: false

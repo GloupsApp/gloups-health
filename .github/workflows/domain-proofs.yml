@@ -1,7 +1,7 @@
 name: Domain proofs
 
 # Every proof of the domain, with the longest, which the domain-proofs job of
-# ci.yml leaves out to answer within ten minutes.
+# ci.yml leaves out to answer sooner.
 on:
   schedule:
     - cron: "43 2 * * *"
