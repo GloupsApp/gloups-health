@@ -354,7 +354,7 @@ export const privacy = {
           ["Server logs and traces", "Up to 7 days"],
           [
             "IP addresses for rate limits",
-            "Counted a minute at a time by Cloudflare, and never written to our databases",
+            "Counted a minute at a time by Cloudflare. For stricter limits, such as sign-in attempts, we also store a count under a code made from the address, erased after about a minute",
           ],
         ],
       },
