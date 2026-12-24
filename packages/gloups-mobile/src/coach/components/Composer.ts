@@ -14,6 +14,8 @@ export const Field = Native.ref("coach's field");
 const SEND = 38;
 /** Between the bar and what is under it. */
 const MARGIN = 8;
+/** The least width the words on the AI take beside the link to the sources. */
+const BESIDE = 160;
 /** From here down, the bar tells how many questions are left. */
 const LOW = 2;
 
@@ -135,15 +137,24 @@ export const Composer = <Msg, R = never>(
         .key("sources")
         .style({
           alignItems: "center",
+          columnGap: space.sm,
           flexDirection: "row",
-          gap: space.sm,
+          // In large text the link leaves no room beside it, and goes under.
+          flexWrap: "wrap",
           paddingHorizontal: space.xs,
         })
         .children(
           Text(h, "caption", "inkSecondary")
-            .style({ flex: 1, fontSize: 12 })
+            .style({
+              flexBasis: BESIDE,
+              flexGrow: 1,
+              flexShrink: 1,
+              fontSize: 12,
+            })
             .children(t(language, "planning.coach.composer.byAi")),
-          SourcesLink(h, { props: { look: "line" } })
+          h.view
+            .style({ maxWidth: "100%" })
+            .children(SourcesLink(h, { props: { look: "line" } }))
         ),
       // The whole count is in the menu: the field only warns when it runs low.
       remaining !== null &&
