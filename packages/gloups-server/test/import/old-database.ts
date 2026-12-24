@@ -1,6 +1,7 @@
+import { runMigrations, withPgExecutor } from '@alchemy.run/sql/Migrations';
 import { BunServices } from '@effect/platform-bun';
 import { SQL } from 'bun';
-import { Array as Arr, Effect, FileSystem, Order, Record as Rec, Schedule, Schema, String as Str } from 'effect';
+import { Array as Arr, Effect, Record as Rec, Schedule, Schema, String as Str } from 'effect';
 import type { RawRow } from '../../scripts/import-neon/source.ts';
 
 /** The major version of production. */
@@ -26,9 +27,8 @@ const docker = Effect.fnUntraced(function* (...args: readonly string[]) {
   return code === 0 ? Str.trim(out) : yield* Effect.die(new Error(`docker ${args[0]}: ${out}`));
 });
 
-/** The old database, empty, as its own migrations make it, in a container of its own. */
+/** The old database, empty, as a deploy of the old server made it, in a container of its own. */
 export const startOldDatabase = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
   const id = yield* Effect.acquireRelease(
     docker(
       'run', '--rm', '--detach', '--publish', '127.0.0.1::5432', '--tmpfs', '/var/lib/postgresql',
@@ -47,11 +47,12 @@ export const startOldDatabase = Effect.gen(function* () {
 
   // The image starts its server twice, and the first one hears nobody from outside.
   yield* run('SELECT 1').pipe(Effect.sandbox, Effect.retry({ schedule: Schedule.spaced('250 millis'), times: 120 }), Effect.orDie);
-  const folders = yield* fs.readDirectory(MIGRATIONS);
-  for (const folder of Arr.sort(Arr.filter(folders, (name) => /^\d+_/u.test(name)), Order.String)) {
-    const file = yield* fs.readFileString(`${MIGRATIONS}/${folder}/migration.sql`);
-    for (const statement of Str.split(file, '--> statement-breakpoint')) yield* run(statement);
-  }
+  // As a deploy did it: Alchemy keeps a table of its own beside those of the old server.
+  yield* runMigrations({
+    input: { dir: MIGRATIONS },
+    stamped: {},
+    withExecutor: (apply) => withPgExecutor({ connectionString: url }, apply),
+  });
   return { url, run };
 }).pipe(Effect.provide(BunServices.layer), Effect.orDie);
 

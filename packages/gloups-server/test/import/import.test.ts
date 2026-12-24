@@ -145,6 +145,8 @@ describe('the move', () => {
       yield* put(database, peopleRows({ bobEmail: null }));
       yield* put(database, manyDays);
       yield* put(database, otherRows({ password, agentToken, resource: `${API}/mcp` }));
+      // Signing in rewrites the row of that way in, and PostgreSQL then gives it last.
+      yield* sql("UPDATE account SET updated_at = now() WHERE id = 'a-ada'");
 
       const refused = yield* importing('--dry-run');
       expect(refused).toMatchObject({ code: 1, out: expect.stringContaining('users bob has no email address') });

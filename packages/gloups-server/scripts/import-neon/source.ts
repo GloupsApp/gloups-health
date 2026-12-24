@@ -56,6 +56,9 @@ type Read = keyof typeof READ;
 /** Counted only: the new catalogue is loaded from its own file. */
 const CATALOGUE = 'catalog_entry';
 
+/** Left behind: which migrations Alchemy ran on the old database. It says nothing of anyone. */
+const BOOKKEEPING = '__alchemy_migrations';
+
 /** The columns that were looked at and that nothing takes. */
 const LEFT: { readonly [T in Read]?: readonly string[] } = {
   // The sign-in library keeps these.
@@ -138,7 +141,7 @@ export const readSource = Effect.fn('readSource')(function* () {
       const byTable = Arr.groupBy(columns, ({ table }) => table);
 
       const known = [...Rec.values(READ), CATALOGUE];
-      const unknown = Arr.difference(Rec.keys(byTable), known);
+      const unknown = Arr.difference(Rec.keys(byTable), [...known, BOOKKEEPING]);
       const missing = Arr.difference(known, Rec.keys(byTable));
       const strangers = Arr.flatMap(Rec.toEntries(READ), ([table, name]) => {
         const taken = TAKEN[table];
