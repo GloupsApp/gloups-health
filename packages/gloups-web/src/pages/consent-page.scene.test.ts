@@ -32,6 +32,7 @@ const scene = (
 ) =>
   HtmlScene.make(ConsentPageNoDeps, {
     clientId: "synthetic",
+    redirectUri: "https://assistant.example/callback",
     scope: "meals:read meals:write offline_access",
     ...props,
   }).pipe(
@@ -59,6 +60,42 @@ describe("connecting an assistant", () => {
         .expect(write)
         .toBeChecked();
     }));
+
+  it("says where the access goes, and warns when it is not where the assistant says it lives", () =>
+    scene(
+      (s) => {
+        s.loaded("client", {
+          client_name: "Synthetic assistant",
+          client_uri: "https://assistant.example",
+        })
+          .expect(Locator.text("evil.example"))
+          .toExist()
+          .expect(alert)
+          .toHaveText(/not the site it says it comes from/u);
+      },
+      { redirectUri: "https://evil.example/callback" }
+    ));
+
+  it("warns of nothing when the two agree", () =>
+    scene((s) => {
+      s.loaded("client", agent)
+        .expect(Locator.text("assistant.example"))
+        .toExist()
+        .expect(alert)
+        .toBeAbsent();
+    }));
+
+  it("warns of nothing when the access stays on this device", () =>
+    scene(
+      (s) => {
+        s.loaded("client", agent)
+          .expect(Locator.text("an app on this device"))
+          .toExist()
+          .expect(alert)
+          .toBeAbsent();
+      },
+      { redirectUri: "http://127.0.0.1:4100/callback" }
+    ));
 
   it("owns up to what the assistant did not say", () =>
     scene((s) => {
@@ -152,6 +189,18 @@ describe("when there is nothing to answer", () => {
           .toBeAbsent();
       },
       { clientId: "" }
+    ));
+
+  it("allows nothing that does not say where the access goes", () =>
+    scene(
+      (s) => {
+        s.loaded("client", agent)
+          .expect(heading)
+          .toHaveText("Nothing to connect")
+          .expect(role("button"))
+          .toBeAbsent();
+      },
+      { redirectUri: null }
     ));
 
   it("says there is nothing to allow when no permission is known", () =>

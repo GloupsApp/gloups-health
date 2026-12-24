@@ -26,6 +26,8 @@ import {
   Wordmark,
 } from "#components/ui";
 import {
+  destinationOf,
+  goesElsewhere,
   grantedScope,
   hostOf,
   requestedScopes,
@@ -95,6 +97,7 @@ export const ConsentPageNoDeps = Html.component({
   name: "ConsentPage",
   props: Schema.Struct({
     clientId: Schema.String,
+    redirectUri: Schema.NullOr(Schema.String),
     scope: Schema.NullOr(Schema.String),
   }),
   queries: {
@@ -190,10 +193,20 @@ export const ConsentPageNoDeps = Html.component({
         const name = client.client_name ?? "An assistant";
         const host = hostOf(client.client_uri);
         const asked = requestedScopes(h.props.scope);
+        const destination = destinationOf(h.props.redirectUri);
         const waiting = {
           "aria-disabled": model.phase === "asking" ? undefined : "true",
           type: "button",
         } as const;
+
+        if (destination === null) {
+          return page(
+            "Nothing to connect",
+            CardDescription(h).children(
+              `${name} did not say where your access would be sent, so it cannot be connected. Go back to it and connect again.`
+            )
+          );
+        }
 
         if (asked.length === 0) {
           return page(
@@ -216,6 +229,19 @@ export const ConsentPageNoDeps = Html.component({
           CardContent(h)
             .class("grid gap-5")
             .children(
+              h.p
+                .class("text-sm")
+                .children(
+                  "Your access will be sent to ",
+                  h.strong
+                    .class("font-medium break-all")
+                    .children(destination.host ?? "an app on this device"),
+                  "."
+                ),
+              goesElsewhere({ claimed: host, sentTo: destination.host }) &&
+                ErrorText(h).children(
+                  "This is not the site it says it comes from. Don’t allow it unless you know that address."
+                ),
               h.fieldset
                 .class("grid gap-3")
                 .disabled(model.phase !== "asking")

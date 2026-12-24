@@ -57,6 +57,7 @@ export const AppNoDeps = Html.component({
               key: AppRoute.print(matched),
               props: {
                 clientId: matched.search.client_id ?? "",
+                redirectUri: matched.search.redirect_uri ?? null,
                 scope: matched.search.scope ?? null,
               },
             }),
