@@ -1,6 +1,7 @@
 // A phone someone is signed in on, over the whole journal, with a model that a
 // test makes speak.
 import * as Domain from "@alchemy.run/domain";
+import type * as Native from "@effect/ui-native/Native";
 import type { Estimation, EstimationItem } from "@gloups/domain/Ai/Estimation";
 import { AiFailure } from "@gloups/domain/Ai/Failure";
 import { MealReader } from "@gloups/domain/Ai/MealReader";
@@ -23,11 +24,17 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import * as Router from "effect/ui/Router";
+import { Locator, TestHost } from "effect/ui/testing";
 
 import { FindPhoto } from "../../src/cards/FindPhoto.ts";
+import type { Look } from "../../src/kit/theme.ts";
+import { ToastHost } from "../../src/kit/ToastHost.ts";
+import { Toasts } from "../../src/kit/Toasts.ts";
 import * as Haptics from "../../src/native/services/Haptics.ts";
 import * as Photos from "../../src/native/services/Photos.ts";
+import { SignedIn } from "../../src/session/components/SignedIn.ts";
 import * as Bench from "../kit/bench.ts";
 import { logged, makePhone, monday, sam, setClock } from "../sync/journal.ts";
 
@@ -224,3 +231,47 @@ export const elsewhere = (meal: Partial<LogMeal> & Pick<LogMeal, "mealId">) =>
   Day.use((days) => days.send(logged(meal))).pipe(
     Effect.provideService(CurrentPerson, { personId: sam })
   );
+
+type Around = Parameters<typeof Bench.benchIn>[0];
+
+/** A page as the app hosts it: for someone signed in, under the toasts. */
+export const openIn =
+  (around: Around) =>
+  <R>(page: (h: Look<Bench.Said>) => Native.NoTextInput<Bench.Said, R>) =>
+    Effect.gen(function* () {
+      const drawn = yield* Bench.benchIn(around)((h) =>
+        SignedIn(h, {
+          props: { person: sam },
+          view: () =>
+            Toasts(h, {
+              view: () => h.view.children(page(h), ToastHost(h, {})),
+            }),
+        })
+      );
+      const { play } = drawn;
+
+      return {
+        ...drawn,
+        /** Waits for something the journal brings: it answers when it can. */
+        shows: (locator: Locator.Locator) =>
+          Effect.gen(function* () {
+            for (let turn = 0; turn < 200; turn += 1) {
+              yield* TestHost.settle;
+
+              if (play.root.all(locator).length > 0) {
+                return;
+              }
+
+              yield* TestClock.withLive(Effect.sleep("10 millis"));
+            }
+
+            yield* play.expect(locator).toExist();
+          }),
+      };
+    });
+
+export const open = openIn({});
+
+/** Of several alike, the first one drawn. */
+export const first = (of: Locator.Locator): Locator.Locator =>
+  Locator.make("the first", (root) => Arr.take(Locator.all(root, of), 1));

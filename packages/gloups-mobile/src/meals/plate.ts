@@ -4,11 +4,12 @@ import type { Entry, OutboxState } from "@gloups/client/Outbox";
 import type { AskEstimate } from "@gloups/domain/Day/AskEstimate.command";
 import type { DayState } from "@gloups/domain/Day/Day.state";
 import type { DayMeal } from "@gloups/domain/Day/Meal";
-import type { Aim, Reading, ReadingFailure } from "@gloups/domain/Day/Reading";
+import type { Aim, ReadingFailure } from "@gloups/domain/Day/Reading";
 import type { Food } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 
 /** Each way a question can end without a meal. */
 export type Trouble =
@@ -151,17 +152,23 @@ export const plateOf = (asked: Asked): Plate => {
   });
 };
 
-/** What the model is asked of a meal that is there. */
-export type Reread =
-  /** `aim` tells more foods from a correction of the whole. */
-  | { readonly _tag: "Going"; readonly aim: Aim }
-  | {
-      readonly _tag: "Ended";
-      readonly quota: boolean;
-      /** What to take off the day, or out of the outbox, once it is told. */
-      readonly reading: Reading | null;
-      readonly commandId: string | null;
-    };
+/** A question about a meal that is there, on its way or ended with nothing. */
+export const Reread = Schema.Struct({
+  /** For foods to add, or a correction of the whole. */
+  kind: Schema.Literals(["foods", "whole"]),
+  /** What was written. */
+  says: Schema.String,
+  state: Schema.Literals(["going", "failed", "quota"]),
+  /** What to let go of once an end is told: the write, or the reading. */
+  commandId: Schema.NullOr(Schema.String),
+  readingId: Schema.NullOr(Schema.String),
+});
+export type Reread = typeof Reread.Type;
+
+const saidIn = (aim: Aim): Pick<Reread, "kind" | "says"> => ({
+  kind: Predicate.isTagged(aim, "MoreFoods") ? "foods" : "whole",
+  says: isNew(aim) ? "" : aim.text,
+});
 
 /** The question about a meal that is there, null when there is none. */
 export const rereadOf = (asked: Asked): Reread | null => {
@@ -170,17 +177,26 @@ export const rereadOf = (asked: Asked): Reread | null => {
   if (Option.isSome(ask)) {
     const { commandId, draft } = ask.value;
     const held = heldBy(ask.value, asked.online);
+    const said = saidIn(draft.write.aim);
 
-    return held === "quota" || held === "error"
-      ? { _tag: "Ended", commandId, quota: held === "quota", reading: null }
-      : { _tag: "Going", aim: draft.write.aim };
+    // One that waits for a network is on its way: it lands by itself.
+    return held === null || held === "queued"
+      ? { ...said, commandId, readingId: null, state: "going" }
+      : {
+          ...said,
+          commandId,
+          readingId: null,
+          state: held === "quota" ? "quota" : "failed",
+        };
   }
 
   return Option.match(readingOf(asked, false), {
     onNone: () => null,
-    onSome: (reading) =>
-      reading.failed === null
-        ? { _tag: "Going", aim: reading.aim }
-        : { _tag: "Ended", commandId: null, quota: false, reading },
+    onSome: ({ aim, failed, id }) => ({
+      ...saidIn(aim),
+      commandId: null,
+      readingId: id,
+      state: failed === null ? ("going" as const) : ("failed" as const),
+    }),
   });
 };

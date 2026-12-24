@@ -1,0 +1,279 @@
+import { TestDevice } from "@effect/ui-native/testing";
+import { expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import { Locator, TestHost } from "effect/ui/testing";
+import { afterEach, vi } from "vitest";
+
+import { CameraPage } from "../../src/pages/camera.ts";
+import { AppRoute } from "../../src/routes.ts";
+import { labelled } from "../kit/bench.ts";
+import { eventually } from "../sync/journal.ts";
+import { elsewhere, firstReading, onPhone, open } from "./phone.ts";
+
+const text = Locator.text;
+const touch = { x: 0, y: 0 };
+const camera = Locator.tag("expo:DepthCamera");
+const photo = labelled("Photo to analyze");
+const NUTELLA = "3017620422003";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** An iPhone whose camera answers this, and what its permission is. */
+const allow = (
+  permission: { granted: boolean; canAskAgain: boolean },
+  afterAsking = permission
+) => {
+  vi.stubGlobal("expo", {
+    modules: {
+      DepthCamera: {
+        ViewPrototypes: {
+          DepthCamera: {
+            takePicture: () =>
+              Promise.resolve({
+                depth: { distanceCm: 35, frameWidthCm: 42 },
+                uri: "file:///cache/shot.jpg",
+              }),
+          },
+        },
+      },
+      ExpoCamera: {
+        getCameraPermissionsAsync: () => Promise.resolve(permission),
+        requestCameraPermissionsAsync: () => Promise.resolve(afterAsking),
+      },
+    },
+  });
+};
+const granted = { canAskAgain: true, granted: true };
+
+const page = (search: { readonly date?: string } = {}) =>
+  open((h) => CameraPage(h, { props: search }));
+
+it.effect("a plate is confirmed, sent with its measure, and watched", () =>
+  onPhone(({ files, model, visited }) =>
+    Effect.gen(function* () {
+      allow(granted);
+      files.set("file:///cache/shot.jpg", new Uint8Array([1]));
+      const { play, press, props, shows } = yield* page();
+      yield* shows(camera);
+      yield* play.expect(text("3 analyses left today")).toExist();
+      yield* press("Take the photo");
+      yield* shows(photo);
+      // Nothing is asked before the person says so.
+      expect(model.asked).toStrictEqual([]);
+      expect(props(labelled("Analyze the photo"))).toMatchObject({
+        accessibilityHint: "3 left",
+      });
+
+      yield* play.fire(photo, "load", {
+        source: { height: 3000, uri: "", width: 4000 },
+      });
+      expect(props(photo)).toMatchObject({ resizeMode: "contain" });
+      yield* play.fire(labelled("Optional detail"), "input", {
+        value: "  no sauce ",
+      });
+      yield* press("Analyze the photo");
+      yield* eventually(
+        Effect.sync(() => model.asked),
+        ["photo: no sauce"]
+      );
+      const { aim, mealId } = yield* firstReading;
+      expect(aim).toMatchObject({
+        evidence: { depth: { distanceCm: 35, frameWidthCm: 42 } },
+      });
+      expect(visited).toStrictEqual([
+        {
+          instead: AppRoute.Log({ search: { date: undefined, meal: mealId } }),
+        },
+      ]);
+    })
+  )
+);
+
+it.effect(
+  "a picture of the library goes the same way, and can be retaken",
+  () =>
+    onPhone(({ visited }) =>
+      Effect.gen(function* () {
+        allow(granted);
+        const { play, press, shows } = yield* page();
+        yield* shows(camera);
+        yield* press("Pick a photo");
+        yield* shows(photo);
+        yield* press("Retake the photo");
+        yield* play.expect(photo).toBeAbsent();
+        yield* play.expect(camera).toExist();
+        yield* press("Close");
+        expect(visited).toStrictEqual(["back"]);
+      })
+    )
+);
+
+it.effect("a picture that cannot be stored says so, and stays", () =>
+  onPhone(() =>
+    Effect.gen(function* () {
+      // Its file is gone.
+      allow(granted);
+      const { press, shows } = yield* page();
+      yield* shows(camera);
+      yield* press("Take the photo");
+      yield* shows(photo);
+      yield* press("Analyze the photo");
+      yield* shows(
+        text("Couldn’t prepare this photo. Retake it or pick another one.")
+      );
+      yield* shows(labelled("Retake the photo"));
+    })
+  )
+);
+
+it.effect("tells whether the plate is at a good distance", () =>
+  onPhone(() =>
+    Effect.gen(function* () {
+      allow(granted);
+      const { play, shows } = yield* page();
+      yield* shows(text("Aim at your plate, at a slight angle"));
+      for (const [distanceCm, says] of [
+        [75, "Too far, come closer"],
+        [12, "Too close, back up a little"],
+        [40, "Good distance"],
+      ] as const) {
+        yield* play.fire(camera, "distance", { distanceCm });
+        yield* play.expect(text(says)).toExist();
+      }
+    })
+  )
+);
+
+it.effect("names a packet once, and not again once it is waved away", () =>
+  onPhone(({ visited }) =>
+    Effect.gen(function* () {
+      allow(granted);
+      const { play, press, shows } = yield* page();
+      yield* shows(camera);
+      const sees = (data: string) => play.fire(camera, "barcode", { data });
+
+      yield* sees("not a barcode");
+      yield* play.expect(text("Barcode detected")).toBeAbsent();
+      yield* sees(NUTELLA);
+      yield* sees(NUTELLA);
+      // The catalogue of this server is empty.
+      yield* shows(text("This code isn’t in the database"));
+      yield* play.expect(text("Take a photo of it or describe it")).toExist();
+      yield* play.expect(labelled("See the product page")).toBeAbsent();
+      yield* press("Ignore this barcode");
+      yield* sees(NUTELLA);
+      yield* play
+        .expect(text("Aim at your plate, at a slight angle"))
+        .toExist();
+      expect(visited).toStrictEqual([]);
+    })
+  )
+);
+
+it.effect("writing keeps its letters while the drawer is closed", () =>
+  onPhone(({ visited }) =>
+    Effect.gen(function* () {
+      allow(granted);
+      const device = yield* TestDevice.TestDevice;
+      const field = labelled("What you ate");
+      const { play, press, props, shows } = yield* page();
+      yield* shows(camera);
+      yield* press("Describe the meal");
+      device.showKeyboard(300);
+      yield* play.fire(field, "input", { value: "a bowl of rice" });
+      yield* play.fire(text("Cancel"), "press", touch);
+      yield* play.expect(field).toBeAbsent();
+      yield* press("Describe the meal");
+      expect(props(field)).toMatchObject({ value: "a bowl of rice" });
+      yield* press("Analyze this meal");
+      yield* play.fire(text("Log by hand"), "press", touch);
+      expect(visited).toStrictEqual([
+        {
+          instead: AppRoute.Log({
+            search: { date: undefined, q: "a bowl of rice" },
+          }),
+        },
+        {
+          instead: AppRoute.Manual({
+            search: { date: undefined, q: "a bowl of rice" },
+          }),
+        },
+      ]);
+    })
+  )
+);
+
+it.effect("a usual meal is logged from the panel over the camera", () =>
+  onPhone(({ visited }) =>
+    Effect.gen(function* () {
+      allow(granted);
+      const { press, shows } = yield* page();
+      yield* shows(camera);
+      yield* press("Show your favorites and usuals");
+      yield* shows(text(/^Meals you log often show up here/u));
+      yield* elsewhere({ mealId: "m-1", title: "Porridge" });
+      yield* elsewhere({ mealId: "m-2", title: "Porridge" });
+      yield* shows(labelled("Log Porridge again"));
+      yield* press("Log Porridge again");
+      yield* shows(text("Added to lunch, 130\u00A0cal"));
+      expect(visited).toStrictEqual(["back"]);
+    })
+  )
+);
+
+it.effect("a past day keeps to the photo and the words", () =>
+  onPhone(({ visited }) =>
+    Effect.gen(function* () {
+      allow(granted);
+      const { play, press, shows } = yield* page({ date: "2026-12-19" });
+      yield* shows(camera);
+      yield* play.expect(text("Usuals")).toBeAbsent();
+      yield* play.fire(camera, "barcode", { data: NUTELLA });
+      yield* play.expect(text("Barcode detected")).toBeAbsent();
+      yield* press("Describe the meal");
+      yield* play.fire(labelled("What you ate"), "input", { value: "soup" });
+      yield* press("Analyze this meal");
+      expect(visited).toStrictEqual([
+        {
+          instead: AppRoute.Log({ search: { date: "2026-12-19", q: "soup" } }),
+        },
+      ]);
+    })
+  )
+);
+
+it.effect("asks for the camera in our words, and shows it once allowed", () =>
+  onPhone(() =>
+    Effect.gen(function* () {
+      allow({ canAskAgain: true, granted: false }, granted);
+      const { play, shows } = yield* page();
+      yield* shows(text("Gloups needs the camera"));
+      // The view of an iPhone does not start when it is allowed afterwards.
+      yield* play.expect(camera).toBeAbsent();
+      yield* play.fire(labelled("Allow"), "press", touch);
+      yield* shows(camera);
+    })
+  )
+);
+
+it.effect("refused for good, only the system's settings can allow it", () =>
+  onPhone(({ visited }) =>
+    Effect.gen(function* () {
+      allow({ canAskAgain: false, granted: false });
+      const device = yield* TestDevice.TestDevice;
+      const { press, shows } = yield* page();
+      yield* shows(labelled("Open settings"));
+      yield* press("Open settings");
+      expect(device.log()).toContainEqual({ _tag: "OpenSettings" });
+
+      allow(granted);
+      device.setAppState("background");
+      yield* TestHost.settle;
+      device.setAppState("active");
+      yield* shows(camera);
+      expect(visited).toStrictEqual([]);
+    })
+  )
+);

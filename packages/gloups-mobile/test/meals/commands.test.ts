@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
+import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { Favorites } from "@gloups/domain/Kitchen/Favorites.aggregate";
 import { atWallClock } from "@gloups/domain/rules/calendar";
@@ -165,7 +166,7 @@ it.effect("a deleted meal comes back as it was, without its photo", () =>
   )
 );
 
-it.effect("a meal moved to another day says which one", () =>
+it.effect("a meal whose hour is on another day goes there", () =>
   onPhone(() =>
     Effect.gen(function* () {
       yield* elsewhere({ mealId: "m-1" });
@@ -180,10 +181,15 @@ it.effect("a meal moved to another day says which one", () =>
           recent: [],
         }).effect;
 
-      yield* change(MealEdit.Eaten({ at: now - 86_400_000 })).pipe(
-        answers({ day: dayOf(sam, "2026-12-20") })
-      );
+      yield* change(MealEdit.Eaten({ at: now - 86_400_000 }));
       yield* eventually(eaten, []);
+      yield* eventually(
+        Effect.map(
+          Day.use((days) => days.get(dayOf(sam, "2026-12-20"))),
+          ({ meals: all }) => Arr.map(all, ({ id }) => id)
+        ),
+        ["m-1"]
+      );
     }).pipe(meals)
   )
 );
@@ -221,6 +227,29 @@ it.effect("a photo waits in the outbox, and is looked at meanwhile", () =>
       expect([...files.keys()]).toStrictEqual([
         `file:///cache/plates/${mealId}.jpg`,
       ]);
+    }).pipe(meals)
+  )
+);
+
+it.effect("a measure no table has is left out", () =>
+  onPhone(({ files }) =>
+    Effect.gen(function* () {
+      files.set("file:///cache/small.jpg", new Uint8Array([1]));
+      yield* Meals.AskMeal.make({
+        evidence: {
+          _tag: "Shot",
+          depth: { distanceCm: 0, frameWidthCm: 42 },
+          note: null,
+          uri: "file:///cache/small.jpg",
+        },
+        language: "en",
+        person: sam,
+      }).effect;
+      const outbox = yield* Outbox;
+      const { entries } = yield* outbox.current;
+      expect(entries[0]?.draft.write).toMatchObject({
+        aim: { evidence: { depth: null } },
+      });
     }).pipe(meals)
   )
 );

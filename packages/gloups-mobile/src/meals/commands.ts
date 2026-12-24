@@ -10,9 +10,11 @@ import { LogMeal } from "@gloups/domain/Day/LogMeal.command";
 import { DayMeal } from "@gloups/domain/Day/Meal";
 import { Aim, Depth } from "@gloups/domain/Day/Reading";
 import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
+import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { PinFavorite } from "@gloups/domain/Kitchen/PinFavorite.command";
 import { UnpinFavorite } from "@gloups/domain/Kitchen/UnpinFavorite.command";
 import { UseFavorite } from "@gloups/domain/Kitchen/UseFavorite.command";
+import { MealTip } from "@gloups/domain/Library/tips";
 import { PersonId } from "@gloups/domain/Person.id";
 import { Instant } from "@gloups/domain/rules/calendar";
 import { snapshot } from "@gloups/domain/rules/favorite";
@@ -34,6 +36,8 @@ import { Files } from "#native/services/Files";
 import { Haptics } from "#native/services/Haptics";
 import { keepPhoto } from "#sync/WaitingPhotos";
 
+import { ShrinkShot } from "./components/PhotoConfirmation.ts";
+import { FindShot } from "./components/PlatePicture.ts";
 import { draftOf, MealEdit } from "./edits.ts";
 import { dayAt, moment, notedAt } from "./moment.ts";
 import { shotName, shotsFolder } from "./shots.ts";
@@ -55,7 +59,7 @@ const keeper = Effect.map(Outbox, ({ add }) =>
 );
 
 /** What a toast says of a write, with the way back. */
-const Told = Schema.Struct({
+export const Told = Schema.Struct({
   message: Schema.String,
   action: Schema.optional(
     Schema.Struct({ label: Schema.String, run: ToastEffect })
@@ -228,7 +232,7 @@ export class DeleteMeal extends Command.Service<DeleteMeal>()(
   );
 }
 
-/** Changes a meal that is there, and answers the day it is on from then on. */
+/** Changes a meal that is there. */
 export class ChangeMeal extends Command.Service<ChangeMeal>()(
   "meals/ChangeMeal",
   {
@@ -242,7 +246,7 @@ export class ChangeMeal extends Command.Service<ChangeMeal>()(
         Schema.Struct({ eatenAt: Instant, mealType: MealType })
       ),
     },
-    success: Schema.Struct({ day: DayId }),
+    success: Schema.Void,
     error: NotKept,
   }
 ) {
@@ -253,16 +257,9 @@ export class ChangeMeal extends Command.Service<ChangeMeal>()(
           const { zone } = yield* moment;
           const draft = draftOf({ ...change, name: yield* newName, zone });
 
-          if (draft === null) {
-            return { day: change.day };
+          if (draft !== null) {
+            yield* keep(draft);
           }
-
-          yield* keep(draft);
-          const { write } = draft;
-
-          return {
-            day: Predicate.isTagged(write, "MoveMeal") ? write.to : change.day,
-          };
         },
         notKept,
         Effect.uninterruptible
@@ -281,6 +278,16 @@ const Evidence = Schema.Union([
     depth: Schema.NullOr(Depth),
   }),
 ]);
+
+const within = (value: number, most: number) => value > 0 && value <= most;
+
+/** What the sensor measured, when it makes sense at a table. */
+const measured = (depth: Depth | null) =>
+  depth !== null &&
+  within(depth.distanceCm, 300) &&
+  within(depth.frameWidthCm, 200)
+    ? depth
+    : null;
 
 /** Asks what was eaten, and answers the name the meal will have. */
 export class AskMeal extends Command.Service<AskMeal>()("meals/AskMeal", {
@@ -346,7 +353,7 @@ export class AskMeal extends Command.Service<AskMeal>()("meals/AskMeal", {
               photo,
               write: ask({
                 _tag: "NewMeal",
-                evidence: { _tag: "Photo", depth, key, note },
+                evidence: { _tag: "Photo", depth: measured(depth), key, note },
               }),
             }).pipe(Effect.onError(() => waiting.remove(photo)));
           }
@@ -438,6 +445,25 @@ export class LetGo extends Command.Service<LetGo>()("meals/LetGo", {
   );
 }
 
+/**
+ * What could make a meal just read lighter, asked once it is shown. A command
+ * and not a query: a query asks again each time the app comes back, and the
+ * model is paid each time.
+ */
+export class ReadTips extends Command.Service<ReadTips>()("meals/ReadTips", {
+  args: { day: DayId, language: Language, mealId: Schema.String },
+  success: Schema.Array(MealTip),
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      GloupsApi.Client,
+      (api) => (meal) =>
+        // Most answers are empty, and a failure is nothing to propose.
+        Effect.orElseSucceed(api.MealTips(meal), () => [])
+    )
+  );
+}
+
 /** Keeps a meal, or one of its foods, as a favourite. */
 export class Pin extends Command.Service<Pin>()("meals/Pin", {
   args: {
@@ -489,9 +515,12 @@ export const layer = Layer.mergeAll(
   AskMeal.layer,
   ChangeMeal.layer,
   DeleteMeal.layer,
+  FindShot.layer,
+  ShrinkShot.layer,
   LetGo.layer,
   LogKnown.layer,
   Pin.layer,
+  ReadTips.layer,
   SendNow.layer,
   Unpin.layer
 );

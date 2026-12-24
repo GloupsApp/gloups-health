@@ -138,7 +138,13 @@ describe("a meal asked about", () => {
     });
 
     expect(plateOf(asked)).toMatchObject({ _tag: "Meal" });
-    expect(rereadOf(asked)).toStrictEqual({ _tag: "Going", aim: correction });
+    expect(rereadOf(asked)).toStrictEqual({
+      commandId: "c1",
+      kind: "whole",
+      readingId: null,
+      says: "smaller",
+      state: "going",
+    });
   });
 });
 
@@ -147,14 +153,15 @@ describe("a question about a meal that is there", () => {
     const failed = reading({ aim: correction, failed: "no_food", id: "r2" });
 
     expect(rereadOf(seen({ day: { reading: [failed] } }))).toStrictEqual({
-      _tag: "Ended",
       commandId: null,
-      quota: false,
-      reading: failed,
+      kind: "whole",
+      readingId: "r2",
+      says: "smaller",
+      state: "failed",
     });
     expect(
       rereadOf(seen({ entries: [entry({ waitsUntil: now + 1 }, correction)] }))
-    ).toMatchObject({ _tag: "Ended", commandId: "c1", quota: true });
+    ).toMatchObject({ commandId: "c1", state: "quota" });
     expect(rereadOf(seen({ day: { reading: [reading()] } }))).toBeNull();
   });
 });
