@@ -2,6 +2,7 @@ import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
 import { Gloups, GloupsHandlers } from '@gloups/domain/Gloups.model';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
+import { SilentModel } from '@gloups/domain/testing/silence';
 import { Effect, Layer, Schema } from 'effect';
 import { HttpClient, HttpClientResponse, HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { EdgeLive } from '../../src/Edge/EdgeLive.ts';
@@ -19,7 +20,6 @@ import { Settings } from '../../src/Settings.ts';
 import { observeRequests } from '../../src/Telemetry/Metrics.ts';
 import { MobileEvents } from '../../src/Telemetry/MobileEvents.ts';
 import { PrivateTelemetry } from '../../src/Telemetry/PrivateTelemetry.ts';
-import { Silence } from './silence.ts';
 
 let accountsDown = false;
 
@@ -49,7 +49,7 @@ const NoOutside = Layer.succeed(
 const Hosted = Layer.mergeAll(AgentGrants.layer, SessionLive).pipe(
   Layer.provideMerge(Auth.layer),
   Layer.provideMerge(ThrottleLive),
-  Layer.provideMerge(Gloups.layer(GloupsHandlers).pipe(Layer.provide([PhotoStoreLive, Silence]))),
+  Layer.provideMerge(Gloups.layer(GloupsHandlers).pipe(Layer.provide([PhotoStoreLive, SilentModel]))),
   Layer.provideMerge(
     Layer.mergeAll(
       AccountDirectoryLive,

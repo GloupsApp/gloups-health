@@ -14,6 +14,7 @@ import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { PersonId } from "@gloups/domain/Person.id";
 import { declared, type Food } from "@gloups/domain/rules/meal";
 import { Session } from "@gloups/domain/Session.middleware";
+import { Silence } from "@gloups/domain/testing/silence";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -82,7 +83,7 @@ export const journal = (person: PersonId = sam) =>
       Layer.succeed(Throttle, (effect) => effect),
     ]),
     Layer.provideMerge(Gloups.layer(GloupsHandlers)),
-    Layer.provide(Domain.InMemory)
+    Layer.provide([Domain.InMemory, Silence])
   );
 
 /** The person agreed to have their health data kept. */

@@ -18,6 +18,8 @@ other import.
 | `test/` | Stories (`*.story.test.ts`), proofs (`*.prove.test.ts`), what only a real host shows (`*.workerd.ts`), and `rules/` |
 
 Import a file by its name: `@gloups/domain/rules/day`. There is no barrel file.
+A package whose tests host the whole model takes its outside systems from
+`@gloups/domain/testing/silence`, where nobody ever answers.
 
 ## Conventions
 

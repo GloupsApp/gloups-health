@@ -12,6 +12,7 @@ import { Gloups, GloupsHandlers } from '../src/Gloups.model.ts';
 import { PhotoStore } from '../src/PhotoStore.external.ts';
 import { type Script, scripted } from './Coach.fixtures.ts';
 import { writer } from './Kitchen.fixtures.ts';
+import { EmptyCatalogue } from './silence.ts';
 
 /** The model of the whole of Gloups, as scripted. What a test does not script must not be asked. */
 export const model = (script: Script = {}) =>
@@ -34,19 +35,6 @@ export const gloups = (script?: Script) =>
     layer: GloupsHandlers.pipe(Layer.provide(model(script))),
     stub: [AccountDirectory, Catalogue, PhotoStore],
   });
-
-const EmptyCatalogue = Catalogue.toLayer(
-  Effect.succeed({
-    product: () => Effect.succeed(null),
-    fetchProduct: () => Effect.succeed(null),
-    saveProduct: () => Effect.void,
-    entry: () => Effect.succeed(null),
-    search: () => Effect.succeed([]),
-    alternatives: () => Effect.succeed([]),
-    additives: ({ codes }) => Effect.succeed({ known: [], unread: codes }),
-    manifest: () => Effect.succeed(null),
-  }),
-);
 
 /** The outside systems in memory: the photos there are, and the accounts that went. */
 export function outside() {

@@ -4,6 +4,7 @@ import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import { PersonId } from '@gloups/domain/Person.id';
 import { Session, Unauthorized } from '@gloups/domain/Session.middleware';
 import { Throttle, Throttled } from '@gloups/domain/Throttle.middleware';
+import { Silence } from '@gloups/domain/testing/silence';
 import { PHOTO_MAX_BYTES } from '@gloups/contracts';
 import * as Domain from '@alchemy.run/domain';
 import { describe, expect, it, vi } from '@effect/vitest';
@@ -20,7 +21,6 @@ import { PhotoServer } from '../src/photos.ts';
 import { type Verdict, verdictOf } from '../src/verdict.ts';
 import { asked, logged, monday } from './fixtures.ts';
 import { answers } from './phone.ts';
-import { Silence } from './ports.ts';
 
 const token = Redacted.make('sam');
 type Answer = (request: Request) => Promise<Response> | Response;

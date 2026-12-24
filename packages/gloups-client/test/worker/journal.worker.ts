@@ -6,13 +6,12 @@ import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import { PersonId } from '@gloups/domain/Person.id';
 import { Session, Unauthorized } from '@gloups/domain/Session.middleware';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
+import { Silence } from '@gloups/domain/testing/silence';
 import * as Effect from 'effect/Effect';
 import { HttpServerRequest } from 'effect/http/HttpServerRequest';
 import * as HttpServerResponse from 'effect/http/HttpServerResponse';
 import * as Layer from 'effect/Layer';
 import * as Str from 'effect/String';
-
-import { Silence } from '../ports.ts';
 
 /** Whoever the token names is signed in. The server's own check is tested with the sessions it reads. */
 const SignedInByToken = Layer.succeed(Session, (effect, { headers }) => {

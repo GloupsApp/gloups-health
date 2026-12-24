@@ -10,6 +10,7 @@ import type { PersonId } from '@gloups/domain/Person.id';
 import { ReadingPlate } from '@gloups/domain/Reading/ReadingPlate.policy';
 import { Session } from '@gloups/domain/Session.middleware';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
+import { Silence } from '@gloups/domain/testing/silence';
 import * as Arr from 'effect/Array';
 import * as Context from 'effect/Context';
 import { expect } from '@effect/vitest';
@@ -31,7 +32,6 @@ import { PhotoFiles, PhotoServer, PhotoUnreadable } from '../src/photos.ts';
 import { keptFor } from '../src/phone.ts';
 import { personStore } from '../src/storage.ts';
 import { sam } from './fixtures.ts';
-import { Silence } from './ports.ts';
 
 const SignedIn = Layer.succeed(Session, (effect) =>
   Effect.provideService(effect, CurrentPerson, { personId: sam }),
