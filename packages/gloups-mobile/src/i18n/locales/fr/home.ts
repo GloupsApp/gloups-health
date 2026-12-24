@@ -143,7 +143,8 @@ export const home: Messages<typeof en> = {
   },
   headline: {
     approx: "cal environ",
-    macro: "{{label}} {{grams}} grammes",
+    macro_one: "{{label}} {{count}} gramme",
+    macro_other: "{{label}} {{count}} grammes",
     photo: "Voir la photo en grand",
     photos: "Voir les {{n}} photos",
   },
@@ -359,8 +360,10 @@ export const home: Messages<typeof en> = {
   ring: {
     agoHours: "lu il y a {{n}} h",
     alcohol: {
-      label:
-        "Alcool, {{grams}} grammes, {{kcal}} calories comptées dans le mangé, hors macros",
+      label_one:
+        "Alcool, {{count}} gramme, {{kcal}} calories comptées dans le mangé, hors macros",
+      label_other:
+        "Alcool, {{count}} grammes, {{kcal}} calories comptées dans le mangé, hors macros",
       outside: "hors macros",
       title: "Alcool",
     },
@@ -397,8 +400,11 @@ export const home: Messages<typeof en> = {
       pastSpent: "{{kcal}} calories au-dessus de l'équilibre",
       until: ". Encore {{until}} calories et ton objectif du jour monte",
     },
-    macroLabel: "{{label}}, {{consumed}} grammes sur {{target}}",
-    macroLabelOver: "{{label}}, {{consumed}} grammes sur {{target}}, au-dessus",
+    macroLabel_one: "{{label}}, {{count}} gramme sur {{target}}",
+    macroLabel_other: "{{label}}, {{count}} grammes sur {{target}}",
+    macroLabelOver_one: "{{label}}, {{count}} gramme sur {{target}}, au-dessus",
+    macroLabelOver_other:
+      "{{label}}, {{count}} grammes sur {{target}}, au-dessus",
     moved: "Bougé",
     movedRaisedLabel:
       "{{moved}} calories bougées, {{bonus}} calories de plus à manger",

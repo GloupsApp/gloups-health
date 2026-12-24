@@ -99,7 +99,9 @@ export const planning: Messages<typeof en> = {
       title: "Pas de réseau",
     },
     plate: {
-      a11y: "{{title}}, {{kcal}} calories, {{protein}} grammes de protéines",
+      a11y_one: "{{title}}, {{kcal}} calories, {{count}} gramme de protéines",
+      a11y_other:
+        "{{title}}, {{kcal}} calories, {{count}} grammes de protéines",
       figures: "{{kcal}} cal · {{protein}} g prot.",
       note: "Noter dans le journal",
       preparing: "Assiette en préparation",
@@ -321,7 +323,8 @@ export const planning: Messages<typeof en> = {
       vegetarian: "Végétarien",
     },
   },
-  macroA11y: "{{macro}}, {{grams}} grammes",
+  macroA11y_one: "{{macro}}, {{count}} gramme",
+  macroA11y_other: "{{macro}}, {{count}} grammes",
   planned: {
     meal: "{{meal}} prévu",
     snack: "{{meal}} prévue",
@@ -376,7 +379,7 @@ export const planning: Messages<typeof en> = {
     },
   },
   session: {
-    alert: "{{what}} : le minuteur a sonné",
+    alert: "Minuteur terminé : {{what}}",
     boxing: "Mise en boîtes · {{boxes}} boîtes",
     cancel: "Annuler ce batch",
     cancelAlert: {

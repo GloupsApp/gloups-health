@@ -13,6 +13,7 @@ import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Result from "effect/Result";
@@ -50,7 +51,12 @@ import {
   Ticked,
   Unreached,
 } from "#plans/components/parts";
-import { alertsOf, TimerAlerts } from "#plans/components/TimerAlerts";
+import {
+  alertsOf,
+  AskToRing,
+  AskToRingLive,
+  TimerAlerts,
+} from "#plans/components/TimerAlerts";
 import { TimerCapsule } from "#plans/components/TimerCapsule";
 import * as Kept from "#plans/kept";
 import { isUnreached, shoppingOf } from "#plans/sheets";
@@ -74,6 +80,7 @@ const Message = UiSchema.TaggedEnum({
     step: Schema.Int,
     endsAt: Schema.Int,
   },
+  AnsweredRing: { asked: Schema.Boolean },
   PressedShopped: { batchId: Schema.String, shopped: Schema.Boolean },
   PressedItem: { itemId: Schema.String, checked: Schema.Boolean },
   PressedCallOff: { batchId: Schema.String },
@@ -575,6 +582,8 @@ const BatchSessionPageNoDeps = Native.component({
     isRead: Schema.Boolean,
     kept: Schema.NullOr(Kept.Progress),
     leaving: Schema.Boolean,
+    /** How often they answered whether the phone may ring. */
+    answers: Schema.Int,
   }),
   message: Message,
   reads: { app: Ambient, person: SignedIn },
@@ -590,7 +599,13 @@ const BatchSessionPageNoDeps = Native.component({
     },
   },
 }).make({
-  init: () => ({ isRead: false, kept: null, leaving: false, now: null }),
+  init: () => ({
+    answers: 0,
+    isRead: false,
+    kept: null,
+    leaving: false,
+    now: null,
+  }),
   subscriptions: () => [ticking((now) => Message.ToldNow({ now })), awake],
   update: {
     AnsweredCallOff: ($, { batchId, sure }) =>
@@ -610,6 +625,8 @@ const BatchSessionPageNoDeps = Native.component({
             )
           )
         : $.model,
+    AnsweredRing: ($, { asked }) =>
+      asked ? $.evolve({ answers: Num.increment }) : $.model,
     // Straight back to the choices, so a new session starts from scratch.
     CalledOff: ($) => $.run(AppRoute.Week.replace().pipe(Command.asNoop)),
     Failed: ($, { trouble }) =>
@@ -694,7 +711,10 @@ const BatchSessionPageNoDeps = Native.component({
       };
 
       return $.evolve({ kept: () => kept }).run(
-        Kept.KeepProgress.make({ person: $.reads.person, progress: kept })
+        Kept.KeepProgress.make({ person: $.reads.person, progress: kept }),
+        AskToRing.make({}).pipe(
+          Command.map((asked) => Message.AnsweredRing({ asked }))
+        )
       );
     },
     ToldNow: ($, { now }) => {
@@ -709,7 +729,7 @@ const BatchSessionPageNoDeps = Native.component({
           );
     },
   },
-  view: (h, { isRead, kept, leaving, now }) => {
+  view: (h, { answers, isRead, kept, leaving, now }) => {
     const { person } = h.reads;
     const { insets, language, scheme } = h.reads.app;
     const { color } = theme(scheme);
@@ -727,8 +747,6 @@ const BatchSessionPageNoDeps = Native.component({
 
     if (session === null) {
       return page.children(
-        // Nothing cooks any more, unless nobody could say.
-        !isUnreached(cooking) && TimerAlerts(h, { props: { alerts: [] } }),
         Body(h).children(
           Back(h),
           !leaving &&
@@ -765,7 +783,7 @@ const BatchSessionPageNoDeps = Native.component({
     });
 
     const alerts = TimerAlerts(h, {
-      props: { alerts: alertsOf(timers, language) },
+      props: { alerts: alertsOf(timers, language), answers },
     });
 
     if (!progress.shopped && items.length > 0) {
@@ -788,5 +806,5 @@ const BatchSessionPageNoDeps = Native.component({
 });
 
 export const BatchSessionPage = BatchSessionPageNoDeps.pipe(
-  Component.provide(Layer.merge(Kitchen.layer, Kept.layer))
+  Component.provide(Layer.mergeAll(AskToRingLive, Kept.layer, Kitchen.layer))
 );

@@ -22,7 +22,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { FetchCatalogue, HearOf, RemoveCatalogue } from "#catalogue/commands";
 import { CatalogueHere } from "#catalogue/queries/CatalogueHere";
 import type { CatalogueState } from "#catalogue/services/OfflineCatalogue";
-import { dateFormat, formatNumber } from "#i18n/format";
+import { formatDate, formatNumber } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
@@ -59,9 +59,11 @@ const dayOf = (version: string, locale: string): string =>
   Option.match(DateTime.make(version), {
     onNone: () => version,
     onSome: (built) =>
-      dateFormat({ day: "numeric", month: "long" }, locale).format(
-        DateTime.toEpochMillis(built)
-      ),
+      formatDate(DateTime.toEpochMillis(built), {
+        day: "numeric",
+        locale,
+        month: "long",
+      }),
   });
 
 interface Standing {

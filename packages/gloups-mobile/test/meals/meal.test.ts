@@ -256,6 +256,35 @@ it.effect("a sentence corrects it, and the button says so meanwhile", () =>
   )
 );
 
+it.effect("a sentence is sent by a button that never scrolls away", () =>
+  onPhone(({ model }) =>
+    Effect.gen(function* () {
+      yield* elsewhere(dinner);
+      const { play, press, shows } = yield* page();
+      yield* shows(text("438"));
+      yield* press("More actions");
+      yield* play.fire(text("Correct in a sentence"), "press", touch);
+      const send = labelled("Recalculate");
+      yield* play.expect(send).toExist();
+      yield* play
+        .expect(Locator.inside(Locator.tag("scroll"), send))
+        .toBeAbsent();
+      // Only what belongs to the sentence is left on the page.
+      yield* play.expect(labelled("More actions")).toBeAbsent();
+
+      yield* play.fire(labelled("Your correction"), "input", {
+        value: "no rice",
+      });
+      yield* press("Recalculate");
+      yield* eventually(
+        Effect.sync(() => model.asked),
+        ["correct: no rice"]
+      );
+      yield* shows(labelled("More actions"));
+    })
+  )
+);
+
 it.effect("a meal changed while a sentence was read keeps the change", () =>
   onPhone(({ model, network }) =>
     Effect.gen(function* () {

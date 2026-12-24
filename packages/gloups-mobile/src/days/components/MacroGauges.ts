@@ -43,7 +43,7 @@ const Gauge = <Msg>(
         language,
         isPast ? "home.ring.macroLabelOver" : "home.ring.macroLabel",
         {
-          consumed: Math.round(consumedG),
+          count: Math.round(consumedG),
           label: label(language),
           target: Math.round(targetG),
         }
@@ -54,7 +54,7 @@ const Gauge = <Msg>(
       h.text
         .props({ maxFontSizeMultiplier: 1.3, numberOfLines: 1 })
         .style(small)
-        .children(key === "fiber" ? label(language) : `${short(language)}.`),
+        .children(short(language)),
       h.view
         .style({ ...bar, backgroundColor: COLOR.line, overflow: "hidden" })
         .children(

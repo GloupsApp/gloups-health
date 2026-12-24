@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Semaphore from "effect/Semaphore";
 
 import { Files } from "#native/services/Files";
 
@@ -15,6 +16,13 @@ export const shotsFolder = Effect.gen(function* () {
 
   return `${yield* cache}${SHOTS}/`;
 });
+
+/**
+ * Held while the photo of a plate is being kept for its meal, so that the page
+ * it was confirmed on does not forget it meanwhile. One for the app: a meal is
+ * asked for even once its page is gone.
+ */
+export const keeping = Semaphore.makeUnsafe(1);
 
 /** Where the camera, the picker and what makes a photo smaller leave their files. */
 export const ORIGINALS = [

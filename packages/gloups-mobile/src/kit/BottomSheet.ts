@@ -58,11 +58,19 @@ export const BottomSheet = <Msg, R = never, RT = never>(
       })
     );
 
-  const card = h.view.style({ flex: 1 }).children(
-    // It does not give under the finger, and a screen reader has the OK.
+  const card = h.view.style({ flex: 1, justifyContent: "flex-end" }).children(
+    // It does not give under the finger, and a screen reader has the OK. It
+    // goes under the card too, or the page shows bright around its corners.
     h.view
       .props({ importantForAccessibility: "no" })
-      .style({ backgroundColor: overlay.backdrop, flex: 1 })
+      .style({
+        backgroundColor: overlay.backdrop,
+        bottom: 0,
+        left: 0,
+        position: "absolute",
+        right: 0,
+        top: 0,
+      })
       .on("press", close),
     h.view
       .props({ accessibilityViewIsModal: true })

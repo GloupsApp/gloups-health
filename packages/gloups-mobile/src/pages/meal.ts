@@ -1,6 +1,7 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
 import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Dimensions from "@effect/ui-native/kit/Dimensions";
+import { KeyboardAvoidingView } from "@effect/ui-native/kit/KeyboardAvoidingView";
 import * as Native from "@effect/ui-native/Native";
 import { shownFavorites } from "@gloups/client/overlay";
 import {
@@ -37,13 +38,13 @@ import { MealPhoto } from "#cards/MealPhoto";
 import { Unpin, UnpinLive } from "#favorites/commands";
 import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
-import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
 import { Glass } from "#kit/Glass";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
+import { keyboardOffset } from "#kit/keyboard";
 import { sheetTop } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
@@ -315,12 +316,14 @@ const Hero = (
         id: "photo",
         onPress: Message.PressedPhoto(),
       })
-        .prop(
-          "accessibilityLabel",
-          count > 1
-            ? t(language, "logging.meal.photosLabel", { count })
-            : t(language, "logging.productScreen.enlarge")
-        )
+        .props({
+          accessibilityLabel:
+            count > 1
+              ? t(language, "logging.meal.photosLabel", { count })
+              : t(language, "logging.productScreen.enlarge"),
+          // A drawing leads nowhere.
+          accessible: photo !== undefined,
+        })
         .children(
           photo === undefined
             ? DishArt(h, { mealType, radius: 0, size: HERO - 40, title })
@@ -769,35 +772,45 @@ const Page = Native.component({
               }),
           },
         }),
-        h.view
-          .style({
-            flexDirection: "row",
-            justifyContent: "space-between",
-            left: space.screen,
-            pointerEvents: "box-none",
-            position: "absolute",
-            right: space.screen,
-            top: sheetTop(app),
-          })
-          .children(
-            Corner(h, {
-              icon: "close",
-              label: t(language, "common.close"),
-              onPress: Message.PressedClose(),
-              size: 17,
-            }),
-            Corner(h, {
-              busy,
-              icon: "more",
-              label: t(language, "logging.meal.more"),
-              onPress: Message.PressedMenu(),
-              size: 18,
+        // The correction has its own way out.
+        !correcting &&
+          h.view
+            .style({
+              flexDirection: "row",
+              justifyContent: "space-between",
+              left: space.screen,
+              pointerEvents: "box-none",
+              position: "absolute",
+              right: space.screen,
+              top: sheetTop(app),
             })
-          ),
+            .children(
+              Corner(h, {
+                icon: "close",
+                label: t(language, "common.close"),
+                onPress: Message.PressedClose(),
+                size: 17,
+              }),
+              Corner(h, {
+                busy,
+                icon: "more",
+                label: t(language, "logging.meal.more"),
+                onPress: Message.PressedMenu(),
+                size: 18,
+              })
+            ),
         menu && Menu(h, actionsOf({ at, favorites, language, meal, person }))
       );
 
-    return AboveKeyboard(h, page);
+    return KeyboardAvoidingView(h, {
+      props: {
+        // On iOS the meal scrolls clear of the keyboard, and only the button of
+        // a correction has to be lifted over it.
+        enabled: correcting || app.os === "android",
+        offset: keyboardOffset(app),
+      },
+      view: ({ root }) => root(page),
+    });
   },
 });
 

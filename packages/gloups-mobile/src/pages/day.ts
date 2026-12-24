@@ -29,7 +29,7 @@ import {
   type Trouble,
 } from "#days/day";
 import { pastMoments } from "#days/moments";
-import { dateFormat } from "#i18n/format";
+import { formatDate } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Glass } from "#kit/Glass";
@@ -68,19 +68,17 @@ const titleOf = (
   date: string,
   { locale, today }: { readonly locale: string; readonly today: string }
 ) =>
-  dateFormat(
-    {
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-      weekday: "long",
-      // A date of another year says so.
-      ...(Str.slice(0, 4)(date) === Str.slice(0, 4)(today)
-        ? {}
-        : { year: "numeric" }),
-    },
-    locale
-  ).format(noon(date));
+  formatDate(noon(date), {
+    day: "numeric",
+    locale,
+    month: "long",
+    timeZone: "UTC",
+    weekday: "long",
+    // A date of another year says so.
+    ...(Str.slice(0, 4)(date) === Str.slice(0, 4)(today)
+      ? {}
+      : { year: "numeric" }),
+  });
 
 /** Nothing of the day was ever read here: why, and a way to try again. */
 const Failed = (h: Look<Message>, trouble: Trouble) => {

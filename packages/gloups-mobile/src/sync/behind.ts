@@ -1,6 +1,11 @@
 import { Outbox, type OutboxState } from "@gloups/client/Outbox";
 import { shownBody, shownDay } from "@gloups/client/overlay";
-import { SavedBody, SavedDay, SavedMe } from "@gloups/client/saved";
+import {
+  SavedBody,
+  SavedCooking,
+  SavedDay,
+  SavedMe,
+} from "@gloups/client/saved";
 import { streamsOf } from "@gloups/client/Write";
 import { SetTimeZone } from "@gloups/domain/Body/SetTimeZone.command";
 import { DayId, dayOf } from "@gloups/domain/Day/Day.id";
@@ -22,6 +27,7 @@ import * as Str from "effect/String";
 
 import { phoneZone } from "#native/phone-zone";
 import { Widget } from "#native/services/Widget";
+import { keepAlertsOf } from "#plans/timer-alerts";
 import { Reminders } from "#reminders/Reminders";
 
 import { HealthMeals, healthMealsLive } from "./HealthMeals.ts";
@@ -236,6 +242,22 @@ const telling = Effect.fnUntraced(function* <R>({
 });
 
 /**
+ * Lets no timer ring for a session that is gone, whichever screen or phone
+ * called it off or began another, and even while this app was closed.
+ */
+const hushing = (person: PersonId) =>
+  SavedCooking.changes({ person }).pipe(
+    // What was saved may be older than the timers.
+    Stream.filter(AsyncResult.isSuccess),
+    Stream.filter(({ waiting }) => !waiting),
+    Stream.map(
+      ({ value: { state } }) => Option.getOrNull(state)?.current?.id ?? null
+    ),
+    Stream.changes,
+    Stream.runForEach((batchId) => keepAlertsOf({ batchId, person }))
+  );
+
+/**
  * Everything that goes on behind the screens of whoever is signed in. It lives
  * and ends with the Layer of their session, and is built over it.
  */
@@ -248,7 +270,8 @@ export const behindTheScreens = <R>(options: Options<R>) => {
     subscribing(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     mirroring(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     travelling(person).pipe(Effect.forkScoped, Layer.effectDiscard),
-    telling(options).pipe(Effect.forkScoped, Layer.effectDiscard)
+    telling(options).pipe(Effect.forkScoped, Layer.effectDiscard),
+    hushing(person).pipe(Effect.forkScoped, Layer.effectDiscard)
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(

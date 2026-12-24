@@ -128,7 +128,8 @@ const Scale = <Msg>(
   const { high, low, unit: scaleUnit } = NUTRIENT_SCALE[key];
   const isEnergy = key === "energy";
   const word = t(language, `details.nutrient.level.${levelOf(finding)}`);
-  const value = formatDecimal(Num.round(finding.value, 1), language);
+  const count = Num.round(finding.value, 1);
+  const value = formatDecimal(count, language);
   // Half again the upper mark, so that a product past it still shows.
   const span = high * 1.5;
   const at = Math.min(1, placeOf(finding, product) / span);
@@ -149,7 +150,8 @@ const Scale = <Msg>(
             : scaleUnit,
         unit: t(
           language,
-          isEnergy ? "details.nutrient.calories" : "details.nutrient.grams"
+          isEnergy ? "details.nutrient.calories" : "details.nutrient.grams",
+          { count }
         ),
         value,
       }),

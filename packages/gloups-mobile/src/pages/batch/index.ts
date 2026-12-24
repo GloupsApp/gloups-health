@@ -202,7 +202,16 @@ const statusOf = ({
 /** The dishes as they are written, then the plan, while a session is composed. */
 const Composing = (
   h: Look<Message>,
-  { away, run }: { readonly run: RunState; readonly away: boolean }
+  {
+    away,
+    draft,
+    run,
+  }: {
+    readonly run: RunState;
+    readonly away: boolean;
+    /** The session a dish is written for. */
+    readonly draft: CookingSession | null;
+  }
 ) => {
   const { language } = h.reads.app;
   const { parts, wish } = run;
@@ -214,6 +223,7 @@ const Composing = (
     : isTagged(wish, "Dish")
       ? 1
       : 2;
+  const people = isTagged(wish, "Batch") ? wish.people : draft?.people;
   const missing = Math.max(0, dishes - written.length);
 
   return [
@@ -235,7 +245,7 @@ const Composing = (
       },
     }),
     Group(h).children(
-      Arr.map(written, (dish, index) => Recipe(h, { dish, index })),
+      Arr.map(written, (dish, index) => Recipe(h, { dish, index, people })),
       missing === 0
         ? CookingPlace(h, {
             id: "plan",
@@ -846,6 +856,7 @@ const BatchPageNoDeps = Native.component({
             away: AsyncResult.isSuccess(answer)
               ? answer.waiting
               : !asking && watched !== run,
+            draft: cooking.draft,
             run: {
               ...answered,
               wish: answered.wish ?? model.wish,

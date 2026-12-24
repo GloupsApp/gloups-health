@@ -315,7 +315,7 @@ export const PaywallPage = Native.component({
     const { language, scheme } = h.reads.app;
     const { space } = theme(scheme);
     // What brought them here is said first.
-    const { reason = "quota" } = h.props;
+    const { reason = "settings" } = h.props;
 
     if (paysNow({ me: h.queries.me, now })) {
       return Sheet(h, {

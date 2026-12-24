@@ -159,6 +159,7 @@ interface Shown {
   readonly waiting: boolean;
   /** The person's latest meals, latest first. */
   readonly habits: readonly PastDayMeal[];
+  readonly onScreen: boolean;
   /** Whether there are days before this one. */
   readonly isReturning: boolean;
   /** When Health was last read, null if it never was. */
@@ -172,6 +173,7 @@ const Head = (
     habits,
     isReturning,
     model: { arrived, plan: opened },
+    onScreen,
     person,
     readAt,
     shown: { body, day, entries, summary },
@@ -255,7 +257,7 @@ const Head = (
       ),
     QuotaLink(h, { fallback: () => h.view, props: { now } }),
     Arr.isReadonlyArrayNonEmpty(summary.meals) &&
-      RemindersOffer(h, { fallback: () => h.view }),
+      RemindersOffer(h, { fallback: () => h.view, props: { onScreen } }),
     summary.adjustment !== null &&
       review !== null &&
       BudgetNotice(h, {
@@ -288,6 +290,10 @@ const Head = (
 
 const TodayTabNoDeps = Native.component({
   name: "TodayTab",
+  props: Schema.Struct({
+    /** Whether it is looked at: neither another tab nor a screen is over it. */
+    onScreen: Schema.Boolean,
+  }),
   model: Model,
   message: Message,
   events: TodayTabEvents,
@@ -381,8 +387,10 @@ const TodayTabNoDeps = Native.component({
         held: () => holds,
       });
 
-      // The others make room, but on the first read there are none.
-      return held === null
+      // The others make room, but on the first read there are none. Native
+      // would move the screen over this one too, and Android then draws no
+      // spinner that appears in it.
+      return held === null || !$.props.onScreen
         ? changed
         : changed.viewTransition(makeRoom($.reads.app));
     },
@@ -569,6 +577,7 @@ const TodayTabNoDeps = Native.component({
         ),
         isReturning: Arr.isReadonlyArrayNonEmpty(rows),
         model,
+        onScreen: h.props.onScreen,
         person,
         readAt: h.queries.readAt.pipe(AsyncResult.value, Option.getOrNull),
         shown,

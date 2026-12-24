@@ -6,7 +6,7 @@ import * as DateTime from "effect/DateTime";
 import { dual } from "effect/Function";
 import * as Str from "effect/String";
 
-import { formatDecimal } from "../i18n/format.ts";
+import { formatDecimal, withRank } from "../i18n/format.ts";
 import type { Written } from "../i18n/format.ts";
 import { t } from "../i18n/index.ts";
 import { MINUS_SIGN } from "./format.ts";
@@ -77,7 +77,7 @@ export const formatReadingDay: Written<number> = dual(
     const day = DateTime.toDateUtc(DateTime.makeUnsafe(measuredAt));
 
     return t(language, "home.dates.readingDay", {
-      day: day.getDate(),
+      day: withRank(String(day.getDate()), language),
       month: shortMonth(day.getMonth(), language),
       weekday: t(
         language,
@@ -94,7 +94,7 @@ export const formatFullReadingDay: Written<number> = dual(
     const day = DateTime.toDateUtc(DateTime.makeUnsafe(measuredAt));
 
     return t(language, "home.dates.readingDayFull", {
-      day: day.getDate(),
+      day: withRank(String(day.getDate()), language),
       month: month(day.getMonth(), language),
       weekday: t(
         language,
@@ -118,7 +118,7 @@ export const formatDay: Written<string, DateReader> = dual(
     const day = at(date);
 
     const parts = {
-      day: day.getUTCDate(),
+      day: withRank(String(day.getUTCDate()), language),
       month: month(day.getUTCMonth(), language),
       year: day.getUTCFullYear(),
     };
@@ -134,7 +134,7 @@ export const formatShortDay: Written<string> = dual(
   2,
   (date: string, language: Language) =>
     t(language, "home.dates.shortDay", {
-      day: at(date).getUTCDate(),
+      day: withRank(String(at(date).getUTCDate()), language),
       month: shortMonth(at(date).getUTCMonth(), language),
     })
 );
@@ -176,7 +176,7 @@ export const formatArrival: Written<Projection, DateReader> = dual(
     return inOneMonth(earliest, latest)
       ? t(language, "home.dates.arrival.betweenSameMonth", {
           from,
-          fromDay: at(earliest).getUTCDate(),
+          fromDay: withRank(String(at(earliest).getUTCDate()), language),
           to,
         })
       : t(language, "home.dates.arrival.between", { from, to });

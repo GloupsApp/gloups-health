@@ -1,16 +1,33 @@
 import { TestDevice } from "@effect/ui-native/testing";
 import { expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Order from "effect/Order";
+import * as Scope from "effect/Scope";
+import * as Str from "effect/String";
+import * as Component from "effect/ui/Component";
 import { Locator, TestHost } from "effect/ui/testing";
 import { afterEach, vi } from "vitest";
 
 import { pictureOf } from "../../src/catalogue/product.ts";
+import * as Files from "../../src/native/services/Files.ts";
+import * as Photos from "../../src/native/services/Photos.ts";
 import { CameraPage } from "../../src/pages/camera.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { biscuits } from "../catalogue/held.ts";
 import { labelled } from "../kit/bench.ts";
-import { eventually } from "../sync/journal.ts";
-import { elsewhere, firstReading, onPhone, open } from "./phone.ts";
+import { aMoment, eventually } from "../sync/journal.ts";
+import {
+  elsewhere,
+  firstReading,
+  type OnPhone,
+  onPhone,
+  open,
+} from "./phone.ts";
 
 const text = Locator.text;
 const touch = { x: 0, y: 0 };
@@ -107,6 +124,113 @@ it.effect("a plate leaves nothing in the cache once it is retaken", () =>
       yield* press("Retake the photo");
       yield* shows(camera);
       expect([...files.keys()]).toStrictEqual([]);
+    })
+  )
+);
+
+const SMALL = "file:///cache/small.jpg";
+
+/** A plate just shot, whose small copy is written once `written` is done. */
+const shooting = Effect.fnUntraced(function* (
+  { files }: OnPhone,
+  { kept, written }: Record<"kept" | "written", Deferred.Deferred<void>>
+) {
+  allow(granted);
+  files.set("file:///cache/shot.jpg", new Uint8Array([1]));
+  const phone = yield* Files.Files;
+  const Page = CameraPage.pipe(
+    Component.provide(
+      Layer.merge(
+        Layer.succeed(Files.Files, {
+          ...phone,
+          read: (uri) => Effect.andThen(Deferred.await(kept), phone.read(uri)),
+        }),
+        Layer.succeed(Photos.Photos, {
+          pick: Effect.succeed(null),
+          shrink: () =>
+            Deferred.await(written).pipe(
+              Effect.map(() => {
+                files.set(SMALL, new Uint8Array([2]));
+
+                return SMALL;
+              })
+            ),
+        })
+      )
+    )
+  );
+  const drawn = yield* open((h) => Page(h, { props: {} }));
+  yield* drawn.shows(camera);
+  yield* drawn.press("Take the photo");
+  yield* drawn.shows(photo);
+
+  return drawn;
+});
+
+for (const isWritten of [true, false]) {
+  it.effect(
+    `a plate left by the system's Back stays nowhere, its copy ${isWritten ? "written" : "on its way"}`,
+    () =>
+      onPhone((on) =>
+        Effect.gen(function* () {
+          const kept = yield* Deferred.make<void>();
+          const written = yield* Deferred.make<void>();
+          const stay = yield* Scope.make();
+          yield* shooting(on, { kept, written }).pipe(Scope.provide(stay));
+
+          if (isWritten) {
+            yield* Deferred.succeed(written, undefined);
+            yield* eventually(
+              Effect.sync(() => on.files.has(SMALL)),
+              true
+            );
+          }
+
+          const left = yield* Effect.forkChild(Scope.close(stay, Exit.void));
+          yield* aMoment;
+          yield* Deferred.succeed(written, undefined);
+          yield* Fiber.join(left);
+          yield* aMoment;
+          expect([...on.files.keys()]).toStrictEqual([]);
+        })
+      )
+  );
+}
+
+it.effect("a plate being sent is kept, though its page is left", () =>
+  onPhone((on) =>
+    Effect.gen(function* () {
+      on.network.up = false;
+      const kept = yield* Deferred.make<void>();
+      const written = yield* Deferred.make<void>();
+      yield* Deferred.succeed(written, undefined);
+      const stay = yield* Scope.make();
+      const { press } = yield* shooting(on, { kept, written }).pipe(
+        Scope.provide(stay)
+      );
+      yield* eventually(
+        Effect.sync(() => on.files.has(SMALL)),
+        true
+      );
+      yield* TestHost.settle;
+      yield* Effect.forkChild(press("Analyze the photo"));
+      yield* aMoment;
+      const left = yield* Effect.forkChild(Scope.close(stay, Exit.void));
+      yield* aMoment;
+      yield* Deferred.succeed(kept, undefined);
+      yield* aMoment;
+      yield* TestHost.settle;
+      yield* Fiber.join(left);
+      const folders = Effect.sync(() =>
+        Arr.sort(
+          Arr.map([...on.files.keys()], Str.replace(/[^/]+$/u, "")),
+          Order.String
+        )
+      );
+      yield* eventually(folders, [
+        "file:///cache/plates/",
+        "file:///documents/pending/",
+      ]);
     })
   )
 );

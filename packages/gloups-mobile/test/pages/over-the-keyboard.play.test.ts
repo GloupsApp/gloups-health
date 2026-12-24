@@ -1,3 +1,4 @@
+import * as Native from "@effect/ui-native/Native";
 import { TestDevice } from "@effect/ui-native/testing";
 import { layer } from "@effect/vitest";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
@@ -6,6 +7,7 @@ import { Favorites } from "@gloups/domain/Kitchen/Favorites.aggregate";
 import { PinFavorite } from "@gloups/domain/Kitchen/PinFavorite.command";
 import * as Effect from "effect/Effect";
 import { Locator, TestHost } from "effect/ui/testing";
+import { vi } from "vitest";
 
 import { type Home, newHome, phone, sam, samsHome } from "../app-on-phone.ts";
 import { labelled, withProp } from "../kit/bench.ts";
@@ -74,12 +76,44 @@ const meal = ({ finds, open }: Using) =>
     finds(labelled(said("logging.mealResult.addFood")))
   );
 
+/** Picks the correction in the menu: the system's own on iOS, a sheet elsewhere. */
+const correct = (person: Using) =>
+  Effect.gen(function* () {
+    const native = yield* Native.Device;
+    const words = said("logging.mealResult.correct");
+    const { module } = native;
+    vi.spyOn(native, "module").mockImplementation((name) =>
+      name === "ActionSheetManager"
+        ? {
+            showActionSheetWithOptions: (
+              { options }: { readonly options: readonly string[] },
+              onPicked: (index: number) => void
+            ) => {
+              onPicked(options.indexOf(words));
+            },
+          }
+        : module(name)
+    );
+    yield* person.press("logging.meal.more");
+
+    if (native.os === "android") {
+      yield* person.play.fire(Locator.text(words), "press", { x: 0, y: 0 });
+    }
+
+    yield* person.sees("logging.correctionSheet.title");
+  });
+
 const pages: readonly Page[] = [
   link("products", "logging.products.title", scrolling),
   link("settings/profile", "account.profile.title", scrolling),
   link("settings/kitchen", "account.kitchen.title", scrolling),
   link("log", "logging.log.title", sheet),
   { goes: meal, ios: scrolling, name: "a meal" },
+  {
+    goes: (person) => Effect.andThen(meal(person), correct(person)),
+    ios: sheet,
+    name: "a meal to correct in a sentence",
+  },
   {
     goes: (person) =>
       Effect.andThen(meal(person), person.press("logging.mealResult.addFood")),

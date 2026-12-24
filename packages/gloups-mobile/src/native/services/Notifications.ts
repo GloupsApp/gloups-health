@@ -1,5 +1,5 @@
-// Reminders the phone keeps by itself. One that comes while the app is open is
-// not shown: native only shows it when JavaScript listens for it and asks.
+// Reminders the phone keeps by itself. When one comes while the app is open,
+// native asks JavaScript whether to show it.
 import * as Native from "@effect/ui-native/Native";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
@@ -57,7 +57,8 @@ export class Notifications extends Context.Service<
     readonly cancelWhere: (
       isOne: (id: string) => boolean
     ) => Effect.Effect<void, NativeError>;
-    readonly cancelAll: Effect.Effect<void, NativeError>;
+    /** Drops what is planned, and what the phone still shows. */
+    readonly clear: Effect.Effect<void, NativeError>;
     /**
      * The `href` of each reminder the person taps, the one that launched the
      * app first. Each is told once, to the first who listens.
@@ -103,6 +104,10 @@ interface Scheduler {
   readonly cancelAllScheduledNotificationsAsync: () => Promise<void>;
 }
 
+interface Presenter {
+  readonly dismissAllNotificationsAsync: () => Promise<void>;
+}
+
 interface Emitter {
   readonly addListener: (
     event: "onDidReceiveNotificationResponse",
@@ -112,13 +117,33 @@ interface Emitter {
   readonly clearLastNotificationResponse: () => void;
 }
 
+interface Handler {
+  readonly addListener: (
+    event: "onHandleNotification",
+    listener: (event: { readonly id: string }) => void
+  ) => { readonly remove: () => void };
+  readonly handleNotificationAsync: (
+    id: string,
+    behavior: {
+      readonly shouldPlaySound: boolean;
+      readonly shouldSetBadge: boolean;
+      readonly shouldShowBanner: boolean;
+      readonly shouldShowList: boolean;
+    }
+  ) => Promise<void>;
+}
+
 const permissions = expo<PermissionsModule>(
   "ExpoNotificationPermissionsModule"
 );
 
 const scheduler = expo<Scheduler>("ExpoNotificationScheduler");
 
+const presenter = expo<Presenter>("ExpoNotificationPresenter");
+
 const emitter = expo<Emitter>("ExpoNotificationsEmitter");
+
+const handler = expo<Handler>("ExpoNotificationsHandlerModule");
 
 const Data = Schema.Struct({ href: Schema.String });
 
@@ -168,7 +193,42 @@ const opened = Stream.callback<string, NativeError>(
   })
 );
 
-export const layer = Layer.succeed(
+/**
+ * While the app is open, only a timer rings: the app shows by itself what a
+ * reminder says. Native waits three seconds for an answer, then shows and rings
+ * whatever came, so a reminder is answered too.
+ */
+const answering = Effect.gen(function* () {
+  const come = yield* Queue.unbounded<string>();
+
+  yield* Effect.acquireRelease(
+    handler("listen", (native) =>
+      native.addListener("onHandleNotification", ({ id }) => {
+        Queue.offerUnsafe(come, id);
+      })
+    ),
+    (subscription) => Effect.sync(() => subscription.remove())
+  );
+  yield* Stream.fromQueue(come).pipe(
+    Stream.runForEach((id) => {
+      const rings = isTimer(id);
+
+      return Effect.ignore(
+        handler("answer", (native) =>
+          native.handleNotificationAsync(id, {
+            shouldPlaySound: rings,
+            shouldSetBadge: false,
+            shouldShowBanner: rings,
+            shouldShowList: rings,
+          })
+        )
+      );
+    }),
+    Effect.forkScoped
+  );
+});
+
+const service = Layer.succeed(
   Notifications,
   Notifications.of({
     permission: Effect.map(
@@ -219,11 +279,23 @@ export const layer = Layer.succeed(
           )
         )
       ),
-    cancelAll: scheduler("cancelAll", (native) =>
+    clear: scheduler("cancelAll", (native) =>
       native.cancelAllScheduledNotificationsAsync()
+    ).pipe(
+      Effect.andThen(
+        presenter("dismissAll", (native) =>
+          native.dismissAllNotificationsAsync()
+        )
+      )
     ),
     opened: Stream.catchCause(opened, () => Stream.empty),
   })
+);
+
+export const layer = Layer.merge(
+  service,
+  // Without it the app runs as well: a timer still rings once it is left.
+  answering.pipe(Effect.ignore, Layer.effectDiscard)
 );
 
 /** What a test's phone answers, and the reminders it holds. */
@@ -231,6 +303,8 @@ export interface TestNotifications {
   readonly permission?: Permission;
   /** The answer to the system's question. */
   readonly answer?: Permission;
+  /** How often the system's question was asked. */
+  readonly asked?: { count: number };
   readonly scheduled?: Map<string, Alert | Reminder>;
   /** The reminders the person taps. */
   readonly opened?: Stream.Stream<string>;
@@ -239,6 +313,7 @@ export interface TestNotifications {
 export const layerTest = ({
   permission = "granted",
   answer = permission,
+  asked = { count: 0 },
   scheduled = new Map(),
   opened: taps = Stream.empty,
 }: TestNotifications = {}): Layer.Layer<Notifications> =>
@@ -247,7 +322,12 @@ export const layerTest = ({
 
     return Notifications.of({
       permission: Effect.sync(() => given),
-      request: Effect.sync(() => (given = answer)),
+      request: Effect.sync(() => {
+        asked.count += 1;
+        given = answer;
+
+        return given;
+      }),
       schedule: (reminder) =>
         Effect.sync(() => void scheduled.set(reminder.id, reminder)),
       cancelWhere: (isOne) =>
@@ -256,7 +336,7 @@ export const layerTest = ({
             scheduled.delete(id);
           }
         }),
-      cancelAll: Effect.sync(() => scheduled.clear()),
+      clear: Effect.sync(() => scheduled.clear()),
       opened: taps,
     });
   });

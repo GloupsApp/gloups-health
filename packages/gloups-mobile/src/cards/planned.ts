@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { formatMealType } from "#format/format";
-import { dateFormat, readDecimal, type Written } from "#i18n/format";
+import { dateFormat, readDecimal, withRank, type Written } from "#i18n/format";
 import { t } from "#i18n/index";
 import type { Speech } from "#i18n/language";
 
@@ -83,7 +83,7 @@ export const dayName: Written<string, DayReader> = dual(
     const day = DateTime.toDateUtc(DateTime.makeUnsafe(date));
 
     return t(language, "planning.days.weekdayDay", {
-      day: day.getUTCDate(),
+      day: withRank(String(day.getUTCDate()), language),
       weekday: dateFormat({ timeZone: "UTC", weekday }, locale).format(day),
     });
   }

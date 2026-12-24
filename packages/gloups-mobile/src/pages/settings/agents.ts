@@ -21,7 +21,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { DisconnectAgent } from "#agents/commands";
 import { ConnectedAgents } from "#agents/queries/ConnectedAgents";
 import { Ambient } from "#ambient/components/Ambient";
-import { dateFormat } from "#i18n/format";
+import { formatDate } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
@@ -89,10 +89,10 @@ const Row = (
   const about = [
     hostOf(agent.uri),
     t(language, "account.agents.connectedOn", {
-      date: dateFormat(
-        { day: "numeric", month: "long", year: "numeric" },
-        locale
-      ).format(DateTime.toEpochMillis(agent.connectedAt)),
+      date: agent.connectedAt.pipe(
+        DateTime.toEpochMillis,
+        formatDate({ day: "numeric", locale, month: "long", year: "numeric" })
+      ),
     }),
   ];
 

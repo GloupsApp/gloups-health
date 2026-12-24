@@ -140,7 +140,8 @@ export const home = {
   },
   headline: {
     approx: "cal, roughly",
-    macro: "{{label}} {{grams}} grams",
+    macro_one: "{{label}} {{count}} gram",
+    macro_other: "{{label}} {{count}} grams",
     photo: "See the photo full size",
     photos: "See the {{n}} photos",
   },
@@ -359,8 +360,10 @@ export const home = {
   ring: {
     agoHours: "read {{n}} h ago",
     alcohol: {
-      label:
-        "Alcohol, {{grams}} grams, {{kcal}} calories counted in what you ate, outside the macros",
+      label_one:
+        "Alcohol, {{count}} gram, {{kcal}} calories counted in what you ate, outside the macros",
+      label_other:
+        "Alcohol, {{count}} grams, {{kcal}} calories counted in what you ate, outside the macros",
       outside: "outside macros",
       title: "Alcohol",
     },
@@ -397,8 +400,10 @@ export const home = {
       pastSpent: "{{kcal}} calories over your burn",
       until: ". {{until}} more calories and your daily goal goes up",
     },
-    macroLabel: "{{label}}, {{consumed}} grams of {{target}}",
-    macroLabelOver: "{{label}}, {{consumed}} grams of {{target}}, over",
+    macroLabel_one: "{{label}}, {{count}} gram of {{target}}",
+    macroLabel_other: "{{label}}, {{count}} grams of {{target}}",
+    macroLabelOver_one: "{{label}}, {{count}} gram of {{target}}, over",
+    macroLabelOver_other: "{{label}}, {{count}} grams of {{target}}, over",
     moved: "Moved",
     movedRaisedLabel:
       "{{moved}} calories moved, {{bonus}} more calories to eat",

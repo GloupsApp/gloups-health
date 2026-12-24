@@ -1,7 +1,7 @@
 import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
-import { SavedDay } from "@gloups/client/saved";
+import { SavedCooking, SavedDay } from "@gloups/client/saved";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
 import { RecordStoreEvent } from "@gloups/domain/Account/RecordStoreEvent.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
@@ -9,6 +9,10 @@ import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
 import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
+import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
+import { ConfirmBatch } from "@gloups/domain/Kitchen/ConfirmBatch.command";
+import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
+import { DraftBatch } from "@gloups/domain/Kitchen/DraftBatch.command";
 import type { ShoppingItem } from "@gloups/domain/Kitchen/ShoppingItem";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { DAY_MS } from "@gloups/domain/rules/calendar";
@@ -17,13 +21,16 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Order from "effect/Order";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as HealthStore from "../../src/native/services/HealthStore.ts";
+import { timerId } from "../../src/native/services/Notifications.ts";
 import { behindTheScreens } from "../../src/sync/behind.ts";
 import { clearPhone } from "../../src/sync/leaving.ts";
+import { dishes, request } from "../plans/kitchen.ts";
 import {
   agree,
   alex,
@@ -80,6 +87,14 @@ const signedIn = Effect.gen(function* () {
 /** What the server learns from elsewhere, such as an assistant. */
 const elsewhere = (meal: Parameters<typeof logged>[0]) =>
   Day.use((days) => days.send(logged(meal))).pipe(
+    Effect.provideService(CurrentPerson, { personId: sam })
+  );
+
+/** What is done to their cooking, from anywhere. */
+const kitchen = <E, R>(
+  act: (cooking: Cooking["Service"]) => Effect.Effect<unknown, E, R>
+) =>
+  Cooking.use(act).pipe(
     Effect.provideService(CurrentPerson, { personId: sam })
   );
 
@@ -304,6 +319,74 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
             "A photo is enough, even late: Gloups does the counting.",
           ]
         ).pipe(Effect.provide(launch(sam, [eggs])));
+      })
+    );
+
+    /** Sam cooks `batch-1`, with an alert left by the timers of `timed`. */
+    const cooking = Effect.fnUntraced(function* (timed: string) {
+      const phone = yield* signedIn;
+      yield* kitchen(({ send }) =>
+        send(
+          DraftBatch.make({
+            batchId: "batch-1",
+            minutes: 90,
+            person: sam,
+            plan: dishes,
+            request,
+          })
+        )
+      );
+      yield* kitchen(({ send }) =>
+        send(
+          ConfirmBatch.make({ batchId: "batch-1", language: "en", person: sam })
+        )
+      );
+      yield* phone.store.set(
+        `gloups.p.${sam}.cookingProgress`,
+        `{"batchId":"${timed}","checked":[],"shopped":true,"timers":[]}`
+      );
+      const id = timerId(0);
+      phone.scheduled.set(id, {
+        at: now + DAY_MS,
+        body: "Roast the chicken",
+        href: "/batch/session",
+        id,
+        title: "Time's up: Roast chicken",
+      });
+      const rings = Effect.andThen(
+        tick,
+        Effect.sync(() => phone.scheduled.has(id))
+      );
+
+      return { ...phone, rings };
+    });
+
+    it.effect("no timer rings for a session called off anywhere", () =>
+      Effect.gen(function* () {
+        const { launch, rings } = yield* cooking("batch-1");
+
+        yield* Effect.gen(function* () {
+          yield* SavedCooking.changes({ person: sam }).pipe(
+            Stream.filter(AsyncResult.isSuccess),
+            Stream.filter(({ waiting }) => !waiting),
+            Stream.runHead
+          );
+          yield* aMoment;
+          yield* eventually(rings, true);
+
+          yield* kitchen(({ send }) =>
+            send(CallOffBatch.make({ batchId: "batch-1", person: sam }))
+          );
+          yield* eventually(rings, false);
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
+    it.effect("nor for one replaced by another while the app was closed", () =>
+      Effect.gen(function* () {
+        const { launch, rings } = yield* cooking("batch-0");
+
+        yield* eventually(rings, false).pipe(Effect.provide(launch()));
       })
     );
 

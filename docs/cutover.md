@@ -112,6 +112,8 @@ The plan of step 2 proves it, and says what to do if it is not so.
   `APPLE_PRIVATE_KEY`, `REVENUECAT_API_KEY` and `REVENUECAT_WEBHOOK_SECRET`, and
   the variables `GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES`, `APPLE_WEB_SERVICE_ID`,
   `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `REVENUECAT_PROJECT_ID`.
+- The secrets of the Release app workflow exist too, or it stops before it builds:
+  `EXPO_TOKEN`, `SENTRY_AUTH_TOKEN` and, for Android, `GOOGLE_PLAY_KEY`.
 - The key in `REVENUECAT_API_KEY` may also read customers (RevenueCat, API keys,
   the permission `customer_information:customers:read`). The server asks it until
   when someone paid who restores a subscription from an account that is gone.
@@ -168,7 +170,7 @@ old one can stay as it is for as long as you like, with the two limits below.
 
 ### Until step 8: no new secrets
 
-**Do not change any of the ten settings of step 1.** A deploy gives a new value to
+**Do not change any of the twelve settings of step 1.** A deploy gives a new value to
 the new server only, and the old one keeps what it had. With a new
 `REVENUECAT_WEBHOOK_SECRET`, the store would also sign with it at once, and the
 old server would refuse every purchase and renewal. A new `BETTER_AUTH_SECRET`
@@ -201,6 +203,16 @@ testers the new app, and its server is closed. The old app is released from
 
 ```sh
 gh workflow run release-app.yml --ref before-rebuild -f platform=ios
+```
+
+A tag does not change, so a repair of the old app is released from a branch made
+from it. Commit the repair there, then pass that branch to `--ref`:
+
+```sh
+git switch -c old-app-repair before-rebuild
+# make the repair and commit it
+git push -u origin old-app-repair
+gh workflow run release-app.yml --ref old-app-repair -f platform=ios
 ```
 
 Step 8 hands out the latest build there is: after an old one, upload the new one

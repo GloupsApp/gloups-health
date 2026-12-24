@@ -97,7 +97,8 @@ export const planning = {
       title: "No network",
     },
     plate: {
-      a11y: "{{title}}, {{kcal}} calories, {{protein}} grams of protein",
+      a11y_one: "{{title}}, {{kcal}} calories, {{count}} gram of protein",
+      a11y_other: "{{title}}, {{kcal}} calories, {{count}} grams of protein",
       figures: "{{kcal}} cal · {{protein}} g protein",
       note: "Add to your journal",
       preparing: "Plate being prepared",
@@ -323,7 +324,8 @@ export const planning = {
       vegetarian: "Vegetarian",
     },
   },
-  macroA11y: "{{macro}}, {{grams}} grams",
+  macroA11y_one: "{{macro}}, {{count}} gram",
+  macroA11y_other: "{{macro}}, {{count}} grams",
   planned: {
     /** A planned meal, the word agreeing with the meal in French. */
     meal: "Planned {{mealLower}}",
@@ -378,7 +380,7 @@ export const planning = {
     },
   },
   session: {
-    alert: "{{what}}: time's up",
+    alert: "Time's up: {{what}}",
     boxing: "Boxing up · {{boxes}} boxes",
     cancel: "Cancel this batch",
     cancelAlert: {
