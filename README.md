@@ -46,6 +46,13 @@ bun run plan -- --stage prod       # dry-run production plan
 bun run deploy -- --stage prod     # deploy production
 ```
 
+The Deploy workflow previews a plan too, with the credentials a deploy uses. Run it
+with the action `plan`:
+
+```sh
+gh workflow run deploy.yml -f stage=prod -f action=plan
+```
+
 To mint a scoped Cloudflare CI token and push `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` to GitHub Actions for [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
