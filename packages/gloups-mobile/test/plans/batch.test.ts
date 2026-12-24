@@ -44,6 +44,7 @@ describe("a session read over", () => {
   });
 
   it("says how long it takes", () => {
+    expect(duration(45, en)).toBe("45\u00A0min");
     expect(duration(120, en)).toBe("2\u00A0h");
     expect(duration(90, en)).toBe("1\u00A0h\u00A030\u00A0min");
   });

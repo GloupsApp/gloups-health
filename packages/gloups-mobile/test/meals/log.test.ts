@@ -1,6 +1,7 @@
 import { TestDevice } from "@effect/ui-native/testing";
 import { expect, it } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -286,8 +287,13 @@ it.effect(
         yield* model.fails("ai_used_up");
         yield* shows(text("The free AI is used up for today"));
         yield* press("Log by hand");
+        // What was written is looked for by hand.
         expect(visited).toStrictEqual([
-          { instead: AppRoute.Manual({ search: { date: undefined } }) },
+          {
+            instead: AppRoute.Manual({
+              search: { date: undefined, q: "chicken curry" },
+            }),
+          },
         ]);
         yield* eventually(
           Effect.map(today, ({ reading }) => reading.length),
@@ -295,6 +301,25 @@ it.effect(
         );
       })
     )
+);
+
+it.effect("closed with no free AI left, it waits in the journal", () =>
+  onPhone(({ model, visited }) =>
+    Effect.gen(function* () {
+      const reading = Effect.map(today, (day) => day.reading.length);
+      const { press, shows } = yield* described("chicken curry");
+      yield* model.fails("ai_used_up");
+      yield* shows(text(/^It’s back at 1:00\u00A0AM\./u));
+      yield* press("Close");
+      expect(visited).toStrictEqual(["back"]);
+      yield* settled;
+      yield* eventually(reading, 1);
+
+      yield* press("Don’t keep this meal");
+      expect(visited).toStrictEqual(["back", "back"]);
+      yield* eventually(reading, 0);
+    })
+  )
 );
 
 it.effect("nothing to eat: the sentence comes back, and the reading goes", () =>
@@ -368,7 +393,9 @@ it.effect("the last analysis spent, the question is given up", () =>
       yield* shows(text(NONE_LEFT));
       yield* press("Log by hand");
       expect(visited).toStrictEqual([
-        { instead: AppRoute.Manual({ search: { date: undefined } }) },
+        {
+          instead: AppRoute.Manual({ search: { date: undefined, q: "four" } }),
+        },
       ]);
       expect(model.asked).toStrictEqual(["one", "two", "three"]);
       yield* eventually(waits, 0);
@@ -491,7 +518,7 @@ it.effect("a plate the server broke on is asked again with its photo", () =>
 it.effect("a correction rewrites the meal, and one that fails leaves it", () =>
   onPhone(({ model }) =>
     Effect.gen(function* () {
-      const { play, press, shows } = yield* described("chicken curry");
+      const { play, press, props, shows } = yield* described("chicken curry");
       yield* model.ends({ foods: [rice, chicken], title: "Chicken curry" });
       yield* shows(text("438"));
       const correct = play.fire(text("Correct in a sentence"), "press", touch);
@@ -514,7 +541,11 @@ it.effect("a correction rewrites the meal, and one that fails leaves it", () =>
       yield* shows(text(/^The free AI is used up for today\./u));
       yield* play.expect(text("438")).toExist();
 
+      // The sentence that was not read is there, to change or to send again.
       yield* correct;
+      expect(props(labelled("Your correction"))).toMatchObject({
+        value: "no sauce",
+      });
       yield* play.fire(labelled("Your correction"), "input", {
         value: " only rice ",
       });

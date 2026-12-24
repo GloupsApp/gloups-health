@@ -46,7 +46,7 @@ import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { LARGEST_IN_BAR } from "#kit/typography";
 import { KeepAwake } from "#native/services/KeepAwake";
-import { boxCount, timelineOf } from "#plans/batch";
+import { boxCount, duration, timelineOf } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
 import {
   confirm,
@@ -450,7 +450,7 @@ const Thread = (
           Arr.map(recipes, ({ title }) => title),
           ", "
         ),
-        minutes,
+        duration: duration(minutes, app),
       })
     ),
     h.view

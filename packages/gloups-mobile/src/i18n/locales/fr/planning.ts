@@ -45,7 +45,7 @@ export const planning: Messages<typeof en> = {
     restartA11y: "Recommencer avec d'autres choix",
     span: "{{from}} à {{to}}",
     storageNote: "Au frigo {{days}} jours, le reste au congélateur.",
-    summary: "{{boxes}} boîtes en {{duration}}, {{day}}",
+    summary: "{{boxes}} boîtes en {{duration}} environ, {{day}}",
     takeOut: "{{days}}, sortir la veille",
     title: "Batch cooking",
     yourWeek: "Ta semaine",
@@ -145,7 +145,7 @@ export const planning: Messages<typeof en> = {
     title: "Ton coach",
     usedUp: {
       message:
-        "Elle revient après minuit UTC. Ta question attend dans le champ, rien n'a été décompté.",
+        "Elle revient à {{time}}. Ta question attend dans le champ, rien n’a été décompté.",
       title: "L’IA gratuite est épuisée pour aujourd’hui",
     },
   },
@@ -419,7 +419,7 @@ export const planning: Messages<typeof en> = {
     shoppingTitle: "Les courses",
     steps_one: "{{done}} sur {{count}} étape",
     steps_other: "{{done}} sur {{count}} étapes",
-    summary: "{{boxes}} boîtes, environ {{minutes}} min · {{dishes}}",
+    summary: "{{boxes}} boîtes, environ {{duration}} · {{dishes}}",
     timer: "Minuteur {{minutes}} min",
     timerA11y: "Lancer un minuteur de {{minutes}} minutes",
     title: "Session du {{day}}",
@@ -481,6 +481,8 @@ export const planning: Messages<typeof en> = {
     see: "Voir",
     seeListA11y: "Voir la liste de courses",
     seeWeek: "Voir ma semaine",
+    askMissing: "Préparer les repas manquants",
+    nothingLeft: "Coche un repas à prévoir",
     suggest_one: "Proposer {{count}} repas",
     suggest_other: "Proposer {{count}} repas",
     title: {

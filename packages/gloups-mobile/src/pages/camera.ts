@@ -1,4 +1,5 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
+import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import * as Keyboard from "@effect/ui-native/kit/Keyboard";
 import * as Linking from "@effect/ui-native/kit/Linking";
 import * as Native from "@effect/ui-native/Native";
@@ -329,6 +330,8 @@ const Page = Native.component({
       Keyboard.onChange((keyboard) =>
         Message.ChangedKeyboard({ height: keyboard?.height ?? 0 })
       ),
+    // Android's Back closes the drawer first, which keeps what was written.
+    model.writing && BackHandler.onPress(Message.LeftDrawer()),
     model.permission !== null &&
       !model.permission.granted &&
       Subscription.make(

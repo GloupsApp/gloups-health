@@ -1,21 +1,27 @@
 import type * as Native from "@effect/ui-native/Native";
 import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer } from "@effect/vitest";
+import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
+import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { app as colors } from "@gloups/ui/tokens";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { Locator, TestHost } from "effect/ui/testing";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
 import { CHOICE_KEY } from "../src/i18n/choice.ts";
-import { app, phone, sheets, topSheet } from "./app-on-phone.ts";
+import { app, phone, sam, sheets, topSheet } from "./app-on-phone.ts";
 import { labelled, withProp } from "./kit/bench.ts";
+import { said, using } from "./session/person.ts";
+import { date, logged } from "./sync/journal.ts";
 
 const windows: Native.Color[] = [];
+const allowed = () => Promise.resolve({ canAskAgain: true, granted: true });
 
 afterEach(() => {
   windows.length = 0;
+  vi.unstubAllGlobals();
 });
 
 for (const os of ["ios", "android"] as const) {
@@ -180,6 +186,48 @@ layer(phone({ os: "android" }), { buildPerTest: true })(
           false,
         ]);
         expect(left()).toBe(true);
+      })
+    );
+
+    it.effect("closes the words over the camera, and keeps them", () =>
+      Effect.gen(function* () {
+        vi.stubGlobal("expo", {
+          modules: { ExpoCamera: { getCameraPermissionsAsync: allowed } },
+        });
+        const { device, finds, open, play, press } = yield* using;
+        const field = labelled(said("logging.log.inputLabel"));
+        yield* open("camera");
+        yield* press("logging.camera.describeLabel");
+        yield* play.fire(field, "input", { value: "une soupe" });
+
+        device.pressBack();
+        yield* TestHost.settle;
+        yield* play.expect(field).toBeAbsent();
+        yield* press("logging.camera.describeLabel");
+        yield* finds(field);
+        expect(play.root.get(field).props?.["value"]).toBe("une soupe");
+      })
+    );
+
+    it.effect("goes back to the meal from the sentence that corrects it", () =>
+      Effect.gen(function* () {
+        const days = yield* Day;
+        yield* days
+          .send(logged({ mealId: "m-1" }))
+          .pipe(Effect.provideService(CurrentPerson, { personId: sam }));
+        const { device, finds, open, play, press, sees } = yield* using;
+        yield* open(`meal/m-1?date=${date}`);
+        yield* press("logging.meal.more");
+        yield* play.fire(
+          Locator.text(said("logging.mealResult.correct")),
+          "press",
+          { x: 0, y: 0 }
+        );
+        yield* sees("logging.correctionSheet.intro");
+
+        device.pressBack();
+        yield* finds(labelled(said("logging.meal.more")));
+        yield* play.expect(sheets).toHaveCount(1);
       })
     );
 

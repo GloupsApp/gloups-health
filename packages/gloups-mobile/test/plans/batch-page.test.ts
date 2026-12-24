@@ -107,7 +107,7 @@ suite(layer, { buildPerTest: true })("the batch page", (it) => {
       // The chicken does not freeze, so the box of the fourth day is not made.
       yield* shows(
         drawn,
-        Locator.text("8 boxes in 1\u00A0h\u00A030\u00A0min, Tuesday 22")
+        Locator.text("8 boxes in about 40\u00A0min, Tuesday 22")
       );
       for (const text of [
         "Tue to Wed",

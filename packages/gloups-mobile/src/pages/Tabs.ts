@@ -1,6 +1,7 @@
 import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
+import * as Num from "effect/Number";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -82,12 +83,17 @@ export const TabsPage = Native.component({
     /** Grows each time a screen over the tabs leaves for today. */
     todays: Schema.Int,
   }),
-  model: Schema.Struct({ selected: Schema.String, provenance: Schema.Int }),
+  model: Schema.Struct({
+    selected: Schema.String,
+    provenance: Schema.Int,
+    /** How often Today led to the kitchen for its evening. */
+    evenings: Schema.Int,
+  }),
   message: Message,
   reads: { app: Ambient, products: ScanSession },
 }).make({
   init: ($) => {
-    const first = $.set({ provenance: 0, selected: "today" });
+    const first = $.set({ evenings: 0, provenance: 0, selected: "today" });
 
     return $.props.covered ? first : first.run(counted("", "today"));
   },
@@ -100,7 +106,7 @@ export const TabsPage = Native.component({
   },
   update: {
     OpenedKitchen: ($) =>
-      $.evolve({ selected: "kitchen" }).run(
+      $.evolve({ evenings: Num.increment, selected: "kitchen" }).run(
         counted($.model.selected, "kitchen")
       ),
     PressedAdd: ($) => $.run(AppRoute.Camera.push().pipe(Command.asNoop)),
@@ -123,7 +129,7 @@ export const TabsPage = Native.component({
       model.selected !== "today" &&
       BackHandler.onPress(Message.PressedBack()),
   ],
-  view: (h, { provenance, selected }) => {
+  view: (h, { evenings, provenance, selected }) => {
     const { insets, language, scheme } = h.reads.app;
     const { color } = theme(scheme);
     const fallback = () => Unavailable(h);
@@ -135,7 +141,7 @@ export const TabsPage = Native.component({
     };
 
     const pages = {
-      kitchen: KitchenTab(h, { fallback }),
+      kitchen: KitchenTab(h, { fallback, props: { evenings } }),
       progress: ProgressTab(h, { fallback }),
       settings: SettingsTab(h, {
         fallback,

@@ -56,8 +56,8 @@ export const MealRow = <Msg, R = never>(
     readonly caption: string;
     /** How many lines the caption may take. */
     readonly lines: number;
-    /** Null while it is not known. */
-    readonly kcal: number | null;
+    /** Null while it is worked out, undefined once nothing will come. */
+    readonly kcal: number | null | undefined;
   }
 ) => {
   const { language, largeText, scheme } = h.reads.app;
@@ -65,9 +65,11 @@ export const MealRow = <Msg, R = never>(
   const pressable = onPress !== undefined && !disabled;
   const { size, tone } = SIGNS[sign];
   // After the name, or under it where it would leave the name no room.
-  const figure = Text(h, "body", "inkSecondary")
-    .style({ fontSize: 15 })
-    .children(kcal === null ? "..." : formatCalories(kcal, language));
+  const figure =
+    kcal !== undefined &&
+    Text(h, "body", "inkSecondary")
+      .style({ fontSize: 15 })
+      .children(kcal === null ? "..." : formatCalories(kcal, language));
 
   return Tap(h, {
     dim: onPress !== undefined,

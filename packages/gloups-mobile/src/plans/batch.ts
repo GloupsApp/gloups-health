@@ -52,11 +52,15 @@ export const shortDay: Written<string, string> = dual(
     )
 );
 
-/** "2 h", "1 h 30 min". */
+/** "45 min", "2 h", "1 h 30 min". */
 export const duration: Written<number, Speech> = dual(
   2,
   (minutes: number, { language }: Speech) => {
     const rest = minutes % 60;
+
+    if (minutes < 60) {
+      return `${minutes}\u00A0min`;
+    }
 
     return rest === 0
       ? t(language, "planning.batch.hours", { hours: minutes / 60 })

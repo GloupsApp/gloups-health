@@ -57,6 +57,7 @@ import {
   Talk,
 } from "#coach/talk";
 import { isUnanswered, stampsOf } from "#coach/thread";
+import { formatFreeAgain } from "#format/format";
 import { t } from "#i18n/index";
 import { withKeyboard } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
@@ -230,9 +231,10 @@ const isAtEnd = ({ contentHeight, height, y }: Native.ScrollPayload) =>
 
 const words = (
   language: Language,
-  what: "error" | "offline" | "quota" | "usedUp"
+  what: "error" | "offline" | "quota" | "usedUp",
+  time = ""
 ) => ({
-  message: t(language, `planning.coach.${what}.message`),
+  message: t(language, `planning.coach.${what}.message`, { time }),
   title: t(language, `planning.coach.${what}.title`),
 });
 
@@ -687,7 +689,11 @@ const CoachPageNoDeps = Native.component({
         : Notice(h, {
             action: t(language, "planning.coach.reload"),
             onPress: Message.PressedReload(),
-            ...words(language, failed.reason),
+            ...words(
+              language,
+              failed.reason,
+              current === null ? "" : formatFreeAgain(current.now, app)
+            ),
           }));
 
     const compass = h.view

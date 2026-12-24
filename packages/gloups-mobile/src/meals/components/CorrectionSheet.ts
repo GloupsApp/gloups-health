@@ -36,12 +36,16 @@ const SHORTCUTS = ["bigger", "smaller", "noSauce", "twoServings"] as const;
  */
 export const CorrectionSheet = Native.component({
   name: "CorrectionSheet",
+  props: Schema.Struct({
+    /** What was written before, when it could not be read. */
+    initial: Schema.String,
+  }),
   model: Schema.Struct({ text: Schema.String }),
   message: Message,
   events: CorrectionSheetEvents,
   reads: { app: Ambient },
 }).make({
-  init: () => ({ text: "" }),
+  init: ($) => ({ text: $.props.initial }),
   update: {
     PressedCancel: ($) => $.emit(CorrectionSheetEvents.Cancelled()),
     Submitted: ($, { text }) =>
