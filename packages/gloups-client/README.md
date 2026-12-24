@@ -62,6 +62,9 @@ would act on one the person never saw.
 | A crash, or a status that says something of the server (403, 404, 410, 500) | waits 1 minute, 10 minutes, 1 hour, 12 hours, then is dropped as `Broken` | go on, but those on the same meal, or the same list |
 | Any other refusal, or 400, 413, 415, 422 | dropped | go on |
 
+A dropped `PlanMeal` takes with it what was bought for that dish and the meal it
+became: the server may hold another plan for that moment, and would act on it.
+
 A write is dropped after a week too, as `Expired`. What was dropped stays in the
 outbox until `acknowledge`. A photo goes before its write, and is removed from
 the server when that write is dropped or given up, unless another write names it

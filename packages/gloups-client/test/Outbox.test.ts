@@ -2,17 +2,25 @@ import { QuotaExhausted } from '@gloups/domain/Account/QuotaExhausted.rejection'
 import { Body } from '@gloups/domain/Body/Body.aggregate';
 import { SyncHealth } from '@gloups/domain/Body/SyncHealth.command';
 import { Day } from '@gloups/domain/Day/Day.aggregate';
+import { ClearPlans } from '@gloups/domain/Day/ClearPlans.command';
+import { EatPlanned } from '@gloups/domain/Day/EatPlanned.command';
 import { NoteHunger } from '@gloups/domain/Day/NoteHunger.command';
+import { PlanMeal } from '@gloups/domain/Day/PlanMeal.command';
 import { RemoveMealItem } from '@gloups/domain/Day/RemoveMealItem.command';
 import { ResizeMealItem } from '@gloups/domain/Day/ResizeMealItem.command';
+import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import { AddShoppingItem } from '@gloups/domain/Kitchen/AddShoppingItem.command';
 import { CheckShoppingItem } from '@gloups/domain/Kitchen/CheckShoppingItem.command';
 import { ClearShopping } from '@gloups/domain/Kitchen/ClearShopping.command';
 import { Favorites } from '@gloups/domain/Kitchen/Favorites.aggregate';
+import { MAX_FAVORITES } from '@gloups/domain/Kitchen/Favorites.state';
 import { PinFavorite } from '@gloups/domain/Kitchen/PinFavorite.command';
+import { SetPantry } from '@gloups/domain/Kitchen/SetPantry.command';
 import { ShoppingList } from '@gloups/domain/Kitchen/ShoppingList.aggregate';
 import { StockUp } from '@gloups/domain/Kitchen/StockUp.command';
+import { UnpinFavorite } from '@gloups/domain/Kitchen/UnpinFavorite.command';
 import { UseFavorite } from '@gloups/domain/Kitchen/UseFavorite.command';
+import { planOf } from '@gloups/domain/rules/planned';
 import { Unauthorized } from '@gloups/domain/Session.middleware';
 import { Throttled } from '@gloups/domain/Throttle.middleware';
 import { describe, expect, it } from '@effect/vitest';
@@ -25,7 +33,7 @@ import * as Rec from 'effect/Record';
 import * as TestClock from 'effect/testing/TestClock';
 
 import type { Outbox } from '../src/Outbox.ts';
-import { asked, copyOf, logged, monday, sam } from './fixtures.ts';
+import { asked, copyOf, logged, monday, noon, sam } from './fixtures.ts';
 import { answers, eventually, makePhone, resembles, restore, Server, stored, subscribed, summary } from './phone.ts';
 
 const resized = (mealId: string, quantity = 200) => ({
@@ -383,19 +391,131 @@ describe('the shopping list', () => {
   });
   const tick = (itemId: string) => ({ write: CheckShoppingItem.make({ person: sam, itemId, checked: true }) });
   const emptied = { write: ClearShopping.make({ person: sam, onlyChecked: false }) };
-  const stocked = {
+  const bought = (name: string, dish: string | null = null) => ({
     write: StockUp.make({
       person: sam,
-      lines: [{ name: 'Cod', quantity: null, alternative: null, usedFor: null }],
-      plannedFor: null,
+      lines: [{ name, quantity: null, alternative: null, usedFor: null }],
+      plannedFor: dish === null ? null : { date: '2026-12-21', mealType: 'dinner', title: dish },
       batchId: null,
       weekId: null,
     }),
-  };
-  const listed = Effect.gen(function* () {
-    const lists = yield* ShoppingList;
-    return Arr.map((yield* lists.get(sam)).items, ({ checked, id }) => [id, checked]);
   });
+  const items = Effect.gen(function* () {
+    const lists = yield* ShoppingList;
+    return (yield* lists.get(sam)).items;
+  });
+  const listed = Effect.map(items, Arr.map(({ checked, id }) => [id, checked]));
+  const names = Effect.map(items, Arr.map(({ name }) => name));
+
+  const dinner = { day: monday, mealType: 'dinner' } as const;
+  const planned = (title: string) => ({ write: PlanMeal.make({ ...dinner, plan: planOf({ title, totalKcal: 500 }) }) });
+  const eaten = (mealId: string, title: string) => ({
+    write: EatPlanned.make({ from: monday, to: monday, mealId, eatenAt: noon, mealType: 'dinner' }),
+    plan: { mealType: 'dinner' as const, ...planOf({ title, totalKcal: 500 }) },
+  });
+  const plans = Effect.gen(function* () {
+    const days = yield* Day;
+    return Arr.map((yield* days.get(monday)).plans, ({ doneMealId, title }) => [title, doneMealId]);
+  });
+  /** Lentils are planned for dinner, and what they need is on the list. */
+  const lentils = (outbox: Service) =>
+    addAll(outbox, { 'l-1': planned('Lentils'), 'l-2': bought('Lentils', 'Lentils') }).pipe(Effect.andThen(outbox.flush));
+
+  phoneTest('is left as it was by a dish given up, whatever was done with that dish', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* lentils(outbox);
+        phone.network.trouble = () => 'away';
+        yield* addAll(outbox, {
+          'c-1': planned('Soup'),
+          'c-2': bought('Leeks', 'Soup'),
+          'c-3': add('i-1'),
+          'c-4': eaten('m-1', 'Soup'),
+          'c-5': resized('m-1'),
+        });
+        yield* outbox.forget('c-1');
+        yield* answers(summary(outbox), { waiting: ['c-3'], dropped: [] });
+        phone.network.trouble = () => null;
+        yield* outbox.flush;
+        yield* answers(plans, [['Lentils', null]]);
+        yield* answers(names, ['Lentils', 'Line i-1']);
+        yield* answers(mondayMeals, []);
+      }),
+    ),
+  );
+
+  phoneTest('keeps what is for the dish that came in place of one given up', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        phone.network.trouble = () => 'away';
+        yield* addAll(outbox, {
+          'c-1': planned('Soup'),
+          'c-2': bought('Leeks', 'Soup'),
+          'c-3': { write: ClearPlans.make({ day: monday }) },
+          'c-4': planned('Pizza'),
+          'c-5': bought('Flour', 'Pizza'),
+        });
+        yield* outbox.forget('c-1');
+        yield* answers(summary(outbox), { waiting: ['c-3', 'c-4', 'c-5'], dropped: [] });
+        phone.network.trouble = () => null;
+        yield* outbox.flush;
+        yield* answers(plans, [['Pizza', null]]);
+        yield* answers(names, ['Flour']);
+      }),
+    ),
+  );
+
+  phoneTest('buys nothing for a dish the server broke on until it was dropped', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* lentils(outbox);
+        phone.network.trouble = (_, id) => (id === 'c-1' ? 'defect' : null);
+        yield* addAll(outbox, {
+          'c-1': planned('Soup'),
+          'c-2': bought('Leeks', 'Soup'),
+          'c-3': eaten('m-1', 'Soup'),
+          'c-4': hungry,
+        });
+        yield* outbox.flush;
+        for (const wait of ['1 minute', '10 minutes', '1 hour', '12 hours'] as const) {
+          yield* answers(summary(outbox), { waiting: ['c-1', 'c-2', 'c-3'], dropped: [] });
+          yield* TestClock.adjust(wait);
+          yield* outbox.flush;
+        }
+        yield* answers(summary(outbox), {
+          waiting: [],
+          dropped: [
+            ['c-1', 'Broken'],
+            ['c-2', 'Broken'],
+            ['c-3', 'Broken'],
+          ],
+        });
+        yield* answers(plans, [['Lentils', null]]);
+        yield* answers(names, ['Lentils']);
+      }),
+    ),
+  );
+
+  phoneTest('buys nothing the pantry was said to hold just before, even when the server broke on that', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        let isBroken = true;
+        phone.network.trouble = (_, id) => (id === 'c-1' && isBroken ? 'defect' : null);
+        yield* addAll(outbox, {
+          'c-1': { write: SetPantry.make({ person: sam, pantry: ['Salt'] }) },
+          'c-2': bought('Salt'),
+          'c-3': bought('Cod'),
+          'c-4': hungry,
+        });
+        yield* outbox.flush;
+        yield* answers(summary(outbox), { waiting: ['c-1', 'c-2', 'c-3'], dropped: [] });
+        isBroken = false;
+        yield* TestClock.adjust('1 minute');
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+        yield* answers(names, ['Cod']);
+      }),
+    ),
+  );
 
   phoneTest('takes its writes in the order they were made, even when the server broke on one', (phone) =>
     phone.run((outbox) =>
@@ -420,7 +540,7 @@ describe('the shopping list', () => {
         yield* addAll(outbox, {
           'c-1': add('i-1'),
           'c-2': tick('i-1'),
-          'c-3': stocked,
+          'c-3': bought('Cod'),
           'c-4': tick('c-3.0'),
           'c-5': add('i-2'),
           'c-6': tick('i-2'),
@@ -459,6 +579,37 @@ describe('a favourite', () => {
         yield* answers(summary(outbox), { waiting: [], dropped: [] });
         const favorites = yield* Favorites;
         yield* resembles(favorites.get(sam), { favorites: [{ id: 'f-1', uses: 1 }] });
+      }),
+    ),
+  );
+});
+
+describe('favourites', () => {
+  phoneTest('are pinned after the one that makes room for them, even when the server broke on that', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        const api = yield* GloupsApi.Client;
+        const pinned = (id: string) => ({ person: sam, favorite: { ...copyOf('Rice'), id } });
+        yield* Effect.forEach(Arr.range(1, MAX_FAVORITES), (n) => api.PinFavorite(pinned(`f-${n}`), { commandId: `p-${n}` }), {
+          concurrency: 1,
+          discard: true,
+        });
+        let isBroken = true;
+        phone.network.trouble = (_, id) => (id === 'c-1' && isBroken ? 'defect' : null);
+        yield* addAll(outbox, {
+          'c-1': { write: UnpinFavorite.make({ person: sam, favoriteId: 'f-1' }) },
+          'c-2': { write: PinFavorite.make(pinned('f-new')) },
+          'c-3': hungry,
+        });
+        yield* outbox.flush;
+        yield* answers(summary(outbox), { waiting: ['c-1', 'c-2'], dropped: [] });
+        isBroken = false;
+        yield* TestClock.adjust('1 minute');
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+        const favorites = yield* Favorites;
+        const held = yield* favorites.get(sam);
+        const ids = Arr.map(held.favorites, ({ id }) => id);
+        expect([ids.length, ids.includes('f-1'), ids.includes('f-new')]).toEqual([MAX_FAVORITES, false, true]);
       }),
     ),
   );
