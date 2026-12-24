@@ -15,11 +15,10 @@ updates:
     commit-message:
       prefix: chore
       include: scope
-    # @effect/tsgo pins a compatible oxlint and oxlint-tsgolint pair. Bump them
-    # together by hand alongside @effect/tsgo and vite-plus.
+    # Each @effect/tsgo supports a few oxlint versions, listed in its README. Bump
+    # them together by hand, alongside vite-plus.
     ignore:
       - dependency-name: oxlint
-      - dependency-name: oxlint-tsgolint
       # React Native pins its renderer to one React version, so these move with it.
       - dependency-name: react
       # @astrojs/check still expects TypeScript 6 in @gloups/front; bump by hand once it supports 7.
