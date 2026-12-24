@@ -283,7 +283,7 @@ it.effect("the send key of the keyboard sends what was written", () =>
       yield* play.fire(field, "input", { value: "soup" });
       yield* play.fire(field, "submit", { text: "soup" });
       expect(visited).toStrictEqual([
-        { instead: AppRoute.Log({ search: { q: "soup" } }) },
+        { instead: AppRoute.Log({ search: { date: undefined, q: "soup" } }) },
       ]);
     })
   )
