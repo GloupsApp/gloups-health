@@ -436,6 +436,9 @@ for (const os of PLATFORMS) {
       const { cancelScheduledNotificationAsync } = vendor<
         typeof NotificationsVendor
       >(`${BUILD}/cancelScheduledNotificationAsync.js`);
+      const { dismissAllNotificationsAsync } = vendor<
+        typeof NotificationsVendor
+      >(`${BUILD}/dismissAllNotificationsAsync.js`);
       const { getPermissionsAsync, requestPermissionsAsync } = vendor<
         typeof NotificationsVendor
       >(`${BUILD}/NotificationPermissions.js`);
@@ -488,6 +491,7 @@ for (const os of PLATFORMS) {
           () => getAllScheduledNotificationsAsync(),
           () => cancelScheduledNotificationAsync("gloups.reminder.journal"),
           () => cancelAllScheduledNotificationsAsync(),
+          () => dismissAllNotificationsAsync(),
           () => addNotificationResponseReceivedListener(() => {}),
           () => getLastNotificationResponse(),
           () => clearLastNotificationResponse()
@@ -512,7 +516,7 @@ for (const os of PLATFORMS) {
             title: "Title",
           });
           yield* notifications.cancelWhere((id) => !Notifications.isTimer(id));
-          yield* notifications.cancelAll;
+          yield* notifications.clear;
           // Listens, then leaves.
           yield* notifications.opened.pipe(
             Stream.interruptWhen(Effect.yieldNow),
