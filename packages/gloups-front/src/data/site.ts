@@ -1,3 +1,5 @@
+import { PUBLISHED } from "./legal";
+
 export const site = {
   description:
     "Gloups is a calm health app in development. Log meals by photo or barcode, and ask a coach that reads your diary. Get early access.",
@@ -16,7 +18,7 @@ export const site = {
   title: "Gloups — Food diary and everyday health coach",
   // Change this when the page copy changes. Search engines only trust lastmod
   // while it stays accurate, so don't derive it from the build date.
-  updated: "2027-01-01",
+  updated: PUBLISHED,
   url: "https://gloups.app/",
 } as const;
 

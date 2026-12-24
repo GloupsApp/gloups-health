@@ -1,4 +1,5 @@
 import type { LegalSection } from "./legal";
+import { publishedOn } from "./legal";
 
 // Every statement here has to match what the product does. Change this page in
 // the same pull request as any new provider, data type, or retention period.
@@ -229,11 +230,11 @@ export const privacy = {
           ],
           [
             "Meal ideas, week plans, and batch cooking",
-            "The meals to plan and their calorie and macro targets, recent meal names, household size, kitchen equipment, cooking time, diet, allergies, and dislikes",
+            "The meals to plan and their calorie and macro targets, recent meal names, household size, kitchen equipment, cooking time, whether you like new dishes, diet, allergies, and dislikes",
           ],
           [
             "Coach",
-            "Your message, your conversation, and your context: goal, targets, recent and planned meals, calories, weigh-ins and weight trend, habits, corrections, diet, allergies, dislikes, and whether you're pregnant or breastfeeding. It can also look up older days and weigh-ins to answer you",
+            "Your message, your conversation, and your context: goal, targets, the week's challenge, recent and planned meals, calories, meals you skip, how hungry you were, weigh-ins and weight trend, an estimate of the energy you use each day (which can come from Apple Health), habits, corrections, cooking time, whether you like new dishes, diet, allergies, dislikes, and whether you're pregnant or breastfeeding. It can also look up older days and weigh-ins to answer you",
           ],
           [
             "Scanned product with an incomplete label",
@@ -246,7 +247,7 @@ export const privacy = {
     {
       after: [
         "An assistant you connect isn't one of our providers. It works for you, and its company handles what it receives under its own terms and privacy policy, which may include using another AI model and processing outside the EU. Only connect assistants you trust.",
-        "For now, an assistant can read a day of meals, log a meal, and record a weigh-in. The other permissions don't open anything yet.",
+        "For now, an assistant can read a day of meals, log a meal, and record a weigh-in. With “Read your plans”, the day also shows what you planned for it, and with “Read your weight”, how your weight moved when Gloups last reviewed your target. An assistant can't correct a meal, see your shopping list, or change your plans yet, and no permission shows it your activity, how hungry you were, or the meals you skipped.",
         "An assistant never receives your email address or your password. It gets a token that opens only what you allowed, which expires after an hour and is renewed until you disconnect it. Disconnecting it ends its access at once.",
       ],
       before: [
@@ -261,7 +262,7 @@ export const privacy = {
             "Your meals, with their calories and macros, and your day's totals and targets",
           ],
           ["Log and change meals", "Add meals for you and correct them"],
-          ["Read your weight", "Your weigh-ins"],
+          ["Read your weight", "Your weigh-ins and how they trend"],
           ["Record weigh-ins", "Add a weigh-in"],
           ["Read your plans", "Your planned meals and shopping list"],
           ["Change your plans", "Plan meals and edit your shopping list"],
@@ -332,7 +333,7 @@ export const privacy = {
           ],
           [
             "What the app keeps on your phone",
-            "7 days after it was saved, or until you sign out",
+            "7 days after it was saved, or until you sign out. The list of meals it wrote to Apple Health, with their time, calories, and macros, stays until you sign out",
           ],
           [
             "Estimates of meals you type",
@@ -427,7 +428,5 @@ export const privacy = {
     "If you connect an AI assistant, it reaches only what you allow, never your email, and you can disconnect it at any time.",
     "You can erase everything yourself from Settings, at any time. It finishes in the background.",
   ],
-  // The day it is published, which is also `POLICY` in the app's policy-notice.ts:
-  // whoever agreed to an earlier policy is told of this one.
-  updated: "1 January 2027",
+  updated: publishedOn,
 } as const;

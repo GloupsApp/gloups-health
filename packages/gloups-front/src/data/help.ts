@@ -1,4 +1,5 @@
 import type { LegalSection } from "./legal";
+import { publishedOn } from "./legal";
 
 // The stores link to both pages. Keep the button names in step with the app's
 // English strings, and the steps in step with what Settings actually does.
@@ -56,7 +57,7 @@ export const support = {
       title: "Health questions",
     },
   ] satisfies readonly LegalSection[],
-  updated: "1 January 2027",
+  updated: publishedOn,
 } as const;
 
 export const deletion = {
@@ -121,5 +122,5 @@ export const deletion = {
       title: "What is erased and what is kept",
     },
   ] satisfies readonly LegalSection[],
-  updated: "1 January 2027",
+  updated: publishedOn,
 } as const;
