@@ -9,7 +9,7 @@ import { AppRoute } from "../routes.ts";
 import { KeptSession, PhoneSession } from "./services/KeptSession.ts";
 import { overServices } from "./services/over-services.ts";
 import { changeHands, startFrom } from "./services/phone-change.ts";
-import { keepPolicyRead, tellOfPolicy } from "./services/policy-notice.ts";
+import { tellOfPolicy } from "./services/policy-notice.ts";
 import * as SignIn from "./sign-in.ts";
 
 /** What the keychain said. A phone that is locked keeps it closed. */
@@ -71,23 +71,10 @@ export class TellOfPolicy extends Command.Service<TellOfPolicy>()(
 
 const TellOfPolicyLive = TellOfPolicy.toLayer(overServices(tellOfPolicy));
 
-/** The person has just had the policy of today in front of them. */
-export class KeepPolicyRead extends Command.Service<KeepPolicyRead>()(
-  "session/KeepPolicyRead",
-  {
-    success: Schema.Void,
-  }
-) {}
-
-const KeepPolicyReadLive = KeepPolicyRead.toLayer(
-  overServices(() => keepPolicyRead)
-);
-
 /** What the session runs on the phone, whoever is signed in. */
 export const layer = Layer.mergeAll(
   ChangeHandsLive,
   forgetOriginals,
-  KeepPolicyReadLive,
   ReadSessionLive,
   SignIn.layer,
   StartFromLive,

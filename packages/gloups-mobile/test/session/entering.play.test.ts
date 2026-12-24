@@ -1,6 +1,7 @@
 import { expect, layer } from "@effect/vitest";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { PersonId } from "@gloups/domain/Person.id";
+import { DAY_MS } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
@@ -55,8 +56,6 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         yield* sees("account.consent.title");
         yield* press("account.consent.accept");
         yield* sees("account.onboarding.who.title");
-        const store = yield* KeyValueStore.KeyValueStore;
-        yield* store.get("gloups.policy").pipe(answers(POLICY));
         yield* press("common.continue");
         yield* press("common.continue");
         yield* sees("account.onboarding.goal.title");
@@ -210,11 +209,15 @@ const told = ({ device }: Effect.Success<typeof using>) =>
 
 const untold = (): Home => ({ ...samsHome(), stored: {} });
 
+/** The day after the policy changed. */
+const changed = TestClock.setTime(Date.parse(POLICY) + DAY_MS);
+
 layer(phone({ home: untold, os: "ios" }), { buildPerTest: true })(
   "someone who agreed to the policy of before",
   (it) => {
     it.effect("is told once that it changed, and can read it", () =>
       Effect.gen(function* () {
+        yield* changed;
         // One launch, which closes with its scope, then another.
         yield* Effect.gen(function* () {
           const phoneOf = yield* using;
@@ -238,6 +241,7 @@ layer(phone({ home: untold, os: "ios" }), { buildPerTest: true })(
 
     it.effect("is not told again once they left and came back", () =>
       Effect.gen(function* () {
+        yield* changed;
         const phoneOf = yield* using;
         const { answers: answer, home, press, presses, sees, types } = phoneOf;
         yield* soon(
@@ -262,6 +266,16 @@ layer(phone({ home: untold, os: "ios" }), { buildPerTest: true })(
         expect(told(phoneOf)).toBe(2);
       })
     );
+
+    it.effect("is told nothing before the day it changes", () =>
+      Effect.gen(function* () {
+        // The app was installed again, minutes after they agreed.
+        yield* setClock;
+        const phoneOf = yield* using;
+        yield* phoneOf.press("home.tabs.addMeal");
+        expect(told(phoneOf)).toBe(0);
+      })
+    );
   }
 );
 
@@ -270,6 +284,7 @@ layer(phone({ agreed: { at: Date.parse(POLICY) }, home: untold, os: "ios" }), {
 })("someone who agreed to the policy of today, on another phone", (it) => {
   it.effect("is not told that it changed", () =>
     Effect.gen(function* () {
+      yield* changed;
       const phoneOf = yield* using;
       yield* phoneOf.press("home.tabs.addMeal");
       expect(told(phoneOf)).toBe(0);
