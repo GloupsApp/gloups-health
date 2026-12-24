@@ -2,10 +2,15 @@ import { expect, layer as suite } from "@effect/vitest";
 import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
 import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
+import * as Component from "effect/ui/Component";
 import { Locator, TestHost } from "effect/ui/testing";
 
+import { NativeError } from "../../src/native/services/Module.ts";
+import * as Notifications from "../../src/native/services/Notifications.ts";
 import { BatchSessionPage } from "../../src/pages/batch/session.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
@@ -154,6 +159,98 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
       yield* press("Roast the chicken");
       yield* TestHost.settle;
       expect([...scheduled.values()]).toStrictEqual([alert]);
+    })
+  );
+
+  it.effect("asks to ring from the press that starts a timer, no other", () =>
+    Effect.gen(function* () {
+      yield* confirmBatch;
+      const kitchen = yield* makeKitchen;
+      const asked = { count: 0 };
+      const scheduled = new Map();
+      // Android can ask again after a no.
+      const Page = BatchSessionPage.pipe(
+        Component.provide(
+          Notifications.layerTest({
+            answer: "askable",
+            asked,
+            permission: "askable",
+            scheduled,
+          })
+        )
+      );
+      const visit = Effect.gen(function* () {
+        const drawn = yield* kitchen.open((h) => Page(h, {}));
+        yield* shows(drawn, labelled("Back"));
+
+        return drawn;
+      });
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const drawn = yield* visit;
+          yield* shows(drawn, labelled("Let's cook"));
+          yield* drawn.press("Let's cook");
+          expect(asked.count).toBe(0);
+          yield* drawn.press("Start a 40-minute timer");
+          yield* TestHost.settle;
+          expect(asked.count).toBe(1);
+          expect([...scheduled.keys()]).toStrictEqual(["gloups.timer.0"]);
+        })
+      );
+
+      const drawn = yield* visit;
+      yield* shows(drawn, Locator.text("40:00"));
+      yield* drawn.press("Check off Roast the chicken");
+      yield* drawn.press("Roast the chicken");
+      yield* TestHost.settle;
+      expect(asked.count).toBe(1);
+    })
+  );
+
+  it.effect("rings for a timer as soon as it is allowed to", () =>
+    Effect.gen(function* () {
+      yield* confirmBatch;
+      const kitchen = yield* makeKitchen;
+      const scheduled = new Map();
+      const phone = yield* Notifications.Notifications.pipe(
+        Effect.provide(
+          Notifications.layerTest({
+            answer: "granted",
+            permission: "askable",
+            scheduled,
+          })
+        )
+      );
+      const answered = yield* Deferred.make<void>();
+      const Page = BatchSessionPage.pipe(
+        Component.provide(
+          Layer.succeed(Notifications.Notifications, {
+            ...phone,
+            request: Effect.andThen(Deferred.await(answered), phone.request),
+            // iOS plans nothing before the person says yes.
+            schedule: (alert) =>
+              Effect.flatMap(phone.permission, (permission) =>
+                permission === "granted"
+                  ? phone.schedule(alert)
+                  : NativeError.make({
+                      cause: "not allowed",
+                      method: "schedule",
+                      module: "ExpoNotificationScheduler",
+                    })
+              ),
+          })
+        )
+      );
+      const drawn = yield* kitchen.open((h) => Page(h, {}));
+      yield* shows(drawn, labelled("Let's cook"));
+      yield* drawn.press("Let's cook");
+      yield* drawn.press("Start a 40-minute timer");
+      yield* TestHost.settle;
+      expect(scheduled.size).toBe(0);
+      yield* Deferred.succeed(answered, undefined);
+      yield* holds(() => {
+        expect([...scheduled.keys()]).toStrictEqual(["gloups.timer.0"]);
+      });
     })
   );
 

@@ -109,6 +109,14 @@ const ownStore = (person: PersonId) =>
     Effect.map(Context.get(KeyValueStore.KeyValueStore))
   );
 
+/** Null when nothing was kept, or when it cannot be read. */
+export const readProgress = (person: PersonId) =>
+  ownStore(person).pipe(
+    Effect.flatMap((own) => own.get(PROGRESS_KEY)),
+    Effect.flatMap(Schema.decodeUnknownEffect(KeptProgress)),
+    Effect.orElseSucceed(() => null)
+  );
+
 export class ReadProgress extends Command.Service<ReadProgress>()(
   "plans/ReadProgress",
   { args: { person: PersonId }, success: Schema.NullOr(Progress) }
@@ -119,11 +127,10 @@ const ReadProgressLive = ReadProgress.toLayer(
     KeyValueStore.KeyValueStore,
     (phone) =>
       ({ person }) =>
-        ownStore(person).pipe(
-          Effect.flatMap((own) => own.get(PROGRESS_KEY)),
-          Effect.flatMap(Schema.decodeUnknownEffect(KeptProgress)),
-          Effect.orElseSucceed(() => null),
-          Effect.provideService(KeyValueStore.KeyValueStore, phone)
+        Effect.provideService(
+          readProgress(person),
+          KeyValueStore.KeyValueStore,
+          phone
         )
   )
 );

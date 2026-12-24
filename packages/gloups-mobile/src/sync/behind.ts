@@ -26,8 +26,8 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { phoneZone } from "#native/phone-zone";
-import { isTimer, Notifications } from "#native/services/Notifications";
 import { Widget } from "#native/services/Widget";
+import { keepAlertsOf } from "#plans/timer-alerts";
 import { Reminders } from "#reminders/Reminders";
 
 import { HealthMeals, healthMealsLive } from "./HealthMeals.ts";
@@ -243,12 +243,10 @@ const telling = Effect.fnUntraced(function* <R>({
 
 /**
  * Lets no timer ring for a session that is gone, whichever screen or phone
- * called it off. The page of the session sets them, and closes at once.
+ * called it off or began another, and even while this app was closed.
  */
-const hushing = Effect.fnUntraced(function* (person: PersonId) {
-  const notifications = yield* Notifications;
-
-  yield* SavedCooking.changes({ person }).pipe(
+const hushing = (person: PersonId) =>
+  SavedCooking.changes({ person }).pipe(
     // What was saved may be older than the timers.
     Stream.filter(AsyncResult.isSuccess),
     Stream.filter(({ waiting }) => !waiting),
@@ -256,12 +254,8 @@ const hushing = Effect.fnUntraced(function* (person: PersonId) {
       ({ value: { state } }) => Option.getOrNull(state)?.current?.id ?? null
     ),
     Stream.changes,
-    Stream.zipWithPrevious,
-    // The first session read is the one the timers were left for.
-    Stream.filter(([before, id]) => id === null || Option.isSome(before)),
-    Stream.runForEach(() => Effect.ignore(notifications.cancelWhere(isTimer)))
+    Stream.runForEach((batchId) => keepAlertsOf({ batchId, person }))
   );
-});
 
 /**
  * Everything that goes on behind the screens of whoever is signed in. It lives

@@ -303,6 +303,8 @@ export interface TestNotifications {
   readonly permission?: Permission;
   /** The answer to the system's question. */
   readonly answer?: Permission;
+  /** How often the system's question was asked. */
+  readonly asked?: { count: number };
   readonly scheduled?: Map<string, Alert | Reminder>;
   /** The reminders the person taps. */
   readonly opened?: Stream.Stream<string>;
@@ -311,6 +313,7 @@ export interface TestNotifications {
 export const layerTest = ({
   permission = "granted",
   answer = permission,
+  asked = { count: 0 },
   scheduled = new Map(),
   opened: taps = Stream.empty,
 }: TestNotifications = {}): Layer.Layer<Notifications> =>
@@ -319,7 +322,12 @@ export const layerTest = ({
 
     return Notifications.of({
       permission: Effect.sync(() => given),
-      request: Effect.sync(() => (given = answer)),
+      request: Effect.sync(() => {
+        asked.count += 1;
+        given = answer;
+
+        return given;
+      }),
       schedule: (reminder) =>
         Effect.sync(() => void scheduled.set(reminder.id, reminder)),
       cancelWhere: (isOne) =>

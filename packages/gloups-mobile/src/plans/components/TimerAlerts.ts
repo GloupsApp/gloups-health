@@ -1,7 +1,6 @@
 import * as Native from "@effect/ui-native/Native";
 import type { Language } from "@gloups/domain/rules/language";
 import * as Arr from "effect/Array";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
@@ -10,54 +9,47 @@ import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { t } from "#i18n/index";
-import {
-  isTimer,
-  Notifications,
-  timerId,
-} from "#native/services/Notifications";
+import { Notifications, timerId } from "#native/services/Notifications";
 
-import { Timer } from "./TimerCapsule.ts";
+import { Alert, setAlerts } from "../timer-alerts.ts";
+import type { Timer } from "./TimerCapsule.ts";
 
 const Message = UiSchema.TaggedEnum({ Changed: {} });
 
-const Alert = Schema.Struct({
-  at: Schema.Int,
-  body: Schema.String,
-  id: Schema.String,
-  title: Schema.String,
-});
-
-/** Leaves the phone with these alerts, and no other of a timer. */
-export class SetAlerts extends Command.Service<SetAlerts>()("plans/SetAlerts", {
+class SetAlerts extends Command.Service<SetAlerts>()("TimerAlerts/SetAlerts", {
   args: { alerts: Schema.Array(Alert) },
 }) {}
 
 const SetAlertsLive = SetAlerts.toLayer(
-  Effect.map(Notifications, (notifications) =>
-    Effect.fnUntraced(
-      function* ({ alerts }) {
-        const now = yield* Clock.currentTimeMillis;
-        const ahead = Arr.filter(alerts, ({ at }) => at > now);
-        yield* notifications.cancelWhere(isTimer);
+  Effect.map(
+    Notifications,
+    (notifications) =>
+      ({ alerts }) =>
+        Effect.provideService(setAlerts(alerts), Notifications, notifications)
+  )
+);
 
-        if (
-          Arr.isReadonlyArrayNonEmpty(ahead) &&
-          (yield* notifications.permission) === "askable"
-        ) {
-          yield* notifications.request;
-        }
+/**
+ * Asks whether the phone may ring, if it can still be asked, and says whether
+ * it was. Only for the press that starts a timer: Android can ask again after a
+ * no, and would each time a page opens.
+ */
+export class AskToRing extends Command.Service<AskToRing>()(
+  "TimerAlerts/AskToRing",
+  { success: Schema.Boolean }
+) {}
 
-        yield* Effect.forEach(
-          ahead,
-          (alert) =>
-            notifications.schedule({ ...alert, href: "/batch/session" }),
-          { concurrency: 1, discard: true }
-        );
-      },
-      // Without them, the page still shows and shakes.
-      (setting) => Effect.ignore(setting),
-      Effect.uninterruptible
-    )
+export const AskToRingLive = AskToRing.toLayer(
+  Effect.map(
+    Notifications,
+    ({ permission, request }) =>
+      () =>
+        permission.pipe(
+          Effect.flatMap((now) =>
+            now === "askable" ? Effect.as(request, true) : Effect.succeed(false)
+          ),
+          Effect.orElseSucceed(() => false)
+        )
   )
 );
 
@@ -79,14 +71,18 @@ export const alertsOf = (
  */
 export const TimerAlerts = Native.component({
   name: "TimerAlerts",
-  props: Schema.Struct({ alerts: Schema.Array(Alert) }),
+  props: Schema.Struct({
+    alerts: Schema.Array(Alert),
+    /** How often the person answered: iOS plans nothing before they said yes. */
+    answers: Schema.Int,
+  }),
   model: Schema.Null,
   message: Message,
 })
   .make({
     init: ($) => $.set(null).run(SetAlerts.make({ alerts: $.props.alerts })),
-    onPropsChange: ({ alerts }, before) =>
-      Equal.equals(alerts, before.alerts) ? undefined : Message.Changed(),
+    onPropsChange: (props, before) =>
+      Equal.equals(props, before) ? undefined : Message.Changed(),
     update: {
       Changed: ($) => $.run(SetAlerts.make({ alerts: $.props.alerts })),
     },

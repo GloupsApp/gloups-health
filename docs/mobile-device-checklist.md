@@ -60,6 +60,8 @@ account of a real person.
       what waited is sent once.
 - [ ] A session in the kitchen keeps the screen lit, and its timers are right
       after ten minutes locked.
+- [ ] A timer that ends while another page of the app is open shows its banner and
+      rings. A daily reminder that comes then stays silent.
 - [ ] The phone rings when a timer ends while it is locked, and a tap on the alert
       opens the session. A step ticked off before rings no more, nor does a batch
       called off. On Android, without the permission for exact alarms, the alert

@@ -322,43 +322,50 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       })
     );
 
+    /** Sam cooks `batch-1`, with an alert left by the timers of `timed`. */
+    const cooking = Effect.fnUntraced(function* (timed: string) {
+      const phone = yield* signedIn;
+      yield* kitchen(({ send }) =>
+        send(
+          DraftBatch.make({
+            batchId: "batch-1",
+            minutes: 90,
+            person: sam,
+            plan: dishes,
+            request,
+          })
+        )
+      );
+      yield* kitchen(({ send }) =>
+        send(
+          ConfirmBatch.make({ batchId: "batch-1", language: "en", person: sam })
+        )
+      );
+      yield* phone.store.set(
+        `gloups.p.${sam}.cookingProgress`,
+        `{"batchId":"${timed}","checked":[],"shopped":true,"timers":[]}`
+      );
+      const id = timerId(0);
+      phone.scheduled.set(id, {
+        at: now + DAY_MS,
+        body: "Roast the chicken",
+        href: "/batch/session",
+        id,
+        title: "Time's up: Roast chicken",
+      });
+      const rings = Effect.andThen(
+        tick,
+        Effect.sync(() => phone.scheduled.has(id))
+      );
+
+      return { ...phone, rings };
+    });
+
     it.effect("no timer rings for a session called off anywhere", () =>
       Effect.gen(function* () {
-        const { launch, scheduled } = yield* signedIn;
-        yield* kitchen(({ send }) =>
-          send(
-            DraftBatch.make({
-              batchId: "batch-1",
-              minutes: 90,
-              person: sam,
-              plan: dishes,
-              request,
-            })
-          )
-        );
-        yield* kitchen(({ send }) =>
-          send(
-            ConfirmBatch.make({
-              batchId: "batch-1",
-              language: "en",
-              person: sam,
-            })
-          )
-        );
-        const id = timerId(0);
-        scheduled.set(id, {
-          at: now + DAY_MS,
-          body: "Roast the chicken",
-          href: "/batch/session",
-          id,
-          title: "Time's up: Roast chicken",
-        });
+        const { launch, rings } = yield* cooking("batch-1");
 
         yield* Effect.gen(function* () {
-          const rings = Effect.andThen(
-            tick,
-            Effect.sync(() => scheduled.has(id))
-          );
           yield* SavedCooking.changes({ person: sam }).pipe(
             Stream.filter(AsyncResult.isSuccess),
             Stream.filter(({ waiting }) => !waiting),
@@ -372,6 +379,14 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
           );
           yield* eventually(rings, false);
         }).pipe(Effect.provide(launch()));
+      })
+    );
+
+    it.effect("nor for one replaced by another while the app was closed", () =>
+      Effect.gen(function* () {
+        const { launch, rings } = yield* cooking("batch-0");
+
+        yield* eventually(rings, false).pipe(Effect.provide(launch()));
       })
     );
 
