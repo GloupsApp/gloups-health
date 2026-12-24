@@ -38,7 +38,7 @@ import { keepPhoto } from "#sync/WaitingPhotos";
 
 import { ShrinkShot } from "./components/PhotoConfirmation.ts";
 import { FindShot } from "./components/PlatePicture.ts";
-import { draftOf, MealEdit } from "./edits.ts";
+import { draftOf, MealEdit, sentence } from "./edits.ts";
 import { dayAt, moment, notedAt } from "./moment.ts";
 import { shotName, shotsFolder } from "./shots.ts";
 import { again, Known } from "./usual.ts";
@@ -337,7 +337,7 @@ export class AskMeal extends Command.Service<AskMeal>()("meals/AskMeal", {
             });
 
           if (Predicate.isTagged(evidence, "Words")) {
-            const { text } = evidence;
+            const text = sentence(evidence.text);
             yield* keep({
               write: ask({
                 _tag: "NewMeal",

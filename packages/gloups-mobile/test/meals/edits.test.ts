@@ -3,6 +3,7 @@ import type { Draft } from "@gloups/client/Write";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { DAY_MS } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
+import * as Str from "effect/String";
 
 import { draftOf, MealEdit } from "../../src/meals/edits.ts";
 import { monday, now, sam } from "../sync/journal.ts";
@@ -118,6 +119,14 @@ describe("a change on a meal", () => {
     expect(write(MealEdit.Eaten({ at }))).toMatchObject({
       _tag: "MoveMeal",
       to: dayOf(sam, "2026-12-22"),
+    });
+  });
+
+  it("cuts a sentence to what the journal takes", () => {
+    const text = `  ${Str.repeat("a", 1200)}`;
+
+    expect(write(MealEdit.Corrected({ text }))).toMatchObject({
+      aim: { text: Str.repeat("a", 1000) },
     });
   });
 

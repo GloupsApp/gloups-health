@@ -165,6 +165,8 @@ it.effect("it is deleted once the person confirms, and can come back", () =>
       yield* deleting;
       yield* answer("Delete");
       yield* shows(text("Meal deleted"));
+      // Its sheet is still closing.
+      yield* play.expect(text("438")).toExist();
       expect([played, visited]).toStrictEqual([["warning"], ["back"]]);
       yield* eventually(titles, []);
       yield* play.fire(first(text("Undo")), "press", touch);

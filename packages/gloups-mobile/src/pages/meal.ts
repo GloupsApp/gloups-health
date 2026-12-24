@@ -11,7 +11,7 @@ import {
 } from "@gloups/client/saved";
 import { Waiting } from "@gloups/client/waiting";
 import { dateOf, dayOf } from "@gloups/domain/Day/Day.id";
-import type { DayMeal } from "@gloups/domain/Day/Meal";
+import { DayMeal } from "@gloups/domain/Day/Meal";
 import {
   type FavoritesState,
   MAX_FAVORITES,
@@ -481,6 +481,8 @@ const Page = Native.component({
     correcting: Schema.Boolean,
     repeating: Schema.Boolean,
     failed: Schema.Boolean,
+    /** The meal being deleted, still shown while its sheet closes. */
+    leaving: Schema.NullOr(DayMeal),
   }),
   message: Message,
   reads: { app: Ambient, person: SignedIn },
@@ -508,6 +510,7 @@ const Page = Native.component({
     correcting: false,
     dates: $.props.date === undefined ? [] : [$.props.date],
     failed: false,
+    leaving: null,
     menu: false,
     repeating: false,
     width: 0,
@@ -523,7 +526,7 @@ const Page = Native.component({
       const { day, plate } = soughtIn($);
 
       return deletes && day !== null && Predicate.isTagged(plate, "Meal")
-        ? $.run(
+        ? $.evolve({ leaving: () => plate.meal }).run(
             Meals.DeleteMeal.make({
               day,
               language: $.reads.app.language,
@@ -540,7 +543,7 @@ const Page = Native.component({
     ClosedCorrection: ($) => $.evolve({ correcting: false }),
     ClosedMenu: ($) => $.evolve({ menu: false }),
     FailedDelete: ($) =>
-      $.run(
+      $.evolve({ leaving: () => null }).run(
         alerted(
           t($.reads.app.language, "logging.meal.deleteFailedTitle"),
           t($.reads.app.language, "logging.meal.deleteFailedBody")
@@ -691,13 +694,15 @@ const Page = Native.component({
     const { color, space } = theme(scheme);
     const { at, correcting, menu, repeating, width } = model;
     const sought = soughtIn(h);
-    const { day, plate, reread, state } = sought;
+    const { plate, reread, state } = sought;
+    const meal = Predicate.isTagged(plate, "Meal") ? plate.meal : model.leaving;
+    const [date] = model.dates;
 
-    if (at === null || day === null || !Predicate.isTagged(plate, "Meal")) {
+    if (at === null || meal === null || date === undefined) {
       return Missing(h, sought);
     }
 
-    const { meal } = plate;
+    const day = sought.day ?? dayOf(person, date);
     const { favorites } = favoritesIn({ queries: h.queries, reads: h.reads });
     const isToday = dayKey(meal.eatenAt, at.zone) === dayKey(at.now, at.zone);
     // The menu holds the sentence correction, so its wait shows on the button.

@@ -18,6 +18,7 @@ import type { Language } from "@gloups/domain/rules/language";
 import { MealType, Serving } from "@gloups/domain/rules/meal";
 import { placeInSlot, type Placement } from "@gloups/domain/rules/slot";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const itemId = Schema.String;
@@ -62,6 +63,10 @@ export interface Editing {
   /** A name nothing has yet, for what the change brings about. */
   readonly name: string;
 }
+
+/** What was written, cut to what the journal takes of it. */
+export const sentence = (text: string): string =>
+  Str.slice(Str.trim(text), 0, 1000);
 
 /** The most the journal takes of one food: ten kilos. */
 const MOST = 10_000;
@@ -115,8 +120,8 @@ export const draftOf = ({
       write: ConfirmMealItem.make({ ...on, itemId: line }),
     }),
     Cooked: ({ fat }) => ({ write: ConfirmCooking.make({ ...on, fat }) }),
-    Corrected: ({ text }) => ask({ _tag: "Correction", text }),
-    Described: ({ text }) => ask({ _tag: "MoreFoods", text }),
+    Corrected: ({ text }) => ask({ _tag: "Correction", text: sentence(text) }),
+    Described: ({ text }) => ask({ _tag: "MoreFoods", text: sentence(text) }),
     Eaten: ({ at }) => {
       const to = dayOf(personOf(day), dayKey(at, zone));
 
