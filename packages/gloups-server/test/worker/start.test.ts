@@ -104,7 +104,6 @@ describe('the start of the API', () => {
   it('can load every file it ships', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      // Only a Worker has the module it names. No mock: the other tests would find it, and take themselves for one.
       yield* fs.writeFileString(`${directory}/host.js`, HOST);
       yield* Effect.forEach(
         Rec.toEntries(files),
@@ -112,10 +111,14 @@ describe('the start of the API', () => {
         { concurrency: 'unbounded' },
       );
       // The entry first, as Cloudflare does.
-      yield* Effect.forEach([ENTRY, ...Rec.keys(files)], (name) => Effect.promise(() => import(`${directory}/${name}`)), {
-        concurrency: 1,
-      });
-      // Turned off while a file loads, and never after.
-      expect(Error.stackTraceLimit).toBe(10);
+      const loads = Arr.map([ENTRY, ...Rec.keys(files)], (name) => `await import('./${name}');`);
+      yield* fs.writeFileString(`${directory}/load.js`, Arr.join([...loads, 'console.log(Error.stackTraceLimit);'], '\n'));
+      // In a process of its own: the bundle brings a second copy of all that the tests run on.
+      const child = Bun.spawn([process.execPath, `${directory}/load.js`], { stdout: 'pipe', stderr: 'pipe' });
+      const [out, err] = yield* Effect.promise(() =>
+        Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]),
+      );
+      // The limit is lifted while a file loads, and put back: 10 is its default.
+      expect({ err, out }).toEqual({ err: '', out: '10\n' });
     }).pipe(Effect.provide(PlatformServices), Effect.runPromise));
 });
