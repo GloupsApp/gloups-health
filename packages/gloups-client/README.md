@@ -73,6 +73,11 @@ with `StillWaiting` and the command is not sent.
 | `PlanNotFound` for a planned meal that was eaten | becomes a `LogMeal` of what the plan said | go on |
 | Any other refusal, or 400, 413, 415, 422 | dropped | go on |
 
+That `LogMeal` can be a second meal: when two phones ate the same plan and one
+then planned something else, the day no longer says that the dish was eaten. Two
+meals can be mended by hand, and a lost one cannot. The entry keeps its
+`commandId` and goes under `sentAs`.
+
 A dropped `PlanMeal` takes with it what was bought for that dish and the meal it
 became: the server may hold another plan for that moment, and would act on it.
 

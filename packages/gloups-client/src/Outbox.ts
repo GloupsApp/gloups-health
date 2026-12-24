@@ -26,9 +26,11 @@ import { Draft, eatenAnyway, madeBy, namesOf, photosIn, plansOn, streamsOf } fro
 /** One stream a write committed to, and its version from then on. */
 const Commit = Schema.Struct({ stream: Schema.String, version: Schema.Int });
 
-/** One write, under the id it keeps until the server has answered it. */
+/** One write, under the id it keeps for as long as it is here. */
 export const Entry = Schema.Struct({
   commandId: Schema.String,
+  /** The id it goes under, once the server has refused its own and it became another write. */
+  sentAs: Schema.optionalKey(Schema.String),
   /** When the person made it. */
   at: Schema.Int,
   draft: Draft,
@@ -416,13 +418,13 @@ export const OutboxLive = Layer.effect(
       ).pipe(Effect.withSpan('Outbox.upload'));
 
     const deliver = (entry: Entry) => {
-      const { commandId, draft } = entry;
+      const { commandId, draft, sentAs = commandId } = entry;
       const { _tag, ...input } = draft.write;
       const send = api[_tag] as Send;
       return attempt(
         entry,
         update((before) => updated(before, commandId, { sent: true })).pipe(
-          Effect.andThen(send(input, { commandId })),
+          Effect.andThen(send(input, { commandId: sentAs })),
           Effect.timeout(COMMAND_TIMEOUT),
           Effect.map(({ commits }) => commits),
         ),
@@ -430,12 +432,12 @@ export const OutboxLive = Layer.effect(
       ).pipe(Effect.withSpan('Outbox.deliver'));
     };
 
-    /** A plan that is gone was eaten all the same: its meal goes in the place of the entry, under an id of its own. */
+    /** A plan that is gone was eaten all the same: its meal goes in its place, and the server hears of it under another id. */
     const refused = Effect.fnUntraced(function* (entry: Entry, reason: string) {
       const meal = reason === 'PlanNotFound' ? eatenAnyway(entry.draft) : null;
       if (meal === null) return yield* drop(entry.commandId, reason, { sent: false });
-      const commandId = yield* newId;
-      yield* update((before) => updated(before, entry.commandId, { commandId, draft: meal, sent: false }));
+      const sentAs = yield* newId;
+      yield* update((before) => updated(before, entry.commandId, { sentAs, draft: meal, sent: false }));
     });
 
     const settle = Effect.fnUntraced(function* (entry: Entry, verdict: Exclude<Verdict, { _tag: 'Away' }>) {

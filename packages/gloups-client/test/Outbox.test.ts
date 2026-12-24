@@ -401,6 +401,28 @@ describe('a write someone gives up', () => {
     ),
   );
 
+  phoneTest('is given up under the id it had, though its plan went and it became a meal like any other', (phone, other) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* outbox.add(planned('Soup'), 'c-1');
+        yield* outbox.flush;
+        yield* other.PlanMeal(planned('Pizza').write);
+        phone.network.trouble = (tag) => (tag === 'LogMeal' ? 'away' : null);
+        yield* outbox.add(eaten('m-1', 'Soup'), 'c-2');
+        yield* outbox.flush;
+        yield* resembles(outbox.current, { entries: [{}, { draft: { write: { _tag: 'LogMeal' } } }] });
+        // The server knows the first id by the write it refused.
+        expect(new Set(phone.network.sent).size).toBe(3);
+
+        yield* outbox.forget('c-2');
+        phone.network.trouble = () => null;
+        yield* outbox.retry;
+        yield* answers(summary(outbox), { waiting: [], dropped: [] });
+        yield* answers(mondayMeals, []);
+      }),
+    ),
+  );
+
   phoneTest('leaves the meal typed in instead of the one that waited to be read', (phone) =>
     phone.run((outbox) =>
       Effect.gen(function* () {
@@ -592,6 +614,23 @@ describe('the shopping list', () => {
         yield* answers(plans, [['Pizza', null]]);
         yield* resembles(mondayMeals, [{ id: 'm-1', title: 'Chicken', mealType: 'dinner', eatenAt: noon }]);
         yield* answers(summary(outbox), { waiting: [], dropped: [] });
+      }),
+    ),
+  );
+
+  // Nothing on the day says which meal the soup became once another plan is there. Twice is mended by hand, a loss is not.
+  phoneTest('and the day hold a dish twice that two phones ate, rather than lose one, once its plan has gone', (phone, other) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* outbox.add(planned('Soup'), 'c-1');
+        yield* outbox.flush;
+        phone.network.trouble = () => 'away';
+        yield* outbox.add(eaten('m-1', 'Soup'), 'c-2');
+        yield* other.EatPlanned(eaten('m-2', 'Soup').write);
+        yield* other.PlanMeal(planned('Pizza').write);
+        phone.network.trouble = () => null;
+        yield* outbox.retry;
+        yield* resembles(mondayMeals, [{ id: 'm-2' }, { id: 'm-1' }]);
       }),
     ),
   );
